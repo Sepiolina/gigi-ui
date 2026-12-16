@@ -314,6 +314,8 @@ WS        = " " | TAB | CR | LF ;                                 (* trivia, pre
 
 **Contextual keywords** (identifiers everywhere except in the listed position): `GET POST PUT PATCH DELETE SSE` (endpoint head), `json multipart form` (body mode), `path query header body part` (param kind), `drop_newest drop_oldest` (queue overflow), `@app` (in `writable_by` only).
 
+**Soft/member positions (Amendment A-1):** In member access after `.` (e.g. `banner_reset.start()`, `banner_reset.stop()`), widget IDs after `#` (e.g. `DataTable#queue`), trigger path heads (`app.*`, `station.*`), and named label positions before `:` or `=` (e.g. `Column(title: ...)`, `Panel(title: ...)`), reserved keywords are also accepted as names.
+
 ### 5.3 Statement termination (newline rule)
 
 Newlines are **trivia** in the CST. The parser applies one rule:
@@ -420,7 +422,7 @@ AddExpr         = MulExpr , { ( "+" | "-" ) , MulExpr } ;
 MulExpr         = Unary , { ( "*" | "/" | "%" ) , Unary } ;
 Unary           = ( "-" | "await" ) , Unary | Postfix ;
 Postfix         = Primary , { "." , IDENT | "(" , [ Expr , { "," , Expr } , [ "," ] ] , ")" | "[" , Expr , "]" } ;
-Primary         = Literal | IDENT | "global" | "local" | "(" , Expr , ")" | ListLit | RecordLit ;
+Primary         = Literal | IDENT | "global" | "local" | "config" | "(" , Expr , ")" | ListLit | RecordLit ;
 ListLit         = "[" , [ Expr , { "," , Expr } , [ "," ] ] , "]" ;
 RecordLit       = "{" , [ RecordEntry , { "," , RecordEntry } , [ "," ] ] , "}" ;
 RecordEntry     = ( IDENT | STRING ) , ":" , Expr ;                          (* STRING keys → Map<T> literal *)

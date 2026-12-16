@@ -1,0 +1,22 @@
+app "Broken" version "0.1.0" start Main
+
+unexpected_top_level
+
+global {
+  bad_scope: Int = 0 writable_by [@wrong, 123]
+}
+
+station Main {
+  local {
+    unclosed: String = "hello {1 + 2}
+    chained: Bool = 1 < 2 < 3
+    bang: Bool = !true
+    bad_escape: String = "oops \q }"
+  }
+
+  events {
+    on station.enter {
+      set local.chained = true
+    }
+  }
+}

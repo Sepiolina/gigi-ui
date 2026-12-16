@@ -1,0 +1,64 @@
+app "EventsAndNewlines" version "0.1.0" start Main
+
+global {
+  count: Int = 0
+}
+
+behaviors {
+  Timer heartbeat { every: 10s, autostart: true }
+}
+
+events {
+  on app.start {
+    set global.count = 1;
+  }
+
+  on app.error(err) queue(32, drop_oldest) {
+    toast.error("{err.message}")
+  }
+}
+
+station Main {
+  local {
+    phase: Int = 0
+    items: List<Int> = [1, 2]
+  }
+
+  behaviors {
+    Timer t { once: 250ms }
+  }
+
+  events {
+    on station.enter cancel_previous {
+      let x: Int = 10
+      set local.phase = x
+      -1
+      wait 50ms
+      for item in local.items {
+        when item == 1 {
+          set global.count += 1
+        } else when item == 2 {
+          set global.count -= 1
+        } else {
+          reset local.phase
+          stop
+        }
+      }
+    }
+
+    on change local.phase(old, new) drop_if_busy(feedback: Cue.Warn) when old != new {
+      match new {
+        0 => t.stop()
+        1 => {
+          t.start()
+          goto Main
+        }
+        _ => stop
+      }
+    }
+
+    on station.exit {
+      toast.info("bye")
+    }
+  }
+}

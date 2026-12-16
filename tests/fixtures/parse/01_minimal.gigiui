@@ -1,0 +1,11 @@
+/// Minimal application fixture with metadata and nested block comments.
+app "Minimal" version "1.0.0" start Home {
+  lang = 1
+  theme = "industrial-dark"
+}
+
+/* outer /* nested */ comment */
+station Home {
+  // single-line comment
+  title = "Home"
+}

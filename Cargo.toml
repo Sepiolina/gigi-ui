@@ -31,6 +31,9 @@ gigiui-ir = { path = "crates/gigiui-ir" }
 gigiui-edit = { path = "crates/gigiui-edit" }
 gigiui-pkg = { path = "crates/gigiui-pkg" }
 gigiui-host = { path = "crates/gigiui-host" }
+rowan = "0.16"
+insta = "1.43"
+proptest = "1.6"
 
 [workspace.lints.rust]
 unsafe_code = "deny"

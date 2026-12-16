@@ -1,0 +1,438 @@
+---
+source: crates/gigiui-syntax/tests/parse_fixtures.rs
+expression: parsed.dump_cst()
+---
+SOURCE_FILE@0..597
+  APP_HEADER@0..49
+    APP_KW@0..3 "app"
+    WHITESPACE@3..4 " "
+    STRING_LIT@4..22
+      STRING_START@4..5 "\""
+      STRING_TEXT@5..21 "ExprsAndPatterns"
+      STRING_END@21..22 "\""
+    WHITESPACE@22..23 " "
+    VERSION_KW@23..30 "version"
+    WHITESPACE@30..31 " "
+    STRING_LIT@31..38
+      STRING_START@31..32 "\""
+      STRING_TEXT@32..37 "0.1.0"
+      STRING_END@37..38 "\""
+    WHITESPACE@38..39 " "
+    START_KW@39..44 "start"
+    WHITESPACE@44..45 " "
+    IDENT@45..49 "Main"
+  NEWLINE@49..50 "\n"
+  NEWLINE@50..51 "\n"
+  ENUM_DECL@51..80
+    ENUM_KW@51..55 "enum"
+    WHITESPACE@55..56 " "
+    IDENT@56..61 "Level"
+    WHITESPACE@61..62 " "
+    L_BRACE@62..63 "{"
+    WHITESPACE@63..64 " "
+    ENUM_VARIANT@64..67
+      IDENT@64..67 "Low"
+    COMMA@67..68 ","
+    WHITESPACE@68..69 " "
+    ENUM_VARIANT@69..72
+      IDENT@69..72 "Mid"
+    COMMA@72..73 ","
+    WHITESPACE@73..74 " "
+    ENUM_VARIANT@74..78
+      IDENT@74..78 "High"
+    WHITESPACE@78..79 " "
+    R_BRACE@79..80 "}"
+  NEWLINE@80..81 "\n"
+  NEWLINE@81..82 "\n"
+  STATION_DECL@82..596
+    STATION_KW@82..89 "station"
+    WHITESPACE@89..90 " "
+    IDENT@90..94 "Main"
+    WHITESPACE@94..95 " "
+    L_BRACE@95..96 "{"
+    NEWLINE@96..97 "\n"
+    WHITESPACE@97..99 "  "
+    LOCAL_BLOCK@99..594
+      LOCAL_KW@99..104 "local"
+      WHITESPACE@104..105 " "
+      L_BRACE@105..106 "{"
+      NEWLINE@106..107 "\n"
+      WHITESPACE@107..111 "    "
+      STATE_FIELD@111..148
+        IDENT@111..112 "a"
+        COLON@112..113 ":"
+        WHITESPACE@113..114 " "
+        TYPE_REF@114..117
+          PATH@114..117
+            IDENT@114..117 "Int"
+        WHITESPACE@117..118 " "
+        EQ@118..119 "="
+        WHITESPACE@119..120 " "
+        BINARY_EXPR@120..148
+          BINARY_EXPR@120..136
+            LITERAL_EXPR@120..124
+              INT@120..124 "0xFF"
+            WHITESPACE@124..125 " "
+            PLUS@125..126 "+"
+            WHITESPACE@126..127 " "
+            BINARY_EXPR@127..136
+              LITERAL_EXPR@127..132
+                INT@127..132 "1_000"
+              WHITESPACE@132..133 " "
+              STAR@133..134 "*"
+              WHITESPACE@134..135 " "
+              LITERAL_EXPR@135..136
+                INT@135..136 "2"
+          WHITESPACE@136..137 " "
+          MINUS@137..138 "-"
+          WHITESPACE@138..139 " "
+          BINARY_EXPR@139..148
+            BINARY_EXPR@139..144
+              LITERAL_EXPR@139..140
+                INT@139..140 "3"
+              WHITESPACE@140..141 " "
+              SLASH@141..142 "/"
+              WHITESPACE@142..143 " "
+              LITERAL_EXPR@143..144
+                INT@143..144 "1"
+            WHITESPACE@144..145 " "
+            PERCENT@145..146 "%"
+            WHITESPACE@146..147 " "
+            LITERAL_EXPR@147..148
+              INT@147..148 "2"
+      NEWLINE@148..149 "\n"
+      WHITESPACE@149..153 "    "
+      STATE_FIELD@153..172
+        IDENT@153..154 "b"
+        COLON@154..155 ":"
+        WHITESPACE@155..156 " "
+        TYPE_REF@156..161
+          PATH@156..161
+            IDENT@156..161 "Float"
+        WHITESPACE@161..162 " "
+        EQ@162..163 "="
+        WHITESPACE@163..164 " "
+        UNARY_EXPR@164..172
+          MINUS@164..165 "-"
+          LITERAL_EXPR@165..172
+            FLOAT@165..172 "3.14e-2"
+      NEWLINE@172..173 "\n"
+      WHITESPACE@173..177 "    "
+      STATE_FIELD@177..203
+        IDENT@177..178 "c"
+        COLON@178..179 ":"
+        WHITESPACE@179..180 " "
+        TYPE_REF@180..188
+          PATH@180..188
+            IDENT@180..188 "Duration"
+        WHITESPACE@188..189 " "
+        EQ@189..190 "="
+        WHITESPACE@190..191 " "
+        LITERAL_EXPR@191..203
+          DURATION@191..203 "1h2m30s500ms"
+      NEWLINE@203..204 "\n"
+      WHITESPACE@204..208 "    "
+      STATE_FIELD@208..279
+        IDENT@208..209 "d"
+        COLON@209..210 ":"
+        WHITESPACE@210..211 " "
+        TYPE_REF@211..217
+          PATH@211..217
+            IDENT@211..217 "String"
+        WHITESPACE@217..218 " "
+        EQ@218..219 "="
+        WHITESPACE@219..220 " "
+        STRING_LIT@220..279
+          STRING_START@220..221 "\""
+          STRING_TEXT@221..228 "nested "
+          STRING_INTERP@228..245
+            INTERP_START@228..229 "{"
+            STRING_LIT@229..244
+              STRING_START@229..230 "\""
+              STRING_TEXT@230..236 "inner "
+              STRING_INTERP@236..243
+                INTERP_START@236..237 "{"
+                BINARY_EXPR@237..242
+                  IDENT_EXPR@237..238
+                    IDENT@237..238 "a"
+                  WHITESPACE@238..239 " "
+                  PLUS@239..240 "+"
+                  WHITESPACE@240..241 " "
+                  LITERAL_EXPR@241..242
+                    INT@241..242 "1"
+                INTERP_END@242..243 "}"
+              STRING_END@243..244 "\""
+            INTERP_END@244..245 "}"
+          STRING_TEXT@245..278 " {{braces}} ภาษาไทย"
+          STRING_END@278..279 "\""
+      NEWLINE@279..280 "\n"
+      WHITESPACE@280..284 "    "
+      STATE_FIELD@284..316
+        IDENT@284..285 "e"
+        COLON@285..286 ":"
+        WHITESPACE@286..287 " "
+        TYPE_REF@287..293
+          PATH@287..293
+            IDENT@287..293 "String"
+        WHITESPACE@293..294 " "
+        EQ@294..295 "="
+        WHITESPACE@295..296 " "
+        BINARY_EXPR@296..316
+          IDENT_EXPR@296..297
+            IDENT@296..297 "a"
+          WHITESPACE@297..298 " "
+          QUESTION_QUESTION@298..300 "??"
+          WHITESPACE@300..301 " "
+          BINARY_EXPR@301..316
+            IDENT_EXPR@301..302
+              IDENT@301..302 "b"
+            WHITESPACE@302..303 " "
+            QUESTION_QUESTION@303..305 "??"
+            WHITESPACE@305..306 " "
+            STRING_LIT@306..316
+              STRING_START@306..307 "\""
+              STRING_TEXT@307..315 "fallback"
+              STRING_END@315..316 "\""
+      NEWLINE@316..317 "\n"
+      WHITESPACE@317..321 "    "
+      STATE_FIELD@321..370
+        IDENT@321..322 "f"
+        COLON@322..323 ":"
+        WHITESPACE@323..324 " "
+        TYPE_REF@324..328
+          PATH@324..328
+            IDENT@324..328 "Bool"
+        WHITESPACE@328..329 " "
+        EQ@329..330 "="
+        WHITESPACE@330..331 " "
+        BINARY_EXPR@331..370
+          BINARY_EXPR@331..349
+            UNARY_EXPR@331..340
+              NOT_KW@331..334 "not"
+              WHITESPACE@334..335 " "
+              LITERAL_EXPR@335..340
+                FALSE_KW@335..340 "false"
+            WHITESPACE@340..341 " "
+            AND_KW@341..344 "and"
+            WHITESPACE@344..345 " "
+            LITERAL_EXPR@345..349
+              TRUE_KW@345..349 "true"
+          WHITESPACE@349..350 " "
+          OR_KW@350..352 "or"
+          WHITESPACE@352..353 " "
+          BINARY_EXPR@353..370
+            BINARY_EXPR@353..359
+              LITERAL_EXPR@353..354
+                INT@353..354 "1"
+              WHITESPACE@354..355 " "
+              LT_EQ@355..357 "<="
+              WHITESPACE@357..358 " "
+              LITERAL_EXPR@358..359
+                INT@358..359 "2"
+            WHITESPACE@359..360 " "
+            AND_KW@360..363 "and"
+            WHITESPACE@363..364 " "
+            BINARY_EXPR@364..370
+              LITERAL_EXPR@364..365
+                INT@364..365 "3"
+              WHITESPACE@365..366 " "
+              BANG_EQ@366..368 "!="
+              WHITESPACE@368..369 " "
+              LITERAL_EXPR@369..370
+                INT@369..370 "4"
+      NEWLINE@370..371 "\n"
+      WHITESPACE@371..375 "    "
+      STATE_FIELD@375..412
+        IDENT@375..376 "g"
+        COLON@376..377 ":"
+        WHITESPACE@377..378 " "
+        TYPE_REF@378..384
+          PATH@378..384
+            IDENT@378..384 "String"
+        WHITESPACE@384..385 " "
+        EQ@385..386 "="
+        WHITESPACE@386..387 " "
+        IF_EXPR@387..412
+          IF_KW@387..389 "if"
+          WHITESPACE@389..390 " "
+          IDENT_EXPR@390..391
+            IDENT@390..391 "f"
+          WHITESPACE@391..392 " "
+          THEN_KW@392..396 "then"
+          WHITESPACE@396..397 " "
+          STRING_LIT@397..402
+            STRING_START@397..398 "\""
+            STRING_TEXT@398..401 "yes"
+            STRING_END@401..402 "\""
+          WHITESPACE@402..403 " "
+          ELSE_KW@403..407 "else"
+          WHITESPACE@407..408 " "
+          STRING_LIT@408..412
+            STRING_START@408..409 "\""
+            STRING_TEXT@409..411 "no"
+            STRING_END@411..412 "\""
+      NEWLINE@412..413 "\n"
+      WHITESPACE@413..417 "    "
+      STATE_FIELD@417..512
+        IDENT@417..418 "h"
+        COLON@418..419 ":"
+        WHITESPACE@419..420 " "
+        TYPE_REF@420..423
+          PATH@420..423
+            IDENT@420..423 "Int"
+        WHITESPACE@423..424 " "
+        EQ@424..425 "="
+        WHITESPACE@425..426 " "
+        MATCH_EXPR@426..512
+          MATCH_KW@426..431 "match"
+          WHITESPACE@431..432 " "
+          IDENT_EXPR@432..433
+            IDENT@432..433 "a"
+          WHITESPACE@433..434 " "
+          L_BRACE@434..435 "{"
+          NEWLINE@435..436 "\n"
+          WHITESPACE@436..442 "      "
+          MATCH_EXPR_ARM@442..448
+            LITERAL_PAT@442..443
+              INT@442..443 "0"
+            WHITESPACE@443..444 " "
+            FAT_ARROW@444..446 "=>"
+            WHITESPACE@446..447 " "
+            LITERAL_EXPR@447..448
+              INT@447..448 "1"
+          COMMA@448..449 ","
+          NEWLINE@449..450 "\n"
+          WHITESPACE@450..456 "      "
+          MATCH_EXPR_ARM@456..466
+            RANGE_PAT@456..461
+              INT@456..457 "1"
+              DOT_DOT@457..459 ".."
+              INT@459..461 "10"
+            WHITESPACE@461..462 " "
+            FAT_ARROW@462..464 "=>"
+            WHITESPACE@464..465 " "
+            LITERAL_EXPR@465..466
+              INT@465..466 "2"
+          COMMA@466..467 ","
+          NEWLINE@467..468 "\n"
+          WHITESPACE@468..474 "      "
+          MATCH_EXPR_ARM@474..491
+            OR_PAT@474..486
+              RANGE_PAT@474..481
+                INT@474..476 "10"
+                DOT_DOT_EQ@476..479 "..="
+                INT@479..481 "20"
+              WHITESPACE@481..482 " "
+              PIPE@482..483 "|"
+              WHITESPACE@483..484 " "
+              LITERAL_PAT@484..486
+                MINUS@484..485 "-"
+                INT@485..486 "1"
+            WHITESPACE@486..487 " "
+            FAT_ARROW@487..489 "=>"
+            WHITESPACE@489..490 " "
+            LITERAL_EXPR@490..491
+              INT@490..491 "3"
+          COMMA@491..492 ","
+          NEWLINE@492..493 "\n"
+          WHITESPACE@493..499 "      "
+          MATCH_EXPR_ARM@499..505
+            WILDCARD_PAT@499..500
+              IDENT@499..500 "_"
+            WHITESPACE@500..501 " "
+            FAT_ARROW@501..503 "=>"
+            WHITESPACE@503..504 " "
+            LITERAL_EXPR@504..505
+              INT@504..505 "4"
+          COMMA@505..506 ","
+          NEWLINE@506..507 "\n"
+          WHITESPACE@507..511 "    "
+          R_BRACE@511..512 "}"
+      NEWLINE@512..513 "\n"
+      WHITESPACE@513..517 "    "
+      STATE_FIELD@517..543
+        IDENT@517..520 "arr"
+        COLON@520..521 ":"
+        WHITESPACE@521..522 " "
+        TYPE_REF@522..531
+          PATH@522..526
+            IDENT@522..526 "List"
+          TYPE_ARG_LIST@526..531
+            LT@526..527 "<"
+            TYPE_REF@527..530
+              PATH@527..530
+                IDENT@527..530 "Int"
+            GT@530..531 ">"
+        WHITESPACE@531..532 " "
+        EQ@532..533 "="
+        WHITESPACE@533..534 " "
+        LIST_LIT@534..543
+          L_BRACKET@534..535 "["
+          LITERAL_EXPR@535..536
+            INT@535..536 "1"
+          COMMA@536..537 ","
+          WHITESPACE@537..538 " "
+          LITERAL_EXPR@538..539
+            INT@538..539 "2"
+          COMMA@539..540 ","
+          WHITESPACE@540..541 " "
+          LITERAL_EXPR@541..542
+            INT@541..542 "3"
+          R_BRACKET@542..543 "]"
+      NEWLINE@543..544 "\n"
+      WHITESPACE@544..548 "    "
+      STATE_FIELD@548..590
+        IDENT@548..551 "rec"
+        COLON@551..552 ":"
+        WHITESPACE@552..553 " "
+        TYPE_REF@553..561
+          PATH@553..556
+            IDENT@553..556 "Map"
+          TYPE_ARG_LIST@556..561
+            LT@556..557 "<"
+            TYPE_REF@557..560
+              PATH@557..560
+                IDENT@557..560 "Int"
+            GT@560..561 ">"
+        WHITESPACE@561..562 " "
+        EQ@562..563 "="
+        WHITESPACE@563..564 " "
+        RECORD_LIT@564..590
+          L_BRACE@564..565 "{"
+          WHITESPACE@565..566 " "
+          RECORD_ENTRY@566..582
+            STRING_LIT@566..569
+              STRING_START@566..567 "\""
+              STRING_TEXT@567..568 "x"
+              STRING_END@568..569 "\""
+            COLON@569..570 ":"
+            WHITESPACE@570..571 " "
+            BINARY_EXPR@571..582
+              INDEX_EXPR@571..577
+                IDENT_EXPR@571..574
+                  IDENT@571..574 "arr"
+                L_BRACKET@574..575 "["
+                LITERAL_EXPR@575..576
+                  INT@575..576 "0"
+                R_BRACKET@576..577 "]"
+              WHITESPACE@577..578 " "
+              QUESTION_QUESTION@578..580 "??"
+              WHITESPACE@580..581 " "
+              LITERAL_EXPR@581..582
+                INT@581..582 "0"
+          COMMA@582..583 ","
+          WHITESPACE@583..584 " "
+          RECORD_ENTRY@584..588
+            IDENT@584..585 "y"
+            COLON@585..586 ":"
+            WHITESPACE@586..587 " "
+            LITERAL_EXPR@587..588
+              INT@587..588 "2"
+          WHITESPACE@588..589 " "
+          R_BRACE@589..590 "}"
+      NEWLINE@590..591 "\n"
+      WHITESPACE@591..593 "  "
+      R_BRACE@593..594 "}"
+    NEWLINE@594..595 "\n"
+    R_BRACE@595..596 "}"
+  NEWLINE@596..597 "\n"

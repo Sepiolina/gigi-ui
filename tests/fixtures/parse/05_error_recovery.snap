@@ -1,0 +1,222 @@
+---
+source: crates/gigiui-syntax/tests/parse_fixtures.rs
+expression: parsed.dump_cst()
+---
+SOURCE_FILE@0..357
+  APP_HEADER@0..39
+    APP_KW@0..3 "app"
+    WHITESPACE@3..4 " "
+    STRING_LIT@4..12
+      STRING_START@4..5 "\""
+      STRING_TEXT@5..11 "Broken"
+      STRING_END@11..12 "\""
+    WHITESPACE@12..13 " "
+    VERSION_KW@13..20 "version"
+    WHITESPACE@20..21 " "
+    STRING_LIT@21..28
+      STRING_START@21..22 "\""
+      STRING_TEXT@22..27 "0.1.0"
+      STRING_END@27..28 "\""
+    WHITESPACE@28..29 " "
+    START_KW@29..34 "start"
+    WHITESPACE@34..35 " "
+    IDENT@35..39 "Main"
+  NEWLINE@39..40 "\n"
+  NEWLINE@40..41 "\n"
+  ERROR@41..61
+    IDENT@41..61 "unexpected_top_level"
+  NEWLINE@61..62 "\n"
+  NEWLINE@62..63 "\n"
+  GLOBAL_BLOCK@63..120
+    GLOBAL_KW@63..69 "global"
+    WHITESPACE@69..70 " "
+    L_BRACE@70..71 "{"
+    NEWLINE@71..72 "\n"
+    WHITESPACE@72..74 "  "
+    STATE_FIELD@74..118
+      IDENT@74..83 "bad_scope"
+      COLON@83..84 ":"
+      WHITESPACE@84..85 " "
+      TYPE_REF@85..88
+        PATH@85..88
+          IDENT@85..88 "Int"
+      WHITESPACE@88..89 " "
+      EQ@89..90 "="
+      WHITESPACE@90..91 " "
+      LITERAL_EXPR@91..92
+        INT@91..92 "0"
+      WHITESPACE@92..93 " "
+      WRITABLE_BY@93..118
+        WRITABLE_BY_KW@93..104 "writable_by"
+        WHITESPACE@104..105 " "
+        L_BRACKET@105..106 "["
+        SCOPE_REF@106..107
+          AT@106..107 "@"
+        SCOPE_REF@107..112
+          IDENT@107..112 "wrong"
+        COMMA@112..113 ","
+        WHITESPACE@113..114 " "
+        ERROR@114..117
+          INT@114..117 "123"
+        R_BRACKET@117..118 "]"
+    NEWLINE@118..119 "\n"
+    R_BRACE@119..120 "}"
+  NEWLINE@120..121 "\n"
+  NEWLINE@121..122 "\n"
+  STATION_DECL@122..356
+    STATION_KW@122..129 "station"
+    WHITESPACE@129..130 " "
+    IDENT@130..134 "Main"
+    WHITESPACE@134..135 " "
+    L_BRACE@135..136 "{"
+    NEWLINE@136..137 "\n"
+    WHITESPACE@137..139 "  "
+    LOCAL_BLOCK@139..278
+      LOCAL_KW@139..144 "local"
+      WHITESPACE@144..145 " "
+      L_BRACE@145..146 "{"
+      NEWLINE@146..147 "\n"
+      WHITESPACE@147..151 "    "
+      STATE_FIELD@151..184
+        IDENT@151..159 "unclosed"
+        COLON@159..160 ":"
+        WHITESPACE@160..161 " "
+        TYPE_REF@161..167
+          PATH@161..167
+            IDENT@161..167 "String"
+        WHITESPACE@167..168 " "
+        EQ@168..169 "="
+        WHITESPACE@169..170 " "
+        STRING_LIT@170..184
+          STRING_START@170..171 "\""
+          STRING_TEXT@171..177 "hello "
+          STRING_INTERP@177..184
+            INTERP_START@177..178 "{"
+            BINARY_EXPR@178..183
+              LITERAL_EXPR@178..179
+                INT@178..179 "1"
+              WHITESPACE@179..180 " "
+              PLUS@180..181 "+"
+              WHITESPACE@181..182 " "
+              LITERAL_EXPR@182..183
+                INT@182..183 "2"
+            INTERP_END@183..184 "}"
+      NEWLINE@184..185 "\n"
+      WHITESPACE@185..189 "    "
+      STATE_FIELD@189..210
+        IDENT@189..196 "chained"
+        COLON@196..197 ":"
+        WHITESPACE@197..198 " "
+        TYPE_REF@198..202
+          PATH@198..202
+            IDENT@198..202 "Bool"
+        WHITESPACE@202..203 " "
+        EQ@203..204 "="
+        WHITESPACE@204..205 " "
+        BINARY_EXPR@205..210
+          LITERAL_EXPR@205..206
+            INT@205..206 "1"
+          WHITESPACE@206..207 " "
+          LT@207..208 "<"
+          WHITESPACE@208..209 " "
+          LITERAL_EXPR@209..210
+            INT@209..210 "2"
+      WHITESPACE@210..211 " "
+      ERROR@211..212
+        LT@211..212 "<"
+      WHITESPACE@212..213 " "
+      ERROR@213..214
+        INT@213..214 "3"
+      NEWLINE@214..215 "\n"
+      WHITESPACE@215..219 "    "
+      STATE_FIELD@219..233
+        IDENT@219..223 "bang"
+        COLON@223..224 ":"
+        WHITESPACE@224..225 " "
+        TYPE_REF@225..229
+          PATH@225..229
+            IDENT@225..229 "Bool"
+        WHITESPACE@229..230 " "
+        EQ@230..231 "="
+        WHITESPACE@231..232 " "
+        ERROR@232..233
+          ERROR_TOKEN@232..233 "!"
+      ERROR@233..237
+        TRUE_KW@233..237 "true"
+      NEWLINE@237..238 "\n"
+      WHITESPACE@238..242 "    "
+      STATE_FIELD@242..274
+        IDENT@242..252 "bad_escape"
+        COLON@252..253 ":"
+        WHITESPACE@253..254 " "
+        TYPE_REF@254..260
+          PATH@254..260
+            IDENT@254..260 "String"
+        WHITESPACE@260..261 " "
+        EQ@261..262 "="
+        WHITESPACE@262..263 " "
+        STRING_LIT@263..274
+          STRING_START@263..264 "\""
+          STRING_TEXT@264..273 "oops \\q }"
+          STRING_END@273..274 "\""
+      NEWLINE@274..275 "\n"
+      WHITESPACE@275..277 "  "
+      R_BRACE@277..278 "}"
+    NEWLINE@278..279 "\n"
+    NEWLINE@279..280 "\n"
+    WHITESPACE@280..282 "  "
+    EVENTS_BLOCK@282..354
+      EVENTS_KW@282..288 "events"
+      WHITESPACE@288..289 " "
+      L_BRACE@289..290 "{"
+      NEWLINE@290..291 "\n"
+      WHITESPACE@291..295 "    "
+      EVENT@295..350
+        ON_KW@295..297 "on"
+        WHITESPACE@297..298 " "
+        TRIGGER@298..311
+          PATH@298..311
+            STATION_KW@298..305 "station"
+            DOT@305..306 "."
+            IDENT@306..311 "enter"
+        WHITESPACE@311..312 " "
+        BLOCK@312..350
+          L_BRACE@312..313 "{"
+          NEWLINE@313..314 "\n"
+          WHITESPACE@314..320 "      "
+          SET_ACTION@320..344
+            SET_KW@320..323 "set"
+            WHITESPACE@323..324 " "
+            PLACE@324..337
+              LOCAL_KW@324..329 "local"
+              DOT@329..330 "."
+              IDENT@330..337 "chained"
+            WHITESPACE@337..338 " "
+            EQ@338..339 "="
+            WHITESPACE@339..340 " "
+            LITERAL_EXPR@340..344
+              TRUE_KW@340..344 "true"
+          NEWLINE@344..345 "\n"
+          WHITESPACE@345..349 "    "
+          R_BRACE@349..350 "}"
+      NEWLINE@350..351 "\n"
+      WHITESPACE@351..353 "  "
+      R_BRACE@353..354 "}"
+    NEWLINE@354..355 "\n"
+    R_BRACE@355..356 "}"
+  NEWLINE@356..357 "\n"
+--- errors ---
+232..233: unexpected character '!' (use 'not' for logical negation)
+269..271: unknown escape sequence '\q'
+272..273: unescaped '}' in string literal (use '}}' for a literal brace)
+41..61: expected top-level declaration
+107..112: expected 'app' after '@'
+107..112: expected ',' or ']' in writable_by list
+114..117: expected station name or '@app'
+170..184: unterminated string literal
+211..212: comparison operators cannot be chained
+211..212: expected newline or ';'
+211..212: expected state field declaration
+213..214: expected state field declaration
+233..237: expected newline or ';'
+233..237: expected state field declaration

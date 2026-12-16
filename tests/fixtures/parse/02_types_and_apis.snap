@@ -1,0 +1,574 @@
+---
+source: crates/gigiui-syntax/tests/parse_fixtures.rs
+expression: parsed.dump_cst()
+---
+SOURCE_FILE@0..988
+  APP_HEADER@0..45
+    APP_KW@0..3 "app"
+    WHITESPACE@3..4 " "
+    STRING_LIT@4..18
+      STRING_START@4..5 "\""
+      STRING_TEXT@5..17 "TypesAndApis"
+      STRING_END@17..18 "\""
+    WHITESPACE@18..19 " "
+    VERSION_KW@19..26 "version"
+    WHITESPACE@26..27 " "
+    STRING_LIT@27..34
+      STRING_START@27..28 "\""
+      STRING_TEXT@28..33 "0.1.0"
+      STRING_END@33..34 "\""
+    WHITESPACE@34..35 " "
+    START_KW@35..40 "start"
+    WHITESPACE@40..41 " "
+    IDENT@41..45 "Main"
+  NEWLINE@45..46 "\n"
+  NEWLINE@46..47 "\n"
+  CONFIG_BLOCK@47..120
+    CONFIG_KW@47..53 "config"
+    WHITESPACE@53..54 " "
+    L_BRACE@54..55 "{"
+    NEWLINE@55..56 "\n"
+    WHITESPACE@56..58 "  "
+    CONFIG_FIELD@58..74
+      IDENT@58..66 "base_url"
+      COLON@66..67 ":"
+      WHITESPACE@67..68 " "
+      TYPE_REF@68..74
+        PATH@68..74
+          IDENT@68..74 "String"
+    NEWLINE@74..75 "\n"
+    WHITESPACE@75..77 "  "
+    CONFIG_FIELD@77..93
+      IDENT@77..84 "retries"
+      COLON@84..85 ":"
+      WHITESPACE@85..86 " "
+      TYPE_REF@86..89
+        PATH@86..89
+          IDENT@86..89 "Int"
+      WHITESPACE@89..90 " "
+      EQ@90..91 "="
+      WHITESPACE@91..92 " "
+      LITERAL_EXPR@92..93
+        INT@92..93 "3"
+    NEWLINE@93..94 "\n"
+    WHITESPACE@94..96 "  "
+    CONFIG_FIELD@96..118
+      IDENT@96..100 "poll"
+      COLON@100..101 ":"
+      WHITESPACE@101..102 " "
+      TYPE_REF@102..110
+        PATH@102..110
+          IDENT@102..110 "Duration"
+      WHITESPACE@110..111 " "
+      EQ@111..112 "="
+      WHITESPACE@112..113 " "
+      LITERAL_EXPR@113..118
+        DURATION@113..118 "1m30s"
+    NEWLINE@118..119 "\n"
+    R_BRACE@119..120 "}"
+  NEWLINE@120..121 "\n"
+  NEWLINE@121..122 "\n"
+  ENUM_DECL@122..177
+    ENUM_KW@122..126 "enum"
+    WHITESPACE@126..127 " "
+    IDENT@127..133 "Status"
+    WHITESPACE@133..134 " "
+    L_BRACE@134..135 "{"
+    NEWLINE@135..136 "\n"
+    WHITESPACE@136..138 "  "
+    ENUM_VARIANT@138..157
+      IDENT@138..145 "Pending"
+      WHITESPACE@145..146 " "
+      EQ@146..147 "="
+      WHITESPACE@147..148 " "
+      STRING_LIT@148..157
+        STRING_START@148..149 "\""
+        STRING_TEXT@149..156 "PENDING"
+        STRING_END@156..157 "\""
+    COMMA@157..158 ","
+    NEWLINE@158..159 "\n"
+    WHITESPACE@159..161 "  "
+    ENUM_VARIANT@161..174
+      IDENT@161..165 "Done"
+      WHITESPACE@165..166 " "
+      EQ@166..167 "="
+      WHITESPACE@167..168 " "
+      STRING_LIT@168..174
+        STRING_START@168..169 "\""
+        STRING_TEXT@169..173 "DONE"
+        STRING_END@173..174 "\""
+    COMMA@174..175 ","
+    NEWLINE@175..176 "\n"
+    R_BRACE@176..177 "}"
+  NEWLINE@177..178 "\n"
+  NEWLINE@178..179 "\n"
+  TYPE_DECL@179..265
+    TYPE_KW@179..183 "type"
+    WHITESPACE@183..184 " "
+    IDENT@184..191 "Payload"
+    WHITESPACE@191..192 " "
+    EQ@192..193 "="
+    WHITESPACE@193..194 " "
+    RECORD_TYPE@194..265
+      L_BRACE@194..195 "{"
+      NEWLINE@195..196 "\n"
+      WHITESPACE@196..198 "  "
+      FIELD_TYPE@198..220
+        IDENT@198..200 "id"
+        WHITESPACE@200..201 " "
+        AS_KW@201..203 "as"
+        WHITESPACE@203..204 " "
+        STRING_LIT@204..212
+          STRING_START@204..205 "\""
+          STRING_TEXT@205..211 "itemId"
+          STRING_END@211..212 "\""
+        COLON@212..213 ":"
+        WHITESPACE@213..214 " "
+        TYPE_REF@214..220
+          PATH@214..220
+            IDENT@214..220 "String"
+      COMMA@220..221 ","
+      NEWLINE@221..222 "\n"
+      WHITESPACE@222..224 "  "
+      FIELD_TYPE@224..243
+        IDENT@224..228 "tags"
+        COLON@228..229 ":"
+        WHITESPACE@229..230 " "
+        OPT_TYPE@230..243
+          TYPE_REF@230..242
+            PATH@230..234
+              IDENT@230..234 "List"
+            TYPE_ARG_LIST@234..242
+              LT@234..235 "<"
+              TYPE_REF@235..241
+                PATH@235..241
+                  IDENT@235..241 "String"
+              GT@241..242 ">"
+          QUESTION@242..243 "?"
+      COMMA@243..244 ","
+      NEWLINE@244..245 "\n"
+      WHITESPACE@245..247 "  "
+      FIELD_TYPE@247..262
+        IDENT@247..251 "meta"
+        COLON@251..252 ":"
+        WHITESPACE@252..253 " "
+        TYPE_REF@253..262
+          PATH@253..256
+            IDENT@253..256 "Map"
+          TYPE_ARG_LIST@256..262
+            LT@256..257 "<"
+            OPT_TYPE@257..261
+              TYPE_REF@257..260
+                PATH@257..260
+                  IDENT@257..260 "Int"
+              QUESTION@260..261 "?"
+            GT@261..262 ">"
+      COMMA@262..263 ","
+      NEWLINE@263..264 "\n"
+      R_BRACE@264..265 "}"
+  NEWLINE@265..266 "\n"
+  NEWLINE@266..267 "\n"
+  GLOBAL_BLOCK@267..329
+    GLOBAL_KW@267..273 "global"
+    WHITESPACE@273..274 " "
+    L_BRACE@274..275 "{"
+    NEWLINE@275..276 "\n"
+    WHITESPACE@276..278 "  "
+    STATE_FIELD@278..327
+      IDENT@278..286 "operator"
+      COLON@286..287 ":"
+      WHITESPACE@287..288 " "
+      OPT_TYPE@288..295
+        TYPE_REF@288..294
+          PATH@288..294
+            IDENT@288..294 "String"
+        QUESTION@294..295 "?"
+      WHITESPACE@295..296 " "
+      EQ@296..297 "="
+      WHITESPACE@297..298 " "
+      LITERAL_EXPR@298..302
+        NONE_KW@298..302 "none"
+      WHITESPACE@302..303 " "
+      WRITABLE_BY@303..327
+        WRITABLE_BY_KW@303..314 "writable_by"
+        WHITESPACE@314..315 " "
+        L_BRACKET@315..316 "["
+        SCOPE_REF@316..320
+          IDENT@316..320 "Main"
+        COMMA@320..321 ","
+        WHITESPACE@321..322 " "
+        SCOPE_REF@322..326
+          AT@322..323 "@"
+          APP_KW@323..326 "app"
+        R_BRACKET@326..327 "]"
+    NEWLINE@327..328 "\n"
+    R_BRACE@328..329 "}"
+  NEWLINE@329..330 "\n"
+  NEWLINE@330..331 "\n"
+  API_DECL@331..970
+    API_KW@331..334 "api"
+    WHITESPACE@334..335 " "
+    IDENT@335..342 "Backend"
+    WHITESPACE@342..343 " "
+    L_BRACE@343..344 "{"
+    NEWLINE@344..345 "\n"
+    WHITESPACE@345..347 "  "
+    API_SETTING@347..373
+      IDENT@347..355 "base_url"
+      WHITESPACE@355..356 " "
+      EQ@356..357 "="
+      WHITESPACE@357..358 " "
+      FIELD_EXPR@358..373
+        SCOPE_EXPR@358..364
+          CONFIG_KW@358..364 "config"
+        DOT@364..365 "."
+        IDENT@365..373 "base_url"
+    NEWLINE@373..374 "\n"
+    WHITESPACE@374..376 "  "
+    API_SETTING@376..388
+      IDENT@376..383 "timeout"
+      WHITESPACE@383..384 " "
+      EQ@384..385 "="
+      WHITESPACE@385..386 " "
+      LITERAL_EXPR@386..388
+        DURATION@386..388 "5s"
+    NEWLINE@388..389 "\n"
+    WHITESPACE@389..391 "  "
+    API_SETTING@391..431
+      IDENT@391..398 "headers"
+      WHITESPACE@398..399 " "
+      EQ@399..400 "="
+      WHITESPACE@400..401 " "
+      RECORD_LIT@401..431
+        L_BRACE@401..402 "{"
+        WHITESPACE@402..403 " "
+        RECORD_ENTRY@403..429
+          STRING_LIT@403..413
+            STRING_START@403..404 "\""
+            STRING_TEXT@404..412 "X-Client"
+            STRING_END@412..413 "\""
+          COLON@413..414 ":"
+          WHITESPACE@414..415 " "
+          STRING_LIT@415..429
+            STRING_START@415..416 "\""
+            STRING_TEXT@416..428 "gigi-station"
+            STRING_END@428..429 "\""
+        WHITESPACE@429..430 " "
+        R_BRACE@430..431 "}"
+    NEWLINE@431..432 "\n"
+    NEWLINE@432..433 "\n"
+    WHITESPACE@433..435 "  "
+    ENDPOINT_DECL@435..528
+      IDENT@435..438 "GET"
+      WHITESPACE@438..439 " "
+      IDENT@439..443 "list"
+      PARAM_LIST@443..500
+        L_PAREN@443..444 "("
+        PARAM@444..459
+          IDENT@444..448 "path"
+          WHITESPACE@448..449 " "
+          IDENT@449..451 "id"
+          COLON@451..452 ":"
+          WHITESPACE@452..453 " "
+          TYPE_REF@453..459
+            PATH@453..459
+              IDENT@453..459 "String"
+        COMMA@459..460 ","
+        WHITESPACE@460..461 " "
+        PARAM@461..477
+          IDENT@461..466 "query"
+          WHITESPACE@466..467 " "
+          IDENT@467..472 "limit"
+          COLON@472..473 ":"
+          WHITESPACE@473..474 " "
+          TYPE_REF@474..477
+            PATH@474..477
+              IDENT@474..477 "Int"
+        COMMA@477..478 ","
+        WHITESPACE@478..479 " "
+        PARAM@479..499
+          IDENT@479..485 "header"
+          WHITESPACE@485..486 " "
+          IDENT@486..491 "trace"
+          COLON@491..492 ":"
+          WHITESPACE@492..493 " "
+          TYPE_REF@493..499
+            PATH@493..499
+              IDENT@493..499 "String"
+        R_PAREN@499..500 ")"
+      WHITESPACE@500..501 " "
+      STRING_LIT@501..511
+        STRING_START@501..502 "\""
+        STRING_TEXT@502..506 "/v1/"
+        STRING_INTERP@506..510
+          INTERP_START@506..507 "{"
+          IDENT_EXPR@507..509
+            IDENT@507..509 "id"
+          INTERP_END@509..510 "}"
+        STRING_END@510..511 "\""
+      WHITESPACE@511..512 " "
+      ARROW@512..514 "->"
+      WHITESPACE@514..515 " "
+      TYPE_REF@515..528
+        PATH@515..519
+          IDENT@515..519 "List"
+        TYPE_ARG_LIST@519..528
+          LT@519..520 "<"
+          TYPE_REF@520..527
+            PATH@520..527
+              IDENT@520..527 "Payload"
+          GT@527..528 ">"
+    NEWLINE@528..529 "\n"
+    WHITESPACE@529..531 "  "
+    ENDPOINT_DECL@531..639
+      IDENT@531..535 "POST"
+      WHITESPACE@535..536 " "
+      IDENT@536..542 "create"
+      PARAM_LIST@542..565
+        L_PAREN@542..543 "("
+        PARAM@543..564
+          IDENT@543..547 "body"
+          WHITESPACE@547..548 " "
+          IDENT@548..555 "payload"
+          COLON@555..556 ":"
+          WHITESPACE@556..557 " "
+          TYPE_REF@557..564
+            PATH@557..564
+              IDENT@557..564 "Payload"
+        R_PAREN@564..565 ")"
+      WHITESPACE@565..566 " "
+      STRING_LIT@566..577
+        STRING_START@566..567 "\""
+        STRING_TEXT@567..576 "/v1/items"
+        STRING_END@576..577 "\""
+      WHITESPACE@577..578 " "
+      IDENT@578..582 "json"
+      WHITESPACE@582..583 " "
+      ARROW@583..585 "->"
+      WHITESPACE@585..586 " "
+      TYPE_REF@586..593
+        PATH@586..593
+          IDENT@586..593 "Payload"
+      WHITESPACE@593..594 " "
+      ENDPOINT_SETTINGS@594..639
+        L_BRACE@594..595 "{"
+        NEWLINE@595..596 "\n"
+        WHITESPACE@596..600 "    "
+        API_SETTING@600..613
+          IDENT@600..607 "timeout"
+          WHITESPACE@607..608 " "
+          EQ@608..609 "="
+          WHITESPACE@609..610 " "
+          LITERAL_EXPR@610..613
+            DURATION@610..613 "10s"
+        NEWLINE@613..614 "\n"
+        WHITESPACE@614..618 "    "
+        API_SETTING@618..635
+          IDENT@618..628 "idempotent"
+          WHITESPACE@628..629 " "
+          EQ@629..630 "="
+          WHITESPACE@630..631 " "
+          LITERAL_EXPR@631..635
+            TRUE_KW@631..635 "true"
+        NEWLINE@635..636 "\n"
+        WHITESPACE@636..638 "  "
+        R_BRACE@638..639 "}"
+    NEWLINE@639..640 "\n"
+    WHITESPACE@640..642 "  "
+    ENDPOINT_DECL@642..721
+      IDENT@642..646 "POST"
+      WHITESPACE@646..647 " "
+      IDENT@647..653 "upload"
+      PARAM_LIST@653..690
+        L_PAREN@653..654 "("
+        PARAM@654..669
+          IDENT@654..658 "part"
+          WHITESPACE@658..659 " "
+          IDENT@659..663 "file"
+          COLON@663..664 ":"
+          WHITESPACE@664..665 " "
+          TYPE_REF@665..669
+            PATH@665..669
+              IDENT@665..669 "File"
+        COMMA@669..670 ","
+        WHITESPACE@670..671 " "
+        PARAM@671..689
+          IDENT@671..675 "part"
+          WHITESPACE@675..676 " "
+          IDENT@676..680 "meta"
+          COLON@680..681 ":"
+          WHITESPACE@681..682 " "
+          TYPE_REF@682..689
+            PATH@682..689
+              IDENT@682..689 "Payload"
+        R_PAREN@689..690 ")"
+      WHITESPACE@690..691 " "
+      STRING_LIT@691..703
+        STRING_START@691..692 "\""
+        STRING_TEXT@692..702 "/v1/upload"
+        STRING_END@702..703 "\""
+      WHITESPACE@703..704 " "
+      IDENT@704..713 "multipart"
+      WHITESPACE@713..714 " "
+      ARROW@714..716 "->"
+      WHITESPACE@716..717 " "
+      TYPE_REF@717..721
+        PATH@717..721
+          IDENT@717..721 "Unit"
+    NEWLINE@721..722 "\n"
+    WHITESPACE@722..724 "  "
+    ENDPOINT_DECL@724..783
+      IDENT@724..727 "PUT"
+      WHITESPACE@727..728 " "
+      IDENT@728..739 "form_submit"
+      PARAM_LIST@739..759
+        L_PAREN@739..740 "("
+        PARAM@740..758
+          IDENT@740..744 "body"
+          WHITESPACE@744..745 " "
+          IDENT@745..749 "data"
+          COLON@749..750 ":"
+          WHITESPACE@750..751 " "
+          TYPE_REF@751..758
+            PATH@751..758
+              IDENT@751..758 "Payload"
+        R_PAREN@758..759 ")"
+      WHITESPACE@759..760 " "
+      STRING_LIT@760..770
+        STRING_START@760..761 "\""
+        STRING_TEXT@761..769 "/v1/form"
+        STRING_END@769..770 "\""
+      WHITESPACE@770..771 " "
+      IDENT@771..775 "form"
+      WHITESPACE@775..776 " "
+      ARROW@776..778 "->"
+      WHITESPACE@778..779 " "
+      TYPE_REF@779..783
+        PATH@779..783
+          IDENT@779..783 "Unit"
+    NEWLINE@783..784 "\n"
+    WHITESPACE@784..786 "  "
+    ENDPOINT_DECL@786..857
+      IDENT@786..791 "PATCH"
+      WHITESPACE@791..792 " "
+      IDENT@792..798 "update"
+      PARAM_LIST@798..835
+        L_PAREN@798..799 "("
+        PARAM@799..814
+          IDENT@799..803 "path"
+          WHITESPACE@803..804 " "
+          IDENT@804..806 "id"
+          COLON@806..807 ":"
+          WHITESPACE@807..808 " "
+          TYPE_REF@808..814
+            PATH@808..814
+              IDENT@808..814 "String"
+        COMMA@814..815 ","
+        WHITESPACE@815..816 " "
+        PARAM@816..834
+          IDENT@816..820 "body"
+          WHITESPACE@820..821 " "
+          IDENT@821..825 "data"
+          COLON@825..826 ":"
+          WHITESPACE@826..827 " "
+          TYPE_REF@827..834
+            PATH@827..834
+              IDENT@827..834 "Payload"
+        R_PAREN@834..835 ")"
+      WHITESPACE@835..836 " "
+      STRING_LIT@836..846
+        STRING_START@836..837 "\""
+        STRING_TEXT@837..841 "/v1/"
+        STRING_INTERP@841..845
+          INTERP_START@841..842 "{"
+          IDENT_EXPR@842..844
+            IDENT@842..844 "id"
+          INTERP_END@844..845 "}"
+        STRING_END@845..846 "\""
+      WHITESPACE@846..847 " "
+      ARROW@847..849 "->"
+      WHITESPACE@849..850 " "
+      TYPE_REF@850..857
+        PATH@850..857
+          IDENT@850..857 "Payload"
+    NEWLINE@857..858 "\n"
+    WHITESPACE@858..860 "  "
+    ENDPOINT_DECL@860..909
+      IDENT@860..866 "DELETE"
+      WHITESPACE@866..867 " "
+      IDENT@867..873 "remove"
+      PARAM_LIST@873..890
+        L_PAREN@873..874 "("
+        PARAM@874..889
+          IDENT@874..878 "path"
+          WHITESPACE@878..879 " "
+          IDENT@879..881 "id"
+          COLON@881..882 ":"
+          WHITESPACE@882..883 " "
+          TYPE_REF@883..889
+            PATH@883..889
+              IDENT@883..889 "String"
+        R_PAREN@889..890 ")"
+      WHITESPACE@890..891 " "
+      STRING_LIT@891..901
+        STRING_START@891..892 "\""
+        STRING_TEXT@892..896 "/v1/"
+        STRING_INTERP@896..900
+          INTERP_START@896..897 "{"
+          IDENT_EXPR@897..899
+            IDENT@897..899 "id"
+          INTERP_END@899..900 "}"
+        STRING_END@900..901 "\""
+      WHITESPACE@901..902 " "
+      ARROW@902..904 "->"
+      WHITESPACE@904..905 " "
+      TYPE_REF@905..909
+        PATH@905..909
+          IDENT@905..909 "Unit"
+    NEWLINE@909..910 "\n"
+    WHITESPACE@910..912 "  "
+    ENDPOINT_DECL@912..968
+      IDENT@912..915 "SSE"
+      WHITESPACE@915..916 " "
+      IDENT@916..922 "stream"
+      PARAM_LIST@922..939
+        L_PAREN@922..923 "("
+        PARAM@923..938
+          IDENT@923..927 "path"
+          WHITESPACE@927..928 " "
+          IDENT@928..930 "id"
+          COLON@930..931 ":"
+          WHITESPACE@931..932 " "
+          TYPE_REF@932..938
+            PATH@932..938
+              IDENT@932..938 "String"
+        R_PAREN@938..939 ")"
+      WHITESPACE@939..940 " "
+      STRING_LIT@940..957
+        STRING_START@940..941 "\""
+        STRING_TEXT@941..945 "/v1/"
+        STRING_INTERP@945..949
+          INTERP_START@945..946 "{"
+          IDENT_EXPR@946..948
+            IDENT@946..948 "id"
+          INTERP_END@948..949 "}"
+        STRING_TEXT@949..956 "/events"
+        STRING_END@956..957 "\""
+      WHITESPACE@957..958 " "
+      ARROW@958..960 "->"
+      WHITESPACE@960..961 " "
+      TYPE_REF@961..968
+        PATH@961..968
+          IDENT@961..968 "Payload"
+    NEWLINE@968..969 "\n"
+    R_BRACE@969..970 "}"
+  NEWLINE@970..971 "\n"
+  NEWLINE@971..972 "\n"
+  STATION_DECL@972..987
+    STATION_KW@972..979 "station"
+    WHITESPACE@979..980 " "
+    IDENT@980..984 "Main"
+    WHITESPACE@984..985 " "
+    L_BRACE@985..986 "{"
+    R_BRACE@986..987 "}"
+  NEWLINE@987..988 "\n"

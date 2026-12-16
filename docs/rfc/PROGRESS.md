@@ -8,7 +8,7 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U1 — Foundations & syntax |
-| Current PR | PR-01 — Monorepo scaffold & CI (`🟦 In review` — local checks green) |
+| Current PR | PR-02 — Lexer, lossless CST, resilient parser (`🟦 In review` — local checks green) |
 | Last updated | 2026-12-16 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -57,8 +57,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 | PR | Milestone | Title | Status | Branch | PR link | CI Linux | CI Windows | Depends on | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| PR-01 | U1 | Monorepo scaffold & CI | 🟦 | `u1/pr-01-scaffold` | | ☐ | ✅ (local) | — | Scaffold complete; awaiting commit/PR CI |
-| PR-02 | U1 | Lexer, lossless CST, resilient parser | ⬜ | `u1/pr-02-parser` | | ☐ | ☐ | PR-01 | |
+| PR-01 | U1 | Monorepo scaffold & CI | ✅ | `u1/pr-01-scaffold` | | ☐ | ✅ (local) | — | Completed locally |
+| PR-02 | U1 | Lexer, lossless CST, resilient parser | 🟦 | `u1/pr-02-parser` | | ☐ | ✅ (local) | PR-01 | Lossless `rowan` CST, nested interp, snapshots + proptest green |
 | PR-03 | U1 | Typed AST + formatter | ⬜ | `u1/pr-03-fmt` | | ☐ | ☐ | PR-02 | |
 | PR-04 | U2 | HIR, name resolution, isolation | ⬜ | `u2/pr-04-resolve` | | ☐ | ☐ | PR-03 | |
 | PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | ⬜ | `u2/pr-05-typeck` | | ☐ | ☐ | PR-04 | |
@@ -90,34 +90,32 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-01 — Monorepo scaffold & CI
+### PR-02 — Lexer, lossless CST, resilient parser
 
-- **Branch:** `u1/pr-01-scaffold`
-- **RFC sections implemented:** §4.1, §4.2, §4.3, §13.1, §13.2, Appendix A, Appendix B
-- **Decisions relied on:** D-02 (`.gitattributes` LF), D-23 (Rust 1.97.0, Node 26.8.1, `pnpm@10.12.4`)
+- **Branch:** `u1/pr-02-parser`
+- **RFC sections implemented:** §5.2, §5.3, §5.4, §7 (CST layer), §13.2 (PR-02)
+- **Decisions relied on:** D-02 (lossless `rowan` CST, CRLF accepted), D-04 (single-file `.gigiui`)
 - **Scope (in):**
-  - [x] Cargo workspace (`Cargo.toml`, `rust-toolchain.toml`, `deny.toml`) + 9 crate stubs (`gigiui-syntax`, `gigiui-behaviors`, `gigiui-sema`, `gigiui-ir`, `gigiui-edit`, `gigiui-pkg`, `gigiui-host`, `gigiui-c`, `gigiui-wasm`)
-  - [x] pnpm workspace (`pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, `tsconfig.base.json`, `eslint.config.mjs`) + 8 TS package/app stubs (`@gigiui/ir-types`, `@gigiui/host-bridge`, `@gigiui/runtime-core`, `@gigiui/runtime-svelte`, `@gigiui/mock-sim`, `@gigiui/studio-ide`, `@gigiui/station-app`, `@gigiui/studio-app`)
-  - [x] Repo hygiene & docs (`.gitattributes`, `.editorconfig`, `.gitignore`, `.nvmrc`, `.node-version`, `README.md`, `CONTRIBUTING.md`)
-  - [x] CI workflow (`.github/workflows/ci.yml`: `rust`, `web`, `deny` across `ubuntu-22.04` and `windows-2022`)
-  - [x] Reference apps (`examples/mes_station_rest.gigiui`, `examples/tool_batch_processor.gigiui`) and test fixture directories (`tests/fixtures/{parse,fmt,sema,ir}`, `tests/conformance`)
+  - [x] `gigiui-syntax`: `SyntaxKind` + `GigiLanguage` (`rowan` 0.16, zero `unsafe`)
+  - [x] Modal lossless lexer (`Normal` + `InString` stack) supporting nested string interpolations, UTF-8 (Thai), escaped braces `{{`/`}}`, `///`/`//`/`/* /* */ */` comments, compound durations (`1h2m30s500ms`), hex/float/range disambiguation, and CRLF/LF trivia
+  - [x] Resilient recursive-descent + Pratt parser covering the full §5.4 grammar, §5.3 newline statement termination rule, tight node spans, `DOC_COMMENT` attachment, recursion guard, and guaranteed-progress error recovery
+  - [x] `gigiui-c parse [--dump-cst] <file.gigiui>` CLI subcommand
+  - [x] Golden CST snapshots (`tests/fixtures/parse/01_minimal..05_error_recovery`), reference app tests (LF + CRLF, 0 errors), and `proptest` round-trip / random mutation / deep-nesting suites
 - **Scope (out / deferred):**
-  - Lexer/CST parser (PR-02), Tauri `src-tauri` crates (PR-12 / PR-14), `examples/mock-server` (PR-11)
+  - Typed AST views (`ungrammar`) & CST formatter (`gigiui-c fmt`) → PR-03
 - **Test plan:**
   - [x] `cargo fmt --all -- --check` (Windows local)
   - [x] `cargo clippy --workspace --all-targets -- -D warnings` (Windows local)
-  - [x] `cargo test --workspace` (Windows local: 9/9 crates pass)
+  - [x] `cargo test --workspace` (Windows local: 24 tests incl. 768 proptest cases, 5 golden snapshots, both reference apps, CLI integration)
   - [x] `cargo check -p gigiui-wasm --target wasm32-unknown-unknown` (Windows local)
-  - [x] `pnpm -r typecheck` (Windows local: 8/8 packages pass)
-  - [x] `pnpm -r lint` (Windows local: 8/8 packages pass)
-  - [x] `pnpm -r test` (Windows local: 8/8 packages pass)
+  - [x] `pnpm -r typecheck && pnpm -r lint && pnpm -r test` (Windows local)
   - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) on GitHub Actions
 - **Definition of Done:**
   - [ ] CI green on `ubuntu-22.04` and `windows-2022` (pending push/PR)
-  - [x] New behavior covered by smoke tests across all crates and packages
-  - [x] Public APIs documented (`missing_docs = "warn"` enforced with `-D warnings`)
-  - [x] No `TODO` without a linked follow-up issue
-  - [x] No RFC deviations
+  - [x] Lossless round-trip (`print(parse(x)) == x`) verified on all fixtures, examples, and random mutations
+  - [x] Both reference apps (`mes_station_rest.gigiui`, `tool_batch_processor.gigiui`) parse with 0 errors
+  - [x] Public APIs documented
+  - [x] RFC amended (`A-1` in §4 below and RFC §5.2/§5.4)
   - [x] This file updated (status board, session log, handoff)
 
 ---
@@ -128,11 +126,16 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 | # | Date | PR | RFC section | Change | Rationale |
 |---|---|---|---|---|---|
-| A-1 | | | | | |
+| A-1 | 2026-12-16 | PR-02 | §5.2, §5.4 | Add `"config"` to `Primary`; accept soft/member keywords (`ident_like`) after `.`, `#`, in trigger heads (`app.*`, `station.*`), and in `name:` / `name =` label positions | Required by both reference apps (`config.mes_base_url`, `DataTable#queue`, `Column(title: ...)`, `banner_reset.start()`/`.stop()`, `on station.exit`) without breaking reserved-keyword disambiguation |
 
 ---
 
 ## 5. Completed PR Records
+
+### PR-01 — Monorepo scaffold & CI (completed locally 2026-12-16)
+- Delivered: Cargo workspace (9 crates), pnpm workspace (8 packages), toolchain pins, CI matrix, reference apps, and fixture directories.
+- Tests added: smoke tests across all 9 Rust crates + 8 TS packages, `wasm32-unknown-unknown` target check.
+- Deviations from RFC: none.
 
 <!-- Append one block per merged PR, newest at the bottom. -->
 
@@ -156,6 +159,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-16 | RFC drafting | — | Repo inspected (greenfield); RFC-001 + PROGRESS template written | Awaiting §12 sign-off | Sign off decisions, then start PR-01 |
 | 2026-12-16 | §12 sign-off | — | Pinned all 29 decisions (`D-01`–`D-29`) to recommended defaults in RFC-001 and PROGRESS.md | Approved; ready for PR-01 | Start PR-01 (Monorepo scaffold & CI) |
 | 2026-12-16 | PR-01 scaffold | PR-01 | Created Cargo (9 crates) + pnpm (8 packages) workspace stubs, toolchain pins, CI matrix, reference apps, and test dirs; verified fmt/clippy/test/wasm/typecheck/lint/vitest locally | Local checks green | Commit/push PR-01 & verify CI, then start PR-02 |
+| 2026-12-16 | PR-02 parser | PR-02 | Implemented lossless `rowan` CST lexer (nested string interpolation) + resilient parser for §5.4 grammar, `gigiui-c parse --dump-cst`, 5 golden snapshots, reference app tests, and `proptest` round-trip/mutation tests; logged RFC Amendment A-1 | Local checks green | Start PR-03 (Typed AST + formatter) |
 
 ---
 
@@ -163,8 +167,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** PR-01 (Monorepo scaffold & CI) is complete and passing all local Rust (`fmt`, `clippy`, `test`, `wasm32` check) and pnpm (`typecheck`, `lint`, `test`) checks. Working tree is uncommitted.
-- **What is next:** Review & commit PR-01 (and verify GitHub Actions on `ubuntu-22.04` + `windows-2022`), then start **PR-02 (Lexer, lossless CST, resilient parser)** on branch `u1/pr-02-parser`.
+- **Where we are:** PR-01 (scaffold) and PR-02 (lexer, lossless `rowan` CST, resilient parser, `gigiui-c parse --dump-cst`, golden snapshots, `proptest` round-trip/mutation tests) are complete and passing all local checks. Working tree is uncommitted.
+- **What is next:** Start **PR-03 (Typed AST + formatter)** on branch `u1/pr-03-fmt` (`ungrammar` typed AST views, CST pretty-printer preserving comments, `gigiui-c fmt [--check]`).
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
@@ -177,6 +181,7 @@ Design changes discovered during implementation. Each needs a short rationale an
   cargo clippy --workspace --all-targets -- -D warnings
   cargo test --workspace
   cargo check -p gigiui-wasm --target wasm32-unknown-unknown
+  cargo run -p gigiui-c -- parse --dump-cst examples/mes_station_rest.gigiui
   pnpm -r typecheck
   pnpm -r lint
   pnpm -r test

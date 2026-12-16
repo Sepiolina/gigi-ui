@@ -1,0 +1,23 @@
+app "ExprsAndPatterns" version "0.1.0" start Main
+
+enum Level { Low, Mid, High }
+
+station Main {
+  local {
+    a: Int = 0xFF + 1_000 * 2 - 3 / 1 % 2
+    b: Float = -3.14e-2
+    c: Duration = 1h2m30s500ms
+    d: String = "nested {"inner {a + 1}"} {{braces}} ภาษาไทย"
+    e: String = a ?? b ?? "fallback"
+    f: Bool = not false and true or 1 <= 2 and 3 != 4
+    g: String = if f then "yes" else "no"
+    h: Int = match a {
+      0 => 1,
+      1..10 => 2,
+      10..=20 | -1 => 3,
+      _ => 4,
+    }
+    arr: List<Int> = [1, 2, 3]
+    rec: Map<Int> = { "x": arr[0] ?? 0, y: 2 }
+  }
+}

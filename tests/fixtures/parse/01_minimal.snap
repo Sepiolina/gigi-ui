@@ -1,0 +1,77 @@
+---
+source: crates/gigiui-syntax/tests/parse_fixtures.rs
+expression: parsed.dump_cst()
+---
+SOURCE_FILE@0..250
+  APP_HEADER@0..156
+    DOC_COMMENT@0..72 "/// Minimal application fixture with metadata and nested block comments."
+    NEWLINE@72..73 "\n"
+    APP_KW@73..76 "app"
+    WHITESPACE@76..77 " "
+    STRING_LIT@77..86
+      STRING_START@77..78 "\""
+      STRING_TEXT@78..85 "Minimal"
+      STRING_END@85..86 "\""
+    WHITESPACE@86..87 " "
+    VERSION_KW@87..94 "version"
+    WHITESPACE@94..95 " "
+    STRING_LIT@95..102
+      STRING_START@95..96 "\""
+      STRING_TEXT@96..101 "1.0.0"
+      STRING_END@101..102 "\""
+    WHITESPACE@102..103 " "
+    START_KW@103..108 "start"
+    WHITESPACE@108..109 " "
+    IDENT@109..113 "Home"
+    WHITESPACE@113..114 " "
+    META_BLOCK@114..156
+      L_BRACE@114..115 "{"
+      NEWLINE@115..116 "\n"
+      WHITESPACE@116..118 "  "
+      META_ENTRY@118..126
+        IDENT@118..122 "lang"
+        WHITESPACE@122..123 " "
+        EQ@123..124 "="
+        WHITESPACE@124..125 " "
+        LITERAL_EXPR@125..126
+          INT@125..126 "1"
+      NEWLINE@126..127 "\n"
+      WHITESPACE@127..129 "  "
+      META_ENTRY@129..154
+        IDENT@129..134 "theme"
+        WHITESPACE@134..135 " "
+        EQ@135..136 "="
+        WHITESPACE@136..137 " "
+        STRING_LIT@137..154
+          STRING_START@137..138 "\""
+          STRING_TEXT@138..153 "industrial-dark"
+          STRING_END@153..154 "\""
+      NEWLINE@154..155 "\n"
+      R_BRACE@155..156 "}"
+  NEWLINE@156..157 "\n"
+  NEWLINE@157..158 "\n"
+  BLOCK_COMMENT@158..190 "/* outer /* nested */ comment */"
+  NEWLINE@190..191 "\n"
+  STATION_DECL@191..249
+    STATION_KW@191..198 "station"
+    WHITESPACE@198..199 " "
+    IDENT@199..203 "Home"
+    WHITESPACE@203..204 " "
+    L_BRACE@204..205 "{"
+    NEWLINE@205..206 "\n"
+    WHITESPACE@206..208 "  "
+    LINE_COMMENT@208..230 "// single-line comment"
+    NEWLINE@230..231 "\n"
+    WHITESPACE@231..233 "  "
+    TITLE_ITEM@233..247
+      TITLE_KW@233..238 "title"
+      WHITESPACE@238..239 " "
+      EQ@239..240 "="
+      WHITESPACE@240..241 " "
+      STRING_LIT@241..247
+        STRING_START@241..242 "\""
+        STRING_TEXT@242..246 "Home"
+        STRING_END@246..247 "\""
+    NEWLINE@247..248 "\n"
+    R_BRACE@248..249 "}"
+  NEWLINE@249..250 "\n"
