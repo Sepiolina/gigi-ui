@@ -12,7 +12,12 @@ config {
 }
 
 enum Phase { Idle, Submitting, Pass, Fail }
-enum ItemStatus { Queued = "QUEUED", InProgress = "IN_PROGRESS", Passed = "PASSED", Failed = "FAILED" }
+enum ItemStatus {
+  Queued = "QUEUED",
+  InProgress = "IN_PROGRESS",
+  Passed = "PASSED",
+  Failed = "FAILED",
+}
 
 type WorkItem = {
   serial: String,
@@ -78,8 +83,18 @@ station Login {
     Grid(cols: 12, gap: 16, padding: 32) {
       Heading(text: "Operator sign-in", span: 12)
       TextInput#badge(label: "Badge", bind: local.badge, autofocus: true, span: { sm: 12, lg: 6 })
-      Select#line(label: "Line", bind: local.line, options: ["L01", "L02", "L03"], span: { sm: 12, lg: 6 })
-      StatusBanner(tone: Tone.Danger, text: local.error ?? "", visible: local.error != none, span: 12)
+      Select#line(
+        label: "Line",
+        bind: local.line,
+        options: ["L01", "L02", "L03"],
+        span: { sm: 12, lg: 6 },
+      )
+      StatusBanner(
+        tone: Tone.Danger,
+        text: local.error ?? "",
+        visible: local.error != none,
+        span: 12,
+      )
       Button#sign_in(text: "Start shift", variant: Variant.Primary, busy: login.busy, span: 12)
     }
   }

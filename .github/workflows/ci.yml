@@ -82,8 +82,28 @@ jobs:
       - name: Run cargo-deny
         uses: EmbarkStudios/cargo-deny-action@v2
 
+  examples:
+    name: Examples (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Check formatting of reference apps
+        run: cargo run -p gigiui-c -- fmt --check examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
+
   # Future PR-gating jobs plugged in as milestones land (RFC-001 §13.1):
-  # - examples: gigiui-c fmt/check/build + cross-OS IR digest parity (PR-03 / PR-06)
+  # - examples: add gigiui-c check/build + cross-OS IR digest parity (PR-05 / PR-06)
   # - wasm: wasm32-unknown-unknown release build + size budget (PR-06)
   # - codegen-drift: IR TS types + descriptor registry drift check (PR-06)
   # - bundle: Tauri desktop builds for Windows & Linux (PR-12)

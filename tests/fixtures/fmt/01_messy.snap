@@ -1,0 +1,56 @@
+---
+source: crates/gigiui-syntax/tests/fmt_tests.rs
+expression: formatted
+---
+/// Messy formatting fixture: extra blank lines, bad indent, semicolons, comments, long lines.
+app "MessyApp" version "0.1.0" start Main {
+  lang = 1
+
+  theme = "industrial-dark"
+}
+
+enum State { Idle, Running, Done }
+
+type LongRecord = {
+  alpha_field: String,
+  beta_field: String,
+  gamma_field: String,
+  delta_field: String,
+  epsilon_field: Int,
+}
+
+station Main {
+  title = "Main Station"
+
+  local {
+    x: Int = 1 + 2 * 3 // trailing inline comment
+    /* block comment before field */
+    y: String = "hello {x}"
+  }
+
+  behaviors {
+    Timer t { every: 5s, autostart: true }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 8) {
+      Button#go(
+        text: "Run a very long action label that exceeds one hundred columns",
+        variant: Variant.Primary,
+        enabled: true,
+      )
+    }
+  }
+
+  events {
+    on station.enter drop_if_busy when local.x == 1 {
+      set local.x += 1
+
+      when local.x > 1 {
+        toast.info("done")
+      } else {
+        stop
+      }
+    }
+  }
+}

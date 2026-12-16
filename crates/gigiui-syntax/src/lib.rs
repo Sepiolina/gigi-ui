@@ -6,6 +6,8 @@
 //! - **Resilient recovery:** never panics on invalid or fuzzed inputs; emits structured
 //!   [`SyntaxError`] diagnostics with byte spans.
 
+pub mod ast;
+pub mod fmt;
 mod grammar;
 mod lexer;
 mod parser;
@@ -15,6 +17,8 @@ use std::fmt::Write as _;
 
 use rowan::{GreenNode, NodeOrToken};
 
+pub use crate::ast::AstNode;
+pub use crate::fmt::{format_node, format_parse, format_source};
 pub use crate::lexer::SyntaxError;
 pub use crate::syntax_kind::{GigiLanguage, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 pub use rowan::{TextRange, TextSize};
@@ -40,6 +44,12 @@ impl Parse {
     #[must_use]
     pub fn syntax(&self) -> SyntaxNode {
         SyntaxNode::new_root(self.green.clone())
+    }
+
+    /// Returns the typed [`ast::SourceFile`] root view over the CST.
+    #[must_use]
+    pub fn tree(&self) -> ast::SourceFile {
+        ast::SourceFile::cast(self.syntax()).expect("root node is always SOURCE_FILE")
     }
 
     /// Returns the underlying `rowan::GreenNode`.

@@ -27,7 +27,9 @@ api Tools {
   auth = profile("tools")
   timeout = 30s
 
-  POST upload(files: List<File>, meta: UploadMeta) "/batches" multipart -> BatchJob { timeout = 120s }
+  POST upload(files: List<File>, meta: UploadMeta) "/batches" multipart -> BatchJob {
+    timeout = 120s
+  }
   SSE log(id: String) "/batches/{id}/log" -> LogLine
   GET results(id: String) "/batches/{id}/results" -> List<ResultRow>
   GET report(id: String) "/batches/{id}/report.xlsx" -> File
