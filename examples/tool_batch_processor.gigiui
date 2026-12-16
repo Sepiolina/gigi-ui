@@ -1,0 +1,187 @@
+/// Reference App 2 — internal engineering tool (replaces a Tkinter batch uploader).
+/// Validates: file pick + drag-drop, multipart upload, SSE log feed, result table, Save-As download.
+app "Batch Processor" version "0.1.0" start Setup {
+  lang = 1
+  theme = "industrial-light"
+}
+
+config {
+  tools_base_url: String
+}
+
+enum JobState { Queued, Running, Done, Failed }
+enum LogLevel { Debug, Info, Warn, Error }
+
+type UploadMeta = { operator_id: String, recipe: String }
+type BatchJob = { id: String, state: JobState }
+type LogLine = { ts: Timestamp, level: LogLevel, text: String }
+type ResultRow = { name: String, value: Float, unit: String, pass: Bool }
+
+global {
+  operator_id: String? = none writable_by [Setup]
+  recipe: String = "default" writable_by [Setup]
+}
+
+api Tools {
+  base_url = config.tools_base_url
+  auth = profile("tools")
+  timeout = 30s
+
+  POST upload(files: List<File>, meta: UploadMeta) "/batches" multipart -> BatchJob { timeout = 120s }
+  SSE log(id: String) "/batches/{id}/log" -> LogLine
+  GET results(id: String) "/batches/{id}/results" -> List<ResultRow>
+  GET report(id: String) "/batches/{id}/report.xlsx" -> File
+}
+
+station Setup {
+  title = "Setup"
+
+  local {
+    operator: String = global.operator_id ?? ""
+    recipe: String = global.recipe
+  }
+
+  layout {
+    Panel(title: "Batch processor — setup", padding: 32) {
+      TextInput#op(label: "Operator ID", bind: local.operator, autofocus: true)
+      Select#recipe(label: "Recipe", bind: local.recipe, options: ["default", "fast", "full-sweep"])
+      Button#go(text: "Continue", variant: Variant.Primary, enabled: trim(local.operator) != "")
+    }
+  }
+
+  events {
+    on go.click {
+      set global.operator_id = trim(local.operator)
+      set global.recipe = local.recipe
+      goto Processor
+    }
+  }
+}
+
+station Processor {
+  title = "Batch processor"
+
+  local {
+    files: List<File> = []
+    job: BatchJob? = none
+    log: List<LogLine> = []
+    results: List<ResultRow> = []
+    fail_count: Int = 0
+    status: String = "Pick or drop CSV files"
+  }
+
+  behaviors {
+    FilePicker picker { filters: [{ name: "CSV files", extensions: ["csv"] }], multiple: true }
+    HttpStream feed { source: Tools.log }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 16) {
+      FileDropZone#drop(span: { sm: 12, lg: 8 }, accept: [".csv"], hint: "Drop CSV files here")
+      Flex(span: { sm: 12, lg: 4 }, direction: "column", gap: 8) {
+        Button#browse(text: "Browse…")
+        Button#run(
+          text: "Upload & process",
+          variant: Variant.Primary,
+          enabled: len(local.files) > 0,
+          busy: process.busy,
+        )
+        Button#save(text: "Save report as…", enabled: local.job != none)
+        Button#back(text: "Change operator", variant: Variant.Ghost)
+      }
+      Text(span: 12, text: "{len(local.files)} file(s) selected · {local.status}")
+      LogView#log(
+        span: { sm: 12, lg: 6 },
+        rows: local.log,
+        time: row.ts,
+        level: "{row.level}",
+        text: row.text,
+        follow: true,
+        height: 360,
+      )
+      DataTable#results(span: { sm: 12, lg: 6 }, rows: local.results, row_key: "name", height: 360) {
+        Column(title: "Name", value: row.name)
+        Column(title: "Value", value: "{row.value} {row.unit}", align: "right")
+        Column(
+          title: "Result",
+          value: if row.pass then "PASS" else "FAIL",
+          tone: if row.pass then Tone.Success else Tone.Danger,
+        )
+      }
+    }
+  }
+
+  events {
+    on browse.click drop_if_busy {
+      match await picker.open() {
+        Some(files) => set local.files = files
+        None => stop
+      }
+    }
+
+    on drop.dropped(files) {
+      set local.files = files
+    }
+
+    on run.click as process drop_if_busy when global.operator_id is Some(op) {
+      set local.log = []
+      set local.results = []
+      set local.status = "Uploading {len(local.files)} file(s)…"
+      match await Tools.upload(local.files, { operator_id: op, recipe: global.recipe }) {
+        Ok(job) => {
+          set local.job = job
+          set local.status = "Processing job {job.id}"
+          feed.open(job.id)
+        }
+        Err(Status(413, _)) => toast.error("Files are too large for the server")
+        Err(e) => {
+          set local.status = "Upload failed"
+          toast.error("Upload failed: {e.message}")
+          audio.play(Cue.Fail)
+        }
+      }
+    }
+
+    on feed.message(line) {
+      set local.log += [line]
+    }
+
+    on feed.error(e) {
+      toast.warn("Log stream interrupted: {e.message}")
+    }
+
+    on feed.closed when local.job is Some(job) {
+      match await Tools.results(job.id) {
+        Ok(rows) => {
+          set local.results = rows
+          set local.fail_count = 0
+          for r in rows {
+            when not r.pass {
+              set local.fail_count += 1
+            }
+          }
+          set local.status = "Done: {len(rows)} results, {local.fail_count} failed"
+          audio.play(if local.fail_count == 0 then Cue.Pass else Cue.Fail)
+        }
+        Err(e) => toast.error("Could not load results: {e.message}")
+      }
+    }
+
+    on save.click drop_if_busy when local.job is Some(job) {
+      match await Tools.report(job.id) {
+        Ok(report) => {
+          match await picker.save_as(report, "report-{job.id}.xlsx") {
+            Ok(Saved(name)) => toast.success("Saved {name}")
+            Ok(Cancelled) => stop
+            Err(e) => toast.error("Save failed: {e.message}")
+          }
+        }
+        Err(e) => toast.error("Download failed: {e.message}")
+      }
+    }
+
+    on back.click {
+      goto Setup
+    }
+  }
+}

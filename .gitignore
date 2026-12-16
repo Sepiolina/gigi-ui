@@ -1,0 +1,29 @@
+# Rust
+/target
+**/*.rs.bk
+crates/gigiui-wasm/pkg
+
+# Node / pnpm / frontend
+node_modules
+dist
+.svelte-kit
+coverage
+*.tsbuildinfo
+
+# Secrets & signing keys (RFC-001 §11.5)
+*.ed25519
+*.key
+.env
+.env.local
+.env.*.local
+
+# Built packages
+*.gigiui.pkg
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json

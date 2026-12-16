@@ -1,0 +1,40 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/gigiui-syntax",
+    "crates/gigiui-behaviors",
+    "crates/gigiui-sema",
+    "crates/gigiui-ir",
+    "crates/gigiui-edit",
+    "crates/gigiui-pkg",
+    "crates/gigiui-host",
+    "crates/gigiui-c",
+    "crates/gigiui-wasm",
+]
+# Future workspace members added in later PRs (RFC-001 §4.1, §13):
+# - examples/mock-server (PR-11)
+# - apps/station-tauri/src-tauri (PR-12)
+# - apps/studio-tauri/src-tauri (PR-14)
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.97"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Sepiolina/gigi-ui"
+
+[workspace.dependencies]
+gigiui-syntax = { path = "crates/gigiui-syntax" }
+gigiui-behaviors = { path = "crates/gigiui-behaviors" }
+gigiui-sema = { path = "crates/gigiui-sema" }
+gigiui-ir = { path = "crates/gigiui-ir" }
+gigiui-edit = { path = "crates/gigiui-edit" }
+gigiui-pkg = { path = "crates/gigiui-pkg" }
+gigiui-host = { path = "crates/gigiui-host" }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+all = "warn"

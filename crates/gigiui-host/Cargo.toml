@@ -1,0 +1,14 @@
+[package]
+name = "gigiui-host"
+description = "Tauri-agnostic host services: ApiTransport, PackageSource, ScopeRegistry, HTTP, files, watcher, audio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gigiui-pkg.workspace = true
+
+[lints]
+workspace = true

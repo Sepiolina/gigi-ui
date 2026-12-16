@@ -1,0 +1,18 @@
+[package]
+name = "gigiui-wasm"
+description = "WASM facade over the gigi-ui compiler and edit engine for GIGI Studio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gigiui-edit.workspace = true
+gigiui-ir.workspace = true
+
+[lints]
+workspace = true

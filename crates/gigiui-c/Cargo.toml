@@ -1,0 +1,21 @@
+[package]
+name = "gigiui-c"
+description = "CLI compiler, formatter, verifier, and packager for .gigiui applications"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "gigiui-c"
+path = "src/main.rs"
+
+[dependencies]
+gigiui-ir.workspace = true
+gigiui-pkg.workspace = true
+gigiui-sema.workspace = true
+gigiui-syntax.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,27 @@
+# Contributing to `gigi-ui`
+
+This repository is built incrementally following [RFC-001](docs/rfc/RFC-001-GIGI-UI.md) and tracked PR by PR in [PROGRESS.md](docs/rfc/PROGRESS.md).
+
+## Architectural Boundaries
+
+1. **Compiler crates stay pure (`gigiui-syntax`, `gigiui-behaviors`, `gigiui-sema`, `gigiui-ir`, `gigiui-edit`):**
+   no filesystem I/O, Tokio, or Tauri dependencies, so everything compiles cleanly to `wasm32-unknown-unknown`.
+2. **Host logic stays Tauri-agnostic (`gigiui-host`):**
+   `apps/*/src-tauri` crates are thin IPC adapters so host services are tested directly with `cargo test`.
+3. **Runtime core stays framework-agnostic (`@gigiui/runtime-core`):**
+   no DOM or Svelte imports; event sheet execution, concurrency policies, and station teardown run under Vitest with a virtual clock and `FakeHost`.
+4. **Line endings:** `.gitattributes` enforces LF across all source and `.gigiui` files so builds produce identical IR digests on Windows and Linux.
+
+## PR Definition of Done
+
+Before opening or merging a PR:
+
+- [ ] `cargo fmt --all -- --check`
+- [ ] `cargo clippy --workspace --all-targets -- -D warnings`
+- [ ] `cargo test --workspace`
+- [ ] `pnpm -r typecheck && pnpm -r lint && pnpm -r test`
+- [ ] CI green on both `ubuntu-22.04` and `windows-2022`
+- [ ] New diagnostics include both failing and passing fixtures
+- [ ] Public Rust and TS APIs have doc comments
+- [ ] `docs/rfc/PROGRESS.md` is updated (status board, session log, handoff notes)
+- [ ] If design details change during implementation, amend `docs/rfc/RFC-001-GIGI-UI.md` and log the amendment in `docs/rfc/PROGRESS.md` §4

@@ -1,0 +1,252 @@
+/// Reference App 1 — REST-first MES shop-floor station.
+/// Validates: REST GET/POST, polling without overlap, double-scan protection,
+/// strict local teardown (timers, requests, listeners) on station.exit.
+app "MES Station (REST)" version "0.1.0" start Login {
+  lang = 1
+  theme = "industrial-dark"
+}
+
+config {
+  mes_base_url: String
+  refresh_every: Duration = 5s
+}
+
+enum Phase { Idle, Submitting, Pass, Fail }
+enum ItemStatus { Queued = "QUEUED", InProgress = "IN_PROGRESS", Passed = "PASSED", Failed = "FAILED" }
+
+type WorkItem = {
+  serial: String,
+  status: ItemStatus,
+  operation: String,
+  updated_at: Timestamp,
+}
+type LoginRequest = { badge: String, line_id: String }
+type Session = { operator_id: String, display_name: String }
+type ScanRequest = { serial: String, operator_id: String, line_id: String }
+type ScanResult = { serial: String, verdict: ItemStatus, message: String }
+
+global {
+  operator_id: String? = none writable_by [Login, @app]
+  operator_name: String = "" writable_by [Login, @app]
+  line_id: String? = none writable_by [Login]
+  scans_today: Int = 0 writable_by [ShopFloor]
+}
+
+api Mes {
+  base_url = config.mes_base_url
+  auth = profile("mes")
+  timeout = 5s
+  retry = { max: 2, backoff: 250ms } // idempotent endpoints only
+  headers = { "X-Line-Id": global.line_id ?? "" }
+  json_case = "camel"
+
+  POST login(req: LoginRequest) "/auth/operator" -> Session
+  GET items(line: String, limit: Int) "/lines/{line}/items" -> List<WorkItem>
+  POST scan(req: ScanRequest) "/scans" -> ScanResult { timeout = 8s }
+}
+
+// ---- App scope: lives for the whole session ----
+behaviors {
+  KeyInput app_keys { hotkeys: [Key.F12] }
+}
+
+events {
+  // F12 anywhere: end the shift. global.line_id is writable only by Login,
+  // so resetting it here would be E1201.
+  on app_keys.hotkey(key) when key == Key.F12 {
+    reset global.operator_id
+    reset global.operator_name
+    goto Login
+  }
+}
+
+// ---- Station 1: sign-in / context ----
+station Login {
+  title = "Sign in"
+
+  local {
+    badge: String = ""
+    line: String = global.line_id ?? "L01"
+    error: String? = none
+  }
+
+  behaviors {
+    KeyInput badge_scanner { wedge: { prefix: Key.F9, suffix: Key.Enter, min_length: 4 } }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 32) {
+      Heading(text: "Operator sign-in", span: 12)
+      TextInput#badge(label: "Badge", bind: local.badge, autofocus: true, span: { sm: 12, lg: 6 })
+      Select#line(label: "Line", bind: local.line, options: ["L01", "L02", "L03"], span: { sm: 12, lg: 6 })
+      StatusBanner(tone: Tone.Danger, text: local.error ?? "", visible: local.error != none, span: 12)
+      Button#sign_in(text: "Start shift", variant: Variant.Primary, busy: login.busy, span: 12)
+    }
+  }
+
+  events {
+    on badge_scanner.scan(code) {
+      set local.badge = code
+      set local.error = none
+    }
+
+    on sign_in.click as login drop_if_busy {
+      when local.badge == "" {
+        set local.error = "Scan or type your badge"
+        audio.play(Cue.Warn)
+      } else {
+        set local.error = none
+        match await Mes.login({ badge: local.badge, line_id: local.line }) {
+          Ok(s) => {
+            set global.operator_id = s.operator_id
+            set global.operator_name = s.display_name
+            set global.line_id = local.line
+            goto ShopFloor
+          }
+          Err(Status(401, _)) => {
+            set local.error = "Unknown badge"
+            audio.play(Cue.Fail)
+          }
+          Err(e) => {
+            set local.error = "Sign-in failed: {e.message}"
+            audio.play(Cue.Fail)
+          }
+        }
+      }
+    }
+  }
+}
+
+// ---- Station 2: live shop floor ----
+station ShopFloor {
+  title = "Shop floor"
+
+  local {
+    phase: Phase = Phase.Idle
+    active_item: String? = none
+    message: String = "Scan a serial number"
+    items: List<WorkItem> = []
+    online: Bool = true
+  }
+
+  behaviors {
+    KeyInput scanner {
+      hotkeys: [Key.F5, Key.Escape],
+      wedge: { prefix: Key.F9, suffix: Key.Enter, min_length: 6 },
+    }
+    Timer refresh { every: config.refresh_every, autostart: true, immediate: true }
+    Timer banner_reset { once: 3s }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 16) {
+      StatusBanner#banner(
+        span: 12,
+        size: Size.Giant,
+        text: local.message,
+        tone: match local.phase {
+          Phase.Idle => Tone.Neutral,
+          Phase.Submitting => Tone.Info,
+          Phase.Pass => Tone.Success,
+          Phase.Fail => Tone.Danger,
+        },
+      )
+      KeyValue(span: { sm: 12, lg: 9 }, items: [
+        { label: "Operator", value: global.operator_name },
+        { label: "Line", value: global.line_id ?? "-" },
+        { label: "Active item", value: local.active_item ?? "-" },
+        { label: "Scans today", value: "{global.scans_today}" },
+      ])
+      Badge(
+        span: { sm: 12, lg: 3 },
+        text: if local.online then "MES ONLINE" else "MES OFFLINE",
+        tone: if local.online then Tone.Success else Tone.Danger,
+      )
+      DataTable#queue(span: 12, rows: local.items, row_key: "serial", height: 420) {
+        Column(title: "Serial", value: row.serial, width: 200)
+        Column(title: "Operation", value: row.operation)
+        Column(
+          title: "Status",
+          value: "{row.status}",
+          tone: match row.status {
+            ItemStatus.Passed => Tone.Success,
+            ItemStatus.Failed => Tone.Danger,
+            ItemStatus.Queued | ItemStatus.InProgress => Tone.Neutral,
+          },
+        )
+        Column(title: "Updated", value: format_time(row.updated_at, "HH:mm:ss"), width: 120)
+      }
+    }
+  }
+
+  events {
+    // Polling: drop_if_busy means polls never overlap when the MES is slow.
+    on refresh.tick drop_if_busy when global.line_id is Some(line) {
+      match await Mes.items(line, 50) {
+        Ok(list) => {
+          set local.items = list
+          set local.online = true
+        }
+        Err(_) => set local.online = false
+      }
+    }
+
+    // Scan → submit. A second scan while submitting is dropped (with a warn cue).
+    on scanner.scan(code) as submit drop_if_busy(feedback: Cue.Warn)
+        when global.operator_id is Some(op), global.line_id is Some(line) {
+      banner_reset.stop()
+      set local.phase = Phase.Submitting
+      set local.active_item = code
+      set local.message = "Submitting {code}…"
+      match await Mes.scan({ serial: code, operator_id: op, line_id: line }) {
+        Ok(r) => {
+          set global.scans_today += 1
+          set local.message = r.message
+          when r.verdict == ItemStatus.Passed {
+            set local.phase = Phase.Pass
+            audio.play(Cue.Pass)
+          } else {
+            set local.phase = Phase.Fail
+            audio.play(Cue.Fail)
+          }
+        }
+        Err(Timeout) => {
+          set local.phase = Phase.Fail
+          set local.message = "MES timeout — rescan {code}"
+          audio.play(Cue.Fail)
+        }
+        Err(Status(409, _)) => {
+          set local.phase = Phase.Fail
+          set local.message = "{code} was already submitted"
+          audio.play(Cue.Warn)
+        }
+        Err(e) => {
+          set local.phase = Phase.Fail
+          set local.message = "Submit failed: {e.message}"
+          audio.play(Cue.Fail)
+        }
+      }
+      banner_reset.start()
+    }
+
+    on banner_reset.tick {
+      set local.phase = Phase.Idle
+      set local.message = "Scan a serial number"
+      reset local.active_item
+    }
+
+    on scanner.hotkey(key) {
+      match key {
+        Key.F5 => refresh.restart()
+        Key.Escape => goto Login
+        _ => stop
+      }
+    }
+
+    // Synchronous only (E4001). Timers, the in-flight scan request and all
+    // listeners are cancelled by the runtime right after this handler.
+    on station.exit {
+      toast.info("Leaving shop floor")
+    }
+  }
+}

@@ -1,0 +1,15 @@
+[package]
+name = "gigiui-edit"
+description = "Lossless CST edit-command engine powering GIGI Studio visual-to-text sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gigiui-sema.workspace = true
+gigiui-syntax.workspace = true
+
+[lints]
+workspace = true

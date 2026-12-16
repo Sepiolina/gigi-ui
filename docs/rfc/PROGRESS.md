@@ -6,9 +6,9 @@
 | Field | Value |
 |---|---|
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
-| RFC status | Approved — §12 pinned to recommended defaults (ready for PR-01) |
-| Current milestone | — (ready to start U1) |
-| Current PR | — (next: PR-01) |
+| RFC status | Approved — §12 pinned to recommended defaults |
+| Current milestone | U1 — Foundations & syntax |
+| Current PR | PR-01 — Monorepo scaffold & CI (`🟦 In review` — local checks green) |
 | Last updated | 2026-12-16 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -57,7 +57,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 | PR | Milestone | Title | Status | Branch | PR link | CI Linux | CI Windows | Depends on | Notes |
 |---|---|---|---|---|---|---|---|---|---|
-| PR-01 | U1 | Monorepo scaffold & CI | ⬜ | `u1/pr-01-scaffold` | | ☐ | ☐ | — | |
+| PR-01 | U1 | Monorepo scaffold & CI | 🟦 | `u1/pr-01-scaffold` | | ☐ | ✅ (local) | — | Scaffold complete; awaiting commit/PR CI |
 | PR-02 | U1 | Lexer, lossless CST, resilient parser | ⬜ | `u1/pr-02-parser` | | ☐ | ☐ | PR-01 | |
 | PR-03 | U1 | Typed AST + formatter | ⬜ | `u1/pr-03-fmt` | | ☐ | ☐ | PR-02 | |
 | PR-04 | U2 | HIR, name resolution, isolation | ⬜ | `u2/pr-04-resolve` | | ☐ | ☐ | PR-03 | |
@@ -78,7 +78,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 | Milestone | Goal | PRs | Status |
 |---|---|---|---|
-| U1 | Foundations & syntax | PR-01 – PR-03 | ⬜ |
+| U1 | Foundations & syntax | PR-01 – PR-03 | 🟨 |
 | U2 | Semantics & IR | PR-04 – PR-06 | ⬜ |
 | U3 | Runtime | PR-07 – PR-09 | ⬜ |
 | U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | ⬜ |
@@ -90,30 +90,35 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-XX — `<title>`
+### PR-01 — Monorepo scaffold & CI
 
-- **Branch:** `uX/pr-XX-<slug>`
-- **RFC sections implemented:** §…
-- **Decisions relied on:** D-…
+- **Branch:** `u1/pr-01-scaffold`
+- **RFC sections implemented:** §4.1, §4.2, §4.3, §13.1, §13.2, Appendix A, Appendix B
+- **Decisions relied on:** D-02 (`.gitattributes` LF), D-23 (Rust 1.97.0, Node 26.8.1, `pnpm@10.12.4`)
 - **Scope (in):**
-  - [ ] …
+  - [x] Cargo workspace (`Cargo.toml`, `rust-toolchain.toml`, `deny.toml`) + 9 crate stubs (`gigiui-syntax`, `gigiui-behaviors`, `gigiui-sema`, `gigiui-ir`, `gigiui-edit`, `gigiui-pkg`, `gigiui-host`, `gigiui-c`, `gigiui-wasm`)
+  - [x] pnpm workspace (`pnpm-workspace.yaml`, `package.json`, `pnpm-lock.yaml`, `tsconfig.base.json`, `eslint.config.mjs`) + 8 TS package/app stubs (`@gigiui/ir-types`, `@gigiui/host-bridge`, `@gigiui/runtime-core`, `@gigiui/runtime-svelte`, `@gigiui/mock-sim`, `@gigiui/studio-ide`, `@gigiui/station-app`, `@gigiui/studio-app`)
+  - [x] Repo hygiene & docs (`.gitattributes`, `.editorconfig`, `.gitignore`, `.nvmrc`, `.node-version`, `README.md`, `CONTRIBUTING.md`)
+  - [x] CI workflow (`.github/workflows/ci.yml`: `rust`, `web`, `deny` across `ubuntu-22.04` and `windows-2022`)
+  - [x] Reference apps (`examples/mes_station_rest.gigiui`, `examples/tool_batch_processor.gigiui`) and test fixture directories (`tests/fixtures/{parse,fmt,sema,ir}`, `tests/conformance`)
 - **Scope (out / deferred):**
-  - …
+  - Lexer/CST parser (PR-02), Tauri `src-tauri` crates (PR-12 / PR-14), `examples/mock-server` (PR-11)
 - **Test plan:**
-  - [ ] `cargo test --workspace` (Linux)
-  - [ ] `cargo test --workspace` (Windows)
-  - [ ] `pnpm -r test` (Linux)
-  - [ ] `pnpm -r test` (Windows)
-  - [ ] New fixtures / snapshots: …
-  - [ ] Conformance scenarios: …
+  - [x] `cargo fmt --all -- --check` (Windows local)
+  - [x] `cargo clippy --workspace --all-targets -- -D warnings` (Windows local)
+  - [x] `cargo test --workspace` (Windows local: 9/9 crates pass)
+  - [x] `cargo check -p gigiui-wasm --target wasm32-unknown-unknown` (Windows local)
+  - [x] `pnpm -r typecheck` (Windows local: 8/8 packages pass)
+  - [x] `pnpm -r lint` (Windows local: 8/8 packages pass)
+  - [x] `pnpm -r test` (Windows local: 8/8 packages pass)
+  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) on GitHub Actions
 - **Definition of Done:**
-  - [ ] CI green on `ubuntu-22.04` and `windows-2022`
-  - [ ] New behavior covered by tests (snapshot / unit / conformance)
-  - [ ] Every new diagnostic code has a failing and a passing fixture
-  - [ ] Public APIs documented
-  - [ ] No `TODO` without a linked follow-up issue
-  - [ ] RFC amended if the design changed (see §4)
-  - [ ] This file updated (status board, session log, handoff)
+  - [ ] CI green on `ubuntu-22.04` and `windows-2022` (pending push/PR)
+  - [x] New behavior covered by smoke tests across all crates and packages
+  - [x] Public APIs documented (`missing_docs = "warn"` enforced with `-D warnings`)
+  - [x] No `TODO` without a linked follow-up issue
+  - [x] No RFC deviations
+  - [x] This file updated (status board, session log, handoff)
 
 ---
 
@@ -150,6 +155,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 |---|---|---|---|---|---|
 | 2026-12-16 | RFC drafting | — | Repo inspected (greenfield); RFC-001 + PROGRESS template written | Awaiting §12 sign-off | Sign off decisions, then start PR-01 |
 | 2026-12-16 | §12 sign-off | — | Pinned all 29 decisions (`D-01`–`D-29`) to recommended defaults in RFC-001 and PROGRESS.md | Approved; ready for PR-01 | Start PR-01 (Monorepo scaffold & CI) |
+| 2026-12-16 | PR-01 scaffold | PR-01 | Created Cargo (9 crates) + pnpm (8 packages) workspace stubs, toolchain pins, CI matrix, reference apps, and test dirs; verified fmt/clippy/test/wasm/typecheck/lint/vitest locally | Local checks green | Commit/push PR-01 & verify CI, then start PR-02 |
 
 ---
 
@@ -157,20 +163,23 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** RFC-001 approved; all 29 §12 decisions (`D-01`–`D-29`) pinned to recommended defaults. No implementation code yet.
-- **What is next:** Start **PR-01 (Monorepo scaffold & CI)** on branch `u1/pr-01-scaffold`.
+- **Where we are:** PR-01 (Monorepo scaffold & CI) is complete and passing all local Rust (`fmt`, `clippy`, `test`, `wasm32` check) and pnpm (`typecheck`, `lint`, `test`) checks. Working tree is uncommitted.
+- **What is next:** Review & commit PR-01 (and verify GitHub Actions on `ubuntu-22.04` + `windows-2022`), then start **PR-02 (Lexer, lossless CST, resilient parser)** on branch `u1/pr-02-parser`.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
   - IT (before PR-12): WebView2 provisioning on Windows 10 LTSC / air-gapped lines (D-12); Linux distro inventory (D-13).
 - **Gotchas:**
-  - pnpm is not installed locally and Corepack is not bundled with Node ≥ 25 → install pnpm via `npm i -g pnpm@<pin>`.
-  - Local toolchain: Rust 1.97.0, Node v26.8.1.
-- **Commands cheat-sheet:** *(fill in after PR-01)*
+  - Local toolchain now has Rust `1.97.0` (`x86_64-pc-windows-msvc` + `wasm32-unknown-unknown`), Node `v26.8.1`, and `pnpm@10.12.4` installed globally.
+- **Commands cheat-sheet:**
   ```text
+  cargo fmt --all -- --check
+  cargo clippy --workspace --all-targets -- -D warnings
   cargo test --workspace
+  cargo check -p gigiui-wasm --target wasm32-unknown-unknown
+  pnpm -r typecheck
+  pnpm -r lint
   pnpm -r test
-  cargo run -p gigiui-c -- check examples/mes_station_rest.gigiui
   ```
 
 ---

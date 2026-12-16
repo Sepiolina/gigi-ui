@@ -1,0 +1,26 @@
+{
+  "name": "gigi-ui",
+  "version": "0.1.0",
+  "private": true,
+  "description": "GIGI Studio, gigiui-c compiler, and GIGI Station runtime for REST-first MES and engineering desktop apps",
+  "packageManager": "pnpm@10.12.4",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "rust:fmt": "cargo fmt --all -- --check",
+    "rust:clippy": "cargo clippy --workspace --all-targets -- -D warnings",
+    "rust:test": "cargo test --workspace"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.28.0",
+    "eslint": "^9.28.0",
+    "globals": "^16.2.0",
+    "typescript": "^5.8.3",
+    "typescript-eslint": "^8.34.0",
+    "vitest": "^3.2.2"
+  }
+}
