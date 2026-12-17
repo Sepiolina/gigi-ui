@@ -3,7 +3,7 @@
 //! - [`framing`]: binary file layout (§11.2) with size limits.
 //! - [`manifest`]: the signed manifest (§11.3), built from compiled IR and stored as exact JCS bytes.
 //! - [`tar`]: deterministic payload tar writer/reader (§11.3).
-//! - [`alg`]: algorithm-agile signature registry (`ed25519` now, `ml-dsa-65` later).
+//! - [`alg`]: algorithm-agile signature registry (`Ed25519` now, `ML-DSA-65` later).
 //! - [`keys`]: dev key files, `key_id` derivation and `trusted_keys.toml`.
 //! - [`verify`]: the eight-step verifier (§11.4) and `TrustVerifier` policies (§11.5).
 //! - [`rollback`]: anti-rollback `sequence` high-water-mark store (§11.6).
@@ -37,7 +37,7 @@ pub const PKG_MAGIC: &[u8; 8] = b"GIGIPKG\0";
 pub const FORMAT_VERSION: u16 = 1;
 
 /// Domain-separation context string embedded in every canonical signed manifest.
-pub const ENVELOPE_CONTEXT: &str = "ceci-artifact-v1";
+pub const ENVELOPE_CONTEXT: &str = "gigiui-pkg-v1";
 
 /// Artifact type identifier for `gigi-ui` application bundles.
 pub const ARTIFACT_TYPE: &str = "gigiui.app-bundle";
@@ -55,7 +55,7 @@ mod tests {
     #[test]
     fn envelope_constants_match_contract() {
         assert_eq!(PKG_MAGIC, b"GIGIPKG\0");
-        assert_eq!(ENVELOPE_CONTEXT, "ceci-artifact-v1");
+        assert_eq!(ENVELOPE_CONTEXT, "gigiui-pkg-v1");
         assert_eq!(ARTIFACT_TYPE, "gigiui.app-bundle");
     }
 }

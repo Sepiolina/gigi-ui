@@ -1,6 +1,6 @@
 [package]
 name = "gigiui-pkg"
-description = "Signed .gigiui.pkg envelope (ceci-artifact-v1), JCS canonicalization, blake3, Ed25519, and TrustVerifier"
+description = "Signed .gigiui.pkg envelope (gigiui-pkg-v1), JCS canonicalization, blake3, Ed25519, and TrustVerifier"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

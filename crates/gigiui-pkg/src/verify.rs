@@ -107,7 +107,7 @@ impl TrustVerifier for DevKeyEd25519 {
             Ok(())
         } else {
             Err(VerifyError::PolicyNotMet(
-                "no valid ed25519 signature from a trusted key".to_string(),
+                "no valid Ed25519 signature from a trusted key".to_string(),
             ))
         }
     }
@@ -163,7 +163,7 @@ pub enum VerifyError {
     NonCanonicalManifest(String),
     /// Step 4/5: manifest does not match the schema.
     InvalidManifest(String),
-    /// Step 5: `context` is not `ceci-artifact-v1`.
+    /// Step 5: `context` is not `gigiui-pkg-v1`.
     WrongContext(String),
     /// Step 5: `artifact_type` is not `gigiui.app-bundle`.
     WrongArtifactType(String),

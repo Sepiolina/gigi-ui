@@ -14,7 +14,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn host_uses_ceci_artifact_v1_context() {
-        assert_eq!(expected_envelope_context(), "ceci-artifact-v1");
+    fn host_uses_gigiui_pkg_v1_context() {
+        assert_eq!(expected_envelope_context(), "gigiui-pkg-v1");
     }
 }

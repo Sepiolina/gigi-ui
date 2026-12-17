@@ -22,7 +22,7 @@ pub struct Ed25519;
 
 impl Ed25519 {
     /// Registry identifier.
-    pub const NAME: &'static str = "ed25519";
+    pub const NAME: &'static str = "Ed25519";
 
     /// Signs `message` with a 32-byte seed.
     #[must_use]
@@ -71,7 +71,7 @@ impl AlgorithmRegistry {
         }
     }
 
-    /// The v1 registry: `ed25519` only.
+    /// The v1 registry: `Ed25519` only.
     #[must_use]
     pub fn v1() -> Self {
         let mut reg = Self::empty();
@@ -134,10 +134,10 @@ mod tests {
             ))
         );
         let reg = AlgorithmRegistry::v1();
-        let alg = reg.get("ed25519").unwrap();
+        let alg = reg.get("Ed25519").unwrap();
         assert!(alg.verify(&pk, b"", &sig));
         assert!(!alg.verify(&pk, b"x", &sig));
         assert!(!alg.verify(&pk[..31], b"", &sig));
-        assert!(reg.get("ml-dsa-65").is_none());
+        assert!(reg.get("ML-DSA-65").is_none());
     }
 }

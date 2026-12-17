@@ -90,7 +90,7 @@ fn non_canonical_manifest_is_rejected_even_when_signed() {
 fn wrong_context_or_type_is_rejected_even_when_signed() {
     let good = common::vector_package();
     for (field, value) in [
-        ("context", "ceci-artifact-v2"),
+        ("context", "gigiui-pkg-v2"),
         ("artifact_type", "other.bundle"),
     ] {
         let mut v = manifest_value(&good);
@@ -110,7 +110,7 @@ fn unknown_alg_and_unknown_key_are_skipped() {
     pkg.signatures.insert(
         0,
         SignatureEntry {
-            alg: "ml-dsa-65".into(),
+            alg: "ML-DSA-65".into(),
             key_id: "ceci:0011223344556677".into(),
             sig: "AAAA".into(),
         },

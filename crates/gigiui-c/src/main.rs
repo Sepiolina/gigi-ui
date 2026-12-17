@@ -512,6 +512,6 @@ mod tests {
         let text = banner();
         assert!(text.contains("lang=1"));
         assert!(text.contains("ir=1"));
-        assert!(text.contains("envelope=ceci-artifact-v1"));
+        assert!(text.contains("envelope=gigiui-pkg-v1"));
     }
 }

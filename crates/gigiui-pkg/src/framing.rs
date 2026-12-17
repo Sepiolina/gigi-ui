@@ -12,7 +12,7 @@ use crate::{FORMAT_VERSION, PKG_MAGIC};
 /// One entry of the unsigned signature array (`[{ alg, key_id, sig }]`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SignatureEntry {
-    /// Algorithm identifier from the registry (`"ed25519"`, later `"ml-dsa-65"`).
+    /// Algorithm identifier from the registry (`"Ed25519"`, later `"ML-DSA-65"`).
     pub alg: String,
     /// Signer key identifier, `<namespace>:<16 hex of blake3(public_key)>`.
     pub key_id: String,
@@ -192,7 +192,7 @@ mod tests {
         PackageFile {
             manifest: br#"{"a":1}"#.to_vec(),
             signatures: vec![SignatureEntry {
-                alg: "ed25519".into(),
+                alg: "Ed25519".into(),
                 key_id: "dev:0011223344556677".into(),
                 sig: "AA".into(),
             }],

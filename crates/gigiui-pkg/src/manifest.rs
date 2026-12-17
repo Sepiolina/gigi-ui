@@ -16,7 +16,7 @@ use crate::{ARTIFACT_TYPE, ENVELOPE_CONTEXT, MANIFEST_SCHEMA_VERSION, PAYLOAD_ME
 /// verification works on the exact stored bytes.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Manifest {
-    /// Always `"ceci-artifact-v1"` (domain separation).
+    /// Always `"gigiui-pkg-v1"` (domain separation).
     pub context: String,
     /// Always `"gigiui.app-bundle"`.
     pub artifact_type: String,

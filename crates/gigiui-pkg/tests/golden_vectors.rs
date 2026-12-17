@@ -53,6 +53,9 @@ fn vector1_bytes_are_stable() {
 
 #[test]
 fn vector1_verifies_from_disk() {
+    if std::env::var_os("GIGIUI_BLESS").is_some() {
+        return; // files are being rewritten by the other test
+    }
     let bytes = std::fs::read(dir().join("vector1.pkg")).unwrap();
     let toml = std::fs::read_to_string(dir().join("vector1.trusted_keys.toml")).unwrap();
     let policy = DevKeyEd25519::new(TrustedKeys::from_toml(&toml).unwrap());

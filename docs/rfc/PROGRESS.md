@@ -8,7 +8,7 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U4 — Packaging, trust & Station |
-| Current PR | PR-10 — `gigiui-pkg` + CLI signing (`🟦 In review`; CECI confirmation of D-18 still pending) |
+| Current PR | PR-10 — `gigiui-pkg` + CLI signing (`🟦 In review`; D-18 confirmed by CECI) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -38,7 +38,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | D-15 | Direct HTTP by default; per-profile proxy | PR-11 | ✅ Accepted | User / 2026-12-16 | Pinned to recommended default |
 | D-16 | Include source in package payload by default | PR-10 | ✅ Accepted | User / 2026-12-16 | Pinned to recommended default |
 | D-17 | Credentials via host profiles | PR-11 | ✅ Accepted | User / 2026-12-16 | Pinned to recommended default |
-| D-18 | JCS + binary framing; confirm with CECI | PR-10 | ✅ Accepted | User / 2026-12-16 | Pinned; golden vectors committed in PR-10 (`crates/gigiui-pkg/tests/vectors/`), CECI confirmation pending |
+| D-18 | JCS + binary framing; confirm with CECI | PR-10 | ✅ Confirmed by CECI | User / 2026-12-16; CECI / 2026-12-17 | CECI verified golden vectors byte for byte; no clash with key file layout or package names; context renamed to `gigiui-pkg-v1` and algorithm names capitalized (A-5) |
 | D-19 | JS timers + throttling disabled; Rust fallback | PR-12 | ✅ Accepted | User / 2026-12-16 | Pinned to recommended default |
 | D-20 | FileWatcher `auto` (poll on network shares) | PR-11 | ✅ Accepted | User / 2026-12-16 | Pinned to recommended default |
 | D-21 | Package reload at next safe point | PR-12 | ✅ Accepted | User / 2026-12-16 | Pinned to recommended default |
@@ -66,7 +66,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-07 | U3 | `runtime-core` engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-06 | Pushed to `origin/main` (`057c785`) |
 | PR-08 | U3 | Built-in behaviors (TS) | ✅ | `main` (direct) | | ✅ | ✅ | PR-07 | Pushed to `origin/main` (`39f936c`) |
 | PR-09 | U3 | `runtime-svelte` renderer + mock engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-08 | Pushed to `origin/main` (`63957ec`); follow-up fixes in review-fix PR (A-2–A-4) |
-| PR-10 | U4 | `gigiui-pkg` + CLI signing | 🟦 | `claude/project-thread-ctwnyz` | | ☐ | ☐ | PR-06 | Golden vectors in `crates/gigiui-pkg/tests/vectors/`; share with CECI (D-18) |
+| PR-10 | U4 | `gigiui-pkg` + CLI signing | 🟦 | `claude/project-thread-ctwnyz` | | ☐ | ☐ | PR-06 | Golden vectors in `crates/gigiui-pkg/tests/vectors/`, verified by CECI (D-18) |
 | PR-11 | U4 | `gigiui-host` services | ⬜ | `u4/pr-11-host` | | ☐ | ☐ | PR-01 | Can run parallel to U2/U3 |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ⬜ | `u4/pr-12-station` | | ☐ | ☐ | PR-09, PR-10, PR-11 | First pilotable release |
 | PR-13 | U5 | Edit engine | ⬜ | `u5/pr-13-edit` | | ☐ | ☐ | PR-03, PR-05 | |
@@ -94,7 +94,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 - **Branch:** `claude/project-thread-ctwnyz` (GitHub PR)
 - **RFC sections implemented:** §11.1–§11.5, §11.6 (anti-rollback store only), §13.5 (PR-10)
-- **Decisions relied on:** D-16 (source in payload by default, `--no-source`), D-18 (JCS + binary framing; CECI confirmation pending), D-27 (`DevUnsigned` refused under `GIGI_ENV=production`, `dev-unsigned` Cargo feature to compile it out)
+- **Decisions relied on:** D-16 (source in payload by default, `--no-source`), D-18 (JCS + binary framing; confirmed by CECI 2026-12-17), D-27 (`DevUnsigned` refused under `GIGI_ENV=production`, `dev-unsigned` Cargo feature to compile it out)
 - **Scope (in):**
   - [x] `gigiui-pkg`: binary framing with size limits (`framing`), signed manifest built from IR (`manifest`), deterministic ustar payload (`tar`), algorithm registry with strict pure Ed25519 (`alg`), `key_id` derivation, `*.ed25519` key files and `trusted_keys.toml` (`keys`), 8-step verifier with `DevUnsigned` / `DevKeyEd25519` (`verify`), `FileSequenceStore` / `MemorySequenceStore` (`rollback`), RFC 3339 UTC helpers (`time`)
   - [x] `gigiui-c keygen/pack/sign/verify/inspect`; `pack` honours `SOURCE_DATE_EPOCH` and is byte-reproducible
@@ -106,7 +106,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
   - Manifest `network.apis[].base_url` is `{"config": "<key>"}` or `{"literal": "<url>"}`
   - Package names match `[a-z0-9][a-z0-9._-]*` (default: source file stem); `--sequence` is required
 - **Scope (out / deferred):**
-  - JSON envelope for HTTP (`manifest_b64` …) → with CECI, D-18
+  - JSON envelope for HTTP (`manifest_b64` …) → when a `PackageSource` needs it (PR-11+)
   - `PackageSource` implementations and last-known-good cache → PR-11
   - `CaBacked` verifier and ML-DSA-65 → after CECI
 - **Test plan:**
@@ -117,7 +117,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 - **Definition of Done:**
   - [ ] CI green on both OSes
   - [x] Golden vectors committed
-  - [ ] CECI confirms JCS, `key_id` format, base64url signatures and the ML-DSA context string (D-18)
+  - [x] CECI confirms the golden vectors, key file layout and package naming (D-18, 2026-12-17)
   - [x] This file updated (status board, session log, handoff)
 
 ---
@@ -132,6 +132,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | A-2 | 2026-12-17 | Review fixes | §6.1 | The JS runtime holds `Timestamp` as a canonical UTC RFC 3339 string (ms precision) instead of epoch ms. Wire decoding accepts RFC 3339 or integer epoch ms and normalizes; `format_time` renders in station local time | String interpolation has no type info in the IR, so an epoch-ms number would print as a raw integer; normalizing keeps ordering comparisons correct across sender offsets |
 | A-3 | 2026-12-17 | Review fixes | §6.1, §7.1 | `bin_op` IR nodes carry `numeric: "int" \| "float" \| null` from the checked result type; runtime arithmetic switches on it | JS numbers cannot tell `Float` `2.0` from `Int` `2`; value inspection made `10.0 / 4.0` evaluate to `2` |
 | A-4 | 2026-12-17 | Review fixes | §6.1, §6.5 | New `E2023`: `json_case` must be `snake`, `camel`, `pascal` or `kebab`; runtime implements `kebab` | `kebab` was specified but unimplemented, and typos silently fell back to snake_case on the wire |
+| A-5 | 2026-12-17 | PR-10 | §2, §11.1, §11.3, §11.4 | Envelope context is `gigiui-pkg-v1` (was `ceci-artifact-v1`); algorithm names are `Ed25519` / `ML-DSA-65` | CECI review (D-18): `ceci-artifact-v1` named a format that is not CECI's signing scheme |
 
 ---
 
@@ -220,6 +221,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-09 runtime-svelte + mock-sim | PR-09 | Implemented `@gigiui/mock-sim` (`MockHost`, glob rules, live scenario switching, forced faults, ref `.mocks.json` files) and `@gigiui/runtime-svelte` (22 Svelte 5 widgets with 1:1 descriptor parity, industrial dark/light themes, virtualized `DataTable`, `FileDropZone` DPI hit-testing, `DomKeyEventSource`, `ToastStack`, Vite playground, and `@testing-library/svelte` + `happy-dom` tests) | Local checks green (Milestone U3 complete locally) | Commit/push PR-08 & PR-09, then start Milestone U4 (PR-10 `gigiui-pkg` + CLI signing) |
 | 2026-12-17 | Review of PR-05–PR-09 | — | Reviewed U2/U3 on `main`; fixed Float arithmetic (A-3), Timestamp handling (A-2), `json_case` kebab + `E2023` (A-4); synced status board with `origin/main` and CI | Local checks green; PR open | Merge review-fix PR, then start PR-10 |
 | 2026-12-17 | PR-10 pkg + signing | PR-10 | Implemented `gigiui-pkg` (framing, manifest, deterministic tar, Ed25519 registry, keys, verifier, anti-rollback store), `gigiui-c keygen/pack/sign/verify/inspect`, golden vector 1, tamper and CLI tests, CI pack/verify step | Local checks green; PR open | Share golden vectors with CECI (D-18); then PR-11 (`gigiui-host` services) |
+| 2026-12-17 | PR-10 CECI feedback | PR-10 | Renamed context to `gigiui-pkg-v1`, capitalized `Ed25519` / `ML-DSA-65`, regenerated golden vectors, recorded D-18 as confirmed (A-5) | Local checks green | Merge PR-10; send regenerated vectors to CECI for their test; then PR-11 |
 
 ---
 
@@ -228,7 +230,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
 - **Where we are:** Milestones **U1 (PR-01–PR-03)**, **U2 (PR-04–PR-06)**, and **U3 (PR-07–PR-09)** are on `origin/main` with CI green on Linux and Windows. PR-05 to PR-09 were committed straight to `main` without GitHub PRs; open a PR per item from PR-10 on so each one gets a review. Both reference apps compile, verify, run in `@gigiui/runtime-core`, and render in `@gigiui/runtime-svelte` on `MockHost`.
-- **What is next:** PR-10 (`gigiui-pkg` + CLI signing) is in review. Send `crates/gigiui-pkg/tests/vectors/` to the CECI team to close D-18, then start **PR-11 (`gigiui-host` services)** and **PR-12 (`apps/station-tauri`)**. Station should use `gigiui_pkg::verify` + `FileSequenceStore` next to its last-known-good cache.
+- **What is next:** PR-10 (`gigiui-pkg` + CLI signing) is in review; D-18 is confirmed by CECI. Send the regenerated `crates/gigiui-pkg/tests/vectors/` to CECI if they add them as a test, then start **PR-11 (`gigiui-host` services)** and **PR-12 (`apps/station-tauri`)**. Station should use `gigiui_pkg::verify` + `FileSequenceStore` next to its last-known-good cache.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).

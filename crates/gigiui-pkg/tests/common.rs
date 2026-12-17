@@ -49,7 +49,7 @@ pub fn vector_payload() -> Vec<u8> {
 /// Fixed manifest for `payload`.
 pub fn vector_manifest(payload: &[u8], sequence: u64) -> Manifest {
     Manifest {
-        context: "ceci-artifact-v1".into(),
+        context: "gigiui-pkg-v1".into(),
         artifact_type: "gigiui.app-bundle".into(),
         schema_version: 1,
         name: "demo".into(),

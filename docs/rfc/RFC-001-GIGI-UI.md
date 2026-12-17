@@ -6,7 +6,7 @@
 | Created | 2026-12-16 |
 | Scope | Architecture, language, runtime, host, packaging and delivery plan for `gigi-ui` v1 |
 | Supersedes | — |
-| Related (future) | `GIGI` backend runtime, `CECI` Zero-Trust control plane (`ceci-artifact-v1` contract) |
+| Related (future) | `GIGI` backend runtime, `CECI` Zero-Trust control plane |
 
 > **Repository state at time of writing:** greenfield. `d:\GitHub\forth-ems\gigi-ui` is an empty Git repo (`main`, no commits).
 > Local toolchain detected: Rust 1.97.0 / Cargo 1.97.0, Node v26.8.1, npm 11.19.0, Git 2.55. **pnpm is not installed** (see D-23).
@@ -50,7 +50,7 @@
 - **G2 — Deterministic, safe-by-construction apps:** typed DSL; compile-time `local`/`global` isolation, `writable_by` guards, enum/Result exhaustiveness; per-trigger concurrency policies that stop double submits by default.
 - **G3 — Strict station teardown:** leaving a station cancels everything it started (timers, requests, streams, watchers, listeners) and destroys its `local` state. No exceptions, no leaks.
 - **G4 — Git-native authoring:** text DSL is the **single source of truth**; the visual IDE edits text losslessly (comments and formatting are kept).
-- **G5 — Standalone today, CECI/GIGI tomorrow:** three seams (`PackageSource`, `TrustVerifier`, `ApiTransport`) plus a `ceci-artifact-v1`-shaped package envelope from day one, so later adoption needs **no app changes**.
+- **G5 — Standalone today, CECI/GIGI tomorrow:** three seams (`PackageSource`, `TrustVerifier`, `ApiTransport`) plus a signed, algorithm-agile package envelope (`gigiui-pkg-v1`) from day one, so later adoption needs **no app changes**.
 - **G6 — Small and boring to deploy:** around 10–15 MB installer (excluding the WebView2 runtime, see D-12), no Python/Qt/Electron, Windows 10/11 and Linux.
 
 ### 1.2 Success Criteria for v1
@@ -1028,9 +1028,9 @@ allowed_dirs = { drop_dir = 'D:\GIGI\inbox' }
 
 ## 11. `.gigiui.pkg` Envelope, Trust & Package Sources
 
-### 11.1 Requirements (from the `ceci-artifact-v1` contract)
+### 11.1 Requirements
 
-1. Domain separation via `context: "ceci-artifact-v1"` **inside** the canonical signed bytes.
+1. Domain separation via `context: "gigiui-pkg-v1"` **inside** the canonical signed bytes. This is the envelope's own string, not CECI's signing scheme (A-5).
 2. An algorithm-agile signature array `[{ alg, key_id, sig }]`: Ed25519 now, ML-DSA-65 later, both side by side during transition, with no flag day.
 3. An opaque payload digest `blake3:<hex>`. Signatures cover the **exact canonical manifest bytes directly** (pure Ed25519 / ML-DSA, not a pre-hash of the manifest).
 
@@ -1059,7 +1059,7 @@ allowed_dirs = { drop_dir = 'D:\GIGI\inbox' }
 
 ```jsonc
 {
-  "context": "ceci-artifact-v1",
+  "context": "gigiui-pkg-v1",
   "artifact_type": "gigiui.app-bundle",
   "schema_version": 1,
   "name": "mes_station_rest",
@@ -1100,7 +1100,7 @@ source_map.json       # optional
 
 ```text
 sign(manifest, keys):
-  m = JCS(manifest);  assert manifest.context == "ceci-artifact-v1"
+  m = JCS(manifest);  assert manifest.context == "gigiui-pkg-v1"
   for k in keys: sigs.push({ alg: k.alg, key_id: k.id, sig: base64url(k.sign(m)) })   // Ed25519: RFC 8032 pure
   write framing(m, sigs, payload)
 
@@ -1109,17 +1109,17 @@ verify(pkg, policy):
   2. for each sig with a known alg and a trusted key_id: verify(sig, manifest_bytes)
      (unknown algs or unknown keys are skipped, not fatal)
   3. policy check: e.g. DevKey = ≥1 valid Ed25519 sig from a trusted dev key
-     (future: threshold, or "both ed25519 and ml-dsa-65" during PQ transition)
+     (future: threshold, or "both Ed25519 and ML-DSA-65" during PQ transition)
   4. parse manifest_bytes; assert JCS(parsed) == manifest_bytes (canonical form)
-  5. assert context == "ceci-artifact-v1" and artifact_type == "gigiui.app-bundle"
+  5. assert context == "gigiui-pkg-v1" and artifact_type == "gigiui.app-bundle"
   6. assert blake3(payload) == payload.digest and len(payload) == payload.size
   7. assert expires_at (if set) > now; sequence ≥ last accepted sequence for name (unless allow_downgrade)
   8. return VerifiedPackage { manifest, payload, trust_level, valid_key_ids }
 ```
 
 - `key_id` format: `<namespace>:<16 hex chars of blake3(public_key)>`, e.g. `dev:3f9a1c0e5b7d2a44`. CECI keys use their own namespace.
-- **ML-DSA-65 readiness:** the `alg` registry in `gigiui-pkg` is a trait-object map (`"ed25519"`, later `"ml-dsa-65"`). ML-DSA's FIPS 204 context string parameter will also be set to `ceci-artifact-v1`, to be confirmed with CECI.
-- **Golden test vectors:** fixed seed keys, fixed manifest/payload, and expected bytes and signatures are committed under `crates/gigiui-pkg/tests/vectors/`. CECI can reuse them to prove cross-implementation compatibility.
+- **ML-DSA-65 readiness:** the `alg` registry in `gigiui-pkg` is a trait-object map (`"Ed25519"`, later `"ML-DSA-65"`). ML-DSA's FIPS 204 context string parameter will also be set to `gigiui-pkg-v1`.
+- **Golden test vectors:** fixed seed keys, fixed manifest/payload, and expected bytes and signatures are committed under `crates/gigiui-pkg/tests/vectors/`. CECI verified them byte for byte (2026-12-17) and can keep them as a cross-implementation test.
 
 ### 11.5 `TrustVerifier` implementations
 

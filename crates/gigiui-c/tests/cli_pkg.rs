@@ -126,7 +126,7 @@ fn keygen_pack_sign_verify_round_trip() {
     let json = ok(&["inspect", "--json", s(&pkg)]);
     let doc: serde_json::Value = serde_json::from_str(&json).unwrap();
     assert_eq!(doc["verified"], false);
-    assert_eq!(doc["manifest"]["context"], "ceci-artifact-v1");
+    assert_eq!(doc["manifest"]["context"], "gigiui-pkg-v1");
     let paths: Vec<&str> = doc["payload_entries"]
         .as_array()
         .unwrap()

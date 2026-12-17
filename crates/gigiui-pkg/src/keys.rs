@@ -26,7 +26,7 @@ pub fn is_valid_namespace(ns: &str) -> bool {
 /// An Ed25519 dev key pair, stored as a JSON `*.ed25519` file (never committed).
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct DevKeyPair {
-    /// Always `"ed25519"`.
+    /// Always `"Ed25519"`.
     pub alg: String,
     /// `<namespace>:<16 hex>`.
     pub key_id: String,
@@ -224,8 +224,8 @@ mod tests {
         };
         let text = tk.to_toml();
         assert_eq!(TrustedKeys::from_toml(&text), Ok(tk.clone()));
-        assert!(tk.find(&kp.key_id, "ed25519").is_some());
-        assert!(tk.find(&kp.key_id, "ml-dsa-65").is_none());
+        assert!(tk.find(&kp.key_id, "Ed25519").is_some());
+        assert!(tk.find(&kp.key_id, "ML-DSA-65").is_none());
         let forged = text.replace(&kp.key_id, "dev:0000000000000000");
         assert!(TrustedKeys::from_toml(&forged).is_err());
     }
