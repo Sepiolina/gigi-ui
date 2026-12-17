@@ -69,7 +69,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ✅ | `claude/project-thread-ctwnyz` | [#3](https://github.com/Sepiolina/gigi-ui/pull/3) | ✅ | ✅ | PR-06 | Merged (`eb1ffb3`); golden vectors verified by CECI (D-18) |
 | PR-11 | U4 | `gigiui-host` services | ✅ | `claude/project-thread-ga91uf` | [#4](https://github.com/Sepiolina/gigi-ui/pull/4) | ✅ | ✅ | PR-01 | Merged (`2947423`); `examples/mock-server` (axum) added as workspace member |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
-| PR-13 | U5 | Edit engine | 🟦 | `claude/project-thread-xg4j0t` | | ☐ | ☐ | PR-03, PR-05 | `gigiui-edit` + WASM `Engine` + `@gigiui/ir-types/edit`; RFC A-13 – A-16 |
+| PR-13 | U5 | Edit engine | 🟦 | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ☐ | ☐ | PR-03, PR-05 | `gigiui-edit` + WASM `Engine` + `@gigiui/ir-types/edit`; RFC A-13 – A-16 |
 | PR-14 | U5 | Studio shell, text view, inspector | ⬜ | `u5/pr-14-studio-shell` | | ☐ | ☐ | PR-13, PR-09 | |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ⬜ | `u5/pr-15-canvas-sheets` | | ☐ | ☐ | PR-14 | |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
