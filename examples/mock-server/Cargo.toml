@@ -1,0 +1,19 @@
+[package]
+name = "gigiui-mock-server"
+description = "Tiny axum REST/SSE mock server used by gigiui-host integration tests (RFC-001 §4.1, §13.5)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+axum.workspace = true
+tokio.workspace = true
+serde_json.workspace = true
+bytes.workspace = true
+futures-util.workspace = true
+
+[lints]
+workspace = true

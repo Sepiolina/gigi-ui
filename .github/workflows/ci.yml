@@ -48,6 +48,18 @@ jobs:
       - name: Run tests
         run: cargo test --workspace
 
+      # gigiui-host's real audio backend (rodio, D-11). Tests use the null sink, so this only
+      # has to compile; Linux needs the ALSA headers.
+      - name: Install ALSA headers (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
+
+      - name: Clippy gigiui-host with audio-rodio and without dev-unsigned
+        shell: bash
+        run: |
+          cargo clippy -p gigiui-host --all-targets --features audio-rodio -- -D warnings
+          cargo clippy -p gigiui-host --all-targets --no-default-features -- -D warnings
+
   web:
     name: Web (${{ matrix.os }})
     runs-on: ${{ matrix.os }}

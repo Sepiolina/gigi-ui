@@ -10,9 +10,9 @@ members = [
     "crates/gigiui-host",
     "crates/gigiui-c",
     "crates/gigiui-wasm",
+    "examples/mock-server",
 ]
 # Future workspace members added in later PRs (RFC-001 §4.1, §13):
-# - examples/mock-server (PR-11)
 # - apps/station-tauri/src-tauri (PR-12)
 # - apps/studio-tauri/src-tauri (PR-14)
 
@@ -43,6 +43,18 @@ ed25519-dalek = "3"
 base64 = "0.23"
 toml = "1"
 getrandom = "0.4"
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "time", "sync", "fs", "io-util", "net"] }
+tokio-util = { version = "0.7", features = ["io"] }
+async-trait = "0.1"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
+bytes = "1"
+url = "2.5"
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "multipart", "http2"] }
+notify = { version = "9", default-features = false }
+rodio = { version = "0.23", default-features = false }
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query", "multipart"] }
+tempfile = "3"
+gigiui-mock-server = { path = "examples/mock-server", version = "0.1.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

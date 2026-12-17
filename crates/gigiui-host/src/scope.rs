@@ -1,0 +1,386 @@
+//! `ScopeRegistry` (RFC-001 §10.3): every request, stream, watcher and file handle belongs to the
+//! scope that created it. Closing a scope cancels its token (and the tokens of all child scopes),
+//! forgets its file handles and deletes its temp directory.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+use serde::Serialize;
+use tokio_util::sync::CancellationToken;
+
+/// Opaque handle to a host-managed file. The webview never sees the path (§10.5).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileHandle {
+    /// Unguessable handle id.
+    pub id: String,
+    /// File name shown to the user (no directories).
+    pub name: String,
+    /// Size in bytes when the handle was created.
+    pub size: u64,
+    /// MIME type guessed from the extension.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mime: Option<String>,
+}
+
+/// Scope or file handle error.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScopeError {
+    /// `scope_open` with an id that is already open.
+    AlreadyOpen(String),
+    /// The scope (or the parent passed to `scope_open`) is not open.
+    UnknownScope(String),
+    /// The file handle does not exist or its scope was closed.
+    UnknownFile(String),
+    /// File system error.
+    Io(String),
+}
+
+impl std::fmt::Display for ScopeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::AlreadyOpen(s) => write!(f, "scope `{s}` is already open"),
+            Self::UnknownScope(s) => write!(f, "scope `{s}` is not open"),
+            Self::UnknownFile(id) => write!(f, "unknown file handle `{id}`"),
+            Self::Io(m) => write!(f, "{m}"),
+        }
+    }
+}
+
+impl std::error::Error for ScopeError {}
+
+#[derive(Debug)]
+struct ScopeEntry {
+    parent: Option<String>,
+    cancel: CancellationToken,
+    children: Vec<String>,
+    files: Vec<String>,
+    temp_dir: Option<PathBuf>,
+}
+
+#[derive(Debug, Clone)]
+struct FileEntry {
+    scope: String,
+    path: PathBuf,
+    handle: FileHandle,
+}
+
+#[derive(Debug, Default)]
+struct Inner {
+    scopes: HashMap<String, ScopeEntry>,
+    files: HashMap<String, FileEntry>,
+    next_dir: u64,
+}
+
+/// Tracks open scopes, their cancellation tokens, file handles and temp directories.
+#[derive(Debug)]
+pub struct ScopeRegistry {
+    temp_root: PathBuf,
+    inner: Mutex<Inner>,
+}
+
+impl ScopeRegistry {
+    /// Creates a registry whose per-scope temp directories live under `temp_root`.
+    #[must_use]
+    pub fn new(temp_root: impl Into<PathBuf>) -> Self {
+        Self {
+            temp_root: temp_root.into(),
+            inner: Mutex::new(Inner::default()),
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Opens `scope_id` as a child of `parent` (or as a root scope).
+    pub fn open(&self, scope_id: &str, parent: Option<&str>) -> Result<(), ScopeError> {
+        let mut inner = self.lock();
+        if inner.scopes.contains_key(scope_id) {
+            return Err(ScopeError::AlreadyOpen(scope_id.to_string()));
+        }
+        let cancel = match parent {
+            Some(p) => {
+                let pe = inner
+                    .scopes
+                    .get_mut(p)
+                    .ok_or_else(|| ScopeError::UnknownScope(p.to_string()))?;
+                pe.children.push(scope_id.to_string());
+                pe.cancel.child_token()
+            }
+            None => CancellationToken::new(),
+        };
+        inner.scopes.insert(
+            scope_id.to_string(),
+            ScopeEntry {
+                parent: parent.map(str::to_string),
+                cancel,
+                children: Vec::new(),
+                files: Vec::new(),
+                temp_dir: None,
+            },
+        );
+        Ok(())
+    }
+
+    /// Closes `scope_id` and all its descendants: cancels tokens, forgets file handles and
+    /// deletes temp directories. Closing an unknown scope is a no-op.
+    pub fn close(&self, scope_id: &str) {
+        let mut dirs = Vec::new();
+        {
+            let mut inner = self.lock();
+            if let Some(parent) = inner.scopes.get(scope_id).and_then(|e| e.parent.clone())
+                && let Some(pe) = inner.scopes.get_mut(&parent)
+            {
+                pe.children.retain(|c| c != scope_id);
+            }
+            let mut stack = vec![scope_id.to_string()];
+            while let Some(id) = stack.pop() {
+                let Some(entry) = inner.scopes.remove(&id) else {
+                    continue;
+                };
+                entry.cancel.cancel();
+                for f in &entry.files {
+                    inner.files.remove(f);
+                }
+                dirs.extend(entry.temp_dir);
+                stack.extend(entry.children);
+            }
+        }
+        for d in dirs {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
+    /// Closes every open scope (app shutdown).
+    pub fn close_all(&self) {
+        let roots: Vec<String> = self
+            .lock()
+            .scopes
+            .iter()
+            .filter(|(_, e)| e.parent.is_none())
+            .map(|(k, _)| k.clone())
+            .collect();
+        for r in roots {
+            self.close(&r);
+        }
+    }
+
+    /// Whether `scope_id` is open.
+    #[must_use]
+    pub fn is_open(&self, scope_id: &str) -> bool {
+        self.lock().scopes.contains_key(scope_id)
+    }
+
+    /// A new token that is cancelled when `scope_id` closes; cancelling it does not close the
+    /// scope. Use one per request, stream or watcher.
+    pub fn child_token(&self, scope_id: &str) -> Result<CancellationToken, ScopeError> {
+        self.lock()
+            .scopes
+            .get(scope_id)
+            .map(|e| e.cancel.child_token())
+            .ok_or_else(|| ScopeError::UnknownScope(scope_id.to_string()))
+    }
+
+    /// The scope's temp directory, created on first use and deleted on close.
+    pub fn temp_dir(&self, scope_id: &str) -> Result<PathBuf, ScopeError> {
+        let mut inner = self.lock();
+        let n = inner.next_dir;
+        let entry = inner
+            .scopes
+            .get_mut(scope_id)
+            .ok_or_else(|| ScopeError::UnknownScope(scope_id.to_string()))?;
+        if let Some(d) = &entry.temp_dir {
+            return Ok(d.clone());
+        }
+        let dir = self.temp_root.join(format!("scope-{n}"));
+        std::fs::create_dir_all(&dir)
+            .map_err(|e| ScopeError::Io(format!("cannot create `{}`: {e}", dir.display())))?;
+        entry.temp_dir = Some(dir.clone());
+        inner.next_dir += 1;
+        Ok(dir)
+    }
+
+    /// Registers `path` under `scope_id` and returns its handle. `display_name` defaults to the
+    /// file name.
+    pub fn register_file(
+        &self,
+        scope_id: &str,
+        path: &Path,
+        display_name: Option<&str>,
+    ) -> Result<FileHandle, ScopeError> {
+        let meta = std::fs::metadata(path)
+            .map_err(|e| ScopeError::Io(format!("cannot stat `{}`: {e}", path.display())))?;
+        let name = display_name
+            .map(str::to_string)
+            .or_else(|| path.file_name().map(|n| n.to_string_lossy().into_owned()))
+            .unwrap_or_else(|| "file".to_string());
+        let handle = FileHandle {
+            id: new_handle_id(),
+            mime: guess_mime(&name).map(str::to_string),
+            name,
+            size: meta.len(),
+        };
+        let mut inner = self.lock();
+        let entry = inner
+            .scopes
+            .get_mut(scope_id)
+            .ok_or_else(|| ScopeError::UnknownScope(scope_id.to_string()))?;
+        entry.files.push(handle.id.clone());
+        inner.files.insert(
+            handle.id.clone(),
+            FileEntry {
+                scope: scope_id.to_string(),
+                path: path.to_path_buf(),
+                handle: handle.clone(),
+            },
+        );
+        Ok(handle)
+    }
+
+    /// Host-side path and metadata of a handle. Never send the path to the webview.
+    pub fn file_path(&self, handle_id: &str) -> Result<(PathBuf, FileHandle), ScopeError> {
+        self.lock()
+            .files
+            .get(handle_id)
+            .map(|f| (f.path.clone(), f.handle.clone()))
+            .ok_or_else(|| ScopeError::UnknownFile(handle_id.to_string()))
+    }
+
+    /// Scope that owns a handle.
+    pub fn file_scope(&self, handle_id: &str) -> Result<String, ScopeError> {
+        self.lock()
+            .files
+            .get(handle_id)
+            .map(|f| f.scope.clone())
+            .ok_or_else(|| ScopeError::UnknownFile(handle_id.to_string()))
+    }
+
+    /// `file_read_text`: reads a handle as UTF-8 (lossy), failing if larger than `max_bytes`.
+    pub async fn read_text(&self, handle_id: &str, max_bytes: u64) -> Result<String, ScopeError> {
+        let (path, _) = self.file_path(handle_id)?;
+        let meta = tokio::fs::metadata(&path)
+            .await
+            .map_err(|e| ScopeError::Io(format!("cannot read file: {e}")))?;
+        if meta.len() > max_bytes {
+            return Err(ScopeError::Io(format!(
+                "file is {} bytes, limit is {max_bytes}",
+                meta.len()
+            )));
+        }
+        let bytes = tokio::fs::read(&path)
+            .await
+            .map_err(|e| ScopeError::Io(format!("cannot read file: {e}")))?;
+        if bytes.len() as u64 > max_bytes {
+            return Err(ScopeError::Io(format!(
+                "file grew beyond {max_bytes} bytes"
+            )));
+        }
+        Ok(String::from_utf8_lossy(&bytes).into_owned())
+    }
+}
+
+/// A random, unguessable handle id (`f-<32 hex>`).
+fn new_handle_id() -> String {
+    let mut b = [0u8; 16];
+    getrandom::fill(&mut b).expect("OS random source");
+    let mut s = String::with_capacity(34);
+    s.push_str("f-");
+    for x in b {
+        s.push_str(&format!("{x:02x}"));
+    }
+    s
+}
+
+/// MIME type for common factory file extensions.
+#[must_use]
+pub fn guess_mime(name: &str) -> Option<&'static str> {
+    let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "json" => "application/json",
+        "csv" => "text/csv",
+        "txt" | "log" => "text/plain",
+        "xml" => "application/xml",
+        "pdf" => "application/pdf",
+        "zip" => "application/zip",
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "bmp" => "image/bmp",
+        "tif" | "tiff" => "image/tiff",
+        "xlsx" => "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "xls" => "application/vnd.ms-excel",
+        "wav" => "audio/wav",
+        _ => return None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn close_cancels_descendants_and_deletes_temp_files() {
+        let root = tempfile::tempdir().unwrap();
+        let reg = ScopeRegistry::new(root.path());
+        reg.open("app", None).unwrap();
+        reg.open("station:A", Some("app")).unwrap();
+        reg.open("run:1", Some("station:A")).unwrap();
+        let app_tok = reg.child_token("app").unwrap();
+        let run_tok = reg.child_token("run:1").unwrap();
+
+        let dir = reg.temp_dir("run:1").unwrap();
+        let f = dir.join("report.csv");
+        std::fs::write(&f, "a,b\n").unwrap();
+        let h = reg.register_file("run:1", &f, None).unwrap();
+        assert_eq!(h.mime.as_deref(), Some("text/csv"));
+        assert_eq!(h.size, 4);
+
+        reg.close("station:A");
+        assert!(run_tok.is_cancelled());
+        assert!(!app_tok.is_cancelled());
+        assert!(!reg.is_open("run:1"));
+        assert!(!dir.exists(), "temp dir deleted");
+        assert_eq!(
+            reg.file_path(&h.id).unwrap_err(),
+            ScopeError::UnknownFile(h.id.clone())
+        );
+        // Re-opening the same id after close works.
+        reg.open("station:A", Some("app")).unwrap();
+        reg.close_all();
+        assert!(app_tok.is_cancelled());
+    }
+
+    #[test]
+    fn open_errors() {
+        let reg = ScopeRegistry::new(std::env::temp_dir());
+        reg.open("app", None).unwrap();
+        assert_eq!(
+            reg.open("app", None),
+            Err(ScopeError::AlreadyOpen("app".into()))
+        );
+        assert_eq!(
+            reg.open("x", Some("nope")),
+            Err(ScopeError::UnknownScope("nope".into()))
+        );
+        reg.close("never-opened");
+    }
+
+    #[tokio::test]
+    async fn read_text_respects_limit() {
+        let root = tempfile::tempdir().unwrap();
+        let reg = ScopeRegistry::new(root.path());
+        reg.open("app", None).unwrap();
+        let f = root.path().join("a.txt");
+        std::fs::write(&f, "hello").unwrap();
+        let h = reg.register_file("app", &f, Some("shown.txt")).unwrap();
+        assert_eq!(h.name, "shown.txt");
+        assert_eq!(reg.read_text(&h.id, 5).await.unwrap(), "hello");
+        assert!(reg.read_text(&h.id, 4).await.is_err());
+        let other = new_handle_id();
+        assert_ne!(other, h.id);
+        assert_eq!(other.len(), 34);
+    }
+}
