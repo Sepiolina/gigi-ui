@@ -1,11 +1,97 @@
-import type { HostBridge } from "@gigiui/host-bridge";
-import type { IrBehaviorScope } from "@gigiui/ir-types";
-import type { Clock, TimerHandle } from "./clock.js";
+import type { HostBridge, HttpAuthSpec } from "@gigiui/host-bridge";
+import type { IrApp, IrBehaviorScope } from "@gigiui/ir-types";
+import type { Clock } from "./clock.js";
 import type { TraceLog } from "./trace.js";
 import type { RuntimeValue } from "./value.js";
 
+/**
+ * DOM-free keyboard event shape consumed by `KeyInput` (RFC-001 §10.7, D-09/D-10).
+ * Uses physical `KeyboardEvent.code` rather than layout-dependent `key`.
+ */
+export interface KeyInputEvent {
+  /** Physical key code (e.g. `"KeyS"`, `"Digit1"`, `"Minus"`, `"F9"`, `"Enter"`, `"Escape"`). */
+  readonly code: string;
+  /** Layout-dependent character (ignored by wedge decoder; kept for debugging only). */
+  readonly key?: string;
+  readonly shiftKey?: boolean;
+  readonly ctrlKey?: boolean;
+  readonly altKey?: boolean;
+  readonly metaKey?: boolean;
+  readonly repeat?: boolean;
+  /** Whether an editable `<input>`/`<textarea>` currently has focus. */
+  readonly targetIsInput?: boolean;
+  /** Reads the current value of the focused input (for timing-mode retroactive rollback). */
+  getTargetValue?(): string;
+  /** Restores the focused input's value to its pre-burst snapshot (timing-mode rollback). */
+  setTargetValue?(value: string): void;
+  /** Suppresses default browser/input handling. */
+  preventDefault(): void;
+}
+
+/** Injectable keyboard event source (DOM `window`/`document` in Station/Studio, fake in Node tests). */
+export interface KeyEventSource {
+  onKeyDown(listener: (ev: KeyInputEvent) => void): () => void;
+  onBlur(listener: () => void): () => void;
+}
+
+/** In-memory [`KeyEventSource`] for deterministic Vitest testing (including Thai-layout wedge tests). */
+export class FakeKeySource implements KeyEventSource {
+  private readonly keyListeners = new Set<(ev: KeyInputEvent) => void>();
+  private readonly blurListeners = new Set<() => void>();
+
+  onKeyDown(listener: (ev: KeyInputEvent) => void): () => void {
+    this.keyListeners.add(listener);
+    return () => {
+      this.keyListeners.delete(listener);
+    };
+  }
+
+  onBlur(listener: () => void): () => void {
+    this.blurListeners.add(listener);
+    return () => {
+      this.blurListeners.delete(listener);
+    };
+  }
+
+  /** Number of currently attached `keydown` listeners (verifies zero leaks after abort). */
+  get keyListenerCount(): number {
+    return this.keyListeners.size;
+  }
+
+  /** Number of currently attached `blur` listeners. */
+  get blurListenerCount(): number {
+    return this.blurListeners.size;
+  }
+
+  /** Dispatches a synthetic keydown event and returns whether `preventDefault()` was called. */
+  dispatchKeyDown(
+    event: Omit<KeyInputEvent, "preventDefault"> & { preventDefault?: () => void },
+  ): boolean {
+    let prevented = false;
+    const ev: KeyInputEvent = {
+      ...event,
+      preventDefault: () => {
+        prevented = true;
+        event.preventDefault?.();
+      },
+    };
+    for (const listener of [...this.keyListeners]) {
+      listener(ev);
+    }
+    return prevented;
+  }
+
+  /** Dispatches a synthetic window blur event. */
+  dispatchBlur(): void {
+    for (const listener of [...this.blurListeners]) {
+      listener();
+    }
+  }
+}
+
 /** Context provided to a behavior instance on creation (RFC-001 §10.9). */
 export interface BehaviorContext {
+  readonly ir: IrApp;
   readonly scope: IrBehaviorScope;
   readonly scopeId: string;
   readonly epoch: number;
@@ -16,15 +102,23 @@ export interface BehaviorContext {
   readonly host: HostBridge;
   readonly clock: Clock;
   readonly trace: TraceLog;
+  readonly keySource?: KeyEventSource;
+  /** Resolves dynamic API headers and auth for a given API ID (used by `HttpStream`). */
+  resolveApiRequestMeta(apiId: number): {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly auth: HttpAuthSpec;
+  };
+  /** Emits a toast notification through the runtime. */
+  emitToast(severity: "info" | "success" | "warn" | "error", text: string): void;
   /** Emits a behavior trigger into the runtime dispatcher FIFO. */
   emit(event: string, binders?: readonly RuntimeValue[]): void;
 }
 
 /** Live behavior instance created when its owning scope opens and disposed on scope exit. */
 export interface BehaviorInstance {
-  /** Synchronous action call (`refresh.restart()`, `banner_reset.start()`, …). */
+  /** Action call (`refresh.restart()`, `picker.open()`, `feed.open(id)`, …). */
   callAction?(action: string, args: readonly RuntimeValue[]): RuntimeValue | Promise<RuntimeValue>;
-  /** Reactive read-only expression property (`refresh.running`, `feed.connected`, …). */
+  /** Reactive read-only expression property (`refresh.running`, `feed.open`, `watcher.watching`). */
   readExpr?(prop: string): RuntimeValue;
   /** Cleanup hook invoked after `ctx.signal` aborts. */
   dispose?(): void;
@@ -34,6 +128,12 @@ export interface BehaviorInstance {
 export interface BehaviorDefinition {
   readonly kind: string;
   readonly version: number;
+  /** Declared triggers supported by this implementation (verified against `BUILTIN_DESCRIPTORS`). */
+  readonly triggers: readonly string[];
+  /** Declared actions supported by this implementation (verified against `BUILTIN_DESCRIPTORS`). */
+  readonly actions: readonly string[];
+  /** Declared reactive expressions supported by this implementation. */
+  readonly expressions: readonly string[];
   create(ctx: BehaviorContext): BehaviorInstance;
 }
 
@@ -50,95 +150,11 @@ export class BehaviorRegistry {
     return this.defs.get(kind);
   }
 
+  all(): BehaviorDefinition[] {
+    return [...this.defs.values()];
+  }
+
   kinds(): string[] {
     return [...this.defs.keys()].sort();
   }
-}
-
-/**
- * Built-in minimal `Timer` behavior registered by default in `runtime-core` so PR-07
- * conformance tests can verify station-local timer teardown on `station.exit` (RFC-001 §9.8).
- * Full v1 behavior suite (KeyInput, HttpStream, FilePicker, FileWatcher, etc.) is added in PR-08.
- */
-export const coreTimerBehavior: BehaviorDefinition = {
-  kind: "Timer",
-  version: 1,
-  create(ctx) {
-    const everyMs = typeof ctx.props["every"] === "number" ? ctx.props["every"] : null;
-    const onceMs = typeof ctx.props["once"] === "number" ? ctx.props["once"] : null;
-    const autostart = ctx.props["autostart"] === true;
-    const immediate = ctx.props["immediate"] === true;
-
-    let running = false;
-    let handle: TimerHandle | null = null;
-
-    const stop = () => {
-      running = false;
-      if (handle) {
-        handle.cancel();
-        handle = null;
-      }
-    };
-
-    const start = () => {
-      if (ctx.signal.aborted) return;
-      stop();
-      running = true;
-      if (everyMs !== null) {
-        if (immediate) {
-          ctx.emit("tick", []);
-        }
-        if (!ctx.signal.aborted && running) {
-          handle = ctx.clock.setInterval(
-            () => {
-              if (!ctx.signal.aborted && running) {
-                ctx.emit("tick", []);
-              }
-            },
-            everyMs,
-            ctx.signal,
-          );
-        }
-      } else if (onceMs !== null) {
-        handle = ctx.clock.setTimeout(
-          () => {
-            running = false;
-            handle = null;
-            if (!ctx.signal.aborted) {
-              ctx.emit("tick", []);
-            }
-          },
-          onceMs,
-          ctx.signal,
-        );
-      }
-    };
-
-    ctx.signal.addEventListener("abort", stop, { once: true });
-
-    if (autostart) {
-      start();
-    }
-
-    return {
-      callAction(action) {
-        if (action === "start" || action === "restart") {
-          start();
-        } else if (action === "stop") {
-          stop();
-        }
-        return null;
-      },
-      readExpr(prop) {
-        if (prop === "running") return running;
-        return null;
-      },
-      dispose: stop,
-    };
-  },
-};
-
-/** Creates a [`BehaviorRegistry`] pre-populated with `runtime-core`'s built-in `Timer`. */
-export function createCoreBehaviorRegistry(): BehaviorRegistry {
-  return new BehaviorRegistry().register(coreTimerBehavior);
 }

@@ -23,9 +23,10 @@ import type {
 } from "@gigiui/ir-types";
 import {
   BehaviorRegistry,
-  createCoreBehaviorRegistry,
   type BehaviorInstance,
+  type KeyEventSource,
 } from "./behavior.js";
+import { createDefaultBehaviorRegistry } from "./behaviors/index.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
 import { linkSignal } from "./signal.js";
@@ -76,6 +77,7 @@ export interface RuntimeOptions {
   readonly clock?: Clock;
   readonly config?: Readonly<Record<string, RuntimeValue>>;
   readonly behaviors?: BehaviorRegistry;
+  readonly keySource?: KeyEventSource;
   readonly trace?: TraceLog;
 }
 
@@ -161,6 +163,7 @@ export class GigiRuntime {
   readonly clock: Clock;
   readonly trace: TraceLog;
   readonly behaviors: BehaviorRegistry;
+  private readonly keySource: KeyEventSource | undefined;
 
   private readonly configValues: RuntimeValue[] = [];
   private readonly globalValues: RuntimeValue[] = [];
@@ -186,7 +189,8 @@ export class GigiRuntime {
     this.host = options.host;
     this.clock = options.clock ?? new SystemClock();
     this.trace = options.trace ?? new TraceLog();
-    this.behaviors = options.behaviors ?? createCoreBehaviorRegistry();
+    this.behaviors = options.behaviors ?? createDefaultBehaviorRegistry();
+    this.keySource = options.keySource;
 
     const providedConfig = options.config ?? {};
     const bootstrapEnv = this.makePureEnv(null, new Map());
@@ -598,6 +602,7 @@ export class GigiRuntime {
         evaluatedProps[k] = evalExpr(expr, env);
       }
       const inst = defImpl.create({
+        ir: this.ir,
         scope: behaviorScope,
         scopeId: scope.scopeId,
         epoch: scope.epoch,
@@ -608,6 +613,9 @@ export class GigiRuntime {
         host: this.host,
         clock: this.clock,
         trace: this.trace,
+        ...(this.keySource !== undefined ? { keySource: this.keySource } : {}),
+        resolveApiRequestMeta: (apiId) => this.resolveApiRequestMeta(apiId),
+        emitToast: (severity, text) => this.pushToast(severity, text),
         emit: (event, binders = []) => {
           if (scope.controller.signal.aborted || scope.state !== "active") return;
           if (scope.kind === "app") {
@@ -1490,6 +1498,30 @@ export class GigiRuntime {
     return retryCfg
       ? { ...baseSpec, retry: { max: retryCfg.max, backoffMs: retryCfg.backoff_ms } }
       : baseSpec;
+  }
+
+  private resolveApiRequestMeta(apiId: number): {
+    readonly headers: Readonly<Record<string, string>>;
+    readonly auth: HttpAuthSpec;
+  } {
+    const api = this.ir.apis[apiId];
+    if (!api) {
+      return { headers: {}, auth: { kind: "none" } };
+    }
+    const env = this.makePureEnv(this.stationScope, new Map());
+    const headers: Record<string, string> = {};
+    for (const [hk, hv] of Object.entries(api.headers)) {
+      headers[hk] = formatValue(evalExpr(hv, env));
+    }
+    let auth: HttpAuthSpec;
+    if (api.auth.kind === "profile") {
+      auth = { kind: "profile", name: api.auth.name };
+    } else if (api.auth.kind === "bearer") {
+      auth = { kind: "bearer", token: formatValue(evalExpr(api.auth.expr, env)) };
+    } else {
+      auth = { kind: "none" };
+    }
+    return { headers, auth };
   }
 
   private invokeSingleton(singleton: string, action: string, args: readonly RuntimeValue[]): void {

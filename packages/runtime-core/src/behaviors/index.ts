@@ -1,0 +1,102 @@
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gigiui/ir-types";
+import { BehaviorRegistry } from "../behavior.js";
+import { audioCueBehavior } from "./audio-cue.js";
+import { filePickerBehavior } from "./file-picker.js";
+import { fileWatcherBehavior } from "./file-watcher.js";
+import { httpClientBehavior } from "./http-client.js";
+import { httpStreamBehavior } from "./http-stream.js";
+import { keyInputBehavior } from "./key-input.js";
+import { timerBehavior } from "./timer.js";
+import { toastBehavior } from "./toast.js";
+
+export * from "./audio-cue.js";
+export * from "./file-picker.js";
+export * from "./file-watcher.js";
+export * from "./http-client.js";
+export * from "./http-stream.js";
+export * from "./key-input.js";
+export * from "./timer.js";
+export * from "./toast.js";
+
+/** Creates a [`BehaviorRegistry`] populated with all 8 built-in v1 behaviors (RFC-001 §10.9). */
+export function createDefaultBehaviorRegistry(): BehaviorRegistry {
+  return new BehaviorRegistry()
+    .register(audioCueBehavior)
+    .register(filePickerBehavior)
+    .register(fileWatcherBehavior)
+    .register(httpClientBehavior)
+    .register(httpStreamBehavior)
+    .register(keyInputBehavior)
+    .register(timerBehavior)
+    .register(toastBehavior);
+}
+
+/** Single mismatch reported by [`checkDescriptorParity`]. */
+export interface ParityMismatch {
+  readonly kind: string;
+  readonly message: string;
+}
+
+/**
+ * Verifies exact 1:1 parity between the compiler's canonical Rust descriptors
+ * (`BUILTIN_DESCRIPTORS`) and the TypeScript runtime [`BehaviorRegistry`] (RFC-001 §13.4).
+ */
+export function checkDescriptorParity(
+  registry: BehaviorRegistry,
+  catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS,
+): ParityMismatch[] {
+  const mismatches: ParityMismatch[] = [];
+  const expectedKinds = new Set(Object.keys(catalog.behaviors));
+
+  for (const [kind, desc] of Object.entries(catalog.behaviors)) {
+    const impl = registry.get(kind);
+    if (!impl) {
+      mismatches.push({ kind, message: `missing TS runtime implementation for '${kind}'` });
+      continue;
+    }
+    if (impl.version !== desc.version) {
+      mismatches.push({
+        kind,
+        message: `version mismatch: descriptor=${desc.version}, runtime=${impl.version}`,
+      });
+    }
+
+    const expectedTriggers = Object.keys(desc.triggers).sort();
+    const actualTriggers = [...impl.triggers].sort();
+    if (JSON.stringify(expectedTriggers) !== JSON.stringify(actualTriggers)) {
+      mismatches.push({
+        kind,
+        message: `triggers mismatch: descriptor=${JSON.stringify(expectedTriggers)}, runtime=${JSON.stringify(actualTriggers)}`,
+      });
+    }
+
+    const expectedActions = Object.keys(desc.actions).sort();
+    const actualActions = [...impl.actions].sort();
+    if (JSON.stringify(expectedActions) !== JSON.stringify(actualActions)) {
+      mismatches.push({
+        kind,
+        message: `actions mismatch: descriptor=${JSON.stringify(expectedActions)}, runtime=${JSON.stringify(actualActions)}`,
+      });
+    }
+
+    const expectedExprs = Object.keys(desc.expressions).sort();
+    const actualExprs = [...impl.expressions].sort();
+    if (JSON.stringify(expectedExprs) !== JSON.stringify(actualExprs)) {
+      mismatches.push({
+        kind,
+        message: `expressions mismatch: descriptor=${JSON.stringify(expectedExprs)}, runtime=${JSON.stringify(actualExprs)}`,
+      });
+    }
+  }
+
+  for (const kind of registry.kinds()) {
+    if (!expectedKinds.has(kind)) {
+      mismatches.push({
+        kind,
+        message: `runtime registered unknown behavior '${kind}' absent from compiler descriptors`,
+      });
+    }
+  }
+
+  return mismatches;
+}

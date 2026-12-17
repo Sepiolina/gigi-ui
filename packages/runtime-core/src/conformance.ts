@@ -1,6 +1,7 @@
 import { FakeHost, type HttpErrorValue } from "@gigiui/host-bridge";
 import type { IrApp, IrBehaviorScope } from "@gigiui/ir-types";
-import { BehaviorRegistry, createCoreBehaviorRegistry } from "./behavior.js";
+import { BehaviorRegistry, FakeKeySource } from "./behavior.js";
+import { createDefaultBehaviorRegistry } from "./behaviors/index.js";
 import { VirtualClock } from "./clock.js";
 import { GigiRuntime } from "./engine.js";
 import type { RuntimeValue } from "./value.js";
@@ -34,6 +35,7 @@ export interface ConformanceResult {
   readonly runtime: GigiRuntime;
   readonly host: FakeHost;
   readonly clock: VirtualClock;
+  readonly keySource: FakeKeySource;
   readonly traceLines: readonly string[];
 }
 
@@ -46,11 +48,13 @@ export async function runConformanceScenario(
 ): Promise<ConformanceResult> {
   const host = new FakeHost();
   const clock = new VirtualClock(0);
+  const keySource = new FakeKeySource();
   const runtime = new GigiRuntime({
     ir: scenario.ir,
     host,
     clock,
-    behaviors: scenario.behaviors ?? createCoreBehaviorRegistry(),
+    keySource,
+    behaviors: scenario.behaviors ?? createDefaultBehaviorRegistry(),
     ...(scenario.config !== undefined ? { config: scenario.config } : {}),
   });
 
@@ -91,6 +95,7 @@ export async function runConformanceScenario(
     runtime,
     host,
     clock,
+    keySource,
     traceLines: runtime.trace.formatLines(),
   };
 }

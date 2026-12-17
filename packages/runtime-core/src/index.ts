@@ -2,6 +2,8 @@ import { createHostBridgeInfo, type HostBridgeInfo } from "@gigiui/host-bridge";
 import { IR_VERSION } from "@gigiui/ir-types";
 
 export * from "./behavior.js";
+export * from "./behaviors/index.js";
+export * from "./behaviors/conformance-kit.js";
 export * from "./clock.js";
 export * from "./conformance.js";
 export * from "./engine.js";
