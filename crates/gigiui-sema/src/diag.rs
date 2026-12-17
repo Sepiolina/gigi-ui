@@ -64,6 +64,8 @@ pub enum DiagnosticCode {
     E2021,
     /// Invalid endpoint body mode (`multipart`/`json`/`GET` with body).
     E2022,
+    /// API `json_case` must be `"snake"`, `"camel"`, `"pascal"` or `"kebab"`.
+    E2023,
     /// API `base_url` must be a string literal or `config.*`.
     E2024,
     /// API `auth` must be `none`, `profile("name")`, or `bearer(expr)`.
@@ -133,6 +135,7 @@ impl DiagnosticCode {
             Self::E2020 => "E2020",
             Self::E2021 => "E2021",
             Self::E2022 => "E2022",
+            Self::E2023 => "E2023",
             Self::E2024 => "E2024",
             Self::E2025 => "E2025",
             Self::W2026 => "W2026",

@@ -333,6 +333,16 @@ pub enum IrPathSegment {
     },
 }
 
+/// Numeric semantics of an arithmetic [`IrExpr::BinOp`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum IrNumericKind {
+    /// 53-bit `Int` arithmetic: `/` truncates toward zero, overflow faults (D-24).
+    Int,
+    /// IEEE 754 `Float` arithmetic.
+    Float,
+}
+
 /// Wire placement of an [`IrEndpointParam`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -892,6 +902,10 @@ pub enum IrExpr {
         lhs: Box<IrExpr>,
         /// Right operand.
         rhs: Box<IrExpr>,
+        /// Numeric semantics for arithmetic operators (`+ - * / %`), taken from the
+        /// checked result type. `null` for non-numeric operators. JS runtimes cannot tell
+        /// `Float` `2.0` from `Int` `2`, so they must use this tag instead of inspecting values.
+        numeric: Option<IrNumericKind>,
     },
     /// Null-coalescing operator (`lhs ?? rhs`).
     Coalesce {

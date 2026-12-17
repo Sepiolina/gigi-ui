@@ -46,10 +46,14 @@ warning[W2026]: prefer 'auth = profile("...")' over in-DSL 'bearer(...)' so cred
   --> 26:10
    |   auth = bearer(global.token)
 
+error[E2023]: 'json_case' must be one of "snake", "camel", "pascal" or "kebab"
+  --> 27:15
+   |   json_case = "kebabcase"
+
 error[E2027]: 'HttpStream.source' must reference an 'SSE' endpoint, found GET 'BearerApi.ping'
-  --> 33:29
+  --> 42:29
    |     HttpStream bad_stream { source: BearerApi.ping }
 
 error[E2027]: SSE endpoint 'BadApi.stream' can only be used via 'HttpStream.source', not called directly
-  --> 38:13
+  --> 47:13
    |       match await BadApi.stream("1") {

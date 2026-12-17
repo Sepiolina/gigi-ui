@@ -281,7 +281,7 @@ export function assertSafeInt(n: number): number {
   return Math.trunc(n);
 }
 
-/** Converts a snake_case name to camelCase or PascalCase when `api.json_case` is configured. */
+/** Converts a snake_case name to camelCase, PascalCase or kebab-case when `api.json_case` is configured. */
 export function applyJsonCase(name: string, jsonCase: string | null | undefined): string {
   if (!jsonCase || jsonCase === "snake") return name;
   const parts = name.split("_").filter((p) => p.length > 0);
@@ -297,6 +297,9 @@ export function applyJsonCase(name: string, jsonCase: string | null | undefined)
   }
   if (jsonCase === "pascal") {
     return parts.map((p) => p.charAt(0).toUpperCase() + p.slice(1)).join("");
+  }
+  if (jsonCase === "kebab") {
+    return parts.join("-");
   }
   return name;
 }
@@ -333,8 +336,23 @@ export function decodeWireValue(
         return { ok: true, value: raw };
       }
       return { ok: false, message: `${path}: expected Float, got ${JSON.stringify(raw)}` };
+    case "timestamp": {
+      // RFC-001 §6.1: decode from RFC 3339 strings or integer epoch ms. Normalized to a canonical
+      // UTC RFC 3339 string so that ordering comparisons work regardless of the sender's offset.
+      const ms =
+        typeof raw === "string"
+          ? Date.parse(raw)
+          : typeof raw === "number" && Number.isSafeInteger(raw)
+            ? raw
+            : Number.NaN;
+      const date = new Date(ms);
+      if (!Number.isNaN(date.getTime())) return { ok: true, value: date.toISOString() };
+      return {
+        ok: false,
+        message: `${path}: expected Timestamp (RFC 3339 or epoch ms), got ${JSON.stringify(raw)}`,
+      };
+    }
     case "string":
-    case "timestamp":
       if (typeof raw === "string") return { ok: true, value: raw };
       return { ok: false, message: `${path}: expected String, got ${typeof raw}` };
     case "duration":

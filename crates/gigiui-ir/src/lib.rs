@@ -170,6 +170,27 @@ mod tests {
     }
 
     #[test]
+    fn tags_arithmetic_with_checked_numeric_kind() {
+        let src = "app \"Demo\" version \"0.1.0\" start Main\n\
+                   global {\n  f: Float = 10.0 / 4.0\n  m: Float = 7 / 2.0\n  i: Int = 7 / 2\n  b: Bool = 1 < 2\n}\n\
+                   station Main {}\n";
+        let res = compile(src, "demo.gigiui");
+        assert!(res.is_ok(), "unexpected errors: {:?}", res.diagnostics);
+        let ir = res.ir.as_ref().unwrap();
+        let numeric = |name: &str| {
+            let global = ir.globals.iter().find(|g| g.name == name).unwrap();
+            match &global.init {
+                IrExpr::BinOp { numeric, .. } => *numeric,
+                other => panic!("expected bin_op for {name}, got {other:?}"),
+            }
+        };
+        assert_eq!(numeric("f"), Some(IrNumericKind::Float));
+        assert_eq!(numeric("m"), Some(IrNumericKind::Float));
+        assert_eq!(numeric("i"), Some(IrNumericKind::Int));
+        assert_eq!(numeric("b"), None);
+    }
+
+    #[test]
     fn exports_valid_json_schema() {
         let schema = ir_json_schema();
         assert_eq!(schema["title"], "IrApp");

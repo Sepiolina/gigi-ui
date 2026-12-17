@@ -1787,6 +1787,17 @@
               ],
               "description": "Left operand."
             },
+            "numeric": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/IrNumericKind"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Numeric semantics for arithmetic operators (`+ - * / %`), taken from the checked result type. `null` for non-numeric operators. JS runtimes cannot tell `Float` `2.0` from `Int` `2`, so they must use this tag instead of inspecting values."
+            },
             "op": {
               "enum": [
                 "bin_op"
@@ -2288,6 +2299,25 @@
         "value"
       ],
       "type": "object"
+    },
+    "IrNumericKind": {
+      "description": "Numeric semantics of an arithmetic [`IrExpr::BinOp`].",
+      "oneOf": [
+        {
+          "description": "53-bit `Int` arithmetic: `/` truncates toward zero, overflow faults (D-24).",
+          "enum": [
+            "int"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "IEEE 754 `Float` arithmetic.",
+          "enum": [
+            "float"
+          ],
+          "type": "string"
+        }
+      ]
     },
     "IrParamKind": {
       "description": "Wire placement of an [`IrEndpointParam`].",

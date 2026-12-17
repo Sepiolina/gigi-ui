@@ -2,7 +2,7 @@
 source: crates/gigiui-ir/tests/ir_golden.rs
 expression: doc
 ---
-digest: blake3:0365a527b5ea23def13e05c5e61dd94e3e9960d2780e68f39c791c0fb6db312a
+digest: blake3:c9d3addd54b56e4ce38c647af235f9b3a594d4136699ea8b68cc371efef01751
 
 {
   "ir_version": 1,
@@ -514,7 +514,8 @@ digest: blake3:0365a527b5ea23def13e05c5e61dd94e3e9960d2780e68f39c791c0fb6db312a
                 "op": "builtin_variant",
                 "enum_name": "Key",
                 "variant": "F12"
-              }
+              },
+              "numeric": null
             },
             "pattern": null
           }
@@ -813,7 +814,8 @@ digest: blake3:0365a527b5ea23def13e05c5e61dd94e3e9960d2780e68f39c791c0fb6db312a
                   },
                   "rhs": {
                     "op": "null"
-                  }
+                  },
+                  "numeric": null
                 }
               },
               "binds": {},
@@ -952,7 +954,8 @@ digest: blake3:0365a527b5ea23def13e05c5e61dd94e3e9960d2780e68f39c791c0fb6db312a
                         "rhs": {
                           "op": "string",
                           "value": ""
-                        }
+                        },
+                        "numeric": null
                       },
                       "pattern": null
                     }
@@ -2271,7 +2274,8 @@ digest: blake3:0365a527b5ea23def13e05c5e61dd94e3e9960d2780e68f39c791c0fb6db312a
                                   "op": "variant",
                                   "enum_id": 1,
                                   "variant": 2
-                                }
+                                },
+                                "numeric": null
                               },
                               "pattern": null
                             }

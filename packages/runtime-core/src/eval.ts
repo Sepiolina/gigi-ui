@@ -1,4 +1,11 @@
-import type { IrApp, IrBehaviorScope, IrExpr, IrPattern, IrScopeRef } from "@gigiui/ir-types";
+import type {
+  IrApp,
+  IrBehaviorScope,
+  IrExpr,
+  IrNumericKind,
+  IrPattern,
+  IrScopeRef,
+} from "@gigiui/ir-types";
 import type { Clock } from "./clock.js";
 import {
   assertSafeInt,
@@ -132,7 +139,7 @@ export function evalExpr(expr: IrExpr, env: EvalEnv): RuntimeValue {
       return operand;
     }
     case "bin_op":
-      return evalBinOp(expr.operator, expr.lhs, expr.rhs, env);
+      return evalBinOp(expr.operator, expr.lhs, expr.rhs, env, expr.numeric ?? null);
     case "coalesce": {
       const left = evalExpr(expr.lhs, env);
       if (left !== null && !(isTaggedValue(left) && left.ctor === "None")) {
@@ -271,7 +278,13 @@ export function matchPattern(
   }
 }
 
-function evalBinOp(op: string, lhsExpr: IrExpr, rhsExpr: IrExpr, env: EvalEnv): RuntimeValue {
+function evalBinOp(
+  op: string,
+  lhsExpr: IrExpr,
+  rhsExpr: IrExpr,
+  env: EvalEnv,
+  numeric: IrNumericKind | null,
+): RuntimeValue {
   // Short-circuit boolean operators.
   if (op === "and") {
     return Boolean(evalExpr(lhsExpr, env)) && Boolean(evalExpr(rhsExpr, env));
@@ -312,44 +325,77 @@ function evalBinOp(op: string, lhsExpr: IrExpr, rhsExpr: IrExpr, env: EvalEnv): 
         return [...lhs, ...rhs];
       }
       if (typeof lhs === "number" && typeof rhs === "number") {
-        const res = lhs + rhs;
-        return Number.isInteger(lhs) && Number.isInteger(rhs) ? assertSafeInt(res) : res;
+        return arith(op, lhs, rhs, isIntArith(numeric, lhs, rhs));
       }
       return 0;
     case "-":
-      if (typeof lhs === "number" && typeof rhs === "number") {
-        const res = lhs - rhs;
-        return Number.isInteger(lhs) && Number.isInteger(rhs) ? assertSafeInt(res) : res;
-      }
-      return 0;
     case "*":
-      if (typeof lhs === "number" && typeof rhs === "number") {
-        const res = lhs * rhs;
-        return Number.isInteger(lhs) && Number.isInteger(rhs) ? assertSafeInt(res) : res;
-      }
-      return 0;
     case "/":
-      if (typeof lhs === "number" && typeof rhs === "number") {
-        if (rhs === 0) {
-          throw new RuntimeFault("div_by_zero", "Division by zero");
-        }
-        if (Number.isInteger(lhs) && Number.isInteger(rhs)) {
-          return assertSafeInt(Math.trunc(lhs / rhs));
-        }
-        return lhs / rhs;
-      }
-      return 0;
     case "%":
       if (typeof lhs === "number" && typeof rhs === "number") {
-        if (rhs === 0) {
-          throw new RuntimeFault("div_by_zero", "Modulo by zero");
-        }
-        return assertSafeInt(lhs % rhs);
+        return arith(op, lhs, rhs, isIntArith(numeric, lhs, rhs));
       }
       return 0;
     default:
       throw new RuntimeFault("unknown_op", `Unknown binary operator '${op}'`);
   }
+}
+
+/**
+ * Decides Int vs Float semantics. The compiler tags arithmetic with its checked result type
+ * because a JS number cannot tell `Float` `2.0` from `Int` `2`. Untagged IR (hand-written test
+ * fixtures) falls back to inspecting the operand values.
+ */
+function isIntArith(numeric: IrNumericKind | null, lhs: number, rhs: number): boolean {
+  if (numeric === "int") return true;
+  if (numeric === "float") return false;
+  return Number.isInteger(lhs) && Number.isInteger(rhs);
+}
+
+function arith(op: string, lhs: number, rhs: number, intArith: boolean): number {
+  if ((op === "/" || op === "%") && rhs === 0) {
+    throw new RuntimeFault("div_by_zero", op === "/" ? "Division by zero" : "Modulo by zero");
+  }
+  let res: number;
+  switch (op) {
+    case "+":
+      res = lhs + rhs;
+      break;
+    case "-":
+      res = lhs - rhs;
+      break;
+    case "*":
+      res = lhs * rhs;
+      break;
+    case "/":
+      res = intArith ? Math.trunc(lhs / rhs) : lhs / rhs;
+      break;
+    default:
+      res = lhs % rhs;
+  }
+  return intArith ? assertSafeInt(res) : res;
+}
+
+const pad2 = (n: number): string => String(n).padStart(2, "0");
+
+/** Formats `date` in the host's local time zone using `YYYY MM DD HH mm ss` tokens. */
+export function formatLocalTime(date: Date, fmt: string): string {
+  return fmt.replace(/YYYY|MM|DD|HH|mm|ss/g, (tok) => {
+    switch (tok) {
+      case "YYYY":
+        return String(date.getFullYear());
+      case "MM":
+        return pad2(date.getMonth() + 1);
+      case "DD":
+        return pad2(date.getDate());
+      case "HH":
+        return pad2(date.getHours());
+      case "mm":
+        return pad2(date.getMinutes());
+      default:
+        return pad2(date.getSeconds());
+    }
+  });
 }
 
 function evalBuiltin(name: string, args: readonly RuntimeValue[], clock: Clock): RuntimeValue {
@@ -434,18 +480,12 @@ function evalBuiltin(name: string, args: readonly RuntimeValue[], clock: Clock):
     case "now":
       return new Date(clock.now()).toISOString();
     case "format_time": {
+      // RFC-001 §6.1: Timestamps are UTC instants displayed in the station's local time zone.
       const ts = args[0];
       const fmt = typeof args[1] === "string" ? args[1] : "HH:mm:ss";
       const date = typeof ts === "string" || typeof ts === "number" ? new Date(ts) : null;
       if (!date || Number.isNaN(date.getTime())) return typeof ts === "string" ? ts : "";
-      const pad = (n: number) => String(n).padStart(2, "0");
-      return fmt
-        .replace("YYYY", String(date.getUTCFullYear()))
-        .replace("MM", pad(date.getUTCMonth() + 1))
-        .replace("DD", pad(date.getUTCDate()))
-        .replace("HH", pad(date.getUTCHours()))
-        .replace("mm", pad(date.getUTCMinutes()))
-        .replace("ss", pad(date.getUTCSeconds()));
+      return formatLocalTime(date, fmt);
     }
     case "json.get": {
       const obj = args[0];
