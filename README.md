@@ -12,7 +12,7 @@ See **[RFC-001](docs/rfc/RFC-001-GIGI-UI.md)** for the full architecture and **[
   - `gigiui-sema` — HIR, name resolution, `local`/`global` isolation, `writable_by`, type checking, exhaustiveness
   - `gigiui-ir` — versioned IR schema and HIR → IR lowering
   - `gigiui-edit` — lossless visual-to-text CST edit engine
-  - `gigiui-pkg` — `.gigiui.pkg` envelope (`ceci-artifact-v1`), JCS, `blake3`, Ed25519, `TrustVerifier`
+  - `gigiui-pkg` — `.gigiui.pkg` envelope (`gigiui-pkg-v1`), JCS, `blake3`, Ed25519, `TrustVerifier`
   - `gigiui-host` — Tauri-agnostic host services (`ApiTransport`, `PackageSource`, HTTP, files, watcher, audio, `ScopeRegistry`)
   - `gigiui-c` — CLI binary (`check`, `fmt`, `build`, `pack`, `sign`, `verify`, `keygen`, `inspect`)
   - `gigiui-wasm` — WASM facade for GIGI Studio

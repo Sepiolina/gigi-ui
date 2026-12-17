@@ -6,6 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod pkg_cmds;
+
 fn banner() -> String {
     let (ir_version, lang_version) = gigiui_ir::ir_pipeline_versions();
     let (_, behavior_count) = gigiui_sema::sema_capabilities();
@@ -21,7 +23,7 @@ fn banner() -> String {
     )
 }
 
-fn usage() -> &'static str {
+pub(crate) fn usage() -> &'static str {
     concat!(
         "Usage:\n",
         "  gigiui-c parse [--dump-cst] <file.gigiui>\n",
@@ -29,6 +31,13 @@ fn usage() -> &'static str {
         "  gigiui-c check [--deny-warnings] <file-or-dir...>\n",
         "  gigiui-c build [--out <path>] [--pretty] [--digest] [--deny-warnings] <file.gigiui>\n",
         "  gigiui-c schema [--out <path>] [--descriptors-out <path>]\n",
+        "  gigiui-c keygen [--namespace dev] [--name <name>] [--out-dir <dir>] [--force]\n",
+        "  gigiui-c pack --sequence <n> [--name <name>] [--out <pkg>] [--key <file>]... [--assets <dir>]\n",
+        "                [--no-source] [--created-at <rfc3339>] [--expires-at <rfc3339>] [--deny-warnings] <file.gigiui>\n",
+        "  gigiui-c sign --key <file> [--key <file>]... [--out <pkg>] <pkg>\n",
+        "  gigiui-c verify (--trusted-keys <toml> | --dev-unsigned) [--sequence-store <file> [--record]]\n",
+        "                  [--allow-downgrade] [--max-payload <bytes>] [--now <rfc3339>] <pkg>\n",
+        "  gigiui-c inspect [--json] <pkg>\n",
         "  gigiui-c --version"
     )
 }
@@ -482,6 +491,11 @@ fn main() -> ExitCode {
         Some("check") => cmd_check(&args[1..]),
         Some("build") => cmd_build(&args[1..]),
         Some("schema") => cmd_schema(&args[1..]),
+        Some("keygen") => pkg_cmds::cmd_keygen(&args[1..]),
+        Some("pack") => pkg_cmds::cmd_pack(&args[1..]),
+        Some("sign") => pkg_cmds::cmd_sign(&args[1..]),
+        Some("verify") => pkg_cmds::cmd_verify(&args[1..]),
+        Some("inspect") => pkg_cmds::cmd_inspect(&args[1..]),
         Some(cmd) => {
             eprintln!("gigiui-c: subcommand `{cmd}` is not yet implemented");
             ExitCode::from(2)
@@ -498,6 +512,6 @@ mod tests {
         let text = banner();
         assert!(text.contains("lang=1"));
         assert!(text.contains("ir=1"));
-        assert!(text.contains("envelope=ceci-artifact-v1"));
+        assert!(text.contains("envelope=gigiui-pkg-v1"));
     }
 }

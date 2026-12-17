@@ -1,0 +1,5 @@
+# TEST ONLY: RFC 8032 §7.1 TEST 1 public key.
+[[keys]]
+key_id = "dev:6c31041268f47160"
+alg = "Ed25519"
+public_key = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"

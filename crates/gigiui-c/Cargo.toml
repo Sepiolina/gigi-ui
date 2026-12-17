@@ -11,6 +11,11 @@ repository.workspace = true
 name = "gigiui-c"
 path = "src/main.rs"
 
+[features]
+default = ["dev-unsigned"]
+# Forwarded to gigiui-pkg; off for locked-down release builds (D-27).
+dev-unsigned = ["gigiui-pkg/dev-unsigned"]
+
 [dependencies]
 gigiui-behaviors.workspace = true
 gigiui-ir.workspace = true
