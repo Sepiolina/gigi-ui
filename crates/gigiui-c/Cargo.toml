@@ -18,6 +18,7 @@ dev-unsigned = ["gigiui-pkg/dev-unsigned"]
 
 [dependencies]
 gigiui-behaviors.workspace = true
+gigiui-edit.workspace = true
 gigiui-ir.workspace = true
 gigiui-pkg.workspace = true
 gigiui-sema.workspace = true

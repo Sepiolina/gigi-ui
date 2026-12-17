@@ -1,0 +1,267 @@
+---
+source: crates/gigiui-edit/tests/commands.rs
+expression: body
+---
+### insert widget into a grid (between siblings, after a comment)
+@@ line 27
++      Button#clear(text: "Clear", span: 6)
+select: station:Main/layout/#clear
+
+### insert widget into an empty layout
+@@ line 57
+-  layout {}
++  layout {
++    Panel(span: 12) {
++      Heading(text: "Other")
++    }
++  }
+select: station:Other/layout/0
+
+### insert widget gives a leaf widget children
+@@ line 27
+-      Button#run(text: "Run", busy: go.busy, span: 6)
++      Button#run(text: "Run", busy: go.busy, span: 6) {
++        Badge(text: "new")
++      }
+select: station:Main/layout/#run/0
+
+### move widget into another container (re-indented, formatted at the new depth)
+@@ line 27
+-      Button#run(text: "Run", busy: go.busy, span: 6)
+-      Panel(span: 6) {
++      Panel(span: 6) {
+@@ line 30
++        Button#run(text: "Run", busy: go.busy, span: 6)
+select: station:Main/layout/#run
+
+### move widget keeps its attached comment
+@@ line 25
+-      // The big banner
+-      StatusBanner#banner(tone: Tone.Info, text: local.note, span: 12)
+-      Button#run(text: "Run", busy: go.busy, span: 6)
++      Button#run(text: "Run", busy: go.busy, span: 6)
+@@ line 31
++      // The big banner
++      StatusBanner#banner(tone: Tone.Info, text: local.note, span: 12)
+select: station:Main/layout/#banner
+
+### delete widget removes its line and attached comment
+@@ line 25
+-      // The big banner
+-      StatusBanner#banner(tone: Tone.Info, text: local.note, span: 12)
+-      Button#run(text: "Run", busy: go.busy, span: 6)
++      Button#run(text: "Run", busy: go.busy, span: 6)
+select: -
+
+### delete the only child collapses the block
+@@ line 28
+-      Panel(span: 6) {
+-        Text(value: "count")
+-      }
++      Panel(span: 6) {}
+select: -
+
+### delete an else branch
+@@ line 39
+-      } else {
+-        stop
+-      }
++      }
+select: -
+
+### delete an arm's only statement leaves an empty block
+@@ line 43
+-        Phase.Idle => stop
++        Phase.Idle => {}
+select: -
+
+### delete enum variant inline
+@@ line 4
+-enum Phase { Idle, Busy, Done }
++enum Phase { Idle, Busy }
+select: -
+
+### set existing prop
+@@ line 27
+-      Button#run(text: "Run", busy: go.busy, span: 6)
++      Button#run(text: "Start ไทย", busy: go.busy, span: 6)
+select: station:Main/layout/#run
+
+### add prop that overflows the line (list re-flows)
+@@ line 26
+-      StatusBanner#banner(tone: Tone.Info, text: local.note, span: 12)
++      StatusBanner#banner(
++        tone: Tone.Info,
++        text: local.note,
++        span: 12,
++        visible: local.phase != Phase.Idle,
++      )
+select: station:Main/layout/#banner
+
+### add first prop to a widget without arguments
+@@ line 29
+-        Text(value: "count")
++        Text(value: "count", tone: Tone.Info)
+select: station:Main/layout/0/2/0
+
+### remove prop
+@@ line 27
+-      Button#run(text: "Run", busy: go.busy, span: 6)
++      Button#run(text: "Run", span: 6)
+select: station:Main/layout/#run
+
+### set behavior prop
+@@ line 20
+-    KeyInput scanner { hotkeys: [Key.F5] }
++    KeyInput scanner { hotkeys: [Key.F5], wedge: { prefix: Key.F9, suffix: Key.Enter } }
+select: station:Main/behaviors/scanner
+
+### set station title
+@@ line 12
+-  title = "Main"
++  title = "Main ({global.count})"
+select: station:Main
+
+### add station title
+@@ line 57
++  title = "Other"
++
+select: station:Other
+
+### upsert global field (replace keeps position)
+@@ line 7
+-  count: Int = 0 writable_by [Main]
++  count: Int = 10 writable_by [Main, @app]
+select: global/count
+
+### upsert local field (append, keeps trailing comment above)
+@@ line 17
++    items: List<String> = []
+select: station:Main/local/items
+
+### upsert local field creates the local block
+@@ line 57
++  local {
++    ready: Bool = false
++  }
++
+select: station:Other/local/ready
+
+### upsert app behavior creates the behaviors block
+@@ line 10
++behaviors {
++  Timer clock { every: 1s }
++}
++
+select: behaviors/clock
+
+### upsert station behavior replaces by name
+@@ line 20
+-    KeyInput scanner { hotkeys: [Key.F5] }
++    KeyInput scanner { hotkeys: [Key.F5, Key.Escape] }
+select: station:Main/behaviors/scanner
+
+### insert event at index 1
+@@ line 50
++    on change local.phase when local.phase == Phase.Done {
++      audio.play(Cue.Pass)
++    }
+select: station:Main/events/1
+
+### insert event creates the events block
+@@ line 58
++
++  events {
++    on station.enter as enter cancel_previous {}
++  }
+select: station:Other/events/enter
+
+### insert statement into an else branch
+@@ line 40
++        toast.show("busy")
+select: station:Main/events/go/body/0/branch/1/body/0
+
+### insert sub-event at the end of an event
+@@ line 48
++      when global.count > 3 {
++        goto Other
++      }
+select: station:Main/events/go/body/2
+
+### insert statement into a single-statement arm (becomes a block)
+@@ line 43
+-        Phase.Idle => stop
++        Phase.Idle => {
++          set local.note = "idle"
++          stop
++        }
+select: station:Main/events/go/body/1/arm/0/body/0
+
+### set policy replaces
+@@ line 50
+-    on scanner.hotkey(key) {
++    on scanner.hotkey(key) queue(max: 3) {
+select: station:Main/events/1
+
+### rename widget (declaration, trigger)
+@@ line 27
+-      Button#run(text: "Run", busy: go.busy, span: 6)
++      Button#start_button(text: "Run", busy: go.busy, span: 6)
+@@ line 35
+-    on run.click as go {
++    on start_button.click as go {
+select: -
+
+### rename label (declaration, `go.busy`)
+@@ line 27
+-      Button#run(text: "Run", busy: go.busy, span: 6)
++      Button#run(text: "Run", busy: run_job.busy, span: 6)
+@@ line 35
+-    on run.click as go {
++    on run.click as run_job {
+select: -
+
+### rename enum variant (decl, exprs, patterns)
+@@ line 4
+-enum Phase { Idle, Busy, Done }
++enum Phase { Waiting, Busy, Done }
+@@ line 15
+-    phase: Phase = Phase.Idle // current phase
++    phase: Phase = Phase.Waiting // current phase
+@@ line 36
+-      when local.phase == Phase.Idle {
++      when local.phase == Phase.Waiting {
+@@ line 43
+-        Phase.Idle => stop
++        Phase.Waiting => stop
+select: -
+
+### rename station (header start, writable_by, decl)
+@@ line 2
+-app "Edit Base" version "0.1.0" start Main
++app "Edit Base" version "0.1.0" start Bench
+@@ line 7
+-  count: Int = 0 writable_by [Main]
++  count: Int = 0 writable_by [Bench]
+@@ line 11
+-station Main {
++station Bench {
+select: -
+
+### rename local field from a reference
+@@ line 15
+-    phase: Phase = Phase.Idle // current phase
++    status: Phase = Phase.Idle // current phase
+@@ line 36
+-      when local.phase == Phase.Idle {
++      when local.status == Phase.Idle {
+@@ line 37
+-        set local.phase = Phase.Busy
++        set local.status = Phase.Busy
+@@ line 42
+-      match local.phase {
++      match local.status {
+@@ line 51
+-      set local.phase = Phase.Done
++      set local.status = Phase.Done
+select: -

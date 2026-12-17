@@ -1,0 +1,2116 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EditContract",
+  "description": "Root type bundling the whole contract for JSON Schema generation.",
+  "type": "object",
+  "required": [
+    "command",
+    "commandResult",
+    "legend",
+    "symbolInfo",
+    "textEdits",
+    "textResult"
+  ],
+  "properties": {
+    "command": {
+      "description": "Command.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/EditCommand"
+        }
+      ]
+    },
+    "commandResult": {
+      "description": "Command result.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/CommandResult"
+        }
+      ]
+    },
+    "legend": {
+      "description": "Token legend.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/TokenLegend"
+        }
+      ]
+    },
+    "symbolInfo": {
+      "description": "Symbol info.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/SymbolInfo"
+        }
+      ]
+    },
+    "textEdits": {
+      "description": "Text edits.",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/TextEdit"
+      }
+    },
+    "textResult": {
+      "description": "Text result.",
+      "allOf": [
+        {
+          "$ref": "#/definitions/TextResult"
+        }
+      ]
+    }
+  },
+  "definitions": {
+    "ApiView": {
+      "description": "Api with endpoints.",
+      "type": "object",
+      "required": [
+        "endpoints",
+        "name",
+        "node",
+        "span"
+      ],
+      "properties": {
+        "endpoints": {
+          "description": "Endpoints.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/NamedView"
+          }
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "AppView": {
+      "description": "`app \"Name\" version \"x\" start S`.",
+      "type": "object",
+      "required": [
+        "nameSrc",
+        "node",
+        "span",
+        "versionSrc"
+      ],
+      "properties": {
+        "nameSrc": {
+          "description": "App name source (quoted).",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "start": {
+          "description": "Start station.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "versionSrc": {
+          "description": "Version source (quoted).",
+          "type": "string"
+        }
+      }
+    },
+    "Applied": {
+      "description": "An accepted command.",
+      "type": "object",
+      "required": [
+        "edits",
+        "ok",
+        "snapshot",
+        "title"
+      ],
+      "properties": {
+        "edits": {
+          "description": "Edits against the previous version's text (one transaction).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TextEdit"
+          }
+        },
+        "ok": {
+          "description": "Always `true`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/True"
+            }
+          ]
+        },
+        "select": {
+          "description": "Node to select after the edit.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "snapshot": {
+          "description": "New snapshot.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Snapshot"
+            }
+          ]
+        },
+        "title": {
+          "description": "Undo-stack label.",
+          "type": "string"
+        }
+      }
+    },
+    "BehaviorSpec": {
+      "description": "A behavior instance to create or replace (matched by name).",
+      "type": "object",
+      "required": [
+        "kind",
+        "name"
+      ],
+      "properties": {
+        "kind": {
+          "description": "Behavior kind (`Timer`, `KeyInput`, …).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Instance name.",
+          "type": "string"
+        },
+        "props": {
+          "description": "Props in order.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropSpec"
+          }
+        }
+      }
+    },
+    "BehaviorView": {
+      "description": "Behavior instance.",
+      "type": "object",
+      "required": [
+        "kind",
+        "name",
+        "node",
+        "props",
+        "span"
+      ],
+      "properties": {
+        "kind": {
+          "description": "Behavior kind.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Instance name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "props": {
+          "description": "Props.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropView"
+          }
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "BranchView": {
+      "description": "Branch of a sub-event (`when`/`else_when`/`else`) or a `match` arm (`arm`).",
+      "type": "object",
+      "required": [
+        "body",
+        "kind",
+        "node",
+        "span"
+      ],
+      "properties": {
+        "body": {
+          "description": "Rows.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/StmtView"
+          }
+        },
+        "condSrc": {
+          "description": "Conditions (`when`) or pattern (`arm`) source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`when`, `else_when`, `else` or `arm`.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference (use as `insert_stmt.block`).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "CommandResult": {
+      "description": "Result of `applyCommand`.",
+      "anyOf": [
+        {
+          "description": "The command was applied.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Applied"
+            }
+          ]
+        },
+        {
+          "description": "The command was refused; the document is unchanged.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Rejected"
+            }
+          ]
+        }
+      ]
+    },
+    "DiagnosticView": {
+      "description": "A diagnostic in a snapshot (syntax errors use code `\"syntax\"`).",
+      "type": "object",
+      "required": [
+        "code",
+        "id",
+        "message",
+        "severity",
+        "span"
+      ],
+      "properties": {
+        "code": {
+          "description": "Diagnostic code (`E1001`) or `syntax`.",
+          "type": "string"
+        },
+        "fixits": {
+          "description": "Fix-it titles (apply with `apply_fixit`).",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "id": {
+          "description": "Id for `apply_fixit` (`<code>@<from>-<to>#<n>`), unique within the snapshot.",
+          "type": "string"
+        },
+        "message": {
+          "description": "Message.",
+          "type": "string"
+        },
+        "notes": {
+          "description": "Notes.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "severity": {
+          "description": "`error` or `warning`.",
+          "type": "string"
+        },
+        "span": {
+          "description": "Primary span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "EditCommand": {
+      "description": "A semantic edit command from a visual pane (RFC-001 §8.3).",
+      "oneOf": [
+        {
+          "description": "Insert a widget under a layout block or a container widget at child `index`.",
+          "type": "object",
+          "required": [
+            "index",
+            "kind",
+            "parent",
+            "widget"
+          ],
+          "properties": {
+            "index": {
+              "description": "Child index (clamped to the child count).",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "insert_widget"
+              ]
+            },
+            "parent": {
+              "description": "Layout block, station, or widget.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "widget": {
+              "description": "The widget.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/WidgetSpec"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Move a widget, statement, event, state field or behavior to another container. `index` counts the new parent's children with the node already removed.",
+          "type": "object",
+          "required": [
+            "index",
+            "kind",
+            "newParent",
+            "node"
+          ],
+          "properties": {
+            "index": {
+              "description": "Child index in the new container.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "move_node"
+              ]
+            },
+            "newParent": {
+              "description": "New container.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "node": {
+              "description": "Node to move.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Delete a node (with the comments directly above it).",
+          "type": "object",
+          "required": [
+            "kind",
+            "node"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "delete_node"
+              ]
+            },
+            "node": {
+              "description": "Node to delete.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Set (or remove, with `exprSrc: null`) a widget/behavior prop or a station's `title`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "node",
+            "prop"
+          ],
+          "properties": {
+            "exprSrc": {
+              "description": "Expression source, or `null` to remove the prop.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "set_prop"
+              ]
+            },
+            "node": {
+              "description": "Widget, behavior or station.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "prop": {
+              "description": "Prop name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Create or replace a state field by name.",
+          "type": "object",
+          "required": [
+            "field",
+            "kind",
+            "scope"
+          ],
+          "properties": {
+            "field": {
+              "description": "The field.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/StateFieldSpec"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "upsert_state_field"
+              ]
+            },
+            "scope": {
+              "description": "`\"global\"` or `{ station }` for a `local` field.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Scope"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Create or replace a behavior instance by name.",
+          "type": "object",
+          "required": [
+            "behavior",
+            "kind",
+            "scope"
+          ],
+          "properties": {
+            "behavior": {
+              "description": "The behavior.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/BehaviorSpec"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "upsert_behavior"
+              ]
+            },
+            "scope": {
+              "description": "`\"app\"` or `{ station }`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Scope"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Insert an event into a scope's event sheet.",
+          "type": "object",
+          "required": [
+            "event",
+            "index",
+            "kind",
+            "scope"
+          ],
+          "properties": {
+            "event": {
+              "description": "The event.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/EventSpec"
+                }
+              ]
+            },
+            "index": {
+              "description": "Event index (clamped).",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "insert_event"
+              ]
+            },
+            "scope": {
+              "description": "`\"app\"` or `{ station }`.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/Scope"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Insert an action or sub-event into a statement block.",
+          "type": "object",
+          "required": [
+            "block",
+            "index",
+            "kind",
+            "stmtSrc"
+          ],
+          "properties": {
+            "block": {
+              "description": "Event, sub-event branch, `else` branch, match arm or `for` statement.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "index": {
+              "description": "Statement index (clamped).",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "insert_stmt"
+              ]
+            },
+            "stmtSrc": {
+              "description": "Statement source.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Set an event's concurrency policy.",
+          "type": "object",
+          "required": [
+            "event",
+            "kind",
+            "policy"
+          ],
+          "properties": {
+            "event": {
+              "description": "The event.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "set_policy"
+              ]
+            },
+            "policy": {
+              "description": "New policy.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/PolicySpec"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Rename a symbol and every reference to it in the file.",
+          "type": "object",
+          "required": [
+            "kind",
+            "newName",
+            "symbol"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "rename_symbol"
+              ]
+            },
+            "newName": {
+              "description": "New identifier.",
+              "type": "string"
+            },
+            "symbol": {
+              "description": "What to rename.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/SymbolRef"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Apply a diagnostic's fix-it.",
+          "type": "object",
+          "required": [
+            "diagnostic",
+            "fixIndex",
+            "kind"
+          ],
+          "properties": {
+            "diagnostic": {
+              "description": "Diagnostic id from the snapshot.",
+              "type": "string"
+            },
+            "fixIndex": {
+              "description": "Index into the diagnostic's fix-its.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "apply_fixit"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "EnumView": {
+      "description": "Enum with variants.",
+      "type": "object",
+      "required": [
+        "name",
+        "node",
+        "span",
+        "variants"
+      ],
+      "properties": {
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "variants": {
+          "description": "Variant names.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "EventSpec": {
+      "description": "An event to insert.",
+      "type": "object",
+      "required": [
+        "triggerSrc"
+      ],
+      "properties": {
+        "body": {
+          "description": "Body statements, one source string per statement.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "guardSrc": {
+          "description": "Optional `when` guard condition list source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "Optional `as` label.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "policy": {
+          "description": "Optional explicit policy.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PolicySpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "triggerSrc": {
+          "description": "Trigger source (`scanner.scan(code)`, `station.enter`, `change local.x`).",
+          "type": "string"
+        }
+      }
+    },
+    "EventView": {
+      "description": "Event row.",
+      "type": "object",
+      "required": [
+        "body",
+        "node",
+        "policy",
+        "policyArgs",
+        "policyExplicit",
+        "span",
+        "triggerSrc"
+      ],
+      "properties": {
+        "body": {
+          "description": "Body rows.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/StmtView"
+          }
+        },
+        "guardSrc": {
+          "description": "`when` guard source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "`as` label.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "policy": {
+          "description": "Policy keyword (`drop_if_busy` when not written).",
+          "type": "string"
+        },
+        "policyArgs": {
+          "description": "Policy arguments.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropView"
+          }
+        },
+        "policyExplicit": {
+          "description": "`true` if the policy is written in the source.",
+          "type": "boolean"
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "triggerSrc": {
+          "description": "Trigger source (`scanner.scan(code)`).",
+          "type": "string"
+        }
+      }
+    },
+    "False": {
+      "type": "boolean",
+      "const": false
+    },
+    "FieldView": {
+      "description": "A `config`, `global` or `local` field.",
+      "type": "object",
+      "required": [
+        "name",
+        "node",
+        "span",
+        "typeSrc"
+      ],
+      "properties": {
+        "initSrc": {
+          "description": "Initializer / default source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "typeSrc": {
+          "description": "Type source.",
+          "type": "string"
+        },
+        "writableBy": {
+          "description": "`writable_by` entries (`@app` or station names).",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "NamedView": {
+      "description": "A named declaration with only a source body.",
+      "type": "object",
+      "required": [
+        "name",
+        "node",
+        "span",
+        "src"
+      ],
+      "properties": {
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "src": {
+          "description": "Full source.",
+          "type": "string"
+        }
+      }
+    },
+    "NodeRef": {
+      "description": "Reference to a node: a semantic path plus the snapshot version it was taken from.\n\nPaths without index segments (`station:S/layout/#banner`, `station:S/events/login`) are stable and accepted at any version; index paths are only valid for `version`.",
+      "type": "object",
+      "required": [
+        "path",
+        "version"
+      ],
+      "properties": {
+        "path": {
+          "description": "Semantic path (see `gigiui_edit::path`).",
+          "type": "string"
+        },
+        "version": {
+          "description": "Snapshot version the path was computed for.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "PolicyKind": {
+      "description": "Concurrency policy keyword.",
+      "oneOf": [
+        {
+          "description": "`drop_if_busy` (default).",
+          "type": "string",
+          "enum": [
+            "drop_if_busy"
+          ]
+        },
+        {
+          "description": "`cancel_previous`.",
+          "type": "string",
+          "enum": [
+            "cancel_previous"
+          ]
+        },
+        {
+          "description": "`queue`.",
+          "type": "string",
+          "enum": [
+            "queue"
+          ]
+        }
+      ]
+    },
+    "PolicySpec": {
+      "description": "Concurrency policy of an event.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "args": {
+          "description": "Arguments (`queue(max: 5)`); `name: \"\"` means positional.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropSpec"
+          }
+        },
+        "kind": {
+          "description": "`drop_if_busy`, `cancel_previous` or `queue`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/PolicyKind"
+            }
+          ]
+        }
+      }
+    },
+    "PropSpec": {
+      "description": "`name: <expr>` pair used by widget props, behavior props and policy arguments.",
+      "type": "object",
+      "required": [
+        "exprSrc",
+        "name"
+      ],
+      "properties": {
+        "exprSrc": {
+          "description": "Expression source.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Property name.",
+          "type": "string"
+        }
+      }
+    },
+    "PropView": {
+      "description": "A `name: expr` prop.",
+      "type": "object",
+      "required": [
+        "exprSrc",
+        "name",
+        "span"
+      ],
+      "properties": {
+        "exprSrc": {
+          "description": "Expression source.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Prop name (empty for positional policy arguments).",
+          "type": "string"
+        },
+        "span": {
+          "description": "Span of the whole `name: expr`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "RejectReason": {
+      "description": "Why a command or text change was refused.",
+      "oneOf": [
+        {
+          "description": "`baseVersion` (or an index path's version) is not the current version.",
+          "type": "string",
+          "enum": [
+            "stale_version"
+          ]
+        },
+        {
+          "description": "The target node, symbol, diagnostic or argument is not valid for this command.",
+          "type": "string",
+          "enum": [
+            "invalid_target"
+          ]
+        },
+        {
+          "description": "The command (or a snippet in it) would leave a syntax error.",
+          "type": "string",
+          "enum": [
+            "would_not_parse"
+          ]
+        },
+        {
+          "description": "The text currently has syntax errors, so visual commands are disabled (RFC §8.4).",
+          "type": "string",
+          "enum": [
+            "text_has_errors"
+          ]
+        },
+        {
+          "description": "The document is not open.",
+          "type": "string",
+          "enum": [
+            "unknown_document"
+          ]
+        }
+      ]
+    },
+    "Rejected": {
+      "description": "A refused change.",
+      "type": "object",
+      "required": [
+        "message",
+        "ok",
+        "reason"
+      ],
+      "properties": {
+        "message": {
+          "description": "Explanation for the UI.",
+          "type": "string"
+        },
+        "ok": {
+          "description": "Always `false`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/False"
+            }
+          ]
+        },
+        "reason": {
+          "description": "Reason code.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/RejectReason"
+            }
+          ]
+        }
+      }
+    },
+    "Scope": {
+      "description": "`\"app\"`/`\"global\"` keyword scope or a station scope.",
+      "anyOf": [
+        {
+          "description": "`\"app\"` (behaviors, events) or `\"global\"` (state fields).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ScopeKeyword"
+            }
+          ]
+        },
+        {
+          "description": "`{ \"station\": \"Name\" }`.",
+          "type": "object",
+          "required": [
+            "station"
+          ],
+          "properties": {
+            "station": {
+              "description": "Station name.",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "ScopeKeyword": {
+      "description": "Keyword scope.",
+      "oneOf": [
+        {
+          "description": "App scope.",
+          "type": "string",
+          "enum": [
+            "app"
+          ]
+        },
+        {
+          "description": "Global state.",
+          "type": "string",
+          "enum": [
+            "global"
+          ]
+        }
+      ]
+    },
+    "Snapshot": {
+      "description": "Editor state after open/applyText/applyCommand (RFC-001 §8.3).",
+      "type": "object",
+      "required": [
+        "diagnostics",
+        "parseOk",
+        "semanticTokens",
+        "version",
+        "view",
+        "viewVersion"
+      ],
+      "properties": {
+        "diagnostics": {
+          "description": "Syntax and semantic diagnostics of the current text.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DiagnosticView"
+          }
+        },
+        "parseOk": {
+          "description": "`true` if the text parses without errors.",
+          "type": "boolean"
+        },
+        "semanticTokens": {
+          "description": "Flat `[from, length, type, modifiers]` quadruples, sorted, in the engine's encoding. Type and modifier ids index `tokenTypes` / `tokenModifiers`.",
+          "type": "array",
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0.0
+          }
+        },
+        "version": {
+          "description": "Document version (starts at 0, +1 per accepted change).",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        },
+        "view": {
+          "description": "View of the last text that parsed (`viewVersion` says which). Read-only while `parseOk` is false (RFC §8.4).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/ViewModel"
+            }
+          ]
+        },
+        "viewVersion": {
+          "description": "Version the `view` was computed from.",
+          "type": "integer",
+          "format": "uint64",
+          "minimum": 0.0
+        }
+      }
+    },
+    "Span": {
+      "description": "Half-open `from..to` span in the engine's offset encoding.",
+      "type": "object",
+      "required": [
+        "from",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "description": "Start offset.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "to": {
+          "description": "End offset.",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      }
+    },
+    "StateFieldSpec": {
+      "description": "A `global`/`local` state field to create or replace (matched by name).",
+      "type": "object",
+      "required": [
+        "initSrc",
+        "name",
+        "typeSrc"
+      ],
+      "properties": {
+        "initSrc": {
+          "description": "Initializer expression source.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Field name.",
+          "type": "string"
+        },
+        "typeSrc": {
+          "description": "Type source (`String?`, `List<WorkItem>`).",
+          "type": "string"
+        },
+        "writableBy": {
+          "description": "`writable_by` list (`\"@app\"` or station names); `None` = no clause. Globals only.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "StationView": {
+      "description": "Station.",
+      "type": "object",
+      "required": [
+        "behaviors",
+        "events",
+        "locals",
+        "name",
+        "node",
+        "span",
+        "widgets"
+      ],
+      "properties": {
+        "behaviors": {
+          "description": "Station behaviors.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BehaviorView"
+          }
+        },
+        "events": {
+          "description": "Station events.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EventView"
+          }
+        },
+        "layout": {
+          "description": "Layout block reference, if any.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "locals": {
+          "description": "`local` fields.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FieldView"
+          }
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "titleSrc": {
+          "description": "`title = …` source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "widgets": {
+          "description": "Root widgets.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WidgetView"
+          }
+        }
+      }
+    },
+    "StmtView": {
+      "description": "Statement row. Leaf actions carry `src`; compound rows carry `head` plus nested rows.",
+      "type": "object",
+      "required": [
+        "kind",
+        "node",
+        "span"
+      ],
+      "properties": {
+        "arms": {
+          "description": "Arms of a `match`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BranchView"
+          }
+        },
+        "body": {
+          "description": "Body of a `for`.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/StmtView"
+          }
+        },
+        "branches": {
+          "description": "`when` / `else when` / `else` branches of a sub-event.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BranchView"
+          }
+        },
+        "head": {
+          "description": "Header source of compound statements (`for x in xs`, `match expr`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`sub_event`, `set`, `reset`, `let`, `goto`, `wait`, `stop`, `for`, `match`, `expr`.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "src": {
+          "description": "Full source of leaf statements.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "Symbol": {
+      "description": "A renameable program symbol, identified by its scope and name.",
+      "oneOf": [
+        {
+          "description": "`station Name`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "station"
+              ]
+            },
+            "name": {
+              "description": "Station name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "`global { name: … }`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "global"
+              ]
+            },
+            "name": {
+              "description": "Field name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "`config { name: … }`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "config"
+              ]
+            },
+            "name": {
+              "description": "Field name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "`local { name: … }` of a station.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name",
+            "station"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "local"
+              ]
+            },
+            "name": {
+              "description": "Field name.",
+              "type": "string"
+            },
+            "station": {
+              "description": "Owning station.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "`enum Name`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "enum"
+              ]
+            },
+            "name": {
+              "description": "Enum name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Variant of a user enum.",
+          "type": "object",
+          "required": [
+            "enum",
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "enum": {
+              "description": "Enum name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "variant"
+              ]
+            },
+            "name": {
+              "description": "Variant name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "`type Name = …`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "type"
+              ]
+            },
+            "name": {
+              "description": "Alias name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "`api Name`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "api"
+              ]
+            },
+            "name": {
+              "description": "Api name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Endpoint of an api.",
+          "type": "object",
+          "required": [
+            "api",
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "api": {
+              "description": "Api name.",
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "endpoint"
+              ]
+            },
+            "name": {
+              "description": "Endpoint name.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Behavior instance; `station: None` means app scope.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "behavior"
+              ]
+            },
+            "name": {
+              "description": "Instance name.",
+              "type": "string"
+            },
+            "station": {
+              "description": "Owning station, or `None` for app scope.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Widget `#id` of a station.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name",
+            "station"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "widget"
+              ]
+            },
+            "name": {
+              "description": "Widget id.",
+              "type": "string"
+            },
+            "station": {
+              "description": "Owning station.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Event label; `station: None` means app scope.",
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "label"
+              ]
+            },
+            "name": {
+              "description": "Label name.",
+              "type": "string"
+            },
+            "station": {
+              "description": "Owning station, or `None` for app scope.",
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "SymbolInfo": {
+      "description": "Symbol information for the occurrence at an offset (hover/rename preview).",
+      "type": "object",
+      "required": [
+        "occurrences",
+        "symbol"
+      ],
+      "properties": {
+        "occurrences": {
+          "description": "Every occurrence (declaration first if present).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Span"
+          }
+        },
+        "symbol": {
+          "description": "The symbol.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Symbol"
+            }
+          ]
+        }
+      }
+    },
+    "SymbolRef": {
+      "description": "What to rename: the symbol at a text offset, or the symbol declared by a node.",
+      "anyOf": [
+        {
+          "description": "Symbol whose name token touches offset `at`.",
+          "type": "object",
+          "required": [
+            "at"
+          ],
+          "properties": {
+            "at": {
+              "description": "Offset in the engine's encoding.",
+              "type": "integer",
+              "format": "uint32",
+              "minimum": 0.0
+            }
+          }
+        },
+        {
+          "description": "Symbol declared by the node (`station:S/layout/#run`, `global/x`).",
+          "type": "object",
+          "required": [
+            "node"
+          ],
+          "properties": {
+            "node": {
+              "description": "Declaring node.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    "TextApplied": {
+      "description": "An accepted text change.",
+      "type": "object",
+      "required": [
+        "ok",
+        "snapshot"
+      ],
+      "properties": {
+        "ok": {
+          "description": "Always `true`.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/True"
+            }
+          ]
+        },
+        "snapshot": {
+          "description": "New snapshot.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Snapshot"
+            }
+          ]
+        }
+      }
+    },
+    "TextEdit": {
+      "description": "A single replacement of `from..to` with `insert`, in the engine's [`OffsetEncoding`].\n\nThe shape matches CodeMirror 6's `ChangeSpec`, so Studio can dispatch edits unchanged. A list of edits always refers to the text *before* any of them is applied; ranges never overlap.",
+      "type": "object",
+      "required": [
+        "from",
+        "insert",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "description": "Start offset (inclusive).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "insert": {
+          "description": "Replacement text.",
+          "type": "string"
+        },
+        "to": {
+          "description": "End offset (exclusive).",
+          "type": "integer",
+          "format": "uint32",
+          "minimum": 0.0
+        }
+      }
+    },
+    "TextResult": {
+      "description": "Result of `applyText`.",
+      "anyOf": [
+        {
+          "description": "The edits were applied.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TextApplied"
+            }
+          ]
+        },
+        {
+          "description": "The edits were refused (stale version or bad ranges).",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Rejected"
+            }
+          ]
+        }
+      ]
+    },
+    "TokenLegend": {
+      "description": "Token legend for [`Snapshot::semantic_tokens`].",
+      "type": "object",
+      "required": [
+        "tokenModifiers",
+        "tokenTypes"
+      ],
+      "properties": {
+        "tokenModifiers": {
+          "description": "Modifier names by bit.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tokenTypes": {
+          "description": "Token type names by id.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "True": {
+      "type": "boolean",
+      "const": true
+    },
+    "ViewModel": {
+      "description": "The whole file.",
+      "type": "object",
+      "required": [
+        "apis",
+        "behaviors",
+        "config",
+        "enums",
+        "events",
+        "globals",
+        "stations",
+        "types"
+      ],
+      "properties": {
+        "apis": {
+          "description": "Apis.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ApiView"
+          }
+        },
+        "app": {
+          "description": "App header.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/AppView"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "behaviors": {
+          "description": "App-scoped behaviors.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/BehaviorView"
+          }
+        },
+        "config": {
+          "description": "`config` fields.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FieldView"
+          }
+        },
+        "enums": {
+          "description": "Enums.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EnumView"
+          }
+        },
+        "events": {
+          "description": "App-scoped events.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/EventView"
+          }
+        },
+        "globals": {
+          "description": "`global` fields.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FieldView"
+          }
+        },
+        "stations": {
+          "description": "Stations in file order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/StationView"
+          }
+        },
+        "types": {
+          "description": "Type aliases.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/NamedView"
+          }
+        }
+      }
+    },
+    "WidgetSpec": {
+      "description": "A widget to insert.",
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "properties": {
+        "children": {
+          "description": "Child widgets (containers only).",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WidgetSpec"
+          }
+        },
+        "id": {
+          "description": "Optional `#id`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "Widget kind (`Button`, `Grid`, …).",
+          "type": "string"
+        },
+        "props": {
+          "description": "Props in order.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropSpec"
+          }
+        }
+      }
+    },
+    "WidgetView": {
+      "description": "Widget tree node.",
+      "type": "object",
+      "required": [
+        "children",
+        "kind",
+        "node",
+        "props",
+        "span"
+      ],
+      "properties": {
+        "children": {
+          "description": "Children.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/WidgetView"
+          }
+        },
+        "id": {
+          "description": "`#id`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "Widget kind.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "props": {
+          "description": "Props.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropView"
+          }
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    }
+  }
+}

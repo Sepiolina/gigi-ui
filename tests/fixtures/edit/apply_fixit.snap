@@ -1,0 +1,14 @@
+---
+source: crates/gigiui-edit/tests/commands.rs
+expression: body
+---
+@@ line 19
+-    }
++      Phase.Done => _,
++    }
+select: -
+@@ line 34
+-      }
++        None => stop
++      }
+select: -

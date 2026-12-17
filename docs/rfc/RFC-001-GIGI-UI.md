@@ -219,6 +219,7 @@ flowchart TD
   syntax --> edit["gigiui-edit"]
   sema --> edit
   ir --> c["gigiui-c (CLI)"]
+  edit --> c
   pkg["gigiui-pkg"] --> c
   edit --> wasm["gigiui-wasm"]
   ir --> wasm
@@ -235,6 +236,7 @@ flowchart TD
 - The compiler crates (`syntax`, `sema`, `ir`, `edit`) have **no** I/O, Tokio or Tauri dependencies, so they compile cleanly to `wasm32-unknown-unknown`.
 - `gigiui-host` depends on Tokio/reqwest but **not** on Tauri. `src-tauri` crates are thin `#[tauri::command]` adapters. As a result almost all host logic is tested with plain `cargo test`.
 - `runtime-core` has no DOM or Svelte dependency, so it is tested in Node with Vitest.
+- `gigiui-c` depends on `gigiui-edit` only to write the edit contract's JSON Schema (`gigiui-c schema --edit-out`), from which `@gigiui/ir-types/edit` is generated (A-16).
 
 ### 4.3 Toolchain & libraries (proposed)
 
@@ -624,7 +626,7 @@ Expression ops: `lit`, `global`, `local`, `binder`, `field`, `index`, `call_buil
 - It is a CST-driven pretty-printer, in the same family as rustfmt and Biome. It **preserves all comments**, normalizes whitespace, uses a line width of 100 and an indent of 2, puts one statement or widget per line, keeps at most one consecutive blank line, and does **no column alignment** (alignment makes diffs noisy).
 - Properties tested in CI: idempotence `fmt(fmt(x)) == fmt(x)`; semantic preservation `ast(fmt(x)) ≡ ast(x)`; comment preservation (same comment multiset in the same relative order).
 - `gigiui-c fmt --check` is available for CI. Whether repos must be fully formatted is D-02.
-
+- `format_node_at(node, indent, start_col)` formats one subtree as if it started at a given column, so `gigiui-edit` can splice formatted subtrees into a file without changing line-width decisions (A-15).
 
 ---
 
@@ -676,45 +678,60 @@ flowchart LR
 
 ### 8.3 Edit engine contract (`gigiui-edit`, exposed via `gigiui-wasm`)
 
+The TypeScript types are generated from `crates/gigiui-edit` (`schemars` → `edit.v1.schema.json` → `@gigiui/ir-types/edit`, D-25), so the shapes below are a summary; the generated file is normative (A-13, A-14).
+
 ```ts
-interface Engine {
+interface Engine {                                       // gigiui-wasm `Engine` (JSON in/out)
   open(uri: string, text: string): Snapshot;
-  applyText(uri: string, baseVersion: number, edits: TextEdit[]): Snapshot;          // from CodeMirror
+  applyText(uri: string, baseVersion: number, edits: TextEdit[]): TextResult;        // from CodeMirror
   applyCommand(uri: string, baseVersion: number, cmd: EditCommand): CommandResult;    // from visual panes
-  format(uri: string, range?: TextRange): TextEdit[];
-  build(uri: string): { ir?: IrJson; diagnostics: Diagnostic[] };
+  format(uri: string, range?: Span): { ok: true; edits: TextEdit[] } | Rejected;     // edits only; document unchanged
+  build(uri: string, sourceFile: string): BuildPayload;                               // same payload as build_json
+  resolve(uri: string, node: NodeRef): Span | undefined;
+  nodeAt(uri: string, at: number): NodeRef | undefined;                                // text → visual selection
+  symbolAt(uri: string, at: number): SymbolInfo | undefined;
 }
 
+type TextEdit = { from: number; to: number; insert: string };                         // = CodeMirror ChangeSpec
+type TextResult = { ok: true; snapshot: Snapshot } | Rejected;
 type CommandResult =
-  | { ok: true; edits: TextEdit[]; snapshot: Snapshot; select?: NodeRef }
-  | { ok: false; reason: "stale_version" | "invalid_target" | "would_not_parse"; message: string };
+  | { ok: true; title: string; edits: TextEdit[]; snapshot: Snapshot; select?: NodeRef }
+  | Rejected;
+type Rejected = {
+  ok: false;
+  reason: "stale_version" | "invalid_target" | "would_not_parse" | "text_has_errors" | "unknown_document";
+  message: string;
+};
 
 type EditCommand =
   | { kind: "insert_widget"; parent: NodeRef; index: number; widget: WidgetSpec }
-  | { kind: "move_node"; node: NodeRef; newParent: NodeRef; index: number }
+  | { kind: "move_node"; node: NodeRef; newParent: NodeRef; index: number }        // index counts siblings without the node
   | { kind: "delete_node"; node: NodeRef }
-  | { kind: "set_prop"; node: NodeRef; prop: string; exprSrc: string | null }       // null = remove prop
+  | { kind: "set_prop"; node: NodeRef; prop: string; exprSrc: string | null }       // widget, behavior, station `title`; null = remove
   | { kind: "upsert_state_field"; scope: "global" | { station: string }; field: StateFieldSpec }
   | { kind: "upsert_behavior"; scope: "app" | { station: string }; behavior: BehaviorSpec }
   | { kind: "insert_event"; scope: "app" | { station: string }; index: number; event: EventSpec }
   | { kind: "insert_stmt"; block: NodeRef; index: number; stmtSrc: string }          // action / sub-event
   | { kind: "set_policy"; event: NodeRef; policy: PolicySpec }
-  | { kind: "rename_symbol"; symbol: SymbolRef; newName: string }                     // scope-aware, file-wide
-  | { kind: "apply_fixit"; diagnostic: string; fixIndex: number };
+  | { kind: "rename_symbol"; symbol: { at: number } | { node: NodeRef }; newName: string } // scope-aware, file-wide
+  | { kind: "apply_fixit"; diagnostic: string; fixIndex: number };                   // diagnostic = DiagnosticView.id
 
 type Snapshot = {
   version: number;
-  view: ViewModel;           // JSON projection: stations → widgets/events/state with NodeRef + spans
-  diagnostics: Diagnostic[];
-  semanticTokens: Uint32Array;
   parseOk: boolean;
+  view: ViewModel;           // JSON projection: stations → widgets/events/state with NodeRef + spans
+  viewVersion: number;       // version the view was built from (older than `version` while parseOk is false)
+  diagnostics: DiagnosticView[]; // syntax (code "syntax") + semantic; each has an `id` and fix-it titles
+  semanticTokens: number[];  // flat [from, length, type, modifiers] quadruples; legend from Engine.legend()
 };
 ```
 
-- **NodeRef = semantic path + version**, e.g. `station:ShopFloor/layout/#banner` or `station:ShopFloor/events/2/body/0`. Widgets with `#id` and labeled events have stable paths. Others use an index path that is valid for that `version` only. Commands against a stale version are rejected, and the UI re-resolves.
-- **Every command is validated:** the engine re-parses the result and refuses commands that would create a syntax error (`would_not_parse`). Semantic errors are allowed but reported, the same as when typing.
-- **Single undo stack at the text level:** visual undo equals text undo. CodeMirror receives the `TextEdit[]` as one transaction tagged with the command name ("Move Button #run").
-- **Rename** works across the file through HIR resolution (widgets, labels, state fields, types, enum variants, stations).
+- **Offsets.** The Rust engine takes an `OffsetEncoding`. `gigiui-wasm` uses **UTF-16 code units** for every edit, span and token, so JavaScript string APIs and CodeMirror use them directly (Thai text is common in apps). `gigiui-c` and Rust tests use UTF-8 bytes (A-13).
+- **NodeRef = semantic path + version**, e.g. `station:ShopFloor/layout/#banner` or `station:ShopFloor/events/2/body/0`. Path segments: `app`, `config/<f>`, `global/<f>`, `enum:<E>[/<Variant>]`, `type:<T>`, `api:<A>[/<endpoint>]`, `[station:<S>/](behaviors|events)[/<name or index>]`, `station:<S>/(title|local[/<f>]|layout[/#<id> | /<i>]*)`, and statement bodies `/body/<i>`, `/branch/<k>` (`0` = the `when` block, `k ≥ 1` = the k-th `else`), `/arm/<k>`. Widgets with `#id` and labeled events have stable paths. Paths with an index segment are valid only for their `version`: commands against them at another version are rejected with `stale_version`, and the UI re-resolves (A-14).
+- **Every command is validated:** each source fragment (`exprSrc`, `stmtSrc`, trigger, guard, type) must parse on its own as exactly one node of the expected kind, so a fragment cannot close a block or add items. The engine then re-parses the result and refuses commands that would create a syntax error (`would_not_parse`). Semantic errors are allowed but reported, the same as when typing. While the text itself has syntax errors, every command is refused with `text_has_errors` (§8.4).
+- **Minimal edits.** Only the affected node's range is rewritten, and the formatter runs only on the new or changed subtree at its real indentation and column (`format_node_at`). A new prop that pushes an argument list past 100 columns re-flows that list only. Deleting a node removes its line(s) and the comments directly above it; a block left empty becomes `{}`. A moved node keeps its exact text at the same depth and is formatted when its depth changes. Returned edits have common prefixes and suffixes trimmed.
+- **Single undo stack at the text level:** visual undo equals text undo. CodeMirror receives the `TextEdit[]` as one transaction tagged with the command `title` ("Insert Button #run"); undo replays the inverse edits.
+- **Rename** works across the file through HIR resolution (widgets, labels, state fields, types, enums and variants, apis and endpoints, behaviors, stations). It is refused if the new name is already declared in that scope, or if, after renaming, the symbol's references are not exactly the renamed tokens (capture by a shadowing name) or the file gains semantic errors. Rename changes only the name tokens and does not re-flow lines.
 
 ### 8.4 Text with syntax errors
 

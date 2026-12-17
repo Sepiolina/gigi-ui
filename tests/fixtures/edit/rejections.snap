@@ -1,0 +1,17 @@
+---
+source: crates/gigiui-edit/tests/commands.rs
+expression: body
+---
+stale base version: StaleVersion — base version 7 is not the current version 0
+stale index path: StaleVersion — `station:Main/layout/0` is an index path from version 1; the document is at version 0
+unknown path: InvalidTarget — no node at `station:Nope/layout/#x`
+snippet that would close the block: WouldNotParse — expression `"x")
+}
+station Evil {` does not parse: expected newline or ';'
+two statements in one insert: WouldNotParse — `stop
+stop` is not a single statement
+keyword as widget id: InvalidTarget — `stop` is not a valid widget id name
+move into itself: InvalidTarget — cannot move a node into itself
+rename to an existing name: InvalidTarget — `Other` is already declared in this scope
+rename that would be captured by another symbol: InvalidTarget — renaming to `scanner` would change what other names refer to
+unknown diagnostic: InvalidTarget — no diagnostic `E3001@1-2#0` in this version

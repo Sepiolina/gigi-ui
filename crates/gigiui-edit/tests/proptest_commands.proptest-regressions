@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc b25b5b6d8e842a4f616ea2a9b1fcdefe3e8f660b07c5680ab5fc2716a7c80443 # shrinks to ops = [DeleteWidget(3), InsertWidget(54, 0), MoveWidget(27, 3, 24), DeleteWidget(3)]
