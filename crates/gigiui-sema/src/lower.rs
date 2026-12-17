@@ -521,12 +521,18 @@ impl Lowerer {
             .and_then(|p| p.kind_token())
             .map_or_else(|| "drop_if_busy".to_string(), |t| t.text().to_string());
 
+        let policy_range = event.policy().map(|p| p.syntax().text_range());
+        let trigger_range = event.trigger().map_or(range, |t| t.syntax().text_range());
+
         let def = HandlerDef {
             owner,
             label: label.as_ref().map(|(n, _)| n.clone()),
             trigger: TriggerTarget::Error,
+            trigger_range,
             binders: Vec::new(),
             policy_kind,
+            policy_range,
+            policy_args: Vec::new(),
             guards: Vec::new(),
             body: Vec::new(),
             range,
@@ -539,7 +545,7 @@ impl Lowerer {
                     && self.app_labels.insert(lname.clone(), id).is_some()
                 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E1002,
+                        DiagnosticCode::E4010,
                         lrange,
                         format!("duplicate app-scope event label '{lname}'"),
                     ));
@@ -553,7 +559,7 @@ impl Lowerer {
                     let idx = self.station_indices.entry(st_id).or_default();
                     if idx.labels.insert(lname.clone(), id).is_some() {
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E1002,
+                            DiagnosticCode::E4010,
                             lrange,
                             format!(
                                 "duplicate event label '{lname}' in station '{}'",
@@ -1045,12 +1051,15 @@ impl Lowerer {
         };
 
         // 2. Policy args (resolve expressions like `feedback: Cue.Warn`)
+        let mut policy_args = Vec::new();
         if let Some(pol) = event.policy()
             && let Some(arg_list) = pol.arg_list()
         {
             for parg in arg_list.args() {
                 if let Some(e) = parg.value_expr() {
-                    self.lower_expr(&e, env);
+                    let eid = self.lower_expr(&e, env);
+                    let name = parg.name().map(|t| t.text().to_string());
+                    policy_args.push((name, eid, parg.syntax().text_range()));
                 }
             }
         }
@@ -1081,6 +1090,7 @@ impl Lowerer {
         };
         target.trigger = trigger;
         target.binders = binders;
+        target.policy_args = policy_args;
         target.guards = guards;
         target.body = body;
     }
@@ -1368,7 +1378,7 @@ impl Lowerer {
                         Some(id)
                     } else {
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E1001,
+                            DiagnosticCode::E4003,
                             tok.text_range(),
                             format!("unknown station '{}' in 'goto'", tok.text()),
                         ));
@@ -1513,7 +1523,10 @@ impl Lowerer {
                         interps.push(self.lower_expr(&inner, env));
                     }
                 }
-                ExprKind::StringLit { interps }
+                ExprKind::StringLit {
+                    raw: unquote_plain(s),
+                    interps,
+                }
             }
             Expr::Scope(s) => {
                 let text = s.token().map(|t| t.text().to_string()).unwrap_or_default();

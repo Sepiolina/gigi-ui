@@ -141,6 +141,113 @@ fn fixture_fail_e10xx_resolution() {
             DiagnosticCode::E1003,
             DiagnosticCode::E1004,
             DiagnosticCode::E1005,
+            DiagnosticCode::E4003,
         ],
+    );
+}
+
+#[test]
+fn fixture_fail_e2001_types() {
+    run_sema_fixture(
+        "fail_e2001_types",
+        &[
+            DiagnosticCode::E2001,
+            DiagnosticCode::E2011,
+            DiagnosticCode::E2012,
+            DiagnosticCode::E2013,
+            DiagnosticCode::W2030,
+        ],
+    );
+}
+
+#[test]
+fn fixture_fail_e202x_api() {
+    run_sema_fixture(
+        "fail_e202x_api",
+        &[
+            DiagnosticCode::E2020,
+            DiagnosticCode::E2021,
+            DiagnosticCode::E2022,
+            DiagnosticCode::E2024,
+            DiagnosticCode::E2025,
+            DiagnosticCode::W2026,
+            DiagnosticCode::E2027,
+            DiagnosticCode::E2028,
+        ],
+    );
+}
+
+#[test]
+fn fixture_fail_e3001_exhaustiveness() {
+    run_sema_fixture(
+        "fail_e3001_exhaustiveness",
+        &[DiagnosticCode::E3001, DiagnosticCode::W3002],
+    );
+}
+
+#[test]
+fn fixture_fail_e40xx_lifecycle() {
+    run_sema_fixture(
+        "fail_e40xx_lifecycle",
+        &[
+            DiagnosticCode::E4001,
+            DiagnosticCode::E4002,
+            DiagnosticCode::E4003,
+            DiagnosticCode::W4004,
+            DiagnosticCode::W4005,
+            DiagnosticCode::W4006,
+            DiagnosticCode::E4007,
+            DiagnosticCode::E4008,
+            DiagnosticCode::W4009,
+            DiagnosticCode::E4010,
+            DiagnosticCode::W4011,
+        ],
+    );
+}
+
+#[test]
+fn exhaustiveness_fixit_adds_missing_arms_and_makes_match_exhaustive() {
+    let src = concat!(
+        "app \"FixIt\" version \"0.1.0\" start Main\n",
+        "enum Phase { Idle, Busy, Fail }\n",
+        "station Main {\n",
+        "  local { p: Phase = Phase.Idle }\n",
+        "  events {\n",
+        "    on station.enter {\n",
+        "      match local.p {\n",
+        "        Phase.Idle => stop\n",
+        "      }\n",
+        "    }\n",
+        "  }\n",
+        "}\n",
+    );
+    let parsed = parse(src);
+    assert!(parsed.is_ok());
+    let res = analyze(&parsed);
+    let e3001 = res
+        .diagnostics
+        .iter()
+        .find(|d| d.code == DiagnosticCode::E3001)
+        .expect("expected E3001");
+    assert!(e3001.message.contains("Phase.Busy"));
+    assert!(e3001.message.contains("Phase.Fail"));
+    assert_eq!(e3001.fixits.len(), 1);
+
+    let fix = &e3001.fixits[0];
+    let start: usize = usize::from(fix.range.start());
+    let end: usize = usize::from(fix.range.end());
+    let mut patched = src.to_string();
+    patched.replace_range(start..end, &fix.replacement);
+
+    let reparsed = parse(&patched);
+    assert!(
+        reparsed.is_ok(),
+        "patched source failed to parse:\n{patched}"
+    );
+    let rechecked = analyze(&reparsed);
+    assert!(
+        rechecked.is_ok() && rechecked.diagnostics.is_empty(),
+        "patched source still has diagnostics:\n{}\npatched:\n{patched}",
+        render_diagnostics(&patched, &rechecked.diagnostics)
     );
 }

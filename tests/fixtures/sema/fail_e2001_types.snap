@@ -1,0 +1,39 @@
+---
+source: crates/gigiui-sema/tests/sema_tests.rs
+expression: rendered
+---
+warning[W2030]: 'type RawPayload' uses read-only 'Json' escape-hatch type; prefer a typed record
+  --> 3:1
+   | type RawPayload = { raw: Json }
+
+error[E2012]: 'global.bad_file' cannot store 'File' values; file handles are station-scoped
+  --> 6:3
+   |   bad_file: File? = none
+
+error[E2011]: 'global.bad_result' cannot store a 'Result' type; handle results where they are produced
+  --> 7:3
+   |   bad_result: Result<Int, HttpError>? = none
+
+error[E2001]: type mismatch: expected 'Int', found 'String'
+  --> 8:16
+   |   count: Int = "not_an_int"
+
+error[E2001]: integer literal '9007199254740992' exceeds 53-bit safe integer range (±(2^53 - 1))
+  --> 9:15
+   |   huge: Int = 9007199254740992
+
+error[E2013]: 'now()' is impure and is only allowed in event actions, not reactive props or initializers
+  --> 19:18
+   |     Text(text: "{now()}")
+
+error[E2001]: type mismatch: expected 'Bool', found 'Int'
+  --> 24:12
+   |       when local.n {
+
+error[E2001]: '??' requires an optional left operand, found 'Int'
+  --> 25:25
+   |         set local.msg = local.n ?? "x"
+
+error[E2001]: type mismatch: expected 'String', found 'Int'
+  --> 25:25
+   |         set local.msg = local.n ?? "x"

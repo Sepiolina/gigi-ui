@@ -34,6 +34,6 @@ error[E1005]: 'row' is only available inside DataTable/LogView row expressions
   --> 20:25
    |     UnknownWidget(text: row.serial)
 
-error[E1001]: unknown station 'Nowhere' in 'goto'
+error[E4003]: unknown station 'Nowhere' in 'goto'
   --> 25:12
    |       goto Nowhere

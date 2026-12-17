@@ -1,0 +1,29 @@
+app "FailTypes" version "0.1.0" start Main
+
+type RawPayload = { raw: Json }
+
+global {
+  bad_file: File? = none
+  bad_result: Result<Int, HttpError>? = none
+  count: Int = "not_an_int"
+  huge: Int = 9007199254740992
+}
+
+station Main {
+  local {
+    msg: String = "ok"
+    n: Int = 1
+  }
+
+  layout {
+    Text(text: "{now()}")
+  }
+
+  events {
+    on station.enter {
+      when local.n {
+        set local.msg = local.n ?? "x"
+      }
+    }
+  }
+}

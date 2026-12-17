@@ -1,26 +1,36 @@
-//! Semantic analysis, HIR, station isolation, `writable_by`, and type checking for `.gigiui`.
+//! Semantic analysis, HIR, station isolation, `writable_by`, bidirectional type checking,
+//! match exhaustiveness, API validation, and lifecycle/concurrency lints for `.gigiui`.
 //!
 //! - **PR-04:** HIR arenas & IDs, scope/name resolution, station isolation rules R1–R6
 //!   (`E1101`–`E1106`), and `writable_by` write guards R7 (`E1201`–`E1202`).
-//! - **PR-05:** Bidirectional type checker, exhaustiveness, API & lifecycle checks.
+//! - **PR-05:** Bidirectional type checker (`E2001`–`W2030`), Maranget match exhaustiveness
+//!   (`E3001` + `FixIt`, `W3002`), API declaration validation (`E2020`–`E2028`, `W2026`), and
+//!   lifecycle/concurrency checks (`E4001`–`W4011`).
 
 pub mod arena;
 pub mod builtins;
 pub mod diag;
+mod exhaustiveness;
 pub mod hir;
 mod lower;
+mod typeck;
+pub mod types;
 
 use gigiui_behaviors::DescriptorRegistry;
 use gigiui_syntax::Parse;
 
 pub use crate::diag::{Diagnostic, DiagnosticCode, FixIt, Label, Severity, render_diagnostics};
 pub use crate::hir::HirApp;
+pub use crate::typeck::TypeTable;
+pub use crate::types::{BuiltinEnumKind, MAX_SAFE_INT, MIN_SAFE_INT, Ty};
 
-/// Result of running semantic analysis on a parsed `.gigiui` file.
+/// Result of running semantic analysis and type checking on a parsed `.gigiui` file.
 #[derive(Debug, Clone)]
 pub struct SemaResult {
     /// Arena-allocated, name-resolved HIR.
     pub hir: HirApp,
+    /// Resolved semantic types for slots, endpoints, and expressions.
+    pub types: TypeTable,
     /// All semantic diagnostics (errors and warnings).
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -34,10 +44,28 @@ impl SemaResult {
             .iter()
             .any(|d| d.severity == Severity::Error)
     }
+
+    /// Returns the number of [`Severity::Error`] diagnostics.
+    #[must_use]
+    pub fn error_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Error)
+            .count()
+    }
+
+    /// Returns the number of [`Severity::Warning`] diagnostics.
+    #[must_use]
+    pub fn warning_count(&self) -> usize {
+        self.diagnostics
+            .iter()
+            .filter(|d| d.severity == Severity::Warning)
+            .count()
+    }
 }
 
-/// Lowers a parsed `.gigiui` CST to HIR, resolves all scopes/names, and verifies station
-/// isolation & `writable_by` write guards (RFC-001 §6.2–6.3).
+/// Lowers a parsed `.gigiui` CST to HIR, resolves all scopes/names, verifies station
+/// isolation & `writable_by` write guards, and runs type/exhaustiveness/API/lifecycle checking.
 #[must_use]
 pub fn analyze(parsed: &Parse) -> SemaResult {
     analyze_with_registry(parsed, DescriptorRegistry::builtin())
@@ -49,9 +77,12 @@ pub fn analyze_with_registry(parsed: &Parse, registry: &'static DescriptorRegist
     let file = parsed.tree();
     let mut lowerer = lower::Lowerer::new(registry);
     lowerer.lower_file(&file);
+    let mut diagnostics = lowerer.diagnostics;
+    let types = typeck::check(&lowerer.hir, registry, &mut diagnostics);
     SemaResult {
         hir: lowerer.hir,
-        diagnostics: lowerer.diagnostics,
+        types,
+        diagnostics,
     }
 }
 

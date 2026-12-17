@@ -1,0 +1,63 @@
+app "FailLifecycle" version "0.1.0" start Main
+
+type Payload = { x: Int }
+
+api Demo {
+  base_url = "http://localhost:8080"
+  GET ping() "/ping" -> String
+  POST submit(p: Payload) "/submit" -> String
+}
+
+behaviors {
+  KeyInput app_wedge { wedge: { suffix: Key.Enter } }
+}
+
+station Main {
+  behaviors {
+    KeyInput station_wedge { wedge: { suffix: Key.Enter } }
+    Timer poll { every: 5s }
+    FilePicker picker {}
+  }
+
+  layout {
+    Text(text: "{await Demo.ping()}")
+  }
+
+  events {
+    on poll.tick(extra_binder) queue(16) {
+      await Demo.ping()
+    }
+
+    on station.enter as dup cancel_previous {
+      match await Demo.submit({ x: 1 }) {
+        Ok(_) => stop
+        Err(_) => stop
+      }
+      match await picker.open() {
+        Some(files) => {
+          when files[0] is Some(f) {
+            match await picker.save_as(f, "out.txt") {
+              Ok(_) => stop
+              Err(_) => stop
+            }
+          }
+        }
+        None => stop
+      }
+    }
+
+    on station.enter as dup when await Demo.ping() == Ok("hi") {
+      goto MissingStation
+      toast.info("unreachable")
+    }
+
+    on station.exit {
+      wait 100ms
+      match await Demo.ping() {
+        Ok(_) => stop
+        Err(_) => stop
+      }
+      goto Main
+    }
+  }
+}

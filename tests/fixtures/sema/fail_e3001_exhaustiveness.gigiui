@@ -1,0 +1,51 @@
+app "FailExhaustiveness" version "0.1.0" start Main
+
+enum Phase { Idle, Busy, Done }
+
+api Demo {
+  base_url = "http://localhost:8080"
+  GET fetch() "/fetch" -> String
+}
+
+station Main {
+  local {
+    p: Phase = Phase.Idle
+    opt: String? = none
+    flag: Bool = true
+    num: Int = 1
+    tone: Tone = match local.p {
+      Phase.Idle => Tone.Neutral,
+      Phase.Busy => Tone.Info,
+    }
+  }
+
+  events {
+    on station.enter {
+      match local.p {
+        Phase.Idle => stop
+        Phase.Busy => stop
+        Phase.Done => stop
+        _ => stop
+      }
+
+      match local.opt {
+        Some(_) => stop
+      }
+
+      match local.flag {
+        true => stop
+      }
+
+      match local.num {
+        0 => stop
+        1..=10 => stop
+      }
+
+      match await Demo.fetch() {
+        Ok(_) => stop
+        Err(Timeout) => stop
+        Err(Status(404, _)) => stop
+      }
+    }
+  }
+}

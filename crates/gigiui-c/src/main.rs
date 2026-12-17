@@ -26,6 +26,7 @@ fn usage() -> &'static str {
         "Usage:\n",
         "  gigiui-c parse [--dump-cst] <file.gigiui>\n",
         "  gigiui-c fmt [--check] [--stdout] <file-or-dir...>\n",
+        "  gigiui-c check [--deny-warnings] <file-or-dir...>\n",
         "  gigiui-c --version"
     )
 }
@@ -202,6 +203,80 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
     }
 }
 
+fn cmd_check(args: &[String]) -> ExitCode {
+    let mut deny_warnings = false;
+    let mut inputs: Vec<&str> = Vec::new();
+
+    for arg in args {
+        match arg.as_str() {
+            "--deny-warnings" => deny_warnings = true,
+            "--help" | "-h" => {
+                println!("{}", usage());
+                return ExitCode::SUCCESS;
+            }
+            other if other.starts_with('-') => {
+                eprintln!("gigiui-c check: unknown option `{other}`");
+                return ExitCode::from(2);
+            }
+            path => inputs.push(path),
+        }
+    }
+
+    if inputs.is_empty() {
+        eprintln!("gigiui-c check: missing input path(s)\n{}", usage());
+        return ExitCode::from(2);
+    }
+
+    let mut files = Vec::new();
+    for raw in inputs {
+        if let Err(err) = collect_gigiui_files(Path::new(raw), &mut files) {
+            eprintln!("gigiui-c check: {err}");
+            return ExitCode::from(1);
+        }
+    }
+
+    let mut failed = false;
+    for file in files {
+        let src = match fs::read_to_string(&file) {
+            Ok(s) => s,
+            Err(err) => {
+                eprintln!("gigiui-c check: failed to read `{}`: {err}", file.display());
+                failed = true;
+                continue;
+            }
+        };
+
+        let parsed = gigiui_syntax::parse(&src);
+        if !parsed.is_ok() {
+            for err in parsed.errors() {
+                let start: u32 = err.range.start().into();
+                let end: u32 = err.range.end().into();
+                eprintln!("{}:{start}..{end}: error: {}", file.display(), err.message);
+            }
+            failed = true;
+            continue;
+        }
+
+        let sema = gigiui_sema::analyze(&parsed);
+        if !sema.diagnostics.is_empty() {
+            eprintln!(
+                "=== {} ===\n{}",
+                file.display(),
+                gigiui_sema::render_diagnostics(&src, &sema.diagnostics)
+            );
+        }
+        if !sema.is_ok() || (deny_warnings && sema.warning_count() > 0) {
+            failed = true;
+        }
+    }
+
+    if failed {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -215,6 +290,7 @@ fn main() -> ExitCode {
         }
         Some("parse") => cmd_parse(&args[1..]),
         Some("fmt") => cmd_fmt(&args[1..]),
+        Some("check") => cmd_check(&args[1..]),
         Some(cmd) => {
             eprintln!("gigiui-c: subcommand `{cmd}` is not yet implemented");
             ExitCode::from(2)

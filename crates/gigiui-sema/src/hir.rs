@@ -350,10 +350,16 @@ pub struct HandlerDef {
     pub label: Option<String>,
     /// Resolved trigger target.
     pub trigger: TriggerTarget,
+    /// Source span of the trigger clause.
+    pub trigger_range: TextRange,
     /// Trigger binder names.
     pub binders: Vec<(String, TextRange)>,
     /// Policy name (`drop_if_busy`, `cancel_previous`, `queue`).
     pub policy_kind: String,
+    /// Source span of the policy clause (if explicitly written).
+    pub policy_range: Option<TextRange>,
+    /// Policy named/positional argument expressions `(optional name, expr, range)`.
+    pub policy_args: Vec<(Option<String>, ExprId, TextRange)>,
     /// Guard conditions (`when conds`).
     pub guards: Vec<ConditionHir>,
     /// Body statements.
@@ -457,6 +463,8 @@ pub enum ExprKind {
     Literal(String),
     /// String literal with optional interpolated expressions.
     StringLit {
+        /// Raw string text (without outer quotes) when plain, or full raw text.
+        raw: String,
         /// Literal text parts and interpolated expression IDs.
         interps: Vec<ExprId>,
     },

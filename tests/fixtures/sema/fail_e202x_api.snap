@@ -1,0 +1,55 @@
+---
+source: crates/gigiui-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2028]: endpoint 'nested_result' response type cannot be 'Result'; endpoints already return Result<T, HttpError>
+  --> 20:3
+   |   GET nested_result() "/res" -> Result<String, HttpError>
+
+error[E2024]: 'base_url' must be a plain string literal or 'config.*' so the host can allowlist it statically
+  --> 11:14
+   |   base_url = global.dyn_url
+
+error[E2025]: 'auth' must be 'none', 'profile("name")', or 'bearer(expr)'
+  --> 12:10
+   |   auth = "invalid"
+
+error[E2020]: endpoint 'missing_placeholder' path placeholder '{id}' has no matching parameter
+  --> 14:3
+   |   GET missing_placeholder() "/items/{id}" -> String
+
+error[E2020]: 'path' parameter 'ghost' does not match any '{ghost}' placeholder in '/items'
+  --> 15:18
+   |   GET extra_path(path ghost: String) "/items" -> String
+
+error[E2022]: GET endpoint 'get_with_body' cannot declare a request body mode
+  --> 16:3
+   |   GET get_with_body(body r: Req) "/items" json -> String
+
+error[E2022]: GET endpoint 'get_with_body' cannot have a 'body' parameter
+  --> 16:21
+   |   GET get_with_body(body r: Req) "/items" json -> String
+
+error[E2021]: endpoint 'ambiguous_body' has 2 body parameters; annotate query/header/body parameter kinds explicitly
+  --> 17:3
+   |   POST ambiguous_body(a: Req, b: Req) "/items" -> String
+
+error[E2022]: json endpoint 'json_with_file' cannot accept File parameter 'f'; use 'multipart'
+  --> 18:23
+   |   POST json_with_file(f: File) "/upload" -> String
+
+error[E2022]: multipart endpoint 'empty_multipart' must declare at least one 'part' or 'File' parameter
+  --> 19:3
+   |   POST empty_multipart() "/mp" multipart -> String
+
+warning[W2026]: prefer 'auth = profile("...")' over in-DSL 'bearer(...)' so credentials stay in the host
+  --> 26:10
+   |   auth = bearer(global.token)
+
+error[E2027]: 'HttpStream.source' must reference an 'SSE' endpoint, found GET 'BearerApi.ping'
+  --> 33:29
+   |     HttpStream bad_stream { source: BearerApi.ping }
+
+error[E2027]: SSE endpoint 'BadApi.stream' can only be used via 'HttpStream.source', not called directly
+  --> 38:13
+   |       match await BadApi.stream("1") {

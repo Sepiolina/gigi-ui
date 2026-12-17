@@ -1,0 +1,27 @@
+---
+source: crates/gigiui-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E3001]: non-exhaustive match: missing Phase.Done
+  --> 16:18
+   |     tone: Tone = match local.p {
+
+warning[W3002]: unreachable match arm
+  --> 28:9
+   |         _ => stop
+
+error[E3001]: non-exhaustive match: missing None
+  --> 31:7
+   |       match local.opt {
+
+error[E3001]: non-exhaustive match: missing false
+  --> 35:7
+   |       match local.flag {
+
+error[E3001]: non-exhaustive match: missing _
+  --> 39:7
+   |       match local.num {
+
+error[E3001]: non-exhaustive match: missing Err(Status(_, _)), Err(Network(_)), Err(Decode(_)), Err(Denied(_))
+  --> 44:7
+   |       match await Demo.fetch() {

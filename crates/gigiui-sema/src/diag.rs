@@ -48,6 +48,64 @@ pub enum DiagnosticCode {
     E1201,
     /// R7b: Two-way widget/behavior `bind:` to a restricted `global` field.
     E1202,
+
+    // ---- Type checking & state constraints (E20xx / W20xx) ----
+    /// Type mismatch, invalid operator/call/index/field, or out-of-range 53-bit `Int` literal.
+    E2001,
+    /// `Result<T, E>` cannot be stored in `global` or `local` state.
+    E2011,
+    /// `File` values cannot be stored in `global` state (D-26).
+    E2012,
+    /// Impure built-in function (e.g. `now()`) used outside an action.
+    E2013,
+    /// Endpoint path placeholder / `path` parameter mismatch.
+    E2020,
+    /// Endpoint parameter kind inference ambiguity or conflict.
+    E2021,
+    /// Invalid endpoint body mode (`multipart`/`json`/`GET` with body).
+    E2022,
+    /// API `base_url` must be a string literal or `config.*`.
+    E2024,
+    /// API `auth` must be `none`, `profile("name")`, or `bearer(expr)`.
+    E2025,
+    /// Prefer `auth = profile("name")` over in-DSL `bearer(expr)` (D-17).
+    W2026,
+    /// `SSE` endpoints can only be used via `HttpStream.source`, never `await`ed directly.
+    E2027,
+    /// Invalid endpoint response type (e.g. nested `Result`).
+    E2028,
+    /// Read-only `Json` escape-hatch type used (D-22).
+    W2030,
+
+    // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
+    /// Non-exhaustive `match` expression or statement.
+    E3001,
+    /// Unreachable `match` arm.
+    W3002,
+
+    // ---- Lifecycle & concurrency checks (E40xx / W40xx) ----
+    /// `station.exit` handlers must be synchronous (no `await` or `wait`, D-05).
+    E4001,
+    /// `goto` is forbidden inside `station.exit`.
+    E4002,
+    /// `goto` target must be a declared station.
+    E4003,
+    /// Unreachable statement after `goto` or `stop`.
+    W4004,
+    /// `cancel_previous` handler contains a non-idempotent request/action (D-08).
+    W4005,
+    /// Discarded `Result` value (unhandled `await` statement).
+    W4006,
+    /// `await` used outside an action (widget prop, guard, initializer, condition, setting).
+    E4007,
+    /// Trigger binder count/type does not match descriptor.
+    E4008,
+    /// `queue` policy used on a `Timer.tick` trigger (backlog risk).
+    W4009,
+    /// Duplicate event label in the same scope.
+    E4010,
+    /// Multiple wedge-enabled `KeyInput` behaviors can be active simultaneously.
+    W4011,
 }
 
 impl DiagnosticCode {
@@ -68,6 +126,32 @@ impl DiagnosticCode {
             Self::E1106 => "E1106",
             Self::E1201 => "E1201",
             Self::E1202 => "E1202",
+            Self::E2001 => "E2001",
+            Self::E2011 => "E2011",
+            Self::E2012 => "E2012",
+            Self::E2013 => "E2013",
+            Self::E2020 => "E2020",
+            Self::E2021 => "E2021",
+            Self::E2022 => "E2022",
+            Self::E2024 => "E2024",
+            Self::E2025 => "E2025",
+            Self::W2026 => "W2026",
+            Self::E2027 => "E2027",
+            Self::E2028 => "E2028",
+            Self::W2030 => "W2030",
+            Self::E3001 => "E3001",
+            Self::W3002 => "W3002",
+            Self::E4001 => "E4001",
+            Self::E4002 => "E4002",
+            Self::E4003 => "E4003",
+            Self::W4004 => "W4004",
+            Self::W4005 => "W4005",
+            Self::W4006 => "W4006",
+            Self::E4007 => "E4007",
+            Self::E4008 => "E4008",
+            Self::W4009 => "W4009",
+            Self::E4010 => "E4010",
+            Self::W4011 => "W4011",
         }
     }
 }
@@ -130,6 +214,36 @@ impl Diagnostic {
             notes: Vec::new(),
             fixits: Vec::new(),
         }
+    }
+
+    /// Creates a new warning diagnostic.
+    #[must_use]
+    pub fn warning(code: DiagnosticCode, range: TextRange, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            severity: Severity::Warning,
+            message: message.into(),
+            range,
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fixits: Vec::new(),
+        }
+    }
+
+    /// Attaches a machine-applicable quick-fix suggestion to this diagnostic.
+    #[must_use]
+    pub fn with_fixit(
+        mut self,
+        title: impl Into<String>,
+        range: TextRange,
+        replacement: impl Into<String>,
+    ) -> Self {
+        self.fixits.push(FixIt {
+            title: title.into(),
+            range,
+            replacement: replacement.into(),
+        });
+        self
     }
 
     /// Attaches a secondary label to this diagnostic.

@@ -8,7 +8,7 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U2 — Semantics & IR |
-| Current PR | PR-04 — HIR, name resolution, isolation (`🟦 In review` — local checks green) |
+| Current PR | PR-05 — Type checker, exhaustiveness, API & lifecycle checks (`🟦 In review` — local checks green) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -60,8 +60,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-01 | U1 | Monorepo scaffold & CI | ✅ | `u1/pr-01-scaffold` | | ☐ | ✅ (local) | — | Completed locally |
 | PR-02 | U1 | Lexer, lossless CST, resilient parser | ✅ | `u1/pr-02-parser` | | ☐ | ✅ (local) | PR-01 | Completed locally |
 | PR-03 | U1 | Typed AST + formatter | ✅ | `u1/pr-03-fmt` | | ☐ | ✅ (local) | PR-02 | Committed (`3226bba`) and pushed to `origin/main` |
-| PR-04 | U2 | HIR, name resolution, isolation | 🟦 | `u2/pr-04-resolve` | | ☐ | ✅ (local) | PR-03 | `gigiui-behaviors` v1 JSON descriptors, HIR arenas, R1–R7 isolation (`E1101`–`E1202`) |
-| PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | ⬜ | `u2/pr-05-typeck` | | ☐ | ☐ | PR-04 | |
+| PR-04 | U2 | HIR, name resolution, isolation | ✅ | `u2/pr-04-resolve` | | ✅ | ✅ | PR-03 | Committed (`e135eec`) and merged to `origin/main` |
+| PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | 🟦 | `u2/pr-05-typeck` | | ☐ | ✅ (local) | PR-04 | Bidirectional typeck, Maranget exhaustiveness + FixIts, API `E2020`–`E2028`/`W2026`, lifecycle `E4001`–`W4011`, `gigiui-c check` |
 | PR-06 | U2 | IR lowering, schema, TS types, WASM facade | ⬜ | `u2/pr-06-ir` | | ☐ | ☐ | PR-05 | |
 | PR-07 | U3 | `runtime-core` engine | ⬜ | `u3/pr-07-runtime` | | ☐ | ☐ | PR-06 | |
 | PR-08 | U3 | Built-in behaviors (TS) | ⬜ | `u3/pr-08-behaviors` | | ☐ | ☐ | PR-07 | |
@@ -90,28 +90,31 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-04 — HIR, name resolution, isolation
+### PR-05 — Type checker, exhaustiveness, API & lifecycle checks
 
-- **Branch:** `u2/pr-04-resolve`
-- **RFC sections implemented:** §5.5 (descriptors), §6.2 (scopes & name resolution), §6.3 (isolation rules R1–R7), §7 (HIR layer), §10.9 (behavior descriptors), §13.3 (PR-04)
-- **Decisions relied on:** D-04 (single-file scope), D-28 (`change <place>` triggers)
+- **Branch:** `u2/pr-05-typeck`
+- **RFC sections implemented:** §6.1 (type system & bidirectional inference), §6.4 (Maranget exhaustiveness & reachability + FixIts), §6.5 (API & endpoint validation), §6.6 (lifecycle & concurrency checks), §13.3 (PR-05)
+- **Decisions relied on:** D-05 (`station.exit` sync-only), D-08 (`cancel_previous` + non-idempotent = warning), D-22 (read-only `Json` escape hatch + `W2030`), D-24 (`Int` = 53-bit safe integer), D-26 (forbid `File` in `global`), D-29 (no user functions/lambdas in v1)
 - **Scope (in):**
-  - [x] `gigiui-behaviors`: canonical embedded JSON descriptors for all 8 v1 behaviors (`HttpClient`, `HttpStream`, `Timer`, `FilePicker`, `FileWatcher`, `KeyInput`, `AudioCue`, `Toast`) and all 22 v1 widgets (`widgets.json`, marking `writes: true` two-way binds and `provides_row: true` row providers) + `DescriptorRegistry::builtin()`
-  - [x] `gigiui-sema`: typed index arenas (`Arena<T>`, `Idx<T>`), structured diagnostics (`Diagnostic`, `DiagnosticCode`, `render_diagnostics`), built-in symbol table, and arena-allocated `HirApp`
-  - [x] Two-pass CST/AST → HIR lowering with scope/name resolution (`E1001`–`E1005`), station isolation R1–R6 (`E1101`–`E1106`), and `writable_by` write guards R7 (`E1201` for `set`/`reset`, `E1202` for two-way `bind:`)
-  - [x] 10 golden diagnostic fixtures + `.snap` files in `tests/fixtures/sema/` (pass + fail for every rule) and verification that both reference apps resolve with 0 diagnostics
+  - [x] `gigiui-sema::types`: canonical `Ty`, built-in enums (`HttpError`, `FileError`, `SaveOutcome`, `Key`, `Cue`, `Tone`, `Variant`, `Size`), 53-bit safe integer bounds (`±(2^53 - 1)`), assignability, and descriptor type parsing
+  - [x] `gigiui-sema::exhaustiveness`: Maranget pattern-usefulness matrix (`W3002` unreachable arms, `E3001` non-exhaustive matches with concrete witnesses + machine-applicable `FixIt` inserting missing arms)
+  - [x] `gigiui-sema::typeck`: bidirectional type checking, state/purity checks (`E2001`, `E2011`–`E2013`, `W2030`), API endpoint checks (`E2020`–`E2028`, `W2026`), behavior & widget checks (`HttpStream.source`, `DataTable`/`LogView` row inference, `W4011` overlapping wedge `KeyInput`), and handler/lifecycle checks (`E4001`–`W4010`)
+  - [x] `gigiui-c check [--deny-warnings] <file-or-dir...>` CLI subcommand + CI `examples` job enforcement
+  - [x] 4 new golden diagnostic fixtures/snapshots (`fail_e2001_types`, `fail_e202x_api`, `fail_e3001_exhaustiveness`, `fail_e40xx_lifecycle`), FixIt unit test, CLI check tests, and both reference apps passing with 0 errors and 0 warnings
 - **Scope (out / deferred):**
-  - Bidirectional type checker, match exhaustiveness, API & lifecycle checks (`gigiui-c check`) → PR-05
+  - IR lowering, `schemars` JSON Schema, TS types, and `gigiui-wasm` compilation facade → PR-06
 - **Test plan:**
   - [x] `cargo fmt --all -- --check` (Windows local)
   - [x] `cargo clippy --workspace --all-targets -- -D warnings` (Windows local)
-  - [x] `cargo test --workspace` (Windows local: 49 tests pass across all 9 crates, incl. 11 sema tests & 10 golden diagnostic snapshots)
+  - [x] `cargo test --workspace` (Windows local: 57 tests pass across all 9 crates, incl. 16 sema tests & 14 golden diagnostic snapshots)
   - [x] `cargo check -p gigiui-wasm --target wasm32-unknown-unknown` (Windows local)
+  - [x] `cargo run -p gigiui-c -- check --deny-warnings examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui` (Windows local: 0 errors, 0 warnings)
   - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) on GitHub Actions
 - **Definition of Done:**
   - [ ] CI green on `ubuntu-22.04` and `windows-2022` (pending push/PR)
-  - [x] Every new diagnostic code (`E1001`–`E1005`, `E1101`–`E1106`, `E1201`–`E1202`) has passing and failing fixtures + golden snapshots
-  - [x] Both reference apps (`mes_station_rest.gigiui`, `tool_batch_processor.gigiui`) resolve with 0 diagnostics
+  - [x] Every new diagnostic code (`E2001`, `E2011`–`E2013`, `E2020`–`E2028`, `W2026`, `W2030`, `E3001`, `W3002`, `E4001`–`W4011`) has fixtures + golden snapshots
+  - [x] Exhaustiveness FixIt verified to produce exhaustive re-checked source
+  - [x] Both reference apps (`mes_station_rest.gigiui`, `tool_batch_processor.gigiui`) pass `gigiui-c check --deny-warnings` with 0 errors and 0 warnings
   - [x] Public APIs documented
   - [x] No RFC deviations
   - [x] This file updated (status board, session log, handoff)
@@ -145,6 +148,11 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: typed AST traversal tests, formatter idempotence/equivalence/comment-preservation & proptests, `01_messy.snap`, CLI fmt tests.
 - Deviations from RFC: none.
 
+### PR-04 — HIR, name resolution, isolation (merged 2026-12-17, commit `e135eec`)
+- Delivered: `gigiui-behaviors` v1 JSON descriptors (8 behaviors + 22 widgets), `gigiui-sema` arena-allocated `HirApp`, two-pass name resolution (`E1001`–`E1005`), isolation rules R1–R6 (`E1101`–`E1106`), and `writable_by` write guards R7 (`E1201`–`E1202`).
+- Tests added: 10 golden diagnostic snapshots (`pass_isolation`, `fail_e1101`–`fail_e1106`, `fail_e1201`–`fail_e1202`, `fail_e10xx_resolution`) and reference app resolution test.
+- Deviations from RFC: none.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -171,6 +179,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-16 | PR-03 AST + fmt | PR-03 | Added `gigiui.ungram`, zero-cost typed AST views (`ast::*`), CST formatter (`format_source`/`format_node`), `gigiui-c fmt [--check]`, CI `examples` fmt check, and AST/fmt/proptest/CLI tests; formatted reference apps to 100-col canonical style | Local checks green (Milestone U1 done) | Start PR-04 (HIR, name resolution, isolation) |
 | 2026-12-17 | PR-04 HIR + isolation | PR-04 | Pushed U1 (`3226bba`) to `origin/main`; implemented `gigiui-behaviors` v1 JSON descriptors (8 behaviors + 22 widgets), `gigiui-sema` HIR arenas, two-pass resolution, isolation rules R1–R6 (`E1101`–`E1106`), `writable_by` R7 (`E1201`–`E1202`), and 10 golden diagnostic snapshots; verified both reference apps resolve with 0 diagnostics | Local checks green | Start PR-05 (Type checker, exhaustiveness, API & lifecycle checks) |
 | 2026-12-17 | CI checkout fix | — | Replaced `actions/checkout@v4` with a manual SHA-256-aware `git init --object-format=sha256` + fetch in all CI jobs (checkout failed with "couldn't find remote ref" on this SHA-256 repo) | Pending CI | Verify all jobs pass checkout |
+| 2026-12-17 | PR-05 typeck + check | PR-05 | Implemented bidirectional type checker (`types.rs`, `typeck.rs`), Maranget match exhaustiveness + FixIts (`exhaustiveness.rs`), API checks (`E2020`–`E2028`/`W2026`), lifecycle/concurrency checks (`E4001`–`W4011`), `gigiui-c check [--deny-warnings]`, CI `examples` check step, 4 new diagnostic fixtures/snapshots, FixIt unit test, and CLI check tests | Local checks green (57 tests, 0 errors/warnings on reference apps) | Commit/push PR-05, then start PR-06 (IR lowering, schema, TS types, WASM facade) |
 
 ---
 
@@ -178,8 +187,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** Milestone **U1 (PR-01–PR-03)** pushed to `origin/main` (`3226bba`). **PR-04 (HIR, name resolution, isolation)** is complete locally and passing all Rust/WASM/snapshot checks (49 tests).
-- **What is next:** Start **PR-05 (Type checker, exhaustiveness, API & lifecycle checks)** on branch `u2/pr-05-typeck` (bidirectional typing, Maranget match exhaustiveness + fix-its, endpoint checks `E2020`–`E2028`, lifecycle/concurrency checks `E4001`–`W4011`, `gigiui-c check`).
+- **Where we are:** Milestone **U1 (PR-01–PR-03)** and **PR-04** (`e135eec`) are merged on `origin/main`. **PR-05 (Type checker, exhaustiveness, API & lifecycle checks + `gigiui-c check`)** is complete locally and passing all Rust, clippy, WASM, snapshot, and CLI checks (57 tests; both reference apps pass `gigiui-c check --deny-warnings` with 0 errors and 0 warnings).
+- **What is next:** Start **PR-06 (IR lowering, schema, TS types, WASM facade)** on branch `u2/pr-06-ir` (`gigiui-ir` lowering + `schemars` JSON Schema generation, TS type codegen for `packages/ir-schema`, `gigiui-wasm` `check()`/`compile()`/`format()` exports, and `gigiui-c build --emit-ir` / schema drift check).
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
@@ -195,6 +204,7 @@ Design changes discovered during implementation. Each needs a short rationale an
   cargo check -p gigiui-wasm --target wasm32-unknown-unknown
   cargo run -p gigiui-c -- parse --dump-cst examples/mes_station_rest.gigiui
   cargo run -p gigiui-c -- fmt --check examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
+  cargo run -p gigiui-c -- check --deny-warnings examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
   pnpm -r typecheck
   pnpm -r lint
   pnpm -r test

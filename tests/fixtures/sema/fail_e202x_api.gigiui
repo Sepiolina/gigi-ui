@@ -1,0 +1,44 @@
+app "FailApi" version "0.1.0" start Main
+
+type Req = { x: Int }
+
+global {
+  dyn_url: String = "http://evil"
+  token: String = "tok"
+}
+
+api BadApi {
+  base_url = global.dyn_url
+  auth = "invalid"
+
+  GET missing_placeholder() "/items/{id}" -> String
+  GET extra_path(path ghost: String) "/items" -> String
+  GET get_with_body(body r: Req) "/items" json -> String
+  POST ambiguous_body(a: Req, b: Req) "/items" -> String
+  POST json_with_file(f: File) "/upload" -> String
+  POST empty_multipart() "/mp" multipart -> String
+  GET nested_result() "/res" -> Result<String, HttpError>
+  SSE stream(id: String) "/stream/{id}" -> String
+}
+
+api BearerApi {
+  base_url = "http://localhost:8080"
+  auth = bearer(global.token)
+
+  GET ping() "/ping" -> String
+}
+
+station Main {
+  behaviors {
+    HttpStream bad_stream { source: BearerApi.ping }
+  }
+
+  events {
+    on station.enter {
+      match await BadApi.stream("1") {
+        Ok(_) => stop
+        Err(_) => stop
+      }
+    }
+  }
+}
