@@ -35,6 +35,8 @@ rodio = { workspace = true, optional = true, features = ["playback", "wav"] }
 gigiui-ir.workspace = true
 gigiui-mock-server.workspace = true
 tempfile.workspace = true
+async-trait.workspace = true
+tokio-util.workspace = true
 
 [lints]
 workspace = true

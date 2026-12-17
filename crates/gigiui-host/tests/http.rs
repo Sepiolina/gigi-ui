@@ -181,14 +181,17 @@ async fn timeout_is_reported() {
     assert!(t.elapsed() < Duration::from_secs(2));
 }
 
-async fn wait_dropped(h: &common::Harness, n: u32) {
-    for _ in 0..300 {
-        if h.server.state.slow_dropped.load(Ordering::SeqCst) >= n {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(10)).await;
-    }
-    panic!("server handler was not dropped");
+/// The in-flight request future was dropped: either the engine dropped the transport's `send`
+/// future, or the transport saw the cancellation and dropped its HTTP future itself (both race on
+/// the same token). Whether the server then notices the closed connection depends on hyper and
+/// the OS, so that is not asserted.
+fn assert_send_dropped(h: &common::Harness) {
+    let p = &h.probe;
+    assert_eq!(
+        p.dropped.load(Ordering::SeqCst) + p.cancelled.load(Ordering::SeqCst),
+        1
+    );
+    assert_eq!(p.completed.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]
@@ -206,8 +209,7 @@ async fn cancellation_drops_the_in_flight_request() {
     assert_eq!(task.await.unwrap(), Err(HttpError::Cancelled));
     assert!(t.elapsed() < Duration::from_secs(1));
     assert_eq!(h.engine.inflight_count(), 0);
-    // The connection is closed, so the server drops its handler future too.
-    wait_dropped(&h, 1).await;
+    assert_send_dropped(&h);
     assert_eq!(h.server.state.slow_completed.load(Ordering::SeqCst), 0);
 }
 
@@ -223,7 +225,7 @@ async fn scope_close_cancels_requests_of_child_scopes() {
     tokio::time::sleep(Duration::from_millis(150)).await;
     h.scopes.close("station:Main");
     assert_eq!(task.await.unwrap(), Err(HttpError::Cancelled));
-    wait_dropped(&h, 1).await;
+    assert_send_dropped(&h);
 }
 
 #[tokio::test]

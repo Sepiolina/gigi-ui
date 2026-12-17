@@ -3,12 +3,14 @@
 #![allow(dead_code, missing_docs)]
 
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use gigiui_host::http::{AuthSpec, HttpBodySpec, ResponseKind};
+use gigiui_host::transport::{PreparedRequest, TransportError, TransportResponse};
 use gigiui_host::{
-    DirectHttp, HttpEngine, HttpLimits, HttpRequestSpec, NetworkPolicy, ScopeRegistry,
+    ApiTransport, DirectHttp, HttpEngine, HttpLimits, HttpRequestSpec, NetworkPolicy, ScopeRegistry,
 };
 use gigiui_mock_server::MockServer;
 use gigiui_pkg::manifest::{
@@ -16,6 +18,7 @@ use gigiui_pkg::manifest::{
     ManifestRequires, ManifestTargets,
 };
 use gigiui_pkg::{DevKeyPair, Manifest, PackageFile, sign_package, tar};
+use tokio_util::sync::CancellationToken;
 
 /// RFC 8032 §7.1 TEST 1 secret key. Public test data, never a real key.
 pub const TEST_SEED: [u8; 32] = [
@@ -23,7 +26,64 @@ pub const TEST_SEED: [u8; 32] = [
     0x44, 0x49, 0xc5, 0x69, 0x7b, 0x32, 0x69, 0x19, 0x70, 0x3b, 0xac, 0x03, 0x1c, 0xae, 0x7f, 0x60,
 ];
 
+/// Counts how transport `send` futures ended.
+#[derive(Debug, Default)]
+pub struct SendProbe {
+    /// Returned a response or a non-cancellation error.
+    pub completed: AtomicU32,
+    /// Returned `TransportError::Cancelled` (the transport dropped its request future).
+    pub cancelled: AtomicU32,
+    /// Dropped by the engine before returning.
+    pub dropped: AtomicU32,
+}
+
+/// Wraps a transport and records what happens to each `send` future.
+pub struct ProbeTransport {
+    inner: Arc<dyn ApiTransport>,
+    pub probe: Arc<SendProbe>,
+}
+
+struct Guard {
+    probe: Arc<SendProbe>,
+    done: bool,
+}
+
+impl Drop for Guard {
+    fn drop(&mut self) {
+        if !self.done {
+            self.probe.dropped.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl ApiTransport for ProbeTransport {
+    fn describe(&self) -> String {
+        self.inner.describe()
+    }
+
+    async fn send(
+        &self,
+        req: PreparedRequest,
+        cancel: CancellationToken,
+    ) -> Result<TransportResponse, TransportError> {
+        let mut guard = Guard {
+            probe: Arc::clone(&self.probe),
+            done: false,
+        };
+        let r = self.inner.send(req, cancel).await;
+        guard.done = true;
+        if matches!(r, Err(TransportError::Cancelled)) {
+            self.probe.cancelled.fetch_add(1, Ordering::SeqCst);
+        } else {
+            self.probe.completed.fetch_add(1, Ordering::SeqCst);
+        }
+        r
+    }
+}
+
 pub struct Harness {
+    pub probe: Arc<SendProbe>,
     pub server: MockServer,
     pub scopes: Arc<ScopeRegistry>,
     pub engine: Arc<HttpEngine>,
@@ -56,7 +116,11 @@ pub async fn harness_with(limits: HttpLimits) -> Harness {
             ..Default::default()
         },
     );
-    let transport = Arc::new(DirectHttp::new(&profiles).unwrap());
+    let probe = Arc::new(SendProbe::default());
+    let transport = Arc::new(ProbeTransport {
+        inner: Arc::new(DirectHttp::new(&profiles).unwrap()),
+        probe: Arc::clone(&probe),
+    });
     let engine = Arc::new(HttpEngine::new(
         policy,
         transport,
@@ -65,6 +129,7 @@ pub async fn harness_with(limits: HttpLimits) -> Harness {
         limits,
     ));
     Harness {
+        probe,
         server,
         scopes,
         engine,
