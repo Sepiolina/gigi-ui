@@ -1,7 +1,40 @@
-//! Tauri-agnostic host services for GIGI Station (`ApiTransport`, `PackageSource`, `ScopeRegistry`,
-//! HTTP client, file handles, folder watcher, and audio playback).
+//! Tauri-agnostic host services for GIGI Station (RFC-001 §10, §11.6, §11.7).
 //!
-//! Implemented in PR-11 (RFC-001 §10).
+//! The Tauri app (`apps/station-tauri`, PR-12) is a thin adapter over this crate. Everything here
+//! is tested with plain `cargo test` against `examples/mock-server`.
+//!
+//! - [`config`]: `station.toml` (§10.11), secret references (D-17).
+//! - [`scope`]: `ScopeRegistry`, cancellation tokens, file handles, per-scope temp dirs (§10.3).
+//! - [`net`]: network allowlist and safe URL joining (§10.4).
+//! - [`transport`]: the `ApiTransport` seam and `DirectHttp` (rustls + OS trust store; D-14, D-15).
+//! - [`http`]: the HttpClient engine (auth, retries, timeouts, multipart, downloads).
+//! - [`sse`]: server-sent events with reconnect and `Last-Event-ID`.
+//! - [`watch`]: `FileWatcher` (`auto`/`native`/`poll` + stability; D-20).
+//! - [`audio`]: `AudioCue` (`rodio` behind the `audio-rodio` feature, null sink otherwise; D-11).
+//! - [`package`]: `PackageSource` impls, trust policy from config, last-known-good cache (§11.6).
+
+pub mod audio;
+pub mod config;
+pub mod duration;
+pub mod http;
+pub mod net;
+pub mod package;
+pub mod scope;
+pub mod sse;
+pub mod transport;
+pub mod watch;
+
+pub use crate::audio::{AudioService, AudioSink, NullSink};
+pub use crate::config::StationConfig;
+pub use crate::http::{HttpEngine, HttpError, HttpLimits, HttpOk, HttpRequestSpec, HttpResult};
+pub use crate::net::NetworkPolicy;
+pub use crate::package::{
+    LanFolder, LoadOrigin, LoadedPackage, LocalFile, PackageCache, PackageSource, StaticHttp,
+};
+pub use crate::scope::{FileHandle, ScopeRegistry};
+pub use crate::sse::{SseEvent, SseOptions, SseSpec};
+pub use crate::transport::{ApiTransport, DirectHttp};
+pub use crate::watch::{WatchEvent, WatchMode, WatchService, WatchSpec};
 
 /// Returns the expected package envelope context verified by the host on boot.
 #[must_use]

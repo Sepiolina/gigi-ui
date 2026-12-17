@@ -148,10 +148,11 @@ pub trait TrustVerifier: Send + Sync {
 
 #[async_trait]
 pub trait ApiTransport: Send + Sync {
+    fn describe(&self) -> String;                                      // shown in Station "About" + logs
+    /// Response head plus a streaming body (`TransportResponse.body: BoxStream<Result<Bytes, _>>`).
+    /// Downloads, size caps and SSE all read that body, so there is no separate `open_stream` (A-6).
     async fn send(&self, req: PreparedRequest, cancel: CancellationToken)
         -> Result<TransportResponse, TransportError>;
-    async fn open_stream(&self, req: PreparedRequest, cancel: CancellationToken)
-        -> Result<BoxStream<'static, Result<StreamChunk, TransportError>>, TransportError>;
 }
 ```
 
@@ -244,7 +245,7 @@ flowchart TD
 | Snapshots / property tests | `insta`, `proptest` | Golden diagnostics, fmt idempotence, round-trip |
 | IR schema | `serde` + `schemars` → JSON Schema → `json-schema-to-typescript` | D-25 |
 | Crypto | `ed25519-dalek` (pure Ed25519, RFC 8032), `blake3`; JCS canonicalization (`serde_jcs` or a small in-house implementation) | D-18 |
-| HTTP | `reqwest` + `rustls` + `rustls-platform-verifier` (OS trust store) | D-14, D-15 |
+| HTTP | `reqwest` + `rustls` (aws-lc-rs provider) + `rustls-platform-verifier` (OS trust store) | D-14, D-15; provider per A-8 |
 | SSE | small in-house parser over the `reqwest` byte stream (Last-Event-ID, retry) | Avoids an extra dependency |
 | Watch | `notify` + polling fallback | D-20 |
 | Audio | `rodio` (Rust side) | D-11 |
@@ -926,6 +927,7 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
   → map to HttpResult = Ok{status, headers, body} | Err(HttpError)
 ```
 
+- **Wire shapes** of every command follow `@gigiui/host-bridge` (camelCase fields, e.g. `reqId`, `scopeId`, `responseKind`). `Bytes` responses are base64 strings, `File` responses are a `FileHandle`. The host also has an `HttpError::Cancelled` for requests ended by `http_cancel` or `scope_close`; the runtime has already dropped the run, so app code never sees it (A-7).
 - **Typed decoding happens in TS** (`runtime-core`) against the IR type. A mismatch gives `Err(Decode(msg))` with a JSON-path message. Rust returns `serde_json::Value`.
 - **Multipart upload streams from disk.** The webview sends a `FileHandle` id, and Rust streams the file body. File bytes never cross IPC. Downloads also stream to disk.
 - **Large IDs:** JSON numbers beyond 2^53 are a decode error for `Int` fields. APIs with 64-bit IDs must be typed `String` (D-24).
@@ -1145,7 +1147,7 @@ Station keeps a **last-known-good** cache, so it boots offline from the cache if
 
 ### 11.7 `ApiTransport`
 
-`DirectHttp` (reqwest) applies the credential profile and TLS settings. Later, `CeciMtls` presents a client certificate from the OS store or TPM, mints and refreshes short-lived JWTs, and adds them. The DSL already expresses auth only as `profile("name")`, so swapping transports is a `station.toml` change.
+`DirectHttp` (reqwest) applies the credential profile and TLS settings. It never follows redirects, because a redirect could leave the network allowlist; a `3xx` is returned as `Status`. Later, `CeciMtls` presents a client certificate from the OS store or TPM, mints and refreshes short-lived JWTs, and adds them. The DSL already expresses auth only as `profile("name")`, so swapping transports is a `station.toml` change.
 
 
 ---

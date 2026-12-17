@@ -8,7 +8,7 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U4 — Packaging, trust & Station |
-| Current PR | PR-10 — `gigiui-pkg` + CLI signing (`🟦 In review`; D-18 confirmed by CECI) |
+| Current PR | PR-11 — `gigiui-host` services (`🟦 In review`) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -66,8 +66,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-07 | U3 | `runtime-core` engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-06 | Pushed to `origin/main` (`057c785`) |
 | PR-08 | U3 | Built-in behaviors (TS) | ✅ | `main` (direct) | | ✅ | ✅ | PR-07 | Pushed to `origin/main` (`39f936c`) |
 | PR-09 | U3 | `runtime-svelte` renderer + mock engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-08 | Pushed to `origin/main` (`63957ec`); follow-up fixes in review-fix PR (A-2–A-4) |
-| PR-10 | U4 | `gigiui-pkg` + CLI signing | 🟦 | `claude/project-thread-ctwnyz` | | ☐ | ☐ | PR-06 | Golden vectors in `crates/gigiui-pkg/tests/vectors/`, verified by CECI (D-18) |
-| PR-11 | U4 | `gigiui-host` services | ⬜ | `u4/pr-11-host` | | ☐ | ☐ | PR-01 | Can run parallel to U2/U3 |
+| PR-10 | U4 | `gigiui-pkg` + CLI signing | ✅ | `claude/project-thread-ctwnyz` | [#3](https://github.com/Sepiolina/gigi-ui/pull/3) | ✅ | ✅ | PR-06 | Merged (`eb1ffb3`); golden vectors verified by CECI (D-18) |
+| PR-11 | U4 | `gigiui-host` services | 🟦 | `claude/project-thread-ga91uf` | | ☐ | ☐ | PR-01 | `examples/mock-server` (axum) added as workspace member |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ⬜ | `u4/pr-12-station` | | ☐ | ☐ | PR-09, PR-10, PR-11 | First pilotable release |
 | PR-13 | U5 | Edit engine | ⬜ | `u5/pr-13-edit` | | ☐ | ☐ | PR-03, PR-05 | |
 | PR-14 | U5 | Studio shell, text view, inspector | ⬜ | `u5/pr-14-studio-shell` | | ☐ | ☐ | PR-13, PR-09 | |
@@ -90,35 +90,38 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-10 — `gigiui-pkg` + CLI signing
+### PR-11 — `gigiui-host` services
 
-- **Branch:** `claude/project-thread-ctwnyz` (GitHub PR)
-- **RFC sections implemented:** §11.1–§11.5, §11.6 (anti-rollback store only), §13.5 (PR-10)
-- **Decisions relied on:** D-16 (source in payload by default, `--no-source`), D-18 (JCS + binary framing; confirmed by CECI 2026-12-17), D-27 (`DevUnsigned` refused under `GIGI_ENV=production`, `dev-unsigned` Cargo feature to compile it out)
+- **Branch:** `claude/project-thread-ga91uf` (GitHub PR)
+- **RFC sections implemented:** §3.2 (`PackageSource`, `ApiTransport`), §10.3 (`ScopeRegistry`), §10.4, §10.5 (file handles), §10.6, §10.8 (audio host part), §10.11, §11.6, §11.7, §13.5 (PR-11)
+- **Decisions relied on:** D-11 (`rodio`), D-14 (rustls + platform verifier, no insecure skip), D-15 (direct by default, per-profile `proxy`), D-17 (credentials only in host profiles; `env:` / `file:` references), D-20 (`auto` = poll on network shares), D-27 (`dev_unsigned` refused under `GIGI_ENV=production`; `dev-unsigned` feature forwarded)
 - **Scope (in):**
-  - [x] `gigiui-pkg`: binary framing with size limits (`framing`), signed manifest built from IR (`manifest`), deterministic ustar payload (`tar`), algorithm registry with strict pure Ed25519 (`alg`), `key_id` derivation, `*.ed25519` key files and `trusted_keys.toml` (`keys`), 8-step verifier with `DevUnsigned` / `DevKeyEd25519` (`verify`), `FileSequenceStore` / `MemorySequenceStore` (`rollback`), RFC 3339 UTC helpers (`time`)
-  - [x] `gigiui-c keygen/pack/sign/verify/inspect`; `pack` honours `SOURCE_DATE_EPOCH` and is byte-reproducible
-  - [x] Golden vector 1 (RFC 8032 TEST 1 key) under `crates/gigiui-pkg/tests/vectors/`, cross-checked with Python `cryptography`
-  - [x] CI `examples` job packs, signs and verifies both reference apps on Linux and Windows
+  - [x] `config`: `station.toml` parser/validator (unknown keys rejected, relative paths resolved against the file), `resolve_secret`, default paths (`%ProgramData%\GIGI\station.toml`, `/etc/gigi/station.toml`, `GIGI_STATION_TOML` override)
+  - [x] `scope`: `ScopeRegistry` (parent/child cancellation tokens, file handles, per-scope temp dirs deleted on close), `FileHandle`, `read_text` with a size cap
+  - [x] `net`: `NetworkPolicy` from manifest + `[config]`, safe join (rejects absolute URLs, `//`, `\`, dot segments incl. `%2e`, encoded separators), allowlist check on scheme/host/port/path prefix
+  - [x] `transport`: `ApiTransport` + `DirectHttp` (reqwest, rustls with the OS trust store, per-profile `ca_file` and `proxy`, no redirects)
+  - [x] `http`: `HttpEngine` (header and method validation, profile/bearer auth, JSON/form/multipart bodies with files streamed from disk, retry only for idempotent requests on Timeout/Network/502–504 with jittered backoff and `Idempotency-Key`, per-attempt timeout, `http_cancel`, JSON/Bytes/File/Unit decoding with size caps, downloads into the scope temp dir)
+  - [x] `sse`: WHATWG parser, reconnect with `retry:` and `Last-Event-ID`, stop on 204 and permanent 4xx, `sse_close`
+  - [x] `watch`: `WatchService` (`auto`/`native`/`poll`, `stable_ms` on size + mtime, Windows exclusive-open check, glob patterns, network-mount detection via UNC and `/proc/mounts`)
+  - [x] `audio`: `AudioService` (built-in `pass`/`fail`/`warn`/`info`, package overrides from `assets/audio/<cue>.wav`), `NullSink`, `RodioSink` behind the `audio-rodio` feature
+  - [x] `package`: `LocalFile`, `LanFolder` (highest `sequence`, partial copies skipped, update notices), `StaticHttp` (`ETag`/304 through the `ApiTransport`), trust policy from `[trust]`, `PackageCache` (last-known-good + anti-rollback store, fallback on fetch or verification failure)
+  - [x] `examples/mock-server` (axum): echo, multipart, flaky, slow (drop probe), status, redirect, download, big, SSE, package routes; `cargo run -p gigiui-mock-server -- 8080` for manual runs
 - **Formats chosen here (not fixed by the RFC):**
-  - `*.ed25519` key file: JSON `{alg, key_id, public_key, secret_seed}` (unpadded base64url); `keygen` writes it with mode 0600 on Unix next to `<name>.trusted_keys.toml`
-  - `trusted_keys.toml`: `[[keys]]` with `key_id`, `alg`, `public_key`; `key_id` must match the key
-  - Manifest `network.apis[].base_url` is `{"config": "<key>"}` or `{"literal": "<url>"}`
-  - Package names match `[a-z0-9][a-z0-9._-]*` (default: source file stem); `--sequence` is required
+  - `[package]` also takes `url` (`static_http`), `cache_dir` (default `%ProgramData%\GIGI\cache` / `/var/lib/gigi/cache`) and `profile`; `[profiles.*]` also takes `bearer` and `proxy`
+  - Cache layout: `<cache_dir>/current.gigiui.pkg` + `<cache_dir>/sequence.json`
+  - Package audio overrides live at `assets/audio/<cue>.wav`
 - **Scope (out / deferred):**
-  - JSON envelope for HTTP (`manifest_b64` …) → when a `PackageSource` needs it (PR-11+)
-  - `PackageSource` implementations and last-known-good cache → PR-11
-  - `CaBacked` verifier and ML-DSA-65 → after CECI
+  - Tauri commands, `Channel`s, `BootInfo`, `pkg_status`, dialogs and OS drag-and-drop → PR-12 (they need Tauri; the host side they call is here)
+  - `StudioLivePreview` source → PR-16; `CeciHub` / `CeciMtls` → after CECI
+  - Mapped drive letters on Windows are not detected as network paths (use the UNC path or `mode: poll`)
 - **Test plan:**
-  - [x] `cargo fmt --check`, `cargo clippy -D warnings` (default and `--no-default-features`), `cargo test --workspace`
-  - [x] Tamper tests: manifest byte flip, payload flip, payload size, non-canonical manifest (whitespace, escapes, duplicate keys, floats), wrong context, wrong artifact type, unknown alg skipped, forged signature, downgrade rejected, expired, truncated
-  - [x] CLI tests: keygen → pack → sign → verify → downgrade → inspect; reproducible pack; `DevUnsigned` refused in production
-  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`), incl. `cargo deny`
+  - [x] Unit: `station.toml` (RFC example + 7 invalid files), secrets, durations, URL join/allowlist, scope teardown, SSE parser, globs, mount detection, audio overrides, wire shapes vs `@gigiui/host-bridge`
+  - [x] Integration vs mock server: allowlist and header denials, no redirects, retries only for idempotent requests, timeout, cancellation drops the server-side handler (`http_cancel` and `scope_close`), multipart from handles, download deleted on `scope_close`, size caps, SSE reconnect with `Last-Event-ID`, SSE stop on 404 and scope close, watcher in poll and native modes, LAN folder / static HTTP / cache fallback / anti-rollback
+  - [x] `cargo deny check` (adds `CDLA-Permissive-2.0` for Mozilla root data)
+  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`)
 - **Definition of Done:**
   - [ ] CI green on both OSes
-  - [x] Golden vectors committed
-  - [x] CECI confirms the golden vectors, key file layout and package naming (D-18, 2026-12-17)
-  - [x] This file updated (status board, session log, handoff)
+  - [x] This file and RFC updated (A-6 – A-8)
 
 ---
 
@@ -133,6 +136,9 @@ Design changes discovered during implementation. Each needs a short rationale an
 | A-3 | 2026-12-17 | Review fixes | §6.1, §7.1 | `bin_op` IR nodes carry `numeric: "int" \| "float" \| null` from the checked result type; runtime arithmetic switches on it | JS numbers cannot tell `Float` `2.0` from `Int` `2`; value inspection made `10.0 / 4.0` evaluate to `2` |
 | A-4 | 2026-12-17 | Review fixes | §6.1, §6.5 | New `E2023`: `json_case` must be `snake`, `camel`, `pascal` or `kebab`; runtime implements `kebab` | `kebab` was specified but unimplemented, and typos silently fell back to snake_case on the wire |
 | A-5 | 2026-12-17 | PR-10 | §2, §11.1, §11.3, §11.4 | Envelope context is `gigiui-pkg-v1` (was `ceci-artifact-v1`); algorithm names are `Ed25519` / `ML-DSA-65` | CECI review (D-18): `ceci-artifact-v1` named a format that is not CECI's signing scheme |
+| A-6 | 2026-12-17 | PR-11 | §3.2 | `ApiTransport` has `describe()` and one `send` that returns the response head plus a streaming body; `open_stream` is dropped | Downloads, size caps and SSE all read the same body stream, so a second method added nothing |
+| A-7 | 2026-12-17 | PR-11 | §10.4 | Host wire shapes follow `@gigiui/host-bridge` (camelCase); `Bytes` responses are base64 strings; host-only `HttpError::Cancelled`; redirects are never followed | The TS bridge already defined these shapes in PR-07; a followed redirect could leave the allowlist |
+| A-8 | 2026-12-17 | PR-11 | §4.3 | reqwest's rustls uses the aws-lc-rs provider (reqwest's default) | rustls 0.23.48 deprecated the `ring` provider (no post-quantum key exchange); aws-lc-rs also gives hybrid PQ TLS key exchange |
 
 ---
 
@@ -188,6 +194,12 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: IR numeric-tag unit test, runtime arithmetic / Timestamp / `format_time` / `json_case` tests, `E2023` cases in `fail_e202x_api`.
 - Note: IR golden digests changed (new `numeric` field).
 
+### PR-10 — `gigiui-pkg` + CLI signing (merged 2026-12-17)
+- PR: [#3](https://github.com/Sepiolina/gigi-ui/pull/3) · Commit: `eb1ffb3`
+- Delivered: binary framing with size limits, signed JCS manifest, deterministic tar payload, Ed25519 registry, `key_id`, key files and `trusted_keys.toml`, 8-step verifier with `DevUnsigned` / `DevKeyEd25519`, anti-rollback stores, `gigiui-c keygen/pack/sign/verify/inspect`, CI pack/verify step.
+- Tests added: golden vector 1 (verified by CECI), tamper tests, CLI and reproducibility tests.
+- Deviations from RFC: A-5.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -222,6 +234,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | Review of PR-05–PR-09 | — | Reviewed U2/U3 on `main`; fixed Float arithmetic (A-3), Timestamp handling (A-2), `json_case` kebab + `E2023` (A-4); synced status board with `origin/main` and CI | Local checks green; PR open | Merge review-fix PR, then start PR-10 |
 | 2026-12-17 | PR-10 pkg + signing | PR-10 | Implemented `gigiui-pkg` (framing, manifest, deterministic tar, Ed25519 registry, keys, verifier, anti-rollback store), `gigiui-c keygen/pack/sign/verify/inspect`, golden vector 1, tamper and CLI tests, CI pack/verify step | Local checks green; PR open | Share golden vectors with CECI (D-18); then PR-11 (`gigiui-host` services) |
 | 2026-12-17 | PR-10 CECI feedback | PR-10 | Renamed context to `gigiui-pkg-v1`, capitalized `Ed25519` / `ML-DSA-65`, regenerated golden vectors, recorded D-18 as confirmed (A-5) | Local checks green | Merge PR-10; send regenerated vectors to CECI for their test; then PR-11 |
+| 2026-12-17 | PR-11 host services | PR-11 | Implemented `gigiui-host` (`station.toml`, `ScopeRegistry`, allowlist, `DirectHttp`, HTTP engine, SSE, watcher, audio, package sources + last-known-good cache) and `examples/mock-server`; 21 unit + 25 integration tests; CI clippy for `audio-rodio` and `--no-default-features`; RFC A-6 – A-8 | Local checks green (fmt, clippy, workspace tests, cargo deny); PR open | Merge PR-11, then PR-12 (`apps/station-tauri`) |
 
 ---
 
@@ -229,8 +242,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** Milestones **U1 (PR-01–PR-03)**, **U2 (PR-04–PR-06)**, and **U3 (PR-07–PR-09)** are on `origin/main` with CI green on Linux and Windows. PR-05 to PR-09 were committed straight to `main` without GitHub PRs; open a PR per item from PR-10 on so each one gets a review. Both reference apps compile, verify, run in `@gigiui/runtime-core`, and render in `@gigiui/runtime-svelte` on `MockHost`.
-- **What is next:** PR-10 (`gigiui-pkg` + CLI signing) is in review; D-18 is confirmed by CECI. Send the regenerated `crates/gigiui-pkg/tests/vectors/` to CECI if they add them as a test, then start **PR-11 (`gigiui-host` services)** and **PR-12 (`apps/station-tauri`)**. Station should use `gigiui_pkg::verify` + `FileSequenceStore` next to its last-known-good cache.
+- **Where we are:** U1–U3 and PR-10 are on `origin/main` with CI green on Linux and Windows. PR-11 (`gigiui-host` services) is in review on `claude/project-thread-ga91uf`. Open a GitHub PR per item so each one gets a review.
+- **What is next:** after PR-11 merges, start **PR-12 (`apps/station-tauri`)**. Boot = `StationConfig::load` → `source_from_config` + `verifier_from_config` → `PackageCache::load` → `NetworkPolicy::from_manifest` → `HttpEngine` / `WatchService` / `AudioService::with_package_assets`; each Tauri command forwards the host-bridge JSON to these services, and sinks (`SseSink`, `WatchSink`) become `tauri::ipc::Channel`s. Enable `gigiui-host/audio-rodio` in the Station crate. `cargo run -p gigiui-mock-server -- 8080` serves the test routes for manual runs.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
