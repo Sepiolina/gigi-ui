@@ -1,0 +1,383 @@
+import type {
+  DialogOpenSpec,
+  DialogSaveAsSpec,
+  FileHandle,
+  HostBridge,
+  HttpErrorValue,
+  HttpRequestSpec,
+  HttpResponse,
+  SaveOutcome,
+  SseEvent,
+  SseSpec,
+  SseSubscription,
+  WatchEvent,
+  WatchSpec,
+  WatchSubscription,
+} from "./types.js";
+
+/** Recorded host operation entry for deterministic assertions. */
+export type FakeHostLogEntry =
+  | { readonly op: "scope_open"; readonly scopeId: string; readonly parentScopeId?: string }
+  | { readonly op: "scope_close"; readonly scopeId: string }
+  | { readonly op: "http_request"; readonly spec: HttpRequestSpec }
+  | { readonly op: "http_cancelled"; readonly reqId: number; readonly reason: string }
+  | { readonly op: "sse_open"; readonly spec: SseSpec }
+  | { readonly op: "sse_close"; readonly streamId: number }
+  | { readonly op: "dialog_open"; readonly spec: DialogOpenSpec }
+  | { readonly op: "dialog_save_as"; readonly spec: DialogSaveAsSpec }
+  | { readonly op: "watch_start"; readonly spec: WatchSpec }
+  | { readonly op: "watch_stop"; readonly watchId: number }
+  | { readonly op: "audio_play"; readonly cue: string }
+  | { readonly op: "log"; readonly level: string; readonly fields: Readonly<Record<string, unknown>> };
+
+/** Pending in-flight HTTP request tracked by [`FakeHost`]. */
+export interface PendingHttpRequest {
+  readonly spec: HttpRequestSpec;
+  readonly signal: AbortSignal;
+  cancelled: boolean;
+  settled: boolean;
+  resolve(response: HttpResponse): void;
+}
+
+interface PendingDialogOpen {
+  readonly spec: DialogOpenSpec;
+  settled: boolean;
+  resolve(files: readonly FileHandle[] | null): void;
+}
+
+interface PendingDialogSaveAs {
+  readonly spec: DialogSaveAsSpec;
+  settled: boolean;
+  resolve(outcome: SaveOutcome): void;
+}
+
+interface ActiveSse {
+  readonly spec: SseSpec;
+  readonly onEvent: (ev: SseEvent) => void;
+  closed: boolean;
+}
+
+interface ActiveWatch {
+  readonly spec: WatchSpec;
+  readonly onEvent: (ev: WatchEvent) => void;
+  stopped: boolean;
+}
+
+/**
+ * Deterministic in-memory `HostBridge` for `runtime-core` unit tests and conformance scenarios
+ * (RFC-001 §9.10, §13.4).
+ *
+ * Supports both:
+ * - Manual resolution (`resolveHttp`, `failHttp`, `emitSse`, `emitWatch`) for exact timeline testing.
+ * - Pre-queued auto responses (`queueHttpResponse`, `queueDialogOpen`, `queueDialogSaveAs`).
+ */
+export class FakeHost implements HostBridge {
+  readonly kind = "fake" as const;
+
+  readonly logEntries: FakeHostLogEntry[] = [];
+  readonly openScopes = new Set<string>();
+  readonly closedScopes = new Set<string>();
+  readonly audioCues: string[] = [];
+
+  private readonly pendingHttp = new Map<number, PendingHttpRequest>();
+  private readonly queuedHttp = new Map<string, HttpResponse[]>();
+  private readonly activeSse = new Map<number, ActiveSse>();
+  private readonly activeWatches = new Map<number, ActiveWatch>();
+  private readonly pendingOpens: PendingDialogOpen[] = [];
+  private readonly queuedOpens: (readonly FileHandle[] | null)[] = [];
+  private readonly pendingSaves: PendingDialogSaveAs[] = [];
+  private readonly queuedSaves: SaveOutcome[] = [];
+  private readonly fileContents = new Map<string, string>();
+
+  scopeOpen(scopeId: string, parentScopeId?: string): void {
+    this.openScopes.add(scopeId);
+    this.logEntries.push(
+      parentScopeId !== undefined
+        ? { op: "scope_open", scopeId, parentScopeId }
+        : { op: "scope_open", scopeId },
+    );
+  }
+
+  scopeClose(scopeId: string): void {
+    this.openScopes.delete(scopeId);
+    this.closedScopes.add(scopeId);
+    this.logEntries.push({ op: "scope_close", scopeId });
+
+    // Mirror Rust ScopeRegistry teardown: cancel all in-flight resources bound to this scope.
+    for (const [reqId, pending] of this.pendingHttp) {
+      if (pending.spec.scopeId === scopeId && !pending.cancelled) {
+        pending.cancelled = true;
+        this.logEntries.push({ op: "http_cancelled", reqId, reason: "scope_close" });
+      }
+    }
+    for (const [streamId, stream] of this.activeSse) {
+      if (stream.spec.scopeId === scopeId && !stream.closed) {
+        stream.closed = true;
+        this.logEntries.push({ op: "sse_close", streamId });
+      }
+    }
+    for (const [watchId, watch] of this.activeWatches) {
+      if (watch.spec.scopeId === scopeId && !watch.stopped) {
+        watch.stopped = true;
+        this.logEntries.push({ op: "watch_stop", watchId });
+      }
+    }
+  }
+
+  /** Queues an automatic response for `"Api.endpoint"` (or `"*"` wildcard). */
+  queueHttpResponse(key: string, response: HttpResponse): void {
+    const list = this.queuedHttp.get(key) ?? [];
+    list.push(response);
+    this.queuedHttp.set(key, list);
+  }
+
+  /** Queues an automatic result for the next `dialogOpen` call. */
+  queueDialogOpen(files: readonly FileHandle[] | null): void {
+    this.queuedOpens.push(files);
+  }
+
+  /** Queues an automatic result for the next `dialogSaveAs` call. */
+  queueDialogSaveAs(outcome: SaveOutcome): void {
+    this.queuedSaves.push(outcome);
+  }
+
+  /** Registers mock UTF-8 text content for `fileReadText(fileId)`. */
+  setFileText(fileId: string, content: string): void {
+    this.fileContents.set(fileId, content);
+  }
+
+  /** Returns all currently tracked HTTP requests (including cancelled ones not yet settled). */
+  getPendingHttp(): readonly PendingHttpRequest[] {
+    return [...this.pendingHttp.values()];
+  }
+
+  /** Returns a specific tracked HTTP request by `reqId`. */
+  getHttpRequest(reqId: number): PendingHttpRequest | undefined {
+    return this.pendingHttp.get(reqId);
+  }
+
+  /**
+   * Resolves a pending HTTP request — even if its signal was already aborted, allowing tests
+   * to verify that late/stale responses arriving after cancellation or `station.exit` are ignored.
+   */
+  resolveHttp(reqId: number, status: number, body: unknown, headers: Record<string, string> = {}): boolean {
+    const pending = this.pendingHttp.get(reqId);
+    if (!pending || pending.settled) {
+      return false;
+    }
+    pending.settled = true;
+    this.pendingHttp.delete(reqId);
+    pending.resolve({ ok: true, status, headers, body });
+    return true;
+  }
+
+  /** Fails a pending HTTP request with a typed `HttpErrorValue`. */
+  failHttp(reqId: number, error: HttpErrorValue): boolean {
+    const pending = this.pendingHttp.get(reqId);
+    if (!pending || pending.settled) {
+      return false;
+    }
+    pending.settled = true;
+    this.pendingHttp.delete(reqId);
+    pending.resolve({ ok: false, error });
+    return true;
+  }
+
+  /** Resolves the oldest pending `dialogOpen` call. */
+  resolveDialogOpen(files: readonly FileHandle[] | null): boolean {
+    const pending = this.pendingOpens.shift();
+    if (!pending || pending.settled) {
+      return false;
+    }
+    pending.settled = true;
+    pending.resolve(files);
+    return true;
+  }
+
+  /** Resolves the oldest pending `dialogSaveAs` call. */
+  resolveDialogSaveAs(outcome: SaveOutcome): boolean {
+    const pending = this.pendingSaves.shift();
+    if (!pending || pending.settled) {
+      return false;
+    }
+    pending.settled = true;
+    pending.resolve(outcome);
+    return true;
+  }
+
+  /** Emits an SSE event on an active stream. Returns `false` if the stream is closed. */
+  emitSse(streamId: number, ev: SseEvent): boolean {
+    const stream = this.activeSse.get(streamId);
+    if (!stream || stream.closed) {
+      return false;
+    }
+    stream.onEvent(ev);
+    return true;
+  }
+
+  /** Emits a file-watcher event on an active watch. Returns `false` if stopped. */
+  emitWatch(watchId: number, ev: WatchEvent): boolean {
+    const watch = this.activeWatches.get(watchId);
+    if (!watch || watch.stopped) {
+      return false;
+    }
+    watch.onEvent(ev);
+    return true;
+  }
+
+  /** Count of currently open SSE streams. */
+  get activeSseCount(): number {
+    let count = 0;
+    for (const s of this.activeSse.values()) {
+      if (!s.closed) count++;
+    }
+    return count;
+  }
+
+  /** Count of currently active file watchers. */
+  get activeWatchCount(): number {
+    let count = 0;
+    for (const w of this.activeWatches.values()) {
+      if (!w.stopped) count++;
+    }
+    return count;
+  }
+
+  httpRequest(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
+    this.logEntries.push({ op: "http_request", spec });
+
+    const exactKey = `${spec.api}.${spec.endpoint}`;
+    const queued = this.queuedHttp.get(exactKey) ?? this.queuedHttp.get("*");
+    if (queued && queued.length > 0) {
+      const next = queued.shift()!;
+      return Promise.resolve(next);
+    }
+
+    return new Promise<HttpResponse>((resolve) => {
+      const entry: PendingHttpRequest = {
+        spec,
+        signal,
+        cancelled: signal.aborted,
+        settled: false,
+        resolve,
+      };
+      this.pendingHttp.set(spec.reqId, entry);
+
+      const onAbort = () => {
+        if (!entry.cancelled) {
+          entry.cancelled = true;
+          this.logEntries.push({
+            op: "http_cancelled",
+            reqId: spec.reqId,
+            reason: String(signal.reason ?? "aborted"),
+          });
+        }
+      };
+      if (signal.aborted) {
+        onAbort();
+      } else {
+        signal.addEventListener("abort", onAbort, { once: true });
+      }
+    });
+  }
+
+  sseOpen(spec: SseSpec, onEvent: (ev: SseEvent) => void, signal: AbortSignal): SseSubscription {
+    this.logEntries.push({ op: "sse_open", spec });
+    const entry: ActiveSse = { spec, onEvent, closed: signal.aborted };
+    this.activeSse.set(spec.streamId, entry);
+
+    const close = () => {
+      if (!entry.closed) {
+        entry.closed = true;
+        this.logEntries.push({ op: "sse_close", streamId: spec.streamId });
+      }
+    };
+    if (signal.aborted) {
+      close();
+    } else {
+      signal.addEventListener("abort", close, { once: true });
+    }
+
+    return { streamId: spec.streamId, close };
+  }
+
+  dialogOpen(spec: DialogOpenSpec, signal: AbortSignal): Promise<readonly FileHandle[] | null> {
+    this.logEntries.push({ op: "dialog_open", spec });
+    if (this.queuedOpens.length > 0) {
+      return Promise.resolve(this.queuedOpens.shift()!);
+    }
+    return new Promise((resolve) => {
+      const pending: PendingDialogOpen = { spec, settled: false, resolve };
+      this.pendingOpens.push(pending);
+      signal.addEventListener(
+        "abort",
+        () => {
+          if (!pending.settled) {
+            pending.settled = true;
+            resolve(null);
+          }
+        },
+        { once: true },
+      );
+    });
+  }
+
+  dialogSaveAs(spec: DialogSaveAsSpec, signal: AbortSignal): Promise<SaveOutcome> {
+    this.logEntries.push({ op: "dialog_save_as", spec });
+    if (this.queuedSaves.length > 0) {
+      return Promise.resolve(this.queuedSaves.shift()!);
+    }
+    return new Promise((resolve) => {
+      const pending: PendingDialogSaveAs = { spec, settled: false, resolve };
+      this.pendingSaves.push(pending);
+      signal.addEventListener(
+        "abort",
+        () => {
+          if (!pending.settled) {
+            pending.settled = true;
+            resolve({ tag: "Cancelled" });
+          }
+        },
+        { once: true },
+      );
+    });
+  }
+
+  fileReadText(fileId: string, maxBytes: number, _signal: AbortSignal): Promise<string> {
+    const text = this.fileContents.get(fileId) ?? "";
+    return Promise.resolve(text.slice(0, maxBytes));
+  }
+
+  watchStart(
+    spec: WatchSpec,
+    onEvent: (ev: WatchEvent) => void,
+    signal: AbortSignal,
+  ): WatchSubscription {
+    this.logEntries.push({ op: "watch_start", spec });
+    const entry: ActiveWatch = { spec, onEvent, stopped: signal.aborted };
+    this.activeWatches.set(spec.watchId, entry);
+
+    const stop = () => {
+      if (!entry.stopped) {
+        entry.stopped = true;
+        this.logEntries.push({ op: "watch_stop", watchId: spec.watchId });
+      }
+    };
+    if (signal.aborted) {
+      stop();
+    } else {
+      signal.addEventListener("abort", stop, { once: true });
+    }
+
+    return { watchId: spec.watchId, stop };
+  }
+
+  audioPlay(cue: string): void {
+    this.audioCues.push(cue);
+    this.logEntries.push({ op: "audio_play", cue });
+  }
+
+  log(level: string, fields: Readonly<Record<string, unknown>>): void {
+    this.logEntries.push({ op: "log", level, fields });
+  }
+}

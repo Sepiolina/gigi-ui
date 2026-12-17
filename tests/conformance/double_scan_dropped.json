@@ -1,0 +1,18 @@
+{
+  "name": "double_scan_dropped",
+  "irSnapshot": "mes_station_rest.snap",
+  "config": {
+    "mes_base_url": "http://mes.local:8080",
+    "refresh_every": 5000
+  },
+  "steps": [
+    { "atMs": 0, "action": { "kind": "behavior", "scope": "station", "behavior": "badge_scanner", "event": "scan", "binders": ["OP-17"] } },
+    { "atMs": 0, "action": { "kind": "widget", "widget": "sign_in", "event": "click" } },
+    { "atMs": 10, "action": { "kind": "http_resolve", "reqId": 1, "status": 200, "body": { "operatorId": "OP-17", "displayName": "Somchai" } } },
+    { "atMs": 20, "action": { "kind": "http_resolve", "reqId": 2, "status": 200, "body": [] } },
+    { "atMs": 100, "action": { "kind": "behavior", "scope": "station", "behavior": "scanner", "event": "scan", "binders": ["SN-001"] } },
+    { "atMs": 105, "action": { "kind": "behavior", "scope": "station", "behavior": "scanner", "event": "scan", "binders": ["SN-002"] } },
+    { "atMs": 400, "action": { "kind": "http_resolve", "reqId": 3, "status": 200, "body": { "serial": "SN-001", "verdict": "PASSED", "message": "OK" } } },
+    { "atMs": 3400, "action": { "kind": "advance" } }
+  ]
+}

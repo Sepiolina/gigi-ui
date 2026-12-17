@@ -1,0 +1,18 @@
+{
+  "name": "app_scope_f12_logout",
+  "irSnapshot": "mes_station_rest.snap",
+  "config": {
+    "mes_base_url": "http://mes.local:8080",
+    "refresh_every": 5000
+  },
+  "steps": [
+    { "atMs": 0, "action": { "kind": "behavior", "scope": "station", "behavior": "badge_scanner", "event": "scan", "binders": ["OP-17"] } },
+    { "atMs": 0, "action": { "kind": "widget", "widget": "sign_in", "event": "click" } },
+    { "atMs": 10, "action": { "kind": "http_resolve", "reqId": 1, "status": 200, "body": { "operatorId": "OP-17", "displayName": "Somchai" } } },
+    { "atMs": 20, "action": { "kind": "http_resolve", "reqId": 2, "status": 200, "body": [] } },
+    { "atMs": 100, "action": { "kind": "behavior", "scope": "station", "behavior": "scanner", "event": "scan", "binders": ["SN-LOGOUT"] } },
+    { "atMs": 120, "action": { "kind": "behavior", "scope": "app", "behavior": "app_keys", "event": "hotkey", "binders": [{ "$kind": "builtin_enum", "enumName": "Key", "variant": "F12" }] } },
+    { "atMs": 250, "action": { "kind": "http_resolve", "reqId": 3, "status": 200, "body": { "serial": "SN-LOGOUT", "verdict": "PASSED", "message": "LATE" } } },
+    { "atMs": 15000, "action": { "kind": "advance" } }
+  ]
+}

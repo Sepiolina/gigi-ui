@@ -7,8 +7,8 @@
 |---|---|
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
-| Current milestone | U2 — Semantics & IR |
-| Current PR | PR-06 — IR lowering, schema, TS types, WASM facade (`🟦 In review` — local checks green; Milestone U2 complete locally) |
+| Current milestone | U3 — Runtime |
+| Current PR | PR-07 — `runtime-core` engine (`🟦 In review` — local checks green) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -62,8 +62,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-03 | U1 | Typed AST + formatter | ✅ | `u1/pr-03-fmt` | | ☐ | ✅ (local) | PR-02 | Committed (`3226bba`) and pushed to `origin/main` |
 | PR-04 | U2 | HIR, name resolution, isolation | ✅ | `u2/pr-04-resolve` | | ✅ | ✅ | PR-03 | Committed (`e135eec`) and merged to `origin/main` |
 | PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | ✅ | `u2/pr-05-typeck` | | ☐ | ✅ (local) | PR-04 | Completed locally (stacked with PR-06) |
-| PR-06 | U2 | IR lowering, schema, TS types, WASM facade | 🟦 | `u2/pr-06-ir` | | ☐ | ✅ (local) | PR-05 | `gigiui-ir` (schema/JCS/BLAKE3/lower), `gigiui-c build/schema`, `@gigiui/ir-types` codegen + Ajv, `gigiui-wasm` (370 KiB gz) + Node Vitest |
-| PR-07 | U3 | `runtime-core` engine | ⬜ | `u3/pr-07-runtime` | | ☐ | ☐ | PR-06 | |
+| PR-06 | U2 | IR lowering, schema, TS types, WASM facade | ✅ | `u2/pr-06-ir` | | ☐ | ✅ (local) | PR-05 | Completed locally (stacked with PR-07) |
+| PR-07 | U3 | `runtime-core` engine | 🟦 | `u3/pr-07-runtime` | | ☐ | ✅ (local) | PR-06 | `HostBridge`/`FakeHost`, `VirtualClock`, `linkSignal`, value/wire decode, `GigiRuntime` policies + 9-step teardown + `change`, 8 conformance scenarios |
 | PR-08 | U3 | Built-in behaviors (TS) | ⬜ | `u3/pr-08-behaviors` | | ☐ | ☐ | PR-07 | |
 | PR-09 | U3 | `runtime-svelte` renderer + mock engine | ⬜ | `u3/pr-09-renderer` | | ☐ | ☐ | PR-08 | |
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ⬜ | `u4/pr-10-pkg` | | ☐ | ☐ | PR-06 | Can run parallel to U3 |
@@ -79,8 +79,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | Milestone | Goal | PRs | Status |
 |---|---|---|---|
 | U1 | Foundations & syntax | PR-01 – PR-03 | ✅ |
-| U2 | Semantics & IR | PR-04 – PR-06 | 🟦 |
-| U3 | Runtime | PR-07 – PR-09 | ⬜ |
+| U2 | Semantics & IR | PR-04 – PR-06 | ✅ |
+| U3 | Runtime | PR-07 – PR-09 | 🟨 |
 | U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | ⬜ |
 | U5 | GIGI Studio | PR-13 – PR-16 | ⬜ |
 
@@ -90,35 +90,27 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-06 — IR lowering, schema, TS types, WASM facade
+### PR-07 — `runtime-core` engine
 
-- **Branch:** `u2/pr-06-ir`
-- **RFC sections implemented:** §4.3 (schemars → TS), §7.1 (versioned IR schema), §8.3 (WASM compiler facade), §13.1 (`wasm`, `codegen-drift`, `examples` digest CI jobs), §13.3 (PR-06)
-- **Decisions relied on:** D-25 (`schemars` → JSON Schema → `json-schema-to-typescript` with CI drift check)
+- **Branch:** `u3/pr-07-runtime`
+- **RFC sections implemented:** §9.1–§9.10 (event-sheet execution model, scopes/epochs/`linkSignal`, trigger dispatch, concurrency policies, action semantics, `change` coalescing & cascade limit, 9-step station transition, deterministic conformance runner), §10.3–§10.4 (`HostBridge` IPC types), §13.4 (PR-07)
+- **Decisions relied on:** D-05 (sync `station.exit`), D-06 (no rollback on cancel/fault), D-07 (dispatch order station→app, drop feedback cue, queue defaults), D-24 (53-bit safe `Int` wire decode), D-28 (`change` triggers with coalescing & depth-32 limit)
 - **Scope (in):**
-  - [x] `gigiui-sema` HIR refinements: preserve header `lang`/`theme` and unescaped `StringPartHir` interpolation segments while keeping raw path templates (`unquote_template`) intact
-  - [x] `gigiui-ir`: full `ir_version: 1` schema deriving `serde` + `schemars::JsonSchema`, RFC 8785 JCS canonicalization + BLAKE3 digest (`jcs.rs`), HIR → IR lowering (`lower.rs`) with automatic `requires` inference, and JSON Schema export
-  - [x] `gigiui-c build [--out] [--pretty] [--digest] [--deny-warnings]` and `gigiui-c schema [--out] [--descriptors-out]` + CLI tests (`cli_build.rs`)
-  - [x] `gigiui-wasm`: `wasm-bindgen` compiler facade (`versions_json`, `parse_json`, `format_json`, `check_json`, `build_json`, `ir_schema_json`, `descriptors_json`), release build `370.3 KiB` gz (budget ≤ 2 MiB)
-  - [x] `@gigiui/ir-types`: `scripts/codegen-ir.mjs` generating `schema/ir.v1.schema.json`, `schema/descriptors.v1.json`, `src/generated.ts`, and `src/descriptors.generated.ts`; Ajv schema validation of both golden IR snapshots + Node Vitest WASM integration test (`src/wasm.test.ts`)
-  - [x] Golden IR snapshots (`tests/fixtures/ir/{mes_station_rest.snap,tool_batch_processor.snap,digests.json}`) + CI jobs (`examples` cross-OS digest check, `wasm` size + Node Vitest, `codegen-drift`)
+  - [x] `@gigiui/host-bridge`: full `HostBridge` contract (`types.ts`) and deterministic `FakeHost` (`fake-host.ts`) with scope-level cancellation tracking and manual/queued HTTP, SSE, dialog, and watcher hooks
+  - [x] `@gigiui/runtime-core`: `linkSignal` (no `AbortSignal.any()`), `SystemClock`/`VirtualClock`, value model & typed JSON wire codec (`value.ts`), pure expression evaluator & pattern matcher (`eval.ts`), deterministic `TraceLog`, `BehaviorRegistry` + built-in `Timer`, and `GigiRuntime` (`engine.ts`) implementing sync-until-suspend segments, `drop_if_busy`/`queue`/`cancel_previous`, `change` coalescing & depth-32 cascade fault, and the atomic 9-step station transition
+  - [x] `conformance.ts` runner + `tests/conformance/{double_scan_dropped,station_exit_teardown,app_scope_f12_logout}.json` + 8 conformance test suites verifying both compiled reference apps and all edge cases
 - **Scope (out / deferred):**
-  - `runtime-core` event-sheet interpreter, scheduler, scopes/epochs, and conformance suite → PR-07
-  - Incremental `Engine` / `EditCommand` WASM exports → PR-13
+  - Full built-in TS behaviors (`KeyInput` US-layout wedge/hotkeys, `HttpStream`, `FilePicker`, `FileWatcher`, descriptor parity & `behaviorConformance` kit) → PR-08
+  - Svelte 5 widget renderer & `@gigiui/mock-sim` → PR-09
 - **Test plan:**
-  - [x] `cargo fmt --all -- --check` (Windows local)
-  - [x] `cargo clippy --workspace --all-targets -- -D warnings` (Windows local)
-  - [x] `cargo test --workspace` (Windows local: 71 tests pass across all 9 crates, incl. golden IR snapshots & CLI build tests)
-  - [x] `cargo build -p gigiui-wasm --target wasm32-unknown-unknown --release` + `wasm-bindgen --target nodejs` + `node scripts/check-wasm-size.mjs` (370.3 KiB gz ≤ 2048 KiB)
-  - [x] `node scripts/check-example-digests.mjs` (both reference apps match golden BLAKE3 digests)
-  - [x] `REQUIRE_WASM=1 pnpm -r typecheck && lint && test` (all 8 TS packages pass, incl. Ajv schema validation & Node WASM Vitest suite)
+  - [x] `pnpm -r typecheck` (Windows local: all 8 TS packages pass)
+  - [x] `pnpm -r lint` (Windows local: all 8 TS packages pass)
+  - [x] `REQUIRE_WASM=1 pnpm -r test` (Windows local: all 8 TS packages pass, incl. 12 `runtime-core` tests + 2 `host-bridge` tests + Ajv/WASM tests)
   - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) on GitHub Actions
 - **Definition of Done:**
   - [ ] CI green on `ubuntu-22.04` and `windows-2022` (pending push/PR)
-  - [x] Golden IR snapshots and canonical digests for both reference apps
-  - [x] JSON Schema validates golden IRs via Ajv in Vitest
-  - [x] Vitest calls the compiled WASM build from Node and verifies digest parity + FixIts
-  - [x] WASM gzipped size well within ≤ 2 MiB budget (`370.3 KiB`)
+  - [x] Conformance suite covers: double-scan dropped, queue order & overflow (`drop_newest`/`drop_oldest`), `cancel_previous`, station exit cancelling timers/requests/listeners + ignoring late responses, app-scope `goto`, `change` coalescing, cascade limit 32, dispatch order station→app, and self-`goto` reset
+  - [x] Zero DOM or Svelte dependencies in `@gigiui/runtime-core` (runs cleanly in Node/Vitest)
   - [x] Public APIs documented
   - [x] No RFC deviations
   - [x] This file updated (status board, session log, handoff)
@@ -162,6 +154,11 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: 4 golden diagnostic snapshots (`fail_e2001_types`, `fail_e202x_api`, `fail_e3001_exhaustiveness`, `fail_e40xx_lifecycle`), FixIt re-check unit test, CLI check tests, and 0-error/0-warning verification on both reference apps.
 - Deviations from RFC: none.
 
+### PR-06 — IR lowering, schema, TS types, WASM facade (completed locally 2026-12-17)
+- Delivered: `gigiui-ir` (`schema.rs`, RFC 8785 `jcs.rs` + BLAKE3, `lower.rs`), `gigiui-c build` & `schema`, `gigiui-wasm` (`wasm-bindgen` compiler exports, 370.3 KiB gz), `scripts/codegen-ir.mjs`, `@gigiui/ir-types` schema + descriptors + TS types, and CI `wasm`/`codegen-drift`/`examples` digest jobs.
+- Tests added: golden IR snapshots + `digests.json` for both reference apps, CLI build/schema tests, Ajv schema validation, and Node Vitest WASM integration test.
+- Deviations from RFC: none.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -190,6 +187,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | CI checkout fix | — | Replaced `actions/checkout@v4` with a manual SHA-256-aware `git init --object-format=sha256` + fetch in all CI jobs (checkout failed with "couldn't find remote ref" on this SHA-256 repo) | Pending CI | Verify all jobs pass checkout |
 | 2026-12-17 | PR-05 typeck + check | PR-05 | Implemented bidirectional type checker (`types.rs`, `typeck.rs`), Maranget match exhaustiveness + FixIts (`exhaustiveness.rs`), API checks (`E2020`–`E2028`/`W2026`), lifecycle/concurrency checks (`E4001`–`W4011`), `gigiui-c check [--deny-warnings]`, CI `examples` check step, 4 new diagnostic fixtures/snapshots, FixIt unit test, and CLI check tests | Local checks green (57 tests, 0 errors/warnings on reference apps) | Commit/push PR-05, then start PR-06 (IR lowering, schema, TS types, WASM facade) |
 | 2026-12-17 | PR-06 IR + schema + WASM | PR-06 | Implemented `gigiui-ir` (`schema.rs`, RFC 8785 `jcs.rs` + BLAKE3, `lower.rs`), `gigiui-c build` & `schema`, `gigiui-wasm` (`wasm-bindgen` exports, 370.3 KiB gz), `scripts/codegen-ir.mjs` (`ir.v1.schema.json`, `descriptors.v1.json`, TS codegen), Ajv + Node WASM Vitest tests, golden IR snapshots & digests, and CI `wasm` / `codegen-drift` / `examples` digest jobs | Local checks green (71 Rust tests + all 8 TS packages + WASM Node tests; Milestone U2 complete locally) | Commit/push PR-05 & PR-06, then start Milestone U3 (PR-07 `runtime-core` engine) |
+| 2026-12-17 | PR-07 runtime-core | PR-07 | Implemented `@gigiui/host-bridge` (`HostBridge`, `FakeHost`), `@gigiui/runtime-core` (`linkSignal`, `VirtualClock`, value/wire codec, expression evaluator, `TraceLog`, `BehaviorRegistry` + `Timer`, `GigiRuntime` event-sheet interpreter, policies, `change` coalescing/cascade limit, 9-step station transition), conformance runner, and 8 conformance scenarios (incl. real `mes_station_rest` golden IR) | Local checks green (all 8 TS packages, 12 `runtime-core` + 2 `host-bridge` tests) | Start PR-08 (Built-in TS behaviors: `KeyInput` wedge/Thai layout, `HttpStream`, `FilePicker`, `FileWatcher`, parity & conformance kit) |
 
 ---
 
@@ -197,8 +195,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** Milestone **U1 (PR-01–PR-03)** and **PR-04** (`e135eec`) are merged on `origin/main`. **PR-05** and **PR-06** (completing Milestone **U2 — Semantics & IR**) are complete locally and passing all Rust (71 tests), clippy, WASM (370.3 KiB gz), Node WASM Vitest, Ajv schema, golden IR digest, and TS checks.
-- **What is next:** Commit/push PR-05 & PR-06 to verify the expanded CI matrix (`rust`, `web`, `deny`, `examples`, `wasm`, `codegen-drift`), then start **Milestone U3 — PR-07 (`runtime-core` engine)** on branch `u3/pr-07-runtime` (value model, expression evaluator, stores, event-sheet interpreter, policies `drop_if_busy`/`queue`/`cancel_previous`, scopes/epochs/`linkSignal`, §9.7 transition algorithm, `change` triggers, `HostBridge`/`FakeHost`, virtual clock, and `tests/conformance`). Note: **PR-10 (`gigiui-pkg`)** and **PR-11 (`gigiui-host`)** are also now unblocked and can run in parallel with U3.
+- **Where we are:** Milestones **U1 (PR-01–PR-03)** and **U2 (PR-04–PR-06)** plus **PR-07 (`@gigiui/runtime-core` engine + `@gigiui/host-bridge` + conformance suite)** are complete locally and passing all Rust (71 tests), WASM, and TS (all 8 packages) checks.
+- **What is next:** Start **PR-08 (Built-in behaviors — TS side)** on branch `u3/pr-08-behaviors` (`Timer`, `KeyInput` with hotkeys + prefix/timing USB-wedge + `KeyboardEvent.code` US-layout map for Thai input safety, `HttpStream`, `FilePicker`, `FileWatcher`, `Toast`, `AudioCue`, descriptor ↔ registry parity check, and `behaviorConformance` "nothing fires after abort" kit). Note: **PR-10 (`gigiui-pkg`)** and **PR-11 (`gigiui-host`)** are also unblocked in parallel.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).

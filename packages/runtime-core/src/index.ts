@@ -1,10 +1,16 @@
 import { createHostBridgeInfo, type HostBridgeInfo } from "@gigiui/host-bridge";
 import { IR_VERSION } from "@gigiui/ir-types";
 
-/**
- * Framework-agnostic event sheet interpreter, concurrency scheduler, and station teardown engine.
- * Implemented in PR-07 and PR-08 (RFC-001 §9).
- */
+export * from "./behavior.js";
+export * from "./clock.js";
+export * from "./conformance.js";
+export * from "./engine.js";
+export * from "./eval.js";
+export * from "./signal.js";
+export * from "./trace.js";
+export * from "./value.js";
+
+/** Runtime engine diagnostic metadata. */
 export interface RuntimeStatus {
   readonly irVersion: typeof IR_VERSION;
   readonly host: HostBridgeInfo;
