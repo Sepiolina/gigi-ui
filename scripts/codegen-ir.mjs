@@ -23,6 +23,8 @@ const irSchemaPath = path.join(schemaDir, "ir.v1.schema.json");
 const descriptorsJsonPath = path.join(schemaDir, "descriptors.v1.json");
 const generatedTsPath = path.join(srcDir, "generated.ts");
 const descriptorsTsPath = path.join(srcDir, "descriptors.generated.ts");
+const editSchemaPath = path.join(schemaDir, "edit.v1.schema.json");
+const editTsPath = path.join(srcDir, "edit.generated.ts");
 
 const skipRust = process.argv.includes("--skip-rust");
 
@@ -39,6 +41,8 @@ if (!skipRust) {
       irSchemaPath,
       "--descriptors-out",
       descriptorsJsonPath,
+      "--edit-out",
+      editSchemaPath,
     ],
     { cwd: repoRoot, stdio: "inherit" },
   );
@@ -140,7 +144,27 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = ${descriptorsRaw};
 `;
 
 fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8");
+
+// Edit-engine contract (RFC-001 §8.3): EditCommand, Snapshot, results, view model.
+const editSchema = JSON.parse(fs.readFileSync(editSchemaPath, "utf8"));
+const editBanner = bannerComment.replace("crates/gigiui-ir", "crates/gigiui-edit");
+const rawEditTs = await compile(editSchema, "EditContract", {
+  bannerComment: editBanner,
+  unreachableDefinitions: true,
+  additionalProperties: false,
+  format: true,
+  style: {
+    semi: true,
+    singleQuote: false,
+    trailingComma: "all",
+    printWidth: 100,
+    endOfLine: "lf",
+  },
+});
+fs.writeFileSync(editTsPath, rawEditTs.replace(/\r\n/g, "\n"), "utf8");
 console.log("Generated:", path.relative(repoRoot, irSchemaPath));
 console.log("Generated:", path.relative(repoRoot, descriptorsJsonPath));
 console.log("Generated:", path.relative(repoRoot, generatedTsPath));
 console.log("Generated:", path.relative(repoRoot, descriptorsTsPath));
+console.log("Generated:", path.relative(repoRoot, editSchemaPath));
+console.log("Generated:", path.relative(repoRoot, editTsPath));

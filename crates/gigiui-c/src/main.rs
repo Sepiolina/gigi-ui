@@ -30,7 +30,7 @@ pub(crate) fn usage() -> &'static str {
         "  gigiui-c fmt [--check] [--stdout] <file-or-dir...>\n",
         "  gigiui-c check [--deny-warnings] <file-or-dir...>\n",
         "  gigiui-c build [--out <path>] [--pretty] [--digest] [--deny-warnings] <file.gigiui>\n",
-        "  gigiui-c schema [--out <path>] [--descriptors-out <path>]\n",
+        "  gigiui-c schema [--out <path>] [--descriptors-out <path>] [--edit-out <path>]\n",
         "  gigiui-c keygen [--namespace dev] [--name <name>] [--out-dir <dir>] [--force]\n",
         "  gigiui-c pack --sequence <n> [--name <name>] [--out <pkg>] [--key <file>]... [--assets <dir>]\n",
         "                [--no-source] [--created-at <rfc3339>] [--expires-at <rfc3339>] [--deny-warnings] <file.gigiui>\n",
@@ -406,6 +406,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
 fn cmd_schema(args: &[String]) -> ExitCode {
     let mut out_path: Option<String> = None;
     let mut descriptors_out: Option<String> = None;
+    let mut edit_out: Option<String> = None;
 
     let mut i = 0;
     while i < args.len() {
@@ -424,6 +425,14 @@ fn cmd_schema(args: &[String]) -> ExitCode {
                     return ExitCode::from(2);
                 };
                 descriptors_out = Some(val.clone());
+                i += 2;
+            }
+            "--edit-out" => {
+                let Some(val) = args.get(i + 1) else {
+                    eprintln!("gigiui-c schema: --edit-out requires a file path");
+                    return ExitCode::from(2);
+                };
+                edit_out = Some(val.clone());
                 i += 2;
             }
             "--help" | "-h" => {
@@ -450,8 +459,23 @@ fn cmd_schema(args: &[String]) -> ExitCode {
             eprintln!("gigiui-c schema: failed to write `{out}`: {err}");
             return ExitCode::from(1);
         }
-    } else if descriptors_out.is_none() {
+    } else if descriptors_out.is_none() && edit_out.is_none() {
         print!("{schema_json}");
+    }
+
+    if let Some(edit_path) = edit_out {
+        let edit_json = gigiui_edit::edit_json_schema_pretty();
+        if let Some(parent) = Path::new(&edit_path).parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(err) = fs::create_dir_all(parent)
+        {
+            eprintln!("gigiui-c schema: failed to create parent directory: {err}");
+            return ExitCode::from(1);
+        }
+        if let Err(err) = fs::write(&edit_path, &edit_json) {
+            eprintln!("gigiui-c schema: failed to write `{edit_path}`: {err}");
+            return ExitCode::from(1);
+        }
     }
 
     if let Some(desc_path) = descriptors_out {

@@ -37,7 +37,18 @@ pub fn format_parse(parsed: &Parse) -> Result<String, Vec<SyntaxError>> {
 /// nodes so callers (`gigiui-edit`) can splice directly at an existing node range.
 #[must_use]
 pub fn format_node(node: &SyntaxNode, base_indent: usize) -> String {
+    format_node_at(node, base_indent, base_indent * INDENT_WIDTH)
+}
+
+/// Like [`format_node`], but tells the formatter that the node's first line starts at column
+/// `start_col` (Unicode scalars) so line-width decisions match the node's real position when it
+/// is spliced back into a larger file (`gigiui-edit` subtree formatting).
+#[must_use]
+pub fn format_node_at(node: &SyntaxNode, base_indent: usize, start_col: usize) -> String {
     let mut f = Formatter::new(base_indent);
+    if node.kind() != SyntaxKind::SOURCE_FILE {
+        f.col_offset = start_col;
+    }
     f.fmt_node(node);
     if node.kind() == SyntaxKind::SOURCE_FILE {
         while f.out.ends_with('\n') {
@@ -57,6 +68,8 @@ struct Formatter {
     /// or line comment is encountered.
     flat_mode: bool,
     flat_aborted: bool,
+    /// Column of the first output character (non-zero when formatting a spliced subtree).
+    col_offset: usize,
 }
 
 impl Formatter {
@@ -66,13 +79,14 @@ impl Formatter {
             indent,
             flat_mode: false,
             flat_aborted: false,
+            col_offset: 0,
         }
     }
 
     fn current_col(&self) -> usize {
         match self.out.rfind('\n') {
             Some(idx) => self.out[idx + 1..].chars().count(),
-            None => self.out.chars().count(),
+            None => self.col_offset + self.out.chars().count(),
         }
     }
 
@@ -111,6 +125,7 @@ impl Formatter {
             indent: self.indent,
             flat_mode: true,
             flat_aborted: false,
+            col_offset: 0,
         };
         sub.fmt_node(node);
         if sub.flat_aborted || sub.out.contains('\n') {

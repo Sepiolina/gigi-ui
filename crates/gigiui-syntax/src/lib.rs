@@ -18,7 +18,7 @@ use std::fmt::Write as _;
 use rowan::{GreenNode, NodeOrToken};
 
 pub use crate::ast::AstNode;
-pub use crate::fmt::{format_node, format_parse, format_source};
+pub use crate::fmt::{format_node, format_node_at, format_parse, format_source};
 pub use crate::lexer::SyntaxError;
 pub use crate::syntax_kind::{GigiLanguage, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 pub use rowan::{TextRange, TextSize};

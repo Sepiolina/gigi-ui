@@ -1,0 +1,494 @@
+---
+source: crates/gigiui-edit/tests/commands.rs
+expression: body
+---
+{
+  "app": {
+    "node": {
+      "path": "app",
+      "version": 0
+    },
+    "span": {
+      "from": 0,
+      "to": 126
+    },
+    "nameSrc": "\"Edit Base\"",
+    "versionSrc": "\"0.1.0\"",
+    "start": "Main"
+  },
+  "config": [],
+  "enums": [
+    {
+      "node": {
+        "path": "enum:Phase",
+        "version": 0
+      },
+      "span": {
+        "from": 128,
+        "to": 159
+      },
+      "name": "Phase",
+      "variants": [
+        "Idle",
+        "Busy",
+        "Done"
+      ]
+    }
+  ],
+  "types": [],
+  "globals": [
+    {
+      "node": {
+        "path": "global/count",
+        "version": 0
+      },
+      "span": {
+        "from": 172,
+        "to": 205
+      },
+      "name": "count",
+      "typeSrc": "Int",
+      "initSrc": "0",
+      "writableBy": [
+        "Main"
+      ]
+    }
+  ],
+  "apis": [],
+  "behaviors": [],
+  "events": [],
+  "stations": [
+    {
+      "node": {
+        "path": "station:Main",
+        "version": 0
+      },
+      "span": {
+        "from": 235,
+        "to": 1064
+      },
+      "name": "Main",
+      "titleSrc": "\"Main\"",
+      "locals": [
+        {
+          "node": {
+            "path": "station:Main/local/phase",
+            "version": 0
+          },
+          "span": {
+            "from": 282,
+            "to": 307
+          },
+          "name": "phase",
+          "typeSrc": "Phase",
+          "initSrc": "Phase.Idle"
+        },
+        {
+          "node": {
+            "path": "station:Main/local/note",
+            "version": 0
+          },
+          "span": {
+            "from": 329,
+            "to": 355
+          },
+          "name": "note",
+          "typeSrc": "String",
+          "initSrc": "\"ไทย\""
+        }
+      ],
+      "behaviors": [
+        {
+          "node": {
+            "path": "station:Main/behaviors/scanner",
+            "version": 0
+          },
+          "span": {
+            "from": 379,
+            "to": 417
+          },
+          "kind": "KeyInput",
+          "name": "scanner",
+          "props": [
+            {
+              "name": "hotkeys",
+              "exprSrc": "[Key.F5]",
+              "span": {
+                "from": 398,
+                "to": 415
+              }
+            }
+          ]
+        }
+      ],
+      "layout": {
+        "path": "station:Main/layout",
+        "version": 0
+      },
+      "widgets": [
+        {
+          "node": {
+            "path": "station:Main/layout/0",
+            "version": 0
+          },
+          "span": {
+            "from": 438,
+            "to": 678
+          },
+          "kind": "Grid",
+          "props": [
+            {
+              "name": "cols",
+              "exprSrc": "12",
+              "span": {
+                "from": 443,
+                "to": 451
+              }
+            },
+            {
+              "name": "gap",
+              "exprSrc": "16",
+              "span": {
+                "from": 453,
+                "to": 460
+              }
+            }
+          ],
+          "children": [
+            {
+              "node": {
+                "path": "station:Main/layout/#banner",
+                "version": 0
+              },
+              "span": {
+                "from": 494,
+                "to": 558
+              },
+              "kind": "StatusBanner",
+              "id": "banner",
+              "props": [
+                {
+                  "name": "tone",
+                  "exprSrc": "Tone.Info",
+                  "span": {
+                    "from": 514,
+                    "to": 529
+                  }
+                },
+                {
+                  "name": "text",
+                  "exprSrc": "local.note",
+                  "span": {
+                    "from": 531,
+                    "to": 547
+                  }
+                },
+                {
+                  "name": "span",
+                  "exprSrc": "12",
+                  "span": {
+                    "from": 549,
+                    "to": 557
+                  }
+                }
+              ],
+              "children": []
+            },
+            {
+              "node": {
+                "path": "station:Main/layout/#run",
+                "version": 0
+              },
+              "span": {
+                "from": 565,
+                "to": 612
+              },
+              "kind": "Button",
+              "id": "run",
+              "props": [
+                {
+                  "name": "text",
+                  "exprSrc": "\"Run\"",
+                  "span": {
+                    "from": 576,
+                    "to": 587
+                  }
+                },
+                {
+                  "name": "busy",
+                  "exprSrc": "go.busy",
+                  "span": {
+                    "from": 589,
+                    "to": 602
+                  }
+                },
+                {
+                  "name": "span",
+                  "exprSrc": "6",
+                  "span": {
+                    "from": 604,
+                    "to": 611
+                  }
+                }
+              ],
+              "children": []
+            },
+            {
+              "node": {
+                "path": "station:Main/layout/0/2",
+                "version": 0
+              },
+              "span": {
+                "from": 619,
+                "to": 672
+              },
+              "kind": "Panel",
+              "props": [
+                {
+                  "name": "span",
+                  "exprSrc": "6",
+                  "span": {
+                    "from": 625,
+                    "to": 632
+                  }
+                }
+              ],
+              "children": [
+                {
+                  "node": {
+                    "path": "station:Main/layout/0/2/0",
+                    "version": 0
+                  },
+                  "span": {
+                    "from": 644,
+                    "to": 664
+                  },
+                  "kind": "Text",
+                  "props": [
+                    {
+                      "name": "value",
+                      "exprSrc": "\"count\"",
+                      "span": {
+                        "from": 649,
+                        "to": 663
+                      }
+                    }
+                  ],
+                  "children": []
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "events": [
+        {
+          "node": {
+            "path": "station:Main/events/go",
+            "version": 0
+          },
+          "span": {
+            "from": 699,
+            "to": 987
+          },
+          "triggerSrc": "run.click",
+          "label": "go",
+          "policy": "drop_if_busy",
+          "policyExplicit": false,
+          "policyArgs": [],
+          "body": [
+            {
+              "node": {
+                "path": "station:Main/events/go/body/0",
+                "version": 0
+              },
+              "span": {
+                "from": 726,
+                "to": 861
+              },
+              "kind": "sub_event",
+              "branches": [
+                {
+                  "node": {
+                    "path": "station:Main/events/go/body/0/branch/0",
+                    "version": 0
+                  },
+                  "span": {
+                    "from": 757,
+                    "to": 833
+                  },
+                  "kind": "when",
+                  "condSrc": "local.phase == Phase.Idle",
+                  "body": [
+                    {
+                      "node": {
+                        "path": "station:Main/events/go/body/0/branch/0/body/0",
+                        "version": 0
+                      },
+                      "span": {
+                        "from": 767,
+                        "to": 795
+                      },
+                      "kind": "set",
+                      "src": "set local.phase = Phase.Busy"
+                    },
+                    {
+                      "node": {
+                        "path": "station:Main/events/go/body/0/branch/0/body/1",
+                        "version": 0
+                      },
+                      "span": {
+                        "from": 804,
+                        "to": 825
+                      },
+                      "kind": "set",
+                      "src": "set global.count += 1"
+                    }
+                  ]
+                },
+                {
+                  "node": {
+                    "path": "station:Main/events/go/body/0/branch/1",
+                    "version": 0
+                  },
+                  "span": {
+                    "from": 834,
+                    "to": 861
+                  },
+                  "kind": "else",
+                  "body": [
+                    {
+                      "node": {
+                        "path": "station:Main/events/go/body/0/branch/1/body/0",
+                        "version": 0
+                      },
+                      "span": {
+                        "from": 849,
+                        "to": 853
+                      },
+                      "kind": "stop",
+                      "src": "stop"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "node": {
+                "path": "station:Main/events/go/body/1",
+                "version": 0
+              },
+              "span": {
+                "from": 868,
+                "to": 981
+              },
+              "kind": "match",
+              "head": "match local.phase",
+              "arms": [
+                {
+                  "node": {
+                    "path": "station:Main/events/go/body/1/arm/0",
+                    "version": 0
+                  },
+                  "span": {
+                    "from": 896,
+                    "to": 914
+                  },
+                  "kind": "arm",
+                  "condSrc": "Phase.Idle",
+                  "body": [
+                    {
+                      "node": {
+                        "path": "station:Main/events/go/body/1/arm/0/body/0",
+                        "version": 0
+                      },
+                      "span": {
+                        "from": 910,
+                        "to": 914
+                      },
+                      "kind": "stop",
+                      "src": "stop"
+                    }
+                  ]
+                },
+                {
+                  "node": {
+                    "path": "station:Main/events/go/body/1/arm/1",
+                    "version": 0
+                  },
+                  "span": {
+                    "from": 923,
+                    "to": 973
+                  },
+                  "kind": "arm",
+                  "condSrc": "_",
+                  "body": [
+                    {
+                      "node": {
+                        "path": "station:Main/events/go/body/1/arm/1/body/0",
+                        "version": 0
+                      },
+                      "span": {
+                        "from": 940,
+                        "to": 963
+                      },
+                      "kind": "set",
+                      "src": "set local.note = \"busy\""
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "node": {
+            "path": "station:Main/events/1",
+            "version": 0
+          },
+          "span": {
+            "from": 993,
+            "to": 1058
+          },
+          "triggerSrc": "scanner.hotkey(key)",
+          "policy": "drop_if_busy",
+          "policyExplicit": false,
+          "policyArgs": [],
+          "body": [
+            {
+              "node": {
+                "path": "station:Main/events/1/body/0",
+                "version": 0
+              },
+              "span": {
+                "from": 1024,
+                "to": 1052
+              },
+              "kind": "set",
+              "src": "set local.phase = Phase.Done"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "node": {
+        "path": "station:Other",
+        "version": 0
+      },
+      "span": {
+        "from": 1066,
+        "to": 1095
+      },
+      "name": "Other",
+      "locals": [],
+      "behaviors": [],
+      "layout": {
+        "path": "station:Other/layout",
+        "version": 0
+      },
+      "widgets": [],
+      "events": []
+    }
+  ]
+}

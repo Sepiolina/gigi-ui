@@ -1,0 +1,58 @@
+/// Edit-engine fixture: comments and hand formatting must survive edits elsewhere.
+app "Edit Base" version "0.1.0" start Main
+
+enum Phase { Idle, Busy, Done }
+
+global {
+  count: Int = 0 writable_by [Main]
+}
+
+// ---- Main station ----
+station Main {
+  title = "Main"
+
+  local {
+    phase: Phase = Phase.Idle // current phase
+    note: String = "ไทย"
+  }
+
+  behaviors {
+    KeyInput scanner { hotkeys: [Key.F5] }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16) {
+      // The big banner
+      StatusBanner#banner(tone: Tone.Info, text: local.note, span: 12)
+      Button#run(text: "Run", busy: go.busy, span: 6)
+      Panel(span: 6) {
+        Text(value: "count")
+      }
+    }
+  }
+
+  events {
+    on run.click as go {
+      when local.phase == Phase.Idle {
+        set local.phase = Phase.Busy
+        set global.count += 1
+      } else {
+        stop
+      }
+      match local.phase {
+        Phase.Idle => stop
+        _ => {
+          set local.note = "busy"
+        }
+      }
+    }
+
+    on scanner.hotkey(key) {
+      set local.phase = Phase.Done
+    }
+  }
+}
+
+station Other {
+  layout {}
+}

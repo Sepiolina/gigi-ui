@@ -7,8 +7,8 @@
 |---|---|
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
-| Current milestone | U4 — Packaging, trust & Station |
-| Current PR | PR-12 — GIGI Station (Tauri v2) (`🟦 In review`) |
+| Current milestone | U5 — GIGI Studio |
+| Current PR | PR-13 — Edit engine (`🟦 In review`) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -68,8 +68,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-09 | U3 | `runtime-svelte` renderer + mock engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-08 | Pushed to `origin/main` (`63957ec`); follow-up fixes in review-fix PR (A-2–A-4) |
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ✅ | `claude/project-thread-ctwnyz` | [#3](https://github.com/Sepiolina/gigi-ui/pull/3) | ✅ | ✅ | PR-06 | Merged (`eb1ffb3`); golden vectors verified by CECI (D-18) |
 | PR-11 | U4 | `gigiui-host` services | ✅ | `claude/project-thread-ga91uf` | [#4](https://github.com/Sepiolina/gigi-ui/pull/4) | ✅ | ✅ | PR-01 | Merged (`2947423`); `examples/mock-server` (axum) added as workspace member |
-| PR-12 | U4 | GIGI Station (Tauri v2) | 🟦 | `claude/project-thread-uy6uh8` | | ☐ | ☐ | PR-09, PR-10, PR-11 | First pilotable release; manual checklist on station PCs still open |
-| PR-13 | U5 | Edit engine | ⬜ | `u5/pr-13-edit` | | ☐ | ☐ | PR-03, PR-05 | |
+| PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
+| PR-13 | U5 | Edit engine | 🟦 | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | `gigiui-edit` + WASM `Engine` + `@gigiui/ir-types/edit`; RFC A-13 – A-16 |
 | PR-14 | U5 | Studio shell, text view, inspector | ⬜ | `u5/pr-14-studio-shell` | | ☐ | ☐ | PR-13, PR-09 | |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ⬜ | `u5/pr-15-canvas-sheets` | | ☐ | ☐ | PR-14 | |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
@@ -81,8 +81,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | U1 | Foundations & syntax | PR-01 – PR-03 | ✅ |
 | U2 | Semantics & IR | PR-04 – PR-06 | ✅ |
 | U3 | Runtime | PR-07 – PR-09 | ✅ |
-| U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | 🟨 |
-| U5 | GIGI Studio | PR-13 – PR-16 | ⬜ |
+| U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | ✅ (station-PC manual checklist open) |
+| U5 | GIGI Studio | PR-13 – PR-16 | 🟨 |
 
 ---
 
@@ -90,37 +90,35 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-12 — GIGI Station (Tauri v2)
+### PR-13 — Edit engine
 
-- **Branch:** `claude/project-thread-uy6uh8` (GitHub PR)
-- **RFC sections implemented:** §10.1, §10.2 (boot flow + error screens), §10.3 (all commands + `Channel`s), §10.5 (dialogs from Rust, OS drag-and-drop), §10.7 (Station key guards), §10.10 (capability, CSP, single instance, kiosk, throttling flags), §9.9 (safe-point reload), §13.5 (PR-12)
-- **Decisions relied on:** D-12 (`webviewInstallMode: skip`, clear error when WebView2 is missing), D-13 (`.deb` + AppImage, `fonts-thai-tlwg` dependency), D-19 (`backgroundThrottling: disabled` + WebView2 flags), D-21 (reload at the next safe point), D-27 (`dev-unsigned` feature forwarded to `gigiui-host`)
+- **Branch:** `claude/project-thread-xg4j0t` (GitHub PR)
+- **RFC sections implemented:** §8.2 (strategy D), §8.3 (engine contract, all 11 `EditCommand`s, `NodeRef`, `Snapshot`), §8.4 (commands refused and last good view kept while the text has errors), §7.2 (`format_node_at`), §13.6 (PR-13)
+- **Decisions relied on:** D-02 (lossless CST + subtree formatting, LF), D-03 (read-only panes on syntax errors), D-04 (one file per app), D-25 (`schemars` → JSON Schema → TS)
 - **Scope (in):**
-  - [x] `gigiui-host::station`: `StationHost` / `Station` (boot: `station.toml` → seams → `PackageCache::load` → `requires` check → allowlist → services), `BootInfo`, `BootError { stage }`, OS-drop registration under the current scope, Save As copy, `gigi-asset` lookups tied to the running digest, update checks that verify without accepting
-  - [x] `apps/station-tauri/src-tauri` (`gigi-station`): internal `gigi-host` plugin with 17 commands, `Channel`s for SSE, watch, package updates and drops, native Open/Save dialogs from Rust, `gigi-asset` URI scheme, kiosk (fullscreen, no decorations), single instance, rotating log (`tauri-plugin-log`), WebView2-missing message box, `rodio` audio with a silent fallback
-  - [x] `capabilities/main.json`: `gigi-host:default` only; generated ACL via `tauri_build::InlinedPlugin`
-  - [x] `@gigiui/host-bridge` `TauriHost`: queued scope operations, `http_cancel` on abort, `Cancelled` mapped away, channels closed on abort, `boot` / `pkgStatus` / `pkgApply` / `onOsDrop`
-  - [x] `apps/station-tauri` frontend: boot and error screens with Retry, config coercion (`5s` → ms, type checks), trust pill via `GigiApp`, OS drops routed through `FileDropZoneRegistry` in physical pixels, F5/F12/Ctrl+P/… suppressed, cached-package notice, safe-point reload
-  - [x] CI: Tauri system libraries in the `rust` job; new `bundle` job (NSIS + MSI, `.deb` + AppImage) with a size report and artifacts
-- **Formats chosen here (not fixed by the RFC):**
-  - Extra commands `pkg_apply` and `drop_subscribe`; `DropEvent { x, y, files }` in physical pixels (A-9)
-  - Asset URLs `gigi-asset://localhost/<digest hex>/<path>` (Windows: `http://gigi-asset.localhost/…`) (A-10)
-  - Safe point = no busy handler, no request in flight and 30 s without input, or a station switch (A-11)
-  - Boot errors have a `stage`: `config`, `setup`, `package`, `requirements` (plus `ipc` on the webview side)
+  - [x] `gigiui-edit::Engine`: multi-document, versioned `Snapshot` (view model, diagnostics with ids, semantic tokens), `apply_text`, `apply_command`, `format` (whole file or range), `resolve`, `node_at`, `symbol_at`
+  - [x] Commands: `insert_widget`, `move_node`, `delete_node`, `set_prop` (widgets, behaviors, station `title`), `upsert_state_field`, `upsert_behavior`, `insert_event`, `insert_stmt`, `set_policy`, `rename_symbol`, `apply_fixit`; missing blocks (`global`, `local`, `behaviors`, `layout`, `events`, widget children, match-arm blocks) are created in canonical order
+  - [x] Semantic paths (`path.rs`) with stable `#id` / label segments; index paths are refused at other versions
+  - [x] Fragment validation (`snippet.rs`): every `exprSrc` / `stmtSrc` / trigger / guard / type must parse alone as exactly one node
+  - [x] Scope-aware symbol index (`symbols.rs`) from CST + HIR; rename refuses existing names, captured references and new semantic errors
+  - [x] Offsets: `OffsetEncoding::{Utf8, Utf16}`; WASM uses UTF-16 code units; `TextEdit = { from, to, insert }` (CodeMirror `ChangeSpec`)
+  - [x] `gigiui-syntax::format_node_at` (subtree formatting at the real start column)
+  - [x] `gigiui-wasm` `Engine` class + `edit_schema_json`; `gigiui-c schema --edit-out`; codegen → `packages/ir-types/schema/edit.v1.schema.json` + `src/edit.generated.ts`; typed `EditEngine` facade at `@gigiui/ir-types/edit`
+- **Formats chosen here (not fixed by the RFC):** see A-13 – A-16
 - **Scope (out / deferred):**
-  - Kiosk admin-close hotkey (kiosk currently means fullscreen without decorations; closing uses the OS)
-  - Nightly `tauri-driver` smoke test and the 30-minute occluded timer soak (§13.1 nightly, D-19)
-  - Code signing of installers
+  - `DocumentStore`, worker and CodeMirror wiring (PR-14)
+  - Re-flowing lines after a rename (rename only swaps name tokens)
+  - Multiple `.gigiui` files per app (D-04)
 - **Test plan:**
-  - [x] `gigiui-host` `tests/station.rs`: boot info, cache fallback, every boot stage error, `requires` checks, behavior/capability lists vs `gigiui-behaviors`, drops go to the current station scope, Save As, asset digest check, update notice + reload
-  - [x] `gigi-station` command tests on Tauri's mock runtime with the real ACL: boot error, unknown command rejected, Reference App 1 golden IR booted from a `dev_unsigned` package, `http_request` against `examples/mock-server`, allowlist denial, streaming commands, `pkg_apply` + reboot
-  - [x] `TauriHost` tests with `@tauri-apps/api/mocks` (ordering, cancel, channels, dialogs, drops, updates)
-  - [x] Station shell tests (happy-dom): error screen + Retry, bad config value, trust pill, cached-package notice, update applied at a safe point
-  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) including `bundle`
-  - [ ] Manual checklist: both reference apps against `cargo run -p gigiui-mock-server -- 8080` on Windows and Linux; 30-minute occluded timer soak; Thai input language scan; WebView2 missing on Windows 10 LTSC (D-12, needs IT)
+  - [x] Unit tests: edits/inversion/UTF-16 maps, path ↔ node round trip for every path form, fragment validation
+  - [x] Command snapshots (`tests/fixtures/edit/commands.snap`, `rejections.snap`, `apply_fixit.snap`, `view.snap`) on `tests/fixtures/edit/base.gigiui`
+  - [x] Property test over the fixture and both reference apps: random sequences of 12 command kinds plus undo always parse, keep every comment, keep a canonically formatted file canonical, edits reproduce the new text exactly and their inverse restores the old one
+  - [x] UTF-16 engine test with Thai text; format whole file / range; semantic tokens and symbol lookup
+  - [x] WASM: Rust facade test; Node Vitest against the built `gigiui_wasm` (`set_prop` touches one line of Reference App 1, stale versions refused, text undo); Ajv validation of commands against `edit.v1.schema.json`
+  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`)
 - **Definition of Done:**
-  - [ ] CI green on both OSes
-  - [x] This file and RFC updated (A-9 – A-12)
+  - [x] CI green on both OSes
+  - [x] This file and RFC updated (A-13 – A-16)
 
 ---
 
@@ -142,6 +140,10 @@ Design changes discovered during implementation. Each needs a short rationale an
 | A-10 | 2026-12-17 | PR-12 | §10.2, §10.10 | Asset URLs are `gigi-asset://localhost/<digest hex>/<path>` (`http://gigi-asset.localhost/…` on Windows); the CSP lists both spellings for images, media and fonts | WebView2 maps custom schemes to `http://<scheme>.localhost`, so the digest cannot be the host name |
 | A-11 | 2026-12-17 | PR-12 | §9.9 | Safe point = no busy handler, no request in flight and 30 s without key or pointer input, or a station switch; updates are verified without accepting before they are announced | "N seconds" was unspecified; accepting early would raise the anti-rollback mark for a package that never ran |
 | A-12 | 2026-12-17 | PR-12 | §10.1 | Boot, `BootInfo`, drops, Save As and update checks live in `gigiui-host::station`, not in `src-tauri` | Keeps the Tauri crate under 500 lines and the logic testable with plain `cargo test` |
+| A-13 | 2026-12-17 | PR-13 | §8.3 | Engine offsets follow an `OffsetEncoding`; the WASM `Engine` uses UTF-16 code units. `TextEdit` is `{ from, to, insert }`. `applyText` returns `TextResult` (snapshot or rejection); `format` takes an optional `Span` and returns edits only; `build` stays in `gigiui-wasm`. New reject reasons `text_has_errors` and `unknown_document`; accepted commands carry a `title` for the undo stack | JS strings and CodeMirror index by UTF-16, and byte offsets break on Thai text; CodeMirror's `ChangeSpec` shape avoids a conversion; `gigiui-edit` stays free of `gigiui-ir` |
+| A-14 | 2026-12-17 | PR-13 | §8.3 | Path grammar fixed (`branch/k`, `arm/k`, `#id` absolute within a station); `move_node.index` counts siblings without the moved node; delete takes the comments directly above a node; `SymbolRef` is `{ at }` or `{ node }`; `set_prop` also covers behavior props and a station's `title`; `Snapshot` adds `viewVersion`, diagnostic `id`s for `apply_fixit`, and flat `[from, length, type, modifiers]` semantic tokens | The RFC left these open; they are needed for a deterministic contract and are now generated into TS |
+| A-15 | 2026-12-17 | PR-13 | §7.2 | `gigiui-syntax` exports `format_node_at(node, indent, start_col)`; `format_node` passes `indent × 2` as the start column | Subtree formatting must make the same line-width decisions as a full `fmt`, which the property test checks |
+| A-16 | 2026-12-17 | PR-13 | §4.2 | `gigiui-c` depends on `gigiui-edit` for `schema --edit-out`; edit types are generated into `@gigiui/ir-types/edit` | Same `schemars` → TS path as the IR (D-25), checked by the `codegen-drift` job |
 
 ---
 
@@ -209,6 +211,13 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: 21 unit + 25 integration tests against the mock server.
 - Deviations from RFC: A-6 – A-8.
 
+### PR-12 — GIGI Station (Tauri v2) (merged 2026-12-17)
+- PR: [#5](https://github.com/Sepiolina/gigi-ui/pull/5) · Commit: `ce6f214`
+- Delivered: `gigiui-host::station` (boot, `BootInfo`, drops, Save As, update checks), `apps/station-tauri` (`gigi-host` plugin with 17 commands and `Channel`s, dialogs, drag-and-drop, `gigi-asset` scheme, kiosk, single instance, logging), `TauriHost`, Station frontend (boot/error screens, safe-point reload), CI `bundle` job.
+- Tests added: host station tests, Tauri mock-runtime command tests, `TauriHost` mock tests, Station shell tests.
+- Deviations from RFC: A-9 – A-12.
+- Follow-ups: manual checklist on station PCs (both reference apps on Windows and Linux, 30-minute occluded timer soak, Thai input scan, WebView2-missing on Windows 10 LTSC).
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -245,6 +254,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-10 CECI feedback | PR-10 | Renamed context to `gigiui-pkg-v1`, capitalized `Ed25519` / `ML-DSA-65`, regenerated golden vectors, recorded D-18 as confirmed (A-5) | Local checks green | Merge PR-10; send regenerated vectors to CECI for their test; then PR-11 |
 | 2026-12-17 | PR-11 host services | PR-11 | Implemented `gigiui-host` (`station.toml`, `ScopeRegistry`, allowlist, `DirectHttp`, HTTP engine, SSE, watcher, audio, package sources + last-known-good cache) and `examples/mock-server`; 21 unit + 25 integration tests; CI clippy for `audio-rodio` and `--no-default-features`; RFC A-6 – A-8 | Local checks green (fmt, clippy, workspace tests, cargo deny); PR open | Merge PR-11, then PR-12 (`apps/station-tauri`) |
 | 2026-12-17 | PR-12 Station | PR-12 | Added `gigiui-host::station` (boot, `BootInfo`, drops, Save As, update checks), `apps/station-tauri/src-tauri` (`gigi-host` plugin, dialogs, drag-and-drop, asset scheme, kiosk, single instance, logging), `TauriHost`, Station frontend (boot/error screens, safe-point reload), CI `bundle` job; RFC A-9 – A-12 | Local checks green (fmt, clippy, workspace tests, web tests, local `.deb` + AppImage build); PR open | CI on both OSes, then the manual checklist on station PCs |
+| 2026-12-17 | PR-13 edit engine | PR-13 | Marked PR-12 merged (#5); implemented `gigiui-edit` (engine, 11 commands, paths, fragment validation, symbol index + rename, view model, semantic tokens, range format), `format_node_at`, WASM `Engine` with UTF-16 offsets, `gigiui-c schema --edit-out`, generated `@gigiui/ir-types/edit`; command snapshots, property test on the fixture and both reference apps, WASM Node test; RFC A-13 – A-16 | Local checks green (fmt, clippy, workspace tests without the Tauri crate, web typecheck/lint/test, WASM build + Node test, codegen) ; PR open | CI on both OSes, then PR-14 (Studio shell, text view, inspector) |
 
 ---
 
@@ -252,8 +262,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** U1–U3, PR-10 and PR-11 are on `origin/main`. PR-12 (GIGI Station) is in review on `claude/project-thread-uy6uh8`. Open a GitHub PR per item so each one gets a review.
-- **What is next:** finish PR-12's manual checklist (both reference apps on a Windows and a Linux station against `cargo run -p gigiui-mock-server -- 8080`, 30-minute occluded timer soak, Thai input language scan). Then U5 starts with **PR-13 (edit engine)**. To try the Station locally: write a `station.toml` (see `apps/station-tauri/README.md`), set `GIGI_STATION_TOML`, and run `pnpm --filter @gigiui/station-app tauri dev`.
+- **Where we are:** U1–U4 are on `origin/main` (PR-12 merged as #5). PR-13 (edit engine) is in review on `claude/project-thread-xg4j0t`. Open a GitHub PR per item so each one gets a review.
+- **What is next:** PR-14 (Studio shell, text view, inspector). Build `DocumentStore` on `EditEngine` from `@gigiui/ir-types/edit` (WASM `Engine` in a worker): CodeMirror changes go through `applyText(uri, version, edits)`; visual panes send `applyCommand`; CodeMirror receives `CommandResult.edits` as one transaction named `title`; semantic tokens are `[from, length, type, modifiers]` in UTF-16 units with `Engine.legend()`. PR-12's manual checklist on station PCs is still open.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).

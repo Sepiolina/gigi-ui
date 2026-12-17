@@ -3,7 +3,8 @@
 //!
 //! - **PR-06:** Compiler exports (`parse_json`, `format_json`, `check_json`, `build_json`,
 //!   `ir_schema_json`, `descriptors_json`, `versions_json`).
-//! - **PR-13:** Incremental `Engine` / `EditCommand` exports.
+//! - **PR-13:** [`Engine`] — the stateful edit engine (`open`, `apply_text`, `apply_command`,
+//!   `format`, `build`, …) with UTF-16 offsets for JavaScript and CodeMirror (RFC-001 §8.3).
 
 use gigiui_behaviors::DescriptorRegistry;
 use gigiui_ir::IrApp;
@@ -257,6 +258,159 @@ pub fn descriptors_json() -> String {
     serde_json::to_string(&catalog).expect("descriptor catalog serializes")
 }
 
+/// Stateful edit engine for GIGI Studio's worker (RFC-001 §8.3).
+///
+/// All offsets (edits, spans, semantic tokens) are **UTF-16 code units**, matching JavaScript
+/// strings and CodeMirror. Methods take and return JSON strings whose shapes are the generated
+/// `@gigiui/ir-types/edit` types.
+#[wasm_bindgen]
+pub struct Engine {
+    inner: gigiui_edit::Engine,
+}
+
+impl Default for Engine {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+fn rejected_json(reason: gigiui_edit::RejectReason, message: impl Into<String>) -> String {
+    serde_json::to_string(&gigiui_edit::Rejected::new(reason, message))
+        .expect("rejection serializes")
+}
+
+#[wasm_bindgen]
+impl Engine {
+    /// Creates an engine with UTF-16 offsets.
+    #[wasm_bindgen(constructor)]
+    #[must_use]
+    pub fn new() -> Self {
+        Self {
+            inner: gigiui_edit::Engine::new(gigiui_edit::OffsetEncoding::Utf16),
+        }
+    }
+
+    /// Opens (or re-opens) a document; returns a `Snapshot`.
+    pub fn open(&mut self, uri: &str, text: &str) -> String {
+        serde_json::to_string(&self.inner.open(uri, text)).expect("snapshot serializes")
+    }
+
+    /// Closes a document.
+    pub fn close(&mut self, uri: &str) -> bool {
+        self.inner.close(uri)
+    }
+
+    /// Current text, or `undefined` if the document is not open.
+    #[must_use]
+    pub fn text(&self, uri: &str) -> Option<String> {
+        self.inner.text(uri).map(ToString::to_string)
+    }
+
+    /// Current `Snapshot`, or `undefined`.
+    #[must_use]
+    pub fn snapshot(&self, uri: &str) -> Option<String> {
+        self.inner
+            .snapshot(uri)
+            .map(|s| serde_json::to_string(&s).expect("snapshot serializes"))
+    }
+
+    /// Applies `TextEdit[]` JSON from the text view; returns a `TextResult`.
+    pub fn apply_text(&mut self, uri: &str, base_version: f64, edits_json: &str) -> String {
+        let edits: Vec<gigiui_edit::TextEdit> = match serde_json::from_str(edits_json) {
+            Ok(e) => e,
+            Err(err) => {
+                return rejected_json(
+                    gigiui_edit::RejectReason::InvalidTarget,
+                    format!("bad edits: {err}"),
+                );
+            }
+        };
+        let res = self.inner.apply_text(uri, base_version as u64, &edits);
+        serde_json::to_string(&res).expect("text result serializes")
+    }
+
+    /// Applies an `EditCommand` JSON; returns a `CommandResult`.
+    pub fn apply_command(&mut self, uri: &str, base_version: f64, command_json: &str) -> String {
+        let cmd: gigiui_edit::EditCommand = match serde_json::from_str(command_json) {
+            Ok(c) => c,
+            Err(err) => {
+                return rejected_json(
+                    gigiui_edit::RejectReason::InvalidTarget,
+                    format!("bad command: {err}"),
+                );
+            }
+        };
+        let res = self.inner.apply_command(uri, base_version as u64, &cmd);
+        serde_json::to_string(&res).expect("command result serializes")
+    }
+
+    /// Formatting edits (`TextEdit[]`) for the whole document or a `Span` JSON (`""` = whole);
+    /// returns `{ ok: true, edits }` or a rejection.
+    pub fn format(&self, uri: &str, range_json: &str) -> String {
+        let range = if range_json.trim().is_empty() {
+            None
+        } else {
+            match serde_json::from_str::<gigiui_edit::Span>(range_json) {
+                Ok(r) => Some(r),
+                Err(err) => {
+                    return rejected_json(
+                        gigiui_edit::RejectReason::InvalidTarget,
+                        format!("bad range: {err}"),
+                    );
+                }
+            }
+        };
+        match self.inner.format(uri, range) {
+            Ok(edits) => serde_json::json!({ "ok": true, "edits": edits }).to_string(),
+            Err(r) => serde_json::to_string(&r).expect("rejection serializes"),
+        }
+    }
+
+    /// Builds the current text into IR (same payload as `build_json`).
+    #[must_use]
+    pub fn build(&self, uri: &str, source_file: &str) -> Option<String> {
+        self.inner.text(uri).map(|t| build_json(t, source_file))
+    }
+
+    /// Span JSON of a `NodeRef` JSON, or `undefined` if it no longer resolves.
+    #[must_use]
+    pub fn resolve(&self, uri: &str, node_json: &str) -> Option<String> {
+        let node: gigiui_edit::NodeRef = serde_json::from_str(node_json).ok()?;
+        self.inner
+            .resolve(uri, &node)
+            .map(|s| serde_json::to_string(&s).expect("span serializes"))
+    }
+
+    /// `NodeRef` JSON of the innermost addressable node at an offset, or `undefined`.
+    #[must_use]
+    pub fn node_at(&self, uri: &str, at: u32) -> Option<String> {
+        self.inner
+            .node_at(uri, at)
+            .map(|n| serde_json::to_string(&n).expect("node ref serializes"))
+    }
+
+    /// `SymbolInfo` JSON at an offset, or `undefined`.
+    #[must_use]
+    pub fn symbol_at(&self, uri: &str, at: u32) -> Option<String> {
+        self.inner
+            .symbol_at(uri, at)
+            .map(|s| serde_json::to_string(&s).expect("symbol info serializes"))
+    }
+
+    /// Semantic token legend (`TokenLegend` JSON).
+    #[must_use]
+    pub fn legend() -> String {
+        serde_json::to_string(&gigiui_edit::Engine::legend()).expect("legend serializes")
+    }
+}
+
+/// JSON Schema of the edit contract (`EditCommand`, `Snapshot`, results, …).
+#[wasm_bindgen]
+#[must_use]
+pub fn edit_schema_json() -> String {
+    gigiui_edit::edit_json_schema_pretty()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -295,5 +449,33 @@ mod tests {
         let desc: serde_json::Value = serde_json::from_str(&descriptors_json()).unwrap();
         assert!(desc["behaviors"]["Timer"].is_object());
         assert!(desc["widgets"]["DataTable"].is_object());
+    }
+
+    #[test]
+    fn engine_roundtrip_uses_utf16_offsets() {
+        let mut e = Engine::new();
+        let src = "app \"ไทย\" version \"0.1.0\" start Main\nstation Main {\n  layout {}\n}\n";
+        let snap: serde_json::Value = serde_json::from_str(&e.open("a", src)).unwrap();
+        assert_eq!(snap["version"], 0);
+        assert_eq!(snap["parseOk"], true);
+        let cmd = r#"{"kind":"insert_widget","parent":{"path":"station:Main","version":0},"index":0,"widget":{"kind":"Button","id":"go_btn","props":[{"name":"text","exprSrc":"\"Go\""}]}}"#;
+        let res: serde_json::Value = serde_json::from_str(&e.apply_command("a", 0.0, cmd)).unwrap();
+        assert_eq!(res["ok"], true, "{res}");
+        assert_eq!(res["select"]["path"], "station:Main/layout/#go_btn");
+        let edit = &res["edits"][0];
+        // `ไทย` is 9 UTF-8 bytes but 3 UTF-16 units: offsets are UTF-16.
+        let utf16_from = src.encode_utf16().count() - "{}\n}\n".encode_utf16().count() + 1;
+        assert_eq!(edit["from"].as_u64().unwrap() as usize, utf16_from);
+        let stale: serde_json::Value =
+            serde_json::from_str(&e.apply_command("a", 0.0, cmd)).unwrap();
+        assert_eq!(stale["ok"], false);
+        assert_eq!(stale["reason"], "stale_version");
+        let bad: serde_json::Value =
+            serde_json::from_str(&e.apply_command("a", 1.0, "{}")).unwrap();
+        assert_eq!(bad["reason"], "invalid_target");
+        let built: serde_json::Value =
+            serde_json::from_str(&e.build("a", "a.gigiui").unwrap()).unwrap();
+        assert_eq!(built["ok"], true);
+        assert!(edit_schema_json().contains("EditCommand"));
     }
 }

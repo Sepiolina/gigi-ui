@@ -10,6 +10,14 @@ repository.workspace = true
 [dependencies]
 gigiui-sema.workspace = true
 gigiui-syntax.workspace = true
+rowan.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+proptest.workspace = true
 
 [lints]
 workspace = true
