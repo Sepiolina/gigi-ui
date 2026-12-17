@@ -170,6 +170,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-16 | PR-02 parser | PR-02 | Implemented lossless `rowan` CST lexer (nested string interpolation) + resilient parser for §5.4 grammar, `gigiui-c parse --dump-cst`, 5 golden snapshots, reference app tests, and `proptest` round-trip/mutation tests; logged RFC Amendment A-1 | Local checks green | Start PR-03 (Typed AST + formatter) |
 | 2026-12-16 | PR-03 AST + fmt | PR-03 | Added `gigiui.ungram`, zero-cost typed AST views (`ast::*`), CST formatter (`format_source`/`format_node`), `gigiui-c fmt [--check]`, CI `examples` fmt check, and AST/fmt/proptest/CLI tests; formatted reference apps to 100-col canonical style | Local checks green (Milestone U1 done) | Start PR-04 (HIR, name resolution, isolation) |
 | 2026-12-17 | PR-04 HIR + isolation | PR-04 | Pushed U1 (`3226bba`) to `origin/main`; implemented `gigiui-behaviors` v1 JSON descriptors (8 behaviors + 22 widgets), `gigiui-sema` HIR arenas, two-pass resolution, isolation rules R1–R6 (`E1101`–`E1106`), `writable_by` R7 (`E1201`–`E1202`), and 10 golden diagnostic snapshots; verified both reference apps resolve with 0 diagnostics | Local checks green | Start PR-05 (Type checker, exhaustiveness, API & lifecycle checks) |
+| 2026-12-17 | CI checkout fix | — | Replaced `actions/checkout@v4` with a manual SHA-256-aware `git init --object-format=sha256` + fetch in all CI jobs (checkout failed with "couldn't find remote ref" on this SHA-256 repo) | Pending CI | Verify all jobs pass checkout |
 
 ---
 
@@ -184,6 +185,7 @@ Design changes discovered during implementation. Each needs a short rationale an
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
   - IT (before PR-12): WebView2 provisioning on Windows 10 LTSC / air-gapped lines (D-12); Linux distro inventory (D-13).
 - **Gotchas:**
+  - This repo uses SHA-256 object IDs. `actions/checkout` does not support them, so CI clones manually; do not reintroduce `actions/checkout`.
   - Local toolchain now has Rust `1.97.0` (`x86_64-pc-windows-msvc` + `wasm32-unknown-unknown`), Node `v26.8.1`, and `pnpm@10.12.4` installed globally.
 - **Commands cheat-sheet:**
   ```text
