@@ -1,0 +1,22 @@
+{
+  "kind": "KeyInput",
+  "version": 1,
+  "singleton": null,
+  "scopes": ["app", "station"],
+  "props": {
+    "hotkeys": { "ty": "List<Key>", "required": false },
+    "wedge": {
+      "ty": "{ prefix: Key?, suffix: Key, min_length: Int?, max_gap: Duration? }",
+      "required": false
+    }
+  },
+  "triggers": {
+    "hotkey": { "binders": [{ "name": "key", "ty": "Key" }] },
+    "scan": { "binders": [{ "name": "code", "ty": "String" }] }
+  },
+  "actions": {
+    "clear": { "args": [], "return_ty": "Unit", "async": false, "idempotent": true }
+  },
+  "expressions": {},
+  "host_capabilities": []
+}

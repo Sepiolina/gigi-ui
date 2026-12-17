@@ -1,0 +1,19 @@
+---
+source: crates/gigiui-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
+  --> 15:22
+   |     copied: String = Login.badge
+
+error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
+  --> 16:25
+   |     via_local: String = Login.local.badge
+
+error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
+  --> 20:8
+   |     on Login.badge_input.changed(v) {
+
+error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
+  --> 25:15
+   |       let s = Login

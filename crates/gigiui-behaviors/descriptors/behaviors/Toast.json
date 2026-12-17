@@ -1,0 +1,19 @@
+{
+  "kind": "Toast",
+  "version": 1,
+  "singleton": "toast",
+  "scopes": ["app"],
+  "props": {
+    "position": { "ty": "String", "required": false, "default": "top-right" },
+    "duration": { "ty": "Duration", "required": false }
+  },
+  "triggers": {},
+  "actions": {
+    "info": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "success": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "warn": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "error": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true }
+  },
+  "expressions": {},
+  "host_capabilities": []
+}

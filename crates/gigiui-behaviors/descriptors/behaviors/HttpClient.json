@@ -1,0 +1,19 @@
+{
+  "kind": "HttpClient",
+  "version": 1,
+  "singleton": null,
+  "scopes": ["app"],
+  "props": {
+    "base_url": { "ty": "String", "required": true },
+    "auth": { "ty": "Auth", "required": false },
+    "timeout": { "ty": "Duration", "required": false },
+    "retry": { "ty": "{ max: Int, backoff: Duration }", "required": false },
+    "headers": { "ty": "Map<String>", "required": false },
+    "max_response": { "ty": "Int", "required": false },
+    "json_case": { "ty": "String", "required": false }
+  },
+  "triggers": {},
+  "actions": {},
+  "expressions": {},
+  "host_capabilities": ["http"]
+}

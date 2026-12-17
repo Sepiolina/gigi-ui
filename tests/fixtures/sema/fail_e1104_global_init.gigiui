@@ -1,0 +1,9 @@
+app "FailE1104" version "0.1.0" start Main
+
+global {
+  a: String = "ok"
+  b: String = global.a
+  c: String = trim("hi")
+}
+
+station Main {}

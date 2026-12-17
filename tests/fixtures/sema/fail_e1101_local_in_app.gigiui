@@ -1,0 +1,31 @@
+app "FailE1101" version "0.1.0" start Main
+
+config {
+  base: String = "http://localhost"
+}
+
+global {
+  bad_global: String = local.secret
+}
+
+api Backend {
+  base_url = config.base
+  headers = { "X-Bad": local.secret }
+}
+
+behaviors {
+  Timer app_t { every: local.interval }
+}
+
+events {
+  on change local.secret(old, new) {
+    set local.secret = new
+  }
+}
+
+station Main {
+  local {
+    secret: String = ""
+    interval: Duration = 5s
+  }
+}

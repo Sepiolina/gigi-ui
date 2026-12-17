@@ -1,0 +1,39 @@
+---
+source: crates/gigiui-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E1002]: duplicate global field 'dup'
+  --> 5:3
+   |   dup: Int = 2
+
+error[E1003]: behavior 'FilePicker' is not allowed in app scope
+  --> 9:3
+   |   FilePicker illegal_app_picker {}
+
+error[E1001]: unknown behavior kind 'UnknownBehavior'
+  --> 10:3
+   |   UnknownBehavior mystery {}
+
+error[E1004]: 'writable_by' is only allowed on 'global' fields, not 'local'
+  --> 15:24
+   |     bad_guard: Int = 0 writable_by [Main]
+
+error[E1001]: unknown widget kind 'UnknownWidget'
+  --> 20:5
+   |     UnknownWidget(text: row.serial)
+
+error[E1001]: unknown start station 'MissingStation'
+  --> 1:39
+   | app "FailE10xx" version "0.1.0" start MissingStation
+
+error[E1001]: unknown type 'GhostType'
+  --> 16:15
+   |     bad_type: GhostType = 0
+
+error[E1005]: 'row' is only available inside DataTable/LogView row expressions
+  --> 20:25
+   |     UnknownWidget(text: row.serial)
+
+error[E1001]: unknown station 'Nowhere' in 'goto'
+  --> 25:12
+   |       goto Nowhere

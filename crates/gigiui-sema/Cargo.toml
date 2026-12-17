@@ -11,5 +11,8 @@ repository.workspace = true
 gigiui-behaviors.workspace = true
 gigiui-syntax.workspace = true
 
+[dev-dependencies]
+insta.workspace = true
+
 [lints]
 workspace = true

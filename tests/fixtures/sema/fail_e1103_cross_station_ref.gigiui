@@ -1,0 +1,29 @@
+app "FailE1103" version "0.1.0" start Login
+
+station Login {
+  local {
+    badge: String = ""
+  }
+
+  layout {
+    TextInput#badge_input(bind: local.badge)
+  }
+}
+
+station Work {
+  local {
+    copied: String = Login.badge
+    via_local: String = Login.local.badge
+  }
+
+  events {
+    on Login.badge_input.changed(v) {
+      toast.info(v)
+    }
+
+    on station.enter {
+      let s = Login
+      toast.info("{s}")
+    }
+  }
+}

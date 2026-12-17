@@ -1,0 +1,5 @@
+---
+source: crates/gigiui-sema/tests/sema_tests.rs
+expression: rendered
+---
+no diagnostics

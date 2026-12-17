@@ -1,0 +1,11 @@
+---
+source: crates/gigiui-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E1104]: global initializer for 'b' may only reference literals and 'config.*', not 'global.a'
+  --> 5:15
+   |   b: String = global.a
+
+error[E1104]: global initializer for 'c' may only reference literals and 'config.*'
+  --> 6:15
+   |   c: String = trim("hi")

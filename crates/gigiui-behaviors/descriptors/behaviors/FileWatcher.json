@@ -1,0 +1,24 @@
+{
+  "kind": "FileWatcher",
+  "version": 1,
+  "singleton": null,
+  "scopes": ["app", "station"],
+  "props": {
+    "dir": { "ty": "String", "required": true },
+    "pattern": { "ty": "String?", "required": false },
+    "stable_ms": { "ty": "Int", "required": false, "default": 250 },
+    "mode": { "ty": "String", "required": false, "default": "auto" }
+  },
+  "triggers": {
+    "file_ready": { "binders": [{ "name": "file", "ty": "File" }] },
+    "error": { "binders": [{ "name": "err", "ty": "FileError" }] }
+  },
+  "actions": {
+    "start": { "args": [], "return_ty": "Unit", "async": false, "idempotent": true },
+    "stop": { "args": [], "return_ty": "Unit", "async": false, "idempotent": true }
+  },
+  "expressions": {
+    "watching": { "ty": "Bool" }
+  },
+  "host_capabilities": ["watch"]
+}

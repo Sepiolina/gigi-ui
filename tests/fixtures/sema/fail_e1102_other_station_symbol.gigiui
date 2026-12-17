@@ -1,0 +1,33 @@
+app "FailE1102" version "0.1.0" start Login
+
+station Login {
+  behaviors {
+    KeyInput badge_scanner { wedge: { suffix: Key.Enter } }
+  }
+
+  layout {
+    Button#sign_in(text: "Sign in")
+  }
+
+  events {
+    on sign_in.click as login_flow {
+      goto Work
+    }
+  }
+}
+
+station Work {
+  layout {
+    Button#other(text: "Other", busy: login_flow.busy)
+  }
+
+  events {
+    on badge_scanner.scan(code) {
+      toast.info(code)
+    }
+
+    on sign_in.click {
+      toast.info("clicked")
+    }
+  }
+}

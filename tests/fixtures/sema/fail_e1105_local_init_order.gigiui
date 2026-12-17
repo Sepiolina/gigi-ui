@@ -1,0 +1,9 @@
+app "FailE1105" version "0.1.0" start Main
+
+station Main {
+  local {
+    a: String = local.a
+    b: String = local.c
+    c: String = "later"
+  }
+}

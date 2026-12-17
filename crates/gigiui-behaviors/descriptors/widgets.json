@@ -1,0 +1,269 @@
+{
+  "version": 1,
+  "common_props": {
+    "span": { "ty": "Span", "required": false },
+    "visible": { "ty": "Bool", "required": false, "default": true },
+    "enabled": { "ty": "Bool", "required": false, "default": true },
+    "tone": { "ty": "Tone", "required": false }
+  },
+  "widgets": [
+    {
+      "kind": "Grid",
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "cols": { "ty": "Int", "required": false, "default": 12 },
+        "gap": { "ty": "Int", "required": false, "default": 12 },
+        "padding": { "ty": "Int", "required": false, "default": 0 }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Flex",
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "direction": { "ty": "String", "required": false, "default": "row" },
+        "gap": { "ty": "Int", "required": false, "default": 8 },
+        "padding": { "ty": "Int", "required": false, "default": 0 },
+        "align": { "ty": "String", "required": false },
+        "justify": { "ty": "String", "required": false },
+        "wrap": { "ty": "Bool", "required": false, "default": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Panel",
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "title": { "ty": "String", "required": false },
+        "padding": { "ty": "Int", "required": false, "default": 16 }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Tabs",
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "active": { "ty": "String", "required": false, "writes": true }
+      },
+      "triggers": {
+        "changed": { "binders": [{ "name": "value", "ty": "String" }] }
+      }
+    },
+    {
+      "kind": "Tab",
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "title": { "ty": "String", "required": true },
+        "key": { "ty": "String", "required": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Heading",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "text": { "ty": "String", "required": true },
+        "level": { "ty": "Int", "required": false, "default": 1 }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Text",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "text": { "ty": "String", "required": true },
+        "size": { "ty": "Size", "required": false },
+        "muted": { "ty": "Bool", "required": false, "default": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "StatusBanner",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "text": { "ty": "String", "required": true },
+        "size": { "ty": "Size", "required": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Badge",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "text": { "ty": "String", "required": true }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Button",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "text": { "ty": "String", "required": true },
+        "variant": { "ty": "Variant", "required": false },
+        "busy": { "ty": "Bool", "required": false, "default": false }
+      },
+      "triggers": {
+        "click": { "binders": [] }
+      }
+    },
+    {
+      "kind": "TextInput",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "label": { "ty": "String", "required": false },
+        "placeholder": { "ty": "String", "required": false },
+        "bind": { "ty": "String", "required": false, "writes": true },
+        "autofocus": { "ty": "Bool", "required": false, "default": false },
+        "readonly": { "ty": "Bool", "required": false, "default": false }
+      },
+      "triggers": {
+        "changed": { "binders": [{ "name": "value", "ty": "String" }] },
+        "submit": { "binders": [{ "name": "value", "ty": "String" }] }
+      }
+    },
+    {
+      "kind": "NumberInput",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "label": { "ty": "String", "required": false },
+        "bind": { "ty": "Float", "required": false, "writes": true },
+        "min": { "ty": "Float", "required": false },
+        "max": { "ty": "Float", "required": false },
+        "step": { "ty": "Float", "required": false }
+      },
+      "triggers": {
+        "changed": { "binders": [{ "name": "value", "ty": "Float" }] },
+        "submit": { "binders": [{ "name": "value", "ty": "Float" }] }
+      }
+    },
+    {
+      "kind": "Select",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "label": { "ty": "String", "required": false },
+        "bind": { "ty": "String", "required": false, "writes": true },
+        "options": { "ty": "List<String>", "required": true }
+      },
+      "triggers": {
+        "changed": { "binders": [{ "name": "value", "ty": "String" }] }
+      }
+    },
+    {
+      "kind": "Toggle",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "label": { "ty": "String", "required": false },
+        "bind": { "ty": "Bool", "required": false, "writes": true }
+      },
+      "triggers": {
+        "changed": { "binders": [{ "name": "value", "ty": "Bool" }] }
+      }
+    },
+    {
+      "kind": "DataTable",
+      "container": true,
+      "provides_row": true,
+      "props": {
+        "rows": { "ty": "List<Row>", "required": true },
+        "row_key": { "ty": "String", "required": false },
+        "height": { "ty": "Int", "required": false }
+      },
+      "triggers": {
+        "row_selected": { "binders": [{ "name": "row", "ty": "Row" }] }
+      }
+    },
+    {
+      "kind": "Column",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "title": { "ty": "String", "required": true },
+        "value": { "ty": "String", "required": true },
+        "width": { "ty": "Int", "required": false },
+        "align": { "ty": "String", "required": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "LogView",
+      "container": false,
+      "provides_row": true,
+      "props": {
+        "rows": { "ty": "List<Row>", "required": true },
+        "time": { "ty": "Timestamp", "required": false },
+        "level": { "ty": "String", "required": false },
+        "text": { "ty": "String", "required": true },
+        "follow": { "ty": "Bool", "required": false, "default": true },
+        "height": { "ty": "Int", "required": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "FileDropZone",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "accept": { "ty": "List<String>", "required": false },
+        "hint": { "ty": "String", "required": false },
+        "multiple": { "ty": "Bool", "required": false, "default": true }
+      },
+      "triggers": {
+        "dropped": { "binders": [{ "name": "files", "ty": "List<File>" }] }
+      }
+    },
+    {
+      "kind": "ProgressBar",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "value": { "ty": "Float", "required": true },
+        "max": { "ty": "Float", "required": false, "default": 100.0 },
+        "label": { "ty": "String", "required": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "KeyValue",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "items": { "ty": "List<{ label: String, value: String }>", "required": true }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Image",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "src": { "ty": "String", "required": true },
+        "alt": { "ty": "String", "required": false },
+        "height": { "ty": "Int", "required": false }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "Spacer",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "size": { "ty": "Int", "required": false }
+      },
+      "triggers": {}
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+app "FailE1202" version "0.1.0" start Login
+
+type Ctx = { line: String }
+
+global {
+  line_id: String = "L01" writable_by [Login]
+  ctx: Ctx = { line: "L01" } writable_by [Login]
+}
+
+station Login {
+  layout {
+    TextInput#ok(bind: global.line_id)
+  }
+}
+
+station ShopFloor {
+  layout {
+    Grid(cols: 12) {
+      TextInput#bad1(bind: global.line_id)
+      Select#bad2(bind: global.ctx.line, options: ["L01", "L02"])
+    }
+  }
+}

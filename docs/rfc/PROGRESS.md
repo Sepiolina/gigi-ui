@@ -7,9 +7,9 @@
 |---|---|
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
-| Current milestone | U1 — Foundations & syntax (complete locally; next: U2) |
-| Current PR | PR-03 — Typed AST + formatter (`🟦 In review` — local checks green) |
-| Last updated | 2026-12-16 |
+| Current milestone | U2 — Semantics & IR |
+| Current PR | PR-04 — HIR, name resolution, isolation (`🟦 In review` — local checks green) |
+| Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
 
@@ -59,8 +59,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 |---|---|---|---|---|---|---|---|---|---|
 | PR-01 | U1 | Monorepo scaffold & CI | ✅ | `u1/pr-01-scaffold` | | ☐ | ✅ (local) | — | Completed locally |
 | PR-02 | U1 | Lexer, lossless CST, resilient parser | ✅ | `u1/pr-02-parser` | | ☐ | ✅ (local) | PR-01 | Completed locally |
-| PR-03 | U1 | Typed AST + formatter | 🟦 | `u1/pr-03-fmt` | | ☐ | ✅ (local) | PR-02 | `gigiui.ungram`, typed AST views, CST formatter, `gigiui-c fmt --check` |
-| PR-04 | U2 | HIR, name resolution, isolation | ⬜ | `u2/pr-04-resolve` | | ☐ | ☐ | PR-03 | |
+| PR-03 | U1 | Typed AST + formatter | ✅ | `u1/pr-03-fmt` | | ☐ | ✅ (local) | PR-02 | Committed (`3226bba`) and pushed to `origin/main` |
+| PR-04 | U2 | HIR, name resolution, isolation | 🟦 | `u2/pr-04-resolve` | | ☐ | ✅ (local) | PR-03 | `gigiui-behaviors` v1 JSON descriptors, HIR arenas, R1–R7 isolation (`E1101`–`E1202`) |
 | PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | ⬜ | `u2/pr-05-typeck` | | ☐ | ☐ | PR-04 | |
 | PR-06 | U2 | IR lowering, schema, TS types, WASM facade | ⬜ | `u2/pr-06-ir` | | ☐ | ☐ | PR-05 | |
 | PR-07 | U3 | `runtime-core` engine | ⬜ | `u3/pr-07-runtime` | | ☐ | ☐ | PR-06 | |
@@ -79,7 +79,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | Milestone | Goal | PRs | Status |
 |---|---|---|---|
 | U1 | Foundations & syntax | PR-01 – PR-03 | ✅ |
-| U2 | Semantics & IR | PR-04 – PR-06 | ⬜ |
+| U2 | Semantics & IR | PR-04 – PR-06 | 🟨 |
 | U3 | Runtime | PR-07 – PR-09 | ⬜ |
 | U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | ⬜ |
 | U5 | GIGI Studio | PR-13 – PR-16 | ⬜ |
@@ -90,31 +90,28 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-03 — Typed AST + formatter
+### PR-04 — HIR, name resolution, isolation
 
-- **Branch:** `u1/pr-03-fmt`
-- **RFC sections implemented:** §7 (AST views), §7.2 (Formatter), §13.1 (`examples` CI job), §13.2 (PR-03)
-- **Decisions relied on:** D-02 (CST formatter emitting LF, subtree `format_node` for `gigiui-edit`)
+- **Branch:** `u2/pr-04-resolve`
+- **RFC sections implemented:** §5.5 (descriptors), §6.2 (scopes & name resolution), §6.3 (isolation rules R1–R7), §7 (HIR layer), §10.9 (behavior descriptors), §13.3 (PR-04)
+- **Decisions relied on:** D-04 (single-file scope), D-28 (`change <place>` triggers)
 - **Scope (in):**
-  - [x] `crates/gigiui-syntax/gigiui.ungram` formal AST grammar specification
-  - [x] Zero-cost typed AST views (`gigiui_syntax::ast`: `AstNode`, `AstChildren`, `SourceFile`, `Item`, `StationItem`, `Stmt`, `Expr`, `Pattern`, `TypeExpr`, `StringLit`/`StringPart`, etc.) + `Parse::tree()`
-  - [x] CST-driven canonical formatter (`gigiui_syntax::fmt`: `format_source`, `format_parse`, `format_node` at arbitrary indent level; 100-col width, 2-space indent, LF-only, comment-preserving, max 1 consecutive blank line)
-  - [x] `gigiui-c fmt [--check] [--stdout] <path...>` CLI subcommand (refuses files with syntax errors)
-  - [x] Formatted `examples/mes_station_rest.gigiui` and `examples/tool_batch_processor.gigiui` to 100-col canonical form and wired `examples` `fmt --check` job into `.github/workflows/ci.yml`
-  - [x] Typed AST tests (`ast_views.rs`), formatter invariant & property tests (`fmt_tests.rs`: idempotence, semantic token equivalence, comment preservation, subtree `format_node`, golden `01_messy.snap`), and CLI integration tests (`cli_fmt.rs`)
+  - [x] `gigiui-behaviors`: canonical embedded JSON descriptors for all 8 v1 behaviors (`HttpClient`, `HttpStream`, `Timer`, `FilePicker`, `FileWatcher`, `KeyInput`, `AudioCue`, `Toast`) and all 22 v1 widgets (`widgets.json`, marking `writes: true` two-way binds and `provides_row: true` row providers) + `DescriptorRegistry::builtin()`
+  - [x] `gigiui-sema`: typed index arenas (`Arena<T>`, `Idx<T>`), structured diagnostics (`Diagnostic`, `DiagnosticCode`, `render_diagnostics`), built-in symbol table, and arena-allocated `HirApp`
+  - [x] Two-pass CST/AST → HIR lowering with scope/name resolution (`E1001`–`E1005`), station isolation R1–R6 (`E1101`–`E1106`), and `writable_by` write guards R7 (`E1201` for `set`/`reset`, `E1202` for two-way `bind:`)
+  - [x] 10 golden diagnostic fixtures + `.snap` files in `tests/fixtures/sema/` (pass + fail for every rule) and verification that both reference apps resolve with 0 diagnostics
 - **Scope (out / deferred):**
-  - HIR, name resolution, `gigiui-behaviors` descriptors, and station isolation checks → PR-04
+  - Bidirectional type checker, match exhaustiveness, API & lifecycle checks (`gigiui-c check`) → PR-05
 - **Test plan:**
   - [x] `cargo fmt --all -- --check` (Windows local)
   - [x] `cargo clippy --workspace --all-targets -- -D warnings` (Windows local)
-  - [x] `cargo test --workspace` (Windows local: 35 tests pass)
+  - [x] `cargo test --workspace` (Windows local: 49 tests pass across all 9 crates, incl. 11 sema tests & 10 golden diagnostic snapshots)
   - [x] `cargo check -p gigiui-wasm --target wasm32-unknown-unknown` (Windows local)
-  - [x] `cargo run -p gigiui-c -- fmt --check examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui` (Windows local)
   - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) on GitHub Actions
 - **Definition of Done:**
   - [ ] CI green on `ubuntu-22.04` and `windows-2022` (pending push/PR)
-  - [x] Formatter idempotence, semantic equivalence, and comment preservation verified across fixtures and proptests
-  - [x] Reference apps pass `gigiui-c fmt --check`
+  - [x] Every new diagnostic code (`E1001`–`E1005`, `E1101`–`E1106`, `E1201`–`E1202`) has passing and failing fixtures + golden snapshots
+  - [x] Both reference apps (`mes_station_rest.gigiui`, `tool_batch_processor.gigiui`) resolve with 0 diagnostics
   - [x] Public APIs documented
   - [x] No RFC deviations
   - [x] This file updated (status board, session log, handoff)
@@ -143,6 +140,11 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: 5 golden CST snapshots, both reference apps (LF + CRLF, 0 errors), 768 proptest cases (arbitrary Unicode, token soup, random mutations), 400-level deep nesting, CLI parse tests.
 - Deviations from RFC: A-1 (added `"config"` to `Primary` and soft/member keyword positions).
 
+### PR-03 — Typed AST + formatter (committed 2026-12-16, pushed `3226bba`)
+- Delivered: `gigiui.ungram`, zero-cost typed AST views (`ast::*`), CST formatter (`format_source`/`format_node`), `gigiui-c fmt [--check]`, CI `examples` fmt job.
+- Tests added: typed AST traversal tests, formatter idempotence/equivalence/comment-preservation & proptests, `01_messy.snap`, CLI fmt tests.
+- Deviations from RFC: none.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -167,6 +169,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-16 | PR-01 scaffold | PR-01 | Created Cargo (9 crates) + pnpm (8 packages) workspace stubs, toolchain pins, CI matrix, reference apps, and test dirs; verified fmt/clippy/test/wasm/typecheck/lint/vitest locally | Local checks green | Commit/push PR-01 & verify CI, then start PR-02 |
 | 2026-12-16 | PR-02 parser | PR-02 | Implemented lossless `rowan` CST lexer (nested string interpolation) + resilient parser for §5.4 grammar, `gigiui-c parse --dump-cst`, 5 golden snapshots, reference app tests, and `proptest` round-trip/mutation tests; logged RFC Amendment A-1 | Local checks green | Start PR-03 (Typed AST + formatter) |
 | 2026-12-16 | PR-03 AST + fmt | PR-03 | Added `gigiui.ungram`, zero-cost typed AST views (`ast::*`), CST formatter (`format_source`/`format_node`), `gigiui-c fmt [--check]`, CI `examples` fmt check, and AST/fmt/proptest/CLI tests; formatted reference apps to 100-col canonical style | Local checks green (Milestone U1 done) | Start PR-04 (HIR, name resolution, isolation) |
+| 2026-12-17 | PR-04 HIR + isolation | PR-04 | Pushed U1 (`3226bba`) to `origin/main`; implemented `gigiui-behaviors` v1 JSON descriptors (8 behaviors + 22 widgets), `gigiui-sema` HIR arenas, two-pass resolution, isolation rules R1–R6 (`E1101`–`E1106`), `writable_by` R7 (`E1201`–`E1202`), and 10 golden diagnostic snapshots; verified both reference apps resolve with 0 diagnostics | Local checks green | Start PR-05 (Type checker, exhaustiveness, API & lifecycle checks) |
 
 ---
 
@@ -174,8 +177,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** Milestone **U1 (PR-01, PR-02, PR-03)** is complete locally and all Rust/WASM/formatter/snapshot/proptest checks pass.
-- **What is next:** Start Milestone **U2 — PR-04 (HIR, name resolution, isolation)** on branch `u2/pr-04-resolve` (`gigiui-behaviors` v1 widget + behavior JSON descriptors, HIR arenas/IDs, scope resolution, and isolation diagnostics `E1101`–`E1106`, `E1201`–`E1202`).
+- **Where we are:** Milestone **U1 (PR-01–PR-03)** pushed to `origin/main` (`3226bba`). **PR-04 (HIR, name resolution, isolation)** is complete locally and passing all Rust/WASM/snapshot checks (49 tests).
+- **What is next:** Start **PR-05 (Type checker, exhaustiveness, API & lifecycle checks)** on branch `u2/pr-05-typeck` (bidirectional typing, Maranget match exhaustiveness + fix-its, endpoint checks `E2020`–`E2028`, lifecycle/concurrency checks `E4001`–`W4011`, `gigiui-c check`).
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).

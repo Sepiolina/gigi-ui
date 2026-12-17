@@ -1,0 +1,23 @@
+{
+  "kind": "HttpStream",
+  "version": 1,
+  "singleton": null,
+  "scopes": ["app", "station"],
+  "props": {
+    "source": { "ty": "SseEndpoint", "required": true },
+    "reconnect": { "ty": "Bool", "required": false, "default": true }
+  },
+  "triggers": {
+    "message": { "binders": [{ "name": "value", "ty": "StreamItem" }] },
+    "error": { "binders": [{ "name": "err", "ty": "HttpError" }] },
+    "closed": { "binders": [] }
+  },
+  "actions": {
+    "open": { "args": [], "variadic": true, "return_ty": "Unit", "async": false, "idempotent": true },
+    "close": { "args": [], "return_ty": "Unit", "async": false, "idempotent": true }
+  },
+  "expressions": {
+    "open": { "ty": "Bool" }
+  },
+  "host_capabilities": ["http"]
+}

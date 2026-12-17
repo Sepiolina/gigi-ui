@@ -1,0 +1,20 @@
+{
+  "kind": "AudioCue",
+  "version": 1,
+  "singleton": "audio",
+  "scopes": ["app"],
+  "props": {
+    "volume": { "ty": "Float", "required": false, "default": 1.0 }
+  },
+  "triggers": {},
+  "actions": {
+    "play": {
+      "args": [{ "name": "cue", "ty": "Cue" }],
+      "return_ty": "Unit",
+      "async": false,
+      "idempotent": true
+    }
+  },
+  "expressions": {},
+  "host_capabilities": ["audio"]
+}

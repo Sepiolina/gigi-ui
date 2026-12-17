@@ -1,0 +1,28 @@
+app "FailE10xx" version "0.1.0" start MissingStation
+
+global {
+  dup: Int = 1
+  dup: Int = 2
+}
+
+behaviors {
+  FilePicker illegal_app_picker {}
+  UnknownBehavior mystery {}
+}
+
+station Main {
+  local {
+    bad_guard: Int = 0 writable_by [Main]
+    bad_type: GhostType = 0
+  }
+
+  layout {
+    UnknownWidget(text: row.serial)
+  }
+
+  events {
+    on station.enter {
+      goto Nowhere
+    }
+  }
+}

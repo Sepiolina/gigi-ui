@@ -1,0 +1,37 @@
+app "FailE1201" version "0.1.0" start Login
+
+type Ctx = { line: String }
+
+global {
+  line_id: String? = none writable_by [Login]
+  ctx: Ctx = { line: "L01" } writable_by [Login]
+}
+
+behaviors {
+  KeyInput app_keys { hotkeys: [Key.F12] }
+}
+
+events {
+  on app_keys.hotkey(key) when key == Key.F12 {
+    reset global.line_id
+  }
+}
+
+station Login {
+  events {
+    on station.enter {
+      set global.line_id = "L01"
+      set global.ctx.line = "L02"
+    }
+  }
+}
+
+station ShopFloor {
+  events {
+    on station.enter {
+      set global.line_id = "L99"
+      set global.ctx.line = "L99"
+      reset global.line_id
+    }
+  }
+}

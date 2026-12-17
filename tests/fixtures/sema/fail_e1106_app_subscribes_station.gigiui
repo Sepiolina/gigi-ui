@@ -1,0 +1,31 @@
+app "FailE1106" version "0.1.0" start ShopFloor
+
+events {
+  on station.enter {
+    toast.info("nope")
+  }
+
+  on scanner.scan(code) {
+    toast.info(code)
+  }
+
+  on submit_btn.click {
+    toast.info("nope")
+  }
+}
+
+station ShopFloor {
+  behaviors {
+    KeyInput scanner { wedge: { suffix: Key.Enter } }
+  }
+
+  layout {
+    Button#submit_btn(text: "Submit")
+  }
+
+  events {
+    on app.start {
+      toast.info("station cannot handle app.start")
+    }
+  }
+}

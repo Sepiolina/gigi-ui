@@ -1,0 +1,36 @@
+{
+  "kind": "FilePicker",
+  "version": 1,
+  "singleton": null,
+  "scopes": ["station"],
+  "props": {
+    "filters": { "ty": "List<{ name: String, extensions: List<String> }>", "required": false },
+    "multiple": { "ty": "Bool", "required": false, "default": false }
+  },
+  "triggers": {},
+  "actions": {
+    "open": {
+      "args": [],
+      "return_ty": "List<File>?",
+      "async": true,
+      "idempotent": true
+    },
+    "save_as": {
+      "args": [
+        { "name": "file", "ty": "File" },
+        { "name": "suggested_name", "ty": "String" }
+      ],
+      "return_ty": "Result<SaveOutcome, FileError>",
+      "async": true,
+      "idempotent": false
+    },
+    "read_text": {
+      "args": [{ "name": "file", "ty": "File" }],
+      "return_ty": "Result<String, FileError>",
+      "async": true,
+      "idempotent": true
+    }
+  },
+  "expressions": {},
+  "host_capabilities": ["dialog"]
+}
