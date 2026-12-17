@@ -69,7 +69,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ✅ | `claude/project-thread-ctwnyz` | [#3](https://github.com/Sepiolina/gigi-ui/pull/3) | ✅ | ✅ | PR-06 | Merged (`eb1ffb3`); golden vectors verified by CECI (D-18) |
 | PR-11 | U4 | `gigiui-host` services | ✅ | `claude/project-thread-ga91uf` | [#4](https://github.com/Sepiolina/gigi-ui/pull/4) | ✅ | ✅ | PR-01 | Merged (`2947423`); `examples/mock-server` (axum) added as workspace member |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
-| PR-13 | U5 | Edit engine | 🟦 | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ☐ | ☐ | PR-03, PR-05 | `gigiui-edit` + WASM `Engine` + `@gigiui/ir-types/edit`; RFC A-13 – A-16 |
+| PR-13 | U5 | Edit engine | 🟦 | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | `gigiui-edit` + WASM `Engine` + `@gigiui/ir-types/edit`; RFC A-13 – A-16 |
 | PR-14 | U5 | Studio shell, text view, inspector | ⬜ | `u5/pr-14-studio-shell` | | ☐ | ☐ | PR-13, PR-09 | |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ⬜ | `u5/pr-15-canvas-sheets` | | ☐ | ☐ | PR-14 | |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
@@ -115,9 +115,9 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
   - [x] Property test over the fixture and both reference apps: random sequences of 12 command kinds plus undo always parse, keep every comment, keep a canonically formatted file canonical, edits reproduce the new text exactly and their inverse restores the old one
   - [x] UTF-16 engine test with Thai text; format whole file / range; semantic tokens and symbol lookup
   - [x] WASM: Rust facade test; Node Vitest against the built `gigiui_wasm` (`set_prop` touches one line of Reference App 1, stale versions refused, text undo); Ajv validation of commands against `edit.v1.schema.json`
-  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`)
+  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`)
 - **Definition of Done:**
-  - [ ] CI green on both OSes
+  - [x] CI green on both OSes
   - [x] This file and RFC updated (A-13 – A-16)
 
 ---
