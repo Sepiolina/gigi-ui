@@ -4,14 +4,28 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./svelte": "./src/components/index.ts",
+    "./themes.css": "./src/themes.css"
   },
   "dependencies": {
-    "@gigiui/runtime-core": "workspace:*"
+    "@gigiui/host-bridge": "workspace:*",
+    "@gigiui/ir-types": "workspace:*",
+    "@gigiui/runtime-core": "workspace:*",
+    "svelte": "^5.61.1"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
-    "test": "vitest run"
+    "test": "vitest run",
+    "playground": "vite --config vite.playground.config.ts"
+  },
+  "devDependencies": {
+    "@gigiui/mock-sim": "workspace:*",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/svelte": "^5.4.2",
+    "happy-dom": "^21.0.4",
+    "vite": "^8.4.4"
   }
 }

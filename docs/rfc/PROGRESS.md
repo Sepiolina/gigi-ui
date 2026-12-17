@@ -8,7 +8,7 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U3 — Runtime |
-| Current PR | PR-08 — Built-in behaviors (TS) (`🟦 In review` — local checks green) |
+| Current PR | PR-09 — `runtime-svelte` renderer + mock engine (`🟦 In review` — local checks green; Milestone U3 complete locally) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -64,8 +64,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | ✅ | `u2/pr-05-typeck` | | ☐ | ✅ (local) | PR-04 | Completed locally (stacked with PR-06) |
 | PR-06 | U2 | IR lowering, schema, TS types, WASM facade | ✅ | `u2/pr-06-ir` | | ☐ | ✅ (local) | PR-05 | Completed locally (stacked with PR-07) |
 | PR-07 | U3 | `runtime-core` engine | ✅ | `u3/pr-07-runtime` | | ✅ | ✅ | PR-06 | Committed (`057c785`) and pushed to `origin/main` |
-| PR-08 | U3 | Built-in behaviors (TS) | 🟦 | `u3/pr-08-behaviors` | | ☐ | ✅ (local) | PR-07 | All 8 v1 TS behaviors, Thai-safe `KeyInput` wedge/hotkeys, `HttpStream`, `FilePicker`, `FileWatcher`, parity check, `behaviorConformance` kit, Ref App 1 & 2 E2E |
-| PR-09 | U3 | `runtime-svelte` renderer + mock engine | ⬜ | `u3/pr-09-renderer` | | ☐ | ☐ | PR-08 | |
+| PR-08 | U3 | Built-in behaviors (TS) | ✅ | `u3/pr-08-behaviors` | | ☐ | ✅ (local) | PR-07 | Completed locally (stacked with PR-09) |
+| PR-09 | U3 | `runtime-svelte` renderer + mock engine | 🟦 | `u3/pr-09-renderer` | | ☐ | ✅ (local) | PR-08 | `@gigiui/mock-sim` (`MockHost` + ref `.mocks.json`), `@gigiui/runtime-svelte` (22 Svelte 5 widgets, themes, virtualized `DataTable`, `FileDropZone` hit-test, Vite playground + happy-dom smoke test) |
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ⬜ | `u4/pr-10-pkg` | | ☐ | ☐ | PR-06 | Can run parallel to U3 |
 | PR-11 | U4 | `gigiui-host` services | ⬜ | `u4/pr-11-host` | | ☐ | ☐ | PR-01 | Can run parallel to U2/U3 |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ⬜ | `u4/pr-12-station` | | ☐ | ☐ | PR-09, PR-10, PR-11 | First pilotable release |
@@ -80,7 +80,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 |---|---|---|---|
 | U1 | Foundations & syntax | PR-01 – PR-03 | ✅ |
 | U2 | Semantics & IR | PR-04 – PR-06 | ✅ |
-| U3 | Runtime | PR-07 – PR-09 | 🟨 |
+| U3 | Runtime | PR-07 – PR-09 | 🟦 |
 | U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | ⬜ |
 | U5 | GIGI Studio | PR-13 – PR-16 | ⬜ |
 
@@ -90,30 +90,30 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-08 — Built-in behaviors (TS)
+### PR-09 — `runtime-svelte` renderer + mock engine
 
-- **Branch:** `u3/pr-08-behaviors`
-- **RFC sections implemented:** §10.5 (`FilePicker`), §10.6 (`FileWatcher`), §10.7 (`KeyInput` hotkeys + prefix/timing USB-wedge + US `KeyboardEvent.code` layout map), §10.8 (`AudioCue`, `Toast`), §10.9 (behavior plugin architecture & conformance kit), §13.4 (PR-08)
-- **Decisions relied on:** D-09 (prefix + timing fallback wedge capture; `KeyboardEvent.code` US-layout map for Thai OS input language safety), D-10 (window-scoped hotkeys only)
+- **Branch:** `u3/pr-09-renderer`
+- **RFC sections implemented:** §5.5 (22 v1 widgets), §8.5 (REST Mock Simulator & `<app>.mocks.json`), §10.2 (persistent `UNSIGNED DEV PACKAGE` trust pill), §10.5 (`FileDropZone` DPI-aware hit-testing), §10.7 (`DomKeyEventSource`), §10.8 (`ToastStack` max 3), §12.5 (virtualized `DataTable`), §13.4 (PR-09)
+- **Decisions relied on:** D-09 (DOM `KeyboardEvent.code` capture adapter), D-10 (window-scoped hotkeys)
 - **Scope (in):**
-  - [x] Enriched `BehaviorContext` (`ir`, `keySource`, `resolveApiRequestMeta`, `emitToast`) + DOM-free `KeyEventSource` / `FakeKeySource`
-  - [x] All 8 built-in v1 TS behaviors in `packages/runtime-core/src/behaviors/`: `Timer`, `KeyInput` (prefix & timing wedge with retroactive input restoration + `codeToUsChar` US layout map + hotkeys), `HttpStream` (SSE + typed wire decode), `FilePicker` (`open`, `save_as`, `read_text`), `FileWatcher` (`start`/`stop`/`watching`), `HttpClient`, `AudioCue`, `Toast`
-  - [x] `createDefaultBehaviorRegistry()` wired as default in `GigiRuntime` + `checkDescriptorParity()` asserting exact 1:1 parity against Rust `BUILTIN_DESCRIPTORS`
-  - [x] `runBehaviorConformance` ("nothing fires after abort" + zero leaked timers/SSE/watchers/key listeners) verified for all 8 behaviors
-  - [x] Thai Kedmanee layout USB-wedge tests + full E2E execution of BOTH compiled reference apps (`mes_station_rest` with Thai-layout scans/F12 + `tool_batch_processor` with FilePicker/multipart upload/SSE LogLine feed/results/Save-As)
+  - [x] `runtime-core`: added `getCurrentStationDef()`, `readPlaceValue()`, `evalPureExpr()`, and `evalExprWithRow()` helpers for renderers
+  - [x] `@gigiui/mock-sim`: full `MockHost` (`HostBridge`), glob rule matching (`SN-FAIL*`, `Mes.*`), live scenario switching, forced one-shot responses & faults (`timeout`/`network`/`denied`), simulated latency with abort cleanup, SSE/watcher/file injection, plus `examples/mes_station_rest.mocks.json` and `examples/tool_batch_processor.mocks.json`
+  - [x] `@gigiui/runtime-svelte`: industrial dark/light high-contrast themes (`themes.css`, responsive 12-col CSS grid), `DomKeyEventSource`, `FileDropZoneRegistry` (DPI-scaled hit-testing + extension filter), `computeVirtualWindow`, Svelte 5 components (`GigiApp`, `WidgetRenderer` covering all 22 v1 widgets with 1:1 Rust descriptor parity, virtualized `DataTableWidget`, `LogViewWidget`, `ToastStack`), and Vite playground (`playground/`) running both reference apps on `MockHost`
+  - [x] Tests: `@gigiui/mock-sim` tests (3), `@gigiui/runtime-svelte` tests (6) using `@testing-library/svelte` + `happy-dom`, including 5,000-row virtualized `DataTable` test and playground smoke test driving `mes_station_rest` via Thai-layout DOM keystrokes → giant PASS banner
 - **Scope (out / deferred):**
-  - `@gigiui/runtime-svelte` widget renderer, industrial themes, virtualized `DataTable`, and `@gigiui/mock-sim` → PR-09
+  - `gigiui-pkg` `.gigiui.pkg` binary framing, Ed25519 signing, and anti-rollback → PR-10
+  - `gigiui-host` Rust native services (`reqwest`, `rodio`, `notify`, `ScopeRegistry`) → PR-11
+  - GIGI Station Tauri v2 desktop app → PR-12
 - **Test plan:**
   - [x] `pnpm -r typecheck` (Windows local: all 8 TS packages pass)
   - [x] `pnpm -r lint` (Windows local: all 8 TS packages pass)
-  - [x] `REQUIRE_WASM=1 pnpm -r test` (Windows local: all 8 TS packages pass, incl. 24 `runtime-core` tests)
+  - [x] `REQUIRE_WASM=1 pnpm -r test` (Windows local: all 8 TS packages pass, incl. 6 `runtime-svelte` happy-dom tests, 3 `mock-sim` tests, 24 `runtime-core` tests)
   - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) on GitHub Actions
 - **Definition of Done:**
   - [ ] CI green on `ubuntu-22.04` and `windows-2022` (pending push/PR)
-  - [x] Exact 1:1 parity between Rust `BUILTIN_DESCRIPTORS` and TS `BehaviorRegistry`
-  - [x] `behaviorConformance` passes for all 8 v1 behaviors ("nothing fires after abort")
-  - [x] Thai-layout USB-wedge capture (prefix + timing retroactive input restore) verified
-  - [x] Both reference apps (`mes_station_rest` and `tool_batch_processor`) verified end-to-end
+  - [x] 1:1 parity across all 22 built-in v1 widgets (`checkWidgetParity()`)
+  - [x] Virtualized `DataTable` verified with 5,000 rows rendering only the visible window
+  - [x] `happy-dom` playground smoke test drives `mes_station_rest` on `MockHost` → Login → Thai-layout scan → giant PASS banner
   - [x] Public APIs documented
   - [x] No RFC deviations
   - [x] This file updated (status board, session log, handoff)
@@ -167,6 +167,11 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: 2 `host-bridge` tests, 4 `runtime-core` primitive tests, 3 JSON conformance fixtures, and 8 conformance scenarios covering `mes_station_rest` and all §9 invariants.
 - Deviations from RFC: none.
 
+### PR-08 — Built-in behaviors (TS) (completed locally 2026-12-17)
+- Delivered: All 8 v1 TS behaviors (`Timer`, `KeyInput` with Thai-safe US `KeyboardEvent.code` wedge & hotkeys, `HttpStream`, `FilePicker`, `FileWatcher`, `HttpClient`, `AudioCue`, `Toast`), `checkDescriptorParity`, and `runBehaviorConformance` kit.
+- Tests added: 12 behavior tests (parity, all-8 abort conformance, Thai prefix & timing wedge with retroactive input restore, and Ref App 1 & 2 E2E).
+- Deviations from RFC: none.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -197,6 +202,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-06 IR + schema + WASM | PR-06 | Implemented `gigiui-ir` (`schema.rs`, RFC 8785 `jcs.rs` + BLAKE3, `lower.rs`), `gigiui-c build` & `schema`, `gigiui-wasm` (`wasm-bindgen` exports, 370.3 KiB gz), `scripts/codegen-ir.mjs` (`ir.v1.schema.json`, `descriptors.v1.json`, TS codegen), Ajv + Node WASM Vitest tests, golden IR snapshots & digests, and CI `wasm` / `codegen-drift` / `examples` digest jobs | Local checks green (71 Rust tests + all 8 TS packages + WASM Node tests; Milestone U2 complete locally) | Commit/push PR-05 & PR-06, then start Milestone U3 (PR-07 `runtime-core` engine) |
 | 2026-12-17 | PR-07 runtime-core | PR-07 | Implemented `@gigiui/host-bridge` (`HostBridge`, `FakeHost`), `@gigiui/runtime-core` (`linkSignal`, `VirtualClock`, value/wire codec, expression evaluator, `TraceLog`, `BehaviorRegistry` + `Timer`, `GigiRuntime` event-sheet interpreter, policies, `change` coalescing/cascade limit, 9-step station transition), conformance runner, and 8 conformance scenarios (incl. real `mes_station_rest` golden IR) | Local checks green (all 8 TS packages, 12 `runtime-core` + 2 `host-bridge` tests) | Start PR-08 (Built-in TS behaviors: `KeyInput` wedge/Thai layout, `HttpStream`, `FilePicker`, `FileWatcher`, parity & conformance kit) |
 | 2026-12-17 | PR-08 behaviors (TS) | PR-08 | Implemented all 8 built-in v1 TS behaviors (`Timer`, `KeyInput` with US `KeyboardEvent.code` Thai-safe wedge + hotkeys, `HttpStream`, `FilePicker`, `FileWatcher`, `HttpClient`, `AudioCue`, `Toast`), `checkDescriptorParity`, `runBehaviorConformance` kit, Thai-layout wedge tests, and E2E tests for BOTH reference apps (`mes_station_rest` & `tool_batch_processor`) | Local checks green (all 8 TS packages, 24 `runtime-core` tests) | Start PR-09 (`@gigiui/runtime-svelte` renderer + `@gigiui/mock-sim`) |
+| 2026-12-17 | PR-09 runtime-svelte + mock-sim | PR-09 | Implemented `@gigiui/mock-sim` (`MockHost`, glob rules, live scenario switching, forced faults, ref `.mocks.json` files) and `@gigiui/runtime-svelte` (22 Svelte 5 widgets with 1:1 descriptor parity, industrial dark/light themes, virtualized `DataTable`, `FileDropZone` DPI hit-testing, `DomKeyEventSource`, `ToastStack`, Vite playground, and `@testing-library/svelte` + `happy-dom` tests) | Local checks green (Milestone U3 complete locally) | Commit/push PR-08 & PR-09, then start Milestone U4 (PR-10 `gigiui-pkg` + CLI signing) |
 
 ---
 
@@ -204,8 +210,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** Milestones **U1 (PR-01–PR-03)**, **U2 (PR-04–PR-06)**, and **PR-07** (`057c785`) are pushed to `origin/main`. **PR-08 (Built-in behaviors — TS)** is complete locally and passing all TS, parity, Thai-layout wedge, `behaviorConformance`, and both Reference App 1 & 2 E2E tests (24 `runtime-core` tests).
-- **What is next:** Start **PR-09 (`@gigiui/runtime-svelte` renderer + `@gigiui/mock-sim`)** on branch `u3/pr-09-renderer` (all 22 v1 Svelte 5 widgets, Grid/Flex responsive breakpoints, industrial dark/light high-contrast themes, bindings, virtualized `DataTable`, `FileDropZone` hit-testing, toasts, `@gigiui/mock-sim` scenario engine, and Vite playground running both reference apps on `MockHost`). Note: **PR-10 (`gigiui-pkg`)** and **PR-11 (`gigiui-host`)** remain unblocked in parallel.
+- **Where we are:** Milestones **U1 (PR-01–PR-03)**, **U2 (PR-04–PR-06)**, and **U3 (PR-07–PR-09)** are complete locally (`PR-01–PR-07` pushed to `origin/main`; `PR-08` and `PR-09` ready locally). Both reference apps compile, verify, run in `@gigiui/runtime-core`, and render in `@gigiui/runtime-svelte` on `MockHost`.
+- **What is next:** Start **Milestone U4 (Packaging, Trust & GIGI Station — First Pilotable Release)**: **PR-10 (`gigiui-pkg` + CLI signing)** on branch `u4/pr-10-pkg` (`.gigiui.pkg` binary framing, `ceci-artifact-v1` domain separation, RFC 8785 JCS, `blake3`, Ed25519 + algorithm registry, `DevUnsigned`/`DevKeyEd25519`, anti-rollback sequence store, `gigiui-c keygen/pack/sign/verify/inspect`), followed by **PR-11 (`gigiui-host` services)** and **PR-12 (`apps/station-tauri`)**.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).

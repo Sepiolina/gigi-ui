@@ -364,6 +364,32 @@ export class GigiRuntime {
     return false;
   }
 
+  /** Returns the active station's IR definition, or `null` if not started / disposed. */
+  getCurrentStationDef(): IrStation | null {
+    return this.stationScope?.stationDef ?? null;
+  }
+
+  /** Reads the current value of any `global` or `local` [`IrPlace`]. */
+  readPlaceValue(place: IrPlace): RuntimeValue {
+    return this.readPlace(place, this.stationScope);
+  }
+
+  /** Evaluates a pure [`IrExpr`] against the active station and global state. */
+  evalPureExpr(expr: IrExpr): RuntimeValue {
+    const env = this.makePureEnv(this.stationScope, new Map());
+    return evalExpr(expr, env);
+  }
+
+  /** Evaluates a row-scoped [`IrExpr`] (for `DataTable` `Column` and `LogView` rows). */
+  evalExprWithRow(expr: IrExpr, row: RuntimeValue): RuntimeValue {
+    const base = this.makePureEnv(this.stationScope, new Map());
+    const rowEnv: EvalEnv = {
+      ...base,
+      readRow: () => row,
+    };
+    return evalExpr(expr, rowEnv);
+  }
+
   /** Evaluates the current station's layout widget tree against current stores and reactive state. */
   evaluateLayout(): EvaluatedWidget[] {
     const st = this.stationScope;

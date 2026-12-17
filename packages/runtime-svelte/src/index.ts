@@ -1,14 +1,34 @@
 import { createRuntimeStatus, type RuntimeStatus } from "@gigiui/runtime-core";
 
-/**
- * Svelte 5 widget library, responsive grid renderer, and industrial themes for GIGI Station & Studio.
- * Implemented in PR-09 (RFC-001 §5.5, §13.4).
- */
-export const SUPPORTED_THEMES = ["industrial-dark", "industrial-light"] as const;
+export * from "./dom-key-source.js";
+export * from "./drop-hit-test.js";
+export * from "./virtualize.js";
+export * from "./widget-utils.js";
 
-export function describeRenderer(): { readonly runtime: RuntimeStatus; readonly themes: readonly string[] } {
+/** Built-in high-contrast industrial themes supported by `@gigiui/runtime-svelte`. */
+export const BUILTIN_THEMES = ["industrial-dark", "industrial-light"] as const;
+
+/** Renderer metadata linked to `@gigiui/runtime-core`. */
+export interface RendererInfo {
+  readonly framework: "svelte-5";
+  readonly runtime: RuntimeStatus;
+  readonly themes: readonly string[];
+}
+
+export function describeRenderer(): {
+  readonly irVersion: number;
+  readonly themes: readonly string[];
+} {
   return {
+    irVersion: createRuntimeStatus("mock").irVersion,
+    themes: BUILTIN_THEMES,
+  };
+}
+
+export function createRendererInfo(): RendererInfo {
+  return {
+    framework: "svelte-5",
     runtime: createRuntimeStatus("mock"),
-    themes: SUPPORTED_THEMES,
+    themes: BUILTIN_THEMES,
   };
 }

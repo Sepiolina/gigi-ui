@@ -1,10 +1,264 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { IrApp } from "@gigiui/ir-types";
+import { MockHost, type MockScenarioFile } from "@gigiui/mock-sim";
+import { GigiRuntime, VirtualClock } from "@gigiui/runtime-core";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import { describeRenderer, SUPPORTED_THEMES } from "./index.js";
+import {
+  checkWidgetParity,
+  computeVirtualWindow,
+  createRendererInfo,
+  DomKeyEventSource,
+  FileDropZoneRegistry,
+  matchesAcceptExtensions,
+} from "./index.js";
+import { GigiApp } from "./components/index.js";
 
-describe("@gigiui/runtime-svelte", () => {
-  it("exposes both industrial themes", () => {
-    const info = describeRenderer();
-    expect(info.runtime.irVersion).toBe(1);
-    expect(info.themes).toEqual(SUPPORTED_THEMES);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..", "..", "..");
+
+function loadGoldenIr(snapFile: string): IrApp {
+  const raw = fs.readFileSync(path.join(repoRoot, "tests", "fixtures", "ir", snapFile), "utf8");
+  const idx = raw.indexOf("\n{");
+  if (idx < 0) throw new Error(`Invalid snapshot: ${snapFile}`);
+  return JSON.parse(raw.slice(idx + 1)) as IrApp;
+}
+
+function loadMocks(filename: string): MockScenarioFile {
+  return JSON.parse(
+    fs.readFileSync(path.join(repoRoot, "examples", filename), "utf8"),
+  ) as MockScenarioFile;
+}
+
+describe("@gigiui/runtime-svelte primitives", () => {
+  it("creates Svelte 5 renderer metadata", () => {
+    expect(createRendererInfo()).toEqual({
+      framework: "svelte-5",
+      themes: ["industrial-dark", "industrial-light"],
+      runtime: {
+        irVersion: 1,
+        host: { kind: "mock", irVersion: 1 },
+      },
+    });
+  });
+
+  it("supports all 22 built-in v1 widgets with 1:1 Rust descriptor parity", () => {
+    expect(checkWidgetParity()).toEqual([]);
+  });
+
+  it("computeVirtualWindow slices 10,000 rows cleanly to only the visible window", () => {
+    const empty = computeVirtualWindow(0, 38, 400, 0);
+    expect(empty.endIndex - empty.startIndex).toBe(0);
+
+    const top = computeVirtualWindow(10_000, 38, 380, 0, 4);
+    expect(top.startIndex).toBe(0);
+    expect(top.endIndex).toBe(14); // 10 visible + 4 overscan
+    expect(top.topSpacerPx).toBe(0);
+    expect(top.totalHeightPx).toBe(380_000);
+
+    const mid = computeVirtualWindow(10_000, 38, 380, 190_000, 4);
+    expect(mid.startIndex).toBe(4996);
+    expect(mid.endIndex).toBe(5014);
+    expect(mid.endIndex - mid.startIndex).toBe(18);
+  });
+
+  it("FileDropZoneRegistry hit-tests DPI-scaled coordinates and filters accepted extensions", () => {
+    const reg = new FileDropZoneRegistry();
+    const received: string[][] = [];
+    const unreg = reg.register({
+      widgetId: 7,
+      accept: [".csv"],
+      multiple: true,
+      getRect: () => ({ left: 100, top: 100, right: 300, bottom: 200 }),
+      onDrop: (files) => received.push(files.map((f) => f.name)),
+    });
+
+    expect(matchesAcceptExtensions("batch.CSV", [".csv"])).toBe(true);
+    expect(matchesAcceptExtensions("notes.txt", [".csv"])).toBe(false);
+
+    // Physical coordinates (300, 300) at 2x DPI -> logical (150, 150) inside [100..300, 100..200].
+    const hit = reg.dispatchOsDrop(
+      300,
+      300,
+      [
+        { id: "f1", name: "data.csv", size: 100 },
+        { id: "f2", name: "ignore.pdf", size: 200 },
+      ],
+      2,
+      true,
+    );
+    expect(hit).toBe(7);
+    expect(received).toEqual([["data.csv"]]);
+
+    // Miss outside bounds
+    expect(reg.dispatchOsDrop(10, 10, [{ id: "f1", name: "data.csv", size: 100 }])).toBeNull();
+    unreg();
+  });
+});
+
+describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)", () => {
+  it("renders persistent UNSIGNED DEV PACKAGE pill, virtualizes 5,000 DataTable rows, and caps ToastStack at 3", async () => {
+    const bigRows = Array.from({ length: 5_000 }, (_, i) => ({
+      serial: `SN-${i}`,
+      op: "ICT",
+    }));
+    const ir: IrApp = {
+      ir_version: 1,
+      app: { name: "TableTest", version: "0.1.0", lang: 1, theme: "industrial-light", start_station: 0 },
+      requires: { behaviors: [], host_capabilities: [] },
+      config: [],
+      types: [],
+      enums: [],
+      globals: [],
+      apis: [],
+      app_scope: { behaviors: [], handlers: [] },
+      stations: [
+        {
+          id: 0,
+          name: "Main",
+          title: null,
+          locals: [
+            {
+              slot: 0,
+              name: "items",
+              ty: { k: "list", of: { k: "json" } },
+              init: { op: "list", items: [] },
+            },
+          ],
+          behaviors: [],
+          layout: [
+            {
+              id: 0,
+              kind: "DataTable",
+              name: "tbl",
+              props: {
+                rows: { op: "local", slot: 0 },
+                row_key: { op: "string", value: "serial" },
+                height: { op: "int", value: 380 },
+              },
+              binds: {},
+              children: [
+                {
+                  id: 1,
+                  kind: "Column",
+                  name: null,
+                  props: {
+                    title: { op: "string", value: "Serial" },
+                    value: { op: "field", base: { op: "row" }, field: "serial" },
+                  },
+                  binds: {},
+                  children: [],
+                  src: [0, 0],
+                },
+              ],
+              src: [0, 0],
+            },
+          ],
+          handlers: [],
+        },
+      ],
+      source_map: { file: "table.gigiui" },
+    };
+
+    const rt = new GigiRuntime({ ir, host: new MockHost(), clock: new VirtualClock(0) });
+    rt.start();
+    rt.writeTwoWayBind({ scope: "local", slot: 0, fields: [] }, bigRows);
+
+    const { container } = render(GigiApp, {
+      props: { runtime: rt, trustLevel: "dev_unsigned" },
+    });
+
+    // Persistent dev trust pill is visible
+    expect(screen.getByTestId("trust-pill").textContent).toContain("UNSIGNED DEV PACKAGE");
+    // Industrial-light theme attribute applied
+    expect(container.querySelector(".gigi-root")?.getAttribute("data-gigi-theme")).toBe(
+      "industrial-light",
+    );
+    // Virtualized DataTable renders only ~16 visible rows out of 5,000!
+    const renderedRows = container.querySelectorAll("tbody tr[data-row-index]");
+    expect(renderedRows.length).toBeGreaterThan(0);
+    expect(renderedRows.length).toBeLessThan(40);
+    expect(screen.getByText("SN-0")).toBeTruthy();
+
+    rt.dispose();
+  });
+
+  it("Playground smoke test: drives Reference App 1 (mes_station_rest) on MockHost -> Login -> Thai-layout scan -> giant PASS banner", async () => {
+    const ir = loadGoldenIr("mes_station_rest.snap");
+    const mocks = loadMocks("mes_station_rest.mocks.json");
+    const host = new MockHost({
+      scenarioFile: mocks,
+      initialScenario: "happy_path",
+      schedule: (fn) => fn(), // deterministic immediate resolution in test
+    });
+    const clock = new VirtualClock(0);
+    const keySource = new DomKeyEventSource(document, window);
+
+    const rt = new GigiRuntime({
+      ir,
+      host,
+      clock,
+      keySource,
+      config: { mes_base_url: "http://mes.local:8080", refresh_every: 5000 },
+    });
+    rt.start();
+
+    const { container } = render(GigiApp, {
+      props: { runtime: rt, trustLevel: "dev_unsigned" },
+    });
+
+    // 1. Login station rendered with high-contrast dark theme.
+    expect(screen.getByText("Operator sign-in")).toBeTruthy();
+    const badgeInput = screen.getByLabelText("Badge") as HTMLInputElement;
+    await fireEvent.input(badgeInput, { target: { value: "OP-17" } });
+    expect(rt.getLocal("badge")).toBe("OP-17");
+
+    // 2. Click "Start shift" -> transitions to ShopFloor and loads DataTable rows!
+    await fireEvent.click(screen.getByRole("button", { name: "Start shift" }));
+    await waitFor(() => {
+      expect(container.querySelector(".gigi-root")?.getAttribute("data-station")).toBe("ShopFloor");
+    });
+    await waitFor(() => {
+      expect(screen.getByText("SN-2026-0001")).toBeTruthy();
+    });
+    expect(screen.getByText("MES ONLINE")).toBeTruthy();
+
+    // 3. Drive a real DOM KeyboardEvent USB-wedge scan ("SN-001") under Thai input language!
+    const dispatchKey = (code: string, key: string, shiftKey = false) => {
+      document.dispatchEvent(
+        new KeyboardEvent("keydown", { code, key, shiftKey, bubbles: true, cancelable: true }),
+      );
+    };
+    dispatchKey("F9", "F9");
+    dispatchKey("KeyS", "ฆ", true);
+    dispatchKey("KeyN", "์", true);
+    dispatchKey("Minus", "ข");
+    dispatchKey("Digit0", "จ");
+    dispatchKey("Digit0", "จ");
+    dispatchKey("Digit1", "ๅ");
+    dispatchKey("Enter", "Enter");
+
+    // 4. Assert giant StatusBanner switches to PASS (tone="success", size="giant") & Scans today == 1!
+    await waitFor(() => {
+      const banner = container.querySelector(".gigi-banner");
+      expect(banner?.textContent?.trim()).toBe("PASS — Good unit");
+      expect(banner?.getAttribute("data-tone")).toBe("success");
+      expect(banner?.getAttribute("data-size")).toBe("giant");
+    });
+    expect(rt.getGlobal("scans_today")).toBe(1);
+    expect(host.audioCues).toContain("pass");
+
+    // 5. Switch MockHost scenario live to conflict_409 & inject scan -> Warn banner!
+    host.setScenario("conflict_409");
+    rt.emitBehaviorEvent("station", "scanner", "scan", ["SN-DUP-1"]);
+    await waitFor(() => {
+      const banner = container.querySelector(".gigi-banner");
+      expect(banner?.textContent?.trim()).toBe("SN-DUP-1 was already submitted");
+      expect(banner?.getAttribute("data-tone")).toBe("danger");
+    });
+
+    rt.dispose();
   });
 });

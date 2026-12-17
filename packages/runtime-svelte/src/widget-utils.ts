@@ -1,0 +1,85 @@
+import { BUILTIN_DESCRIPTORS } from "@gigiui/ir-types";
+import {
+  formatValue,
+  isBuiltinEnumValue,
+  isRecordValue,
+  type RuntimeValue,
+} from "@gigiui/runtime-core";
+
+/** Complete list of all 22 built-in v1 widget kinds rendered by `@gigiui/runtime-svelte`. */
+export const SUPPORTED_WIDGETS = [
+  "Badge",
+  "Button",
+  "Column",
+  "DataTable",
+  "FileDropZone",
+  "Flex",
+  "Grid",
+  "Heading",
+  "Image",
+  "KeyValue",
+  "LogView",
+  "NumberInput",
+  "Panel",
+  "ProgressBar",
+  "Select",
+  "Spacer",
+  "StatusBanner",
+  "Tab",
+  "Tabs",
+  "Text",
+  "TextInput",
+  "Toggle",
+] as const;
+
+/** Verifies exact 1:1 parity between `SUPPORTED_WIDGETS` and Rust `BUILTIN_DESCRIPTORS.widgets`. */
+export function checkWidgetParity(): string[] {
+  const expected = Object.keys(BUILTIN_DESCRIPTORS.widgets).sort();
+  const actual = [...SUPPORTED_WIDGETS].sort();
+  const missing = expected.filter((k) => !actual.includes(k as (typeof SUPPORTED_WIDGETS)[number]));
+  const extra = actual.filter((k) => !expected.includes(k));
+  return [
+    ...missing.map((k) => `missing widget implementation: ${k}`),
+    ...extra.map((k) => `extra widget not in descriptors: ${k}`),
+  ];
+}
+
+/** Extracts lowercase variant name from a built-in enum (`Tone.Success` -> `"success"`, `Size.Giant` -> `"giant"`). */
+export function enumVariantLower(val: RuntimeValue | undefined, fallback: string): string {
+  if (val === undefined || val === null) return fallback;
+  if (isBuiltinEnumValue(val)) return val.variant.toLowerCase();
+  if (typeof val === "string") return val.toLowerCase();
+  return fallback;
+}
+
+/** Converts a `span` prop (`Int` or `{ sm, md?, lg? }`) into CSS custom property style declarations. */
+export function spanStyleVars(span: RuntimeValue | undefined): string {
+  if (span === undefined || span === null) return "";
+  if (typeof span === "number") {
+    return `--gigi-span-sm:${span};--gigi-span-md:${span};--gigi-span-lg:${span};`;
+  }
+  if (isRecordValue(span)) {
+    const parts: string[] = [];
+    if (typeof span["sm"] === "number") parts.push(`--gigi-span-sm:${span["sm"]};`);
+    if (typeof span["md"] === "number") parts.push(`--gigi-span-md:${span["md"]};`);
+    if (typeof span["lg"] === "number") parts.push(`--gigi-span-lg:${span["lg"]};`);
+    return parts.join("");
+  }
+  return "";
+}
+
+/** Safely converts any [`RuntimeValue`] to a display string. */
+export function asText(val: RuntimeValue | undefined, fallback = ""): string {
+  if (val === undefined || val === null) return fallback;
+  return formatValue(val);
+}
+
+/** Safely converts a [`RuntimeValue`] to a boolean with fallback. */
+export function asBool(val: RuntimeValue | undefined, fallback: boolean): boolean {
+  return typeof val === "boolean" ? val : fallback;
+}
+
+/** Safely converts a [`RuntimeValue`] to a finite number with fallback. */
+export function asNumber(val: RuntimeValue | undefined, fallback: number): number {
+  return typeof val === "number" && Number.isFinite(val) ? val : fallback;
+}

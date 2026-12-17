@@ -1,0 +1,33 @@
+{
+  "scenarios": {
+    "happy_path": {
+      "Tools.upload": [
+        { "status": 200, "latency_ms": 120, "body": { "id": "JOB-101", "state": "Running" } }
+      ],
+      "Tools.results": [
+        {
+          "status": 200,
+          "latency_ms": 80,
+          "body": [
+            { "name": "V_rail_3v3", "value": 3.31, "unit": "V", "pass": true },
+            { "name": "I_sleep", "value": 1.42, "unit": "mA", "pass": true },
+            { "name": "Leak_kPa", "value": 9.8, "unit": "kPa", "pass": false }
+          ]
+        }
+      ],
+      "Tools.report": [
+        {
+          "status": 200,
+          "latency_ms": 100,
+          "body": { "id": "mock-report-101", "name": "report-JOB-101.xlsx", "size": 14336 }
+        }
+      ]
+    },
+    "upload_failed": {
+      "Tools.upload": [{ "status": 500, "body": "Batch runner unavailable" }]
+    }
+  },
+  "files": {
+    "batch_ok.csv": "name,value,unit\nV_rail_3v3,3.31,V\nI_sleep,1.42,mA\n"
+  }
+}
