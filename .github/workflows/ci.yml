@@ -31,8 +31,10 @@ jobs:
           git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
           git checkout --quiet --detach FETCH_HEAD
 
+      # rustup reads the channel, components and targets from rust-toolchain.toml.
       - name: Install Rust toolchain (from rust-toolchain.toml)
-        uses: dtolnay/rust-toolchain@master
+        shell: bash
+        run: rustup toolchain install
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -117,8 +119,10 @@ jobs:
           git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
           git checkout --quiet --detach FETCH_HEAD
 
+      # rustup reads the channel, components and targets from rust-toolchain.toml.
       - name: Install Rust toolchain (from rust-toolchain.toml)
-        uses: dtolnay/rust-toolchain@master
+        shell: bash
+        run: rustup toolchain install
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2

@@ -24,13 +24,13 @@ license = "MIT OR Apache-2.0"
 repository = "https://github.com/Sepiolina/gigi-ui"
 
 [workspace.dependencies]
-gigiui-syntax = { path = "crates/gigiui-syntax" }
-gigiui-behaviors = { path = "crates/gigiui-behaviors" }
-gigiui-sema = { path = "crates/gigiui-sema" }
-gigiui-ir = { path = "crates/gigiui-ir" }
-gigiui-edit = { path = "crates/gigiui-edit" }
-gigiui-pkg = { path = "crates/gigiui-pkg" }
-gigiui-host = { path = "crates/gigiui-host" }
+gigiui-syntax = { path = "crates/gigiui-syntax", version = "0.1.0" }
+gigiui-behaviors = { path = "crates/gigiui-behaviors", version = "0.1.0" }
+gigiui-sema = { path = "crates/gigiui-sema", version = "0.1.0" }
+gigiui-ir = { path = "crates/gigiui-ir", version = "0.1.0" }
+gigiui-edit = { path = "crates/gigiui-edit", version = "0.1.0" }
+gigiui-pkg = { path = "crates/gigiui-pkg", version = "0.1.0" }
+gigiui-host = { path = "crates/gigiui-host", version = "0.1.0" }
 rowan = "0.16"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
