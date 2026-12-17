@@ -32,6 +32,7 @@ base64.workspace = true
 rodio = { workspace = true, optional = true, features = ["playback", "wav"] }
 
 [dev-dependencies]
+gigiui-behaviors.workspace = true
 gigiui-ir.workspace = true
 gigiui-mock-server.workspace = true
 tempfile.workspace = true

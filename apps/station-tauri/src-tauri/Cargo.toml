@@ -1,0 +1,45 @@
+[package]
+name = "gigi-station"
+description = "GIGI Station: Tauri v2 shell that runs verified .gigiui.pkg apps on factory PCs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "gigi_station"
+crate-type = ["rlib"]
+
+[features]
+default = ["dev-unsigned"]
+# Allow `trust.mode = "dev_unsigned"` (D-27). Locked-down lines build without it.
+dev-unsigned = ["gigiui-host/dev-unsigned"]
+
+[dependencies]
+gigiui-host = { path = "../../../crates/gigiui-host", default-features = false, features = ["audio-rodio"] }
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-log = "2.10"
+tauri-plugin-single-instance = "2.5"
+log = "0.4"
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+tauri = { version = "2.13", features = ["test"] }
+tempfile.workspace = true
+gigiui-pkg = { workspace = true, features = ["dev-unsigned"] }
+gigiui-ir.workspace = true
+gigiui-mock-server.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[lints]
+workspace = true
+
+[target.'cfg(windows)'.dependencies]
+rfd = { version = "0.18", default-features = false, features = ["common-controls-v6"] }

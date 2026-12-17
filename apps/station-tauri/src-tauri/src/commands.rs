@@ -1,0 +1,312 @@
+//! `plugin:gigi-host|…` commands (RFC-001 §10.3). Each one forwards its wire arguments to
+//! `gigiui-host`; the only Tauri-specific parts are `Channel`s and the native dialogs.
+
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+use gigiui_host::http::result_to_wire;
+use gigiui_host::scope::FileHandle;
+use gigiui_host::station::{DropEvent, PackageInfo, PkgUpdate, SaveOutcome, Station};
+use gigiui_host::{BootError, BootInfo, SseEvent, SseOptions, SseSpec, StationHost};
+use gigiui_host::{HttpRequestSpec, WatchEvent, WatchSpec};
+use serde::Deserialize;
+use serde_json::Value;
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
+
+/// Shared host state managed by the plugin.
+pub type Host<'a> = State<'a, Arc<StationHost>>;
+
+/// The webview's OS drop channel (set by `drop_subscribe`).
+#[derive(Default)]
+pub struct DropChannel(pub Mutex<Option<Channel<DropEvent>>>);
+
+fn station(host: &StationHost) -> Result<Arc<Station>, String> {
+    host.current()
+        .ok_or_else(|| "the station has not booted".to_string())
+}
+
+/// Base URL of package assets served by the `gigi-asset` scheme. Windows (WebView2) maps custom
+/// schemes to `http://<scheme>.localhost`.
+#[must_use]
+pub fn assets_base(digest: &str) -> String {
+    let hex = digest.trim_start_matches("blake3:");
+    if cfg!(windows) {
+        format!("http://gigi-asset.localhost/{hex}/")
+    } else {
+        format!("gigi-asset://localhost/{hex}/")
+    }
+}
+
+/// Boots on first call (§10.2) and returns `BootInfo`, or a `BootError` for the error screen.
+#[tauri::command]
+pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
+    match host.boot().await {
+        Ok(st) => {
+            let mut info = st.info().clone();
+            info.assets_base = assets_base(&info.package.digest);
+            log::info!(
+                "booted {} {} (sequence {}, trust {}) from {}",
+                info.package.name,
+                info.package.version,
+                info.package.sequence,
+                info.trust.level,
+                info.package.origin
+            );
+            if let Some(reason) = &info.package.cache_reason {
+                log::warn!("package source failed, running last-known-good cache: {reason}");
+            }
+            Ok(info)
+        }
+        Err(e) => {
+            log::error!("{e}");
+            Err(e)
+        }
+    }
+}
+
+/// Opens a runtime scope under `parent`.
+#[tauri::command]
+pub fn scope_open(host: Host<'_>, scope_id: String, parent: Option<String>) -> Result<(), String> {
+    station(&host)?
+        .scope_open(&scope_id, parent.as_deref())
+        .map_err(|e| e.to_string())
+}
+
+/// Closes a scope and everything it owns.
+#[tauri::command]
+pub fn scope_close(host: Host<'_>, scope_id: String) -> Result<(), String> {
+    station(&host)?.scope_close(&scope_id);
+    Ok(())
+}
+
+/// Runs the HttpClient pipeline (§10.4); returns the `HttpResponse` wire union.
+#[tauri::command]
+pub async fn http_request(host: Host<'_>, spec: HttpRequestSpec) -> Result<Value, String> {
+    let st = station(&host)?;
+    Ok(result_to_wire(&st.http.request(spec).await))
+}
+
+/// Cancels an in-flight request.
+#[tauri::command]
+pub fn http_cancel(host: Host<'_>, req_id: u64) -> Result<(), String> {
+    station(&host)?.http.cancel(req_id);
+    Ok(())
+}
+
+/// Opens an SSE stream; events (and validation errors) arrive on `on_event`. Async so the
+/// stream task is spawned on Tauri's Tokio runtime.
+#[tauri::command]
+pub async fn sse_open(
+    host: Host<'_>,
+    spec: SseSpec,
+    on_event: Channel<SseEvent>,
+) -> Result<(), String> {
+    let st = station(&host)?;
+    let ch = on_event.clone();
+    let sink = Arc::new(move |ev: SseEvent| {
+        let _ = ch.send(ev);
+    });
+    if let Err(error) = st.http.sse_open(spec, sink, SseOptions::default()) {
+        let _ = on_event.send(SseEvent::Error { error });
+        let _ = on_event.send(SseEvent::Closed);
+    }
+    Ok(())
+}
+
+/// Closes an SSE stream.
+#[tauri::command]
+pub fn sse_close(host: Host<'_>, stream_id: u64) -> Result<(), String> {
+    station(&host)?.http.sse_close(stream_id);
+    Ok(())
+}
+
+/// `{ name, extensions }` filter.
+#[derive(Debug, Clone, Deserialize)]
+pub struct FileFilter {
+    name: String,
+    extensions: Vec<String>,
+}
+
+/// `DialogOpenSpec`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DialogOpenSpec {
+    scope_id: String,
+    #[serde(default)]
+    filters: Vec<FileFilter>,
+    #[serde(default)]
+    multiple: bool,
+}
+
+/// `DialogSaveAsSpec`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DialogSaveAsSpec {
+    scope_id: String,
+    file_id: String,
+    suggested_name: String,
+    #[serde(default)]
+    filters: Vec<FileFilter>,
+}
+
+fn with_filters<R: Runtime>(
+    mut b: tauri_plugin_dialog::FileDialogBuilder<R>,
+    filters: &[FileFilter],
+) -> tauri_plugin_dialog::FileDialogBuilder<R> {
+    for f in filters {
+        let exts: Vec<&str> = f
+            .extensions
+            .iter()
+            .map(|e| e.trim_start_matches('.'))
+            .collect();
+        b = b.add_filter(&f.name, &exts);
+    }
+    b
+}
+
+fn into_path(p: tauri_plugin_dialog::FilePath) -> Option<PathBuf> {
+    p.into_path().ok()
+}
+
+/// Native Open dialog, run from Rust (the dialog plugin is not exposed to the webview, §10.5).
+#[tauri::command]
+pub async fn dialog_open<R: Runtime>(
+    app: AppHandle<R>,
+    host: Host<'_>,
+    spec: DialogOpenSpec,
+) -> Result<Option<Vec<FileHandle>>, String> {
+    let st = station(&host)?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    let b = with_filters(app.dialog().file(), &spec.filters);
+    if spec.multiple {
+        b.pick_files(move |p| {
+            let _ = tx.send(p.map(|v| v.into_iter().filter_map(into_path).collect::<Vec<_>>()));
+        });
+    } else {
+        b.pick_file(move |p| {
+            let _ = tx.send(p.and_then(into_path).map(|p| vec![p]));
+        });
+    }
+    let Some(paths) = rx.await.ok().flatten() else {
+        return Ok(None);
+    };
+    st.register_paths(&spec.scope_id, &paths)
+        .map(Some)
+        .map_err(|e| e.to_string())
+}
+
+/// Native Save dialog; copies the handle's file to the chosen path.
+#[tauri::command]
+pub async fn dialog_save_as<R: Runtime>(
+    app: AppHandle<R>,
+    host: Host<'_>,
+    spec: DialogSaveAsSpec,
+) -> Result<SaveOutcome, String> {
+    let st = station(&host)?;
+    st.save_as_source(&spec.scope_id, &spec.file_id)
+        .map_err(|e| e.to_string())?;
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    with_filters(app.dialog().file(), &spec.filters)
+        .set_file_name(&spec.suggested_name)
+        .save_file(move |p| {
+            let _ = tx.send(p.and_then(into_path));
+        });
+    match rx.await.ok().flatten() {
+        Some(dest) => st
+            .save_copy(&spec.file_id, &dest)
+            .await
+            .map_err(|e| e.to_string()),
+        None => Ok(SaveOutcome::Cancelled),
+    }
+}
+
+/// Reads a handle as text, capped at `max_bytes`.
+#[tauri::command]
+pub async fn file_read_text(
+    host: Host<'_>,
+    file_id: String,
+    max_bytes: u64,
+) -> Result<String, String> {
+    let st = station(&host)?;
+    st.scopes
+        .read_text(&file_id, max_bytes)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// Starts a folder watcher on an allowlisted `[watch]` key; events arrive on `on_event`.
+#[tauri::command]
+pub async fn watch_start(
+    host: Host<'_>,
+    spec: WatchSpec,
+    on_event: Channel<WatchEvent>,
+) -> Result<(), String> {
+    let st = station(&host)?;
+    let ch = on_event.clone();
+    let sink = Arc::new(move |ev: WatchEvent| {
+        let _ = ch.send(ev);
+    });
+    if let Err(e) = st.watch.start(spec, sink) {
+        let _ = on_event.send(WatchEvent::Error { message: e.0 });
+    }
+    Ok(())
+}
+
+/// Stops a folder watcher.
+#[tauri::command]
+pub fn watch_stop(host: Host<'_>, watch_id: u64) -> Result<(), String> {
+    station(&host)?.watch.stop(watch_id);
+    Ok(())
+}
+
+/// Plays an audio cue (built-in or package override).
+#[tauri::command]
+pub fn audio_play(host: Host<'_>, cue: String) -> Result<(), String> {
+    station(&host)?.audio.play(&cue).map_err(|e| e.to_string())
+}
+
+/// App log line (`log` action); written by `tauri-plugin-log` to the rotating station log.
+#[tauri::command]
+pub fn log(level: String, fields: serde_json::Map<String, Value>) {
+    let level = match level.as_str() {
+        "error" => log::Level::Error,
+        "warn" => log::Level::Warn,
+        "debug" => log::Level::Debug,
+        "trace" => log::Level::Trace,
+        _ => log::Level::Info,
+    };
+    log::log!(target: "gigi::app", level, "{}", Value::Object(fields));
+}
+
+/// Package summary plus a channel for update notices (D-21).
+#[tauri::command]
+pub async fn pkg_status(
+    host: Host<'_>,
+    on_update: Channel<PkgUpdate>,
+) -> Result<PackageInfo, String> {
+    let st = station(&host)?;
+    st.watch_updates(Arc::new(move |u: PkgUpdate| {
+        log::info!("package update: {u:?}");
+        let _ = on_update.send(u);
+    }));
+    Ok(st.info().package.clone())
+}
+
+/// Applies a pending update: the webview calls this at a safe point, then `boot` again.
+#[tauri::command]
+pub async fn pkg_apply(host: Host<'_>) -> Result<(), String> {
+    log::info!("reloading package");
+    host.reload().await;
+    Ok(())
+}
+
+/// Registers the channel that receives OS file drops.
+#[tauri::command]
+pub fn drop_subscribe(drops: State<'_, DropChannel>, on_drop: Channel<DropEvent>) {
+    *drops
+        .0
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner) = Some(on_drop);
+}

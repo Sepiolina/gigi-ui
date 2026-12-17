@@ -8,7 +8,7 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U4 — Packaging, trust & Station |
-| Current PR | PR-11 — `gigiui-host` services (`🟦 In review`) |
+| Current PR | PR-12 — GIGI Station (Tauri v2) (`🟦 In review`) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -67,8 +67,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-08 | U3 | Built-in behaviors (TS) | ✅ | `main` (direct) | | ✅ | ✅ | PR-07 | Pushed to `origin/main` (`39f936c`) |
 | PR-09 | U3 | `runtime-svelte` renderer + mock engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-08 | Pushed to `origin/main` (`63957ec`); follow-up fixes in review-fix PR (A-2–A-4) |
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ✅ | `claude/project-thread-ctwnyz` | [#3](https://github.com/Sepiolina/gigi-ui/pull/3) | ✅ | ✅ | PR-06 | Merged (`eb1ffb3`); golden vectors verified by CECI (D-18) |
-| PR-11 | U4 | `gigiui-host` services | 🟦 | `claude/project-thread-ga91uf` | | ☐ | ☐ | PR-01 | `examples/mock-server` (axum) added as workspace member |
-| PR-12 | U4 | GIGI Station (Tauri v2) | ⬜ | `u4/pr-12-station` | | ☐ | ☐ | PR-09, PR-10, PR-11 | First pilotable release |
+| PR-11 | U4 | `gigiui-host` services | ✅ | `claude/project-thread-ga91uf` | [#4](https://github.com/Sepiolina/gigi-ui/pull/4) | ✅ | ✅ | PR-01 | Merged (`2947423`); `examples/mock-server` (axum) added as workspace member |
+| PR-12 | U4 | GIGI Station (Tauri v2) | 🟦 | `claude/project-thread-uy6uh8` | | ☐ | ☐ | PR-09, PR-10, PR-11 | First pilotable release; manual checklist on station PCs still open |
 | PR-13 | U5 | Edit engine | ⬜ | `u5/pr-13-edit` | | ☐ | ☐ | PR-03, PR-05 | |
 | PR-14 | U5 | Studio shell, text view, inspector | ⬜ | `u5/pr-14-studio-shell` | | ☐ | ☐ | PR-13, PR-09 | |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ⬜ | `u5/pr-15-canvas-sheets` | | ☐ | ☐ | PR-14 | |
@@ -90,38 +90,37 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-11 — `gigiui-host` services
+### PR-12 — GIGI Station (Tauri v2)
 
-- **Branch:** `claude/project-thread-ga91uf` (GitHub PR)
-- **RFC sections implemented:** §3.2 (`PackageSource`, `ApiTransport`), §10.3 (`ScopeRegistry`), §10.4, §10.5 (file handles), §10.6, §10.8 (audio host part), §10.11, §11.6, §11.7, §13.5 (PR-11)
-- **Decisions relied on:** D-11 (`rodio`), D-14 (rustls + platform verifier, no insecure skip), D-15 (direct by default, per-profile `proxy`), D-17 (credentials only in host profiles; `env:` / `file:` references), D-20 (`auto` = poll on network shares), D-27 (`dev_unsigned` refused under `GIGI_ENV=production`; `dev-unsigned` feature forwarded)
+- **Branch:** `claude/project-thread-uy6uh8` (GitHub PR)
+- **RFC sections implemented:** §10.1, §10.2 (boot flow + error screens), §10.3 (all commands + `Channel`s), §10.5 (dialogs from Rust, OS drag-and-drop), §10.7 (Station key guards), §10.10 (capability, CSP, single instance, kiosk, throttling flags), §9.9 (safe-point reload), §13.5 (PR-12)
+- **Decisions relied on:** D-12 (`webviewInstallMode: skip`, clear error when WebView2 is missing), D-13 (`.deb` + AppImage, `fonts-thai-tlwg` dependency), D-19 (`backgroundThrottling: disabled` + WebView2 flags), D-21 (reload at the next safe point), D-27 (`dev-unsigned` feature forwarded to `gigiui-host`)
 - **Scope (in):**
-  - [x] `config`: `station.toml` parser/validator (unknown keys rejected, relative paths resolved against the file), `resolve_secret`, default paths (`%ProgramData%\GIGI\station.toml`, `/etc/gigi/station.toml`, `GIGI_STATION_TOML` override)
-  - [x] `scope`: `ScopeRegistry` (parent/child cancellation tokens, file handles, per-scope temp dirs deleted on close), `FileHandle`, `read_text` with a size cap
-  - [x] `net`: `NetworkPolicy` from manifest + `[config]`, safe join (rejects absolute URLs, `//`, `\`, dot segments incl. `%2e`, encoded separators), allowlist check on scheme/host/port/path prefix
-  - [x] `transport`: `ApiTransport` + `DirectHttp` (reqwest, rustls with the OS trust store, per-profile `ca_file` and `proxy`, no redirects)
-  - [x] `http`: `HttpEngine` (header and method validation, profile/bearer auth, JSON/form/multipart bodies with files streamed from disk, retry only for idempotent requests on Timeout/Network/502–504 with jittered backoff and `Idempotency-Key`, per-attempt timeout, `http_cancel`, JSON/Bytes/File/Unit decoding with size caps, downloads into the scope temp dir)
-  - [x] `sse`: WHATWG parser, reconnect with `retry:` and `Last-Event-ID`, stop on 204 and permanent 4xx, `sse_close`
-  - [x] `watch`: `WatchService` (`auto`/`native`/`poll`, `stable_ms` on size + mtime, Windows exclusive-open check, glob patterns, network-mount detection via UNC and `/proc/mounts`)
-  - [x] `audio`: `AudioService` (built-in `pass`/`fail`/`warn`/`info`, package overrides from `assets/audio/<cue>.wav`), `NullSink`, `RodioSink` behind the `audio-rodio` feature
-  - [x] `package`: `LocalFile`, `LanFolder` (highest `sequence`, partial copies skipped, update notices), `StaticHttp` (`ETag`/304 through the `ApiTransport`), trust policy from `[trust]`, `PackageCache` (last-known-good + anti-rollback store, fallback on fetch or verification failure)
-  - [x] `examples/mock-server` (axum): echo, multipart, flaky, slow (drop probe), status, redirect, download, big, SSE, package routes; `cargo run -p gigiui-mock-server -- 8080` for manual runs
+  - [x] `gigiui-host::station`: `StationHost` / `Station` (boot: `station.toml` → seams → `PackageCache::load` → `requires` check → allowlist → services), `BootInfo`, `BootError { stage }`, OS-drop registration under the current scope, Save As copy, `gigi-asset` lookups tied to the running digest, update checks that verify without accepting
+  - [x] `apps/station-tauri/src-tauri` (`gigi-station`): internal `gigi-host` plugin with 17 commands, `Channel`s for SSE, watch, package updates and drops, native Open/Save dialogs from Rust, `gigi-asset` URI scheme, kiosk (fullscreen, no decorations), single instance, rotating log (`tauri-plugin-log`), WebView2-missing message box, `rodio` audio with a silent fallback
+  - [x] `capabilities/main.json`: `gigi-host:default` only; generated ACL via `tauri_build::InlinedPlugin`
+  - [x] `@gigiui/host-bridge` `TauriHost`: queued scope operations, `http_cancel` on abort, `Cancelled` mapped away, channels closed on abort, `boot` / `pkgStatus` / `pkgApply` / `onOsDrop`
+  - [x] `apps/station-tauri` frontend: boot and error screens with Retry, config coercion (`5s` → ms, type checks), trust pill via `GigiApp`, OS drops routed through `FileDropZoneRegistry` in physical pixels, F5/F12/Ctrl+P/… suppressed, cached-package notice, safe-point reload
+  - [x] CI: Tauri system libraries in the `rust` job; new `bundle` job (NSIS + MSI, `.deb` + AppImage) with a size report and artifacts
 - **Formats chosen here (not fixed by the RFC):**
-  - `[package]` also takes `url` (`static_http`), `cache_dir` (default `%ProgramData%\GIGI\cache` / `/var/lib/gigi/cache`) and `profile`; `[profiles.*]` also takes `bearer` and `proxy`
-  - Cache layout: `<cache_dir>/current.gigiui.pkg` + `<cache_dir>/sequence.json`
-  - Package audio overrides live at `assets/audio/<cue>.wav`
+  - Extra commands `pkg_apply` and `drop_subscribe`; `DropEvent { x, y, files }` in physical pixels (A-9)
+  - Asset URLs `gigi-asset://localhost/<digest hex>/<path>` (Windows: `http://gigi-asset.localhost/…`) (A-10)
+  - Safe point = no busy handler, no request in flight and 30 s without input, or a station switch (A-11)
+  - Boot errors have a `stage`: `config`, `setup`, `package`, `requirements` (plus `ipc` on the webview side)
 - **Scope (out / deferred):**
-  - Tauri commands, `Channel`s, `BootInfo`, `pkg_status`, dialogs and OS drag-and-drop → PR-12 (they need Tauri; the host side they call is here)
-  - `StudioLivePreview` source → PR-16; `CeciHub` / `CeciMtls` → after CECI
-  - Mapped drive letters on Windows are not detected as network paths (use the UNC path or `mode: poll`)
+  - Kiosk admin-close hotkey (kiosk currently means fullscreen without decorations; closing uses the OS)
+  - Nightly `tauri-driver` smoke test and the 30-minute occluded timer soak (§13.1 nightly, D-19)
+  - Code signing of installers
 - **Test plan:**
-  - [x] Unit: `station.toml` (RFC example + 7 invalid files), secrets, durations, URL join/allowlist, scope teardown, SSE parser, globs, mount detection, audio overrides, wire shapes vs `@gigiui/host-bridge`
-  - [x] Integration vs mock server: allowlist and header denials, no redirects, retries only for idempotent requests, timeout, cancellation drops the server-side handler (`http_cancel` and `scope_close`), multipart from handles, download deleted on `scope_close`, size caps, SSE reconnect with `Last-Event-ID`, SSE stop on 404 and scope close, watcher in poll and native modes, LAN folder / static HTTP / cache fallback / anti-rollback
-  - [x] `cargo deny check` (adds `CDLA-Permissive-2.0` for Mozilla root data)
-  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`)
+  - [x] `gigiui-host` `tests/station.rs`: boot info, cache fallback, every boot stage error, `requires` checks, behavior/capability lists vs `gigiui-behaviors`, drops go to the current station scope, Save As, asset digest check, update notice + reload
+  - [x] `gigi-station` command tests on Tauri's mock runtime with the real ACL: boot error, unknown command rejected, Reference App 1 golden IR booted from a `dev_unsigned` package, `http_request` against `examples/mock-server`, allowlist denial, streaming commands, `pkg_apply` + reboot
+  - [x] `TauriHost` tests with `@tauri-apps/api/mocks` (ordering, cancel, channels, dialogs, drops, updates)
+  - [x] Station shell tests (happy-dom): error screen + Retry, bad config value, trust pill, cached-package notice, update applied at a safe point
+  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`) including `bundle`
+  - [ ] Manual checklist: both reference apps against `cargo run -p gigiui-mock-server -- 8080` on Windows and Linux; 30-minute occluded timer soak; Thai input language scan; WebView2 missing on Windows 10 LTSC (D-12, needs IT)
 - **Definition of Done:**
   - [ ] CI green on both OSes
-  - [x] This file and RFC updated (A-6 – A-8)
+  - [x] This file and RFC updated (A-9 – A-12)
 
 ---
 
@@ -139,6 +138,10 @@ Design changes discovered during implementation. Each needs a short rationale an
 | A-6 | 2026-12-17 | PR-11 | §3.2 | `ApiTransport` has `describe()` and one `send` that returns the response head plus a streaming body; `open_stream` is dropped | Downloads, size caps and SSE all read the same body stream, so a second method added nothing |
 | A-7 | 2026-12-17 | PR-11 | §10.4 | Host wire shapes follow `@gigiui/host-bridge` (camelCase); `Bytes` responses are base64 strings; host-only `HttpError::Cancelled`; redirects are never followed | The TS bridge already defined these shapes in PR-07; a followed redirect could leave the allowlist |
 | A-8 | 2026-12-17 | PR-11 | §4.3 | reqwest's rustls uses the aws-lc-rs provider (reqwest's default) | rustls 0.23.48 deprecated the `ring` provider (no post-quantum key exchange); aws-lc-rs also gives hybrid PQ TLS key exchange |
+| A-9 | 2026-12-17 | PR-12 | §10.3, §10.5 | New commands `pkg_apply` (shut down, then `boot` again) and `drop_subscribe` (`Channel<DropEvent>`); drops are registered under the most recently opened open scope; `pkg_status` returns `PackageInfo` and sends `update_available` / `rejected` | Reload and OS drops need a webview-initiated hook; the host does not otherwise know which station scope is current |
+| A-10 | 2026-12-17 | PR-12 | §10.2, §10.10 | Asset URLs are `gigi-asset://localhost/<digest hex>/<path>` (`http://gigi-asset.localhost/…` on Windows); the CSP lists both spellings for images, media and fonts | WebView2 maps custom schemes to `http://<scheme>.localhost`, so the digest cannot be the host name |
+| A-11 | 2026-12-17 | PR-12 | §9.9 | Safe point = no busy handler, no request in flight and 30 s without key or pointer input, or a station switch; updates are verified without accepting before they are announced | "N seconds" was unspecified; accepting early would raise the anti-rollback mark for a package that never ran |
+| A-12 | 2026-12-17 | PR-12 | §10.1 | Boot, `BootInfo`, drops, Save As and update checks live in `gigiui-host::station`, not in `src-tauri` | Keeps the Tauri crate under 500 lines and the logic testable with plain `cargo test` |
 
 ---
 
@@ -200,6 +203,12 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: golden vector 1 (verified by CECI), tamper tests, CLI and reproducibility tests.
 - Deviations from RFC: A-5.
 
+### PR-11 — `gigiui-host` services (merged 2026-12-17)
+- PR: [#4](https://github.com/Sepiolina/gigi-ui/pull/4) · Commit: `2947423`
+- Delivered: `station.toml`, `ScopeRegistry`, allowlist, `DirectHttp`, HTTP engine, SSE, watcher, audio, package sources + last-known-good cache, `examples/mock-server`.
+- Tests added: 21 unit + 25 integration tests against the mock server.
+- Deviations from RFC: A-6 – A-8.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -235,6 +244,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-10 pkg + signing | PR-10 | Implemented `gigiui-pkg` (framing, manifest, deterministic tar, Ed25519 registry, keys, verifier, anti-rollback store), `gigiui-c keygen/pack/sign/verify/inspect`, golden vector 1, tamper and CLI tests, CI pack/verify step | Local checks green; PR open | Share golden vectors with CECI (D-18); then PR-11 (`gigiui-host` services) |
 | 2026-12-17 | PR-10 CECI feedback | PR-10 | Renamed context to `gigiui-pkg-v1`, capitalized `Ed25519` / `ML-DSA-65`, regenerated golden vectors, recorded D-18 as confirmed (A-5) | Local checks green | Merge PR-10; send regenerated vectors to CECI for their test; then PR-11 |
 | 2026-12-17 | PR-11 host services | PR-11 | Implemented `gigiui-host` (`station.toml`, `ScopeRegistry`, allowlist, `DirectHttp`, HTTP engine, SSE, watcher, audio, package sources + last-known-good cache) and `examples/mock-server`; 21 unit + 25 integration tests; CI clippy for `audio-rodio` and `--no-default-features`; RFC A-6 – A-8 | Local checks green (fmt, clippy, workspace tests, cargo deny); PR open | Merge PR-11, then PR-12 (`apps/station-tauri`) |
+| 2026-12-17 | PR-12 Station | PR-12 | Added `gigiui-host::station` (boot, `BootInfo`, drops, Save As, update checks), `apps/station-tauri/src-tauri` (`gigi-host` plugin, dialogs, drag-and-drop, asset scheme, kiosk, single instance, logging), `TauriHost`, Station frontend (boot/error screens, safe-point reload), CI `bundle` job; RFC A-9 – A-12 | Local checks green (fmt, clippy, workspace tests, web tests, local `.deb` + AppImage build); PR open | CI on both OSes, then the manual checklist on station PCs |
 
 ---
 
@@ -242,14 +252,16 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** U1–U3 and PR-10 are on `origin/main` with CI green on Linux and Windows. PR-11 (`gigiui-host` services) is in review on `claude/project-thread-ga91uf`. Open a GitHub PR per item so each one gets a review.
-- **What is next:** after PR-11 merges, start **PR-12 (`apps/station-tauri`)**. Boot = `StationConfig::load` → `source_from_config` + `verifier_from_config` → `PackageCache::load` → `NetworkPolicy::from_manifest` → `HttpEngine` / `WatchService` / `AudioService::with_package_assets`; each Tauri command forwards the host-bridge JSON to these services, and sinks (`SseSink`, `WatchSink`) become `tauri::ipc::Channel`s. Enable `gigiui-host/audio-rodio` in the Station crate. `cargo run -p gigiui-mock-server -- 8080` serves the test routes for manual runs.
+- **Where we are:** U1–U3, PR-10 and PR-11 are on `origin/main`. PR-12 (GIGI Station) is in review on `claude/project-thread-uy6uh8`. Open a GitHub PR per item so each one gets a review.
+- **What is next:** finish PR-12's manual checklist (both reference apps on a Windows and a Linux station against `cargo run -p gigiui-mock-server -- 8080`, 30-minute occluded timer soak, Thai input language scan). Then U5 starts with **PR-13 (edit engine)**. To try the Station locally: write a `station.toml` (see `apps/station-tauri/README.md`), set `GIGI_STATION_TOML`, and run `pnpm --filter @gigiui/station-app tauri dev`.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
   - IT (before PR-12): WebView2 provisioning on Windows 10 LTSC / air-gapped lines (D-12); Linux distro inventory (D-13).
 - **Gotchas:**
   - This repo uses SHA-256 object IDs. `actions/checkout` does not support them, so CI clones manually; do not reintroduce `actions/checkout`.
+  - `apps/station-tauri/src-tauri/build.rs` writes a placeholder `../dist/index.html` when the frontend is not built, so `cargo test --workspace` works without Node. `pnpm tauri build` overwrites it.
+  - Linux builds of the workspace need `libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev`.
   - Local toolchain now has Rust `1.97.0` (`x86_64-pc-windows-msvc` + `wasm32-unknown-unknown`), Node `v26.8.1`, and `pnpm@10.12.4` installed globally.
 - **Commands cheat-sheet:**
   ```text
@@ -261,6 +273,8 @@ Design changes discovered during implementation. Each needs a short rationale an
   cargo run -p gigiui-c -- fmt --check examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
   cargo run -p gigiui-c -- check --deny-warnings examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
   node scripts/check-example-digests.mjs
+  pnpm --filter @gigiui/station-app tauri build
+  node scripts/bundle-size-report.mjs target/release/bundle
   node scripts/codegen-ir.mjs
   cargo build -p gigiui-wasm --target wasm32-unknown-unknown --release
   wasm-bindgen --target nodejs --out-dir target/wasm-pkg target/wasm32-unknown-unknown/release/gigiui_wasm.wasm

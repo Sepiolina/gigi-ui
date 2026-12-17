@@ -1,0 +1,123 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import {
+  FakeHost,
+  type BootError,
+  type BootInfo,
+  type OsDropEvent,
+  type PackageInfo,
+  type PkgUpdate,
+} from "@gigiui/host-bridge";
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { describe, expect, it } from "vitest";
+import Station from "./Station.svelte";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..", "..", "..");
+
+function goldenIr(file: string): unknown {
+  const raw = fs.readFileSync(path.join(repoRoot, "tests", "fixtures", "ir", file), "utf8");
+  return JSON.parse(raw.slice(raw.indexOf("\n{") + 1));
+}
+
+const pkg: PackageInfo = {
+  name: "mes_station_rest",
+  version: "1.0.0",
+  sequence: 1,
+  digest: "blake3:00",
+  sourceKind: "local_file",
+  origin: "/pkgs/app.gigiui.pkg",
+};
+
+/** `FakeHost` plus the Station-only calls of `TauriHost`. */
+class StationFakeHost extends FakeHost {
+  inflightRequests = 0;
+  boots: Array<{ ok: true; info: BootInfo } | { ok: false; error: BootError }> = [];
+  bootCalls = 0;
+  applied = 0;
+  onUpdate: ((u: PkgUpdate) => void) | null = null;
+  onDrop: ((d: OsDropEvent) => void) | null = null;
+
+  async boot() {
+    const next = this.boots[Math.min(this.bootCalls, this.boots.length - 1)]!;
+    this.bootCalls += 1;
+    return next;
+  }
+  async pkgStatus(onUpdate: (u: PkgUpdate) => void) {
+    this.onUpdate = onUpdate;
+    return pkg;
+  }
+  async pkgApply() {
+    this.applied += 1;
+  }
+  async onOsDrop(handler: (d: OsDropEvent) => void) {
+    this.onDrop = handler;
+  }
+}
+
+function info(trust: "dev_unsigned" | "dev_signed", cacheReason?: string): BootInfo {
+  return {
+    ir: goldenIr("mes_station_rest.snap"),
+    trust: { level: trust, keyIds: [] },
+    configView: { mes_base_url: "http://mes.local:8080", refresh_every: "5s" },
+    assetsBase: "gigi-asset://localhost/00/",
+    package: cacheReason ? { ...pkg, cacheReason } : pkg,
+    stationId: "LINE01-ST07",
+    kiosk: false,
+    transport: "direct",
+  };
+}
+
+describe("Station shell", () => {
+  it("shows the boot error screen and retries", async () => {
+    const host = new StationFakeHost();
+    host.boots = [
+      {
+        ok: false,
+        error: {
+          stage: "requirements",
+          message: "unsupported behaviors: SerialPort@1",
+          stationId: "LINE01-ST07",
+          configPath: "/etc/gigi/station.toml",
+        },
+      },
+      { ok: true, info: info("dev_signed") },
+    ];
+    render(Station, { props: { host } });
+    const err = await screen.findByTestId("boot-error");
+    expect(err.textContent).toContain("This app cannot run on this station");
+    expect(err.textContent).toContain("SerialPort@1");
+    expect(err.textContent).toContain("/etc/gigi/station.toml");
+
+    await fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    await waitFor(() => expect(screen.queryByTestId("boot-error")).toBeNull());
+    expect(screen.queryByTestId("trust-pill")).toBeNull();
+    expect(host.logEntries.some((e) => e.op === "scope_open" && e.scopeId === "app")).toBe(true);
+  });
+
+  it("rejects config values of the wrong type", async () => {
+    const host = new StationFakeHost();
+    const bad = info("dev_signed");
+    host.boots = [{ ok: true, info: { ...bad, configView: { ...bad.configView, refresh_every: "soon" } } }];
+    render(Station, { props: { host } });
+    const err = await screen.findByTestId("boot-error");
+    expect(err.textContent).toContain("refresh_every");
+  });
+
+  it("runs an unsigned package with the trust pill and applies updates when idle", async () => {
+    const host = new StationFakeHost();
+    host.boots = [{ ok: true, info: info("dev_unsigned", "share offline") }];
+    render(Station, { props: { host, reloadIdleMs: 0 } });
+    expect(await screen.findByTestId("trust-pill")).toBeTruthy();
+    expect((await screen.findByTestId("station-bar")).textContent).toContain("last cached package");
+    await waitFor(() => expect(host.onUpdate).not.toBeNull());
+    expect(host.onDrop).not.toBeNull();
+
+    host.onUpdate!({ kind: "update_available", version: "1.1.0", sequence: 2 });
+    await waitFor(() => expect(screen.getByTestId("station-bar").textContent).toContain("1.1.0"));
+    await waitFor(() => expect(host.applied).toBe(1), { timeout: 3000 });
+    await waitFor(() => expect(host.bootCalls).toBe(2));
+    expect(host.logEntries.some((e) => e.op === "scope_close" && e.scopeId === "app")).toBe(true);
+  });
+});

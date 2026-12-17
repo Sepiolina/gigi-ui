@@ -865,7 +865,7 @@ A station-local `Timer` can never fire after exit: it is cleared in step 3, and 
 
 ### 9.9 Package reload
 
-When a `PackageSource` announces a new verified package, Station applies it at the next **safe point** (D-21): the current station is idle (no busy handlers) and no input has arrived for N seconds, or the station switches. A reload is a full app-scope teardown, and globals are reset. Persisting selected globals across reloads is a post-v1 option.
+When a `PackageSource` announces a new verified package, Station applies it at the next **safe point** (D-21): the current station is idle (no busy handlers and no HTTP request in flight) and no key or pointer input has arrived for 30 seconds, or the station switches. The host verifies the new package without accepting it (no anti-rollback write) before it announces `update_available`; `pkg_apply` then shuts the running package down and the next `boot` fetches, verifies and accepts it (A-11). A reload is a full app-scope teardown, and globals are reset. Persisting selected globals across reloads is a post-v1 option.
 
 ### 9.10 Determinism & testing hooks
 
@@ -879,7 +879,7 @@ When a `PackageSource` announces a new verified package, Station applies it at t
 ### 10.1 Structure
 
 - `apps/station-tauri/src-tauri` is a **thin adapter**. It builds the Tauri app, registers a single internal Tauri plugin `gigi-host`, and maps each command onto `gigiui-host` services. The target is under 500 lines of Rust in this crate.
-- `crates/gigiui-host` holds all logic (Tokio, reqwest, notify, rodio) behind traits. It is fully testable with `cargo test` against `examples/mock-server`.
+- `crates/gigiui-host` holds all logic (Tokio, reqwest, notify, rodio) behind traits. It is fully testable with `cargo test` against `examples/mock-server`. The boot sequence, `BootInfo`, OS-drop registration, Save As copies and package update checks live in `gigiui-host::station` (`StationHost`), so the adapter only adds windows, native dialogs, `Channel`s and the asset scheme (A-12).
 - The webview gets only `@gigiui/host-bridge`'s `TauriHost`, which wraps `invoke('plugin:gigi-host|…')` and `Channel`s. `runtime-core` sees only the `HostBridge` interface.
 
 ### 10.2 Boot sequence
@@ -888,7 +888,7 @@ When a `PackageSource` announces a new verified package, Station applies it at t
 2. Build the seams from config: `PackageSource`, `TrustVerifier`, `ApiTransport` (+ credential profiles).
 3. `PackageSource.fetch` → `TrustVerifier.verify` (§11.4) → check `requires` (runtime range, behaviors, host capabilities) → resolve `config` keys (missing required key = boot error screen, not a crash).
 4. Build the **network allowlist** from the manifest's declared APIs plus the resolved `base_url`s.
-5. Show the window. The webview loads the bundled runtime (`tauri://` assets). It calls `gigi_boot()` → `{ ir, trust: { level, key_ids }, config_view, assets_base }`. Package assets (audio, images) are served through a custom URI scheme `gigi-asset://<digest>/<path>`.
+5. Show the window. The webview loads the bundled runtime (`tauri://` assets). It calls `boot` → `BootInfo { ir, trust: { level, keyIds }, configView, assetsBase, package, stationId, kiosk, transport }`, or a `BootError { stage, message, stationId?, configPath }` that the Station shows on an error screen with a Retry button. Package assets (audio, images) are served through a custom URI scheme at `gigi-asset://localhost/<digest hex>/<path>` (`http://gigi-asset.localhost/<digest hex>/<path>` on Windows, where WebView2 maps custom schemes to `http://<scheme>.localhost`); a request for another package's digest gets 404 (A-10).
 6. `runtime-core` starts the app scope (`app.start`), then enters the `start` station.
 7. If `trust.level == DevUnsigned`, a persistent **"UNSIGNED DEV PACKAGE"** pill is shown in Station chrome. The runtime enforces it and app code cannot hide it.
 
@@ -907,7 +907,9 @@ When a `PackageSource` announces a new verified package, Station applies it at t
 | `watch_start` / `watch_stop` | `{ scope_id, watch_key, pattern, stable_ms, mode }` | `Channel<WatchEvent>` (`file_ready(FileHandle)`, `error`) |
 | `audio_play` | `{ cue }` → `()` | — |
 | `log` | `{ level, fields }` → `()` | — |
-| `pkg_status` | `()` → `PkgStatus` | `Channel<PkgUpdate>` (update available / applied) |
+| `pkg_status` | `()` → `PackageInfo` | `Channel<PkgUpdate>` (`update_available` / `rejected`) |
+| `pkg_apply` | `()` → `()` (shuts the package down; the webview then calls `boot` again) | — |
+| `drop_subscribe` | `()` → `()` | `Channel<DropEvent>` (`{ x, y, files }`, physical pixels) |
 
 **ScopeRegistry (Rust):** `HashMap<ScopeId, ScopeEntry { cancel: CancellationToken, children: Vec<ScopeId>, resources: Vec<ResourceId>, temp_dir: PathBuf }>`. Every request, stream, watcher and file handle is registered under the scope id that created it. `scope_close` cancels the token (all in-flight futures `select!` on it), closes streams, stops watchers and deletes the scope temp dir. Closing the app scope closes everything.
 
@@ -939,7 +941,7 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 
 - **Handles, not paths.** Dialogs run in Rust (`tauri-plugin-dialog` is used from Rust and **not exposed** to the webview). Selected files become `FileHandle { id, name, size, mime? }` registered under the calling scope. The webview never gets raw path access, and there is no `fs` plugin.
 - `save_as(file, name)` opens the native Save dialog and copies or moves the scope temp file to the chosen path. It returns `Saved(name)` or `Cancelled`.
-- **OS drag-and-drop:** Tauri v2 intercepts file drops at the window level and delivers paths plus a position. The host registers handles and emits `drop(position, handles)`. `runtime-svelte` hit-tests the position against `FileDropZone` bounds (DPI-scaled) to fire `<zone>.dropped(files)`. In Studio preview, HTML5 drop is used instead, through `MockHost`.
+- **OS drag-and-drop:** Tauri v2 intercepts file drops at the window level and delivers paths plus a position. The host registers handles under the most recently opened scope that is still open (the current station scope) and sends `{ x, y, files }` on the channel registered with `drop_subscribe` (A-9). `runtime-svelte` hit-tests the position against `FileDropZone` bounds (DPI-scaled) to fire `<zone>.dropped(files)`. In Studio preview, HTML5 drop is used instead, through `MockHost`.
 
 ### 10.6 FileWatcher
 
@@ -990,7 +992,7 @@ A behavior is **three coordinated artifacts**, versioned together:
 ### 10.10 Tauri security & platform configuration
 
 - **Capabilities:** one capability file granting only `gigi-host:*` and minimal `core:window` permissions to the main window. No `fs`, `shell`, `http` or `dialog` permissions for the webview.
-- **CSP:** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' gigi-asset: data:; connect-src ipc: http://ipc.localhost`. No remote origins. The runtime never uses `eval`.
+- **CSP:** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' gigi-asset: http://gigi-asset.localhost data:; media-src 'self' gigi-asset: http://gigi-asset.localhost; font-src 'self' gigi-asset: http://gigi-asset.localhost data:; connect-src ipc: http://ipc.localhost` (the `http://gigi-asset.localhost` form is the Windows spelling of the asset scheme, A-10). No remote origins. The runtime never uses `eval`.
 - **Release hardening:** devtools disabled (`devtools` feature off). `tauri-plugin-single-instance` on. Optional kiosk mode (fullscreen, no decorations, close needs an admin hotkey).
 - **Background throttling:** a Station window that is occluded or minimized must keep polling. Use the Tauri `backgroundThrottling: disabled` window option where supported, plus the WebView2 flags `--disable-background-timer-throttling --disable-renderer-backgrounding` through `additionalBrowserArgs`. Verify on WebKitGTK (D-19).
 - **Linux:** WebKitGTK 4.1 (Ubuntu 22.04+/Debian 12+). Known workaround: `WEBKIT_DISABLE_DMABUF_RENDERER=1` on some GPU/driver combinations, settable from `station.toml`. Thai fonts must be installed (`fonts-thai-tlwg` / Noto Sans Thai), or bundled as package assets (D-13).

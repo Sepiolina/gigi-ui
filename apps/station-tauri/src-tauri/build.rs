@@ -1,0 +1,51 @@
+//! Generates the Tauri context and the ACL for the internal `gigi-host` plugin (RFC-001 §10.10).
+
+use tauri_build::{Attributes, DefaultPermissionRule, InlinedPlugin};
+
+/// Every `plugin:gigi-host|…` command. `gigi-host:default` allows all of them; the main window's
+/// capability grants only that (no `fs`, `shell`, `http` or `dialog` permissions).
+const COMMANDS: &[&str] = &[
+    "boot",
+    "scope_open",
+    "scope_close",
+    "http_request",
+    "http_cancel",
+    "sse_open",
+    "sse_close",
+    "dialog_open",
+    "dialog_save_as",
+    "file_read_text",
+    "watch_start",
+    "watch_stop",
+    "audio_play",
+    "log",
+    "pkg_status",
+    "pkg_apply",
+    "drop_subscribe",
+];
+
+fn main() {
+    // `generate_context!` embeds `../dist`. Plain `cargo build/test/clippy` runs (CI `rust` job)
+    // do not build the frontend first, so give them a placeholder page; `pnpm tauri build` runs
+    // `vite build` before compiling and overwrites it.
+    let dist = std::path::Path::new("../dist");
+    if !dist.join("index.html").exists() {
+        std::fs::create_dir_all(dist).expect("create ../dist");
+        std::fs::write(
+            dist.join("index.html"),
+            "<!doctype html><title>GIGI Station</title><p>Frontend not built. Run `pnpm --filter @gigiui/station-app build`.</p>\n",
+        )
+        .expect("write ../dist/index.html");
+    }
+    println!("cargo:rerun-if-changed=../dist");
+
+    tauri_build::try_build(
+        Attributes::new().plugin(
+            "gigi-host",
+            InlinedPlugin::new()
+                .commands(COMMANDS)
+                .default_permission(DefaultPermissionRule::AllowAllCommands),
+        ),
+    )
+    .expect("tauri-build");
+}

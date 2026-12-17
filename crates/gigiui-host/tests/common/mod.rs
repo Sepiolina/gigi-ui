@@ -203,8 +203,18 @@ pub fn package(sequence: u64, marker: &str) -> Vec<u8> {
     let mut entries = BTreeMap::new();
     entries.insert("ir.json".to_string(), br#"{"ir_version":1}"#.to_vec());
     entries.insert("assets/marker.txt".to_string(), marker.as_bytes().to_vec());
-    let payload = tar::write(&entries).unwrap();
-    let manifest = Manifest {
+    package_with(sequence, &entries, |_| {})
+}
+
+/// A signed package named `demo` with the given payload entries; `edit` adjusts the manifest
+/// before signing.
+pub fn package_with(
+    sequence: u64,
+    entries: &BTreeMap<String, Vec<u8>>,
+    edit: impl FnOnce(&mut Manifest),
+) -> Vec<u8> {
+    let payload = tar::write(entries).unwrap();
+    let mut manifest = Manifest {
         context: "gigiui-pkg-v1".into(),
         artifact_type: "gigiui.app-bundle".into(),
         schema_version: 1,
@@ -238,6 +248,7 @@ pub fn package(sequence: u64, marker: &str) -> Vec<u8> {
         },
         targets: ManifestTargets::default(),
     };
+    edit(&mut manifest);
     let mut pkg = PackageFile {
         manifest: manifest.to_canonical_bytes(),
         signatures: vec![],
