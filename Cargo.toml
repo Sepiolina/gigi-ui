@@ -29,7 +29,7 @@ gigiui-behaviors = { path = "crates/gigiui-behaviors", version = "0.1.0" }
 gigiui-sema = { path = "crates/gigiui-sema", version = "0.1.0" }
 gigiui-ir = { path = "crates/gigiui-ir", version = "0.1.0" }
 gigiui-edit = { path = "crates/gigiui-edit", version = "0.1.0" }
-gigiui-pkg = { path = "crates/gigiui-pkg", version = "0.1.0" }
+gigiui-pkg = { path = "crates/gigiui-pkg", version = "0.1.0", default-features = false }
 gigiui-host = { path = "crates/gigiui-host", version = "0.1.0" }
 rowan = "0.16"
 serde = { version = "1", features = ["derive"] }
@@ -39,6 +39,10 @@ blake3 = { version = "1.8", default-features = false, features = ["pure", "std"]
 wasm-bindgen = "0.2"
 insta = "1.43"
 proptest = "1.6"
+ed25519-dalek = "3"
+base64 = "0.23"
+toml = "1"
+getrandom = "0.4"
 
 [workspace.lints.rust]
 unsafe_code = "deny"
