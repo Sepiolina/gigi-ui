@@ -34,6 +34,9 @@ pub struct TypeTable {
     pub expr_tys: HashMap<ExprId, Ty>,
 }
 
+/// Accepted `api.json_case` values (RFC-001 §6.1 JSON wire mapping).
+const JSON_CASES: [&str; 4] = ["snake", "camel", "pascal", "kebab"];
+
 #[derive(Debug, Clone)]
 struct CheckCtx {
     allow_await: bool,
@@ -388,6 +391,19 @@ impl<'a> TypeChecker<'a> {
             "json_case" => {
                 let ty = self.check_expr(eid, Some(&Ty::String), &ctx);
                 self.expect_assignable(&ty, &Ty::String, self.hir.exprs[eid].range);
+                let valid = matches!(
+                    &self.hir.exprs[eid].kind,
+                    ExprKind::StringLit { raw, parts, .. }
+                        if !parts.iter().any(|p| matches!(p, StringPartHir::Expr(_)))
+                            && JSON_CASES.contains(&raw.as_str())
+                );
+                if !valid && ty != Ty::Error {
+                    self.diagnostics.push(Diagnostic::error(
+                        DiagnosticCode::E2023,
+                        self.hir.exprs[eid].range,
+                        "'json_case' must be one of \"snake\", \"camel\", \"pascal\" or \"kebab\"",
+                    ));
+                }
             }
             "idempotent" => {
                 let ty = self.check_expr(eid, Some(&Ty::Bool), &ctx);

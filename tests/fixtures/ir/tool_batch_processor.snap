@@ -2,7 +2,7 @@
 source: crates/gigiui-ir/tests/ir_golden.rs
 expression: doc
 ---
-digest: blake3:639195abffa905be3d83fbf9bfc6846b142c6bc6aebb93cc7fd985369bb5f67f
+digest: blake3:d1e531fcbf0f2452cef8e2e55a7fa748aa6daac2770a0f206d4495dc83100658
 
 {
   "ir_version": 1,
@@ -558,7 +558,8 @@ digest: blake3:639195abffa905be3d83fbf9bfc6846b142c6bc6aebb93cc7fd985369bb5f67f
                   "rhs": {
                     "op": "string",
                     "value": ""
-                  }
+                  },
+                  "numeric": null
                 },
                 "text": {
                   "op": "string",
@@ -936,7 +937,8 @@ digest: blake3:639195abffa905be3d83fbf9bfc6846b142c6bc6aebb93cc7fd985369bb5f67f
                       "rhs": {
                         "op": "int",
                         "value": 0
-                      }
+                      },
+                      "numeric": null
                     },
                     "text": {
                       "op": "string",
@@ -969,7 +971,8 @@ digest: blake3:639195abffa905be3d83fbf9bfc6846b142c6bc6aebb93cc7fd985369bb5f67f
                       },
                       "rhs": {
                         "op": "null"
-                      }
+                      },
+                      "numeric": null
                     },
                     "text": {
                       "op": "string",
@@ -2091,7 +2094,8 @@ digest: blake3:639195abffa905be3d83fbf9bfc6846b142c6bc6aebb93cc7fd985369bb5f67f
                             "rhs": {
                               "op": "int",
                               "value": 0
-                            }
+                            },
+                            "numeric": null
                           },
                           "then_expr": {
                             "op": "builtin_variant",

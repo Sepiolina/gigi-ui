@@ -465,7 +465,7 @@ Behavior signatures live in **descriptor JSON** files (`crates/gigiui-behaviors/
 
 | Category | Types | Notes |
 |---|---|---|
-| Primitive | `Bool`, `Int`, `Float`, `String`, `Duration`, `Timestamp`, `Bytes`, `Unit` | `Int` is limited to ±(2^53 − 1) so it survives JSON/JS exactly (D-24). `Timestamp` is UTC epoch ms, displayed in station local time. |
+| Primitive | `Bool`, `Int`, `Float`, `String`, `Duration`, `Timestamp`, `Bytes`, `Unit` | `Int` is limited to ±(2^53 − 1) so it survives JSON/JS exactly (D-24). `Timestamp` is a UTC instant, displayed in station local time (`format_time`). The JS runtime holds it as a canonical UTC RFC 3339 string with millisecond precision (A-2). Arithmetic carries its checked `Int`/`Float` kind in the IR (`bin_op.numeric`), because JS numbers cannot tell `2.0` from `2` (A-3). |
 | Opaque | `File`, `Json` | `File` is a host handle owned by a scope (§10.5). `Json` is an escape hatch (D-22). |
 | Constructed | `T?`, `List<T>`, `Map<T>` (string keys), records `{ a: T, … }`, user `enum` | Records are **structural**. Enums are **nominal** and have no payload in v1. |
 | Built-in sum types | `Result<T, E>`, `HttpError`, `FileError`, `SaveOutcome`, `Key`, `Cue`, `Tone`, `Variant`, `Size` | `HttpError = Status(code, body) \| Timeout \| Network(msg) \| Decode(msg) \| Denied(msg)`. Every error value has `.message: String`. |
@@ -525,6 +525,7 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 | E2020 | Every `{name}` placeholder in an endpoint path has a parameter, and no `path` parameter is missing from the template. |
 | E2021 | Parameter kind inference: path placeholder → `path`; `GET`/`DELETE` → `query`; `multipart`/`form` → `part`/field (records are sent as JSON parts, `File`/`List<File>` as file parts); `json` (default for `POST`/`PUT`/`PATCH`) → exactly one unannotated parameter becomes the body. Anything else needs an explicit kind. Ambiguity is an error. |
 | E2022 | `multipart` needs at least one `part`; `json` forbids `File` parameters; `GET` may not have a body. |
+| E2023 | `json_case` must be `"snake"`, `"camel"`, `"pascal"` or `"kebab"`. |
 | E2024 | `base_url` must be a string literal or `config.*`, so the host can resolve and allowlist it statically (§10.4). |
 | E2025 | `auth` must be `none`, `profile("name")` or `bearer(expr)`. **W2026** prefers `profile(...)` over `bearer(...)` (D-17). |
 | E2027 | `SSE` endpoints can be used only through `HttpStream.source`, never `await`ed directly. |

@@ -1,10 +1,15 @@
-import type { IrApp } from "@gigiui/ir-types";
+import type { IrApp, IrExpr, IrNumericKind } from "@gigiui/ir-types";
 import { describe, expect, it } from "vitest";
 import {
+  applyJsonCase,
   createRuntimeStatus,
   decodeWireValue,
+  type EvalEnv,
+  evalExpr,
+  formatLocalTime,
   linkSignal,
   MAX_SAFE_INT,
+  RuntimeFault,
   VirtualClock,
 } from "./index.js";
 
@@ -120,5 +125,60 @@ describe("@gigiui/runtime-core primitives", () => {
     if (!badEnum.ok) {
       expect(badEnum.message).toContain("$.verdict");
     }
+  });
+
+  it("uses the compiler's numeric tag for Int vs Float arithmetic", () => {
+    const env = { clock: new VirtualClock() } as unknown as EvalEnv;
+    const int = (value: number): IrExpr => ({ op: "int", value });
+    const float = (value: number): IrExpr => ({ op: "float", value });
+    const bin = (operator: string, lhs: IrExpr, rhs: IrExpr, numeric: IrNumericKind): IrExpr => ({
+      op: "bin_op",
+      operator,
+      lhs,
+      rhs,
+      numeric,
+    });
+
+    // Whole-valued Floats must not fall into Int division (10.0 / 4.0 == 2.5).
+    expect(evalExpr(bin("/", float(10), float(4), "float"), env)).toBe(2.5);
+    expect(
+      evalExpr(bin("/", bin("*", float(1.5), float(2), "float"), float(4), "float"), env),
+    ).toBe(0.75);
+    expect(evalExpr(bin("%", float(5.5), float(2), "float"), env)).toBe(1.5);
+    // Int + Float is typed Float by the checker.
+    expect(evalExpr(bin("/", int(7), float(2), "float"), env)).toBe(3.5);
+
+    // Int semantics: truncating division and 53-bit overflow faults (D-24).
+    expect(evalExpr(bin("/", int(7), int(2), "int"), env)).toBe(3);
+    expect(evalExpr(bin("/", int(-7), int(2), "int"), env)).toBe(-3);
+    expect(() => evalExpr(bin("+", int(MAX_SAFE_INT), int(1), "int"), env)).toThrow(RuntimeFault);
+    expect(() => evalExpr(bin("/", int(1), int(0), "int"), env)).toThrow(RuntimeFault);
+  });
+
+  it("decodes Timestamps from RFC 3339 or epoch ms into canonical UTC", () => {
+    const ts = { k: "timestamp" } as const;
+    const fromOffset = decodeWireValue("2026-12-17T17:30:00+07:00", ts, EMPTY_IR, null);
+    expect(fromOffset).toEqual({ ok: true, value: "2026-12-17T10:30:00.000Z" });
+    const fromMs = decodeWireValue(Date.UTC(2026, 11, 17, 10, 30), ts, EMPTY_IR, null);
+    expect(fromMs).toEqual({ ok: true, value: "2026-12-17T10:30:00.000Z" });
+    expect(decodeWireValue("not a time", ts, EMPTY_IR, null).ok).toBe(false);
+  });
+
+  it("formats Timestamps in local time", () => {
+    const d = new Date("2026-03-04T05:06:07.000Z");
+    const pad = (n: number) => String(n).padStart(2, "0");
+    expect(formatLocalTime(d, "YYYY-MM-DD HH:mm:ss")).toBe(
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ` +
+        `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`,
+    );
+    // Every occurrence of a token is replaced, not just the first.
+    expect(formatLocalTime(d, "mm/mm")).toBe(`${pad(d.getMinutes())}/${pad(d.getMinutes())}`);
+  });
+
+  it("maps json_case kebab", () => {
+    expect(applyJsonCase("operator_id", "kebab")).toBe("operator-id");
+    expect(applyJsonCase("operator_id", "camel")).toBe("operatorId");
+    expect(applyJsonCase("operator_id", "pascal")).toBe("OperatorId");
+    expect(applyJsonCase("operator_id", "snake")).toBe("operator_id");
   });
 });

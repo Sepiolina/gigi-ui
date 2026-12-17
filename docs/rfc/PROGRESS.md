@@ -7,8 +7,8 @@
 |---|---|
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
-| Current milestone | U3 — Runtime |
-| Current PR | PR-09 — `runtime-svelte` renderer + mock engine (`🟦 In review` — local checks green; Milestone U3 complete locally) |
+| Current milestone | U4 — Packaging, trust & Station |
+| Current PR | PR-10 — `gigiui-pkg` + CLI signing (`⬜ Not started`; waiting on CECI golden vectors, D-18) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -61,11 +61,11 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-02 | U1 | Lexer, lossless CST, resilient parser | ✅ | `u1/pr-02-parser` | | ☐ | ✅ (local) | PR-01 | Completed locally |
 | PR-03 | U1 | Typed AST + formatter | ✅ | `u1/pr-03-fmt` | | ☐ | ✅ (local) | PR-02 | Committed (`3226bba`) and pushed to `origin/main` |
 | PR-04 | U2 | HIR, name resolution, isolation | ✅ | `u2/pr-04-resolve` | | ✅ | ✅ | PR-03 | Committed (`e135eec`) and merged to `origin/main` |
-| PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | ✅ | `u2/pr-05-typeck` | | ☐ | ✅ (local) | PR-04 | Completed locally (stacked with PR-06) |
-| PR-06 | U2 | IR lowering, schema, TS types, WASM facade | ✅ | `u2/pr-06-ir` | | ☐ | ✅ (local) | PR-05 | Completed locally (stacked with PR-07) |
-| PR-07 | U3 | `runtime-core` engine | ✅ | `u3/pr-07-runtime` | | ✅ | ✅ | PR-06 | Committed (`057c785`) and pushed to `origin/main` |
-| PR-08 | U3 | Built-in behaviors (TS) | ✅ | `u3/pr-08-behaviors` | | ☐ | ✅ (local) | PR-07 | Completed locally (stacked with PR-09) |
-| PR-09 | U3 | `runtime-svelte` renderer + mock engine | 🟦 | `u3/pr-09-renderer` | | ☐ | ✅ (local) | PR-08 | `@gigiui/mock-sim` (`MockHost` + ref `.mocks.json`), `@gigiui/runtime-svelte` (22 Svelte 5 widgets, themes, virtualized `DataTable`, `FileDropZone` hit-test, Vite playground + happy-dom smoke test) |
+| PR-05 | U2 | Type checker, exhaustiveness, API & lifecycle checks | ✅ | `main` (direct) | | ✅ | ✅ | PR-04 | Pushed to `origin/main` (`4b17355`) |
+| PR-06 | U2 | IR lowering, schema, TS types, WASM facade | ✅ | `main` (direct) | | ✅ | ✅ | PR-05 | Pushed to `origin/main` (`704bc82`) |
+| PR-07 | U3 | `runtime-core` engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-06 | Pushed to `origin/main` (`057c785`) |
+| PR-08 | U3 | Built-in behaviors (TS) | ✅ | `main` (direct) | | ✅ | ✅ | PR-07 | Pushed to `origin/main` (`39f936c`) |
+| PR-09 | U3 | `runtime-svelte` renderer + mock engine | ✅ | `main` (direct) | | ✅ | ✅ | PR-08 | Pushed to `origin/main` (`63957ec`); follow-up fixes in review-fix PR (A-2–A-4) |
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ⬜ | `u4/pr-10-pkg` | | ☐ | ☐ | PR-06 | Can run parallel to U3 |
 | PR-11 | U4 | `gigiui-host` services | ⬜ | `u4/pr-11-host` | | ☐ | ☐ | PR-01 | Can run parallel to U2/U3 |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ⬜ | `u4/pr-12-station` | | ☐ | ☐ | PR-09, PR-10, PR-11 | First pilotable release |
@@ -80,7 +80,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 |---|---|---|---|
 | U1 | Foundations & syntax | PR-01 – PR-03 | ✅ |
 | U2 | Semantics & IR | PR-04 – PR-06 | ✅ |
-| U3 | Runtime | PR-07 – PR-09 | 🟦 |
+| U3 | Runtime | PR-07 – PR-09 | ✅ |
 | U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | ⬜ |
 | U5 | GIGI Studio | PR-13 – PR-16 | ⬜ |
 
@@ -127,6 +127,9 @@ Design changes discovered during implementation. Each needs a short rationale an
 | # | Date | PR | RFC section | Change | Rationale |
 |---|---|---|---|---|---|
 | A-1 | 2026-12-16 | PR-02 | §5.2, §5.4 | Add `"config"` to `Primary`; accept soft/member keywords (`ident_like`) after `.`, `#`, in trigger heads (`app.*`, `station.*`), and in `name:` / `name =` label positions | Required by both reference apps (`config.mes_base_url`, `DataTable#queue`, `Column(title: ...)`, `banner_reset.start()`/`.stop()`, `on station.exit`) without breaking reserved-keyword disambiguation |
+| A-2 | 2026-12-17 | Review fixes | §6.1 | The JS runtime holds `Timestamp` as a canonical UTC RFC 3339 string (ms precision) instead of epoch ms. Wire decoding accepts RFC 3339 or integer epoch ms and normalizes; `format_time` renders in station local time | String interpolation has no type info in the IR, so an epoch-ms number would print as a raw integer; normalizing keeps ordering comparisons correct across sender offsets |
+| A-3 | 2026-12-17 | Review fixes | §6.1, §7.1 | `bin_op` IR nodes carry `numeric: "int" \| "float" \| null` from the checked result type; runtime arithmetic switches on it | JS numbers cannot tell `Float` `2.0` from `Int` `2`; value inspection made `10.0 / 4.0` evaluate to `2` |
+| A-4 | 2026-12-17 | Review fixes | §6.1, §6.5 | New `E2023`: `json_case` must be `snake`, `camel`, `pascal` or `kebab`; runtime implements `kebab` | `kebab` was specified but unimplemented, and typos silently fell back to snake_case on the wire |
 
 ---
 
@@ -172,6 +175,16 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: 12 behavior tests (parity, all-8 abort conformance, Thai prefix & timing wedge with retroactive input restore, and Ref App 1 & 2 E2E).
 - Deviations from RFC: none.
 
+### PR-09 — `runtime-svelte` renderer + mock engine (pushed 2026-12-17, commit `63957ec`)
+- Delivered: `@gigiui/mock-sim` (`MockHost`, glob rules, live scenario switching, forced faults, ref `.mocks.json`), `@gigiui/runtime-svelte` (22 Svelte 5 widgets, themes, virtualized `DataTable`, `FileDropZone` hit-test, `DomKeyEventSource`, `ToastStack`, Vite playground).
+- Tests added: 3 `mock-sim` tests, 6 `runtime-svelte` happy-dom tests (incl. 5,000-row `DataTable` and playground smoke test).
+- Deviations from RFC: none.
+
+### Review fixes after U3 (2026-12-17)
+- Delivered: `bin_op.numeric` IR tag + runtime Int/Float arithmetic (A-3); `Timestamp` decode from RFC 3339 or epoch ms with UTC normalization, `format_time` in local time (A-2); `json_case` `kebab` + `E2023` (A-4); this file brought in line with `origin/main`.
+- Tests added: IR numeric-tag unit test, runtime arithmetic / Timestamp / `format_time` / `json_case` tests, `E2023` cases in `fail_e202x_api`.
+- Note: IR golden digests changed (new `numeric` field).
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -203,6 +216,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-07 runtime-core | PR-07 | Implemented `@gigiui/host-bridge` (`HostBridge`, `FakeHost`), `@gigiui/runtime-core` (`linkSignal`, `VirtualClock`, value/wire codec, expression evaluator, `TraceLog`, `BehaviorRegistry` + `Timer`, `GigiRuntime` event-sheet interpreter, policies, `change` coalescing/cascade limit, 9-step station transition), conformance runner, and 8 conformance scenarios (incl. real `mes_station_rest` golden IR) | Local checks green (all 8 TS packages, 12 `runtime-core` + 2 `host-bridge` tests) | Start PR-08 (Built-in TS behaviors: `KeyInput` wedge/Thai layout, `HttpStream`, `FilePicker`, `FileWatcher`, parity & conformance kit) |
 | 2026-12-17 | PR-08 behaviors (TS) | PR-08 | Implemented all 8 built-in v1 TS behaviors (`Timer`, `KeyInput` with US `KeyboardEvent.code` Thai-safe wedge + hotkeys, `HttpStream`, `FilePicker`, `FileWatcher`, `HttpClient`, `AudioCue`, `Toast`), `checkDescriptorParity`, `runBehaviorConformance` kit, Thai-layout wedge tests, and E2E tests for BOTH reference apps (`mes_station_rest` & `tool_batch_processor`) | Local checks green (all 8 TS packages, 24 `runtime-core` tests) | Start PR-09 (`@gigiui/runtime-svelte` renderer + `@gigiui/mock-sim`) |
 | 2026-12-17 | PR-09 runtime-svelte + mock-sim | PR-09 | Implemented `@gigiui/mock-sim` (`MockHost`, glob rules, live scenario switching, forced faults, ref `.mocks.json` files) and `@gigiui/runtime-svelte` (22 Svelte 5 widgets with 1:1 descriptor parity, industrial dark/light themes, virtualized `DataTable`, `FileDropZone` DPI hit-testing, `DomKeyEventSource`, `ToastStack`, Vite playground, and `@testing-library/svelte` + `happy-dom` tests) | Local checks green (Milestone U3 complete locally) | Commit/push PR-08 & PR-09, then start Milestone U4 (PR-10 `gigiui-pkg` + CLI signing) |
+| 2026-12-17 | Review of PR-05–PR-09 | — | Reviewed U2/U3 on `main`; fixed Float arithmetic (A-3), Timestamp handling (A-2), `json_case` kebab + `E2023` (A-4); synced status board with `origin/main` and CI | Local checks green; PR open | Merge review-fix PR, then start PR-10 |
 
 ---
 
@@ -210,7 +224,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** Milestones **U1 (PR-01–PR-03)**, **U2 (PR-04–PR-06)**, and **U3 (PR-07–PR-09)** are complete locally (`PR-01–PR-07` pushed to `origin/main`; `PR-08` and `PR-09` ready locally). Both reference apps compile, verify, run in `@gigiui/runtime-core`, and render in `@gigiui/runtime-svelte` on `MockHost`.
+- **Where we are:** Milestones **U1 (PR-01–PR-03)**, **U2 (PR-04–PR-06)**, and **U3 (PR-07–PR-09)** are on `origin/main` with CI green on Linux and Windows. PR-05 to PR-09 were committed straight to `main` without GitHub PRs; open a PR per item from PR-10 on so each one gets a review. Both reference apps compile, verify, run in `@gigiui/runtime-core`, and render in `@gigiui/runtime-svelte` on `MockHost`.
 - **What is next:** Start **Milestone U4 (Packaging, Trust & GIGI Station — First Pilotable Release)**: **PR-10 (`gigiui-pkg` + CLI signing)** on branch `u4/pr-10-pkg` (`.gigiui.pkg` binary framing, `ceci-artifact-v1` domain separation, RFC 8785 JCS, `blake3`, Ed25519 + algorithm registry, `DevUnsigned`/`DevKeyEd25519`, anti-rollback sequence store, `gigiui-c keygen/pack/sign/verify/inspect`), followed by **PR-11 (`gigiui-host` services)** and **PR-12 (`apps/station-tauri`)**.
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).

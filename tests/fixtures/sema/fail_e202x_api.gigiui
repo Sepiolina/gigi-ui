@@ -24,6 +24,15 @@ api BadApi {
 api BearerApi {
   base_url = "http://localhost:8080"
   auth = bearer(global.token)
+  json_case = "kebabcase"
+
+  GET ping() "/ping" -> String
+}
+
+api KebabApi {
+  base_url = "http://localhost:8080"
+  auth = none
+  json_case = "kebab"
 
   GET ping() "/ping" -> String
 }

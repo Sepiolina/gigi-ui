@@ -242,6 +242,10 @@ export type IrExpr =
        * Left operand.
        */
       lhs: IrExpr;
+      /**
+       * Numeric semantics for arithmetic operators (`+ - * / %`), taken from the checked result type. `null` for non-numeric operators. JS runtimes cannot tell `Float` `2.0` from `Int` `2`, so they must use this tag instead of inspecting values.
+       */
+      numeric?: IrNumericKind | null;
       op: "bin_op";
       /**
        * Operator token.
@@ -354,6 +358,13 @@ export type IrScopeRef =
        */
       station: number;
     };
+/**
+ * Numeric semantics of an arithmetic [`IrExpr::BinOp`].
+ *
+ * This interface was referenced by `IrApp`'s JSON-Schema
+ * via the `definition` "IrNumericKind".
+ */
+export type IrNumericKind = "int" | "float";
 /**
  * Match / `is` pattern node.
  *

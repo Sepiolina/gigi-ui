@@ -1087,10 +1087,20 @@ impl<'a> LowerCtx<'a> {
                         rhs: Box::new(self.lower_expr(*rhs)),
                     }
                 } else {
+                    let numeric = if matches!(op.as_str(), "+" | "-" | "*" | "/" | "%") {
+                        match self.types.expr_tys.get(&eid) {
+                            Some(Ty::Int) => Some(IrNumericKind::Int),
+                            Some(Ty::Float) => Some(IrNumericKind::Float),
+                            _ => None,
+                        }
+                    } else {
+                        None
+                    };
                     IrExpr::BinOp {
                         operator: op.clone(),
                         lhs: Box::new(self.lower_expr(*lhs)),
                         rhs: Box::new(self.lower_expr(*rhs)),
+                        numeric,
                     }
                 }
             }
