@@ -582,7 +582,7 @@ impl PackageCache {
     pub async fn load(
         &self,
         source: &dyn PackageSource,
-        verifier: &dyn TrustVerifier,
+        verifier: &(dyn TrustVerifier + Sync),
         station_id: &str,
         opts: &VerifyOptions,
     ) -> Result<LoadedPackage, LoadError> {

@@ -1,0 +1,267 @@
+//! Command tests on Tauri's mock runtime (RFC-001 §13.5): the real ACL from `capabilities/` and
+//! the real `gigi-host` plugin, driven through IPC requests.
+
+use std::sync::Arc;
+use std::time::Duration;
+
+use gigiui_host::station::BootOptions;
+use gigiui_host::{HttpLimits, NullSink, StationHost};
+use serde_json::{Value, json};
+use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
+use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
+use tauri::webview::InvokeRequest;
+use tauri::{WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+
+fn app(
+    config_path: std::path::PathBuf,
+    temp: &std::path::Path,
+) -> (tauri::App<MockRuntime>, WebviewWindow<MockRuntime>) {
+    let host = Arc::new(StationHost::new(BootOptions {
+        config_path,
+        gigi_env: None,
+        temp_root: temp.join("tmp"),
+        audio: Arc::new(NullSink::default()),
+        limits: HttpLimits::default(),
+        watch_poll: Duration::from_millis(50),
+    }));
+    let app = mock_builder()
+        .plugin(crate::plugin(host))
+        .build(tauri::generate_context!())
+        .expect("mock app");
+    let window = WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
+        .build()
+        .expect("main window");
+    (app, window)
+}
+
+fn call(window: &WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> Result<Value, Value> {
+    get_ipc_response(
+        window,
+        InvokeRequest {
+            cmd: format!("plugin:gigi-host|{cmd}"),
+            callback: CallbackFn(0),
+            error: CallbackFn(1),
+            // The app's own origin: WebView2 serves it as `http://tauri.localhost`.
+            url: if cfg!(windows) {
+                "http://tauri.localhost"
+            } else {
+                "tauri://localhost"
+            }
+            .parse()
+            .unwrap(),
+            body: InvokeBody::Json(body),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        },
+    )
+    .map(|b| match b {
+        InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+        InvokeResponseBody::Raw(r) => serde_json::from_slice(&r).unwrap_or(Value::Null),
+    })
+}
+
+#[test]
+fn boot_error_reaches_the_webview() {
+    let temp = tempfile::tempdir().unwrap();
+    let (_app, window) = app(temp.path().join("missing.toml"), temp.path());
+    let err = call(&window, "boot", json!({})).unwrap_err();
+    assert_eq!(err["stage"], "config", "{err}");
+    assert!(
+        err["configPath"]
+            .as_str()
+            .unwrap()
+            .ends_with("missing.toml")
+    );
+
+    // Commands before a successful boot are refused, not panics.
+    let err = call(
+        &window,
+        "scope_open",
+        json!({ "scopeId": "app", "parent": null }),
+    )
+    .unwrap_err();
+    assert!(err.as_str().unwrap().contains("not booted"), "{err}");
+}
+
+#[test]
+fn unknown_commands_are_rejected() {
+    let temp = tempfile::tempdir().unwrap();
+    let (_app, window) = app(temp.path().join("missing.toml"), temp.path());
+    assert!(call(&window, "fs_read", json!({})).is_err());
+}
+
+#[test]
+fn assets_base_matches_the_platform_scheme() {
+    let base = crate::commands::assets_base("blake3:abcd");
+    if cfg!(windows) {
+        assert_eq!(base, "http://gigi-asset.localhost/abcd/");
+    } else {
+        assert_eq!(base, "gigi-asset://localhost/abcd/");
+    }
+}
+
+/// Packs Reference App 1's golden IR as an unsigned dev package.
+fn reference_package() -> Vec<u8> {
+    let snap = include_str!("../../../../tests/fixtures/ir/mes_station_rest.snap");
+    let ir_json = &snap[snap.find("\n{").expect("snapshot body") + 1..];
+    let ir: gigiui_ir::IrApp = serde_json::from_str(ir_json).expect("golden IR");
+    let canonical = gigiui_ir::to_jcs(&ir).expect("jcs");
+    let opts = gigiui_pkg::PackOptions {
+        name: "mes_station_rest".into(),
+        sequence: 1,
+        created_at: "2026-12-17T00:00:00Z".into(),
+        expires_at: None,
+        compiler_version: gigiui_host::station::RUNTIME_VERSION.into(),
+        source: None,
+        assets: [("img/logo.png".to_string(), b"png".to_vec())].into(),
+    };
+    gigiui_pkg::build_package(&ir, &canonical, &opts)
+        .expect("package")
+        .1
+        .to_bytes()
+}
+
+#[test]
+fn boots_reference_app_and_runs_commands() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let server = rt.block_on(gigiui_mock_server::spawn());
+    let temp = tempfile::tempdir().unwrap();
+    std::fs::write(temp.path().join("app.gigiui.pkg"), reference_package()).unwrap();
+    std::fs::create_dir_all(temp.path().join("inbox")).unwrap();
+    std::fs::write(
+        temp.path().join("station.toml"),
+        format!(
+            r#"station_id = "LINE01-ST07"
+
+[package]
+source = "local_file"
+path = "app.gigiui.pkg"
+cache_dir = "cache"
+
+[trust]
+mode = "dev_unsigned"
+
+[config]
+mes_base_url = "{}/api"
+
+[profiles.mes]
+headers = {{ "X-Api-Key" = "k" }}
+
+[watch]
+allowed_dirs = {{ drop_dir = "inbox" }}
+"#,
+            server.url()
+        ),
+    )
+    .unwrap();
+    let (_app, window) = app(temp.path().join("station.toml"), temp.path());
+
+    let info = call(&window, "boot", json!({})).unwrap();
+    assert_eq!(info["trust"]["level"], "dev_unsigned");
+    assert_eq!(info["package"]["name"], "mes_station_rest");
+    assert_eq!(info["ir"]["app"]["name"], "MES Station (REST)");
+    let base = info["assetsBase"].as_str().unwrap();
+    assert!(
+        base.contains(
+            info["package"]["digest"]
+                .as_str()
+                .unwrap()
+                .trim_start_matches("blake3:")
+        )
+    );
+
+    call(
+        &window,
+        "scope_open",
+        json!({ "scopeId": "app", "parent": null }),
+    )
+    .unwrap();
+    call(
+        &window,
+        "scope_open",
+        json!({ "scopeId": "station:Scan#1", "parent": "app" }),
+    )
+    .unwrap();
+    let res = call(
+        &window,
+        "http_request",
+        json!({ "spec": {
+            "reqId": 1, "scopeId": "station:Scan#1", "api": "Mes", "endpoint": "echo",
+            "method": "POST", "path": "/echo", "body": { "kind": "json", "value": { "serial": "SN-1" } },
+            "responseKind": "json", "auth": { "kind": "profile", "name": "mes" }
+        }}),
+    )
+    .unwrap();
+    assert_eq!(res["ok"], true, "{res}");
+    assert_eq!(res["status"], 200);
+
+    let denied = call(
+        &window,
+        "http_request",
+        json!({ "spec": {
+            "reqId": 2, "scopeId": "station:Scan#1", "api": "Mes", "endpoint": "x",
+            "method": "GET", "path": "http://evil.example/", "body": { "kind": "none" },
+            "responseKind": "json", "auth": { "kind": "none" }
+        }}),
+    )
+    .unwrap();
+    assert_eq!(denied["error"]["tag"], "Denied", "{denied}");
+
+    // Streaming commands spawn on Tauri's runtime and report problems on their channel.
+    call(
+        &window,
+        "watch_start",
+        json!({ "spec": { "watchId": 1, "scopeId": "app", "watchKey": "drop_dir", "stableMs": 100 },
+                "onEvent": "__CHANNEL__:7" }),
+    )
+    .unwrap();
+    call(&window, "watch_stop", json!({ "watchId": 1 })).unwrap();
+    call(
+        &window,
+        "sse_open",
+        json!({ "spec": { "streamId": 1, "scopeId": "app", "api": "Mes", "endpoint": "sse",
+                          "path": "/sse", "auth": { "kind": "none" } },
+                "onEvent": "__CHANNEL__:8" }),
+    )
+    .unwrap();
+    call(&window, "sse_close", json!({ "streamId": 1 })).unwrap();
+    let pkg = call(
+        &window,
+        "pkg_status",
+        json!({ "onUpdate": "__CHANNEL__:9" }),
+    )
+    .unwrap();
+    assert_eq!(pkg["sequence"], 1);
+
+    call(&window, "audio_play", json!({ "cue": "pass" })).unwrap();
+    assert!(call(&window, "audio_play", json!({ "cue": "siren" })).is_err());
+    assert!(
+        call(
+            &window,
+            "file_read_text",
+            json!({ "fileId": "f-x", "maxBytes": 10 })
+        )
+        .is_err()
+    );
+    call(
+        &window,
+        "log",
+        json!({ "level": "info", "fields": { "msg": "hello" } }),
+    )
+    .unwrap();
+    call(&window, "scope_close", json!({ "scopeId": "app" })).unwrap();
+
+    // Reload, then boot again.
+    call(&window, "pkg_apply", json!({})).unwrap();
+    assert!(
+        call(
+            &window,
+            "scope_open",
+            json!({ "scopeId": "app", "parent": null })
+        )
+        .is_err()
+    );
+    let again = call(&window, "boot", json!({})).unwrap();
+    assert_eq!(again["package"]["sequence"], 1);
+    drop(rt);
+}

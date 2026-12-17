@@ -39,6 +39,14 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
+      # GIGI Station (Tauri v2) is a workspace member: WebKitGTK 4.1 and friends, plus ALSA for
+      # rodio (D-11, D-13).
+      - name: Install Tauri and ALSA system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev
+
       - name: Check formatting
         run: cargo fmt --all -- --check
 
@@ -47,12 +55,6 @@ jobs:
 
       - name: Run tests
         run: cargo test --workspace
-
-      # gigiui-host's real audio backend (rodio, D-11). Tests use the null sink, so this only
-      # has to compile; Linux needs the ALSA headers.
-      - name: Install ALSA headers (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libasound2-dev
 
       - name: Clippy gigiui-host with audio-rodio and without dev-unsigned
         shell: bash
@@ -254,5 +256,65 @@ jobs:
       - name: Fail if generated artifacts drifted
         run: git diff --exit-code packages/ir-types/
 
-  # Future PR-gating jobs plugged in as milestones land (RFC-001 §13.1):
-  # - bundle: Tauri desktop builds for Windows & Linux (PR-12)
+  bundle:
+    name: Station bundle (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: bundle
+
+      - name: Install Tauri and ALSA system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev patchelf
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # NSIS + MSI on Windows (WebView2 `skip`, D-12); .deb + AppImage on Linux (D-13).
+      - name: Build GIGI Station bundles
+        run: pnpm --filter @gigiui/station-app tauri build
+
+      - name: Bundle size report
+        run: node scripts/bundle-size-report.mjs target/release/bundle
+
+      - name: Upload bundles
+        uses: actions/upload-artifact@v4
+        with:
+          name: gigi-station-${{ runner.os }}
+          path: |
+            target/release/bundle/nsis/*.exe
+            target/release/bundle/msi/*.msi
+            target/release/bundle/deb/*.deb
+            target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error
+          retention-days: 14

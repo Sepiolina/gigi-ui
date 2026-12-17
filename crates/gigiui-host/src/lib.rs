@@ -12,6 +12,7 @@
 //! - [`watch`]: `FileWatcher` (`auto`/`native`/`poll` + stability; D-20).
 //! - [`audio`]: `AudioCue` (`rodio` behind the `audio-rodio` feature, null sink otherwise; D-11).
 //! - [`package`]: `PackageSource` impls, trust policy from config, last-known-good cache (§11.6).
+//! - [`station`]: boot sequence, `BootInfo`, OS drops, Save As, package updates (§10.2, §9.9).
 
 pub mod audio;
 pub mod config;
@@ -21,6 +22,7 @@ pub mod net;
 pub mod package;
 pub mod scope;
 pub mod sse;
+pub mod station;
 pub mod transport;
 pub mod watch;
 
@@ -33,6 +35,7 @@ pub use crate::package::{
 };
 pub use crate::scope::{FileHandle, ScopeRegistry};
 pub use crate::sse::{SseEvent, SseOptions, SseSpec};
+pub use crate::station::{BootError, BootInfo, BootOptions, Station, StationHost};
 pub use crate::transport::{ApiTransport, DirectHttp};
 pub use crate::watch::{WatchEvent, WatchMode, WatchService, WatchSpec};
 

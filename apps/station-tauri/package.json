@@ -4,15 +4,28 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/shell.ts"
   },
   "dependencies": {
     "@gigiui/host-bridge": "workspace:*",
-    "@gigiui/runtime-svelte": "workspace:*"
+    "@gigiui/ir-types": "workspace:*",
+    "@gigiui/runtime-core": "workspace:*",
+    "@gigiui/runtime-svelte": "workspace:*",
+    "svelte": "^5.61.1"
   },
   "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "tauri": "tauri",
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
+    "@tauri-apps/cli": "^2.13.1",
+    "@testing-library/svelte": "^5.4.2",
+    "happy-dom": "^21.0.4",
+    "vite": "^8.4.4"
   }
 }
