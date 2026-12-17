@@ -22,11 +22,19 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-2022]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
 
+      # rustup reads the channel, components and targets from rust-toolchain.toml.
       - name: Install Rust toolchain (from rust-toolchain.toml)
-        uses: dtolnay/rust-toolchain@master
+        shell: bash
+        run: rustup toolchain install
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
@@ -48,8 +56,14 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-2022]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
@@ -76,8 +90,14 @@ jobs:
     name: Cargo Deny (Linux)
     runs-on: ubuntu-22.04
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
 
       - name: Run cargo-deny
         uses: EmbarkStudios/cargo-deny-action@v2
@@ -90,11 +110,19 @@ jobs:
       matrix:
         os: [ubuntu-22.04, windows-2022]
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
 
+      # rustup reads the channel, components and targets from rust-toolchain.toml.
       - name: Install Rust toolchain (from rust-toolchain.toml)
-        uses: dtolnay/rust-toolchain@master
+        shell: bash
+        run: rustup toolchain install
 
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
