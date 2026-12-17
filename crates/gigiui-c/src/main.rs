@@ -27,6 +27,8 @@ fn usage() -> &'static str {
         "  gigiui-c parse [--dump-cst] <file.gigiui>\n",
         "  gigiui-c fmt [--check] [--stdout] <file-or-dir...>\n",
         "  gigiui-c check [--deny-warnings] <file-or-dir...>\n",
+        "  gigiui-c build [--out <path>] [--pretty] [--digest] [--deny-warnings] <file.gigiui>\n",
+        "  gigiui-c schema [--out <path>] [--descriptors-out <path>]\n",
         "  gigiui-c --version"
     )
 }
@@ -277,6 +279,193 @@ fn cmd_check(args: &[String]) -> ExitCode {
     }
 }
 
+fn cmd_build(args: &[String]) -> ExitCode {
+    let mut out_path: Option<String> = None;
+    let mut pretty = false;
+    let mut digest_only = false;
+    let mut deny_warnings = false;
+    let mut file_path: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--out" | "-o" => {
+                let Some(val) = args.get(i + 1) else {
+                    eprintln!("gigiui-c build: --out requires a file path");
+                    return ExitCode::from(2);
+                };
+                out_path = Some(val.clone());
+                i += 2;
+            }
+            "--pretty" => {
+                pretty = true;
+                i += 1;
+            }
+            "--digest" => {
+                digest_only = true;
+                i += 1;
+            }
+            "--deny-warnings" => {
+                deny_warnings = true;
+                i += 1;
+            }
+            "--help" | "-h" => {
+                println!("{}", usage());
+                return ExitCode::SUCCESS;
+            }
+            other if other.starts_with('-') => {
+                eprintln!("gigiui-c build: unknown option `{other}`");
+                return ExitCode::from(2);
+            }
+            path => {
+                if file_path.is_some() {
+                    eprintln!("gigiui-c build: expected a single input file");
+                    return ExitCode::from(2);
+                }
+                file_path = Some(path.to_string());
+                i += 1;
+            }
+        }
+    }
+
+    let Some(path) = file_path else {
+        eprintln!("gigiui-c build: missing input file\n{}", usage());
+        return ExitCode::from(2);
+    };
+
+    let src = match fs::read_to_string(&path) {
+        Ok(s) => s,
+        Err(err) => {
+            eprintln!("gigiui-c build: failed to read `{path}`: {err}");
+            return ExitCode::from(1);
+        }
+    };
+
+    let res = gigiui_ir::compile(&src, &path);
+    if !res.syntax_errors.is_empty() {
+        for err in &res.syntax_errors {
+            let start: u32 = err.range.start().into();
+            let end: u32 = err.range.end().into();
+            eprintln!("{path}:{start}..{end}: error: {}", err.message);
+        }
+        return ExitCode::from(1);
+    }
+
+    if !res.diagnostics.is_empty() {
+        eprintln!(
+            "=== {path} ===\n{}",
+            gigiui_sema::render_diagnostics(&src, &res.diagnostics)
+        );
+    }
+
+    let has_warnings = res
+        .diagnostics
+        .iter()
+        .any(|d| d.severity == gigiui_sema::Severity::Warning);
+    if !res.is_ok() || (deny_warnings && has_warnings) {
+        return ExitCode::from(1);
+    }
+
+    let output = if digest_only {
+        format!("{}\n", res.digest.as_deref().unwrap_or_default())
+    } else if pretty {
+        let ir = res.ir.as_ref().expect("compiled IR");
+        format!("{}\n", serde_json::to_string_pretty(ir).expect("pretty IR"))
+    } else {
+        res.canonical_json.unwrap_or_default()
+    };
+
+    if let Some(out) = out_path {
+        if let Some(parent) = Path::new(&out).parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(err) = fs::create_dir_all(parent)
+        {
+            eprintln!("gigiui-c build: failed to create parent directory for `{out}`: {err}");
+            return ExitCode::from(1);
+        }
+        if let Err(err) = fs::write(&out, &output) {
+            eprintln!("gigiui-c build: failed to write `{out}`: {err}");
+            return ExitCode::from(1);
+        }
+    } else {
+        print!("{output}");
+    }
+
+    ExitCode::SUCCESS
+}
+
+fn cmd_schema(args: &[String]) -> ExitCode {
+    let mut out_path: Option<String> = None;
+    let mut descriptors_out: Option<String> = None;
+
+    let mut i = 0;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--out" | "-o" => {
+                let Some(val) = args.get(i + 1) else {
+                    eprintln!("gigiui-c schema: --out requires a file path");
+                    return ExitCode::from(2);
+                };
+                out_path = Some(val.clone());
+                i += 2;
+            }
+            "--descriptors-out" => {
+                let Some(val) = args.get(i + 1) else {
+                    eprintln!("gigiui-c schema: --descriptors-out requires a file path");
+                    return ExitCode::from(2);
+                };
+                descriptors_out = Some(val.clone());
+                i += 2;
+            }
+            "--help" | "-h" => {
+                println!("{}", usage());
+                return ExitCode::SUCCESS;
+            }
+            other => {
+                eprintln!("gigiui-c schema: unknown argument `{other}`");
+                return ExitCode::from(2);
+            }
+        }
+    }
+
+    let schema_json = gigiui_ir::ir_json_schema_pretty();
+    if let Some(out) = out_path {
+        if let Some(parent) = Path::new(&out).parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(err) = fs::create_dir_all(parent)
+        {
+            eprintln!("gigiui-c schema: failed to create parent directory: {err}");
+            return ExitCode::from(1);
+        }
+        if let Err(err) = fs::write(&out, &schema_json) {
+            eprintln!("gigiui-c schema: failed to write `{out}`: {err}");
+            return ExitCode::from(1);
+        }
+    } else if descriptors_out.is_none() {
+        print!("{schema_json}");
+    }
+
+    if let Some(desc_path) = descriptors_out {
+        let catalog = gigiui_behaviors::DescriptorRegistry::builtin().to_catalog();
+        let mut desc_json =
+            serde_json::to_string_pretty(&catalog).expect("descriptor catalog serializes");
+        desc_json.push('\n');
+        if let Some(parent) = Path::new(&desc_path).parent()
+            && !parent.as_os_str().is_empty()
+            && let Err(err) = fs::create_dir_all(parent)
+        {
+            eprintln!("gigiui-c schema: failed to create parent directory: {err}");
+            return ExitCode::from(1);
+        }
+        if let Err(err) = fs::write(&desc_path, &desc_json) {
+            eprintln!("gigiui-c schema: failed to write `{desc_path}`: {err}");
+            return ExitCode::from(1);
+        }
+    }
+
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     match args.first().map(String::as_str) {
@@ -291,6 +480,8 @@ fn main() -> ExitCode {
         Some("parse") => cmd_parse(&args[1..]),
         Some("fmt") => cmd_fmt(&args[1..]),
         Some("check") => cmd_check(&args[1..]),
+        Some("build") => cmd_build(&args[1..]),
+        Some("schema") => cmd_schema(&args[1..]),
         Some(cmd) => {
             eprintln!("gigiui-c: subcommand `{cmd}` is not yet implemented");
             ExitCode::from(2)

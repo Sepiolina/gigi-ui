@@ -1,0 +1,146 @@
+#!/usr/bin/env node
+/**
+ * Deterministic IR JSON Schema, Descriptor Catalog, and TypeScript codegen (RFC-001 D-25).
+ *
+ * Usage:
+ *   node scripts/codegen-ir.mjs              # runs `gigiui-c schema` then generates TS
+ *   node scripts/codegen-ir.mjs --skip-rust  # regenerates TS from existing schema JSON files
+ */
+
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { createRequire } from "node:module";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+const irTypesDir = path.join(repoRoot, "packages", "ir-types");
+const schemaDir = path.join(irTypesDir, "schema");
+const srcDir = path.join(irTypesDir, "src");
+
+const irSchemaPath = path.join(schemaDir, "ir.v1.schema.json");
+const descriptorsJsonPath = path.join(schemaDir, "descriptors.v1.json");
+const generatedTsPath = path.join(srcDir, "generated.ts");
+const descriptorsTsPath = path.join(srcDir, "descriptors.generated.ts");
+
+const skipRust = process.argv.includes("--skip-rust");
+
+if (!skipRust) {
+  execFileSync(
+    "cargo",
+    [
+      "run",
+      "-p",
+      "gigiui-c",
+      "--",
+      "schema",
+      "--out",
+      irSchemaPath,
+      "--descriptors-out",
+      descriptorsJsonPath,
+    ],
+    { cwd: repoRoot, stdio: "inherit" },
+  );
+}
+
+// Load json-schema-to-typescript from packages/ir-types/node_modules
+const requireFromPkg = createRequire(path.join(irTypesDir, "package.json"));
+const { compile } = requireFromPkg("json-schema-to-typescript");
+
+const irSchema = JSON.parse(fs.readFileSync(irSchemaPath, "utf8"));
+
+const bannerComment = [
+  "/*",
+  " * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.",
+  " * Generated from crates/gigiui-ir via `node scripts/codegen-ir.mjs` (RFC-001 D-25).",
+  " */",
+].join("\n");
+
+const rawTs = await compile(irSchema, "IrApp", {
+  bannerComment,
+  unreachableDefinitions: true,
+  additionalProperties: false,
+  format: true,
+  style: {
+    semi: true,
+    singleQuote: false,
+    trailingComma: "all",
+    printWidth: 100,
+    endOfLine: "lf",
+  },
+});
+
+// Normalize line endings to LF for cross-OS bit-exact parity.
+const normalizedTs = rawTs.replace(/\r\n/g, "\n");
+fs.writeFileSync(generatedTsPath, normalizedTs, "utf8");
+
+// Generate typed descriptor catalog module from descriptors.v1.json
+const descriptorsRaw = fs.readFileSync(descriptorsJsonPath, "utf8").replace(/\r\n/g, "\n").trim();
+const descriptorsTs = `${bannerComment}
+
+export type BehaviorScope = "app" | "station";
+
+export interface PropDescriptor {
+  readonly ty: string;
+  readonly required: boolean;
+  readonly default: unknown;
+  readonly writes: boolean;
+}
+
+export interface ParamDescriptor {
+  readonly name: string;
+  readonly ty: string;
+}
+
+export interface TriggerDescriptor {
+  readonly binders: readonly ParamDescriptor[];
+}
+
+export interface ActionDescriptor {
+  readonly args: readonly ParamDescriptor[];
+  readonly variadic: boolean;
+  readonly return_ty: string;
+  readonly async: boolean;
+  readonly idempotent: boolean;
+}
+
+export interface ExprDescriptor {
+  readonly ty: string;
+}
+
+export interface BehaviorDescriptor {
+  readonly kind: string;
+  readonly version: number;
+  readonly singleton: string | null;
+  readonly scopes: readonly BehaviorScope[];
+  readonly props: Readonly<Record<string, PropDescriptor>>;
+  readonly triggers: Readonly<Record<string, TriggerDescriptor>>;
+  readonly actions: Readonly<Record<string, ActionDescriptor>>;
+  readonly expressions: Readonly<Record<string, ExprDescriptor>>;
+  readonly host_capabilities: readonly string[];
+}
+
+export interface WidgetDescriptor {
+  readonly kind: string;
+  readonly container: boolean;
+  readonly provides_row: boolean;
+  readonly props: Readonly<Record<string, PropDescriptor>>;
+  readonly triggers: Readonly<Record<string, TriggerDescriptor>>;
+}
+
+export interface DescriptorCatalog {
+  readonly behaviors: Readonly<Record<string, BehaviorDescriptor>>;
+  readonly singletons: Readonly<Record<string, string>>;
+  readonly common_widget_props: Readonly<Record<string, PropDescriptor>>;
+  readonly widgets: Readonly<Record<string, WidgetDescriptor>>;
+}
+
+export const BUILTIN_DESCRIPTORS: DescriptorCatalog = ${descriptorsRaw};
+`;
+
+fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8");
+console.log("Generated:", path.relative(repoRoot, irSchemaPath));
+console.log("Generated:", path.relative(repoRoot, descriptorsJsonPath));
+console.log("Generated:", path.relative(repoRoot, generatedTsPath));
+console.log("Generated:", path.relative(repoRoot, descriptorsTsPath));

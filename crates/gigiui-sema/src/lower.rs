@@ -100,6 +100,28 @@ impl Lowerer {
             if let Some(ver) = header.version() {
                 self.hir.version = unquote_plain(&ver);
             }
+            if let Some(meta) = header.meta_block() {
+                for entry in meta.entries() {
+                    let Some(key) = entry.key() else { continue };
+                    let Some(val) = entry.value() else { continue };
+                    match key.text() {
+                        "lang" => {
+                            if let Expr::Literal(lit) = val
+                                && let Some(tok) = lit.token()
+                                && let Ok(v) = tok.text().replace('_', "").parse::<u32>()
+                            {
+                                self.hir.lang = v;
+                            }
+                        }
+                        "theme" => {
+                            if let Expr::String(s) = val {
+                                self.hir.theme = Some(unquote_plain(&s));
+                            }
+                        }
+                        _ => {}
+                    }
+                }
+            }
         }
 
         // First collect stations/types/enums/configs/globals/apis/app behaviors & labels
@@ -407,7 +429,7 @@ impl Lowerer {
                     .method()
                     .map(|t| t.text().to_string())
                     .unwrap_or_default();
-                let path = ep.path().map(|s| unquote_plain(&s)).unwrap_or_default();
+                let path = ep.path().map(|s| unquote_template(&s)).unwrap_or_default();
                 let body_mode = ep.body_mode().map(|t| t.text().to_string());
                 let ep_id = self.hir.endpoints.alloc(EndpointDef {
                     api: api_id,
@@ -1515,16 +1537,28 @@ impl Lowerer {
                 ExprKind::Literal(l.token().map(|t| t.text().to_string()).unwrap_or_default())
             }
             Expr::String(s) => {
+                let mut parts = Vec::new();
                 let mut interps = Vec::new();
                 for part in s.parts() {
-                    if let ast::StringPart::Interp(interp) = part
-                        && let Some(inner) = interp.expr()
-                    {
-                        interps.push(self.lower_expr(&inner, env));
+                    match part {
+                        ast::StringPart::Text(tok) => {
+                            let text = unescape_string_segment(tok.text());
+                            if !text.is_empty() {
+                                parts.push(StringPartHir::Lit(text));
+                            }
+                        }
+                        ast::StringPart::Interp(interp) => {
+                            if let Some(inner) = interp.expr() {
+                                let eid = self.lower_expr(&inner, env);
+                                interps.push(eid);
+                                parts.push(StringPartHir::Expr(eid));
+                            }
+                        }
                     }
                 }
                 ExprKind::StringLit {
                     raw: unquote_plain(s),
+                    parts,
                     interps,
                 }
             }
@@ -2181,10 +2215,67 @@ struct StationWork {
     handlers: Vec<(HandlerId, ast::Event)>,
 }
 
-fn unquote_plain(s: &ast::StringLit) -> String {
+fn unquote_template(s: &ast::StringLit) -> String {
     let raw = s.syntax().text().to_string();
     raw.strip_prefix('"')
         .and_then(|r| r.strip_suffix('"'))
         .unwrap_or(&raw)
         .to_string()
+}
+
+fn unquote_plain(s: &ast::StringLit) -> String {
+    let mut out = String::new();
+    for part in s.parts() {
+        if let ast::StringPart::Text(tok) = part {
+            out.push_str(&unescape_string_segment(tok.text()));
+        }
+    }
+    out
+}
+
+fn unescape_string_segment(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\\' => match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('t') => out.push('\t'),
+                Some('r') => out.push('\r'),
+                Some('"') => out.push('"'),
+                Some('\\') => out.push('\\'),
+                Some('u') if chars.peek() == Some(&'{') => {
+                    chars.next();
+                    let mut hex = String::new();
+                    while let Some(&hc) = chars.peek() {
+                        chars.next();
+                        if hc == '}' {
+                            break;
+                        }
+                        hex.push(hc);
+                    }
+                    if let Ok(code) = u32::from_str_radix(&hex, 16)
+                        && let Some(ch) = char::from_u32(code)
+                    {
+                        out.push(ch);
+                    }
+                }
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            },
+            '{' if chars.peek() == Some(&'{') => {
+                chars.next();
+                out.push('{');
+            }
+            '}' if chars.peek() == Some(&'}') => {
+                chars.next();
+                out.push('}');
+            }
+            other => out.push(other),
+        }
+    }
+    out
 }

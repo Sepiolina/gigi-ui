@@ -11,8 +11,14 @@ repository.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+gigiui-behaviors.workspace = true
 gigiui-edit.workspace = true
 gigiui-ir.workspace = true
+gigiui-sema.workspace = true
+gigiui-syntax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
 
 [lints]
 workspace = true

@@ -1,0 +1,2827 @@
+---
+source: crates/gigiui-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:0365a527b5ea23def13e05c5e61dd94e3e9960d2780e68f39c791c0fb6db312a
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "MES Station (REST)",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": "industrial-dark",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "AudioCue@1",
+      "HttpClient@1",
+      "KeyInput@1",
+      "Timer@1",
+      "Toast@1"
+    ],
+    "host_capabilities": [
+      "audio",
+      "http"
+    ]
+  },
+  "config": [
+    {
+      "slot": 0,
+      "key": "mes_base_url",
+      "ty": {
+        "k": "string"
+      },
+      "default": null
+    },
+    {
+      "slot": 1,
+      "key": "refresh_every",
+      "ty": {
+        "k": "duration"
+      },
+      "default": {
+        "op": "duration_ms",
+        "ms": 5000
+      }
+    }
+  ],
+  "types": [
+    {
+      "id": 0,
+      "name": "WorkItem",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "serial",
+            "wire": "serial",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "status",
+            "wire": "status",
+            "ty": {
+              "k": "enum",
+              "id": 1
+            }
+          },
+          {
+            "name": "operation",
+            "wire": "operation",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "updated_at",
+            "wire": "updated_at",
+            "ty": {
+              "k": "timestamp"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "name": "LoginRequest",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "badge",
+            "wire": "badge",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "line_id",
+            "wire": "line_id",
+            "ty": {
+              "k": "string"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "Session",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "operator_id",
+            "wire": "operator_id",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "display_name",
+            "wire": "display_name",
+            "ty": {
+              "k": "string"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "ScanRequest",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "serial",
+            "wire": "serial",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "operator_id",
+            "wire": "operator_id",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "line_id",
+            "wire": "line_id",
+            "ty": {
+              "k": "string"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "name": "ScanResult",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "serial",
+            "wire": "serial",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "verdict",
+            "wire": "verdict",
+            "ty": {
+              "k": "enum",
+              "id": 1
+            }
+          },
+          {
+            "name": "message",
+            "wire": "message",
+            "ty": {
+              "k": "string"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "enums": [
+    {
+      "id": 0,
+      "name": "Phase",
+      "variants": [
+        {
+          "name": "Idle",
+          "wire": "Idle"
+        },
+        {
+          "name": "Submitting",
+          "wire": "Submitting"
+        },
+        {
+          "name": "Pass",
+          "wire": "Pass"
+        },
+        {
+          "name": "Fail",
+          "wire": "Fail"
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "ItemStatus",
+      "variants": [
+        {
+          "name": "Queued",
+          "wire": "QUEUED"
+        },
+        {
+          "name": "InProgress",
+          "wire": "IN_PROGRESS"
+        },
+        {
+          "name": "Passed",
+          "wire": "PASSED"
+        },
+        {
+          "name": "Failed",
+          "wire": "FAILED"
+        }
+      ]
+    }
+  ],
+  "globals": [
+    {
+      "slot": 0,
+      "name": "operator_id",
+      "ty": {
+        "k": "opt",
+        "of": {
+          "k": "string"
+        }
+      },
+      "init": {
+        "op": "null"
+      },
+      "writable_by": [
+        {
+          "scope": "station",
+          "station": 0
+        },
+        {
+          "scope": "app"
+        }
+      ]
+    },
+    {
+      "slot": 1,
+      "name": "operator_name",
+      "ty": {
+        "k": "string"
+      },
+      "init": {
+        "op": "string",
+        "value": ""
+      },
+      "writable_by": [
+        {
+          "scope": "station",
+          "station": 0
+        },
+        {
+          "scope": "app"
+        }
+      ]
+    },
+    {
+      "slot": 2,
+      "name": "line_id",
+      "ty": {
+        "k": "opt",
+        "of": {
+          "k": "string"
+        }
+      },
+      "init": {
+        "op": "null"
+      },
+      "writable_by": [
+        {
+          "scope": "station",
+          "station": 0
+        }
+      ]
+    },
+    {
+      "slot": 3,
+      "name": "scans_today",
+      "ty": {
+        "k": "int"
+      },
+      "init": {
+        "op": "int",
+        "value": 0
+      },
+      "writable_by": [
+        {
+          "scope": "station",
+          "station": 1
+        }
+      ]
+    }
+  ],
+  "apis": [
+    {
+      "id": 0,
+      "name": "Mes",
+      "base_url": {
+        "kind": "config",
+        "slot": 0,
+        "key": "mes_base_url"
+      },
+      "auth": {
+        "kind": "profile",
+        "name": "mes"
+      },
+      "timeout_ms": 5000,
+      "retry": {
+        "max": 2,
+        "backoff_ms": 250
+      },
+      "headers": {
+        "X-Line-Id": {
+          "op": "coalesce",
+          "lhs": {
+            "op": "global",
+            "slot": 2
+          },
+          "rhs": {
+            "op": "string",
+            "value": ""
+          }
+        }
+      },
+      "max_response_bytes": null,
+      "json_case": "camel",
+      "endpoints": [
+        {
+          "id": 0,
+          "name": "login",
+          "method": "POST",
+          "path": [
+            {
+              "seg": "lit",
+              "text": "/auth/operator"
+            }
+          ],
+          "body_mode": "json",
+          "idempotent": false,
+          "timeout_ms": null,
+          "retry": null,
+          "params": [
+            {
+              "name": "req",
+              "kind": "body",
+              "ty": {
+                "k": "type_ref",
+                "id": 1
+              }
+            }
+          ],
+          "response": {
+            "k": "type_ref",
+            "id": 2
+          }
+        },
+        {
+          "id": 1,
+          "name": "items",
+          "method": "GET",
+          "path": [
+            {
+              "seg": "lit",
+              "text": "/lines/"
+            },
+            {
+              "seg": "param",
+              "name": "line"
+            },
+            {
+              "seg": "lit",
+              "text": "/items"
+            }
+          ],
+          "body_mode": null,
+          "idempotent": true,
+          "timeout_ms": null,
+          "retry": null,
+          "params": [
+            {
+              "name": "line",
+              "kind": "path",
+              "ty": {
+                "k": "string"
+              }
+            },
+            {
+              "name": "limit",
+              "kind": "query",
+              "ty": {
+                "k": "int"
+              }
+            }
+          ],
+          "response": {
+            "k": "list",
+            "of": {
+              "k": "type_ref",
+              "id": 0
+            }
+          }
+        },
+        {
+          "id": 2,
+          "name": "scan",
+          "method": "POST",
+          "path": [
+            {
+              "seg": "lit",
+              "text": "/scans"
+            }
+          ],
+          "body_mode": "json",
+          "idempotent": false,
+          "timeout_ms": 8000,
+          "retry": null,
+          "params": [
+            {
+              "name": "req",
+              "kind": "body",
+              "ty": {
+                "k": "type_ref",
+                "id": 3
+              }
+            }
+          ],
+          "response": {
+            "k": "type_ref",
+            "id": 4
+          }
+        }
+      ]
+    }
+  ],
+  "app_scope": {
+    "behaviors": [
+      {
+        "id": 0,
+        "kind": "KeyInput",
+        "name": "app_keys",
+        "props": {
+          "hotkeys": {
+            "op": "list",
+            "items": [
+              {
+                "op": "builtin_variant",
+                "enum_name": "Key",
+                "variant": "F12"
+              }
+            ]
+          }
+        },
+        "src": [
+          1620,
+          1660
+        ]
+      }
+    ],
+    "handlers": [
+      {
+        "id": 0,
+        "label": null,
+        "trigger": {
+          "kind": "app_behavior",
+          "behavior": 0,
+          "event": "hotkey"
+        },
+        "binders": [
+          "key"
+        ],
+        "policy": {
+          "kind": "drop_if_busy",
+          "feedback": null
+        },
+        "guard": [
+          {
+            "expr": {
+              "op": "bin_op",
+              "operator": "==",
+              "lhs": {
+                "op": "binder",
+                "name": "key"
+              },
+              "rhs": {
+                "op": "builtin_variant",
+                "enum_name": "Key",
+                "variant": "F12"
+              }
+            },
+            "pattern": null
+          }
+        ],
+        "body": [
+          {
+            "act": "reset",
+            "place": {
+              "scope": "global",
+              "slot": 0,
+              "fields": []
+            },
+            "src": [
+              1843,
+              1867
+            ]
+          },
+          {
+            "act": "reset",
+            "place": {
+              "scope": "global",
+              "slot": 1,
+              "fields": []
+            },
+            "src": [
+              1872,
+              1898
+            ]
+          },
+          {
+            "act": "goto",
+            "station": 0,
+            "src": [
+              1903,
+              1913
+            ]
+          }
+        ],
+        "src": [
+          1793,
+          1917
+        ]
+      }
+    ]
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Login",
+      "title": {
+        "op": "string",
+        "value": "Sign in"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "badge",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 1,
+          "name": "line",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "coalesce",
+            "lhs": {
+              "op": "global",
+              "slot": 2
+            },
+            "rhs": {
+              "op": "string",
+              "value": "L01"
+            }
+          }
+        },
+        {
+          "slot": 2,
+          "name": "error",
+          "ty": {
+            "k": "opt",
+            "of": {
+              "k": "string"
+            }
+          },
+          "init": {
+            "op": "null"
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "KeyInput",
+          "name": "badge_scanner",
+          "props": {
+            "wedge": {
+              "op": "record",
+              "fields": {
+                "min_length": {
+                  "op": "int",
+                  "value": 4
+                },
+                "prefix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F9"
+                },
+                "suffix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "Enter"
+                }
+              }
+            }
+          },
+          "src": [
+            2125,
+            2211
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 16
+            },
+            "padding": {
+              "op": "int",
+              "value": 32
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Heading",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Operator sign-in"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                2277,
+                2320
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "TextInput",
+              "name": "badge",
+              "props": {
+                "autofocus": {
+                  "op": "bool",
+                  "value": true
+                },
+                "label": {
+                  "op": "string",
+                  "value": "Badge"
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 6
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 0,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                2327,
+                2419
+              ]
+            },
+            {
+              "id": 3,
+              "kind": "Select",
+              "name": "line",
+              "props": {
+                "label": {
+                  "op": "string",
+                  "value": "Line"
+                },
+                "options": {
+                  "op": "list",
+                  "items": [
+                    {
+                      "op": "string",
+                      "value": "L01"
+                    },
+                    {
+                      "op": "string",
+                      "value": "L02"
+                    },
+                    {
+                      "op": "string",
+                      "value": "L03"
+                    }
+                  ]
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 6
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 1,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                2426,
+                2568
+              ]
+            },
+            {
+              "id": 4,
+              "kind": "StatusBanner",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "coalesce",
+                  "lhs": {
+                    "op": "local",
+                    "slot": 2
+                  },
+                  "rhs": {
+                    "op": "string",
+                    "value": ""
+                  }
+                },
+                "tone": {
+                  "op": "builtin_variant",
+                  "enum_name": "Tone",
+                  "variant": "Danger"
+                },
+                "visible": {
+                  "op": "bin_op",
+                  "operator": "!=",
+                  "lhs": {
+                    "op": "local",
+                    "slot": 2
+                  },
+                  "rhs": {
+                    "op": "null"
+                  }
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                2575,
+                2712
+              ]
+            },
+            {
+              "id": 5,
+              "kind": "Button",
+              "name": "sign_in",
+              "props": {
+                "busy": {
+                  "op": "label_busy",
+                  "scope": {
+                    "scope": "station",
+                    "station": 0
+                  },
+                  "handler": 1
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Start shift"
+                },
+                "variant": {
+                  "op": "builtin_variant",
+                  "enum_name": "Variant",
+                  "variant": "Primary"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                2719,
+                2808
+              ]
+            }
+          ],
+          "src": [
+            2232,
+            2814
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "scan"
+          },
+          "binders": [
+            "code"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "binder",
+                "name": "code"
+              },
+              "src": [
+                2871,
+                2893
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 2,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "null"
+              },
+              "src": [
+                2900,
+                2922
+              ]
+            }
+          ],
+          "src": [
+            2835,
+            2928
+          ]
+        },
+        {
+          "id": 1,
+          "label": "login",
+          "trigger": {
+            "kind": "widget",
+            "widget": 5,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "when",
+              "branches": [
+                {
+                  "conditions": [
+                    {
+                      "expr": {
+                        "op": "bin_op",
+                        "operator": "==",
+                        "lhs": {
+                          "op": "local",
+                          "slot": 0
+                        },
+                        "rhs": {
+                          "op": "string",
+                          "value": ""
+                        }
+                      },
+                      "pattern": null
+                    }
+                  ],
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "string",
+                        "value": "Scan or type your badge"
+                      },
+                      "src": [
+                        3014,
+                        3057
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "audio",
+                      "action": "play",
+                      "args": [
+                        {
+                          "op": "builtin_variant",
+                          "enum_name": "Cue",
+                          "variant": "Warn"
+                        }
+                      ],
+                      "src": [
+                        3066,
+                        3086
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "conditions": null,
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "null"
+                      },
+                      "src": [
+                        3110,
+                        3132
+                      ]
+                    },
+                    {
+                      "act": "match",
+                      "scrutinee": {
+                        "op": "await_endpoint",
+                        "api": 0,
+                        "endpoint": 0,
+                        "args": [
+                          {
+                            "op": "record",
+                            "fields": {
+                              "badge": {
+                                "op": "local",
+                                "slot": 0
+                              },
+                              "line_id": {
+                                "op": "local",
+                                "slot": 1
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      "arms": [
+                        {
+                          "pat": {
+                            "pat": "construct",
+                            "ctor": "Ok",
+                            "args": [
+                              {
+                                "pat": "bind",
+                                "name": "s"
+                              }
+                            ]
+                          },
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "global",
+                                "slot": 0,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "s"
+                                },
+                                "field": "operator_id"
+                              },
+                              "src": [
+                                3243,
+                                3281
+                              ]
+                            },
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "global",
+                                "slot": 1,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "s"
+                                },
+                                "field": "display_name"
+                              },
+                              "src": [
+                                3294,
+                                3335
+                              ]
+                            },
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "global",
+                                "slot": 2,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "local",
+                                "slot": 1
+                              },
+                              "src": [
+                                3348,
+                                3379
+                              ]
+                            },
+                            {
+                              "act": "goto",
+                              "station": 1,
+                              "src": [
+                                3392,
+                                3406
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "pat": {
+                            "pat": "construct",
+                            "ctor": "Err",
+                            "args": [
+                              {
+                                "pat": "construct",
+                                "ctor": "Status",
+                                "args": [
+                                  {
+                                    "pat": "int",
+                                    "value": 401
+                                  },
+                                  {
+                                    "pat": "wildcard"
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 2,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "string",
+                                "value": "Unknown badge"
+                              },
+                              "src": [
+                                3466,
+                                3499
+                              ]
+                            },
+                            {
+                              "act": "call_singleton",
+                              "singleton": "audio",
+                              "action": "play",
+                              "args": [
+                                {
+                                  "op": "builtin_variant",
+                                  "enum_name": "Cue",
+                                  "variant": "Fail"
+                                }
+                              ],
+                              "src": [
+                                3512,
+                                3532
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "pat": {
+                            "pat": "construct",
+                            "ctor": "Err",
+                            "args": [
+                              {
+                                "pat": "bind",
+                                "name": "e"
+                              }
+                            ]
+                          },
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 2,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "interp",
+                                "parts": [
+                                  {
+                                    "part": "lit",
+                                    "text": "Sign-in failed: "
+                                  },
+                                  {
+                                    "part": "expr",
+                                    "expr": {
+                                      "op": "field",
+                                      "base": {
+                                        "op": "binder",
+                                        "name": "e"
+                                      },
+                                      "field": "message"
+                                    }
+                                  }
+                                ]
+                              },
+                              "src": [
+                                3579,
+                                3626
+                              ]
+                            },
+                            {
+                              "act": "call_singleton",
+                              "singleton": "audio",
+                              "action": "play",
+                              "args": [
+                                {
+                                  "op": "builtin_variant",
+                                  "enum_name": "Cue",
+                                  "variant": "Fail"
+                                }
+                              ],
+                              "src": [
+                                3639,
+                                3659
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3141,
+                        3681
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2981,
+                3689
+              ]
+            }
+          ],
+          "src": [
+            2934,
+            3695
+          ]
+        }
+      ]
+    },
+    {
+      "id": 1,
+      "name": "ShopFloor",
+      "title": {
+        "op": "string",
+        "value": "Shop floor"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "phase",
+          "ty": {
+            "k": "enum",
+            "id": 0
+          },
+          "init": {
+            "op": "variant",
+            "enum_id": 0,
+            "variant": 0
+          }
+        },
+        {
+          "slot": 1,
+          "name": "active_item",
+          "ty": {
+            "k": "opt",
+            "of": {
+              "k": "string"
+            }
+          },
+          "init": {
+            "op": "null"
+          }
+        },
+        {
+          "slot": 2,
+          "name": "message",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "Scan a serial number"
+          }
+        },
+        {
+          "slot": 3,
+          "name": "items",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "type_ref",
+              "id": 0
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": []
+          }
+        },
+        {
+          "slot": 4,
+          "name": "online",
+          "ty": {
+            "k": "bool"
+          },
+          "init": {
+            "op": "bool",
+            "value": true
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "KeyInput",
+          "name": "scanner",
+          "props": {
+            "hotkeys": {
+              "op": "list",
+              "items": [
+                {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F5"
+                },
+                {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "Escape"
+                }
+              ]
+            },
+            "wedge": {
+              "op": "record",
+              "fields": {
+                "min_length": {
+                  "op": "int",
+                  "value": 6
+                },
+                "prefix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F9"
+                },
+                "suffix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "Enter"
+                }
+              }
+            }
+          },
+          "src": [
+            3982,
+            4110
+          ]
+        },
+        {
+          "id": 1,
+          "kind": "Timer",
+          "name": "refresh",
+          "props": {
+            "autostart": {
+              "op": "bool",
+              "value": true
+            },
+            "every": {
+              "op": "config",
+              "slot": 1,
+              "key": "refresh_every"
+            },
+            "immediate": {
+              "op": "bool",
+              "value": true
+            }
+          },
+          "src": [
+            4115,
+            4194
+          ]
+        },
+        {
+          "id": 2,
+          "kind": "Timer",
+          "name": "banner_reset",
+          "props": {
+            "once": {
+              "op": "duration_ms",
+              "ms": 3000
+            }
+          },
+          "src": [
+            4199,
+            4230
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 12
+            },
+            "padding": {
+              "op": "int",
+              "value": 16
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "StatusBanner",
+              "name": "banner",
+              "props": {
+                "size": {
+                  "op": "builtin_variant",
+                  "enum_name": "Size",
+                  "variant": "Giant"
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "local",
+                  "slot": 2
+                },
+                "tone": {
+                  "op": "match",
+                  "scrutinee": {
+                    "op": "local",
+                    "slot": 0
+                  },
+                  "arms": [
+                    {
+                      "pat": {
+                        "pat": "variant",
+                        "enum_id": 0,
+                        "variant": 0
+                      },
+                      "value": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Neutral"
+                      }
+                    },
+                    {
+                      "pat": {
+                        "pat": "variant",
+                        "enum_id": 0,
+                        "variant": 1
+                      },
+                      "value": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Info"
+                      }
+                    },
+                    {
+                      "pat": {
+                        "pat": "variant",
+                        "enum_id": 0,
+                        "variant": 2
+                      },
+                      "value": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Success"
+                      }
+                    },
+                    {
+                      "pat": {
+                        "pat": "variant",
+                        "enum_id": 0,
+                        "variant": 3
+                      },
+                      "value": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Danger"
+                      }
+                    }
+                  ]
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                4296,
+                4596
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "KeyValue",
+              "name": null,
+              "props": {
+                "items": {
+                  "op": "list",
+                  "items": [
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "Operator"
+                        },
+                        "value": {
+                          "op": "global",
+                          "slot": 1
+                        }
+                      }
+                    },
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "Line"
+                        },
+                        "value": {
+                          "op": "coalesce",
+                          "lhs": {
+                            "op": "global",
+                            "slot": 2
+                          },
+                          "rhs": {
+                            "op": "string",
+                            "value": "-"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "Active item"
+                        },
+                        "value": {
+                          "op": "coalesce",
+                          "lhs": {
+                            "op": "local",
+                            "slot": 1
+                          },
+                          "rhs": {
+                            "op": "string",
+                            "value": "-"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "Scans today"
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "global",
+                                "slot": 3
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 9
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                4603,
+                4903
+              ]
+            },
+            {
+              "id": 3,
+              "kind": "Badge",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 3
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "if",
+                  "cond": {
+                    "op": "local",
+                    "slot": 4
+                  },
+                  "then_expr": {
+                    "op": "string",
+                    "value": "MES ONLINE"
+                  },
+                  "else_expr": {
+                    "op": "string",
+                    "value": "MES OFFLINE"
+                  }
+                },
+                "tone": {
+                  "op": "if",
+                  "cond": {
+                    "op": "local",
+                    "slot": 4
+                  },
+                  "then_expr": {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Success"
+                  },
+                  "else_expr": {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Danger"
+                  }
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                4910,
+                5091
+              ]
+            },
+            {
+              "id": 4,
+              "kind": "DataTable",
+              "name": "queue",
+              "props": {
+                "height": {
+                  "op": "int",
+                  "value": 420
+                },
+                "row_key": {
+                  "op": "string",
+                  "value": "serial"
+                },
+                "rows": {
+                  "op": "local",
+                  "slot": 3
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 5,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Serial"
+                    },
+                    "value": {
+                      "op": "field",
+                      "base": {
+                        "op": "row"
+                      },
+                      "field": "serial"
+                    },
+                    "width": {
+                      "op": "int",
+                      "value": 200
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    5185,
+                    5239
+                  ]
+                },
+                {
+                  "id": 6,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Operation"
+                    },
+                    "value": {
+                      "op": "field",
+                      "base": {
+                        "op": "row"
+                      },
+                      "field": "operation"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    5248,
+                    5296
+                  ]
+                },
+                {
+                  "id": 7,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Status"
+                    },
+                    "tone": {
+                      "op": "match",
+                      "scrutinee": {
+                        "op": "field",
+                        "base": {
+                          "op": "row"
+                        },
+                        "field": "status"
+                      },
+                      "arms": [
+                        {
+                          "pat": {
+                            "pat": "variant",
+                            "enum_id": 1,
+                            "variant": 2
+                          },
+                          "value": {
+                            "op": "builtin_variant",
+                            "enum_name": "Tone",
+                            "variant": "Success"
+                          }
+                        },
+                        {
+                          "pat": {
+                            "pat": "variant",
+                            "enum_id": 1,
+                            "variant": 3
+                          },
+                          "value": {
+                            "op": "builtin_variant",
+                            "enum_name": "Tone",
+                            "variant": "Danger"
+                          }
+                        },
+                        {
+                          "pat": {
+                            "pat": "or",
+                            "patterns": [
+                              {
+                                "pat": "variant",
+                                "enum_id": 1,
+                                "variant": 0
+                              },
+                              {
+                                "pat": "variant",
+                                "enum_id": 1,
+                                "variant": 1
+                              }
+                            ]
+                          },
+                          "value": {
+                            "op": "builtin_variant",
+                            "enum_name": "Tone",
+                            "variant": "Neutral"
+                          }
+                        }
+                      ]
+                    },
+                    "value": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "field",
+                            "base": {
+                              "op": "row"
+                            },
+                            "field": "status"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    5305,
+                    5594
+                  ]
+                },
+                {
+                  "id": 8,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Updated"
+                    },
+                    "value": {
+                      "op": "call_builtin",
+                      "name": "format_time",
+                      "args": [
+                        {
+                          "op": "field",
+                          "base": {
+                            "op": "row"
+                          },
+                          "field": "updated_at"
+                        },
+                        {
+                          "op": "string",
+                          "value": "HH:mm:ss"
+                        }
+                      ]
+                    },
+                    "width": {
+                      "op": "int",
+                      "value": 120
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    5603,
+                    5687
+                  ]
+                }
+              ],
+              "src": [
+                5098,
+                5695
+              ]
+            }
+          ],
+          "src": [
+            4251,
+            5701
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 1,
+            "event": "tick"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "global",
+                "slot": 2
+              },
+              "pattern": {
+                "pat": "construct",
+                "ctor": "Some",
+                "args": [
+                  {
+                    "pat": "bind",
+                    "name": "line"
+                  }
+                ]
+              }
+            }
+          ],
+          "body": [
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_endpoint",
+                "api": 0,
+                "endpoint": 1,
+                "args": [
+                  {
+                    "op": "binder",
+                    "name": "line"
+                  },
+                  {
+                    "op": "int",
+                    "value": 50
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "list"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "binder",
+                        "name": "list"
+                      },
+                      "src": [
+                        5936,
+                        5958
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 4,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "bool",
+                        "value": true
+                      },
+                      "src": [
+                        5969,
+                        5992
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "wildcard"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 4,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "bool",
+                        "value": false
+                      },
+                      "src": [
+                        6021,
+                        6045
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                5870,
+                6053
+              ]
+            }
+          ],
+          "src": [
+            5799,
+            6059
+          ]
+        },
+        {
+          "id": 1,
+          "label": "submit",
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "scan"
+          },
+          "binders": [
+            "code"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": {
+              "op": "builtin_variant",
+              "enum_name": "Cue",
+              "variant": "Warn"
+            }
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "global",
+                "slot": 0
+              },
+              "pattern": {
+                "pat": "construct",
+                "ctor": "Some",
+                "args": [
+                  {
+                    "pat": "bind",
+                    "name": "op"
+                  }
+                ]
+              }
+            },
+            {
+              "expr": {
+                "op": "global",
+                "slot": 2
+              },
+              "pattern": {
+                "pat": "construct",
+                "ctor": "Some",
+                "args": [
+                  {
+                    "pat": "bind",
+                    "name": "line"
+                  }
+                ]
+              }
+            }
+          ],
+          "body": [
+            {
+              "act": "call_behavior",
+              "scope": "station",
+              "behavior": 2,
+              "action": "stop",
+              "args": [],
+              "src": [
+                6297,
+                6316
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "variant",
+                "enum_id": 0,
+                "variant": 1
+              },
+              "src": [
+                6323,
+                6357
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 1,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "binder",
+                "name": "code"
+              },
+              "src": [
+                6364,
+                6392
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 2,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "interp",
+                "parts": [
+                  {
+                    "part": "lit",
+                    "text": "Submitting "
+                  },
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "binder",
+                      "name": "code"
+                    }
+                  },
+                  {
+                    "part": "lit",
+                    "text": "…"
+                  }
+                ]
+              },
+              "src": [
+                6399,
+                6441
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_endpoint",
+                "api": 0,
+                "endpoint": 2,
+                "args": [
+                  {
+                    "op": "record",
+                    "fields": {
+                      "line_id": {
+                        "op": "binder",
+                        "name": "line"
+                      },
+                      "operator_id": {
+                        "op": "binder",
+                        "name": "op"
+                      },
+                      "serial": {
+                        "op": "binder",
+                        "name": "code"
+                      }
+                    }
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "r"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "global",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "+=",
+                      "value": {
+                        "op": "int",
+                        "value": 1
+                      },
+                      "src": [
+                        6550,
+                        6577
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "field",
+                        "base": {
+                          "op": "binder",
+                          "name": "r"
+                        },
+                        "field": "message"
+                      },
+                      "src": [
+                        6588,
+                        6617
+                      ]
+                    },
+                    {
+                      "act": "when",
+                      "branches": [
+                        {
+                          "conditions": [
+                            {
+                              "expr": {
+                                "op": "bin_op",
+                                "operator": "==",
+                                "lhs": {
+                                  "op": "field",
+                                  "base": {
+                                    "op": "binder",
+                                    "name": "r"
+                                  },
+                                  "field": "verdict"
+                                },
+                                "rhs": {
+                                  "op": "variant",
+                                  "enum_id": 1,
+                                  "variant": 2
+                                }
+                              },
+                              "pattern": null
+                            }
+                          ],
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 0,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "variant",
+                                "enum_id": 0,
+                                "variant": 2
+                              },
+                              "src": [
+                                6678,
+                                6706
+                              ]
+                            },
+                            {
+                              "act": "call_singleton",
+                              "singleton": "audio",
+                              "action": "play",
+                              "args": [
+                                {
+                                  "op": "builtin_variant",
+                                  "enum_name": "Cue",
+                                  "variant": "Pass"
+                                }
+                              ],
+                              "src": [
+                                6719,
+                                6739
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "conditions": null,
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 0,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "variant",
+                                "enum_id": 0,
+                                "variant": 3
+                              },
+                              "src": [
+                                6771,
+                                6799
+                              ]
+                            },
+                            {
+                              "act": "call_singleton",
+                              "singleton": "audio",
+                              "action": "play",
+                              "args": [
+                                {
+                                  "op": "builtin_variant",
+                                  "enum_name": "Cue",
+                                  "variant": "Fail"
+                                }
+                              ],
+                              "src": [
+                                6812,
+                                6832
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        6628,
+                        6844
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "construct",
+                        "ctor": "Timeout",
+                        "args": []
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 0,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "variant",
+                        "enum_id": 0,
+                        "variant": 3
+                      },
+                      "src": [
+                        6891,
+                        6919
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "interp",
+                        "parts": [
+                          {
+                            "part": "lit",
+                            "text": "MES timeout — rescan "
+                          },
+                          {
+                            "part": "expr",
+                            "expr": {
+                              "op": "binder",
+                              "name": "code"
+                            }
+                          }
+                        ]
+                      },
+                      "src": [
+                        6930,
+                        6981
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "audio",
+                      "action": "play",
+                      "args": [
+                        {
+                          "op": "builtin_variant",
+                          "enum_name": "Cue",
+                          "variant": "Fail"
+                        }
+                      ],
+                      "src": [
+                        6992,
+                        7012
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "construct",
+                        "ctor": "Status",
+                        "args": [
+                          {
+                            "pat": "int",
+                            "value": 409
+                          },
+                          {
+                            "pat": "wildcard"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 0,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "variant",
+                        "enum_id": 0,
+                        "variant": 3
+                      },
+                      "src": [
+                        7066,
+                        7094
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "interp",
+                        "parts": [
+                          {
+                            "part": "expr",
+                            "expr": {
+                              "op": "binder",
+                              "name": "code"
+                            }
+                          },
+                          {
+                            "part": "lit",
+                            "text": " was already submitted"
+                          }
+                        ]
+                      },
+                      "src": [
+                        7105,
+                        7155
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "audio",
+                      "action": "play",
+                      "args": [
+                        {
+                          "op": "builtin_variant",
+                          "enum_name": "Cue",
+                          "variant": "Warn"
+                        }
+                      ],
+                      "src": [
+                        7166,
+                        7186
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 0,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "variant",
+                        "enum_id": 0,
+                        "variant": 3
+                      },
+                      "src": [
+                        7227,
+                        7255
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "interp",
+                        "parts": [
+                          {
+                            "part": "lit",
+                            "text": "Submit failed: "
+                          },
+                          {
+                            "part": "expr",
+                            "expr": {
+                              "op": "field",
+                              "base": {
+                                "op": "binder",
+                                "name": "e"
+                              },
+                              "field": "message"
+                            }
+                          }
+                        ]
+                      },
+                      "src": [
+                        7266,
+                        7314
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "audio",
+                      "action": "play",
+                      "args": [
+                        {
+                          "op": "builtin_variant",
+                          "enum_name": "Cue",
+                          "variant": "Fail"
+                        }
+                      ],
+                      "src": [
+                        7325,
+                        7345
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                6448,
+                7363
+              ]
+            },
+            {
+              "act": "call_behavior",
+              "scope": "station",
+              "behavior": 2,
+              "action": "start",
+              "args": [],
+              "src": [
+                7370,
+                7390
+              ]
+            }
+          ],
+          "src": [
+            6150,
+            7396
+          ]
+        },
+        {
+          "id": 2,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 2,
+            "event": "tick"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "variant",
+                "enum_id": 0,
+                "variant": 0
+              },
+              "src": [
+                7431,
+                7459
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 2,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "string",
+                "value": "Scan a serial number"
+              },
+              "src": [
+                7466,
+                7508
+              ]
+            },
+            {
+              "act": "reset",
+              "place": {
+                "scope": "local",
+                "slot": 1,
+                "fields": []
+              },
+              "src": [
+                7515,
+                7538
+              ]
+            }
+          ],
+          "src": [
+            7402,
+            7544
+          ]
+        },
+        {
+          "id": 3,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "hotkey"
+          },
+          "binders": [
+            "key"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "binder",
+                "name": "key"
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "builtin_variant",
+                    "enum_name": "Key",
+                    "variant": "F5"
+                  },
+                  "body": [
+                    {
+                      "act": "call_behavior",
+                      "scope": "station",
+                      "behavior": 1,
+                      "action": "restart",
+                      "args": [],
+                      "src": [
+                        7611,
+                        7628
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "builtin_variant",
+                    "enum_name": "Key",
+                    "variant": "Escape"
+                  },
+                  "body": [
+                    {
+                      "act": "goto",
+                      "station": 0,
+                      "src": [
+                        7651,
+                        7661
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "wildcard"
+                  },
+                  "body": [
+                    {
+                      "act": "stop",
+                      "src": [
+                        7675,
+                        7679
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                7581,
+                7687
+              ]
+            }
+          ],
+          "src": [
+            7550,
+            7693
+          ]
+        },
+        {
+          "id": 4,
+          "label": null,
+          "trigger": {
+            "kind": "station_lifecycle",
+            "event": "exit"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "call_singleton",
+              "singleton": "toast",
+              "action": "info",
+              "args": [
+                {
+                  "op": "string",
+                  "value": "Leaving shop floor"
+                }
+              ],
+              "src": [
+                7871,
+                7903
+              ]
+            }
+          ],
+          "src": [
+            7847,
+            7909
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/mes_station_rest.gigiui"
+  }
+}

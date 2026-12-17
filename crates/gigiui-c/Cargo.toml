@@ -12,10 +12,12 @@ name = "gigiui-c"
 path = "src/main.rs"
 
 [dependencies]
+gigiui-behaviors.workspace = true
 gigiui-ir.workspace = true
 gigiui-pkg.workspace = true
 gigiui-sema.workspace = true
 gigiui-syntax.workspace = true
+serde_json.workspace = true
 
 [lints]
 workspace = true

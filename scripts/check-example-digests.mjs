@@ -1,0 +1,36 @@
+#!/usr/bin/env node
+/**
+ * Builds every reference app listed in `tests/fixtures/ir/digests.json` via `gigiui-c build --digest`
+ * and asserts bit-identical cross-OS BLAKE3 digests (RFC-001 §13.1, §13.3).
+ */
+
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const repoRoot = path.resolve(__dirname, "..");
+const digestsPath = path.join(repoRoot, "tests", "fixtures", "ir", "digests.json");
+
+const expected = JSON.parse(fs.readFileSync(digestsPath, "utf8"));
+let failed = false;
+
+for (const [relPath, expectedDigest] of Object.entries(expected)) {
+  const actualDigest = execFileSync(
+    "cargo",
+    ["run", "-q", "-p", "gigiui-c", "--", "build", "--deny-warnings", "--digest", relPath],
+    { cwd: repoRoot, encoding: "utf8" },
+  ).trim();
+
+  if (actualDigest !== expectedDigest) {
+    console.error(`MISMATCH for ${relPath}:\n  expected: ${expectedDigest}\n  actual:   ${actualDigest}`);
+    failed = true;
+  } else {
+    console.log(`OK ${relPath} -> ${actualDigest}`);
+  }
+}
+
+if (failed) {
+  process.exit(1);
+}

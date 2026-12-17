@@ -170,6 +170,19 @@ struct WidgetCatalogFile {
     widgets: Vec<WidgetDescriptor>,
 }
 
+/// Serializable snapshot of the full built-in descriptor registry (exported to TS and WASM).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct DescriptorCatalog {
+    /// Behavior descriptors keyed by behavior kind name.
+    pub behaviors: BTreeMap<String, BehaviorDescriptor>,
+    /// Singleton name → behavior kind mapping (`audio` → `AudioCue`, `toast` → `Toast`).
+    pub singletons: BTreeMap<String, String>,
+    /// Common properties shared by all widgets.
+    pub common_widget_props: BTreeMap<String, PropDescriptor>,
+    /// Widget descriptors keyed by widget kind name.
+    pub widgets: BTreeMap<String, WidgetDescriptor>,
+}
+
 /// Immutable registry of all built-in behaviors, singletons, and widgets.
 #[derive(Debug, Clone)]
 pub struct DescriptorRegistry {
@@ -252,6 +265,17 @@ impl DescriptorRegistry {
     /// Iterates over all registered widgets.
     pub fn widgets(&self) -> impl Iterator<Item = &WidgetDescriptor> {
         self.widgets.values()
+    }
+
+    /// Exports a deterministic, serializable snapshot of all behaviors, singletons, and widgets.
+    #[must_use]
+    pub fn to_catalog(&self) -> DescriptorCatalog {
+        DescriptorCatalog {
+            behaviors: self.behaviors.clone(),
+            singletons: self.singletons.clone(),
+            common_widget_props: self.common_widget_props.clone(),
+            widgets: self.widgets.clone(),
+        }
     }
 }
 

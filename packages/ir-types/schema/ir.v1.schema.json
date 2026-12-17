@@ -1,0 +1,3703 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "definitions": {
+    "IrAction": {
+      "description": "Executable statement/action in an event handler body (RFC-001 §7.1, §9.5).",
+      "oneOf": [
+        {
+          "description": "Synchronous state write (`set place (=|+=|-=) value`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "set"
+              ],
+              "type": "string"
+            },
+            "op": {
+              "description": "Assignment operator (`\"=\"`, `\"+=\"`, `\"-=\"`).",
+              "type": "string"
+            },
+            "place": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrPlace"
+                }
+              ],
+              "description": "Target state place."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "value": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Right-hand expression."
+            }
+          },
+          "required": [
+            "act",
+            "op",
+            "place",
+            "src",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Reset a state place back to its declared initializer (`reset place`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "reset"
+              ],
+              "type": "string"
+            },
+            "place": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrPlace"
+                }
+              ],
+              "description": "Target state place."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "place",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Immutable lexical binding (`let name = value`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "let"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "description": "Binding name.",
+              "type": "string"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "value": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Initializer expression."
+            }
+          },
+          "required": [
+            "act",
+            "name",
+            "src",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Synchronous behavior action call (e.g. `refresh.restart()`, `feed.open(id)`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "call_behavior"
+              ],
+              "type": "string"
+            },
+            "action": {
+              "description": "Action name.",
+              "type": "string"
+            },
+            "args": {
+              "description": "Evaluated positional arguments.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "behavior": {
+              "description": "Behavior ID within `scope`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "scope": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrBehaviorScope"
+                }
+              ],
+              "description": "Behavior owning scope (`app` or `station`)."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "action",
+            "args",
+            "behavior",
+            "scope",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Synchronous singleton action call (`audio.play(Cue.Pass)`, `toast.info(...)`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "call_singleton"
+              ],
+              "type": "string"
+            },
+            "action": {
+              "description": "Action name (`play`, `info`, `warn`, `error`, `success`).",
+              "type": "string"
+            },
+            "args": {
+              "description": "Evaluated positional arguments.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "singleton": {
+              "description": "Singleton name (`audio`, `toast`).",
+              "type": "string"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "action",
+            "args",
+            "singleton",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Synchronous widget action call.",
+          "properties": {
+            "act": {
+              "enum": [
+                "call_widget"
+              ],
+              "type": "string"
+            },
+            "action": {
+              "description": "Action name.",
+              "type": "string"
+            },
+            "args": {
+              "description": "Evaluated positional arguments.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "widget": {
+              "description": "Station-local widget ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "act",
+            "action",
+            "args",
+            "src",
+            "widget"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Discarded `await` of an API endpoint call.",
+          "properties": {
+            "act": {
+              "enum": [
+                "await_endpoint"
+              ],
+              "type": "string"
+            },
+            "api": {
+              "description": "API ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "args": {
+              "description": "Positional argument expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "endpoint": {
+              "description": "Endpoint ID within `api`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "api",
+            "args",
+            "endpoint",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Discarded `await` of an async behavior action.",
+          "properties": {
+            "act": {
+              "enum": [
+                "await_behavior"
+              ],
+              "type": "string"
+            },
+            "action": {
+              "description": "Action name.",
+              "type": "string"
+            },
+            "args": {
+              "description": "Positional argument expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "behavior": {
+              "description": "Behavior ID within `scope`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "scope": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrBehaviorScope"
+                }
+              ],
+              "description": "Behavior owning scope (`app` or `station`)."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "action",
+            "args",
+            "behavior",
+            "scope",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Sub-event conditional chain (`when ... else when ... else ...`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "when"
+              ],
+              "type": "string"
+            },
+            "branches": {
+              "description": "Ordered branches.",
+              "items": {
+                "$ref": "#/definitions/IrWhenBranch"
+              },
+              "type": "array"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "branches",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Exhaustive statement-level `match`.",
+          "properties": {
+            "act": {
+              "enum": [
+                "match"
+              ],
+              "type": "string"
+            },
+            "arms": {
+              "description": "Ordered arms.",
+              "items": {
+                "$ref": "#/definitions/IrMatchActionArm"
+              },
+              "type": "array"
+            },
+            "scrutinee": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Scrutinee expression (commonly an `await_endpoint` or `await_behavior`)."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "arms",
+            "scrutinee",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Snapshot loop (`for x in list { ... }`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "for"
+              ],
+              "type": "string"
+            },
+            "binder": {
+              "description": "Loop variable name.",
+              "type": "string"
+            },
+            "body": {
+              "description": "Body actions.",
+              "items": {
+                "$ref": "#/definitions/IrAction"
+              },
+              "type": "array"
+            },
+            "iterable": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "List expression snapshotted before iteration."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "binder",
+            "body",
+            "iterable",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Cancellable delay (`wait <duration>`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "wait"
+              ],
+              "type": "string"
+            },
+            "duration": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Duration expression (milliseconds)."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "duration",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Terminal station transition (`goto Station`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "goto"
+              ],
+              "type": "string"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            },
+            "station": {
+              "description": "Target station ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "act",
+            "src",
+            "station"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Terminate the current handler run normally (`stop`).",
+          "properties": {
+            "act": {
+              "enum": [
+                "stop"
+              ],
+              "type": "string"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Bare expression statement evaluated for its side effects or discarded value.",
+          "properties": {
+            "act": {
+              "enum": [
+                "expr"
+              ],
+              "type": "string"
+            },
+            "expr": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Expression."
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "expr",
+            "src"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrApi": {
+      "description": "HTTP/SSE API block (`api Mes { ... }`).",
+      "properties": {
+        "auth": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrAuth"
+            }
+          ],
+          "description": "Authentication strategy."
+        },
+        "base_url": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrBaseUrl"
+            }
+          ],
+          "description": "Statically analyzable base URL."
+        },
+        "endpoints": {
+          "description": "Endpoints declared in this API (indexed by local `id`).",
+          "items": {
+            "$ref": "#/definitions/IrEndpoint"
+          },
+          "type": "array"
+        },
+        "headers": {
+          "additionalProperties": {
+            "$ref": "#/definitions/IrExpr"
+          },
+          "description": "Dynamic headers evaluated on each request.",
+          "type": "object"
+        },
+        "id": {
+          "description": "Zero-based API ID.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "json_case": {
+          "description": "Optional JSON wire key casing convention (`\"camel\"`, `\"snake\"`, `\"pascal\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_response_bytes": {
+          "description": "Optional maximum response payload size in bytes.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "API name.",
+          "type": "string"
+        },
+        "retry": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/IrRetry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional default retry policy (applied to idempotent endpoints only)."
+        },
+        "timeout_ms": {
+          "description": "Default request timeout in milliseconds.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "auth",
+        "base_url",
+        "endpoints",
+        "headers",
+        "id",
+        "name",
+        "timeout_ms"
+      ],
+      "type": "object"
+    },
+    "IrAppMeta": {
+      "description": "Application header metadata.",
+      "properties": {
+        "lang": {
+          "description": "DSL language version (`lang = 1`).",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "Human-readable application name.",
+          "type": "string"
+        },
+        "start_station": {
+          "description": "Station ID entered automatically after `app.start`.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "theme": {
+          "description": "Optional industrial theme identifier (`industrial-dark`, `industrial-light`, …).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "description": "Application semantic version string.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "lang",
+        "name",
+        "start_station",
+        "version"
+      ],
+      "type": "object"
+    },
+    "IrAppScope": {
+      "description": "Application-scoped behaviors and event handlers.",
+      "properties": {
+        "behaviors": {
+          "description": "App-scoped behavior instances (live across all stations).",
+          "items": {
+            "$ref": "#/definitions/IrBehavior"
+          },
+          "type": "array"
+        },
+        "handlers": {
+          "description": "App-scoped event handlers.",
+          "items": {
+            "$ref": "#/definitions/IrHandler"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "behaviors",
+        "handlers"
+      ],
+      "type": "object"
+    },
+    "IrAuth": {
+      "description": "Authentication mechanism for an [`IrApi`].",
+      "oneOf": [
+        {
+          "description": "Unauthenticated requests.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "none"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Host-managed credential profile (`auth = profile(\"name\")`).",
+          "properties": {
+            "kind": {
+              "enum": [
+                "profile"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "description": "Profile name in `station.toml` `[profiles.<name>]`.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Dynamic in-DSL bearer token (`auth = bearer(expr)`).",
+          "properties": {
+            "expr": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Expression yielding a bearer token string."
+            },
+            "kind": {
+              "enum": [
+                "bearer"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "expr",
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrBaseUrl": {
+      "description": "Static base URL source for an [`IrApi`].",
+      "oneOf": [
+        {
+          "description": "Plain static string literal.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "literal"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "URL string.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Reference to a `config` slot resolved by the host from `station.toml`.",
+          "properties": {
+            "key": {
+              "description": "Config key name.",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "config"
+              ],
+              "type": "string"
+            },
+            "slot": {
+              "description": "Config slot index.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "key",
+            "kind",
+            "slot"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrBehavior": {
+      "description": "Behavior instance declaration (`Timer refresh { ... }`).",
+      "properties": {
+        "id": {
+          "description": "Zero-based ID within its owning scope (`app_scope` or `station`).",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "kind": {
+          "description": "Behavior kind (`Timer`, `KeyInput`, `FilePicker`, `HttpStream`, …).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Instance name.",
+          "type": "string"
+        },
+        "props": {
+          "additionalProperties": {
+            "$ref": "#/definitions/IrExpr"
+          },
+          "description": "Evaluated configuration properties.",
+          "type": "object"
+        },
+        "src": {
+          "description": "Original source byte span.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "props",
+        "src"
+      ],
+      "type": "object"
+    },
+    "IrBehaviorScope": {
+      "description": "Behavior scope qualifier (`app` vs `station`).",
+      "oneOf": [
+        {
+          "description": "App-scoped behavior (`app_scope.behaviors[id]`).",
+          "enum": [
+            "app"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Station-scoped behavior (`stations[current].behaviors[id]`).",
+          "enum": [
+            "station"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "IrCondition": {
+      "description": "Condition in an event guard or `when` branch (`expr` or `expr is pattern`).",
+      "properties": {
+        "expr": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrExpr"
+            }
+          ],
+          "description": "Scrutinee or boolean expression."
+        },
+        "pattern": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/IrPattern"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional pattern (`null` means boolean condition)."
+        }
+      },
+      "required": [
+        "expr"
+      ],
+      "type": "object"
+    },
+    "IrConfigField": {
+      "description": "Declared `config` field.",
+      "properties": {
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/IrExpr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional default literal expression (`null` means required at boot)."
+        },
+        "key": {
+          "description": "Key name looked up in `station.toml` `[config]`.",
+          "type": "string"
+        },
+        "slot": {
+          "description": "Zero-based slot index.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "ty": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTy"
+            }
+          ],
+          "description": "Resolved field type."
+        }
+      },
+      "required": [
+        "key",
+        "slot",
+        "ty"
+      ],
+      "type": "object"
+    },
+    "IrEndpoint": {
+      "description": "Single HTTP or SSE endpoint inside an [`IrApi`].",
+      "properties": {
+        "body_mode": {
+          "description": "Optional request body encoding (`\"json\"`, `\"multipart\"`, `\"form\"`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Zero-based endpoint ID within its owning [`IrApi`].",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "idempotent": {
+          "description": "Whether retrying or cancelling this endpoint is idempotent.",
+          "type": "boolean"
+        },
+        "method": {
+          "description": "HTTP method (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `SSE`).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Endpoint name.",
+          "type": "string"
+        },
+        "params": {
+          "description": "Ordered parameters matching call-site argument order.",
+          "items": {
+            "$ref": "#/definitions/IrEndpointParam"
+          },
+          "type": "array"
+        },
+        "path": {
+          "description": "Parsed path template segments.",
+          "items": {
+            "$ref": "#/definitions/IrPathSegment"
+          },
+          "type": "array"
+        },
+        "response": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTy"
+            }
+          ],
+          "description": "Decoded response payload type (`T` in `Result<T, HttpError>`, or SSE item type)."
+        },
+        "retry": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/IrRetry"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional per-endpoint retry override."
+        },
+        "timeout_ms": {
+          "description": "Optional per-endpoint timeout override in milliseconds.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "idempotent",
+        "method",
+        "name",
+        "params",
+        "path",
+        "response"
+      ],
+      "type": "object"
+    },
+    "IrEndpointParam": {
+      "description": "Single parameter of an [`IrEndpoint`].",
+      "properties": {
+        "kind": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrParamKind"
+            }
+          ],
+          "description": "Resolved wire placement (`path`, `query`, `header`, `body`, `part`)."
+        },
+        "name": {
+          "description": "Parameter name.",
+          "type": "string"
+        },
+        "ty": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTy"
+            }
+          ],
+          "description": "Parameter type."
+        }
+      },
+      "required": [
+        "kind",
+        "name",
+        "ty"
+      ],
+      "type": "object"
+    },
+    "IrEnumDecl": {
+      "description": "Declared user `enum`.",
+      "properties": {
+        "id": {
+          "description": "Zero-based enum ID.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "Enum name.",
+          "type": "string"
+        },
+        "variants": {
+          "description": "Ordered variants (indexed by discriminant `0..N`).",
+          "items": {
+            "$ref": "#/definitions/IrEnumVariant"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "variants"
+      ],
+      "type": "object"
+    },
+    "IrEnumVariant": {
+      "description": "Single variant inside an [`IrEnumDecl`].",
+      "properties": {
+        "name": {
+          "description": "DSL variant name (`Passed`).",
+          "type": "string"
+        },
+        "wire": {
+          "description": "JSON wire representation (`\"PASSED\"`, or identical to `name` if not overridden).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "IrExpr": {
+      "description": "Pure or awaitable expression node (RFC-001 §7.1).",
+      "oneOf": [
+        {
+          "description": "`none` / `null` literal.",
+          "properties": {
+            "op": {
+              "enum": [
+                "null"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Boolean literal.",
+          "properties": {
+            "op": {
+              "enum": [
+                "bool"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Literal boolean value.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "53-bit safe integer literal.",
+          "properties": {
+            "op": {
+              "enum": [
+                "int"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Literal integer value.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "IEEE-754 float literal.",
+          "properties": {
+            "op": {
+              "enum": [
+                "float"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Literal float value.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Plain string literal (unescaped).",
+          "properties": {
+            "op": {
+              "enum": [
+                "string"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Literal string value.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "op",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Pre-parsed duration literal in milliseconds.",
+          "properties": {
+            "ms": {
+              "description": "Milliseconds.",
+              "format": "uint64",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "duration_ms"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "ms",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Config value lookup (`config.<key>`).",
+          "properties": {
+            "key": {
+              "description": "Config key name.",
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "config"
+              ],
+              "type": "string"
+            },
+            "slot": {
+              "description": "Zero-based config slot.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "key",
+            "op",
+            "slot"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Global state read (`global.<field>`).",
+          "properties": {
+            "op": {
+              "enum": [
+                "global"
+              ],
+              "type": "string"
+            },
+            "slot": {
+              "description": "Global slot index.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "slot"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Station-local state read (`local.<field>`).",
+          "properties": {
+            "op": {
+              "enum": [
+                "local"
+              ],
+              "type": "string"
+            },
+            "slot": {
+              "description": "Station-local slot index.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "slot"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Lexical binding read (trigger binder, `let`, `for`, `is`/match binding).",
+          "properties": {
+            "name": {
+              "description": "Binding name.",
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "binder"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Implicit `row` binding inside `DataTable` / `LogView`.",
+          "properties": {
+            "op": {
+              "enum": [
+                "row"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Record or object field access (`base.field`).",
+          "properties": {
+            "base": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Receiver expression."
+            },
+            "field": {
+              "description": "Field name.",
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "field"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "base",
+            "field",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Safe indexing (`base[index]`, returns `T?`).",
+          "properties": {
+            "base": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Collection expression."
+            },
+            "index": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Index expression."
+            },
+            "op": {
+              "enum": [
+                "index"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "base",
+            "index",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "User-declared enum variant (`Phase.Idle`).",
+          "properties": {
+            "enum_id": {
+              "description": "Enum ID in `enums`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "variant"
+              ],
+              "type": "string"
+            },
+            "variant": {
+              "description": "Zero-based variant index in `enums[enum_id].variants`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "enum_id",
+            "op",
+            "variant"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Built-in enum variant (`Tone.Success`, `Key.F9`, `Cue.Pass`, `Variant.Primary`, `Size.Giant`).",
+          "properties": {
+            "enum_name": {
+              "description": "Built-in enum name.",
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "builtin_variant"
+              ],
+              "type": "string"
+            },
+            "variant": {
+              "description": "Variant name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "enum_name",
+            "op",
+            "variant"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Built-in tagged constructor (`Ok`, `Err`, `Some`, `None`, `Status`, `Timeout`, `Saved`, …).",
+          "properties": {
+            "args": {
+              "description": "Constructor payload arguments.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "ctor": {
+              "description": "Constructor name.",
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "construct"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "args",
+            "ctor",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Pure built-in function call (`len`, `trim`, `format_time`, `now`, …).",
+          "properties": {
+            "args": {
+              "description": "Positional argument expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "name": {
+              "description": "Function name.",
+              "type": "string"
+            },
+            "op": {
+              "enum": [
+                "call_builtin"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "args",
+            "name",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Read-only reactive expression on a behavior instance (`refresh.running`, `feed.connected`).",
+          "properties": {
+            "behavior": {
+              "description": "Behavior ID within `scope`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "behavior_expr"
+              ],
+              "type": "string"
+            },
+            "prop": {
+              "description": "Property name.",
+              "type": "string"
+            },
+            "scope": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrBehaviorScope"
+                }
+              ],
+              "description": "Behavior owning scope."
+            }
+          },
+          "required": [
+            "behavior",
+            "op",
+            "prop",
+            "scope"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Reference to an SSE endpoint passed as `HttpStream.source`.",
+          "properties": {
+            "api": {
+              "description": "API ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "endpoint": {
+              "description": "Endpoint ID within `api`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "sse_endpoint"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "api",
+            "endpoint",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Reactive busy indicator of a labeled event handler (`login.busy`).",
+          "properties": {
+            "handler": {
+              "description": "Handler ID within `scope`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "label_busy"
+              ],
+              "type": "string"
+            },
+            "scope": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrScopeRef"
+                }
+              ],
+              "description": "Scope owning the handler."
+            }
+          },
+          "required": [
+            "handler",
+            "op",
+            "scope"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Record or map literal (`{ a: 1, b: \"x\" }`).",
+          "properties": {
+            "fields": {
+              "additionalProperties": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "description": "Field/entry map (sorted keys for canonical JCS).",
+              "type": "object"
+            },
+            "op": {
+              "enum": [
+                "record"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fields",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "List literal (`[a, b, c]`).",
+          "properties": {
+            "items": {
+              "description": "Ordered element expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "op": {
+              "enum": [
+                "list"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "items",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Unary operator (`\"-\"`, `\"not\"`).",
+          "properties": {
+            "expr": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Operand expression."
+            },
+            "op": {
+              "enum": [
+                "un_op"
+              ],
+              "type": "string"
+            },
+            "operator": {
+              "description": "Operator token.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "expr",
+            "op",
+            "operator"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Binary operator (`+`, `-`, `*`, `/`, `%`, `==`, `!=`, `<`, `<=`, `>`, `>=`, `and`, `or`).",
+          "properties": {
+            "lhs": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Left operand."
+            },
+            "op": {
+              "enum": [
+                "bin_op"
+              ],
+              "type": "string"
+            },
+            "operator": {
+              "description": "Operator token.",
+              "type": "string"
+            },
+            "rhs": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Right operand."
+            }
+          },
+          "required": [
+            "lhs",
+            "op",
+            "operator",
+            "rhs"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Null-coalescing operator (`lhs ?? rhs`).",
+          "properties": {
+            "lhs": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Optional left operand."
+            },
+            "op": {
+              "enum": [
+                "coalesce"
+              ],
+              "type": "string"
+            },
+            "rhs": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Fallback right operand."
+            }
+          },
+          "required": [
+            "lhs",
+            "op",
+            "rhs"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Conditional expression (`if cond then a else b`).",
+          "properties": {
+            "cond": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Boolean condition."
+            },
+            "else_expr": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Else-branch expression."
+            },
+            "op": {
+              "enum": [
+                "if"
+              ],
+              "type": "string"
+            },
+            "then_expr": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Then-branch expression."
+            }
+          },
+          "required": [
+            "cond",
+            "else_expr",
+            "op",
+            "then_expr"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Exhaustive expression-level `match`.",
+          "properties": {
+            "arms": {
+              "description": "Ordered arms.",
+              "items": {
+                "$ref": "#/definitions/IrMatchExprArm"
+              },
+              "type": "array"
+            },
+            "op": {
+              "enum": [
+                "match"
+              ],
+              "type": "string"
+            },
+            "scrutinee": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Scrutinee expression."
+            }
+          },
+          "required": [
+            "arms",
+            "op",
+            "scrutinee"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "String interpolation (`\"Submitting {code}…\"`).",
+          "properties": {
+            "op": {
+              "enum": [
+                "interp"
+              ],
+              "type": "string"
+            },
+            "parts": {
+              "description": "Ordered literal and expression parts.",
+              "items": {
+                "$ref": "#/definitions/IrInterpPart"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "op",
+            "parts"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Await an HTTP endpoint call (`await Mes.scan(...)`).",
+          "properties": {
+            "api": {
+              "description": "API ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "args": {
+              "description": "Positional argument expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "endpoint": {
+              "description": "Endpoint ID within `api`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "await_endpoint"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "api",
+            "args",
+            "endpoint",
+            "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Await an async behavior action (`await picker.open()`, `await picker.save_as(...)`).",
+          "properties": {
+            "action": {
+              "description": "Action name.",
+              "type": "string"
+            },
+            "args": {
+              "description": "Positional argument expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "behavior": {
+              "description": "Behavior ID within `scope`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "await_behavior"
+              ],
+              "type": "string"
+            },
+            "scope": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrBehaviorScope"
+                }
+              ],
+              "description": "Behavior owning scope."
+            }
+          },
+          "required": [
+            "action",
+            "args",
+            "behavior",
+            "op",
+            "scope"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrGlobalSlot": {
+      "description": "Cross-station `global` state slot.",
+      "properties": {
+        "init": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrExpr"
+            }
+          ],
+          "description": "Pure constant initializer expression."
+        },
+        "name": {
+          "description": "Global field name.",
+          "type": "string"
+        },
+        "slot": {
+          "description": "Zero-based slot index.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "ty": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTy"
+            }
+          ],
+          "description": "Resolved slot type."
+        },
+        "writable_by": {
+          "description": "Optional compile-time write guard (`null` = writable from any scope).",
+          "items": {
+            "$ref": "#/definitions/IrScopeRef"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "init",
+        "name",
+        "slot",
+        "ty"
+      ],
+      "type": "object"
+    },
+    "IrHandler": {
+      "description": "Compiled event handler (`on <trigger> [as label] [policy] [when guard] { body }`).",
+      "properties": {
+        "binders": {
+          "description": "Ordered trigger binder names.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "body": {
+          "description": "Sequential action statements.",
+          "items": {
+            "$ref": "#/definitions/IrAction"
+          },
+          "type": "array"
+        },
+        "guard": {
+          "description": "Dispatch-time guard conditions (`when ...`).",
+          "items": {
+            "$ref": "#/definitions/IrCondition"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "Zero-based handler ID within its owning scope (`app_scope` or `station`).",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "label": {
+          "description": "Optional `as <label>` name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "policy": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrPolicy"
+            }
+          ],
+          "description": "Concurrency policy."
+        },
+        "src": {
+          "description": "Original source byte span.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "trigger": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTrigger"
+            }
+          ],
+          "description": "Trigger source."
+        }
+      },
+      "required": [
+        "binders",
+        "body",
+        "guard",
+        "id",
+        "policy",
+        "src",
+        "trigger"
+      ],
+      "type": "object"
+    },
+    "IrInterpPart": {
+      "description": "Segment inside an interpolated string expression ([`IrExpr::Interp`]).",
+      "oneOf": [
+        {
+          "description": "Static unescaped literal text chunk.",
+          "properties": {
+            "part": {
+              "enum": [
+                "lit"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "description": "Literal text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Interpolated expression formatted to string.",
+          "properties": {
+            "expr": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                }
+              ],
+              "description": "Expression to evaluate and stringify."
+            },
+            "part": {
+              "enum": [
+                "expr"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "expr",
+            "part"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrLocalSlot": {
+      "description": "Station-private `local` state slot.",
+      "properties": {
+        "init": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrExpr"
+            }
+          ],
+          "description": "Initializer expression evaluated on every `station.enter`."
+        },
+        "name": {
+          "description": "Local field name.",
+          "type": "string"
+        },
+        "slot": {
+          "description": "Zero-based station-local slot index (matches declaration order).",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "ty": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTy"
+            }
+          ],
+          "description": "Resolved slot type."
+        }
+      },
+      "required": [
+        "init",
+        "name",
+        "slot",
+        "ty"
+      ],
+      "type": "object"
+    },
+    "IrMatchActionArm": {
+      "description": "Single arm in a statement-level [`IrAction::Match`].",
+      "properties": {
+        "body": {
+          "description": "Arm body actions.",
+          "items": {
+            "$ref": "#/definitions/IrAction"
+          },
+          "type": "array"
+        },
+        "pat": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrPattern"
+            }
+          ],
+          "description": "Arm pattern."
+        }
+      },
+      "required": [
+        "body",
+        "pat"
+      ],
+      "type": "object"
+    },
+    "IrMatchExprArm": {
+      "description": "Single arm in an expression-level [`IrExpr::Match`].",
+      "properties": {
+        "pat": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrPattern"
+            }
+          ],
+          "description": "Arm pattern."
+        },
+        "value": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrExpr"
+            }
+          ],
+          "description": "Arm result expression."
+        }
+      },
+      "required": [
+        "pat",
+        "value"
+      ],
+      "type": "object"
+    },
+    "IrParamKind": {
+      "description": "Wire placement of an [`IrEndpointParam`].",
+      "oneOf": [
+        {
+          "description": "Substituted into `{name}` in the URL path.",
+          "enum": [
+            "path"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Appended as a URL query parameter.",
+          "enum": [
+            "query"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Sent as an HTTP request header.",
+          "enum": [
+            "header"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Serialized as the JSON/form request body.",
+          "enum": [
+            "body"
+          ],
+          "type": "string"
+        },
+        {
+          "description": "Sent as a multipart form part (file handle or JSON metadata).",
+          "enum": [
+            "part"
+          ],
+          "type": "string"
+        }
+      ]
+    },
+    "IrPathSegment": {
+      "description": "Segment of an endpoint URL path template.",
+      "oneOf": [
+        {
+          "description": "Static path literal (e.g. `\"/lines/\"`).",
+          "properties": {
+            "seg": {
+              "enum": [
+                "lit"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "description": "Literal text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "seg",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Path parameter placeholder (e.g. `{line}`).",
+          "properties": {
+            "name": {
+              "description": "Parameter name to URL-encode and substitute.",
+              "type": "string"
+            },
+            "seg": {
+              "enum": [
+                "param"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "seg"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrPattern": {
+      "description": "Match / `is` pattern node.",
+      "oneOf": [
+        {
+          "description": "Wildcard `_`.",
+          "properties": {
+            "pat": {
+              "enum": [
+                "wildcard"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "pat"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Irrefutable binding `x`.",
+          "properties": {
+            "name": {
+              "description": "Bound variable name.",
+              "type": "string"
+            },
+            "pat": {
+              "enum": [
+                "bind"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "name",
+            "pat"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "`none` / `null` literal pattern.",
+          "properties": {
+            "pat": {
+              "enum": [
+                "null"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "pat"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Boolean literal pattern.",
+          "properties": {
+            "pat": {
+              "enum": [
+                "bool"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Expected boolean.",
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "pat",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Integer literal pattern.",
+          "properties": {
+            "pat": {
+              "enum": [
+                "int"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Expected integer.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "pat",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Float literal pattern.",
+          "properties": {
+            "pat": {
+              "enum": [
+                "float"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Expected float.",
+              "format": "double",
+              "type": "number"
+            }
+          },
+          "required": [
+            "pat",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "String literal pattern.",
+          "properties": {
+            "pat": {
+              "enum": [
+                "string"
+              ],
+              "type": "string"
+            },
+            "value": {
+              "description": "Expected string.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "pat",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Integer range pattern (`start..end` or `start..=end`).",
+          "properties": {
+            "end": {
+              "description": "Upper bound.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "inclusive": {
+              "description": "`true` for `..=`, `false` for `..`.",
+              "type": "boolean"
+            },
+            "pat": {
+              "enum": [
+                "range"
+              ],
+              "type": "string"
+            },
+            "start": {
+              "description": "Inclusive lower bound.",
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "end",
+            "inclusive",
+            "pat",
+            "start"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Disjunctive pattern (`p1 | p2`).",
+          "properties": {
+            "pat": {
+              "enum": [
+                "or"
+              ],
+              "type": "string"
+            },
+            "patterns": {
+              "description": "Alternative patterns.",
+              "items": {
+                "$ref": "#/definitions/IrPattern"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "pat",
+            "patterns"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "User enum variant pattern (`Phase.Pass`).",
+          "properties": {
+            "enum_id": {
+              "description": "Enum ID in `enums`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "pat": {
+              "enum": [
+                "variant"
+              ],
+              "type": "string"
+            },
+            "variant": {
+              "description": "Variant index in `enums[enum_id].variants`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "enum_id",
+            "pat",
+            "variant"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Built-in enum variant pattern (`Key.F5`).",
+          "properties": {
+            "enum_name": {
+              "description": "Built-in enum name.",
+              "type": "string"
+            },
+            "pat": {
+              "enum": [
+                "builtin_variant"
+              ],
+              "type": "string"
+            },
+            "variant": {
+              "description": "Variant name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "enum_name",
+            "pat",
+            "variant"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Built-in tagged constructor pattern (`Ok(x)`, `Err(Status(401, _))`, `Some(v)`, `None`, `Saved(n)`).",
+          "properties": {
+            "args": {
+              "description": "Sub-patterns for payload fields.",
+              "items": {
+                "$ref": "#/definitions/IrPattern"
+              },
+              "type": "array"
+            },
+            "ctor": {
+              "description": "Constructor name.",
+              "type": "string"
+            },
+            "pat": {
+              "enum": [
+                "construct"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "args",
+            "ctor",
+            "pat"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrPlace": {
+      "description": "Assignable state place (`global.x.y` or `local.z`).",
+      "oneOf": [
+        {
+          "description": "Global state slot + optional nested record field path.",
+          "properties": {
+            "fields": {
+              "description": "Optional nested field names.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "scope": {
+              "enum": [
+                "global"
+              ],
+              "type": "string"
+            },
+            "slot": {
+              "description": "Global slot index.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "fields",
+            "scope",
+            "slot"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Station-local state slot + optional nested record field path.",
+          "properties": {
+            "fields": {
+              "description": "Optional nested field names.",
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "scope": {
+              "enum": [
+                "local"
+              ],
+              "type": "string"
+            },
+            "slot": {
+              "description": "Station-local slot index.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "fields",
+            "scope",
+            "slot"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrPolicy": {
+      "description": "Per-handler concurrency policy (RFC-001 §9.4).",
+      "oneOf": [
+        {
+          "description": "Default policy: discard overlapping triggers while busy, optionally playing a cue.",
+          "properties": {
+            "feedback": {
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/IrExpr"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Optional feedback cue expression (e.g. `Cue.Warn`)."
+            },
+            "kind": {
+              "enum": [
+                "drop_if_busy"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Abort the active run and immediately start the new run.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "cancel_previous"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "FIFO queue with bounded capacity and overflow behavior.",
+          "properties": {
+            "kind": {
+              "enum": [
+                "queue"
+              ],
+              "type": "string"
+            },
+            "max": {
+              "description": "Maximum queued triggers (default `16`).",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "overflow": {
+              "description": "Overflow strategy (`\"drop_newest\"` or `\"drop_oldest\"`).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "max",
+            "overflow"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrRecordField": {
+      "description": "Field inside an [`IrTy::Record`].",
+      "properties": {
+        "name": {
+          "description": "DSL field name.",
+          "type": "string"
+        },
+        "ty": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTy"
+            }
+          ],
+          "description": "Field type."
+        },
+        "wire": {
+          "description": "Wire JSON field name (explicit `as \"...\"` override, or identical to `name`).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "ty",
+        "wire"
+      ],
+      "type": "object"
+    },
+    "IrRequires": {
+      "description": "Runtime and host capability requirements inferred during compilation.",
+      "properties": {
+        "behaviors": {
+          "description": "Required behavior contracts in `<Kind>@<version>` form (sorted, unique).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "host_capabilities": {
+          "description": "Required host capabilities (e.g. `http`, `dialog`, `watch`, `audio`, sorted, unique).",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "behaviors",
+        "host_capabilities"
+      ],
+      "type": "object"
+    },
+    "IrRetry": {
+      "description": "Retry configuration for idempotent HTTP requests.",
+      "properties": {
+        "backoff_ms": {
+          "description": "Initial exponential backoff delay in milliseconds.",
+          "format": "uint64",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "max": {
+          "description": "Maximum retry attempts after the initial request.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "backoff_ms",
+        "max"
+      ],
+      "type": "object"
+    },
+    "IrScopeRef": {
+      "description": "Scope reference used for `writable_by` and label-busy lookups.",
+      "oneOf": [
+        {
+          "description": "Application-level scope (`@app`).",
+          "properties": {
+            "scope": {
+              "enum": [
+                "app"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "scope"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Specific station by zero-based ID.",
+          "properties": {
+            "scope": {
+              "enum": [
+                "station"
+              ],
+              "type": "string"
+            },
+            "station": {
+              "description": "Owning station ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "scope",
+            "station"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrSourceMap": {
+      "description": "Source-map metadata for diagnostics, trace replay, and Studio round-trip.",
+      "properties": {
+        "file": {
+          "description": "Normalized forward-slash source filename (no OS-specific drive/absolute prefix).",
+          "type": "string"
+        }
+      },
+      "required": [
+        "file"
+      ],
+      "type": "object"
+    },
+    "IrStation": {
+      "description": "Compiled station definition.",
+      "properties": {
+        "behaviors": {
+          "description": "Station-scoped behavior instances.",
+          "items": {
+            "$ref": "#/definitions/IrBehavior"
+          },
+          "type": "array"
+        },
+        "handlers": {
+          "description": "Station-scoped event handlers.",
+          "items": {
+            "$ref": "#/definitions/IrHandler"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "Zero-based station ID.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "layout": {
+          "description": "Root layout widget tree.",
+          "items": {
+            "$ref": "#/definitions/IrWidget"
+          },
+          "type": "array"
+        },
+        "locals": {
+          "description": "Station-private `local` state slots (destroyed on every `station.exit`).",
+          "items": {
+            "$ref": "#/definitions/IrLocalSlot"
+          },
+          "type": "array"
+        },
+        "name": {
+          "description": "Station name.",
+          "type": "string"
+        },
+        "title": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/IrExpr"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Optional dynamic station title expression."
+        }
+      },
+      "required": [
+        "behaviors",
+        "handlers",
+        "id",
+        "layout",
+        "locals",
+        "name"
+      ],
+      "type": "object"
+    },
+    "IrTrigger": {
+      "description": "Resolved event trigger source.",
+      "oneOf": [
+        {
+          "description": "Application lifecycle trigger (`start`, `error`).",
+          "properties": {
+            "event": {
+              "description": "Event name (`start` or `error`).",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "app_lifecycle"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Station lifecycle trigger (`enter`, `exit`).",
+          "properties": {
+            "event": {
+              "description": "Event name (`enter` or `exit`).",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "station_lifecycle"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "event",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Coalesced post-segment state change trigger (`on change <place>`).",
+          "properties": {
+            "kind": {
+              "enum": [
+                "change"
+              ],
+              "type": "string"
+            },
+            "place": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrPlace"
+                }
+              ],
+              "description": "Observed state place."
+            }
+          },
+          "required": [
+            "kind",
+            "place"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "App-scoped behavior event.",
+          "properties": {
+            "behavior": {
+              "description": "Index into `app_scope.behaviors`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "event": {
+              "description": "Event name (e.g. `hotkey`).",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "app_behavior"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "behavior",
+            "event",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Station-scoped behavior event.",
+          "properties": {
+            "behavior": {
+              "description": "Index into the current station's `behaviors`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "event": {
+              "description": "Event name (e.g. `scan`, `tick`, `message`).",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "station_behavior"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "behavior",
+            "event",
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Station-scoped widget event.",
+          "properties": {
+            "event": {
+              "description": "Event name (e.g. `click`, `dropped`, `row_selected`).",
+              "type": "string"
+            },
+            "kind": {
+              "enum": [
+                "widget"
+              ],
+              "type": "string"
+            },
+            "widget": {
+              "description": "Station-local widget ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "event",
+            "kind",
+            "widget"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrTy": {
+      "description": "Canonical IR type representation used by the runtime decoder and Studio.",
+      "oneOf": [
+        {
+          "description": "Unit / void (`()`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "unit"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Boolean (`Bool`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "bool"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "53-bit safe integer (`Int`, RFC-001 D-24).",
+          "properties": {
+            "k": {
+              "enum": [
+                "int"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "IEEE-754 float (`Float`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "float"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "UTF-8 string (`String`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "string"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Duration in milliseconds (`Duration`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "duration"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "ISO-8601 / epoch timestamp (`Timestamp`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "timestamp"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Opaque byte buffer (`Bytes`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "bytes"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Host-managed file handle (`File`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "file"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Read-only untyped JSON escape hatch (`Json`, RFC-001 D-22).",
+          "properties": {
+            "k": {
+              "enum": [
+                "json"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Optional value `T?`.",
+          "properties": {
+            "k": {
+              "enum": [
+                "opt"
+              ],
+              "type": "string"
+            },
+            "of": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrTy"
+                }
+              ],
+              "description": "Inner non-optional type."
+            }
+          },
+          "required": [
+            "k",
+            "of"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Homogeneous list `List<T>`.",
+          "properties": {
+            "k": {
+              "enum": [
+                "list"
+              ],
+              "type": "string"
+            },
+            "of": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrTy"
+                }
+              ],
+              "description": "Element type."
+            }
+          },
+          "required": [
+            "k",
+            "of"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "String-keyed map `Map<K, V>`.",
+          "properties": {
+            "k": {
+              "enum": [
+                "map"
+              ],
+              "type": "string"
+            },
+            "key": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrTy"
+                }
+              ],
+              "description": "Key type."
+            },
+            "value": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrTy"
+                }
+              ],
+              "description": "Value type."
+            }
+          },
+          "required": [
+            "k",
+            "key",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Fallible result `Result<T, E>`.",
+          "properties": {
+            "err": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrTy"
+                }
+              ],
+              "description": "Error payload type."
+            },
+            "k": {
+              "enum": [
+                "result"
+              ],
+              "type": "string"
+            },
+            "ok": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrTy"
+                }
+              ],
+              "description": "Success payload type."
+            }
+          },
+          "required": [
+            "err",
+            "k",
+            "ok"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "User-declared enum referenced by `enums[id]`.",
+          "properties": {
+            "id": {
+              "description": "Enum ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "k": {
+              "enum": [
+                "enum"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Built-in enum (`HttpError`, `FileError`, `SaveOutcome`, `Key`, `Cue`, `Tone`, `Variant`, `Size`).",
+          "properties": {
+            "k": {
+              "enum": [
+                "builtin_enum"
+              ],
+              "type": "string"
+            },
+            "name": {
+              "description": "Built-in enum name.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "k",
+            "name"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "User-declared type alias referenced by `types[id]`.",
+          "properties": {
+            "id": {
+              "description": "Type declaration ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "k": {
+              "enum": [
+                "type_ref"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "id",
+            "k"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Structural record type `{ field: T, ... }`.",
+          "properties": {
+            "fields": {
+              "description": "Ordered record fields.",
+              "items": {
+                "$ref": "#/definitions/IrRecordField"
+              },
+              "type": "array"
+            },
+            "k": {
+              "enum": [
+                "record"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "fields",
+            "k"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "IrTypeDecl": {
+      "description": "Declared user `type` alias.",
+      "properties": {
+        "id": {
+          "description": "Zero-based type ID.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "name": {
+          "description": "Alias name.",
+          "type": "string"
+        },
+        "ty": {
+          "allOf": [
+            {
+              "$ref": "#/definitions/IrTy"
+            }
+          ],
+          "description": "Underlying resolved type."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "ty"
+      ],
+      "type": "object"
+    },
+    "IrWhenBranch": {
+      "description": "Single `when` / `else when` / `else` branch in an [`IrAction::When`].",
+      "properties": {
+        "body": {
+          "description": "Branch body actions.",
+          "items": {
+            "$ref": "#/definitions/IrAction"
+          },
+          "type": "array"
+        },
+        "conditions": {
+          "description": "`Some(conds)` for `when` / `else when`, `None` for `else`.",
+          "items": {
+            "$ref": "#/definitions/IrCondition"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "body"
+      ],
+      "type": "object"
+    },
+    "IrWidget": {
+      "description": "Layout widget node.",
+      "properties": {
+        "binds": {
+          "additionalProperties": {
+            "$ref": "#/definitions/IrPlace"
+          },
+          "description": "Two-way state bindings (e.g. `bind: local.badge`).",
+          "type": "object"
+        },
+        "children": {
+          "description": "Ordered child widgets.",
+          "items": {
+            "$ref": "#/definitions/IrWidget"
+          },
+          "type": "array"
+        },
+        "id": {
+          "description": "Zero-based station-local widget ID.",
+          "format": "uint32",
+          "minimum": 0.0,
+          "type": "integer"
+        },
+        "kind": {
+          "description": "Widget kind (`Grid`, `Button`, `DataTable`, …).",
+          "type": "string"
+        },
+        "name": {
+          "description": "Optional `#id` name.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "props": {
+          "additionalProperties": {
+            "$ref": "#/definitions/IrExpr"
+          },
+          "description": "One-way reactive property expressions.",
+          "type": "object"
+        },
+        "src": {
+          "description": "Original source byte span.",
+          "items": {
+            "format": "uint32",
+            "minimum": 0.0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "binds",
+        "children",
+        "id",
+        "kind",
+        "props",
+        "src"
+      ],
+      "type": "object"
+    }
+  },
+  "description": "Complete compiled IR for a single `.gigiui` application (`ir_version: 1`).",
+  "properties": {
+    "apis": {
+      "description": "Declared HTTP/SSE `api` blocks (indexed by `id`).",
+      "items": {
+        "$ref": "#/definitions/IrApi"
+      },
+      "type": "array"
+    },
+    "app": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/IrAppMeta"
+        }
+      ],
+      "description": "Application header metadata (`app \"...\" version \"...\" start ...`)."
+    },
+    "app_scope": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/IrAppScope"
+        }
+      ],
+      "description": "Application-scoped behaviors and event handlers (live for the full session)."
+    },
+    "config": {
+      "description": "Declared `config` fields.",
+      "items": {
+        "$ref": "#/definitions/IrConfigField"
+      },
+      "type": "array"
+    },
+    "enums": {
+      "description": "Declared user `enum` definitions (indexed by `id`).",
+      "items": {
+        "$ref": "#/definitions/IrEnumDecl"
+      },
+      "type": "array"
+    },
+    "globals": {
+      "description": "Declared cross-station `global` state slots (indexed by `slot`).",
+      "items": {
+        "$ref": "#/definitions/IrGlobalSlot"
+      },
+      "type": "array"
+    },
+    "ir_version": {
+      "description": "Schema format version (currently `1`).",
+      "format": "uint32",
+      "minimum": 0.0,
+      "type": "integer"
+    },
+    "requires": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/IrRequires"
+        }
+      ],
+      "description": "Required behaviors and host capabilities inferred from the application."
+    },
+    "source_map": {
+      "allOf": [
+        {
+          "$ref": "#/definitions/IrSourceMap"
+        }
+      ],
+      "description": "Source-map metadata linking spans back to the originating file."
+    },
+    "stations": {
+      "description": "Station views (indexed by `id`).",
+      "items": {
+        "$ref": "#/definitions/IrStation"
+      },
+      "type": "array"
+    },
+    "types": {
+      "description": "Declared user `type` aliases (indexed by `id`).",
+      "items": {
+        "$ref": "#/definitions/IrTypeDecl"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "apis",
+    "app",
+    "app_scope",
+    "config",
+    "enums",
+    "globals",
+    "ir_version",
+    "requires",
+    "source_map",
+    "stations",
+    "types"
+  ],
+  "title": "IrApp",
+  "type": "object"
+}

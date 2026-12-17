@@ -127,14 +127,108 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+
       - name: Check formatting of reference apps
         run: cargo run -p gigiui-c -- fmt --check examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
 
       - name: Type-check and verify reference apps (0 errors, 0 warnings)
         run: cargo run -p gigiui-c -- check --deny-warnings examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
 
+      - name: Build reference apps and assert cross-OS IR digest parity
+        run: node scripts/check-example-digests.mjs
+
+  wasm:
+    name: WASM (Linux)
+    runs-on: ubuntu-22.04
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build gigiui-wasm (release)
+        run: cargo build -p gigiui-wasm --target wasm32-unknown-unknown --release
+
+      - name: Run wasm-bindgen (Node target)
+        run: wasm-bindgen --target nodejs --out-dir target/wasm-pkg target/wasm32-unknown-unknown/release/gigiui_wasm.wasm
+
+      - name: Check WASM gzipped size budget (<= 2 MiB)
+        run: node scripts/check-wasm-size.mjs
+
+      - name: Run Vitest WASM integration tests in Node
+        env:
+          REQUIRE_WASM: "1"
+        run: pnpm --filter @gigiui/ir-types test
+
+  codegen-drift:
+    name: Codegen Drift (Linux)
+    runs-on: ubuntu-22.04
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Regenerate IR schema, descriptors, and TypeScript definitions
+        run: node scripts/codegen-ir.mjs
+
+      - name: Fail if generated artifacts drifted
+        run: git diff --exit-code packages/ir-types/
+
   # Future PR-gating jobs plugged in as milestones land (RFC-001 §13.1):
-  # - examples: add gigiui-c build + cross-OS IR digest parity (PR-06)
-  # - wasm: wasm32-unknown-unknown release build + size budget (PR-06)
-  # - codegen-drift: IR TS types + descriptor registry drift check (PR-06)
   # - bundle: Tauri desktop builds for Windows & Linux (PR-12)

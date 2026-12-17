@@ -11,12 +11,14 @@
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
+    "codegen:ir": "node scripts/codegen-ir.mjs",
     "rust:fmt": "cargo fmt --all -- --check",
     "rust:clippy": "cargo clippy --workspace --all-targets -- -D warnings",
     "rust:test": "cargo test --workspace"
   },
   "devDependencies": {
     "@eslint/js": "^9.28.0",
+    "@types/node": "^26.6.12",
     "eslint": "^9.28.0",
     "globals": "^16.2.0",
     "typescript": "^5.8.3",

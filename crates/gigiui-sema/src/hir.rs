@@ -52,6 +52,10 @@ pub struct HirApp {
     pub name: String,
     /// Application version string.
     pub version: String,
+    /// Language version declared in `app ... { lang = ... }` (defaults to 1).
+    pub lang: u32,
+    /// Optional theme declared in `app ... { theme = "..." }`.
+    pub theme: Option<String>,
     /// Resolved `start` station ID (if found).
     pub start_station: Option<StationId>,
     /// Declared `config` fields.
@@ -101,6 +105,8 @@ impl HirApp {
         Self {
             name: String::new(),
             version: String::new(),
+            lang: 1,
+            theme: None,
             start_station: None,
             configs: Arena::new(),
             enums: Arena::new(),
@@ -456,6 +462,15 @@ pub struct ExprHir {
     pub range: TextRange,
 }
 
+/// Single segment inside a lowered [`ExprKind::StringLit`].
+#[derive(Debug, Clone)]
+pub enum StringPartHir {
+    /// Unescaped literal text chunk.
+    Lit(String),
+    /// Interpolated expression `{ expr }`.
+    Expr(ExprId),
+}
+
 /// Expression variants in HIR.
 #[derive(Debug, Clone)]
 pub enum ExprKind {
@@ -463,9 +478,11 @@ pub enum ExprKind {
     Literal(String),
     /// String literal with optional interpolated expressions.
     StringLit {
-        /// Raw string text (without outer quotes) when plain, or full raw text.
+        /// Unescaped plain string text (for plain literals without interpolation).
         raw: String,
-        /// Literal text parts and interpolated expression IDs.
+        /// Ordered literal chunks and interpolated expressions.
+        parts: Vec<StringPartHir>,
+        /// Interpolated expression IDs (convenience projection of `parts`).
         interps: Vec<ExprId>,
     },
     /// Resolved `config.<field>`.
