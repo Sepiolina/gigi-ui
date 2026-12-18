@@ -1,0 +1,213 @@
+import type { PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
+import { PreviewSession } from "./session.js";
+import type { KeyEventSource } from "@gigiui/runtime-core";
+
+/**
+ * Messages between Studio and the preview iframe (RFC-001 §8.5). The preview runs in its own
+ * document so its key listeners, timers and styles never touch the IDE; the only channel is
+ * `postMessage`, checked against the expected window on both sides.
+ */
+export type ToFrame =
+  | { readonly gigiPreview: 1; readonly type: "load"; readonly load: PreviewLoad }
+  | { readonly gigiPreview: 1; readonly type: "command"; readonly id: number; readonly cmd: PreviewCommand }
+  | { readonly gigiPreview: 1; readonly type: "stop" };
+
+export type FromFrame =
+  | { readonly gigiPreview: 1; readonly type: "ready" }
+  | { readonly gigiPreview: 1; readonly type: "started"; readonly configErrors: readonly string[] }
+  | { readonly gigiPreview: 1; readonly type: "trace"; readonly rows: readonly TraceRow[] }
+  | { readonly gigiPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
+  | { readonly gigiPreview: 1; readonly type: "result"; readonly id: number; readonly error: string | null }
+  | { readonly gigiPreview: 1; readonly type: "fault"; readonly message: string };
+
+type Msg<T> = T extends { type: infer K } ? Omit<Extract<T, { type: K }>, "gigiPreview"> : never;
+
+function isMsg(data: unknown): data is { gigiPreview: 1; type: string } {
+  return typeof data === "object" && data !== null && (data as { gigiPreview?: unknown }).gigiPreview === 1;
+}
+
+/** The window side of the channel (a real window, or a fake in tests). */
+export interface FrameWindow {
+  addEventListener(type: "message", fn: (ev: MessageEvent) => void): void;
+  removeEventListener(type: "message", fn: (ev: MessageEvent) => void): void;
+}
+
+export interface PostTarget {
+  postMessage(message: unknown, targetOrigin: string): void;
+}
+
+/**
+ * Runs inside the preview iframe: waits for `load`, boots a {@link PreviewSession}, renders it
+ * with `mount`, and streams trace rows and status back to Studio.
+ */
+export function servePreview(opts: {
+  readonly self: FrameWindow;
+  readonly parent: PostTarget;
+  /** Renders the session; returns the function that unmounts it. */
+  readonly mount: (session: PreviewSession) => () => void;
+  readonly keySource?: () => KeyEventSource;
+}): () => void {
+  const { self, parent, mount } = opts;
+  let session: PreviewSession | null = null;
+  let unmount: (() => void) | null = null;
+  let pending: TraceRow[] = [];
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const post = (m: Msg<FromFrame>) => parent.postMessage({ gigiPreview: 1, ...m }, "*");
+
+  const flush = () => {
+    timer = null;
+    if (!session) return;
+    if (pending.length > 0) post({ type: "trace", rows: pending });
+    pending = [];
+    post({ type: "status", status: session.status() });
+  };
+  const schedule = () => {
+    timer ??= setTimeout(flush, 16);
+  };
+
+  const stop = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    pending = [];
+    unmount?.();
+    unmount = null;
+    session?.dispose();
+    session = null;
+  };
+
+  const onMessage = (ev: MessageEvent) => {
+    if (ev.source !== (parent as unknown) || !isMsg(ev.data)) return;
+    const m = ev.data as ToFrame;
+    try {
+      if (m.type === "load") {
+        stop();
+        const s = new PreviewSession(m.load, opts.keySource ? { keySource: opts.keySource() } : {});
+        session = s;
+        s.onTrace((r) => {
+          pending.push(r);
+          schedule();
+        });
+        s.onChange(schedule);
+        // Start first: the renderer reads the entered station when it mounts.
+        s.start();
+        unmount = mount(s);
+        post({ type: "started", configErrors: s.configErrors });
+        schedule();
+      } else if (m.type === "command") {
+        const error = session ? session.run(m.cmd) : "The preview is not running.";
+        post({ type: "result", id: m.id, error });
+        schedule();
+      } else if (m.type === "stop") {
+        stop();
+      }
+    } catch (e) {
+      post({ type: "fault", message: e instanceof Error ? e.message : String(e) });
+    }
+  };
+  self.addEventListener("message", onMessage);
+  post({ type: "ready" });
+  return () => {
+    self.removeEventListener("message", onMessage);
+    stop();
+  };
+}
+
+/** Studio's side of the channel. */
+export class PreviewClient {
+  private nextId = 1;
+  private readonly waiting = new Map<number, (error: string | null) => void>();
+  private readonly onMessage: (ev: MessageEvent) => void;
+  private ready = false;
+  private queued: ToFrame[] = [];
+  private lastLoad: ToFrame | null = null;
+
+  constructor(
+    private readonly self: FrameWindow,
+    /** The iframe's window (looked up on every send: it changes when the frame reloads). */
+    private readonly frame: () => PostTarget | null,
+    private readonly handlers: {
+      readonly onReady?: () => void;
+      readonly onStarted?: (configErrors: readonly string[]) => void;
+      readonly onTrace?: (rows: readonly TraceRow[]) => void;
+      readonly onStatus?: (s: PreviewStatus) => void;
+      readonly onFault?: (message: string) => void;
+    },
+  ) {
+    this.onMessage = (ev) => {
+      const f = this.frame();
+      if (!f || ev.source !== (f as unknown) || !isMsg(ev.data)) return;
+      const m = ev.data as FromFrame;
+      switch (m.type) {
+        case "ready": {
+          // First load, or the frame reloaded (dev server, crash): replay the last `load`.
+          const queued = this.queued.splice(0);
+          if (this.ready || !queued.some((q) => q.type === "load")) {
+            if (this.lastLoad) queued.unshift(this.lastLoad);
+          }
+          this.ready = true;
+          for (const q of queued) f.postMessage(q, "*");
+          this.handlers.onReady?.();
+          break;
+        }
+        case "started":
+          this.handlers.onStarted?.(m.configErrors);
+          break;
+        case "trace":
+          this.handlers.onTrace?.(m.rows);
+          break;
+        case "status":
+          this.handlers.onStatus?.(m.status);
+          break;
+        case "result":
+          this.waiting.get(m.id)?.(m.error);
+          this.waiting.delete(m.id);
+          break;
+        case "fault":
+          this.handlers.onFault?.(m.message);
+          break;
+      }
+    };
+    self.addEventListener("message", this.onMessage);
+  }
+
+  private failWaiting(): void {
+    for (const w of this.waiting.values()) w("The preview restarted.");
+    this.waiting.clear();
+  }
+
+  private send(m: ToFrame): void {
+    const f = this.frame();
+    if (this.ready && f) f.postMessage(m, "*");
+    else this.queued.push(m);
+  }
+
+  load(load: PreviewLoad): void {
+    this.queued = this.queued.filter((q) => q.type !== "load");
+    this.failWaiting();
+    const m: ToFrame = { gigiPreview: 1, type: "load", load };
+    this.lastLoad = m;
+    this.send(m);
+  }
+
+  stop(): void {
+    this.lastLoad = null;
+    this.queued = this.queued.filter((q) => q.type !== "load");
+    this.send({ gigiPreview: 1, type: "stop" });
+  }
+
+  /** Runs a simulator command; resolves to why nothing happened, or `null`. */
+  run(cmd: PreviewCommand): Promise<string | null> {
+    const id = this.nextId++;
+    return new Promise((resolve) => {
+      this.waiting.set(id, resolve);
+      this.send({ gigiPreview: 1, type: "command", id, cmd });
+    });
+  }
+
+  dispose(): void {
+    this.self.removeEventListener("message", this.onMessage);
+    this.failWaiting();
+    this.queued = [];
+    this.lastLoad = null;
+  }
+}

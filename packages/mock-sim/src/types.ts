@@ -20,6 +20,23 @@ export interface MockResponseRule {
   readonly fault?: "timeout" | "network" | "denied";
   /** Optional message attached to `network` or `denied` faults. */
   readonly fault_message?: string;
+  /**
+   * SSE endpoints only: the events the stream plays after it opens, in order. Each waits
+   * `delay_ms` (default `0`) after the previous one. The stream closes after the last event
+   * unless `keep_open` is `true`.
+   */
+  readonly events?: readonly MockStreamEvent[];
+  /** SSE endpoints only: keep the stream open after the scripted `events`. */
+  readonly keep_open?: boolean;
+}
+
+/** One scripted SSE event (RFC-001 §8.5). */
+export interface MockStreamEvent {
+  /** Message payload (JSON). Omit together with `error` to send nothing but the delay. */
+  readonly data?: unknown;
+  /** Sends a stream error instead of a message. */
+  readonly error?: string;
+  readonly delay_ms?: number;
 }
 
 /** Named scenario mapping `"Api.endpoint"` (or wildcard `"Api.*"` / `"*"`) to ordered rules. */
@@ -28,9 +45,27 @@ export type MockScenarioMap = Readonly<Record<string, readonly MockResponseRule[
 /** Root `<app>.mocks.json` schema (RFC-001 §8.5). */
 export interface MockScenarioFile {
   readonly scenarios: Readonly<Record<string, MockScenarioMap>>;
-  /** Optional mock files `{ name: contentOrFixturePath }`. */
+  /** Optional mock files `{ name: content }`, offered by file dialogs and the injection panel. */
   readonly files?: Readonly<Record<string, string>>;
+  /** Optional `config` values for the preview (keys of the app's `config` block). */
+  readonly config?: Readonly<Record<string, unknown>>;
 }
+
+/** Something the simulator did, for Studio's trace viewer (RFC-001 §8.5). */
+export type MockActivity =
+  | {
+      readonly kind: "response";
+      readonly api: string;
+      readonly endpoint: string;
+      /** `200`, `"timeout"`, `"network"`, `"denied"` or `"no rule"`. */
+      readonly outcome: number | "timeout" | "network" | "denied" | "no rule";
+      readonly latencyMs: number;
+      /** `true` when the rule came from a forced one-shot response. */
+      readonly forced: boolean;
+    }
+  | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
+  | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
+  | { readonly kind: "dialog"; readonly detail: string };
 
 /** Options for constructing [`MockHost`]. */
 export interface MockHostOptions {

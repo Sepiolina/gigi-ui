@@ -9,7 +9,9 @@
   import EventSheet from "./EventSheet.svelte";
   import Inspector from "./Inspector.svelte";
   import LayoutCanvas from "./LayoutCanvas.svelte";
+  import PreviewPane from "./PreviewPane.svelte";
   import Problems from "./Problems.svelte";
+  import PublishDialog from "./PublishDialog.svelte";
   import ProjectTree from "./ProjectTree.svelte";
   import type { StudioApi } from "./api.js";
 
@@ -20,9 +22,11 @@
     onReady?: (api: StudioApi) => void;
     /** Called when the window title should change. */
     onTitle?: (title: string) => void;
+    /** URL of the Live Preview page (RFC-001 §8.5). */
+    previewUrl?: string;
   }
 
-  let { host, engine, onReady, onTitle }: Props = $props();
+  let { host, engine, onReady, onTitle, previewUrl = "preview.html" }: Props = $props();
 
   let store = $state.raw<DocumentStore | null>(null);
   let file = $state.raw<StudioFile | null>(null);
@@ -40,7 +44,13 @@
   let unwatch: (() => void) | null = null;
   let lineStarts: number[] = [0];
   /** Visual pane in the middle column; the text view sits below it unless hidden. */
-  let pane = $state<"layout" | "events">("layout");
+  let pane = $state<"layout" | "events" | "preview">("layout");
+  let publishing = $state(false);
+  /** The preview keeps running while another tab is shown, once opened. */
+  let previewOpened = $state(false);
+  $effect(() => {
+    if (pane === "preview") previewOpened = true;
+  });
   let showText = $state(true);
   let canvasStation = $state<string | null>(null);
   let sheetScope = $state<string>("app");
@@ -357,6 +367,9 @@
     <button onclick={() => store?.undo()} disabled={!canUndo} title={store?.undoTitle ? `Undo ${store.undoTitle}` : "Undo"}>Undo</button>
     <button onclick={() => store?.redo()} disabled={!canRedo} title={store?.redoTitle ? `Redo ${store.redoTitle}` : "Redo"}>Redo</button>
     <button onclick={format} disabled={!store || readOnly}>Format</button>
+    <span class="sep"></span>
+    <button onclick={() => (pane = "preview")} disabled={!store}>▶ Preview</button>
+    <button onclick={() => (publishing = true)} disabled={!store}>Publish…</button>
     <span class="file" data-dirty={dirty}>{#if file}{dirty ? "● " : ""}{file.name}{/if}</span>
     <span class="mode">{host.kind === "tauri" ? "Desktop" : host.kind === "browser" ? "Browser dev mode" : "Memory"}</span>
   </header>
@@ -381,12 +394,13 @@
   {/if}
 
   {#if store && view && snapshot}
-    <main class="panes">
+    <main class="panes" class:previewing={pane === "preview"}>
       <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} />
-      <div class="center" class:with-text={showText}>
+      <div class="center" class:with-text={showText && pane !== "preview"}>
         <div class="pane-tabs" role="tablist" aria-label="Visual panes">
           <button role="tab" aria-selected={pane === "layout"} class:active={pane === "layout"} onclick={() => (pane = "layout")}>Layout</button>
           <button role="tab" aria-selected={pane === "events"} class:active={pane === "events"} onclick={() => (pane = "events")}>Events</button>
+          <button role="tab" aria-selected={pane === "preview"} class:active={pane === "preview"} onclick={() => (pane = "preview")}>Preview</button>
           <span class="spacer"></span>
           <button class="toggle" aria-pressed={showText} onclick={() => { showText = !showText; queueMicrotask(() => textView?.view.requestMeasure()); }}>Text</button>
         </div>
@@ -408,15 +422,41 @@
             {:else}
               <p class="muted canvas-empty">No stations yet. Add one in the text view.</p>
             {/if}
-          {:else}
+          {:else if pane === "events"}
             <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => select(p)} onScope={(sc) => (sheetScope = sc)} />
           {/if}
+          {#if previewOpened}
+            {#key store}
+              <PreviewPane
+                hidden={pane !== "preview"}
+                {store}
+                {host}
+                filePath={file?.path ?? "app.gigiui"}
+                sourceFile={file?.name ?? "app.gigiui"}
+                viewVersion={snapshot.viewVersion}
+                {readOnly}
+                {previewUrl}
+              />
+            {/key}
+          {/if}
         </div>
-        <section class="text-pane" class:hidden={!showText} bind:this={editorHost} aria-label="Text view"></section>
+        <section class="text-pane" class:hidden={!showText || pane === "preview"} bind:this={editorHost} aria-label="Text view"></section>
       </div>
-      <Inspector {view} {selection} {readOnly} {run} />
+      {#if pane !== "preview"}<Inspector {view} {selection} {readOnly} {run} />{/if}
     </main>
     <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} />
+      {#if publishing && store}
+      <PublishDialog
+        {host}
+        sourceName={file?.name ?? "app.gigiui"}
+        source={async () => {
+          await store?.settled();
+          return store?.text ?? "";
+        }}
+        hasErrors={snapshot.diagnostics.some((d) => d.severity === "error")}
+        onClose={() => (publishing = false)}
+      />
+    {/if}
   {:else}
     <main class="empty">
       <p>Open a <code>.gigiui</code> file to start.</p>

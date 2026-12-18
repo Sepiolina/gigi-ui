@@ -10,6 +10,7 @@ use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::files::{self, ExternalChange, FileWatch, KnownHash, OpenedFile, SaveOutcome};
+use crate::publish;
 
 /// Studio state managed by the plugin.
 #[derive(Debug, Default)]
@@ -150,4 +151,49 @@ pub fn unwatch(state: State<'_, StudioState>) {
         .lock()
         .unwrap_or_else(PoisonError::into_inner)
         .take();
+}
+
+/// Reads `<app>.mocks.json` next to the source (`null` if missing).
+#[tauri::command]
+pub fn read_companion(source_path: PathBuf, file_name: String) -> Result<Option<String>, String> {
+    publish::read_companion(&source_path, &file_name)
+}
+
+/// Writes `<app>.mocks.json` next to the source.
+#[tauri::command]
+pub fn write_companion(
+    source_path: PathBuf,
+    file_name: String,
+    text: String,
+) -> Result<SaveOutcome, String> {
+    publish::write_companion(&source_path, &file_name, &text)?;
+    Ok(SaveOutcome::Saved {
+        ok: true,
+        hash: files::hash(text.as_bytes()),
+    })
+}
+
+/// Dev keys in the user's key folder (`gigiui-c keygen`).
+#[tauri::command]
+pub fn signing_keys() -> Vec<publish::SigningKey> {
+    gigiui_pkg::keys::default_key_dir()
+        .map(|d| publish::signing_keys(&d))
+        .unwrap_or_default()
+}
+
+/// Native folder picker for Publish.
+#[tauri::command]
+pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {
+    let picked = app.dialog().file().blocking_pick_folder();
+    let Some(fp) = picked else { return Ok(None) };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Build + pack + sign → folder or LAN share (RFC-001 §8.5).
+#[tauri::command]
+pub async fn publish(req: publish::PublishRequest) -> publish::PublishOutcome {
+    let now = gigiui_pkg::time::format_rfc3339(gigiui_pkg::time::now_unix());
+    let key_dir = gigiui_pkg::keys::default_key_dir();
+    publish::publish(&req, key_dir.as_deref(), &now)
 }

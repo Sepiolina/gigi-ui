@@ -11,6 +11,11 @@ const COMMANDS: &[&str] = &[
     "save_as",
     "watch",
     "unwatch",
+    "read_companion",
+    "write_companion",
+    "signing_keys",
+    "pick_folder",
+    "publish",
 ];
 
 fn main() {

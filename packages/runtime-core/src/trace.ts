@@ -17,9 +17,18 @@ export interface TraceEvent {
 /** Collects runtime trace events for conformance assertions and Studio's trace viewer. */
 export class TraceLog {
   readonly events: TraceEvent[] = [];
+  private readonly listeners = new Set<(e: TraceEvent) => void>();
 
   record(t: number, kind: string, detail: string, data?: Readonly<Record<string, unknown>>): void {
-    this.events.push(data !== undefined ? { t, kind, detail, data } : { t, kind, detail });
+    const e: TraceEvent = data !== undefined ? { t, kind, detail, data } : { t, kind, detail };
+    this.events.push(e);
+    for (const l of this.listeners) l(e);
+  }
+
+  /** Calls `listener` for every event recorded from now on (Studio's live trace viewer). */
+  onRecord(listener: (e: TraceEvent) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
   }
 
   /** Renders all recorded events as deterministic single-line strings (`[t=0] kind detail`). */

@@ -49,4 +49,34 @@ describe("TauriStudioHost", () => {
     await new Promise((r) => setTimeout(r, 0));
     expect(calls).toEqual(["plugin:gigi-studio|watch", "plugin:gigi-studio|unwatch"]);
   });
+
+  it("maps scenario files and Publish onto gigi-studio commands", async () => {
+    const calls: Array<[string, unknown]> = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      if (cmd === "plugin:gigi-studio|publish") throw new Error("no such folder");
+      if (cmd === "plugin:gigi-studio|signing_keys") return [{ name: "dev", keyId: "dev:00" }];
+      return null;
+    });
+    const host = new TauriStudioHost();
+    expect(await host.readCompanion("/w/a.gigiui", "a.mocks.json")).toBeNull();
+    expect(await host.signingKeys()).toEqual([{ name: "dev", keyId: "dev:00" }]);
+    const req = {
+      source: "x",
+      sourceName: "a.gigiui",
+      name: "a",
+      target: { kind: "lan" as const, dir: "/share" },
+      sequence: null,
+      key: "dev",
+      includeSource: true,
+    };
+    expect(await host.publish(req)).toEqual({ ok: false, message: "Error: no such folder" });
+    expect(calls.map((c) => c[0])).toEqual([
+      "plugin:gigi-studio|read_companion",
+      "plugin:gigi-studio|signing_keys",
+      "plugin:gigi-studio|publish",
+    ]);
+    expect(calls[0]![1]).toEqual({ sourcePath: "/w/a.gigiui", fileName: "a.mocks.json" });
+    expect(calls[2]![1]).toEqual({ req });
+  });
 });

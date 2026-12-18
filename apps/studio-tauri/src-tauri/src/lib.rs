@@ -6,6 +6,7 @@
 
 pub mod commands;
 pub mod files;
+pub mod publish;
 
 use std::path::PathBuf;
 
@@ -29,6 +30,11 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::save_as,
             commands::watch,
             commands::unwatch,
+            commands::read_companion,
+            commands::write_companion,
+            commands::signing_keys,
+            commands::pick_folder,
+            commands::publish,
         ])
         .setup(move |app, _api| {
             use tauri::Manager as _;

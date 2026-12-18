@@ -98,3 +98,55 @@ fn reads_the_initial_path_from_arguments() {
     assert_eq!(crate::initial_path(args), Some("app.gigiui".into()));
     assert_eq!(crate::initial_path(["gigi-studio".to_string()]), None);
 }
+
+#[test]
+fn scenario_files_and_publish_go_through_the_plugin() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("line.gigiui");
+    let (_app, w) = app(None);
+
+    let args = json!({ "sourcePath": src, "fileName": "line.mocks.json" });
+    assert_eq!(
+        call(&w, "read_companion", args.clone()).unwrap(),
+        Value::Null
+    );
+    let saved = call(
+        &w,
+        "write_companion",
+        json!({ "sourcePath": src, "fileName": "line.mocks.json", "text": "{\"scenarios\":{}}" }),
+    )
+    .unwrap();
+    assert_eq!(saved["ok"], true);
+    assert_eq!(
+        call(&w, "read_companion", args).unwrap(),
+        json!("{\"scenarios\":{}}")
+    );
+    assert!(
+        call(
+            &w,
+            "read_companion",
+            json!({ "sourcePath": src, "fileName": "../etc.mocks.json" })
+        )
+        .is_err()
+    );
+    assert!(call(&w, "signing_keys", json!({})).unwrap().is_array());
+
+    let res = call(
+        &w,
+        "publish",
+        json!({ "req": {
+            "source": include_str!("../../../../examples/tool_batch_processor.gigiui"),
+            "sourceName": "tool_batch_processor.gigiui",
+            "name": "batch",
+            "target": { "kind": "folder", "dir": dir.path() },
+            "sequence": null,
+            "key": null,
+            "includeSource": false,
+        } }),
+    )
+    .unwrap();
+    assert_eq!(res["ok"], true, "{res}");
+    assert_eq!(res["sequence"], 1);
+    assert_eq!(res["keyId"], Value::Null);
+    assert!(dir.path().join("batch-1.gigiui.pkg").is_file());
+}

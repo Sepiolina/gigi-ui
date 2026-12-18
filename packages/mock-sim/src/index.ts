@@ -3,6 +3,7 @@ import { IR_VERSION } from "@gigiui/ir-types";
 
 export * from "./types.js";
 export * from "./mock-host.js";
+export * from "./scenario-file.js";
 
 /**
  * REST Mock Simulator engine powering GIGI Studio's Live Preview without hitting production APIs
