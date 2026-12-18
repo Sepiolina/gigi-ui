@@ -1,0 +1,40 @@
+//! Generates the Tauri context and the ACL for the internal `gigi-studio` plugin.
+
+use tauri_build::{Attributes, DefaultPermissionRule, InlinedPlugin};
+
+/// Every `plugin:gigi-studio|…` command; `gigi-studio:default` allows all of them.
+const COMMANDS: &[&str] = &[
+    "initial_file",
+    "open_dialog",
+    "open_path",
+    "save",
+    "save_as",
+    "watch",
+    "unwatch",
+];
+
+fn main() {
+    // `generate_context!` embeds `../dist`. Plain `cargo build/test/clippy` runs (CI `rust` job)
+    // do not build the frontend first, so give them a placeholder page; `pnpm tauri build` runs
+    // `vite build` before compiling and overwrites it.
+    let dist = std::path::Path::new("../dist");
+    if !dist.join("index.html").exists() {
+        std::fs::create_dir_all(dist).expect("create ../dist");
+        std::fs::write(
+            dist.join("index.html"),
+            "<!doctype html><title>GIGI Studio</title><p>Frontend not built. Run `pnpm --filter @gigiui/studio-app build`.</p>\n",
+        )
+        .expect("write ../dist/index.html");
+    }
+    println!("cargo:rerun-if-changed=../dist");
+
+    tauri_build::try_build(
+        Attributes::new().plugin(
+            "gigi-studio",
+            InlinedPlugin::new()
+                .commands(COMMANDS)
+                .default_permission(DefaultPermissionRule::AllowAllCommands),
+        ),
+    )
+    .expect("tauri-build");
+}

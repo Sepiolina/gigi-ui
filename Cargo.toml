@@ -12,9 +12,8 @@ members = [
     "crates/gigiui-wasm",
     "examples/mock-server",
     "apps/station-tauri/src-tauri",
+    "apps/studio-tauri/src-tauri",
 ]
-# Future workspace members added in later PRs (RFC-001 §4.1, §13):
-# - apps/studio-tauri/src-tauri (PR-14)
 
 [workspace.package]
 version = "0.1.0"

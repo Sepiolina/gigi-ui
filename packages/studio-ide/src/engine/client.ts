@@ -1,0 +1,103 @@
+import {
+  EditEngine,
+  parseLegend,
+  type CommandResult,
+  type EditCommand,
+  type FormatResult,
+  type NodeRef,
+  type Snapshot,
+  type Span,
+  type SymbolInfo,
+  type TextEdit,
+  type TextResult,
+  type TokenLegend,
+  type WasmEditEngine,
+} from "@gigiui/ir-types/edit";
+
+/**
+ * Asynchronous view of the `gigiui-wasm` edit engine (RFC-001 §8.1). In Studio the engine runs
+ * in a Web Worker ({@link WorkerEngineClient}); tests and Node tools run it in-process
+ * ({@link LocalEngineClient}). Requests are answered in the order they are sent.
+ */
+export interface EngineClient {
+  /** Token type and modifier names for `Snapshot.semanticTokens`. */
+  legend(): Promise<TokenLegend>;
+  open(uri: string, text: string): Promise<Snapshot>;
+  close(uri: string): Promise<boolean>;
+  applyText(uri: string, baseVersion: number, edits: TextEdit[]): Promise<TextResult>;
+  applyCommand(uri: string, baseVersion: number, cmd: EditCommand): Promise<CommandResult>;
+  format(uri: string, range?: Span): Promise<FormatResult>;
+  resolve(uri: string, node: NodeRef): Promise<Span | undefined>;
+  nodeAt(uri: string, at: number): Promise<NodeRef | undefined>;
+  symbolAt(uri: string, at: number): Promise<SymbolInfo | undefined>;
+  /** `build_json` payload (IR + digest) of the current text, used by Preview (PR-16). */
+  build(uri: string, sourceFile: string): Promise<string | undefined>;
+  /** Stops the worker, if any. */
+  dispose(): void;
+}
+
+/** Method names of {@link EngineClient} that cross the worker boundary. */
+export type EngineMethod = Exclude<keyof EngineClient, "dispose">;
+
+/** The raw WASM `Engine` plus its static legend, as exported by `gigiui-wasm`. */
+export interface WasmEngineModule {
+  Engine: { new (): WasmEditEngine; legend(): string };
+}
+
+/** Runs the engine on the calling thread. */
+export class LocalEngineClient implements EngineClient {
+  private readonly engine: EditEngine;
+  private readonly raw: WasmEditEngine;
+  private readonly legendJson: string;
+
+  constructor(wasm: WasmEngineModule) {
+    this.raw = new wasm.Engine();
+    this.engine = new EditEngine(this.raw);
+    this.legendJson = wasm.Engine.legend();
+  }
+
+  /** Synchronous text of a document (tests). */
+  textOf(uri: string): string | undefined {
+    return this.engine.text(uri);
+  }
+
+  legend(): Promise<TokenLegend> {
+    return Promise.resolve(parseLegend(this.legendJson));
+  }
+  open(uri: string, text: string): Promise<Snapshot> {
+    return run(() => this.engine.open(uri, text));
+  }
+  close(uri: string): Promise<boolean> {
+    return run(() => this.engine.close(uri));
+  }
+  applyText(uri: string, baseVersion: number, edits: TextEdit[]): Promise<TextResult> {
+    return run(() => this.engine.applyText(uri, baseVersion, edits));
+  }
+  applyCommand(uri: string, baseVersion: number, cmd: EditCommand): Promise<CommandResult> {
+    return run(() => this.engine.applyCommand(uri, baseVersion, cmd));
+  }
+  format(uri: string, range?: Span): Promise<FormatResult> {
+    return run(() => this.engine.format(uri, range));
+  }
+  resolve(uri: string, node: NodeRef): Promise<Span | undefined> {
+    return run(() => this.engine.resolve(uri, node));
+  }
+  nodeAt(uri: string, at: number): Promise<NodeRef | undefined> {
+    return run(() => this.engine.nodeAt(uri, at));
+  }
+  symbolAt(uri: string, at: number): Promise<SymbolInfo | undefined> {
+    return run(() => this.engine.symbolAt(uri, at));
+  }
+  build(uri: string, sourceFile: string): Promise<string | undefined> {
+    return run(() => this.raw.build(uri, sourceFile));
+  }
+  dispose(): void {}
+}
+
+function run<T>(f: () => T): Promise<T> {
+  try {
+    return Promise.resolve(f());
+  } catch (e) {
+    return Promise.reject(e instanceof Error ? e : new Error(String(e)));
+  }
+}

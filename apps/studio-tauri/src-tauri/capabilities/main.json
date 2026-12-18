@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "main",
+  "description": "The Studio window may call the gigi-studio plugin (files, dialogs, watcher), set its title and confirm closing. No fs, shell or http permissions.",
+  "windows": ["main"],
+  "permissions": [
+    "gigi-studio:default",
+    "core:event:default",
+    "core:window:allow-set-title",
+    "core:window:allow-destroy"
+  ]
+}

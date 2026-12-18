@@ -218,6 +218,66 @@ jobs:
           REQUIRE_WASM: "1"
         run: pnpm --filter @gigiui/ir-types test
 
+  studio:
+    name: Studio (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: studio
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install web dependencies
+        run: pnpm install --frozen-lockfile
+
+      # target/wasm-pkg (Node tests) and target/wasm-web (Studio engine worker).
+      - name: Build gigiui-wasm for Node and the web
+        run: node scripts/build-wasm.mjs
+
+      # DocumentStore, text view, Inspector and shell tests against the real engine.
+      - name: Studio Vitest with the engine
+        env:
+          REQUIRE_WASM: "1"
+        run: pnpm --filter @gigiui/studio-ide test
+
+      - name: Install Playwright Chromium
+        run: pnpm --filter @gigiui/studio-app exec playwright install --with-deps chromium
+
+      # Browser dev mode (D-01) from the production build: Inspector edit → one-line diff.
+      - name: Studio Playwright (web mode)
+        run: pnpm --filter @gigiui/studio-app e2e
+
   codegen-drift:
     name: Codegen Drift (Linux)
     runs-on: ubuntu-22.04

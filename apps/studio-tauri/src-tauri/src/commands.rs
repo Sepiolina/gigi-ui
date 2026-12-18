@@ -1,0 +1,153 @@
+//! `plugin:gigi-studio|…` commands. Each one forwards to [`crate::files`]; the only
+//! Tauri-specific parts are the native dialogs and the change `Channel`.
+
+use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::Duration;
+
+use tauri::ipc::Channel;
+use tauri::{AppHandle, Runtime, State};
+use tauri_plugin_dialog::DialogExt;
+
+use crate::files::{self, ExternalChange, FileWatch, KnownHash, OpenedFile, SaveOutcome};
+
+/// Studio state managed by the plugin.
+#[derive(Debug, Default)]
+pub struct StudioState {
+    /// File passed on the command line, handed out once by `initial_file`.
+    pub initial: Mutex<Option<PathBuf>>,
+    /// Watched path and its watcher.
+    pub watch: Mutex<Option<(PathBuf, FileWatch)>>,
+    /// Hash of the watched file as Studio last read or wrote it.
+    pub known: KnownHash,
+    /// Poll interval for the watcher's fallback.
+    pub poll: Duration,
+}
+
+impl StudioState {
+    /// State that opens `initial` at start.
+    #[must_use]
+    pub fn new(initial: Option<PathBuf>) -> Self {
+        Self {
+            initial: Mutex::new(initial),
+            poll: Duration::from_millis(1000),
+            ..Self::default()
+        }
+    }
+
+    fn is_watched(&self, path: &Path) -> bool {
+        self.watch
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .as_ref()
+            .is_some_and(|(p, _)| p == path)
+    }
+}
+
+const FILTER_NAME: &str = "GIGI UI source";
+const FILTER_EXT: &[&str] = &["gigiui"];
+
+/// The file named on the command line, once.
+#[tauri::command]
+pub fn initial_file(state: State<'_, StudioState>) -> Result<Option<OpenedFile>, String> {
+    let path = state
+        .initial
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+    path.map(|p| files::read(&p)).transpose()
+}
+
+/// Shows the native Open dialog.
+#[tauri::command]
+pub async fn open_dialog<R: Runtime>(app: AppHandle<R>) -> Result<Option<OpenedFile>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter(FILTER_NAME, FILTER_EXT)
+        .blocking_pick_file();
+    let Some(fp) = picked else { return Ok(None) };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    files::read(&path).map(Some)
+}
+
+/// Opens a file by path (recent files, drag and drop).
+#[tauri::command]
+pub fn open_path(path: PathBuf) -> Result<OpenedFile, String> {
+    files::read(&path)
+}
+
+/// Saves `text`, refusing if the disk no longer has `expected_hash`.
+#[tauri::command]
+pub fn save(
+    state: State<'_, StudioState>,
+    path: PathBuf,
+    text: String,
+    expected_hash: Option<String>,
+) -> Result<SaveOutcome, String> {
+    let watched = state.is_watched(&path);
+    let previous = state.known.get();
+    // Record our own version first so the watcher ignores this write.
+    if watched {
+        state.known.set(files::hash(text.as_bytes()));
+    }
+    let outcome = files::save(&path, &text, expected_hash.as_deref());
+    if watched && !matches!(outcome, Ok(SaveOutcome::Saved { .. })) {
+        state.known.restore(previous);
+    }
+    if let Ok(SaveOutcome::Saved { .. }) = &outcome {
+        log::info!("saved {}", path.display());
+    }
+    outcome
+}
+
+/// Shows the native Save As dialog and writes the file.
+#[tauri::command]
+pub async fn save_as<R: Runtime>(
+    app: AppHandle<R>,
+    text: String,
+    suggested_name: String,
+) -> Result<Option<OpenedFile>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .add_filter(FILTER_NAME, FILTER_EXT)
+        .set_file_name(&suggested_name)
+        .blocking_save_file();
+    let Some(fp) = picked else { return Ok(None) };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    files::save(&path, &text, None)?;
+    files::read(&path).map(Some)
+}
+
+/// Watches `path` for external edits; replaces any earlier watch.
+#[tauri::command]
+pub fn watch(
+    state: State<'_, StudioState>,
+    path: PathBuf,
+    on_change: Channel<ExternalChange>,
+) -> Result<(), String> {
+    let current = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    state.known.set(files::hash(&current));
+    let w = FileWatch::start(
+        path.clone(),
+        state.known.clone(),
+        state.poll,
+        move |change| {
+            log::info!("open file changed on disk");
+            let _ = on_change.send(change);
+        },
+    );
+    *state.watch.lock().unwrap_or_else(PoisonError::into_inner) = Some((path, w));
+    Ok(())
+}
+
+/// Stops watching.
+#[tauri::command]
+pub fn unwatch(state: State<'_, StudioState>) {
+    state
+        .watch
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .take();
+}

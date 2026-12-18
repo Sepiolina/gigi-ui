@@ -1,0 +1,98 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { describe, expect, it } from "vitest";
+import { FakeEngine } from "../document/fake-engine.js";
+import { LocalEngineClient } from "../engine/client.js";
+import { MemoryStudioHost } from "../host.js";
+import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
+import type { StudioApi } from "./api.js";
+import Studio from "./Studio.svelte";
+
+async function mount(host: MemoryStudioHost, engine = new LocalEngineClient(loadWasm())) {
+  let api: StudioApi | undefined;
+  const titles: string[] = [];
+  render(Studio, { props: { host, engine, onReady: (a: StudioApi) => (api = a), onTitle: (t: string) => titles.push(t) } });
+  await waitFor(() => expect(api).toBeDefined());
+  return { api: api!, titles };
+}
+
+describe("Studio shell", () => {
+  it("starts empty and opens a file from the dialog", async () => {
+    const host = new MemoryStudioHost({ "a.gigiui": "hello" });
+    const { api } = await mount(host, new FakeEngine() as never);
+    expect(screen.getByText(/Open a/)).toBeTruthy();
+    host.nextDialogPath = "a.gigiui";
+    await fireEvent.click(screen.getAllByRole("button", { name: "Open…" })[0]!);
+    await waitFor(() => expect(api.store?.text).toBe("hello"));
+    expect(screen.getByLabelText("Text view").textContent).toContain("hello");
+  });
+});
+
+describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
+  const src = readRepoFile("examples/mes_station_rest.gigiui");
+
+  it("edits a widget prop in the Inspector: the text diff touches one line", async () => {
+    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    const { api, titles } = await mount(host);
+    await waitFor(() => expect(screen.getByRole("tree")).toBeTruthy());
+    await fireEvent.click(screen.getByRole("button", { name: "Button #sign_in" }));
+    const input = (await screen.findByLabelText("text")) as HTMLInputElement;
+    expect(input.value).toBe('"Start shift"');
+    await fireEvent.input(input, { target: { value: '"เริ่มกะ"' } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(api.store?.text).toContain('"เริ่มกะ"'));
+    const before = src.split("\n");
+    const after = api.store!.text.split("\n");
+    expect(after).toHaveLength(before.length);
+    expect(after.filter((l, i) => l !== before[i])).toHaveLength(1);
+    await waitFor(() => expect(titles.at(-1)).toBe("● mes.gigiui — GIGI Studio"));
+
+    // Invalid expressions are refused by the engine and shown inline.
+    await fireEvent.input(input, { target: { value: '"unterminated' } });
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(await screen.findByRole("alert")).toBeTruthy();
+
+    // Save writes the file; the title loses its dirty marker.
+    expect(await api.save()).toBe(true);
+    expect(host.files.get("mes.gigiui")).toBe(api.store!.text);
+    await waitFor(() => expect(titles.at(-1)).toBe("mes.gigiui — GIGI Studio"));
+  });
+
+  it("adds a global field with writable_by", async () => {
+    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    const { api } = await mount(host);
+    await screen.findByRole("tree");
+    await fireEvent.input(screen.getByLabelText("Field name"), { target: { value: "shift_no" } });
+    await fireEvent.input(screen.getByLabelText("Field type"), { target: { value: "Int" } });
+    await fireEvent.input(screen.getByLabelText("Initial value"), { target: { value: "0" } });
+    await fireEvent.click(screen.getByLabelText("writable_by"));
+    await fireEvent.click(screen.getByLabelText("Login"));
+    await fireEvent.click(screen.getByRole("button", { name: "Add field" }));
+    await waitFor(() => expect(api.store?.text).toMatch(/shift_no: Int = 0 writable_by \[Login\]/));
+  });
+
+  it("reloads external changes when clean and asks when dirty", async () => {
+    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    const { api } = await mount(host);
+    await screen.findByRole("tree");
+    host.externalWrite("mes.gigiui", "// from git\n" + src);
+    await waitFor(() => expect(api.store?.text).toBe("// from git\n" + src));
+    await waitFor(() => expect(api.store?.dirty).toBe(false));
+
+    api.store!.editorChange([{ from: 0, to: 0, insert: "// mine\n" }]);
+    host.externalWrite("mes.gigiui", src);
+    expect(await screen.findByText(/changed on disk\./)).toBeTruthy();
+    // Saving now would overwrite the newer disk file: refused as a conflict.
+    expect(await api.save()).toBe(false);
+    await fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
+    expect(await api.save()).toBe(true);
+    expect(host.files.get("mes.gigiui")).toBe("// mine\n// from git\n" + src);
+  });
+
+  it("shows the read-only banner while the text has syntax errors", async () => {
+    const host = new MemoryStudioHost({ "mes.gigiui": src + "\nstation {{\n" }, "mes.gigiui");
+    await mount(host);
+    expect(await screen.findByText(/Text has errors/)).toBeTruthy();
+    expect(screen.getByText("Read-only: the text has errors.")).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Add field" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+});

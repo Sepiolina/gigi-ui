@@ -1,0 +1,50 @@
+import { mount } from "svelte";
+import { Studio, type StudioApi } from "@gigiui/studio-ide/svelte";
+import "@gigiui/studio-ide/studio.css";
+import { pickHost, startEngine } from "./boot.js";
+import { isTauri } from "./tauri-host.js";
+
+declare global {
+  interface Window {
+    /** The mounted Studio (browser dev mode only; used by the Playwright suite). */
+    __gigiStudio?: StudioApi;
+  }
+}
+
+async function main(): Promise<void> {
+  const target = document.getElementById("app");
+  if (!target) return;
+  const host = await pickHost(location.search);
+  const engine = startEngine();
+  let api: StudioApi | null = null;
+
+  let setTitle = (t: string) => {
+    document.title = t;
+  };
+  if (isTauri()) {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    const win = getCurrentWindow();
+    setTitle = (t) => {
+      document.title = t;
+      void win.setTitle(t);
+    };
+    await win.onCloseRequested((e) => {
+      if (api?.store?.dirty && !window.confirm("Discard unsaved changes and quit?")) e.preventDefault();
+    });
+  }
+
+  mount(Studio, {
+    target,
+    props: {
+      host,
+      engine,
+      onTitle: setTitle,
+      onReady: (a: StudioApi) => {
+        api = a;
+        if (!isTauri()) window.__gigiStudio = a;
+      },
+    },
+  });
+}
+
+void main();

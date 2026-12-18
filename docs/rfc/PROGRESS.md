@@ -8,7 +8,7 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U5 — GIGI Studio |
-| Current PR | PR-13 — Edit engine (`🟦 In review`) |
+| Current PR | PR-14 — Studio shell, text view, inspector (`🟦 In review`) |
 | Last updated | 2026-12-17 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
@@ -69,8 +69,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-10 | U4 | `gigiui-pkg` + CLI signing | ✅ | `claude/project-thread-ctwnyz` | [#3](https://github.com/Sepiolina/gigi-ui/pull/3) | ✅ | ✅ | PR-06 | Merged (`eb1ffb3`); golden vectors verified by CECI (D-18) |
 | PR-11 | U4 | `gigiui-host` services | ✅ | `claude/project-thread-ga91uf` | [#4](https://github.com/Sepiolina/gigi-ui/pull/4) | ✅ | ✅ | PR-01 | Merged (`2947423`); `examples/mock-server` (axum) added as workspace member |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
-| PR-13 | U5 | Edit engine | 🟦 | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | `gigiui-edit` + WASM `Engine` + `@gigiui/ir-types/edit`; RFC A-13 – A-16 |
-| PR-14 | U5 | Studio shell, text view, inspector | ⬜ | `u5/pr-14-studio-shell` | | ☐ | ☐ | PR-13, PR-09 | |
+| PR-13 | U5 | Edit engine | ✅ | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | Merged (`49c6ec1`); RFC A-13 – A-16 |
+| PR-14 | U5 | Studio shell, text view, inspector | 🟦 | `claude/project-thread-4o80ag` | PR_LINK | ☐ | ☐ | PR-13, PR-09 | `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, `studio-tauri`; RFC A-17 – A-19 |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ⬜ | `u5/pr-15-canvas-sheets` | | ☐ | ☐ | PR-14 | |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
 
@@ -90,35 +90,36 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-13 — Edit engine
+### PR-14 — Studio shell, text view, inspector
 
-- **Branch:** `claude/project-thread-xg4j0t` (GitHub PR)
-- **RFC sections implemented:** §8.2 (strategy D), §8.3 (engine contract, all 11 `EditCommand`s, `NodeRef`, `Snapshot`), §8.4 (commands refused and last good view kept while the text has errors), §7.2 (`format_node_at`), §13.6 (PR-13)
-- **Decisions relied on:** D-02 (lossless CST + subtree formatting, LF), D-03 (read-only panes on syntax errors), D-04 (one file per app), D-25 (`schemars` → JSON Schema → TS)
+- **Branch:** `claude/project-thread-4o80ag` (GitHub PR)
+- **RFC sections implemented:** §8.1 (Studio architecture: worker, `DocumentStore`, text view, project tree, Inspector), §8.3 (single text-level undo stack, CodeMirror transactions tagged with the command title), §8.4 (read-only panes and error banner, external changes through `applyText` with the selection restored by semantic path), §13.6 (PR-14)
+- **Decisions relied on:** D-01 (Tauri shell + browser dev mode), D-02 (LF, text is the truth), D-03 (read-only visual panes on syntax errors), D-04 (one file per app), D-20 (watch with polling fallback)
 - **Scope (in):**
-  - [x] `gigiui-edit::Engine`: multi-document, versioned `Snapshot` (view model, diagnostics with ids, semantic tokens), `apply_text`, `apply_command`, `format` (whole file or range), `resolve`, `node_at`, `symbol_at`
-  - [x] Commands: `insert_widget`, `move_node`, `delete_node`, `set_prop` (widgets, behaviors, station `title`), `upsert_state_field`, `upsert_behavior`, `insert_event`, `insert_stmt`, `set_policy`, `rename_symbol`, `apply_fixit`; missing blocks (`global`, `local`, `behaviors`, `layout`, `events`, widget children, match-arm blocks) are created in canonical order
-  - [x] Semantic paths (`path.rs`) with stable `#id` / label segments; index paths are refused at other versions
-  - [x] Fragment validation (`snippet.rs`): every `exprSrc` / `stmtSrc` / trigger / guard / type must parse alone as exactly one node
-  - [x] Scope-aware symbol index (`symbols.rs`) from CST + HIR; rename refuses existing names, captured references and new semantic errors
-  - [x] Offsets: `OffsetEncoding::{Utf8, Utf16}`; WASM uses UTF-16 code units; `TextEdit = { from, to, insert }` (CodeMirror `ChangeSpec`)
-  - [x] `gigiui-syntax::format_node_at` (subtree formatting at the real start column)
-  - [x] `gigiui-wasm` `Engine` class + `edit_schema_json`; `gigiui-c schema --edit-out`; codegen → `packages/ir-types/schema/edit.v1.schema.json` + `src/edit.generated.ts`; typed `EditEngine` facade at `@gigiui/ir-types/edit`
-- **Formats chosen here (not fixed by the RFC):** see A-13 – A-16
+  - [x] Engine worker: `serveEngine` / `WorkerEngineClient` request protocol (ordered, one response per request, load failure reported to every call) and `LocalEngineClient` for Node
+  - [x] `DocumentStore`: text-view edits applied locally at once and sent in order; command and format edits rebased over edits typed while the worker was busy (`mapEdits`); one undo stack for typing, commands, format and reloads (an undo step is one minimal edit); dirty tracking; resync if the engine refuses a change
+  - [x] CodeMirror 6 text view: semantic highlighting from WASM tokens only, lint diagnostics with fix-its as quick fixes (`apply_fixit`), symbol hover (`symbolAt`), Ctrl+Z/Y bound to the store, Shift+Alt+F format, cursor → `nodeAt` → selection
+  - [x] Project tree (app, config, globals, types, APIs, app behaviors and events, stations with local state, behaviors, layout tree and events)
+  - [x] Inspector: widget props and behavior props from descriptors (`set_prop`, remove), `global`/`local` fields with type, initializer and `writable_by` (`upsert_state_field`), add behavior (`upsert_behavior`), station `title`, event policy (`set_policy`), rename (`rename_symbol`); everything read-only while the text has syntax errors
+  - [x] Studio shell (Svelte 5): toolbar, error banner with a link to the first error, Problems panel, external-change banner (Reload / Keep mine), save conflicts, title with dirty marker
+  - [x] `StudioHost`: `TauriStudioHost`, `BrowserStudioHost` (File System Access API or input/download), `MemoryStudioHost` (tests, `?example=` dev mode)
+  - [x] `apps/studio-tauri`: `gigi-studio` plugin (`initial_file`, `open_dialog`, `open_path`, `save` with BLAKE3 conflict check and atomic rename, `save_as`, `watch`/`unwatch` with a `Channel`), CSP with `'wasm-unsafe-eval'`, close confirmation, `.gigiui` file association
+  - [x] `scripts/build-wasm.mjs` (Node and web builds of `gigiui-wasm`)
+- **Formats chosen here (not fixed by the RFC):** see A-17 – A-19
 - **Scope (out / deferred):**
-  - `DocumentStore`, worker and CodeMirror wiring (PR-14)
-  - Re-flowing lines after a rename (rename only swaps name tokens)
-  - Multiple `.gigiui` files per app (D-04)
+  - Layout Canvas, Event Sheet editor, state preview (PR-15); event rows are read-only in the Inspector apart from the policy
+  - Live Preview, Mock Simulator, Publish (PR-16)
+  - Studio installer job in CI (the `bundle` job still builds Station only; Studio needs the WASM build first)
 - **Test plan:**
-  - [x] Unit tests: edits/inversion/UTF-16 maps, path ↔ node round trip for every path form, fragment validation
-  - [x] Command snapshots (`tests/fixtures/edit/commands.snap`, `rejections.snap`, `apply_fixit.snap`, `view.snap`) on `tests/fixtures/edit/base.gigiui`
-  - [x] Property test over the fixture and both reference apps: random sequences of 12 command kinds plus undo always parse, keep every comment, keep a canonically formatted file canonical, edits reproduce the new text exactly and their inverse restores the old one
-  - [x] UTF-16 engine test with Thai text; format whole file / range; semantic tokens and symbol lookup
-  - [x] WASM: Rust facade test; Node Vitest against the built `gigiui_wasm` (`set_prop` touches one line of Reference App 1, stale versions refused, text undo); Ajv validation of commands against `edit.v1.schema.json`
-  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`)
+  - [x] Vitest `DocumentStore` (scripted engine): ordered sends, command rebased over concurrent typing, stale index paths refused, one undo stack, reload, format, resync
+  - [x] Vitest `DocumentStore` (real engine): text ↔ command interleaving on Reference App 1 with a one-line diff, stale versions, commands refused while the text has errors (last good view kept), cursor restored by semantic path, format
+  - [x] Vitest: edit helpers (apply/invert/diff/map with Thai and surrogate pairs), worker protocol over a `MessageChannel`, semantic tokens, diagnostics → quick fixes, CodeMirror ↔ store sync, outline and Inspector models, Studio shell (Inspector edit, add global with `writable_by`, external change clean/dirty, save conflict, read-only banner)
+  - [x] Rust: `files.rs` (conflict-checked atomic save, non-UTF-8, watcher ignores own saves and reports external edits once), mock-runtime IPC tests through the real ACL
+  - [x] Playwright (web mode, production build): Inspector prop edit → exactly one changed line, Ctrl+Z in the text view reverts it; syntax error → read-only panes until undone; tree ↔ text cursor selection
+  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`), new `studio` job
 - **Definition of Done:**
-  - [x] CI green on both OSes
-  - [x] This file and RFC updated (A-13 – A-16)
+  - [ ] CI green on both OSes
+  - [x] This file and RFC updated (A-17 – A-19)
 
 ---
 
@@ -144,6 +145,9 @@ Design changes discovered during implementation. Each needs a short rationale an
 | A-14 | 2026-12-17 | PR-13 | §8.3 | Path grammar fixed (`branch/k`, `arm/k`, `#id` absolute within a station); `move_node.index` counts siblings without the moved node; delete takes the comments directly above a node; `SymbolRef` is `{ at }` or `{ node }`; `set_prop` also covers behavior props and a station's `title`; `Snapshot` adds `viewVersion`, diagnostic `id`s for `apply_fixit`, and flat `[from, length, type, modifiers]` semantic tokens | The RFC left these open; they are needed for a deterministic contract and are now generated into TS |
 | A-15 | 2026-12-17 | PR-13 | §7.2 | `gigiui-syntax` exports `format_node_at(node, indent, start_col)`; `format_node` passes `indent × 2` as the start column | Subtree formatting must make the same line-width decisions as a full `fmt`, which the property test checks |
 | A-16 | 2026-12-17 | PR-13 | §4.2 | `gigiui-c` depends on `gigiui-edit` for `schema --edit-out`; edit types are generated into `@gigiui/ir-types/edit` | Same `schemars` → TS path as the IR (D-25), checked by the `codegen-drift` job |
+| A-17 | 2026-12-17 | PR-14 | §8.1, §8.3 | `DocumentStore` applies text-view edits locally at once and sends every change to the worker in order against the engine's version; command and format edits (computed on the engine's text) are rebased over edits typed meanwhile. The undo stack lives in `DocumentStore` (CodeMirror's history is off): an undo step is one minimal edit back to the earlier text, for every origin | Typing must never wait for the worker, and both sides must hold the same text; one stack in the store makes visual undo equal text undo even when the change came from the Inspector |
+| A-18 | 2026-12-17 | PR-14 | §4.2, §8.1, §8.4 | Studio files go through a `StudioHost` interface (Tauri, browser, memory). The desktop shell's `gigi-studio` plugin saves with a BLAKE3 expected-hash check and an atomic rename, and watches the open file (OS events, polling fallback). A clean document reloads external edits as one undoable step; a dirty one shows Reload / Keep mine. `apps/studio-tauri` does not depend on `gigiui-host` | Saving over an edit Studio has not seen would lose work; Studio needs none of the Station host services, so the file logic stays in `src-tauri/src/files.rs` with plain `cargo test` |
+| A-19 | 2026-12-17 | PR-14 | §4.1, §13.1 | `scripts/build-wasm.mjs` builds `gigiui-wasm` for Node (`target/wasm-pkg`) and the web (`target/wasm-web`, imported by the worker as `gigiui-wasm-web`); new CI job `studio` (Linux and Windows) runs the Studio Vitest suite against the engine and Playwright in browser dev mode; the Studio CSP allows `'wasm-unsafe-eval'` | The web job does not build Rust, so engine-backed tests skip there; WebView2 and WebKitGTK need `'wasm-unsafe-eval'` to compile WASM under a strict CSP |
 
 ---
 
@@ -218,6 +222,12 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Deviations from RFC: A-9 – A-12.
 - Follow-ups: manual checklist on station PCs (both reference apps on Windows and Linux, 30-minute occluded timer soak, Thai input scan, WebView2-missing on Windows 10 LTSC).
 
+### PR-13 — Edit engine (merged 2026-12-17)
+- PR: [#6](https://github.com/Sepiolina/gigi-ui/pull/6) · Commit: `49c6ec1`
+- Delivered: `gigiui-edit` (engine, 11 commands, semantic paths, fragment validation, scope-aware rename, view model, semantic tokens, range format), `gigiui-syntax::format_node_at`, WASM `Engine` with UTF-16 offsets, `edit.v1.schema.json` + `@gigiui/ir-types/edit`.
+- Tests added: unit tests, command snapshots, property test over the fixture and both reference apps, WASM Node tests, Ajv schema validation.
+- Deviations from RFC: A-13 – A-16.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -255,6 +265,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-11 host services | PR-11 | Implemented `gigiui-host` (`station.toml`, `ScopeRegistry`, allowlist, `DirectHttp`, HTTP engine, SSE, watcher, audio, package sources + last-known-good cache) and `examples/mock-server`; 21 unit + 25 integration tests; CI clippy for `audio-rodio` and `--no-default-features`; RFC A-6 – A-8 | Local checks green (fmt, clippy, workspace tests, cargo deny); PR open | Merge PR-11, then PR-12 (`apps/station-tauri`) |
 | 2026-12-17 | PR-12 Station | PR-12 | Added `gigiui-host::station` (boot, `BootInfo`, drops, Save As, update checks), `apps/station-tauri/src-tauri` (`gigi-host` plugin, dialogs, drag-and-drop, asset scheme, kiosk, single instance, logging), `TauriHost`, Station frontend (boot/error screens, safe-point reload), CI `bundle` job; RFC A-9 – A-12 | Local checks green (fmt, clippy, workspace tests, web tests, local `.deb` + AppImage build); PR open | CI on both OSes, then the manual checklist on station PCs |
 | 2026-12-17 | PR-13 edit engine | PR-13 | Marked PR-12 merged (#5); implemented `gigiui-edit` (engine, 11 commands, paths, fragment validation, symbol index + rename, view model, semantic tokens, range format), `format_node_at`, WASM `Engine` with UTF-16 offsets, `gigiui-c schema --edit-out`, generated `@gigiui/ir-types/edit`; command snapshots, property test on the fixture and both reference apps, WASM Node test; RFC A-13 – A-16 | Local checks green (fmt, clippy, workspace tests without the Tauri crate, web typecheck/lint/test, WASM build + Node test, codegen) ; PR open | CI on both OSes, then PR-14 (Studio shell, text view, inspector) |
+| 2026-12-17 | PR-14 Studio shell | PR-14 | Marked PR-13 merged (#6); built `@gigiui/studio-ide` (worker protocol, `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, Studio shell, `StudioHost`), `apps/studio-tauri` (`gigi-studio` plugin, frontend, Playwright web-mode suite), `scripts/build-wasm.mjs`, CI `studio` job; RFC A-17 – A-19 | Local checks green (Rust, Vitest with and without WASM, Playwright) | Merge PR-14, then start PR-15 (Layout Canvas + Event Sheet editor) |
 
 ---
 
@@ -262,8 +273,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** U1–U4 are on `origin/main` (PR-12 merged as #5). PR-13 (edit engine) is in review on `claude/project-thread-xg4j0t`. Open a GitHub PR per item so each one gets a review.
-- **What is next:** PR-14 (Studio shell, text view, inspector). Build `DocumentStore` on `EditEngine` from `@gigiui/ir-types/edit` (WASM `Engine` in a worker): CodeMirror changes go through `applyText(uri, version, edits)`; visual panes send `applyCommand`; CodeMirror receives `CommandResult.edits` as one transaction named `title`; semantic tokens are `[from, length, type, modifiers]` in UTF-16 units with `Engine.legend()`. PR-12's manual checklist on station PCs is still open.
+- **Where we are:** U1–U4 and PR-13 are on `origin/main` (PR-13 merged as #6, `49c6ec1`). PR-14 (Studio shell) is in review on `claude/project-thread-4o80ag`. Open a GitHub PR per item so each one gets a review.
+- **What is next:** PR-15 (Layout Canvas + Event Sheet editor). Both panes send `EditCommand`s through `DocumentStore.command()` and read `store.snapshot.view`; they must be read-only while `store.visualReadOnly` (D-03). Selection is a semantic path (`StudioApi.select`, `selectionAt`); index paths are refused at other versions, so re-read node refs from the latest snapshot after each command. The canvas renders through `runtime-svelte` in design mode inside `Studio.svelte`'s middle column (today the text view; make it a tab or split).
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
@@ -272,6 +283,8 @@ Design changes discovered during implementation. Each needs a short rationale an
   - This repo uses SHA-256 object IDs. `actions/checkout` does not support them, so CI clones manually; do not reintroduce `actions/checkout`.
   - `apps/station-tauri/src-tauri/build.rs` writes a placeholder `../dist/index.html` when the frontend is not built, so `cargo test --workspace` works without Node. `pnpm tauri build` overwrites it.
   - Linux builds of the workspace need `libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev`.
+  - Studio needs the web WASM build: run `node scripts/build-wasm.mjs` before `pnpm --filter @gigiui/studio-app dev` or `build`. Engine-backed Vitest tests skip without `target/wasm-pkg` unless `REQUIRE_WASM=1`.
+  - Browser dev mode: `http://localhost:1430/?example=mes_station_rest` opens a reference app in memory; `window.__gigiStudio` exposes the `StudioApi` (browser mode only).
   - Local toolchain now has Rust `1.97.0` (`x86_64-pc-windows-msvc` + `wasm32-unknown-unknown`), Node `v26.8.1`, and `pnpm@10.12.4` installed globally.
 - **Commands cheat-sheet:**
   ```text
@@ -286,6 +299,7 @@ Design changes discovered during implementation. Each needs a short rationale an
   pnpm --filter @gigiui/station-app tauri build
   node scripts/bundle-size-report.mjs target/release/bundle
   node scripts/codegen-ir.mjs
+  node scripts/build-wasm.mjs
   cargo build -p gigiui-wasm --target wasm32-unknown-unknown --release
   wasm-bindgen --target nodejs --out-dir target/wasm-pkg target/wasm32-unknown-unknown/release/gigiui_wasm.wasm
   node scripts/check-wasm-size.mjs
@@ -293,6 +307,9 @@ Design changes discovered during implementation. Each needs a short rationale an
   pnpm -r typecheck
   pnpm -r lint
   pnpm -r test
+  pnpm --filter @gigiui/studio-app dev
+  pnpm --filter @gigiui/studio-app e2e
+  pnpm --filter @gigiui/studio-app tauri dev
   ```
 
 ---
