@@ -27,6 +27,10 @@ enum Op {
     SetPolicy(usize, usize),
     UpsertField(usize, usize),
     Rename(usize, usize),
+    ReplaceStmt(usize, usize),
+    SetTrigger(usize, usize),
+    SetCondition(usize, usize),
+    AddBranch(usize, usize),
     Undo,
 }
 
@@ -45,6 +49,10 @@ fn op() -> impl Strategy<Value = Op> {
         (i(), i()).prop_map(|(a, b)| Op::SetPolicy(a, b)),
         (i(), i()).prop_map(|(a, b)| Op::UpsertField(a, b)),
         (i(), i()).prop_map(|(a, b)| Op::Rename(a, b)),
+        (i(), i()).prop_map(|(a, b)| Op::ReplaceStmt(a, b)),
+        (i(), i()).prop_map(|(a, b)| Op::SetTrigger(a, b)),
+        (i(), i()).prop_map(|(a, b)| Op::SetCondition(a, b)),
+        (i(), i()).prop_map(|(a, b)| Op::AddBranch(a, b)),
         Just(Op::Undo),
     ]
 }
@@ -76,6 +84,7 @@ struct Targets {
     stmts: Vec<StmtView>,
     holders: Vec<NodeRef>,
     events: Vec<NodeRef>,
+    cond_holders: Vec<NodeRef>,
     stations: Vec<String>,
 }
 
@@ -87,6 +96,7 @@ fn targets(e: &Engine) -> Targets {
         stmts: Vec::new(),
         holders: Vec::new(),
         events: Vec::new(),
+        cond_holders: Vec::new(),
         stations: Vec::new(),
     };
     for s in &snap.view.stations {
@@ -106,6 +116,14 @@ fn targets(e: &Engine) -> Targets {
             flatten_stmts(&ev.body, &mut t.stmts, &mut t.holders);
         }
     }
+    // Events, sub-event branches and match arms take conditions.
+    t.cond_holders = t.events.clone();
+    t.cond_holders.extend(
+        t.holders
+            .iter()
+            .filter(|h| h.path.contains("/branch/") || h.path.contains("/arm/"))
+            .cloned(),
+    );
     t
 }
 
@@ -126,6 +144,12 @@ const EXPRS: &[&str] = &[
     "local.phase == Phase.Idle",
     "Tone.Danger",
     "[1, 2]",
+];
+const TRIGGERS: &[&str] = &["station.enter", "change local.phase(old, new)", "x.click"];
+const CONDS: &[Option<&str>] = &[
+    Some("global.count > 1"),
+    None,
+    Some("local.phase == Phase.Idle, global.count < 100000000 or global.count == 12345678"),
 ];
 const PROPS: &[&str] = &["span", "text", "visible", "tone"];
 const KINDS: &[(&str, &str, &str)] = &[
@@ -252,6 +276,35 @@ fn command(e: &Engine, op: &Op, n: &mut usize) -> Option<EditCommand> {
                     node: pick(&wv, w)?.node,
                 },
                 new_name: format!("r{k}_{n}"),
+            }
+        }
+        Op::ReplaceStmt(s, k) => EditCommand::ReplaceStmt {
+            node: pick(&t.stmts, s)?.node,
+            stmt_src: STMTS[k % STMTS.len()].into(),
+        },
+        Op::SetTrigger(ev, k) => EditCommand::SetTrigger {
+            event: pick(&t.events, ev)?,
+            trigger_src: TRIGGERS[k % TRIGGERS.len()].into(),
+        },
+        Op::SetCondition(h, k) => EditCommand::SetCondition {
+            node: pick(&t.cond_holders, h)?,
+            cond_src: CONDS[k % CONDS.len()].map(Into::into),
+        },
+        Op::AddBranch(s, k) => {
+            let st = t
+                .stmts
+                .iter()
+                .filter(|s| matches!(s.kind.as_str(), "sub_event" | "match"))
+                .cloned()
+                .collect::<Vec<_>>();
+            let st = pick(&st, s)?;
+            EditCommand::AddBranch {
+                cond_src: if st.kind == "match" {
+                    Some("_".into())
+                } else {
+                    CONDS[k % CONDS.len()].map(Into::into)
+                },
+                node: st.node,
             }
         }
         Op::Undo => return None,

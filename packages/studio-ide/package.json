@@ -14,8 +14,10 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
+    "@gigiui/host-bridge": "workspace:*",
     "@gigiui/ir-types": "workspace:*",
     "@gigiui/mock-sim": "workspace:*",
+    "@gigiui/runtime-core": "workspace:*",
     "@gigiui/runtime-svelte": "workspace:*",
     "svelte": "^5.61.1"
   },

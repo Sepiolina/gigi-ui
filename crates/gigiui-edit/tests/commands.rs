@@ -646,3 +646,207 @@ fn semantic_tokens_and_symbols() {
         .unwrap();
     assert_eq!(n.path, "station:Main/events/go/body/0/branch/0/body/1");
 }
+
+/// Event Sheet commands (PR-15, RFC A-20): edit statements, triggers, conditions and branches.
+fn event_sheet_cases() -> Vec<(&'static str, EditCommand)> {
+    let cond = |path: &str, c: Option<&str>| EditCommand::SetCondition {
+        node: r(path, 0),
+        cond_src: c.map(Into::into),
+    };
+    let branch = |path: &str, c: Option<&str>| EditCommand::AddBranch {
+        node: r(path, 0),
+        cond_src: c.map(Into::into),
+    };
+    vec![
+        (
+            "replace an action",
+            EditCommand::ReplaceStmt {
+                node: r("station:Main/events/go/body/0/branch/0/body/1", 0),
+                stmt_src: "set global.count  +=   2".into(),
+            },
+        ),
+        (
+            "replace a match arm's single statement",
+            EditCommand::ReplaceStmt {
+                node: r("station:Main/events/go/body/1/arm/0/body/0", 0),
+                stmt_src: "goto Other".into(),
+            },
+        ),
+        (
+            "replace an action with a sub-event (formatted at depth)",
+            EditCommand::ReplaceStmt {
+                node: r("station:Main/events/1/body/0", 0),
+                stmt_src: "when key == Key.F5 { set local.phase = Phase.Done }".into(),
+            },
+        ),
+        (
+            "set trigger",
+            EditCommand::SetTrigger {
+                event: r("station:Main/events/1", 0),
+                trigger_src: "scanner.scan(code)".into(),
+            },
+        ),
+        (
+            "add an event guard",
+            cond("station:Main/events/go", Some("local.phase != Phase.Busy")),
+        ),
+        (
+            "set a sub-event condition",
+            cond(
+                "station:Main/events/go/body/0/branch/0",
+                Some("local.phase == Phase.Done, global.count > 3"),
+            ),
+        ),
+        (
+            "turn else into else when",
+            cond(
+                "station:Main/events/go/body/0/branch/1",
+                Some("global.count > 0"),
+            ),
+        ),
+        (
+            "set a match arm pattern",
+            cond(
+                "station:Main/events/go/body/1/arm/0",
+                Some("Phase.Idle | Phase.Done"),
+            ),
+        ),
+        (
+            "add else when before a trailing else",
+            branch("station:Main/events/go/body/0", Some("global.count == 0")),
+        ),
+        (
+            "add a match arm",
+            branch("station:Main/events/go/body/1", Some("Phase.Busy")),
+        ),
+    ]
+}
+
+#[test]
+fn event_sheet_command_snapshots() {
+    let src = base();
+    let mut out = String::new();
+    for (name, cmd) in event_sheet_cases() {
+        let mut e = engine_with(&src);
+        out.push_str(&format!("### {name}\n{}\n", run(&mut e, cmd)));
+    }
+    // Chains: remove a guard again, add `else` to a sub-event that has none, `else when` → `else`.
+    let mut e = engine_with(&src);
+    out.push_str("### add then remove an event guard\n");
+    for c in [Some("global.count < 9"), None] {
+        out.push_str(&run(
+            &mut e,
+            EditCommand::SetCondition {
+                node: r("station:Main/events/go", 0),
+                cond_src: c.map(Into::into),
+            },
+        ));
+    }
+    let mut e = engine_with(&src);
+    out.push_str(
+        "\n### delete else, add else when, add else, turn else when into else (refused)\n",
+    );
+    out.push_str(&run(
+        &mut e,
+        EditCommand::DeleteNode {
+            node: r("station:Main/events/go/body/0/branch/1", 0),
+        },
+    ));
+    for c in [Some("global.count > 1"), None] {
+        let v = e.version(URI).unwrap();
+        out.push_str(&run(
+            &mut e,
+            EditCommand::AddBranch {
+                node: r("station:Main/events/go/body/0", v),
+                cond_src: c.map(Into::into),
+            },
+        ));
+    }
+    let v = e.version(URI).unwrap();
+    out.push_str(&run(
+        &mut e,
+        EditCommand::AddBranch {
+            node: r("station:Main/events/go/body/0", v),
+            cond_src: None,
+        },
+    ));
+    out.push_str(&run(
+        &mut e,
+        EditCommand::SetCondition {
+            node: r("station:Main/events/go/body/0/branch/1", v),
+            cond_src: None,
+        },
+    ));
+    snapshot("event_sheet", &out);
+}
+
+#[test]
+fn event_sheet_rejections() {
+    let src = base();
+    let cases: Vec<(&str, EditCommand)> = vec![
+        (
+            "replace with two statements",
+            EditCommand::ReplaceStmt {
+                node: r("station:Main/events/1/body/0", 0),
+                stmt_src: "stop\nstop".into(),
+            },
+        ),
+        (
+            "replace a non-statement",
+            EditCommand::ReplaceStmt {
+                node: r("station:Main/events/1", 0),
+                stmt_src: "stop".into(),
+            },
+        ),
+        (
+            "trigger that smuggles a block",
+            EditCommand::SetTrigger {
+                event: r("station:Main/events/1", 0),
+                trigger_src: "x.click { stop } on y.click".into(),
+            },
+        ),
+        (
+            "condition that closes the block",
+            EditCommand::SetCondition {
+                node: r("station:Main/events/go", 0),
+                cond_src: Some("true {} on x.y".into()),
+            },
+        ),
+        (
+            "remove the first branch's condition",
+            EditCommand::SetCondition {
+                node: r("station:Main/events/go/body/0/branch/0", 0),
+                cond_src: None,
+            },
+        ),
+        (
+            "second else",
+            EditCommand::AddBranch {
+                node: r("station:Main/events/go/body/0", 0),
+                cond_src: None,
+            },
+        ),
+        (
+            "branch on an action",
+            EditCommand::AddBranch {
+                node: r("station:Main/events/1/body/0", 0),
+                cond_src: Some("true".into()),
+            },
+        ),
+    ];
+    let mut out = String::new();
+    for (name, cmd) in cases {
+        let mut e = engine_with(&src);
+        out.push_str(&format!("### {name}\n{}\n", run(&mut e, cmd)));
+    }
+    snapshot("event_sheet_rejections", &out);
+}
+
+#[test]
+fn event_sheet_command_titles() {
+    let t = EditCommand::SetTrigger {
+        event: r("station:Main/events/1", 0),
+        trigger_src: "x.click".into(),
+    };
+    assert_eq!(t.title(), "Set trigger x.click");
+}

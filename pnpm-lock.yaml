@@ -183,12 +183,18 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.3
         version: 6.44.3
+      '@gigiui/host-bridge':
+        specifier: workspace:*
+        version: link:../host-bridge
       '@gigiui/ir-types':
         specifier: workspace:*
         version: link:../ir-types
       '@gigiui/mock-sim':
         specifier: workspace:*
         version: link:../mock-sim
+      '@gigiui/runtime-core':
+        specifier: workspace:*
+        version: link:../runtime-core
       '@gigiui/runtime-svelte':
         specifier: workspace:*
         version: link:../runtime-svelte

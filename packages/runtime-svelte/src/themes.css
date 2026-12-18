@@ -4,6 +4,9 @@
  */
 
 .gigi-root {
+  /* Breakpoints follow the root's own width (container queries), so Studio's Layout Canvas can
+     preview 1024 / 1366 / 1920 inside a smaller window; in Station the root fills the window. */
+  container: gigi-root / inline-size;
   --gigi-font-sans: "Inter", "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
   --gigi-font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
 
@@ -104,7 +107,7 @@
   gap: 8px;
 }
 
-/* Responsive 12-column CSS Grid (1024x768 -> 1366x768 -> 1920x1080) */
+/* Responsive 12-column CSS Grid (1024x768 -> 1366x768 -> 1920x1080), sized by the root's width */
 .gigi-grid {
   display: grid;
   grid-template-columns: repeat(var(--gigi-cols, 12), minmax(0, 1fr));
@@ -116,14 +119,14 @@
   grid-column: span var(--gigi-span-sm, 12) / span var(--gigi-span-sm, 12);
 }
 
-@media (min-width: 1024px) {
+@container gigi-root (min-width: 1024px) {
   .gigi-span {
     grid-column: span var(--gigi-span-md, var(--gigi-span-sm, 12)) /
       span var(--gigi-span-md, var(--gigi-span-sm, 12));
   }
 }
 
-@media (min-width: 1366px) {
+@container gigi-root (min-width: 1366px) {
   .gigi-span {
     grid-column: span var(--gigi-span-lg, var(--gigi-span-md, var(--gigi-span-sm, 12))) /
       span var(--gigi-span-lg, var(--gigi-span-md, var(--gigi-span-sm, 12)));
@@ -472,4 +475,10 @@
   padding: 2px 8px;
   cursor: pointer;
   font-weight: 700;
+}
+
+/* Studio design mode: widgets hidden by `visible: false` stay on the canvas, dimmed. */
+[data-design-hidden="true"] {
+  opacity: 0.35;
+  outline: 1px dashed var(--gigi-text-muted);
 }

@@ -8,8 +8,8 @@ use crate::api::{
     StateFieldSpec, SymbolRef, WidgetSpec,
 };
 use crate::cst::{
-    attached_start, child, column, enclosing, first_ident, idents, indent, is_stmt, line_level,
-    off, token,
+    attached_start, child, children, column, enclosing, first_ident, idents, indent, is_stmt,
+    line_level, off, token,
 };
 use crate::ops::{
     Container, OpError, Plan, Select, container_items, delete_edit, delete_range,
@@ -121,6 +121,16 @@ impl Ctx<'_> {
                 index,
                 stmt_src,
             } => self.insert_stmt(block, *index as usize, stmt_src)?,
+            EditCommand::ReplaceStmt { node, stmt_src } => self.replace_stmt(node, stmt_src)?,
+            EditCommand::SetTrigger { event, trigger_src } => {
+                self.set_trigger(event, trigger_src)?
+            }
+            EditCommand::SetCondition { node, cond_src } => {
+                self.set_condition(node, cond_src.as_deref())?
+            }
+            EditCommand::AddBranch { node, cond_src } => {
+                self.add_branch(node, cond_src.as_deref())?
+            }
             EditCommand::SetPolicy { event, policy } => self.set_policy(event, policy)?,
             EditCommand::RenameSymbol { symbol, new_name } => return self.rename(symbol, new_name),
             EditCommand::ApplyFixit {
@@ -726,6 +736,230 @@ impl Ctx<'_> {
             plan_insert(self.text, &container, index, &make)?,
             kind,
         ))
+    }
+
+    fn replace_stmt(&self, node: &NodeRef, src: &str) -> Result<Plan, CmdError> {
+        let n = self.node(node)?;
+        if !is_stmt(n.kind()) {
+            return invalid(format!("`{}` is not a statement", node.path));
+        }
+        let snip = snippet::stmt(src).map_err(bad_src)?;
+        let (s, e) = (off(n.text_range().start()), off(n.text_range().end()));
+        let new = Self::fmt(&snip.node, line_level(self.text, s), column(self.text, s));
+        Ok(Plan {
+            edits: vec![TextEdit::new(s as u32, e as u32, new)],
+            select: Select::At {
+                edit: 0,
+                k: 0,
+                kind: snip.node.kind(),
+            },
+        })
+    }
+
+    fn event_node(&self, event: &NodeRef) -> Result<SyntaxNode, CmdError> {
+        let n = self.node(event)?;
+        if n.kind() != SyntaxKind::EVENT {
+            return invalid(format!("`{}` is not an event", event.path));
+        }
+        Ok(n)
+    }
+
+    fn set_trigger(&self, event: &NodeRef, src: &str) -> Result<Plan, CmdError> {
+        let n = self.event_node(event)?;
+        let old = crate::path::event_trigger(&n)
+            .ok_or_else(|| CmdError::Invalid("event has no trigger".into()))?;
+        let src = src.trim();
+        let check = snippet::event(&format!("on {src} {{}}")).map_err(bad_src)?;
+        if !crate::path::event_trigger(&check.node).is_some_and(|t| t.text() == src) {
+            return Err(CmdError::NotParse(format!("`{src}` is not a trigger")));
+        }
+        let r = old.text_range();
+        let raw = TextEdit::new(r.start().into(), r.end().into(), src);
+        Ok(Plan {
+            edits: vec![self.format_unit(&raw, &n)?],
+            select: Select::Path(path_of(&n).unwrap_or_default()),
+        })
+    }
+
+    /// Applies `raw` inside `unit` (an event, sub-event or match arm) and re-formats that unit,
+    /// so a long header wraps (or unwraps) the same way `fmt` would. The engine trims the
+    /// result to the changed characters.
+    fn format_unit(&self, raw: &TextEdit, unit: &SyntaxNode) -> Result<TextEdit, CmdError> {
+        Ok(splice_and_format(
+            self.text,
+            raw,
+            off(unit.text_range().start()),
+            unit.kind(),
+        )?)
+    }
+
+    /// Validates a condition list; returns it trimmed.
+    fn cond_src(src: &str) -> Result<&str, CmdError> {
+        let src = src.trim();
+        let check = snippet::stmt(&format!("when {src} {{}}")).map_err(bad_src)?;
+        if !child(&check.node, SyntaxKind::COND_LIST).is_some_and(|c| c.text() == src) {
+            return Err(CmdError::NotParse(format!(
+                "`{src}` is not a condition list"
+            )));
+        }
+        Ok(src)
+    }
+
+    /// Validates a match-arm pattern; returns it trimmed.
+    fn pattern_src(src: &str) -> Result<&str, CmdError> {
+        let src = src.trim();
+        let check = snippet::stmt(&format!("match _x {{\n{src} => {{}}\n}}")).map_err(bad_src)?;
+        let arms = children(&check.node, SyntaxKind::MATCH_STMT_ARM);
+        if arms.len() != 1 || arms[0].first_child().is_none_or(|p| p.text() != src) {
+            return Err(CmdError::NotParse(format!("`{src}` is not a pattern")));
+        }
+        Ok(src)
+    }
+
+    /// Edit that removes ` when <conds>` (the `when` keyword, its conditions and the
+    /// whitespace before the keyword).
+    fn remove_when(&self, holder: &SyntaxNode, conds: &SyntaxNode) -> Result<TextEdit, CmdError> {
+        let kw = token(holder, SyntaxKind::WHEN_KW)
+            .ok_or_else(|| CmdError::Invalid("no `when` keyword".into()))?;
+        let mut from = off(kw.text_range().start());
+        let bytes = self.text.as_bytes();
+        while from > 0 && matches!(bytes[from - 1], b' ' | b'\t') {
+            from -= 1;
+        }
+        Ok(TextEdit::delete(
+            from as u32,
+            off(conds.text_range().end()) as u32,
+        ))
+    }
+
+    fn set_condition(&self, node: &NodeRef, src: Option<&str>) -> Result<Plan, CmdError> {
+        let n = self.node(node)?;
+        let replace = |c: &SyntaxNode, s: &str| {
+            let r = c.text_range();
+            TextEdit::new(r.start().into(), r.end().into(), s)
+        };
+        let unit = match n.kind() {
+            SyntaxKind::BLOCK | SyntaxKind::ELSE_BRANCH => n.parent().unwrap_or_else(|| n.clone()),
+            _ => n.clone(),
+        };
+        let edit = match n.kind() {
+            SyntaxKind::EVENT => match (child(&n, SyntaxKind::COND_LIST), src) {
+                (Some(c), Some(s)) => replace(&c, Self::cond_src(s)?),
+                (Some(c), None) => self.remove_when(&n, &c)?,
+                (None, Some(s)) => {
+                    let s = Self::cond_src(s)?;
+                    let after = child(&n, SyntaxKind::POLICY)
+                        .or_else(|| child(&n, SyntaxKind::EVENT_LABEL))
+                        .or_else(|| crate::path::event_trigger(&n))
+                        .ok_or_else(|| CmdError::Invalid("event has no trigger".into()))?;
+                    TextEdit::insert(off(after.text_range().end()) as u32, format!(" when {s}"))
+                }
+                (None, None) => TextEdit::insert(0, ""),
+            },
+            SyntaxKind::BLOCK
+                if n.parent()
+                    .is_some_and(|p| p.kind() == SyntaxKind::SUB_EVENT) =>
+            {
+                let sub = n.parent().unwrap_or_else(|| n.clone());
+                let s = src.ok_or_else(|| {
+                    CmdError::Invalid("a sub-event's first branch needs a condition".into())
+                })?;
+                let c = child(&sub, SyntaxKind::COND_LIST)
+                    .ok_or_else(|| CmdError::Invalid("sub-event has no condition".into()))?;
+                replace(&c, Self::cond_src(s)?)
+            }
+            SyntaxKind::ELSE_BRANCH => match (child(&n, SyntaxKind::COND_LIST), src) {
+                (Some(c), Some(s)) => replace(&c, Self::cond_src(s)?),
+                (Some(c), None) => self.remove_when(&n, &c)?,
+                (None, Some(s)) => {
+                    let s = Self::cond_src(s)?;
+                    let kw = token(&n, SyntaxKind::ELSE_KW)
+                        .ok_or_else(|| CmdError::Invalid("no `else` keyword".into()))?;
+                    TextEdit::insert(off(kw.text_range().end()) as u32, format!(" when {s}"))
+                }
+                (None, None) => TextEdit::insert(0, ""),
+            },
+            SyntaxKind::MATCH_STMT_ARM => {
+                let s =
+                    src.ok_or_else(|| CmdError::Invalid("a match arm needs a pattern".into()))?;
+                let pat = n
+                    .first_child()
+                    .ok_or_else(|| CmdError::Invalid("match arm has no pattern".into()))?;
+                replace(&pat, Self::pattern_src(s)?)
+            }
+            _ => {
+                return invalid(format!(
+                    "`{}` is not an event, a sub-event branch or a match arm",
+                    node.path
+                ));
+            }
+        };
+        Ok(Plan {
+            edits: if edit.from == edit.to && edit.insert.is_empty() {
+                Vec::new()
+            } else {
+                vec![self.format_unit(&edit, &unit)?]
+            },
+            select: Select::Path(path_of(&n).unwrap_or_default()),
+        })
+    }
+
+    fn add_branch(&self, node: &NodeRef, src: Option<&str>) -> Result<Plan, CmdError> {
+        let n = self.node(node)?;
+        let base = path_of(&n).unwrap_or_default();
+        match n.kind() {
+            SyntaxKind::SUB_EVENT => {
+                let elses = children(&n, SyntaxKind::ELSE_BRANCH);
+                let trailing_else = elses
+                    .last()
+                    .filter(|b| child(b, SyntaxKind::COND_LIST).is_none());
+                let end = off(n.text_range().end()) as u32;
+                let (edit, k) = match (src, trailing_else) {
+                    (None, Some(_)) => return invalid("the sub-event already has an `else`"),
+                    (None, None) => (TextEdit::insert(end, " else {}"), elses.len() + 1),
+                    (Some(s), None) => (
+                        TextEdit::insert(end, format!(" else when {} {{}}", Self::cond_src(s)?)),
+                        elses.len() + 1,
+                    ),
+                    (Some(s), Some(e)) => (
+                        TextEdit::insert(
+                            off(e.text_range().start()) as u32,
+                            format!("else when {} {{}} ", Self::cond_src(s)?),
+                        ),
+                        elses.len(),
+                    ),
+                };
+                Ok(Plan {
+                    edits: vec![self.format_unit(&edit, &n)?],
+                    select: Select::Path(format!("{base}/branch/{k}")),
+                })
+            }
+            SyntaxKind::MATCH_STMT => {
+                let s =
+                    src.ok_or_else(|| CmdError::Invalid("a match arm needs a pattern".into()))?;
+                let check = snippet::stmt(&format!(
+                    "match _x {{\n{} => {{}}\n}}",
+                    Self::pattern_src(s)?
+                ))
+                .map_err(bad_src)?;
+                let arm = child(&check.node, SyntaxKind::MATCH_STMT_ARM)
+                    .ok_or_else(|| CmdError::NotParse(format!("`{s}` is not a pattern")))?;
+                let count = children(&n, SyntaxKind::MATCH_STMT_ARM).len();
+                let make = |level: usize, col: usize| Ok((Self::fmt(&arm, level, col), 0));
+                let mut plan = with_kind(
+                    plan_insert(self.text, &Container::Existing(n.clone()), count, &make)?,
+                    SyntaxKind::MATCH_STMT_ARM,
+                );
+                if matches!(plan.select, Select::None) {
+                    plan.select = Select::Path(format!("{base}/arm/{count}"));
+                }
+                Ok(plan)
+            }
+            _ => invalid(format!(
+                "`{}` is not a sub-event or a match statement",
+                node.path
+            )),
+        }
     }
 
     fn set_policy(&self, event: &NodeRef, policy: &PolicySpec) -> Result<Plan, CmdError> {

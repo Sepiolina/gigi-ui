@@ -6,7 +6,9 @@
   import { createTextView, type TextView } from "../editor/text-view.js";
   import type { ExternalChange, StudioFile, StudioHost } from "../host.js";
   import { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem } from "../model/outline.js";
+  import EventSheet from "./EventSheet.svelte";
   import Inspector from "./Inspector.svelte";
+  import LayoutCanvas from "./LayoutCanvas.svelte";
   import Problems from "./Problems.svelte";
   import ProjectTree from "./ProjectTree.svelte";
   import type { StudioApi } from "./api.js";
@@ -37,11 +39,43 @@
   let unsubscribe: (() => void) | null = null;
   let unwatch: (() => void) | null = null;
   let lineStarts: number[] = [0];
+  /** Visual pane in the middle column; the text view sits below it unless hidden. */
+  let pane = $state<"layout" | "events">("layout");
+  let showText = $state(true);
+  let canvasStation = $state<string | null>(null);
+  let sheetScope = $state<string>("app");
 
   const view = $derived(snapshot?.view ?? null);
   const outline = $derived(view ? buildOutline(view) : []);
   const index = $derived(view ? indexView(view) : new Map());
-  const selection = $derived(selectedPath ? (index.get(selectedPath) ?? null) : null);
+  // A command may select a statement; the panes select its nearest selectable ancestor.
+  const selection = $derived(selectedPath ? (selectionAt(index, selectedPath)?.selection ?? null) : null);
+  /** Station a selection belongs to (the canvas and the sheet follow it). */
+  const selectionStation = $derived.by((): string | null => {
+    if (!selection) return null;
+    switch (selection.kind) {
+      case "station": return selection.station.name;
+      case "widget": return selection.station;
+      case "behavior": case "field": case "event":
+        return selection.scope === "app" || selection.scope === "global" || selection.scope === "config" ? null : selection.scope;
+      default: return null;
+    }
+  });
+  const shownStation = $derived(
+    view && (canvasStation === null || !view.stations.some((s) => s.name === canvasStation))
+      ? (view.app?.start && view.stations.some((s) => s.name === view.app?.start) ? view.app.start : (view.stations[0]?.name ?? null))
+      : canvasStation,
+  );
+
+  $effect(() => {
+    const st = selectionStation;
+    if (st) {
+      canvasStation = st;
+      sheetScope = `station:${st}`;
+    } else if (selection?.kind === "event" && selection.scope === "app") {
+      sheetScope = "app";
+    }
+  });
   const readOnly = $derived(snapshot ? !snapshot.parseOk : true);
   const firstError = $derived(snapshot?.diagnostics.find((d) => d.code === "syntax") ?? null);
   const title = $derived(`${dirty ? "● " : ""}${file?.name ?? "Untitled"} — GIGI Studio`);
@@ -138,8 +172,8 @@
       for (const k of keys) next.delete(k);
       collapsed = next;
     }
-    if (reveal) {
-      const sel = index.get(path);
+    if (reveal && showText) {
+      const sel = selectionAt(index, path)?.selection;
       const span = sel && spanOf(sel);
       if (span) textView?.reveal(span, false);
     }
@@ -169,7 +203,8 @@
 
   async function run(cmd: EditCommand): Promise<string | null> {
     if (!store) return "No document is open";
-    const res = await store.command(cmd);
+    // Panes may hold node refs in reactive state; the worker needs plain objects.
+    const res = await store.command($state.snapshot(cmd) as EditCommand);
     if (res.ok) {
       notice = null;
       return null;
@@ -348,7 +383,37 @@
   {#if store && view && snapshot}
     <main class="panes">
       <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} />
-      <section class="text-pane" bind:this={editorHost} aria-label="Text view"></section>
+      <div class="center" class:with-text={showText}>
+        <div class="pane-tabs" role="tablist" aria-label="Visual panes">
+          <button role="tab" aria-selected={pane === "layout"} class:active={pane === "layout"} onclick={() => (pane = "layout")}>Layout</button>
+          <button role="tab" aria-selected={pane === "events"} class:active={pane === "events"} onclick={() => (pane = "events")}>Events</button>
+          <span class="spacer"></span>
+          <button class="toggle" aria-pressed={showText} onclick={() => { showText = !showText; queueMicrotask(() => textView?.view.requestMeasure()); }}>Text</button>
+        </div>
+        <div class="visual-pane" role="tabpanel">
+          {#if pane === "layout"}
+            {#if shownStation}
+              <LayoutCanvas
+                {store}
+                {view}
+                viewVersion={snapshot.viewVersion}
+                station={shownStation}
+                selected={selectedPath}
+                {readOnly}
+                sourceFile={file?.name ?? "app.gigiui"}
+                {run}
+                onSelect={(p) => select(p)}
+                onStation={(n) => (canvasStation = n)}
+              />
+            {:else}
+              <p class="muted canvas-empty">No stations yet. Add one in the text view.</p>
+            {/if}
+          {:else}
+            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => select(p)} onScope={(sc) => (sheetScope = sc)} />
+          {/if}
+        </div>
+        <section class="text-pane" class:hidden={!showText} bind:this={editorHost} aria-label="Text view"></section>
+      </div>
       <Inspector {view} {selection} {readOnly} {run} />
     </main>
     <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} />

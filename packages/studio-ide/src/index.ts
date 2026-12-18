@@ -1,7 +1,8 @@
 /**
  * `@gigiui/studio-ide` — GIGI Studio (RFC-001 §8): the engine worker client, the
  * `DocumentStore` (single source of truth and undo stack for one document), the CodeMirror 6
- * text view with semantic highlighting and quick fixes, the project tree and Inspector models,
+ * text view with semantic highlighting and quick fixes, the project tree, Inspector, Layout Canvas
+ * and Event Sheet models,
  * and the host interface for files. Svelte components live in `@gigiui/studio-ide/svelte`.
  */
 import { createMockSimInfo } from "@gigiui/mock-sim";
@@ -22,6 +23,23 @@ export { createTextView, describeSymbol, type TextView, type TextViewOptions } f
 export { semanticHighlighting, setSemanticTokens, tokenRanges, type TokenRange } from "./editor/semantic.js";
 export { toLintDiagnostics } from "./editor/diagnostics.js";
 export { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem, type Selection } from "./model/outline.js";
+export {
+  BREAKPOINTS,
+  designIr,
+  dropIndex,
+  effectiveSpan,
+  moveIndex,
+  palette,
+  parseSpan,
+  setSpan,
+  widgetParent,
+  zipWidgets,
+  type Breakpoint,
+  type PaletteItem,
+  type SpanValue,
+} from "./model/canvas.js";
+export { joinConditions, policyLabel, segments, splitConditions, stmtMoveIndex, type Segment, type StmtSlot } from "./model/sheet.js";
+export { fromWire, previewFields, toWire, type PreviewControl, type PreviewField } from "./model/state-preview.js";
 export {
   behaviorKinds,
   behaviorPropRows,

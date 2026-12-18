@@ -191,7 +191,7 @@
         <option value="queue">queue</option>
       </select>
     </label>
-    <p class="hint">{ev.body.length} action rows. The Event Sheet editor arrives in a later Studio release; edit actions in the text view.</p>
+    <p class="hint">{ev.body.length} action rows. Edit them in the Events tab or the text view.</p>
   {:else if selection.kind === "decl"}
     <h3>{selection.what} {selection.name}</h3>
   {/if}

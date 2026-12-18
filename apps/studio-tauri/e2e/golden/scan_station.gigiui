@@ -1,0 +1,32 @@
+app "New App" version "0.1.0" start Main
+
+station Main {
+  title = "Main"
+
+  local {
+    message: String = "Scan a serial number"
+  }
+
+  behaviors {
+    KeyInput scanner
+  }
+
+  layout {
+    Grid {
+      Heading(text: "Heading")
+      StatusBanner(text: local.message, size: Size.Giant)
+      Button(text: "Button", span: { sm: 12, lg: 6 })
+    }
+  }
+
+  events {
+    on scanner.scan(code) queue when code != "IGNORE" {
+      when code == "" {
+        set local.message = "Empty scan"
+      } else {
+        audio.play(Cue.Pass)
+      }
+      set local.message = "Scanned: {code}"
+    }
+  }
+}

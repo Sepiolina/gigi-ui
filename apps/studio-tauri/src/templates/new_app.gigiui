@@ -1,0 +1,5 @@
+app "New App" version "0.1.0" start Main
+
+station Main {
+  title = "Main"
+}

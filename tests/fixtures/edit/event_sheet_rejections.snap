@@ -1,0 +1,25 @@
+---
+source: crates/gigiui-edit/tests/commands.rs
+expression: body
+---
+### replace with two statements
+rejected WouldNotParse: `stop
+stop` is not a single statement
+
+### replace a non-statement
+rejected InvalidTarget: `station:Main/events/1` is not a statement
+
+### trigger that smuggles a block
+rejected WouldNotParse: `on x.click { stop } on y.click {}` is not a single event
+
+### condition that closes the block
+rejected WouldNotParse: statement `when true {} on x.y {}` does not parse: expected statement
+
+### remove the first branch's condition
+rejected InvalidTarget: a sub-event's first branch needs a condition
+
+### second else
+rejected InvalidTarget: the sub-event already has an `else`
+
+### branch on an action
+rejected InvalidTarget: `station:Main/events/1/body/0` is not a sub-event or a match statement
