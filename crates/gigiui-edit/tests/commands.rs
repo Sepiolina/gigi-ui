@@ -850,3 +850,49 @@ fn event_sheet_command_titles() {
     };
     assert_eq!(t.title(), "Set trigger x.click");
 }
+
+/// Regression (found by the property test on CI): an event whose guard wraps has its `{` on
+/// the `when …` continuation line. Filling its empty body must indent from the event, not
+/// from that line.
+#[test]
+fn fill_empty_body_under_wrapped_guard() {
+    let mut e = engine_with(&base());
+    let long = "local.phase == Phase.Idle, global.count < 100000000 or global.count == 12345678";
+    let go = |e: &Engine| r("station:Main/events/go", e.version(URI).unwrap());
+    let cmd = EditCommand::SetCondition {
+        node: go(&e),
+        cond_src: Some(long.into()),
+    };
+    let v = e.version(URI).unwrap();
+    assert!(matches!(
+        e.apply_command(URI, v, &cmd),
+        CommandResult::Applied(_)
+    ));
+    for _ in 0..2 {
+        let v = e.version(URI).unwrap();
+        let cmd = EditCommand::DeleteNode {
+            node: r("station:Main/events/go/body/0", v),
+        };
+        assert!(matches!(
+            e.apply_command(URI, v, &cmd),
+            CommandResult::Applied(_)
+        ));
+    }
+    assert!(e.text(URI).unwrap().contains("12345678 {}"));
+    let v = e.version(URI).unwrap();
+    let cmd = EditCommand::MoveNode {
+        node: r("station:Main/events/1/body/0", v),
+        new_parent: go(&e),
+        index: 0,
+    };
+    assert!(matches!(
+        e.apply_command(URI, v, &cmd),
+        CommandResult::Applied(_)
+    ));
+    let after = e.text(URI).unwrap().to_string();
+    assert_eq!(gigiui_syntax::format_source(&after).unwrap(), after);
+    assert!(
+        after.contains("12345678 {\n      set local.phase = Phase.Done\n    }\n"),
+        "{after}"
+    );
+}
