@@ -115,6 +115,50 @@ export type EditCommand =
       stmtSrc: string;
     }
   | {
+      kind: "replace_stmt";
+      /**
+       * Statement to replace.
+       */
+      node: NodeRef;
+      /**
+       * New statement source.
+       */
+      stmtSrc: string;
+    }
+  | {
+      /**
+       * The event.
+       */
+      event: NodeRef;
+      kind: "set_trigger";
+      /**
+       * Trigger source.
+       */
+      triggerSrc: string;
+    }
+  | {
+      /**
+       * Condition list (or pattern) source, or `null`.
+       */
+      condSrc?: string | null;
+      kind: "set_condition";
+      /**
+       * Event, sub-event branch or match arm.
+       */
+      node: NodeRef;
+    }
+  | {
+      /**
+       * Conditions (sub-event) or pattern (match); `null` adds a plain `else`.
+       */
+      condSrc?: string | null;
+      kind: "add_branch";
+      /**
+       * Sub-event or `match` statement.
+       */
+      node: NodeRef;
+    }
+  | {
       /**
        * The event.
        */

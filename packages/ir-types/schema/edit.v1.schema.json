@@ -669,6 +669,126 @@
           }
         },
         {
+          "description": "Replace a statement (action, sub-event, `for`, `match`) with another single statement, formatted at the old statement's indentation.",
+          "type": "object",
+          "required": [
+            "kind",
+            "node",
+            "stmtSrc"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "replace_stmt"
+              ]
+            },
+            "node": {
+              "description": "Statement to replace.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "stmtSrc": {
+              "description": "New statement source.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Set an event's trigger (`scanner.scan(code)`, `change local.x(old, new)`).",
+          "type": "object",
+          "required": [
+            "event",
+            "kind",
+            "triggerSrc"
+          ],
+          "properties": {
+            "event": {
+              "description": "The event.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "set_trigger"
+              ]
+            },
+            "triggerSrc": {
+              "description": "Trigger source.",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "description": "Set the conditions of an event guard, a sub-event `when` (`branch/0`) or `else when` branch, or the pattern of a `match` arm. `null` removes an event guard and turns an `else when` branch into `else`.",
+          "type": "object",
+          "required": [
+            "kind",
+            "node"
+          ],
+          "properties": {
+            "condSrc": {
+              "description": "Condition list (or pattern) source, or `null`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "set_condition"
+              ]
+            },
+            "node": {
+              "description": "Event, sub-event branch or match arm.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "description": "Add a branch: `else when <cond>` (before a trailing `else`) or `else` to a sub-event, or an arm `<pattern> => {}` at the end of a `match` statement.",
+          "type": "object",
+          "required": [
+            "kind",
+            "node"
+          ],
+          "properties": {
+            "condSrc": {
+              "description": "Conditions (sub-event) or pattern (match); `null` adds a plain `else`.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "add_branch"
+              ]
+            },
+            "node": {
+              "description": "Sub-event or `match` statement.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            }
+          }
+        },
+        {
           "description": "Set an event's concurrency policy.",
           "type": "object",
           "required": [

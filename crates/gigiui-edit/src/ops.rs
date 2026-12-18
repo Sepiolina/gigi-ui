@@ -362,7 +362,8 @@ pub(crate) fn splice_and_format(
     if orig_end < raw.to as usize || start > raw.from as usize {
         return Err(OpError::Invalid("edit escapes the formatted node".into()));
     }
-    let level = line_level(&tmp, start);
+    // A block's `{` may sit on a wrapped `when …` line: its level is the owner's.
+    let level = owner_level(&tmp, &node);
     let col = column(&tmp, start);
     let formatted = format_node_at(&node, level, col);
     Ok(TextEdit::new(start as u32, orig_end as u32, formatted))

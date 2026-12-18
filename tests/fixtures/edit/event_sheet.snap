@@ -1,0 +1,92 @@
+---
+source: crates/gigiui-edit/tests/commands.rs
+expression: body
+---
+### replace an action
+@@ line 38
+-        set global.count += 1
++        set global.count += 2
+select: station:Main/events/go/body/0/branch/0/body/1
+
+### replace a match arm's single statement
+@@ line 43
+-        Phase.Idle => stop
++        Phase.Idle => goto Other
+select: station:Main/events/go/body/1/arm/0/body/0
+
+### replace an action with a sub-event (formatted at depth)
+@@ line 51
+-      set local.phase = Phase.Done
++      when key == Key.F5 {
++        set local.phase = Phase.Done
++      }
+select: station:Main/events/1/body/0
+
+### set trigger
+@@ line 50
+-    on scanner.hotkey(key) {
++    on scanner.scan(code) {
+select: station:Main/events/1
+
+### add an event guard
+@@ line 35
+-    on run.click as go {
++    on run.click as go when local.phase != Phase.Busy {
+select: station:Main/events/go
+
+### set a sub-event condition
+@@ line 36
+-      when local.phase == Phase.Idle {
++      when local.phase == Phase.Done, global.count > 3 {
+select: station:Main/events/go/body/0/branch/0
+
+### turn else into else when
+@@ line 39
+-      } else {
++      } else when global.count > 0 {
+select: station:Main/events/go/body/0/branch/1
+
+### set a match arm pattern
+@@ line 43
+-        Phase.Idle => stop
++        Phase.Idle | Phase.Done => stop
+select: station:Main/events/go/body/1/arm/0
+
+### add else when before a trailing else
+@@ line 39
+-      } else {
++      } else when global.count == 0 {} else {
+select: station:Main/events/go/body/0/branch/1
+
+### add a match arm
+@@ line 47
++        Phase.Busy => {}
+select: station:Main/events/go/body/1/arm/2
+
+### add then remove an event guard
+@@ line 35
+-    on run.click as go {
++    on run.click as go when global.count < 9 {
+select: station:Main/events/go
+@@ line 35
+-    on run.click as go when global.count < 9 {
++    on run.click as go {
+select: station:Main/events/go
+
+### delete else, add else when, add else, turn else when into else (refused)
+@@ line 39
+-      } else {
+-        stop
+-      }
++      }
+select: -
+@@ line 39
+-      }
++      } else when global.count > 1 {}
+select: station:Main/events/go/body/0/branch/1
+@@ line 39
+-      } else when global.count > 1 {}
++      } else when global.count > 1 {} else {}
+select: station:Main/events/go/body/0/branch/2
+rejected InvalidTarget: the sub-event already has an `else`
+rejected WouldNotParse: expected statement

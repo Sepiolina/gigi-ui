@@ -1,0 +1,209 @@
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog, type IrApp, type IrWidget } from "@gigiui/ir-types";
+import type { StationView, WidgetSpec, WidgetView } from "@gigiui/ir-types/edit";
+
+/** Canvas breakpoints (RFC-001 §8.1): the station is laid out at the real window size. */
+export interface Breakpoint {
+  readonly id: "1024" | "1366" | "1920";
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+export const BREAKPOINTS: readonly Breakpoint[] = [
+  { id: "1024", label: "1024 × 768", width: 1024, height: 768 },
+  { id: "1366", label: "1366 × 768", width: 1366, height: 768 },
+  { id: "1920", label: "1920 × 1080", width: 1920, height: 1080 },
+];
+
+/**
+ * The IR the canvas renders: the station is entered directly and nothing reacts. Handler
+ * bodies and guards are emptied (labels stay, so `login.busy` still evaluates) and behaviors are
+ * dropped, so no timer, key listener or request ever runs in design mode.
+ */
+export function designIr(ir: IrApp, station: string): IrApp | null {
+  const target = ir.stations.find((s) => s.name === station);
+  if (!target) return null;
+  const quiet = <H extends { body: unknown[]; guard: unknown[] }>(h: H): H => ({ ...h, body: [], guard: [] });
+  return {
+    ...ir,
+    app: { ...ir.app, start_station: target.id },
+    app_scope: { ...ir.app_scope, behaviors: [], handlers: ir.app_scope.handlers.map(quiet) },
+    stations: ir.stations.map((s) => ({ ...s, behaviors: [], handlers: s.handlers.map(quiet) })),
+  };
+}
+
+/**
+ * Maps IR widget ids to the view's widgets. The IR layout mirrors the source widget tree, so
+ * the two trees are zipped by position; call it only with an IR built from the view's text.
+ */
+export function zipWidgets(
+  ir: readonly IrWidget[],
+  view: readonly WidgetView[],
+  out: Map<number, WidgetView> = new Map(),
+): Map<number, WidgetView> {
+  const n = Math.min(ir.length, view.length);
+  for (let i = 0; i < n; i++) {
+    const a = ir[i]!;
+    const b = view[i]!;
+    if (a.kind !== b.kind) continue;
+    out.set(a.id, b);
+    zipWidgets(a.children, b.children, out);
+  }
+  return out;
+}
+
+/** Widget kinds the canvas accepts drops into (`Tabs` holds only `Tab`, `DataTable` only `Column`). */
+export const DROP_CONTAINERS: ReadonlySet<string> = new Set(["Grid", "Flex", "Panel", "Tab"]);
+
+/** Parent of `path` in a station's widget tree: the container widget, or `null` for a root widget. */
+export function widgetParent(station: StationView, path: string): { parent: WidgetView | null; index: number } | null {
+  const walk = (list: readonly WidgetView[], parent: WidgetView | null): { parent: WidgetView | null; index: number } | null => {
+    for (let i = 0; i < list.length; i++) {
+      const w = list[i]!;
+      if (w.node.path === path) return { parent, index: i };
+      const hit = walk(w.children, w);
+      if (hit) return hit;
+    }
+    return null;
+  };
+  return walk(station.widgets, null);
+}
+
+/** `true` if `path` is `ancestor` or lies inside it. */
+export function isWithin(path: string, ancestor: string): boolean {
+  return path === ancestor || path.startsWith(`${ancestor}/`);
+}
+
+/** A widget the palette can insert, with sources for its required props. */
+export interface PaletteItem {
+  readonly kind: string;
+  readonly container: boolean;
+  readonly spec: WidgetSpec;
+}
+
+const REQUIRED_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  Badge: { text: '"Badge"' },
+  Button: { text: '"Button"' },
+  DataTable: { rows: "[]" },
+  Heading: { text: '"Heading"' },
+  Image: { src: '""' },
+  KeyValue: { items: "[]" },
+  LogView: { rows: "[]", text: "row" },
+  ProgressBar: { value: "0" },
+  Select: { options: "[]" },
+  StatusBanner: { text: '"Status"' },
+  Text: { text: '"Text"' },
+};
+
+/** Fallback source for a required prop the table above does not cover. */
+function defaultFor(ty: string): string {
+  if (ty.startsWith("List") || ty.startsWith("Expr<List")) return "[]";
+  if (/Int|Float|Number/.test(ty)) return "0";
+  if (ty.includes("Bool")) return "false";
+  return '""';
+}
+
+/** Palette entries: every widget except `Column` and `Tab`, which live only inside their parents. */
+export function palette(catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PaletteItem[] {
+  return Object.values(catalog.widgets)
+    .filter((w) => w.kind !== "Column" && w.kind !== "Tab")
+    .map((w) => {
+      const props = Object.entries(w.props)
+        .filter(([, d]) => d.required)
+        .map(([name, d]) => ({ name, exprSrc: REQUIRED_DEFAULTS[w.kind]?.[name] ?? defaultFor(d.ty) }));
+      return { kind: w.kind, container: w.container, spec: { kind: w.kind, props, children: [] } };
+    })
+    .sort((a, b) => Number(b.container) - Number(a.container) || a.kind.localeCompare(b.kind));
+}
+
+/** Box of a child widget on screen. */
+export interface Rect {
+  readonly left: number;
+  readonly top: number;
+  readonly right: number;
+  readonly bottom: number;
+}
+
+/**
+ * Insertion index for a drop at `(x, y)` among a container's children (in source order).
+ * `row` / `column` are flex axes; `grid` reads in rows (a child on the pointer's row decides by
+ * x, otherwise by y).
+ */
+export function dropIndex(children: readonly Rect[], x: number, y: number, layout: "grid" | "row" | "column"): number {
+  for (let i = 0; i < children.length; i++) {
+    const r = children[i]!;
+    const cx = (r.left + r.right) / 2;
+    const cy = (r.top + r.bottom) / 2;
+    if (layout === "row" && x < cx) return i;
+    if (layout === "column" && y < cy) return i;
+    if (layout === "grid") {
+      if (y < r.top) return i;
+      if (y <= r.bottom && x < cx) return i;
+    }
+  }
+  return children.length;
+}
+
+/**
+ * `move_node.index` counts the new parent's children without the moved node, so a move later
+ * in the same container is one less. Returns `null` when the drop would not move anything.
+ */
+export function moveIndex(sameParent: boolean, from: number, to: number): number | null {
+  if (!sameParent) return to;
+  if (to === from || to === from + 1) return null;
+  return to > from ? to - 1 : to;
+}
+
+// ---- span (Grid columns per breakpoint) -----------------------------------------------------
+
+/** `span` as written: one number for every width, or `{ sm, md?, lg? }`. */
+export interface SpanValue {
+  sm?: number;
+  md?: number;
+  lg?: number;
+}
+
+/** Parses a `span` prop source; `null` if it is not a literal the canvas can edit. */
+export function parseSpan(src: string | null | undefined): SpanValue | null {
+  if (src === null || src === undefined) return {};
+  const s = src.trim();
+  if (/^\d+$/.test(s)) {
+    const n = Number(s);
+    return { sm: n, md: n, lg: n };
+  }
+  const m = /^\{\s*(.*?)\s*,?\s*\}$/s.exec(s);
+  if (!m) return null;
+  const out: SpanValue = {};
+  for (const part of m[1]!.split(",").map((p) => p.trim()).filter(Boolean)) {
+    const kv = /^(sm|md|lg)\s*:\s*(\d+)$/.exec(part);
+    if (!kv) return null;
+    out[kv[1] as keyof SpanValue] = Number(kv[2]);
+  }
+  return out;
+}
+
+/** Columns a widget spans at `width` (12 when not written). */
+export function effectiveSpan(width: number, span: SpanValue): number {
+  const sm = span.sm ?? 12;
+  const md = span.md ?? sm;
+  const lg = span.lg ?? md;
+  return width >= 1366 ? lg : width >= 1024 ? md : sm;
+}
+
+/**
+ * Source for `span` after setting the columns used at `width`. Wider breakpoints that fell
+ * back to the edited value keep their old width, so editing at 1024 never changes 1366.
+ */
+export function setSpan(span: SpanValue, width: number, cols: number): string {
+  const sm = span.sm ?? 12;
+  const md = span.md;
+  const lg = span.lg ?? md ?? sm;
+  let next: SpanValue;
+  if (width >= 1366) next = { sm, ...(md !== undefined ? { md } : {}), lg: cols };
+  else if (md !== undefined) next = { sm, md: cols, lg };
+  else next = { sm: cols, lg };
+  const vals = [next.sm, next.md ?? next.sm, next.lg ?? next.md ?? next.sm];
+  if (vals.every((v) => v === vals[0])) return String(vals[0]);
+  const parts = (["sm", "md", "lg"] as const).filter((k) => next[k] !== undefined).map((k) => `${k}: ${next[k]}`);
+  return `{ ${parts.join(", ")} }`;
+}

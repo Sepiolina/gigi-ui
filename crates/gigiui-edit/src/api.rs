@@ -257,6 +257,42 @@ pub enum EditCommand {
         /// Statement source.
         stmt_src: String,
     },
+    /// Replace a statement (action, sub-event, `for`, `match`) with another single statement,
+    /// formatted at the old statement's indentation.
+    #[serde(rename_all = "camelCase")]
+    ReplaceStmt {
+        /// Statement to replace.
+        node: NodeRef,
+        /// New statement source.
+        stmt_src: String,
+    },
+    /// Set an event's trigger (`scanner.scan(code)`, `change local.x(old, new)`).
+    #[serde(rename_all = "camelCase")]
+    SetTrigger {
+        /// The event.
+        event: NodeRef,
+        /// Trigger source.
+        trigger_src: String,
+    },
+    /// Set the conditions of an event guard, a sub-event `when` (`branch/0`) or `else when`
+    /// branch, or the pattern of a `match` arm. `null` removes an event guard and turns an
+    /// `else when` branch into `else`.
+    #[serde(rename_all = "camelCase")]
+    SetCondition {
+        /// Event, sub-event branch or match arm.
+        node: NodeRef,
+        /// Condition list (or pattern) source, or `null`.
+        cond_src: Option<String>,
+    },
+    /// Add a branch: `else when <cond>` (before a trailing `else`) or `else` to a sub-event,
+    /// or an arm `<pattern> => {}` at the end of a `match` statement.
+    #[serde(rename_all = "camelCase")]
+    AddBranch {
+        /// Sub-event or `match` statement.
+        node: NodeRef,
+        /// Conditions (sub-event) or pattern (match); `null` adds a plain `else`.
+        cond_src: Option<String>,
+    },
     /// Set an event's concurrency policy.
     #[serde(rename_all = "camelCase")]
     SetPolicy {
@@ -299,6 +335,12 @@ impl EditCommand {
             Self::UpsertBehavior { behavior, .. } => format!("Edit behavior {}", behavior.name),
             Self::InsertEvent { event, .. } => format!("Insert event {}", event.trigger_src),
             Self::InsertStmt { .. } => "Insert action".into(),
+            Self::ReplaceStmt { .. } => "Edit action".into(),
+            Self::SetTrigger { trigger_src, .. } => format!("Set trigger {trigger_src}"),
+            Self::SetCondition { cond_src: None, .. } => "Remove condition".into(),
+            Self::SetCondition { .. } => "Set condition".into(),
+            Self::AddBranch { cond_src: None, .. } => "Add else".into(),
+            Self::AddBranch { .. } => "Add branch".into(),
             Self::SetPolicy { policy, .. } => format!("Set policy {}", policy.kind.as_str()),
             Self::RenameSymbol { new_name, .. } => format!("Rename to {new_name}"),
             Self::ApplyFixit { .. } => "Apply fix".into(),

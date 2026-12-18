@@ -8,8 +8,8 @@
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
 | Current milestone | U5 — GIGI Studio |
-| Current PR | PR-14 — Studio shell, text view, inspector (`🟦 In review`) |
-| Last updated | 2026-12-17 |
+| Current PR | PR-15 — Layout Canvas + Event Sheet editor (`🟦 In review`) |
+| Last updated | 2026-12-18 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
 
@@ -70,8 +70,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-11 | U4 | `gigiui-host` services | ✅ | `claude/project-thread-ga91uf` | [#4](https://github.com/Sepiolina/gigi-ui/pull/4) | ✅ | ✅ | PR-01 | Merged (`2947423`); `examples/mock-server` (axum) added as workspace member |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
 | PR-13 | U5 | Edit engine | ✅ | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | Merged (`49c6ec1`); RFC A-13 – A-16 |
-| PR-14 | U5 | Studio shell, text view, inspector | 🟦 | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ✅ | ✅ | PR-13, PR-09 | `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, `studio-tauri`; RFC A-17 – A-19 |
-| PR-15 | U5 | Layout Canvas + Event Sheet editor | ⬜ | `u5/pr-15-canvas-sheets` | | ☐ | ☐ | PR-14 | |
+| PR-14 | U5 | Studio shell, text view, inspector | ✅ | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ✅ | ✅ | PR-13, PR-09 | Merged (`e7f828b`); RFC A-17 – A-19 |
+| PR-15 | U5 | Layout Canvas + Event Sheet editor | 🟦 | `claude/project-thread-wxt3dv` | [#8](https://github.com/Sepiolina/gigi-ui/pull/8) | ✅ | ✅ | PR-14 | Canvas (drag and drop, breakpoints, span, state preview), Event Sheet, 4 new edit commands; RFC A-20 – A-22 |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
 
 ### Milestone summary
@@ -90,36 +90,29 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-14 — Studio shell, text view, inspector
+### PR-15 — Layout Canvas + Event Sheet editor
 
-- **Branch:** `claude/project-thread-4o80ag` (GitHub PR)
-- **RFC sections implemented:** §8.1 (Studio architecture: worker, `DocumentStore`, text view, project tree, Inspector), §8.3 (single text-level undo stack, CodeMirror transactions tagged with the command title), §8.4 (read-only panes and error banner, external changes through `applyText` with the selection restored by semantic path), §13.6 (PR-14)
-- **Decisions relied on:** D-01 (Tauri shell + browser dev mode), D-02 (LF, text is the truth), D-03 (read-only visual panes on syntax errors), D-04 (one file per app), D-20 (watch with polling fallback)
+- **Branch:** `claude/project-thread-wxt3dv` (GitHub PR)
+- **RFC sections implemented:** §8.1 (Layout Canvas in design mode, breakpoints, Grid/Flex drag and drop, `set_prop span`, state preview; Event Sheet rows, sub-events, `else`/`else when`, policy chips, `match` rows, textual order), §8.3 (new commands), §13.6 (PR-15)
+- **Decisions relied on:** D-02 (text is the truth; every visual edit is an `EditCommand`), D-03 (both panes read-only on syntax errors)
 - **Scope (in):**
-  - [x] Engine worker: `serveEngine` / `WorkerEngineClient` request protocol (ordered, one response per request, load failure reported to every call) and `LocalEngineClient` for Node
-  - [x] `DocumentStore`: text-view edits applied locally at once and sent in order; command and format edits rebased over edits typed while the worker was busy (`mapEdits`); one undo stack for typing, commands, format and reloads (an undo step is one minimal edit); dirty tracking; resync if the engine refuses a change
-  - [x] CodeMirror 6 text view: semantic highlighting from WASM tokens only, lint diagnostics with fix-its as quick fixes (`apply_fixit`), symbol hover (`symbolAt`), Ctrl+Z/Y bound to the store, Shift+Alt+F format, cursor → `nodeAt` → selection
-  - [x] Project tree (app, config, globals, types, APIs, app behaviors and events, stations with local state, behaviors, layout tree and events)
-  - [x] Inspector: widget props and behavior props from descriptors (`set_prop`, remove), `global`/`local` fields with type, initializer and `writable_by` (`upsert_state_field`), add behavior (`upsert_behavior`), station `title`, event policy (`set_policy`), rename (`rename_symbol`); everything read-only while the text has syntax errors
-  - [x] Studio shell (Svelte 5): toolbar, error banner with a link to the first error, Problems panel, external-change banner (Reload / Keep mine), save conflicts, title with dirty marker
-  - [x] `StudioHost`: `TauriStudioHost`, `BrowserStudioHost` (File System Access API or input/download), `MemoryStudioHost` (tests, `?example=` dev mode)
-  - [x] `apps/studio-tauri`: `gigi-studio` plugin (`initial_file`, `open_dialog`, `open_path`, `save` with BLAKE3 conflict check and atomic rename, `save_as`, `watch`/`unwatch` with a `Channel`), CSP with `'wasm-unsafe-eval'`, close confirmation, `.gigiui` file association
-  - [x] `scripts/build-wasm.mjs` (Node and web builds of `gigiui-wasm`)
-- **Formats chosen here (not fixed by the RFC):** see A-17 – A-19
+  - [x] `gigiui-edit`: `replace_stmt`, `set_trigger`, `set_condition`, `add_branch` (A-20); schema and `@gigiui/ir-types/edit` regenerated
+  - [x] `runtime-svelte`: breakpoints as container queries on `.gigi-root`; design mode keeps `visible: false` widgets on screen, dimmed (A-21)
+  - [x] Layout Canvas: IR from the worker's `build`, design IR (handlers quiet, behaviors dropped), widgets mapped to view paths, scaled frame at 1024 / 1366 / 1920, click to select, palette → `insert_widget`, drag → `move_node` (Grid reading order, Flex axis), resize handle and span stepper → `set_prop span`, Delete key, state preview (enum select, Bool, numbers, strings, `none`, JSON) (A-21, A-22)
+  - [x] Event Sheet: scope picker (app / station), Construct-style rows (conditions left, actions right), trigger and condition chips, label, policy chip, action groups between sub-event rows in text order, `else when` / `else`, `match` result rows with arm sub-rows, `for` rows, inline add / edit / delete, drag an action or sub-event to another block
+  - [x] Studio shell: Layout / Events tabs over the text view (Text toggle), canvas and sheet follow the selection's station, a command that selects a statement selects its event
+  - [x] Browser dev mode: `?example=new_app` (one-station template)
 - **Scope (out / deferred):**
-  - Layout Canvas, Event Sheet editor, state preview (PR-15); event rows are read-only in the Inspector apart from the policy
   - Live Preview, Mock Simulator, Publish (PR-16)
-  - Studio installer job in CI (the `bundle` job still builds Station only; Studio needs the WASM build first)
+  - Editing a `match` / `for` head and event labels in the sheet (text view); adding `Column` / `Tab` children from the palette
 - **Test plan:**
-  - [x] Vitest `DocumentStore` (scripted engine): ordered sends, command rebased over concurrent typing, stale index paths refused, one undo stack, reload, format, resync
-  - [x] Vitest `DocumentStore` (real engine): text ↔ command interleaving on Reference App 1 with a one-line diff, stale versions, commands refused while the text has errors (last good view kept), cursor restored by semantic path, format
-  - [x] Vitest: edit helpers (apply/invert/diff/map with Thai and surrogate pairs), worker protocol over a `MessageChannel`, semantic tokens, diagnostics → quick fixes, CodeMirror ↔ store sync, outline and Inspector models, Studio shell (Inspector edit, add global with `writable_by`, external change clean/dirty, save conflict, read-only banner)
-  - [x] Rust: `files.rs` (conflict-checked atomic save, non-UTF-8, watcher ignores own saves and reports external edits once), mock-runtime IPC tests through the real ACL
-  - [x] Playwright (web mode, production build): Inspector prop edit → exactly one changed line, Ctrl+Z in the text view reverts it; syntax error → read-only panes until undone; tree ↔ text cursor selection
-  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`), new `studio` job
+  - [x] Rust: `event_sheet` and `event_sheet_rejections` command snapshots; the property test also runs the four new commands (always parses, canonical stays canonical, undo = inverse edits)
+  - [x] Vitest: canvas model (drop index, move index, span per breakpoint, palette, IR ↔ view zip, design IR), sheet model (segments, condition split, policy label), state-preview decoding, Event Sheet (one-line diffs for action / trigger / guard / policy, branches, undo, read-only), Layout Canvas (design render, hidden widgets, pointer select, state preview, span stepper per breakpoint)
+  - [x] Playwright (web mode): build a minimal scan station with the visual panes only → text equals `e2e/golden/scan_station.gigiui`; breakpoints restack the Login row; state preview turns the ShopFloor banner red without touching the text; canvas selection drives the Inspector and the text cursor
+  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`)
 - **Definition of Done:**
-  - [x] CI green on both OSes
-  - [x] This file and RFC updated (A-17 – A-19)
+  - [x] CI green on both OSes (`ecd79b0`)
+  - [x] This file and RFC updated (A-20 – A-22)
 
 ---
 
@@ -148,6 +141,9 @@ Design changes discovered during implementation. Each needs a short rationale an
 | A-17 | 2026-12-17 | PR-14 | §8.1, §8.3 | `DocumentStore` applies text-view edits locally at once and sends every change to the worker in order against the engine's version; command and format edits (computed on the engine's text) are rebased over edits typed meanwhile. The undo stack lives in `DocumentStore` (CodeMirror's history is off): an undo step is one minimal edit back to the earlier text, for every origin | Typing must never wait for the worker, and both sides must hold the same text; one stack in the store makes visual undo equal text undo even when the change came from the Inspector |
 | A-18 | 2026-12-17 | PR-14 | §4.2, §8.1, §8.4 | Studio files go through a `StudioHost` interface (Tauri, browser, memory). The desktop shell's `gigi-studio` plugin saves with a BLAKE3 expected-hash check and an atomic rename, and watches the open file (OS events, polling fallback). A clean document reloads external edits as one undoable step; a dirty one shows Reload / Keep mine. `apps/studio-tauri` does not depend on `gigiui-host` | Saving over an edit Studio has not seen would lose work; Studio needs none of the Station host services, so the file logic stays in `src-tauri/src/files.rs` with plain `cargo test` |
 | A-19 | 2026-12-17 | PR-14 | §4.1, §13.1 | `scripts/build-wasm.mjs` builds `gigiui-wasm` for Node (`target/wasm-pkg`) and the web (`target/wasm-web`, imported by the worker as `gigiui-wasm-web`); new CI job `studio` (Linux and Windows) runs the Studio Vitest suite against the engine and Playwright in browser dev mode; the Studio CSP allows `'wasm-unsafe-eval'` | The web job does not build Rust, so engine-backed tests skip there; WebView2 and WebKitGTK need `'wasm-unsafe-eval'` to compile WASM under a strict CSP |
+| A-20 | 2026-12-18 | PR-15 | §8.1, §8.3 | New commands `replace_stmt` (statement in place, formatted at its indentation), `set_trigger`, `set_condition` (event guard, `when` / `else when` branch, match-arm pattern; `null` removes a guard or turns `else when` into `else`) and `add_branch` (`else when` before a trailing `else`, `else`, or a match arm). Header edits re-format the enclosing event, sub-event or arm | The Event Sheet must edit rows in place; insert + delete would be two undo steps and lose the row's position. Re-formatting the unit keeps a canonical file canonical when a guard wraps or unwraps (checked by the property test) |
+| A-21 | 2026-12-18 | PR-15 | §8.1, §10.10 | The canvas renders the worker's last successful build with handler bodies and guards emptied and behaviors dropped; it maps IR widgets to view widgets by tree position and edits only while that IR matches the current text. `runtime-svelte` breakpoints are container queries on `.gigi-root` (was viewport media queries); design mode shows `visible: false` widgets dimmed | No handler, timer, key listener or request may run in design mode; a scaled frame cannot change the viewport width; hidden widgets (error banners) must stay selectable. In Station the root fills the window, so layout is unchanged there |
+| A-22 | 2026-12-18 | PR-15 | §8.1 | Span edits change the key that applies at the shown width (`sm` at 1024, `md` if written, `lg` from 1366) and collapse to one number when all agree. State-preview values are wire JSON kept in Studio memory per station, decoded with the field's IR type, never written to the source | Editing at one breakpoint must not change another; preview state is a design aid, not app data |
 
 ---
 
@@ -228,6 +224,12 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: unit tests, command snapshots, property test over the fixture and both reference apps, WASM Node tests, Ajv schema validation.
 - Deviations from RFC: A-13 – A-16.
 
+### PR-14 — Studio shell, text view, inspector (merged 2026-12-18)
+- PR: [#7](https://github.com/Sepiolina/gigi-ui/pull/7) · Commit: `e7f828b`
+- Delivered: engine worker protocol, `DocumentStore` (ordered sends, rebased commands, one undo stack), CodeMirror 6 text view (semantic tokens, quick fixes, hover), project tree, Inspector, Studio shell, `StudioHost` (Tauri, browser, memory), `apps/studio-tauri` (`gigi-studio` plugin), `scripts/build-wasm.mjs`, CI `studio` job.
+- Tests added: `DocumentStore` (scripted and real engine), edit helpers, worker protocol, text view, models, shell; Rust `files.rs` and IPC tests; Playwright web mode.
+- Deviations from RFC: A-17 – A-19.
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -266,6 +268,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-12 Station | PR-12 | Added `gigiui-host::station` (boot, `BootInfo`, drops, Save As, update checks), `apps/station-tauri/src-tauri` (`gigi-host` plugin, dialogs, drag-and-drop, asset scheme, kiosk, single instance, logging), `TauriHost`, Station frontend (boot/error screens, safe-point reload), CI `bundle` job; RFC A-9 – A-12 | Local checks green (fmt, clippy, workspace tests, web tests, local `.deb` + AppImage build); PR open | CI on both OSes, then the manual checklist on station PCs |
 | 2026-12-17 | PR-13 edit engine | PR-13 | Marked PR-12 merged (#5); implemented `gigiui-edit` (engine, 11 commands, paths, fragment validation, symbol index + rename, view model, semantic tokens, range format), `format_node_at`, WASM `Engine` with UTF-16 offsets, `gigiui-c schema --edit-out`, generated `@gigiui/ir-types/edit`; command snapshots, property test on the fixture and both reference apps, WASM Node test; RFC A-13 – A-16 | Local checks green (fmt, clippy, workspace tests without the Tauri crate, web typecheck/lint/test, WASM build + Node test, codegen) ; PR open | CI on both OSes, then PR-14 (Studio shell, text view, inspector) |
 | 2026-12-17 | PR-14 Studio shell | PR-14 | Marked PR-13 merged (#6); built `@gigiui/studio-ide` (worker protocol, `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, Studio shell, `StudioHost`), `apps/studio-tauri` (`gigi-studio` plugin, frontend, Playwright web-mode suite), `scripts/build-wasm.mjs`, CI `studio` job; RFC A-17 – A-19 | Local checks green (Rust, Vitest with and without WASM, Playwright) | Merge PR-14, then start PR-15 (Layout Canvas + Event Sheet editor) |
+| 2026-12-18 | PR-15 Canvas + Event Sheet | PR-15 | Marked PR-14 merged (#7); `gigiui-edit` commands `replace_stmt` / `set_trigger` / `set_condition` / `add_branch` with snapshots and property-test ops; `runtime-svelte` container-query breakpoints and design-mode hidden widgets; Layout Canvas (design IR, palette, drag and drop, span resize, breakpoints, state preview) and Event Sheet in `studio-ide`; Studio Layout / Events tabs; `new_app` template; Vitest and Playwright golden-file test; RFC A-20 – A-22 | Local checks green (fmt, clippy, edit tests, web typecheck / lint / test with WASM, Playwright 5 / 5 repeats); CI green on Linux and Windows | Merge PR-15, then PR-16 (Live Preview, Mock Simulator, Publish) |
 
 ---
 
@@ -273,8 +276,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** U1–U4 and PR-13 are on `origin/main` (PR-13 merged as #6, `49c6ec1`). PR-14 (Studio shell) is in review on `claude/project-thread-4o80ag`. Open a GitHub PR per item so each one gets a review.
-- **What is next:** PR-15 (Layout Canvas + Event Sheet editor). Both panes send `EditCommand`s through `DocumentStore.command()` and read `store.snapshot.view`; they must be read-only while `store.visualReadOnly` (D-03). Selection is a semantic path (`StudioApi.select`, `selectionAt`); index paths are refused at other versions, so re-read node refs from the latest snapshot after each command. The canvas renders through `runtime-svelte` in design mode inside `Studio.svelte`'s middle column (today the text view; make it a tab or split).
+- **Where we are:** U1–U4, PR-13 and PR-14 are on `origin/main` (PR-14 merged as #7, `e7f828b`). PR-15 (Layout Canvas + Event Sheet) is in review on `claude/project-thread-wxt3dv`. Open a GitHub PR per item so each one gets a review.
+- **What is next:** PR-16 (Live Preview, Mock Simulator, Publish). Preview can reuse the canvas path: `store.client.build()` → IR → `GigiRuntime` + `GigiApp`, but with handlers and behaviors intact, a `MockHost` and an isolated iframe. The canvas (`ui/LayoutCanvas.svelte`) builds 60 ms after each snapshot and edits only while `irVersion === snapshot.viewVersion`; it exposes `data-live` for tests. Event Sheet rows live in `ui/EventSheet.svelte` + recursive `ui/SheetBlock.svelte`; commands from Svelte state go through `$state.snapshot` in `Studio.run` (proxies cannot be posted to the worker).
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
   - CECI team (before PR-10): confirm JCS canonicalization, `key_id` format, base64url signature encoding, and ML-DSA context string against golden vectors (D-18).
@@ -284,7 +287,8 @@ Design changes discovered during implementation. Each needs a short rationale an
   - `apps/station-tauri/src-tauri/build.rs` writes a placeholder `../dist/index.html` when the frontend is not built, so `cargo test --workspace` works without Node. `pnpm tauri build` overwrites it.
   - Linux builds of the workspace need `libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev`.
   - Studio needs the web WASM build: run `node scripts/build-wasm.mjs` before `pnpm --filter @gigiui/studio-app dev` or `build`. Engine-backed Vitest tests skip without `target/wasm-pkg` unless `REQUIRE_WASM=1`.
-  - Browser dev mode: `http://localhost:1430/?example=mes_station_rest` opens a reference app in memory; `window.__gigiStudio` exposes the `StudioApi` (browser mode only).
+  - Browser dev mode: `http://localhost:1430/?example=mes_station_rest` opens a reference app in memory (`?example=new_app` opens a one-station template); `window.__gigiStudio` exposes the `StudioApi` (browser mode only).
+  - Playwright golden file: `UPDATE_GOLDEN=1 pnpm --filter @gigiui/studio-app e2e` rewrites `apps/studio-tauri/e2e/golden/scan_station.gigiui`; review the diff before committing it.
   - Local toolchain now has Rust `1.97.0` (`x86_64-pc-windows-msvc` + `wasm32-unknown-unknown`), Node `v26.8.1`, and `pnpm@10.12.4` installed globally.
 - **Commands cheat-sheet:**
   ```text

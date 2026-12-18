@@ -119,9 +119,10 @@
   }
 </script>
 
-{#if visible}
+{#if visible || designMode}
   <div
     class={hasSpan ? "gigi-span" : undefined}
+    data-design-hidden={designMode && !visible ? "true" : undefined}
     style={hasSpan ? spanStyle : undefined}
     data-widget-id={widget.id}
     data-widget-kind={widget.kind}

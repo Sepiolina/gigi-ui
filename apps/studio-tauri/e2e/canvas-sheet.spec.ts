@@ -1,0 +1,185 @@
+import fs from "node:fs";
+import { expect, test, type Locator, type Page } from "@playwright/test";
+
+// RFC-001 §13.6 (PR-15): build a minimal scan station with the visual panes only, then compare
+// the generated text with a golden file. Set UPDATE_GOLDEN=1 to rewrite the golden file.
+const golden = new URL("./golden/scan_station.gigiui", import.meta.url);
+
+function docText(page: Page): Promise<string> {
+  return page.evaluate(() => window.__gigiStudio?.store?.text ?? "");
+}
+
+async function settled(page: Page): Promise<void> {
+  await page.evaluate(() => window.__gigiStudio?.store?.settled());
+}
+
+/** Drags with real pointer moves (the canvas uses pointer events, not HTML5 drag and drop). */
+async function pointerDrag(page: Page, from: Locator, to: Locator, at: { x: number; y: number } = { x: 0.5, y: 0.5 }): Promise<void> {
+  // The canvas edits once it shows the current text (after the worker rebuilt the IR).
+  await expect(page.locator('.layout-canvas[data-live="true"]')).toBeVisible();
+  const a = (await from.boundingBox())!;
+  const b = (await to.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 2 });
+  await page.mouse.move(b.x + b.width * at.x, b.y + b.height * at.y, { steps: 8 });
+  await page.mouse.up();
+  await settled(page);
+}
+
+/** Selects a widget on the canvas once the canvas shows the current text. */
+async function pick(page: Page, widget: Locator, heading: string): Promise<void> {
+  await expect(page.locator('.layout-canvas[data-live="true"]')).toBeVisible();
+  await widget.click();
+  await expect(page.getByRole("complementary", { name: "Inspector" }).getByRole("heading", { level: 3 })).toHaveText(heading);
+}
+
+async function commit(input: Locator, text: string): Promise<void> {
+  await input.fill(text);
+  await input.press("Enter");
+  await expect(input).toBeHidden();
+}
+
+test("build a minimal scan station visually: the text equals the golden file", async ({ page }) => {
+  await page.goto("/?example=new_app");
+  await expect(page.getByRole("tree")).toBeVisible();
+  const canvas = page.getByRole("region", { name: "Layout Canvas" });
+  const frame = canvas.locator(".frame");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+
+  // State and behavior through the Inspector.
+  await page.getByRole("button", { name: "Main", exact: true }).click();
+  await inspector.getByLabel("Field name").fill("message");
+  await inspector.getByLabel("Field type").fill("String");
+  await inspector.getByLabel("Initial value").fill('"Scan a serial number"');
+  await inspector.getByRole("button", { name: "Add field" }).click();
+  await expect.poll(() => docText(page)).toContain('message: String = "Scan a serial number"');
+  await page.getByRole("button", { name: "Main", exact: true }).click();
+  await inspector.getByLabel("Behavior kind").selectOption("KeyInput");
+  await inspector.getByLabel("Behavior name").fill("scanner");
+  await inspector.getByRole("button", { name: "Add", exact: true }).click();
+  await expect.poll(() => docText(page)).toContain("KeyInput scanner");
+
+  // Layout: drag a Grid onto the empty station, then widgets into the Grid.
+  await expect(canvas.getByRole("button", { name: "Grid", exact: true })).toBeEnabled();
+  await pointerDrag(page, canvas.getByRole("button", { name: "Grid", exact: true }), frame, { x: 0.5, y: 0.2 });
+  const grid = frame.locator('[data-widget-id][data-widget-kind="Grid"]');
+  await expect(grid).toBeVisible();
+  await pointerDrag(page, canvas.getByRole("button", { name: "StatusBanner", exact: true }), grid);
+  const banner = frame.locator('[data-widget-id][data-widget-kind="StatusBanner"]');
+  await expect(banner).toBeVisible();
+  // A Button after the banner, then a Heading before it (left half of the banner).
+  await pointerDrag(page, canvas.getByRole("button", { name: "Button", exact: true }), banner, { x: 0.9, y: 0.5 });
+  await pointerDrag(page, canvas.getByRole("button", { name: "Heading", exact: true }), banner, { x: 0.1, y: 0.5 });
+  await expect(grid.locator("[data-widget-id]")).toHaveCount(3);
+  await expect.poll(() => grid.locator("[data-widget-id]").evaluateAll((els) => els.map((e) => e.getAttribute("data-widget-kind")))).toEqual([
+    "Heading",
+    "StatusBanner",
+    "Button",
+  ]);
+
+  // Props through the Inspector (the new widget is selected after each insert).
+  await pick(page, banner, "StatusBanner");
+  await inspector.getByRole("textbox", { name: "text", exact: true }).fill("local.message");
+  await inspector.getByRole("textbox", { name: "text", exact: true }).press("Enter");
+  await expect.poll(() => docText(page)).toContain("StatusBanner(text: local.message");
+  await inspector.getByRole("textbox", { name: "size", exact: true }).fill("Size.Giant");
+  await inspector.getByRole("textbox", { name: "size", exact: true }).press("Enter");
+  await expect.poll(() => docText(page)).toContain("size: Size.Giant");
+
+  // Span at 1366: the Button takes half the row there and the full row at 1024.
+  await pick(page, frame.locator('[data-widget-id][data-widget-kind="Button"]'), "Button");
+  for (let i = 0; i < 6; i++) {
+    await canvas.getByRole("button", { name: "Narrower" }).click();
+    await settled(page);
+  }
+  await expect(canvas.getByLabel("Columns")).toHaveText("6");
+  await expect.poll(() => docText(page)).toContain("span: { sm: 12, lg: 6 }");
+
+  // Reorder on the canvas: move the Heading after the Button.
+  await pointerDrag(page, frame.locator('[data-widget-id][data-widget-kind="Heading"]'), frame.locator('[data-widget-id][data-widget-kind="Button"]'), { x: 0.9, y: 0.5 });
+  await expect.poll(() => grid.locator("[data-widget-id]").evaluateAll((els) => els.map((e) => e.getAttribute("data-widget-kind")))).toEqual([
+    "StatusBanner",
+    "Button",
+    "Heading",
+  ]);
+  // …and back to the top.
+  await pointerDrag(page, frame.locator('[data-widget-id][data-widget-kind="Heading"]'), banner, { x: 0.05, y: 0.5 });
+
+  // Events: a scan event with a guard, an action, a sub-event with else, and a policy.
+  await page.getByRole("tab", { name: "Events" }).click();
+  const sheet = page.getByRole("region", { name: "Event Sheet" });
+  await expect(sheet.getByLabel("Event scope")).toHaveValue("station:Main");
+  await sheet.getByRole("button", { name: "+ Event" }).click();
+  await commit(sheet.getByRole("textbox", { name: "New event trigger" }), "scanner.scan(code)");
+  const event = sheet.getByRole("listitem", { name: /on scanner\.scan\(code\)/ });
+  await expect(event).toBeVisible();
+
+  await event.getByRole("button", { name: "+ Action" }).click();
+  await commit(sheet.getByRole("textbox", { name: "New action" }), 'set local.message = "Scanned {code}"');
+  await event.hover();
+  await event.getByRole("button", { name: "+ Sub-event" }).last().click();
+  await commit(sheet.getByRole("textbox", { name: "New sub-event condition" }), 'code == ""');
+  await event.hover();
+  // The sub-event's own block comes first; the event's block is last.
+  await event.getByRole("group", { name: "Add to block" }).first().getByRole("button", { name: "+ Action" }).click();
+  await commit(sheet.getByRole("textbox", { name: "New action" }), 'set local.message = "Empty scan"');
+  await event.hover();
+  await event.getByRole("button", { name: "Add else", exact: true }).click();
+  await event.hover();
+  await event.getByRole("group", { name: "Add to block" }).nth(1).getByRole("button", { name: "+ Action" }).click();
+  await commit(sheet.getByRole("textbox", { name: "New action" }), "audio.play(Cue.Pass)");
+
+  // Edit an action in place, add a guard and set the policy chip.
+  await event.getByRole("button", { name: 'Action: set local.message = "Scanned {code}"' }).click();
+  await commit(sheet.getByRole("textbox", { name: "Action" }), 'set local.message = "Scanned: {code}"');
+  await event.getByRole("button", { name: "New condition: + condition" }).first().click();
+  await commit(sheet.getByRole("textbox", { name: "New condition" }), 'code != "IGNORE"');
+  await event.getByLabel("Policy").selectOption("queue");
+  await settled(page);
+
+  // Drag the first action below the sub-event (text order is the run order).
+  await event.hover();
+  await event.getByRole("listitem").filter({ hasText: 'set local.message = "Scanned: {code}"' }).dragTo(event.getByRole("group", { name: "Add to block" }).last());
+  await settled(page);
+
+  const text = await docText(page);
+  if (process.env["UPDATE_GOLDEN"] === "1") fs.writeFileSync(golden, text);
+  expect(text).toBe(fs.readFileSync(golden, "utf8").replace(/\r\n/g, "\n"));
+  await expect(page.getByLabel("Problems")).toContainText("0 errors");
+
+  // One undo stack: undo walks back through the visual edits.
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(() => docText(page)).not.toBe(text);
+});
+
+test("the canvas follows breakpoints and the state preview", async ({ page }) => {
+  await page.goto("/?example=mes_station_rest");
+  await expect(page.getByRole("tree")).toBeVisible();
+  const canvas = page.getByRole("region", { name: "Layout Canvas" });
+  const frame = canvas.locator(".frame");
+
+  // Login: badge and line share a row from 1366 (`span: { sm: 12, lg: 6 }`), stack at 1024.
+  const badge = frame.locator('[data-widget-id][data-widget-kind="TextInput"]');
+  const line = frame.locator('[data-widget-id][data-widget-kind="Select"]');
+  await expect(badge).toBeVisible();
+  const row = async () => Math.abs((await badge.boundingBox())!.y - (await line.boundingBox())!.y) < 2;
+  await expect.poll(row).toBe(true);
+  await canvas.getByRole("radio", { name: "1024 × 768" }).click();
+  await expect.poll(row).toBe(false);
+
+  // ShopFloor with local.phase = Phase.Fail shows the red giant banner; the source is unchanged.
+  const before = await docText(page);
+  await canvas.getByLabel("Station").selectOption("ShopFloor");
+  await canvas.getByRole("button", { name: "State preview" }).click();
+  const preview = canvas.getByRole("complementary", { name: "State preview" });
+  await preview.getByLabel("local.phase", { exact: true }).selectOption("Fail");
+  await expect(frame.locator(".gigi-banner").first()).toHaveAttribute("data-tone", "danger");
+  await preview.getByLabel("local.phase", { exact: true }).selectOption("Pass");
+  await expect(frame.locator(".gigi-banner").first()).toHaveAttribute("data-tone", "success");
+  expect(await docText(page)).toBe(before);
+
+  // Canvas selection drives the Inspector and the text cursor.
+  await pick(page, frame.locator('[data-widget-id][data-widget-kind="DataTable"]'), "DataTable #queue");
+  await expect(page.locator(".cm-activeLine")).toContainText("DataTable#queue");
+});

@@ -1,0 +1,424 @@
+<script lang="ts">
+  import { onDestroy, tick, untrack } from "svelte";
+  import { FakeHost } from "@gigiui/host-bridge";
+  import type { IrApp } from "@gigiui/ir-types";
+  import type { EditCommand, NodeRef, StationView, ViewModel, WidgetView } from "@gigiui/ir-types/edit";
+  import { GigiRuntime } from "@gigiui/runtime-core";
+  import { GigiApp } from "@gigiui/runtime-svelte/svelte";
+  import type { DocumentStore } from "../document/store.js";
+  import {
+    BREAKPOINTS,
+    DROP_CONTAINERS,
+    designIr,
+    dropIndex,
+    effectiveSpan,
+    isWithin,
+    moveIndex,
+    palette,
+    parseSpan,
+    setSpan,
+    widgetParent,
+    zipWidgets,
+    type Breakpoint,
+    type PaletteItem,
+    type Rect,
+  } from "../model/canvas.js";
+  import { fromWire, previewFields } from "../model/state-preview.js";
+  import StatePreview from "./StatePreview.svelte";
+
+  interface Props {
+    store: DocumentStore;
+    view: ViewModel;
+    /** Version of `view` (the last snapshot that parsed). */
+    viewVersion: number;
+    /** Station to show. */
+    station: string;
+    selected: string | null;
+    readOnly: boolean;
+    sourceFile: string;
+    run: (cmd: EditCommand) => Promise<string | null>;
+    onSelect: (path: string) => void;
+    onStation: (name: string) => void;
+  }
+
+  let { store, view, viewVersion, station, selected, readOnly, sourceFile, run, onSelect, onStation }: Props = $props();
+
+  // ---- IR from the worker ---------------------------------------------------------------
+
+  let ir = $state.raw<IrApp | null>(null);
+  let irVersion = $state(-1);
+  let buildErrors = $state(0);
+  let buildTimer: ReturnType<typeof setTimeout> | null = null;
+
+  async function rebuild(): Promise<void> {
+    await store.settled();
+    const v = store.snapshot.version;
+    if (!store.snapshot.parseOk) return;
+    const raw = await store.client.build(store.uri, sourceFile);
+    if (!raw || store.snapshot.version !== v) return;
+    const payload = JSON.parse(raw) as { ok: boolean; ir?: IrApp | null; diagnostics?: { severity: string }[] };
+    if (payload.ok && payload.ir) {
+      ir = payload.ir;
+      irVersion = v;
+      buildErrors = 0;
+    } else {
+      buildErrors = payload.diagnostics?.filter((d) => d.severity === "error").length ?? 1;
+    }
+  }
+
+  $effect(() => {
+    void viewVersion;
+    if (buildTimer) clearTimeout(buildTimer);
+    buildTimer = setTimeout(() => void rebuild(), 60);
+  });
+
+  onDestroy(() => {
+    if (buildTimer) clearTimeout(buildTimer);
+    runtime?.dispose();
+  });
+
+  /** The canvas edits only while it shows the current text (the IR matches the view). */
+  const live = $derived(ir !== null && irVersion === viewVersion && !readOnly);
+
+  const stationView = $derived<StationView | null>(view.stations.find((s) => s.name === station) ?? null);
+  const idMap = $derived.by(() => {
+    const st = ir?.stations.find((s) => s.name === station);
+    return st && stationView && irVersion === viewVersion ? zipWidgets(st.layout, stationView.widgets) : new Map<number, WidgetView>();
+  });
+  const byPath = $derived(new Map([...idMap].map(([id, w]) => [w.node.path, { id, w }])));
+
+  // ---- design runtime + state preview ----------------------------------------------------
+
+  let runtime = $state.raw<GigiRuntime | null>(null);
+  let rev = $state(0);
+  let previewOn = $state(false);
+  /** Author-set state per station (wire JSON by `local.x` / `global.y`). */
+  let overrides = $state.raw(new Map<string, Map<string, unknown>>());
+  const stationOverrides = $derived(overrides.get(station) ?? new Map<string, unknown>());
+
+  $effect(() => {
+    const app = ir ? designIr(ir, station) : null;
+    const ovr = previewOn ? stationOverrides : new Map<string, unknown>();
+    if (!app) {
+      runtime = null;
+      return;
+    }
+    const rt = new GigiRuntime({ ir: app, host: new FakeHost() });
+    rt.start();
+    const fields = new Map(previewFields(app, station).map((f) => [f.key, f]));
+    for (const [key, wire] of ovr) {
+      const f = fields.get(key);
+      const val = f && fromWire(wire, f, app);
+      if (f && val?.ok) rt.writeTwoWayBind(f.place, val.value);
+    }
+    const off = rt.onFlush(() => (rev += 1));
+    runtime = rt;
+    untrack(() => (rev += 1));
+    return () => {
+      off();
+      rt.dispose();
+    };
+  });
+
+  function setOverride(key: string, wire: unknown | undefined): void {
+    const next = new Map(overrides);
+    const m = new Map(next.get(station) ?? []);
+    if (wire === undefined) m.delete(key);
+    else m.set(key, wire);
+    next.set(station, m);
+    overrides = next;
+  }
+
+  // ---- stage geometry ---------------------------------------------------------------------
+
+  let bp = $state<Breakpoint>(BREAKPOINTS[1]!);
+  let stageWidth = $state(800);
+  let stageEl = $state<HTMLElement | undefined>(undefined);
+  let contentEl = $state<HTMLElement | undefined>(undefined);
+  let frameEl = $state<HTMLElement | undefined>(undefined);
+  const scale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 32) / bp.width)));
+
+  type Box = { left: number; top: number; width: number; height: number };
+  let selBox = $state<Box | null>(null);
+
+  function rel(r: Rect | DOMRect): Box {
+    const c = contentEl!.getBoundingClientRect();
+    return { left: r.left - c.left, top: r.top - c.top, width: r.right - r.left, height: r.bottom - r.top };
+  }
+
+  function elFor(id: number): HTMLElement | null {
+    return frameEl?.querySelector<HTMLElement>(`[data-widget-id="${id}"]`) ?? null;
+  }
+
+  const selectedWidget = $derived(selected ? (byPath.get(selected) ?? null) : null);
+  const selectedParent = $derived(selectedWidget && stationView ? widgetParent(stationView, selectedWidget.w.node.path) : null);
+  const inGrid = $derived(selectedParent?.parent?.kind === "Grid");
+  const spanSrc = $derived(selectedWidget?.w.props.find((p) => p.name === "span")?.exprSrc ?? null);
+  const span = $derived(parseSpan(spanSrc));
+
+  function measure(): void {
+    if (!contentEl || !selectedWidget) {
+      selBox = null;
+      return;
+    }
+    const el = elFor(selectedWidget.id);
+    selBox = el ? rel(el.getBoundingClientRect()) : null;
+  }
+
+  $effect(() => {
+    void [rev, scale, bp, selectedWidget, runtime];
+    void tick().then(() => requestAnimationFrame(measure));
+  });
+
+  // ---- pointer interactions ----------------------------------------------------------------
+
+  type Pending =
+    | { kind: "move"; w: WidgetView; x: number; y: number }
+    | { kind: "insert"; item: PaletteItem; x: number; y: number }
+    | { kind: "resize"; w: WidgetView; grid: HTMLElement; widgetLeft: number; cols: number };
+  let pending: Pending | null = null;
+  let dragging = $state<"move" | "insert" | "resize" | null>(null);
+  type Target = { parent: NodeRef; parentPath: string; index: number; indicator: Box; empty: boolean };
+  let target = $state.raw<Target | null>(null);
+  let resizeSpan = $state<number | null>(null);
+  let notice = $state<string | null>(null);
+
+  function rootTarget(): { el: HTMLElement; ref: NodeRef } | null {
+    const main = frameEl?.querySelector<HTMLElement>(".gigi-root > main") ?? frameEl?.querySelector<HTMLElement>(".gigi-root");
+    if (!main || !stationView) return null;
+    return { el: main, ref: stationView.layout ?? stationView.node };
+  }
+
+  function childWidgetEls(container: HTMLElement, isRoot: boolean): HTMLElement[] {
+    return [...container.querySelectorAll<HTMLElement>("[data-widget-id]")].filter((el) => {
+      const up = el.parentElement?.closest<HTMLElement>("[data-widget-id]") ?? null;
+      return isRoot ? up === null || !container.contains(up) : up === container;
+    });
+  }
+
+  function hitTest(x: number, y: number, moving: WidgetView | null): Target | null {
+    if (!frameEl) return null;
+    const fr = frameEl.getBoundingClientRect();
+    if (x < fr.left || x > fr.right || y < fr.top || y > fr.bottom) return null;
+    let el = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-widget-id]") ?? null;
+    let container: { el: HTMLElement; w: WidgetView } | null = null;
+    while (el && frameEl.contains(el)) {
+      const w = idMap.get(Number(el.dataset["widgetId"]));
+      if (w && DROP_CONTAINERS.has(w.kind) && !(moving && isWithin(w.node.path, moving.node.path))) {
+        container = { el, w };
+        break;
+      }
+      el = el.parentElement?.closest<HTMLElement>("[data-widget-id]") ?? null;
+    }
+    const root = rootTarget();
+    if (!container && !root) return null;
+    const box = container ? container.el : root!.el;
+    const kids = childWidgetEls(box, !container);
+    const rects = kids.map((k) => k.getBoundingClientRect());
+    let layout: "grid" | "row" | "column" = "column";
+    if (container?.w.kind === "Grid") layout = "grid";
+    else if (container?.w.kind === "Flex") {
+      const inner = container.el.querySelector<HTMLElement>(".gigi-flex");
+      layout = inner && getComputedStyle(inner).flexDirection.startsWith("row") ? "row" : "column";
+    }
+    const index = dropIndex(rects, x, y, layout);
+    let indicator: Box;
+    const vertical = layout !== "column";
+    if (!rects.length) {
+      indicator = rel(box.getBoundingClientRect());
+    } else if (index < rects.length) {
+      const r = rel(rects[index]!);
+      indicator = vertical ? { left: r.left - 3, top: r.top, width: 4, height: r.height } : { left: r.left, top: r.top - 3, width: r.width, height: 4 };
+    } else {
+      const r = rel(rects.at(-1)!);
+      indicator = vertical ? { left: r.left + r.width - 1, top: r.top, width: 4, height: r.height } : { left: r.left, top: r.top + r.height - 1, width: r.width, height: 4 };
+    }
+    const parent = container ? container.w.node : root!.ref;
+    return { parent, parentPath: parent.path, index, indicator, empty: rects.length === 0 };
+  }
+
+  function onFramePointerDown(e: PointerEvent): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    stageEl?.focus();
+    const el = (e.target as Element).closest<HTMLElement>("[data-widget-id]");
+    const w = el ? idMap.get(Number(el.dataset["widgetId"])) : undefined;
+    if (!w) return;
+    onSelect(w.node.path);
+    if (live) pending = { kind: "move", w, x: e.clientX, y: e.clientY };
+    listen();
+  }
+
+  function onPalettePointerDown(e: PointerEvent, item: PaletteItem): void {
+    if (e.button !== 0 || !live) return;
+    e.preventDefault();
+    pending = { kind: "insert", item, x: e.clientX, y: e.clientY };
+    listen();
+  }
+
+  function onResizePointerDown(e: PointerEvent): void {
+    if (e.button !== 0 || !live || !selectedWidget) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = elFor(selectedWidget.id);
+    const grid = el?.parentElement?.closest<HTMLElement>(".gigi-grid");
+    if (!el || !grid) return;
+    const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length || 12;
+    pending = { kind: "resize", w: selectedWidget.w, grid, widgetLeft: el.getBoundingClientRect().left, cols };
+    dragging = "resize";
+    listen();
+  }
+
+  function listen(): void {
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp, { once: true });
+  }
+
+  function onMove(e: PointerEvent): void {
+    const p = pending;
+    if (!p) return;
+    if (p.kind === "resize") {
+      const cs = getComputedStyle(p.grid);
+      const r = p.grid.getBoundingClientRect();
+      const pad = (parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) * scale;
+      const gap = (parseFloat(cs.columnGap) || 0) * scale;
+      const colW = (r.width - pad - gap * (p.cols - 1)) / p.cols;
+      resizeSpan = Math.max(1, Math.min(p.cols, Math.round((e.clientX - p.widgetLeft + gap) / (colW + gap))));
+      return;
+    }
+    if (!dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) return;
+    dragging = p.kind;
+    target = hitTest(e.clientX, e.clientY, p.kind === "move" ? p.w : null);
+  }
+
+  async function onUp(): Promise<void> {
+    window.removeEventListener("pointermove", onMove);
+    const p = pending;
+    const t = target;
+    const kind = dragging;
+    const cols = resizeSpan;
+    pending = null;
+    dragging = null;
+    target = null;
+    resizeSpan = null;
+    if (!p || !kind) return;
+    let cmd: EditCommand | null = null;
+    if (p.kind === "resize" && cols !== null) {
+      const cur = parseSpan(p.w.props.find((q) => q.name === "span")?.exprSrc ?? null) ?? {};
+      if (effectiveSpan(bp.width, cur) !== cols) cmd = { kind: "set_prop", node: p.w.node, prop: "span", exprSrc: setSpan(cur, bp.width, cols) };
+    } else if (p.kind === "insert" && t) {
+      cmd = { kind: "insert_widget", parent: t.parent, index: t.index, widget: p.item.spec };
+    } else if (p.kind === "move" && t && stationView) {
+      const from = widgetParent(stationView, p.w.node.path);
+      if (!from) return;
+      const fromPath = from.parent?.node.path ?? (stationView.layout ?? stationView.node).path;
+      const same = fromPath === t.parentPath || (from.parent === null && (t.parentPath === stationView.node.path || t.parentPath === stationView.layout?.path));
+      const index = moveIndex(same, from.index, t.index);
+      if (index !== null) cmd = { kind: "move_node", node: p.w.node, newParent: t.parent, index };
+    }
+    if (cmd) notice = await run(cmd);
+  }
+
+  async function stepSpan(delta: number): Promise<void> {
+    if (!selectedWidget || !span) return;
+    const cur = effectiveSpan(bp.width, span);
+    const next = Math.max(1, Math.min(12, cur + delta));
+    if (next !== cur) notice = await run({ kind: "set_prop", node: selectedWidget.w.node, prop: "span", exprSrc: setSpan(span, bp.width, next) });
+  }
+
+  function onKeydown(e: KeyboardEvent): void {
+    if ((e.key === "Delete" || e.key === "Backspace") && selectedWidget && live) {
+      e.preventDefault();
+      void run({ kind: "delete_node", node: selectedWidget.w.node }).then((err) => (notice = err));
+    }
+  }
+
+  const items = palette();
+</script>
+
+<section class="layout-canvas" aria-label="Layout Canvas" data-live={live}>
+  <header class="pane-toolbar">
+    <label>
+      <span class="muted">Station</span>
+      <select aria-label="Station" value={station} onchange={(e) => onStation(e.currentTarget.value)}>
+        {#each view.stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
+      </select>
+    </label>
+    <div class="segmented" role="radiogroup" aria-label="Breakpoint">
+      {#each BREAKPOINTS as b (b.id)}
+        <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} onclick={() => (bp = b)}>{b.label}</button>
+      {/each}
+    </div>
+    <span class="muted zoom">{Math.round(scale * 100)}%</span>
+    {#if selectedWidget && inGrid && span}
+      <span class="span-stepper" aria-label="Span">
+        <span class="muted">span @{bp.width}</span>
+        <button aria-label="Narrower" disabled={!live} onclick={() => stepSpan(-1)}>−</button>
+        <output aria-label="Columns">{effectiveSpan(bp.width, span)}</output>
+        <button aria-label="Wider" disabled={!live} onclick={() => stepSpan(1)}>+</button>
+      </span>
+    {/if}
+    <button class="toggle" aria-pressed={previewOn} onclick={() => (previewOn = !previewOn)}>State preview</button>
+  </header>
+
+  {#if readOnly}
+    <p class="canvas-note">Showing the last good layout (read-only) until the text errors are fixed.</p>
+  {:else if ir && irVersion !== viewVersion && buildErrors > 0}
+    <p class="canvas-note">Showing the last version that compiled. Fix {buildErrors} error{buildErrors === 1 ? "" : "s"} in Problems to edit the layout.</p>
+  {/if}
+  {#if notice}<p class="notice error" role="alert">{notice} <button class="link" aria-label="Dismiss" onclick={() => (notice = null)}>×</button></p>{/if}
+
+  <div class="canvas-body">
+    <nav class="palette" aria-label="Widgets">
+      {#each items as item (item.kind)}
+        <button class="palette-item" class:container={item.container} disabled={!live} onpointerdown={(e) => onPalettePointerDown(e, item)} title={`Drag ${item.kind} onto the canvas`}>
+          {item.kind}
+        </button>
+      {/each}
+    </nav>
+
+    <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+    <div class="stage" bind:this={stageEl} bind:clientWidth={stageWidth} tabindex="-1" role="application" aria-label="Canvas" onkeydown={onKeydown}>
+      <div class="stage-content" bind:this={contentEl} style:width="{bp.width * scale}px" style:height="{bp.height * scale}px">
+        <div
+          class="frame"
+          bind:this={frameEl}
+          style:width="{bp.width}px"
+          style:height="{bp.height}px"
+          style:transform="scale({scale})"
+          data-breakpoint={bp.id}
+          onpointerdowncapture={onFramePointerDown}
+          role="presentation"
+        >
+          {#if runtime}
+            {#key runtime}
+              <GigiApp {runtime} designMode={true} />
+            {/key}
+          {:else if !ir}
+            <p class="canvas-empty muted">Building…</p>
+          {/if}
+        </div>
+        {#if selBox && !dragging}
+          <div class="sel-box" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
+            <span class="sel-label">{selectedWidget?.w.kind}{selectedWidget?.w.id ? ` #${selectedWidget.w.id}` : ""}</span>
+            {#if inGrid && live}
+              <span class="resize-handle" role="slider" aria-label="Resize span" aria-valuenow={span ? effectiveSpan(bp.width, span) : 12} aria-valuemin={1} aria-valuemax={12} tabindex="-1" onpointerdown={onResizePointerDown}></span>
+            {/if}
+          </div>
+        {/if}
+        {#if dragging === "resize" && selBox && resizeSpan !== null}
+          <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
+            <span class="sel-label">span {resizeSpan}</span>
+          </div>
+        {/if}
+        {#if target}
+          <div class="drop-indicator" class:empty={target.empty} style:left="{target.indicator.left}px" style:top="{target.indicator.top}px" style:width="{target.indicator.width}px" style:height="{target.indicator.height}px"></div>
+        {/if}
+      </div>
+    </div>
+
+    {#if previewOn && ir}
+      <StatePreview {ir} {station} {runtime} overrides={stationOverrides} onChange={setOverride} {rev} />
+    {/if}
+  </div>
+</section>
