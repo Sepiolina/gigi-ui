@@ -71,7 +71,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
 | PR-13 | U5 | Edit engine | ✅ | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | Merged (`49c6ec1`); RFC A-13 – A-16 |
 | PR-14 | U5 | Studio shell, text view, inspector | ✅ | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ✅ | ✅ | PR-13, PR-09 | Merged (`e7f828b`); RFC A-17 – A-19 |
-| PR-15 | U5 | Layout Canvas + Event Sheet editor | 🟦 | `claude/project-thread-wxt3dv` | | ☐ | ☐ | PR-14 | Canvas (drag and drop, breakpoints, span, state preview), Event Sheet, 4 new edit commands; RFC A-20 – A-22 |
+| PR-15 | U5 | Layout Canvas + Event Sheet editor | 🟦 | `claude/project-thread-wxt3dv` | [#8](https://github.com/Sepiolina/gigi-ui/pull/8) | ☐ | ☐ | PR-14 | Canvas (drag and drop, breakpoints, span, state preview), Event Sheet, 4 new edit commands; RFC A-20 – A-22 |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
 
 ### Milestone summary
