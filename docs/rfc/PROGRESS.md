@@ -72,7 +72,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-13 | U5 | Edit engine | ✅ | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | Merged (`49c6ec1`); RFC A-13 – A-16 |
 | PR-14 | U5 | Studio shell, text view, inspector | ✅ | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ✅ | ✅ | PR-13, PR-09 | Merged (`e7f828b`); RFC A-17 – A-19 |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ✅ | `claude/project-thread-wxt3dv` | [#8](https://github.com/Sepiolina/gigi-ui/pull/8) | ✅ | ✅ | PR-14 | Merged (`cbdd68d`); RFC A-20 – A-22 |
-| PR-16 | U5 | Live Preview, Mock Simulator, Publish | 🟦 | `claude/project-thread-wxt3dv` | [#9](https://github.com/Sepiolina/gigi-ui/pull/9) | ☐ | ☐ | PR-15 | Preview iframe + `MockHost`, simulator panel, trace viewer, scenario editor, Publish (desktop); RFC A-23 – A-26 |
+| PR-16 | U5 | Live Preview, Mock Simulator, Publish | 🟦 | `claude/project-thread-wxt3dv` | [#9](https://github.com/Sepiolina/gigi-ui/pull/9) | ✅ | ✅ | PR-15 | Preview iframe + `MockHost`, simulator panel, trace viewer, scenario editor, Publish (desktop); RFC A-23 – A-26 |
 
 ### Milestone summary
 
@@ -109,9 +109,9 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
   - [x] Vitest `studio-ide`: `PreviewSession` on both reference IRs (double scan dropped; F12 during submit → `station:exit`, `scope:abort`, `host:result_ignored`, `mock:aborted`; forced 401; file pick → upload → stream → results; drop; Save As saved / cancelled), frame channel, Simulator panel, Trace viewer
   - [x] Rust: `publish.rs` (signed packages verify with the station verifier, rising sequences, rollback refused on the share, no temp files left, bad input writes nothing, companion files stay next to the source) and IPC test through the plugin ACL
   - [x] Playwright (web mode) for both reference apps: forced 401, double scan dropped, F12 during submit → trace shows abort + ignored response; file pick → results table, drop, mocked Save As; scenario editor; Publish dialog (memory host)
-  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`)
+  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`)
 - **Definition of Done:**
-  - [ ] CI green on both OSes
+  - [x] CI green on both OSes (`4f30a7c`)
   - [x] This file and RFC updated (A-23 – A-26)
 
 ---
@@ -279,7 +279,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-13 edit engine | PR-13 | Marked PR-12 merged (#5); implemented `gigiui-edit` (engine, 11 commands, paths, fragment validation, symbol index + rename, view model, semantic tokens, range format), `format_node_at`, WASM `Engine` with UTF-16 offsets, `gigiui-c schema --edit-out`, generated `@gigiui/ir-types/edit`; command snapshots, property test on the fixture and both reference apps, WASM Node test; RFC A-13 – A-16 | Local checks green (fmt, clippy, workspace tests without the Tauri crate, web typecheck/lint/test, WASM build + Node test, codegen) ; PR open | CI on both OSes, then PR-14 (Studio shell, text view, inspector) |
 | 2026-12-17 | PR-14 Studio shell | PR-14 | Marked PR-13 merged (#6); built `@gigiui/studio-ide` (worker protocol, `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, Studio shell, `StudioHost`), `apps/studio-tauri` (`gigi-studio` plugin, frontend, Playwright web-mode suite), `scripts/build-wasm.mjs`, CI `studio` job; RFC A-17 – A-19 | Local checks green (Rust, Vitest with and without WASM, Playwright) | Merge PR-14, then start PR-15 (Layout Canvas + Event Sheet editor) |
 | 2026-12-18 | PR-15 Canvas + Event Sheet | PR-15 | Marked PR-14 merged (#7); `gigiui-edit` commands `replace_stmt` / `set_trigger` / `set_condition` / `add_branch` with snapshots and property-test ops; `runtime-svelte` container-query breakpoints and design-mode hidden widgets; Layout Canvas (design IR, palette, drag and drop, span resize, breakpoints, state preview) and Event Sheet in `studio-ide`; Studio Layout / Events tabs; `new_app` template; Vitest and Playwright golden-file test; RFC A-20 – A-22 | Local checks green (fmt, clippy, edit tests, web typecheck / lint / test with WASM, Playwright 5 / 5 repeats); CI green on Linux and Windows | Merge PR-15, then PR-16 (Live Preview, Mock Simulator, Publish) |
-| 2026-12-18 | PR-16 Preview + Publish | PR-16 | Marked PR-15 merged (#8); `mock-sim` SSE scripts, activity, validation; `TraceLog.onRecord`; `PreviewSession`, iframe channel, Preview tab, Simulator panel, Trace viewer, Scenario editor, Publish dialog in `studio-ide`; `preview.html`; `gigi-studio` publish / companion / key commands; Vitest, Rust and Playwright tests for both reference apps; RFC A-23 – A-26 | Local checks green (fmt, clippy, Rust tests incl. Tauri crate, web typecheck / lint / test with WASM, Playwright 4 / 4 repeats) | CI on both OSes, then U6 |
+| 2026-12-18 | PR-16 Preview + Publish | PR-16 | Marked PR-15 merged (#8); `mock-sim` SSE scripts, activity, validation; `TraceLog.onRecord`; `PreviewSession`, iframe channel, Preview tab, Simulator panel, Trace viewer, Scenario editor, Publish dialog in `studio-ide`; `preview.html`; `gigi-studio` publish / companion / key commands; Vitest, Rust and Playwright tests for both reference apps; RFC A-23 – A-26 | Local checks green (fmt, clippy, Rust tests incl. Tauri crate, web typecheck / lint / test with WASM, Playwright 4 / 4 repeats); CI green on Linux and Windows | Merge PR-16, then the next milestone |
 
 ---
 
