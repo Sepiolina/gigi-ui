@@ -70,7 +70,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-11 | U4 | `gigiui-host` services | ✅ | `claude/project-thread-ga91uf` | [#4](https://github.com/Sepiolina/gigi-ui/pull/4) | ✅ | ✅ | PR-01 | Merged (`2947423`); `examples/mock-server` (axum) added as workspace member |
 | PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
 | PR-13 | U5 | Edit engine | ✅ | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | Merged (`49c6ec1`); RFC A-13 – A-16 |
-| PR-14 | U5 | Studio shell, text view, inspector | 🟦 | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ☐ | ☐ | PR-13, PR-09 | `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, `studio-tauri`; RFC A-17 – A-19 |
+| PR-14 | U5 | Studio shell, text view, inspector | 🟦 | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ✅ | ✅ | PR-13, PR-09 | `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, `studio-tauri`; RFC A-17 – A-19 |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ⬜ | `u5/pr-15-canvas-sheets` | | ☐ | ☐ | PR-14 | |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
 
@@ -116,9 +116,9 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
   - [x] Vitest: edit helpers (apply/invert/diff/map with Thai and surrogate pairs), worker protocol over a `MessageChannel`, semantic tokens, diagnostics → quick fixes, CodeMirror ↔ store sync, outline and Inspector models, Studio shell (Inspector edit, add global with `writable_by`, external change clean/dirty, save conflict, read-only banner)
   - [x] Rust: `files.rs` (conflict-checked atomic save, non-UTF-8, watcher ignores own saves and reports external edits once), mock-runtime IPC tests through the real ACL
   - [x] Playwright (web mode, production build): Inspector prop edit → exactly one changed line, Ctrl+Z in the text view reverts it; syntax error → read-only panes until undone; tree ↔ text cursor selection
-  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`), new `studio` job
+  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`), new `studio` job
 - **Definition of Done:**
-  - [ ] CI green on both OSes
+  - [x] CI green on both OSes
   - [x] This file and RFC updated (A-17 – A-19)
 
 ---
