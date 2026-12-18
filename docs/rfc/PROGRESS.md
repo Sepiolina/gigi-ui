@@ -71,7 +71,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-12 | U4 | GIGI Station (Tauri v2) | ✅ | `claude/project-thread-uy6uh8` | [#5](https://github.com/Sepiolina/gigi-ui/pull/5) | ✅ | ✅ | PR-09, PR-10, PR-11 | Merged (`ce6f214`); first pilotable release; manual checklist on station PCs still open |
 | PR-13 | U5 | Edit engine | ✅ | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | Merged (`49c6ec1`); RFC A-13 – A-16 |
 | PR-14 | U5 | Studio shell, text view, inspector | ✅ | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ✅ | ✅ | PR-13, PR-09 | Merged (`e7f828b`); RFC A-17 – A-19 |
-| PR-15 | U5 | Layout Canvas + Event Sheet editor | 🟦 | `claude/project-thread-wxt3dv` | [#8](https://github.com/Sepiolina/gigi-ui/pull/8) | ☐ | ☐ | PR-14 | Canvas (drag and drop, breakpoints, span, state preview), Event Sheet, 4 new edit commands; RFC A-20 – A-22 |
+| PR-15 | U5 | Layout Canvas + Event Sheet editor | 🟦 | `claude/project-thread-wxt3dv` | [#8](https://github.com/Sepiolina/gigi-ui/pull/8) | ✅ | ✅ | PR-14 | Canvas (drag and drop, breakpoints, span, state preview), Event Sheet, 4 new edit commands; RFC A-20 – A-22 |
 | PR-16 | U5 | Live Preview, Mock Simulator, Publish | ⬜ | `u5/pr-16-preview` | | ☐ | ☐ | PR-15 | |
 
 ### Milestone summary
@@ -109,9 +109,9 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
   - [x] Rust: `event_sheet` and `event_sheet_rejections` command snapshots; the property test also runs the four new commands (always parses, canonical stays canonical, undo = inverse edits)
   - [x] Vitest: canvas model (drop index, move index, span per breakpoint, palette, IR ↔ view zip, design IR), sheet model (segments, condition split, policy label), state-preview decoding, Event Sheet (one-line diffs for action / trigger / guard / policy, branches, undo, read-only), Layout Canvas (design render, hidden widgets, pointer select, state preview, span stepper per breakpoint)
   - [x] Playwright (web mode): build a minimal scan station with the visual panes only → text equals `e2e/golden/scan_station.gigiui`; breakpoints restack the Login row; state preview turns the ShopFloor banner red without touching the text; canvas selection drives the Inspector and the text cursor
-  - [ ] CI matrix (`ubuntu-22.04` and `windows-2022`)
+  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`)
 - **Definition of Done:**
-  - [ ] CI green on both OSes
+  - [x] CI green on both OSes (`ecd79b0`)
   - [x] This file and RFC updated (A-20 – A-22)
 
 ---
@@ -268,7 +268,7 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-12 Station | PR-12 | Added `gigiui-host::station` (boot, `BootInfo`, drops, Save As, update checks), `apps/station-tauri/src-tauri` (`gigi-host` plugin, dialogs, drag-and-drop, asset scheme, kiosk, single instance, logging), `TauriHost`, Station frontend (boot/error screens, safe-point reload), CI `bundle` job; RFC A-9 – A-12 | Local checks green (fmt, clippy, workspace tests, web tests, local `.deb` + AppImage build); PR open | CI on both OSes, then the manual checklist on station PCs |
 | 2026-12-17 | PR-13 edit engine | PR-13 | Marked PR-12 merged (#5); implemented `gigiui-edit` (engine, 11 commands, paths, fragment validation, symbol index + rename, view model, semantic tokens, range format), `format_node_at`, WASM `Engine` with UTF-16 offsets, `gigiui-c schema --edit-out`, generated `@gigiui/ir-types/edit`; command snapshots, property test on the fixture and both reference apps, WASM Node test; RFC A-13 – A-16 | Local checks green (fmt, clippy, workspace tests without the Tauri crate, web typecheck/lint/test, WASM build + Node test, codegen) ; PR open | CI on both OSes, then PR-14 (Studio shell, text view, inspector) |
 | 2026-12-17 | PR-14 Studio shell | PR-14 | Marked PR-13 merged (#6); built `@gigiui/studio-ide` (worker protocol, `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, Studio shell, `StudioHost`), `apps/studio-tauri` (`gigi-studio` plugin, frontend, Playwright web-mode suite), `scripts/build-wasm.mjs`, CI `studio` job; RFC A-17 – A-19 | Local checks green (Rust, Vitest with and without WASM, Playwright) | Merge PR-14, then start PR-15 (Layout Canvas + Event Sheet editor) |
-| 2026-12-18 | PR-15 Canvas + Event Sheet | PR-15 | Marked PR-14 merged (#7); `gigiui-edit` commands `replace_stmt` / `set_trigger` / `set_condition` / `add_branch` with snapshots and property-test ops; `runtime-svelte` container-query breakpoints and design-mode hidden widgets; Layout Canvas (design IR, palette, drag and drop, span resize, breakpoints, state preview) and Event Sheet in `studio-ide`; Studio Layout / Events tabs; `new_app` template; Vitest and Playwright golden-file test; RFC A-20 – A-22 | Local checks green (fmt, clippy, edit tests, web typecheck / lint / test with WASM, Playwright 5 / 5 repeats) | CI on both OSes, then PR-16 (Live Preview, Mock Simulator, Publish) |
+| 2026-12-18 | PR-15 Canvas + Event Sheet | PR-15 | Marked PR-14 merged (#7); `gigiui-edit` commands `replace_stmt` / `set_trigger` / `set_condition` / `add_branch` with snapshots and property-test ops; `runtime-svelte` container-query breakpoints and design-mode hidden widgets; Layout Canvas (design IR, palette, drag and drop, span resize, breakpoints, state preview) and Event Sheet in `studio-ide`; Studio Layout / Events tabs; `new_app` template; Vitest and Playwright golden-file test; RFC A-20 – A-22 | Local checks green (fmt, clippy, edit tests, web typecheck / lint / test with WASM, Playwright 5 / 5 repeats); CI green on Linux and Windows | Merge PR-15, then PR-16 (Live Preview, Mock Simulator, Publish) |
 
 ---
 
