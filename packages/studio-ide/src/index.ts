@@ -49,9 +49,25 @@ export {
   type PropRow,
 } from "./model/inspector.js";
 export {
+  PREVIEW_KEYS,
+  PreviewSession,
+  previewConfig,
+  type PreviewCommand,
+  type PreviewLoad,
+  type PreviewStatus,
+  type TraceRow,
+} from "./preview/session.js";
+export { PreviewClient, servePreview, type FromFrame, type ToFrame } from "./preview/frame.js";
+export {
   BrowserStudioHost,
   MemoryStudioHost,
+  dirOf,
+  packageNameFor,
   textHash,
+  type PublishRequest,
+  type PublishResult,
+  type PublishTarget,
+  type SigningKey,
   type ExternalChange,
   type SaveResult,
   type StudioFile,

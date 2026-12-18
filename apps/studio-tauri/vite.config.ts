@@ -23,5 +23,12 @@ export default defineConfig({
     emptyOutDir: true,
     target: ["es2022", "chrome105", "safari15"],
     chunkSizeWarningLimit: 2048,
+    // Studio, and the Live Preview page it loads in an iframe (RFC-001 §8.5).
+    rollupOptions: {
+      input: {
+        main: fileURLToPath(new URL("index.html", import.meta.url)),
+        preview: fileURLToPath(new URL("preview.html", import.meta.url)),
+      },
+    },
   },
 });

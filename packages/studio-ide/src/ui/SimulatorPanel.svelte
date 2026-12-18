@@ -1,0 +1,214 @@
+<script lang="ts">
+  import type { MockResponseRule } from "@gigiui/mock-sim";
+  import { PREVIEW_KEYS, type PreviewCommand, type PreviewStatus } from "../preview/session.js";
+
+  /**
+   * Injection panel of the REST Mock Simulator (RFC-001 §8.5): scans, hotkeys, file picks and
+   * drops, watcher and SSE events, forced responses, latency, and the live scenario switch.
+   */
+  interface Props {
+    status: PreviewStatus | null;
+    /** `Api.endpoint` names of the app, for forced responses. */
+    endpoints: readonly string[];
+    run: (cmd: PreviewCommand) => Promise<string | null>;
+  }
+
+  let { status, endpoints, run }: Props = $props();
+
+  let message = $state<{ kind: "ok" | "error"; text: string } | null>(null);
+  let scanCode = $state("SN-2026-0099");
+  let otherKey = $state("F1");
+  let fileName = $state("");
+  let newFileName = $state("");
+  let newFileText = $state("");
+  let sseData = $state('{ "text": "hello" }');
+  let forceEndpoint = $state("");
+  let forceOutcome = $state("500");
+  let forceBody = $state("");
+  let latency = $state(0);
+
+  const OUTCOMES = ["200", "400", "401", "404", "409", "500", "503", "timeout", "network", "denied"];
+  const disabled = $derived(status === null);
+  const files = $derived(status?.files ?? []);
+
+  /** A file just added: the status listing it arrives a moment later. */
+  let added = $state("");
+  const fileChoices = $derived(added === "" || files.includes(added) ? files : [...files, added]);
+  $effect(() => {
+    if (!fileChoices.includes(fileName)) fileName = fileChoices[0] ?? "";
+  });
+  $effect(() => {
+    if (!endpoints.includes(forceEndpoint)) forceEndpoint = endpoints[0] ?? "*";
+  });
+  // Follow the preview's latency only when it changes there (not on every status update).
+  let shownLatency = -1;
+  $effect(() => {
+    const ms = status?.latencyMs;
+    if (ms !== undefined && ms !== shownLatency) {
+      shownLatency = ms;
+      latency = ms;
+    }
+  });
+
+  async function send(cmd: PreviewCommand, ok: string): Promise<void> {
+    const err = await run(cmd);
+    message = err ? { kind: "error", text: err } : { kind: "ok", text: ok };
+  }
+
+  function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
+    if (text.trim() === "") return { ok: true, value: undefined };
+    try {
+      return { ok: true, value: JSON.parse(text) };
+    } catch {
+      return { ok: false };
+    }
+  }
+
+  function force(): void {
+    const body = parseJson(forceBody);
+    if (!body.ok) {
+      message = { kind: "error", text: "The response body is not valid JSON." };
+      return;
+    }
+    const n = Number(forceOutcome);
+    const rule: MockResponseRule = Number.isInteger(n)
+      ? { status: n, ...(body.value !== undefined ? { body: body.value } : {}) }
+      : { fault: forceOutcome as "timeout" | "network" | "denied" };
+    void send({ kind: "force", endpoint: forceEndpoint, rule }, `Next ${forceEndpoint} → ${forceOutcome}`);
+  }
+
+  function sse(event: "message" | "error" | "closed"): void {
+    if (event === "message") {
+      const data = parseJson(sseData);
+      if (!data.ok || data.value === undefined) {
+        message = { kind: "error", text: "The SSE message must be JSON." };
+        return;
+      }
+      void send({ kind: "sse", event, data: data.value }, "SSE message sent");
+    } else if (event === "error") {
+      void send({ kind: "sse", event, message: "Injected stream error" }, "SSE error sent");
+    } else {
+      void send({ kind: "sse", event }, "SSE stream closed");
+    }
+  }
+
+  function addFile(): void {
+    const name = newFileName.trim();
+    if (!name) return;
+    added = name;
+    void send({ kind: "add_file", name, text: newFileText }, `Added ${name}`).then(() => {
+      fileName = name;
+      newFileName = "";
+      newFileText = "";
+    });
+  }
+</script>
+
+<section class="simulator" aria-label="Mock simulator">
+  <div class="sim-group">
+    <h4>Scenario</h4>
+    <div class="sim-row">
+      <select
+        aria-label="Scenario"
+        value={status?.scenario ?? ""}
+        {disabled}
+        onchange={(e) => void send({ kind: "scenario", name: e.currentTarget.value }, `Scenario ${e.currentTarget.value}`)}
+      >
+        {#each status?.scenarios ?? [] as s (s)}<option value={s}>{s}</option>{/each}
+      </select>
+      <label class="latency">+<input
+          type="number"
+          min="0"
+          step="100"
+          aria-label="Extra latency (ms)"
+          bind:value={latency}
+          {disabled}
+          onchange={() => void send({ kind: "latency", ms: Number(latency) || 0 }, `Extra latency ${latency} ms`)}
+        /> ms</label>
+    </div>
+  </div>
+
+  <div class="sim-group">
+    <h4>Scanner</h4>
+    <form class="sim-row" onsubmit={(e) => { e.preventDefault(); void send({ kind: "scan", code: scanCode }, `Scanned ${scanCode}`); }}>
+      <input aria-label="Barcode" bind:value={scanCode} />
+      <button type="submit" disabled={disabled || scanCode === ""}>Scan</button>
+    </form>
+    <p class="hint">{status?.scanTargets.length ? `→ ${status.scanTargets[0]}` : "No scanner in scope"}</p>
+  </div>
+
+  <div class="sim-group">
+    <h4>Hotkeys</h4>
+    <div class="sim-row wrap">
+      {#each status?.hotkeys ?? [] as k (k)}
+        <button onclick={() => void send({ kind: "hotkey", key: k }, `Pressed ${k}`)}>{k}</button>
+      {:else}
+        <span class="hint">No hotkeys in scope</span>
+      {/each}
+      <select aria-label="Other key" bind:value={otherKey} {disabled}>
+        {#each PREVIEW_KEYS as k (k)}<option value={k}>{k}</option>{/each}
+      </select>
+      <button {disabled} onclick={() => void send({ kind: "hotkey", key: otherKey }, `Pressed ${otherKey}`)}>Press</button>
+    </div>
+  </div>
+
+  <div class="sim-group">
+    <h4>Files</h4>
+    <div class="sim-row wrap">
+      <select aria-label="Mock file" bind:value={fileName} disabled={disabled || files.length === 0}>
+        {#each fileChoices as f (f)}<option value={f}>{f}</option>{/each}
+      </select>
+      <button disabled={disabled || !fileName} onclick={() => void send({ kind: "next_pick", names: [fileName] }, `Next file pick → ${fileName}`)}>Next pick</button>
+      <button {disabled} onclick={() => void send({ kind: "next_pick", names: null }, "Next file pick → Cancel")}>Next pick: cancel</button>
+      <button disabled={disabled || !fileName || !status?.dropZones.length} onclick={() => void send({ kind: "drop", names: [fileName] }, `Dropped ${fileName}`)}>Drop</button>
+      <button disabled={disabled || !fileName || !status?.watches.length} onclick={() => void send({ kind: "watch", name: fileName }, `Watcher saw ${fileName}`)}>Watcher event</button>
+    </div>
+    <details>
+      <summary>Add a file</summary>
+      <div class="sim-col">
+        <input aria-label="New file name" placeholder="batch_2.csv" bind:value={newFileName} />
+        <textarea aria-label="New file content" rows="3" bind:value={newFileText}></textarea>
+        <button disabled={disabled || newFileName.trim() === ""} onclick={addFile}>Add</button>
+      </div>
+    </details>
+    <div class="sim-row">
+      <span class="hint">Save As:</span>
+      <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "saved" }, "Next Save As → saved")}>saves</button>
+      <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "cancelled" }, "Next Save As → cancelled")}>is cancelled</button>
+    </div>
+  </div>
+
+  <div class="sim-group">
+    <h4>SSE</h4>
+    <div class="sim-row">
+      <input aria-label="SSE message (JSON)" bind:value={sseData} />
+      <button disabled={disabled || !status?.streams.length} onclick={() => sse("message")}>Send</button>
+    </div>
+    <div class="sim-row">
+      <span class="hint">{status?.streams.length ? `→ ${status.streams.at(-1)}` : "No stream open"}</span>
+      <button disabled={disabled || !status?.streams.length} onclick={() => sse("error")}>Error</button>
+      <button disabled={disabled || !status?.streams.length} onclick={() => sse("closed")}>Close</button>
+    </div>
+  </div>
+
+  <div class="sim-group">
+    <h4>Force next response</h4>
+    <div class="sim-row wrap">
+      <select aria-label="Endpoint" bind:value={forceEndpoint} {disabled}>
+        {#each endpoints as e (e)}<option value={e}>{e}</option>{/each}
+        <option value="*">any endpoint</option>
+      </select>
+      <select aria-label="Outcome" bind:value={forceOutcome} {disabled}>
+        {#each OUTCOMES as o (o)}<option value={o}>{o}</option>{/each}
+      </select>
+      <button {disabled} onclick={force}>Force</button>
+    </div>
+    {#if Number.isInteger(Number(forceOutcome))}
+      <input aria-label="Forced body (JSON)" placeholder="body (JSON, optional)" bind:value={forceBody} />
+    {/if}
+  </div>
+
+  {#if message}
+    <p class="sim-message {message.kind}" role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>
+  {/if}
+</section>

@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@gigiui/ir-types": "workspace:*",
+    "@gigiui/runtime-svelte": "workspace:*",
     "@gigiui/studio-ide": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
     "svelte": "^5.61.1"

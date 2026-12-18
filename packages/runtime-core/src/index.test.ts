@@ -10,6 +10,7 @@ import {
   linkSignal,
   MAX_SAFE_INT,
   RuntimeFault,
+  TraceLog,
   VirtualClock,
 } from "./index.js";
 
@@ -180,5 +181,19 @@ describe("@gigiui/runtime-core primitives", () => {
     expect(applyJsonCase("operator_id", "camel")).toBe("operatorId");
     expect(applyJsonCase("operator_id", "pascal")).toBe("OperatorId");
     expect(applyJsonCase("operator_id", "snake")).toBe("operator_id");
+  });
+});
+
+describe("TraceLog", () => {
+  it("notifies listeners of new events until they unsubscribe (Studio trace viewer)", () => {
+    const log = new TraceLog();
+    log.record(0, "scope:open", "app epoch=0");
+    const seen: string[] = [];
+    const off = log.onRecord((e) => seen.push(`${e.kind} ${e.detail}`));
+    log.record(5, "trigger", "scanner.scan", { n: 1 });
+    off();
+    log.record(9, "fault", "x");
+    expect(seen).toEqual(["trigger scanner.scan"]);
+    expect(log.formatLines()).toEqual(["[t=0] scope:open app epoch=0", "[t=5] trigger scanner.scan", "[t=9] fault x"]);
   });
 });

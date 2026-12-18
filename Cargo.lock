@@ -1594,6 +1594,9 @@ name = "gigi-studio"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "gigiui-ir",
+ "gigiui-pkg",
+ "gigiui-sema",
  "log",
  "notify",
  "serde",

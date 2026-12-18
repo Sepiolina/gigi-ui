@@ -28,7 +28,12 @@ export async function pickHost(search: string): Promise<StudioHost> {
       tool_batch_processor: (await import("../../../examples/tool_batch_processor.gigiui?raw")).default,
       new_app: (await import("./templates/new_app.gigiui?raw")).default,
     };
-    const files = Object.fromEntries(Object.entries(examples).map(([k, v]) => [`${k}.gigiui`, v]));
+    const files: Record<string, string> = Object.fromEntries(
+      Object.entries(examples).map(([k, v]) => [`${k}.gigiui`, v]),
+    );
+    // Scenarios for Live Preview (RFC-001 §8.5) sit next to the source.
+    files["mes_station_rest.mocks.json"] = (await import("../../../examples/mes_station_rest.mocks.json?raw")).default;
+    files["tool_batch_processor.mocks.json"] = (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default;
     const name = `${example}.gigiui`;
     return new MemoryStudioHost(files, name in files ? name : null);
   }

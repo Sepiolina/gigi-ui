@@ -1,0 +1,137 @@
+import type { MockResponseRule, MockScenarioFile } from "./types.js";
+
+/** Result of {@link parseScenarioFile}. */
+export type ParsedScenarioFile =
+  | { readonly ok: true; readonly file: MockScenarioFile }
+  | { readonly ok: false; readonly errors: readonly string[] };
+
+const RULE_KEYS = new Set([
+  "match",
+  "status",
+  "latency_ms",
+  "headers",
+  "body",
+  "fault",
+  "fault_message",
+  "events",
+  "keep_open",
+]);
+const FAULTS = new Set(["timeout", "network", "denied"]);
+const ENDPOINT_KEY = /^(\*|[A-Za-z_][A-Za-z0-9_]*\.(\*|[A-Za-z_][A-Za-z0-9_]*))$/;
+
+function isObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+function isMs(v: unknown): boolean {
+  return typeof v === "number" && Number.isInteger(v) && v >= 0;
+}
+
+function checkRule(rule: unknown, at: string, errors: string[]): void {
+  if (!isObject(rule)) {
+    errors.push(`${at}: a rule must be an object`);
+    return;
+  }
+  for (const k of Object.keys(rule)) {
+    if (!RULE_KEYS.has(k)) errors.push(`${at}: unknown field "${k}"`);
+  }
+  const r = rule as MockResponseRule & Record<string, unknown>;
+  if (r.status !== undefined && !(Number.isInteger(r.status) && r.status >= 100 && r.status <= 599)) {
+    errors.push(`${at}.status: must be an HTTP status (100–599)`);
+  }
+  if (r.latency_ms !== undefined && !isMs(r.latency_ms)) {
+    errors.push(`${at}.latency_ms: must be a whole number of milliseconds`);
+  }
+  if (r.fault !== undefined && !FAULTS.has(r.fault)) {
+    errors.push(`${at}.fault: must be "timeout", "network" or "denied"`);
+  }
+  if (r.match !== undefined) {
+    if (!isObject(r.match)) {
+      errors.push(`${at}.match: must be an object`);
+    } else {
+      for (const [k, v] of Object.entries(r.match)) {
+        if (!["string", "number", "boolean"].includes(typeof v)) {
+          errors.push(`${at}.match["${k}"]: must be a string, number or boolean`);
+        }
+      }
+    }
+  }
+  if (r.headers !== undefined) {
+    if (!isObject(r.headers) || Object.values(r.headers).some((v) => typeof v !== "string")) {
+      errors.push(`${at}.headers: must map names to strings`);
+    }
+  }
+  if (r.events !== undefined) {
+    if (!Array.isArray(r.events)) {
+      errors.push(`${at}.events: must be a list`);
+    } else {
+      r.events.forEach((e: unknown, i) => {
+        if (!isObject(e)) errors.push(`${at}.events[${i}]: must be an object`);
+        else if (e.delay_ms !== undefined && !isMs(e.delay_ms)) {
+          errors.push(`${at}.events[${i}].delay_ms: must be a whole number of milliseconds`);
+        } else if (e.error !== undefined && typeof e.error !== "string") {
+          errors.push(`${at}.events[${i}].error: must be a string`);
+        }
+      });
+    }
+  }
+}
+
+/** Checks a decoded `<app>.mocks.json` against the format of RFC-001 §8.5. */
+export function validateScenarioFile(json: unknown): string[] {
+  const errors: string[] = [];
+  if (!isObject(json)) return ["the file must be a JSON object"];
+  for (const k of Object.keys(json)) {
+    if (!["scenarios", "files", "config"].includes(k)) errors.push(`unknown top-level field "${k}"`);
+  }
+  if (!isObject(json.scenarios)) {
+    errors.push(`"scenarios" must be an object of named scenarios`);
+  } else {
+    if (Object.keys(json.scenarios).length === 0) errors.push(`"scenarios" is empty`);
+    for (const [name, sc] of Object.entries(json.scenarios)) {
+      if (!isObject(sc)) {
+        errors.push(`scenarios.${name}: must map "Api.endpoint" to a list of rules`);
+        continue;
+      }
+      for (const [key, rules] of Object.entries(sc)) {
+        const at = `scenarios.${name}["${key}"]`;
+        if (!ENDPOINT_KEY.test(key)) errors.push(`${at}: key must be "Api.endpoint", "Api.*" or "*"`);
+        if (!Array.isArray(rules)) errors.push(`${at}: must be a list of rules`);
+        else rules.forEach((r, i) => checkRule(r, `${at}[${i}]`, errors));
+      }
+    }
+  }
+  if (json.files !== undefined) {
+    if (!isObject(json.files) || Object.values(json.files).some((v) => typeof v !== "string")) {
+      errors.push(`"files" must map file names to their text`);
+    }
+  }
+  if (json.config !== undefined && !isObject(json.config)) errors.push(`"config" must be an object`);
+  return errors;
+}
+
+/** Parses and validates the text of `<app>.mocks.json`. */
+export function parseScenarioFile(text: string): ParsedScenarioFile {
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, errors: [`not valid JSON: ${(e as Error).message}`] };
+  }
+  const errors = validateScenarioFile(json);
+  return errors.length > 0 ? { ok: false, errors } : { ok: true, file: json as MockScenarioFile };
+}
+
+/** A starting `<app>.mocks.json` for an app with no scenarios yet. */
+export function emptyScenarioFile(endpoints: readonly string[] = []): MockScenarioFile {
+  return {
+    scenarios: {
+      happy_path: Object.fromEntries(endpoints.map((e) => [e, [{ status: 200, body: null }]])),
+    },
+  };
+}
+
+/** Companion file name: `line.gigiui` → `line.mocks.json`. */
+export function mocksFileName(sourceName: string): string {
+  return `${sourceName.replace(/\.gigiui$/i, "")}.mocks.json`;
+}

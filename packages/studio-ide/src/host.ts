@@ -28,6 +28,54 @@ export interface ExternalChange {
   readonly hash?: string | undefined;
 }
 
+/** Where Publish writes the package (RFC-001 §8.5, §11.6 `PackageSource`). */
+export type PublishTarget =
+  /** A folder of the author's choice (hand the file over, USB stick, CI artifact). */
+  | { readonly kind: "folder"; readonly dir: string }
+  /**
+   * The LAN share stations poll (`LanFolder`): written atomically, and the sequence must be
+   * higher than every package of the same name already there.
+   */
+  | { readonly kind: "lan"; readonly dir: string };
+
+/** A dev signing key in the user's key folder (`gigiui-c keygen`). */
+export interface SigningKey {
+  /** File name without extension (`dev`, `line7`). */
+  readonly name: string;
+  /** `namespace:16-hex` key id, as written in `trusted_keys.toml`. */
+  readonly keyId: string;
+}
+
+/** Build + pack + sign. */
+export interface PublishRequest {
+  /** Current source text and its file name (`line7.gigiui`). */
+  readonly source: string;
+  readonly sourceName: string;
+  /** Package name (`[a-z0-9][a-z0-9._-]*`). */
+  readonly name: string;
+  readonly target: PublishTarget;
+  /** Anti-rollback sequence; `null` = one more than the highest found in the target folder. */
+  readonly sequence: number | null;
+  /** Key to sign with (`SigningKey.name`); `null` = unsigned (accepted only by dev stations). */
+  readonly key: string | null;
+  /** Include `source/<file>` in the payload (D-16). */
+  readonly includeSource: boolean;
+}
+
+export type PublishResult =
+  | {
+      readonly ok: true;
+      /** Full path of the written `.gigiui.pkg`. */
+      readonly path: string;
+      readonly sequence: number;
+      readonly version: string;
+      /** `blake3:…` payload digest. */
+      readonly digest: string;
+      readonly keyId: string | null;
+      readonly warnings: number;
+    }
+  | { readonly ok: false; readonly message: string };
+
 /** Host services used by the Studio shell. */
 export interface StudioHost {
   readonly kind: "tauri" | "browser" | "memory";
@@ -47,6 +95,32 @@ export interface StudioHost {
    * reported. Returns the function that stops watching.
    */
   watch(path: string, onChange: (change: ExternalChange) => void): () => void;
+  /**
+   * Reads a file next to `sourcePath` (the app's `<app>.mocks.json`). `null` if it does not
+   * exist. Hosts without folder access leave this out; Studio then keeps scenarios in memory.
+   */
+  readCompanion?(sourcePath: string, fileName: string): Promise<string | null>;
+  /** Writes a file next to `sourcePath`. */
+  writeCompanion?(sourcePath: string, fileName: string, text: string): Promise<SaveResult>;
+  /** Dev signing keys found in the user's key folder. Hosts that cannot publish leave it out. */
+  signingKeys?(): Promise<SigningKey[]>;
+  /** Folder picker for Publish. `null` if cancelled. */
+  pickFolder?(): Promise<string | null>;
+  /** Build + pack + sign → folder or LAN share. */
+  publish?(req: PublishRequest): Promise<PublishResult>;
+}
+
+/** Folder part of a path (`/a/b/c.gigiui` → `/a/b`, `c.gigiui` → ``). */
+export function dirOf(path: string): string {
+  const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return i < 0 ? "" : path.slice(0, i);
+}
+
+/** Package name derived from a file name (`Line 7.gigiui` → `line-7`). */
+export function packageNameFor(fileName: string): string {
+  const stem = fileName.replace(/\.gigiui$/i, "").toLowerCase();
+  const name = stem.replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "");
+  return name || "app";
 }
 
 /** Simple non-cryptographic content hash for hosts without a native one (FNV-1a, hex). */
@@ -110,11 +184,58 @@ export class MemoryStudioHost implements StudioHost {
     return () => set.delete(onChange);
   }
 
+  async readCompanion(sourcePath: string, fileName: string): Promise<string | null> {
+    return this.files.get(joinPath(dirOf(sourcePath), fileName)) ?? null;
+  }
+
+  async writeCompanion(sourcePath: string, fileName: string, text: string): Promise<SaveResult> {
+    this.files.set(joinPath(dirOf(sourcePath), fileName), text);
+    return { ok: true, hash: textHash(text) };
+  }
+
+  /** Keys {@link signingKeys} reports. */
+  keys: SigningKey[] = [{ name: "dev", keyId: "dev:0123456789abcdef" }];
+  /** Requests {@link publish} received (the memory host writes nothing real). */
+  readonly published: PublishRequest[] = [];
+  /** Answer of the next folder picker. */
+  nextFolder: string | null = "/lan/packages";
+
+  async signingKeys(): Promise<SigningKey[]> {
+    return this.keys;
+  }
+
+  async pickFolder(): Promise<string | null> {
+    return this.nextFolder;
+  }
+
+  async publish(req: PublishRequest): Promise<PublishResult> {
+    this.published.push(req);
+    // Auto sequence: one more than the packages of this name already published here.
+    const seq =
+      req.sequence ?? this.published.filter((p) => p.name === req.name && p.target.dir === req.target.dir).length;
+    const path = joinPath(req.target.dir, `${req.name}-${seq}.gigiui.pkg`);
+    this.files.set(path, `(package ${req.name} sequence ${seq})`);
+    const key = this.keys.find((k) => k.name === req.key);
+    return {
+      ok: true,
+      path,
+      sequence: seq,
+      version: /version\s+"([^"]*)"/.exec(req.source)?.[1] ?? "0.0.0",
+      digest: `blake3:${textHash(req.source)}`,
+      keyId: key?.keyId ?? null,
+      warnings: 0,
+    };
+  }
+
   /** Simulates an edit made outside Studio. */
   externalWrite(path: string, text: string): void {
     this.files.set(path, text);
     for (const w of this.watchers.get(path) ?? []) w({ text, hash: textHash(text) });
   }
+}
+
+function joinPath(dir: string, name: string): string {
+  return dir === "" ? name : `${dir}/${name}`;
 }
 
 // --- Browser dev mode -------------------------------------------------------------------

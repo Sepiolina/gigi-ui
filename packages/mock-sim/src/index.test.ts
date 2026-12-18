@@ -3,7 +3,15 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HttpRequestSpec } from "@gigiui/host-bridge";
 import { describe, expect, it } from "vitest";
-import { createMockSimInfo, MockHost, type MockScenarioFile } from "./index.js";
+import type { SseEvent, SseSpec } from "@gigiui/host-bridge";
+import {
+  createMockSimInfo,
+  mocksFileName,
+  MockHost,
+  parseScenarioFile,
+  type MockActivity,
+  type MockScenarioFile,
+} from "./index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
@@ -105,5 +113,89 @@ describe("@gigiui/mock-sim", () => {
       ac.signal,
     );
     expect(upload.ok && (upload.body as { id: string }).id).toBe("JOB-101");
+  });
+
+  it("validates both reference scenario files and reports precise errors", () => {
+    for (const f of ["mes_station_rest.mocks.json", "tool_batch_processor.mocks.json"]) {
+      const res = parseScenarioFile(fs.readFileSync(path.join(repoRoot, "examples", f), "utf8"));
+      expect(res.ok ? [] : res.errors).toEqual([]);
+    }
+    expect(parseScenarioFile("{").ok).toBe(false);
+    const bad = parseScenarioFile(
+      JSON.stringify({
+        scenarios: {
+          a: {
+            "Mes.scan": [{ status: 42, fault: "boom", latency_ms: -1, colour: 1 }],
+            "not a key": [],
+            "Tools.log": [{ events: [{ delay_ms: 1.5 }] }],
+          },
+        },
+        extra: true,
+      }),
+    );
+    expect(bad.ok ? [] : bad.errors).toEqual([
+      'unknown top-level field "extra"',
+      'scenarios.a["Mes.scan"][0]: unknown field "colour"',
+      'scenarios.a["Mes.scan"][0].status: must be an HTTP status (100–599)',
+      'scenarios.a["Mes.scan"][0].latency_ms: must be a whole number of milliseconds',
+      'scenarios.a["Mes.scan"][0].fault: must be "timeout", "network" or "denied"',
+      'scenarios.a["not a key"]: key must be "Api.endpoint", "Api.*" or "*"',
+      'scenarios.a["Tools.log"][0].events[0].delay_ms: must be a whole number of milliseconds',
+    ]);
+    expect(mocksFileName("line_7.gigiui")).toBe("line_7.mocks.json");
+  });
+
+  it("plays scripted SSE events, closes the stream, and reports activity", async () => {
+    const scenarios = JSON.parse(
+      fs.readFileSync(path.join(repoRoot, "examples", "tool_batch_processor.mocks.json"), "utf8"),
+    ) as MockScenarioFile;
+    const host = new MockHost({ scenarioFile: scenarios, schedule: (fn) => fn() });
+    const activity: MockActivity[] = [];
+    host.onActivity((a) => activity.push(a));
+    const spec: SseSpec = {
+      streamId: 7,
+      scopeId: "station:Processor#2",
+      epoch: 2,
+      api: "Tools",
+      endpoint: "log",
+      path: "/batches/JOB-101/log",
+      query: {},
+      headers: {},
+      auth: { kind: "none" },
+    };
+    const events: SseEvent[] = [];
+    host.sseOpen(spec, (e) => events.push(e), new AbortController().signal);
+    expect(events).toEqual([]); // never synchronous
+    await Promise.resolve();
+    expect(events.map((e) => e.kind)).toEqual(["open", "message", "message", "message", "message", "closed"]);
+    expect(host.openStreams()).toEqual([]);
+    expect(activity.filter((a) => a.kind === "sse")).toHaveLength(6);
+
+    // An aborted request reports `aborted`, not a response.
+    const ac = new AbortController();
+    const slow = new MockHost({ scenarioFile: scenarios });
+    slow.onActivity((a) => activity.push(a));
+    slow.setExtraLatencyMs(10_000);
+    const p = slow.httpRequest(makeSpec({ api: "Tools", endpoint: "upload" }), ac.signal);
+    ac.abort();
+    expect(await p).toEqual({ ok: false, error: { tag: "Network", message: "aborted" } });
+    expect(activity.at(-1)).toEqual({ kind: "aborted", api: "Tools", endpoint: "upload" });
+  });
+
+  it("keeps a stream open for injected events when no rule matches", async () => {
+    const host = new MockHost({ schedule: (fn) => fn() });
+    const events: SseEvent[] = [];
+    const ac = new AbortController();
+    host.sseOpen(
+      { streamId: 1, scopeId: "s", epoch: 1, api: "A", endpoint: "b", path: "/", query: {}, headers: {}, auth: { kind: "none" } },
+      (e) => events.push(e),
+      ac.signal,
+    );
+    await Promise.resolve();
+    expect(host.openStreams()).toEqual([{ id: 1, scopeId: "s", label: "A.b" }]);
+    expect(host.emitSse({ kind: "message", data: { x: 1 } })).toBe(1);
+    expect(host.emitSse({ kind: "closed" })).toBe(1);
+    expect(host.emitSse({ kind: "message", data: 2 })).toBe(0);
+    expect(events.map((e) => e.kind)).toEqual(["open", "message", "closed"]);
   });
 });

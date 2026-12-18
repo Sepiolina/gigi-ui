@@ -2,16 +2,77 @@
   "scenarios": {
     "happy_path": {
       "Tools.upload": [
-        { "status": 200, "latency_ms": 120, "body": { "id": "JOB-101", "state": "Running" } }
+        {
+          "status": 200,
+          "latency_ms": 120,
+          "body": {
+            "id": "JOB-101",
+            "state": "Running"
+          }
+        }
+      ],
+      "Tools.log": [
+        {
+          "latency_ms": 50,
+          "events": [
+            {
+              "delay_ms": 150,
+              "data": {
+                "ts": "2026-12-18T08:00:01Z",
+                "level": "Info",
+                "text": "Batch JOB-101 started (2 files)"
+              }
+            },
+            {
+              "delay_ms": 150,
+              "data": {
+                "ts": "2026-12-18T08:00:02Z",
+                "level": "Info",
+                "text": "batch_ok.csv: 3 rows"
+              }
+            },
+            {
+              "delay_ms": 150,
+              "data": {
+                "ts": "2026-12-18T08:00:03Z",
+                "level": "Warn",
+                "text": "Leak_kPa above limit"
+              }
+            },
+            {
+              "delay_ms": 150,
+              "data": {
+                "ts": "2026-12-18T08:00:04Z",
+                "level": "Info",
+                "text": "Batch JOB-101 done"
+              }
+            }
+          ]
+        }
       ],
       "Tools.results": [
         {
           "status": 200,
           "latency_ms": 80,
           "body": [
-            { "name": "V_rail_3v3", "value": 3.31, "unit": "V", "pass": true },
-            { "name": "I_sleep", "value": 1.42, "unit": "mA", "pass": true },
-            { "name": "Leak_kPa", "value": 9.8, "unit": "kPa", "pass": false }
+            {
+              "name": "V_rail_3v3",
+              "value": 3.31,
+              "unit": "V",
+              "pass": true
+            },
+            {
+              "name": "I_sleep",
+              "value": 1.42,
+              "unit": "mA",
+              "pass": true
+            },
+            {
+              "name": "Leak_kPa",
+              "value": 9.8,
+              "unit": "kPa",
+              "pass": false
+            }
           ]
         }
       ],
@@ -19,12 +80,21 @@
         {
           "status": 200,
           "latency_ms": 100,
-          "body": { "id": "mock-report-101", "name": "report-JOB-101.xlsx", "size": 14336 }
+          "body": {
+            "id": "mock-report-101",
+            "name": "report-JOB-101.xlsx",
+            "size": 14336
+          }
         }
       ]
     },
     "upload_failed": {
-      "Tools.upload": [{ "status": 500, "body": "Batch runner unavailable" }]
+      "Tools.upload": [
+        {
+          "status": 500,
+          "body": "Batch runner unavailable"
+        }
+      ]
     }
   },
   "files": {

@@ -745,8 +745,8 @@ While the text has parse errors, the visual panes show the **last good snapshot 
 
 ### 8.5 Live Preview & REST Mock Simulator
 
-- 1-click **Preview** builds IR in the worker and boots the runtime in the iframe with `MockHost`. No network: `MockHost` implements `HostBridge` entirely in TS.
-- Scenarios live in `<app>.mocks.json` next to the source. They are **never** included in packages.
+- 1-click **Preview** builds IR in the worker and boots the runtime in the iframe with `MockHost`. No network: `MockHost` implements `HostBridge` entirely in TS. The iframe (`preview.html`) talks to Studio only through `postMessage`; editing the text marks the running preview stale until **Restart** (A-24).
+- Scenarios live in `<app>.mocks.json` next to the source. They are **never** included in packages. Studio's scenario editor checks the file as you type, applies it to the running preview, and saves it next to the source (desktop).
 
 ```jsonc
 {
@@ -759,12 +759,17 @@ While the text has parse errors, the visual panes show the **last good snapshot 
     },
     "mes_down": { "Mes.*": [{ "fault": "timeout" }] }
   },
-  "files": { "batch_ok.csv": "fixtures/batch_ok.csv" }
+  "files": { "batch_ok.csv": "name,value,unit\nV_rail_3v3,3.31,V\n" },
+  "config": { "refresh_every": 5000 }
 }
 ```
 
+- An SSE endpoint's rule may script the stream: `"Tools.log": [{ "events": [{ "delay_ms": 150, "data": { … } }, { "error": "…" }], "keep_open": false }]`. Without a rule the stream opens and waits for injected events. `files` values are the file text; `config` gives preview values for the `config` block (required keys without one get placeholders) (A-23).
+
 - The simulator panel can switch scenarios live, force the next response (200/4xx/5xx/timeout/network error), and set latency. It can inject `scan("SN-123")`, hotkeys (`F1`–`F12`, `Escape`), file picks, drops and watcher events, and SSE messages. It shows the **runtime trace** (triggers, policy decisions such as *dropped* or *queued*, actions, requests, teardown).
-- Optional **"Live API (dev)"** mode routes preview HTTP through the Studio Tauri host to a configured **non-production** profile. It needs an explicit toggle and shows an orange "LIVE" pill (D-01).
+- Injections act on the runtime: a scan goes to the first `KeyInput` with a `wedge` (station, then app), a hotkey to every `KeyInput` that lists it, a drop to the station's first `FileDropZone`. The trace shows simulator activity (`mock:response`, `mock:aborted`, `mock:sse`, `mock:dialog`, `inject`) next to the runtime's own events (A-24).
+- Optional **"Live API (dev)"** mode routes preview HTTP through the Studio Tauri host to a configured **non-production** profile. It needs an explicit toggle and shows an orange "LIVE" pill (D-01). *Deferred after PR-16 (A-26).*
+- **Publish** (desktop) = build + pack + sign → a folder or the LAN share (`LanFolder`). It signs with a dev key from the user's key folder (or leaves the package unsigned for dev stations), picks the next sequence for the package name in the target, refuses a rollback on the share, and writes `<name>-<sequence>.gigiui.pkg` atomically. Keys never reach the webview (A-25).
 
 ---
 

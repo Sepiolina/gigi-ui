@@ -1,0 +1,363 @@
+import type { FileHandle } from "@gigiui/host-bridge";
+import type { IrApp, IrBehavior, IrWidget } from "@gigiui/ir-types";
+import { MockHost, type MockActivity, type MockResponseRule, type MockScenarioFile } from "@gigiui/mock-sim";
+import {
+  GigiRuntime,
+  decodeWireValue,
+  makeFileValue,
+  type Clock,
+  type KeyEventSource,
+  type RuntimeValue,
+  type TraceEvent,
+} from "@gigiui/runtime-core";
+
+/**
+ * Live Preview session (RFC-001 §8.5): the app's IR running on `GigiRuntime` with a
+ * {@link MockHost}, plus the injection commands of the simulator panel. It runs inside the
+ * preview iframe; Studio talks to it through `preview/frame.ts`. Nothing here touches the network.
+ */
+
+/** What the preview needs to boot. */
+export interface PreviewLoad {
+  readonly ir: IrApp;
+  readonly mocks: MockScenarioFile;
+  /** Scenario to start with (default: the first). */
+  readonly scenario?: string | undefined;
+}
+
+/** A command from the simulator panel. */
+export type PreviewCommand =
+  /** A barcode scan on the station's scanner (`KeyInput` with a `wedge`), else the app's. */
+  | { readonly kind: "scan"; readonly code: string }
+  /** A hotkey (`F1`–`F12`, `Escape`, …) on every `KeyInput` that lists it, station first. */
+  | { readonly kind: "hotkey"; readonly key: string }
+  /** The answer of the next file dialog: mock file names, or `null` for Cancel. */
+  | { readonly kind: "next_pick"; readonly names: readonly string[] | null }
+  /** Files dropped on the station's first `FileDropZone`. */
+  | { readonly kind: "drop"; readonly names: readonly string[] }
+  /** The answer of the next Save As dialog. */
+  | { readonly kind: "next_save"; readonly outcome: "saved" | "cancelled" }
+  /** A file appears in every active folder watch. */
+  | { readonly kind: "watch"; readonly name: string }
+  /** An SSE event on the newest open stream. */
+  | { readonly kind: "sse"; readonly event: "message"; readonly data: unknown }
+  | { readonly kind: "sse"; readonly event: "error"; readonly message: string }
+  | { readonly kind: "sse"; readonly event: "closed" }
+  /** Forces the next response of `Api.endpoint` (or `Api.*`, `*`). */
+  | { readonly kind: "force"; readonly endpoint: string; readonly rule: MockResponseRule }
+  /** Extra latency for every response. */
+  | { readonly kind: "latency"; readonly ms: number }
+  | { readonly kind: "scenario"; readonly name: string }
+  /** Adds a mock file (files pick and drop by name; the first with a name wins). */
+  | { readonly kind: "add_file"; readonly name: string; readonly text: string };
+
+/** One line of the trace viewer. */
+export interface TraceRow {
+  readonly seq: number;
+  /** Milliseconds since the preview started. */
+  readonly t: number;
+  /** `runtime` (`GigiRuntime` trace) or `mock` (simulator activity). */
+  readonly source: "runtime" | "mock";
+  readonly kind: string;
+  readonly detail: string;
+}
+
+/** What the simulator panel shows next to the preview. */
+export interface PreviewStatus {
+  readonly station: string | null;
+  readonly busy: boolean;
+  readonly scenario: string;
+  readonly scenarios: readonly string[];
+  readonly latencyMs: number;
+  /** `station:scanner`, `app:app_keys`: where a scan goes, best first. */
+  readonly scanTargets: readonly string[];
+  /** Keys some `KeyInput` in scope listens for. */
+  readonly hotkeys: readonly string[];
+  readonly dropZones: readonly string[];
+  readonly files: readonly string[];
+  readonly streams: readonly string[];
+  readonly watches: readonly string[];
+  readonly audio: readonly string[];
+}
+
+const KEY_NAMES = [
+  ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`),
+  "Escape",
+  "Enter",
+] as const;
+
+/** Keys the hotkey buttons offer (RFC-001 §8.5). */
+export const PREVIEW_KEYS: readonly string[] = KEY_NAMES;
+
+function keyValue(variant: string): RuntimeValue {
+  return { $kind: "builtin_enum", enumName: "Key", variant } as unknown as RuntimeValue;
+}
+
+/** Config values for the preview: the mocks file's `config`, the defaults, then placeholders. */
+export function previewConfig(
+  ir: IrApp,
+  given: Readonly<Record<string, unknown>> = {},
+): { values: Record<string, RuntimeValue>; errors: string[] } {
+  const values: Record<string, RuntimeValue> = {};
+  const errors: string[] = [];
+  for (const c of ir.config) {
+    if (c.key in given) {
+      const res = decodeWireValue(given[c.key], c.ty, ir, null, `config.${c.key}`);
+      if (res.ok) values[c.key] = res.value;
+      else errors.push(res.message);
+    } else if (c.default == null) {
+      // Required at boot on a station; any value works with the mock host.
+      const k = c.ty.k;
+      values[c.key] =
+        k === "string" ? `mock://${c.key}` : k === "bool" ? false : k === "opt" ? null : 0;
+    }
+  }
+  return { values, errors };
+}
+
+function walk(ws: readonly IrWidget[], out: IrWidget[] = []): IrWidget[] {
+  for (const w of ws) {
+    out.push(w);
+    walk(w.children, out);
+  }
+  return out;
+}
+
+export class PreviewSession {
+  readonly runtime: GigiRuntime;
+  readonly host: MockHost;
+  readonly configErrors: readonly string[];
+  private readonly rows: TraceRow[] = [];
+  private readonly traceListeners = new Set<(r: TraceRow) => void>();
+  private readonly changeListeners = new Set<() => void>();
+  private readonly unsub: Array<() => void> = [];
+  private readonly t0: number;
+  private latencyMs = 0;
+
+  constructor(
+    readonly load: PreviewLoad,
+    opts: { readonly keySource?: KeyEventSource; readonly clock?: Clock } = {},
+  ) {
+    this.host = new MockHost({
+      scenarioFile: load.mocks,
+      ...(load.scenario !== undefined && load.scenario in load.mocks.scenarios
+        ? { initialScenario: load.scenario }
+        : {}),
+    });
+    const { values, errors } = previewConfig(load.ir, load.mocks.config);
+    this.configErrors = errors;
+    this.runtime = new GigiRuntime({
+      ir: load.ir,
+      host: this.host,
+      config: values,
+      ...(opts.keySource ? { keySource: opts.keySource } : {}),
+      ...(opts.clock ? { clock: opts.clock } : {}),
+    });
+    this.t0 = this.runtime.clock.now();
+    this.unsub.push(
+      this.runtime.trace.onRecord((e) => this.push("runtime", e)),
+      this.host.onActivity((a) => this.pushMock(a)),
+      this.runtime.onFlush(() => this.changed()),
+    );
+  }
+
+  start(): void {
+    this.runtime.start();
+    this.changed();
+  }
+
+  dispose(): void {
+    for (const u of this.unsub.splice(0)) u();
+    this.runtime.dispose();
+  }
+
+  /** Trace rows so far. */
+  trace(): readonly TraceRow[] {
+    return this.rows;
+  }
+
+  onTrace(listener: (r: TraceRow) => void): () => void {
+    this.traceListeners.add(listener);
+    return () => this.traceListeners.delete(listener);
+  }
+
+  /** Called when the status may have changed (coalesce before reading it). */
+  onChange(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => this.changeListeners.delete(listener);
+  }
+
+  private changed(): void {
+    for (const l of this.changeListeners) l();
+  }
+
+  private push(source: TraceRow["source"], e: Pick<TraceEvent, "kind" | "detail">): void {
+    const row: TraceRow = {
+      seq: this.rows.length,
+      t: Math.max(0, this.runtime.clock.now() - this.t0),
+      source,
+      kind: e.kind,
+      detail: e.detail,
+    };
+    this.rows.push(row);
+    for (const l of this.traceListeners) l(row);
+    this.changed();
+  }
+
+  private pushMock(a: MockActivity): void {
+    switch (a.kind) {
+      case "response":
+        this.push("mock", {
+          kind: "mock:response",
+          detail: `${a.api}.${a.endpoint} → ${a.outcome}${a.latencyMs ? ` after ${a.latencyMs} ms` : ""}${a.forced ? " (forced)" : ""}`,
+        });
+        break;
+      case "aborted":
+        this.push("mock", { kind: "mock:aborted", detail: `${a.api}.${a.endpoint}` });
+        break;
+      case "sse":
+        this.push("mock", { kind: "mock:sse", detail: `${a.api}.${a.endpoint} ${a.event}` });
+        break;
+      case "dialog":
+        this.push("mock", { kind: "mock:dialog", detail: a.detail });
+        break;
+    }
+  }
+
+  private station() {
+    return this.runtime.getCurrentStationDef();
+  }
+
+  /** `[scope, behavior]` pairs in scope, station first. */
+  private behaviors(kind: string): Array<{ scope: "station" | "app"; b: IrBehavior }> {
+    const st = this.station();
+    return [
+      ...(st?.behaviors ?? []).filter((b) => b.kind === kind).map((b) => ({ scope: "station" as const, b })),
+      ...this.load.ir.app_scope.behaviors
+        .filter((b) => b.kind === kind)
+        .map((b) => ({ scope: "app" as const, b })),
+    ];
+  }
+
+  private hotkeysOf(b: IrBehavior): string[] {
+    const e = b.props["hotkeys"];
+    if (!e) return [];
+    try {
+      const v = this.runtime.evalPureExpr(e);
+      return Array.isArray(v)
+        ? v.map((k) => (k as { variant?: string }).variant).filter((k): k is string => !!k)
+        : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private dropZoneWidgets(): IrWidget[] {
+    return walk(this.station()?.layout ?? []).filter((w) => w.kind === "FileDropZone");
+  }
+
+  status(): PreviewStatus {
+    const keyInputs = this.behaviors("KeyInput");
+    const hotkeys = new Set<string>();
+    for (const { b } of keyInputs) for (const k of this.hotkeysOf(b)) hotkeys.add(k);
+    return {
+      station: this.runtime.currentStationName,
+      busy: this.runtime.isBusy,
+      scenario: this.host.currentScenario,
+      scenarios: this.host.listScenarios(),
+      latencyMs: this.latencyMs,
+      scanTargets: keyInputs.filter(({ b }) => "wedge" in b.props).map(({ scope, b }) => `${scope}:${b.name}`),
+      hotkeys: KEY_NAMES.filter((k) => hotkeys.has(k)),
+      dropZones: this.dropZoneWidgets().map((w) => w.name ?? `#${w.id}`),
+      files: this.host.listFiles().map((f) => f.name),
+      streams: this.host.openStreams().map((s) => s.label),
+      watches: this.host.openWatches().map((w) => w.label),
+      audio: [...this.host.audioCues],
+    };
+  }
+
+  private file(name: string): FileHandle {
+    return this.host.listFiles().find((f) => f.name === name) ?? this.host.registerVirtualFile(name, "");
+  }
+
+  /** Runs a simulator command. Returns why nothing happened, or `null`. */
+  run(cmd: PreviewCommand): string | null {
+    const note = (detail: string) => this.push("mock", { kind: "inject", detail });
+    switch (cmd.kind) {
+      case "scan": {
+        const target = this.behaviors("KeyInput").find(({ b }) => "wedge" in b.props);
+        if (!target) return "No scanner (KeyInput with a wedge) in this station or the app.";
+        note(`scan ${JSON.stringify(cmd.code)} → ${target.scope}:${target.b.name}`);
+        this.runtime.emitBehaviorEvent(target.scope, target.b.name, "scan", [cmd.code]);
+        return null;
+      }
+      case "hotkey": {
+        const targets = this.behaviors("KeyInput").filter(({ b }) => this.hotkeysOf(b).includes(cmd.key));
+        if (targets.length === 0) return `Nothing listens for ${cmd.key} here.`;
+        note(`hotkey ${cmd.key} → ${targets.map((t) => `${t.scope}:${t.b.name}`).join(", ")}`);
+        for (const { scope, b } of targets) {
+          this.runtime.emitBehaviorEvent(scope, b.name, "hotkey", [keyValue(cmd.key)]);
+        }
+        return null;
+      }
+      case "next_pick":
+        this.host.setNextDialogFiles(cmd.names ? cmd.names.map((n) => this.file(n)) : null);
+        note(cmd.names ? `next file pick → ${cmd.names.join(", ")}` : "next file pick → cancel");
+        return null;
+      case "drop": {
+        const zone = this.dropZoneWidgets()[0];
+        if (!zone) return "No FileDropZone in this station.";
+        const files = cmd.names.map((n) => makeFileValue(this.file(n)));
+        note(`drop ${cmd.names.join(", ")} → ${zone.name ?? `#${zone.id}`}`);
+        this.runtime.emitWidgetEvent(zone.id, "dropped", [files as unknown as RuntimeValue]);
+        return null;
+      }
+      case "next_save":
+        this.host.setNextSaveOutcome(
+          cmd.outcome === "saved" ? { tag: "Saved", name: "" } : { tag: "Cancelled" },
+        );
+        note(`next Save As → ${cmd.outcome}`);
+        return null;
+      case "watch": {
+        const n = this.host.emitWatch({ kind: "file_ready", file: this.file(cmd.name) });
+        if (n === 0) return "No folder watch is active.";
+        note(`watch file_ready ${cmd.name}`);
+        return null;
+      }
+      case "sse": {
+        const open = this.host.openStreams();
+        const last = open.at(-1);
+        if (!last) return "No SSE stream is open.";
+        note(`sse ${cmd.event} → ${last.label}`);
+        this.host.emitSse(
+          cmd.event === "message"
+            ? { kind: "message", data: cmd.data }
+            : cmd.event === "error"
+              ? { kind: "error", error: { tag: "Network", message: cmd.message } }
+              : { kind: "closed" },
+          last.id,
+        );
+        return null;
+      }
+      case "force":
+        this.host.forceNextResponse(cmd.endpoint, cmd.rule);
+        note(`next ${cmd.endpoint} → ${cmd.rule.fault ?? cmd.rule.status ?? 200}`);
+        return null;
+      case "latency":
+        this.latencyMs = Math.max(0, Math.round(cmd.ms));
+        this.host.setExtraLatencyMs(this.latencyMs);
+        note(`extra latency ${this.latencyMs} ms`);
+        return null;
+      case "scenario":
+        if (!cmd.name || !this.host.listScenarios().includes(cmd.name)) return `Unknown scenario ${cmd.name}.`;
+        this.host.setScenario(cmd.name);
+        note(`scenario ${cmd.name}`);
+        return null;
+      case "add_file": {
+        this.host.registerVirtualFile(cmd.name, cmd.text);
+        note(`file ${cmd.name} (${cmd.text.length} bytes)`);
+        return null;
+      }
+    }
+  }
+}

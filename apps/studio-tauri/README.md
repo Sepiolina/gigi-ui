@@ -9,6 +9,8 @@ The same frontend also runs in a plain browser (dev mode, D-01).
   dialogs, saves with a BLAKE3 conflict check and atomic rename, and a watcher that reports
   edits made outside Studio (`src/files.rs`).
 - `src/templates/new_app.gigiui` — one-station template (`?example=new_app`).
+- `preview.html` + `src/preview.ts` — the Live Preview page Studio loads in an iframe (RFC-001 §8.5).
+- `src-tauri/src/publish.rs` — Publish: build + pack + sign → folder or LAN share.
 - `e2e/` — Playwright suite in browser dev mode. `canvas-sheet.spec.ts` builds a scan station
   with the Layout Canvas, Inspector and Event Sheet only and compares the text with
   `e2e/golden/scan_station.gigiui` (`UPDATE_GOLDEN=1` rewrites it).

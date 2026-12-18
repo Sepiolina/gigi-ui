@@ -1,5 +1,13 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
-import type { ExternalChange, SaveResult, StudioFile, StudioHost } from "@gigiui/studio-ide";
+import type {
+  ExternalChange,
+  PublishRequest,
+  PublishResult,
+  SaveResult,
+  SigningKey,
+  StudioFile,
+  StudioHost,
+} from "@gigiui/studio-ide";
 
 const cmd = (name: string) => `plugin:gigi-studio|${name}`;
 
@@ -43,6 +51,34 @@ export class TauriStudioHost implements StudioHost {
       active = false;
       void started.then(() => invoke(cmd("unwatch")));
     };
+  }
+
+  readCompanion(sourcePath: string, fileName: string): Promise<string | null> {
+    return invoke<string | null>(cmd("read_companion"), { sourcePath, fileName });
+  }
+
+  async writeCompanion(sourcePath: string, fileName: string, text: string): Promise<SaveResult> {
+    try {
+      return await invoke<SaveResult>(cmd("write_companion"), { sourcePath, fileName, text });
+    } catch (e) {
+      return { ok: false, message: String(e) };
+    }
+  }
+
+  signingKeys(): Promise<SigningKey[]> {
+    return invoke<SigningKey[]>(cmd("signing_keys"));
+  }
+
+  pickFolder(): Promise<string | null> {
+    return invoke<string | null>(cmd("pick_folder"));
+  }
+
+  async publish(req: PublishRequest): Promise<PublishResult> {
+    try {
+      return await invoke<PublishResult>(cmd("publish"), { req });
+    } catch (e) {
+      return { ok: false, message: String(e) };
+    }
   }
 }
 
