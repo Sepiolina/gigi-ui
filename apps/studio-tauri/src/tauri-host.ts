@@ -1,0 +1,52 @@
+import { Channel, invoke } from "@tauri-apps/api/core";
+import type { ExternalChange, SaveResult, StudioFile, StudioHost } from "@gigiui/studio-ide";
+
+const cmd = (name: string) => `plugin:gigi-studio|${name}`;
+
+/**
+ * {@link StudioHost} over the `gigi-studio` Tauri plugin (`src-tauri/src/commands.rs`): native
+ * dialogs, BLAKE3 conflict checks on save, and the external-change watcher (RFC-001 §8.4).
+ */
+export class TauriStudioHost implements StudioHost {
+  readonly kind = "tauri" as const;
+
+  initialFile(): Promise<StudioFile | null> {
+    return invoke<StudioFile | null>(cmd("initial_file"));
+  }
+
+  openDialog(): Promise<StudioFile | null> {
+    return invoke<StudioFile | null>(cmd("open_dialog"));
+  }
+
+  async save(path: string, text: string, expectedHash?: string): Promise<SaveResult> {
+    try {
+      return await invoke<SaveResult>(cmd("save"), { path, text, expectedHash: expectedHash ?? null });
+    } catch (e) {
+      return { ok: false, message: String(e) };
+    }
+  }
+
+  saveAs(text: string, suggestedName: string): Promise<StudioFile | null> {
+    return invoke<StudioFile | null>(cmd("save_as"), { text, suggestedName });
+  }
+
+  watch(path: string, onChange: (change: ExternalChange) => void): () => void {
+    const channel = new Channel<ExternalChange>();
+    let active = true;
+    channel.onmessage = (c) => {
+      if (active) onChange(c);
+    };
+    const started = invoke(cmd("watch"), { path, onChange: channel }).catch((e: unknown) => {
+      console.warn("cannot watch", path, e);
+    });
+    return () => {
+      active = false;
+      void started.then(() => invoke(cmd("unwatch")));
+    };
+  }
+}
+
+/** `true` inside the Tauri webview. */
+export function isTauri(): boolean {
+  return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+}

@@ -1,11 +1,47 @@
+/**
+ * `@gigiui/studio-ide` — GIGI Studio (RFC-001 §8): the engine worker client, the
+ * `DocumentStore` (single source of truth and undo stack for one document), the CodeMirror 6
+ * text view with semantic highlighting and quick fixes, the project tree and Inspector models,
+ * and the host interface for files. Svelte components live in `@gigiui/studio-ide/svelte`.
+ */
 import { createMockSimInfo } from "@gigiui/mock-sim";
 import { describeRenderer } from "@gigiui/runtime-svelte";
 
-/**
- * GIGI Studio visual IDE (Layout Canvas, Behaviors & Data Inspector, Event Sheet editor,
- * synced text editor, and Live Preview).
- * Implemented in PR-14 through PR-16 (RFC-001 §8).
- */
+export { LocalEngineClient, type EngineClient, type WasmEngineModule } from "./engine/client.js";
+export { serveEngine, WorkerEngineClient, type Endpoint, type EngineRequest, type EngineResponse } from "./engine/rpc.js";
+export {
+  DocumentStore,
+  type ChangeOrigin,
+  type DocumentStoreOptions,
+  type FormatOutcome,
+  type StoreEvent,
+  type TextChange,
+} from "./document/store.js";
+export { applyEdits, diffText, invertEdits, mapEdits, mapPos } from "./document/edits.js";
+export { createTextView, describeSymbol, type TextView, type TextViewOptions } from "./editor/text-view.js";
+export { semanticHighlighting, setSemanticTokens, tokenRanges, type TokenRange } from "./editor/semantic.js";
+export { toLintDiagnostics } from "./editor/diagnostics.js";
+export { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem, type Selection } from "./model/outline.js";
+export {
+  behaviorKinds,
+  behaviorPropRows,
+  isIdentifier,
+  widgetPropRows,
+  writableByOptions,
+  type PropRow,
+} from "./model/inspector.js";
+export {
+  BrowserStudioHost,
+  MemoryStudioHost,
+  textHash,
+  type ExternalChange,
+  type SaveResult,
+  type StudioFile,
+  type StudioHost,
+} from "./host.js";
+export type { StudioApi } from "./ui/api.js";
+
+/** What Studio is built on (renderer themes for Preview, mock host kind). */
 export function describeStudio(): {
   readonly rendererThemes: readonly string[];
   readonly mockHostKind: string;

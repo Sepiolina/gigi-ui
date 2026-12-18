@@ -30,3 +30,7 @@ Thumbs.db
 
 # Tauri generated files
 apps/*/src-tauri/gen
+
+# Playwright
+test-results/
+playwright-report/

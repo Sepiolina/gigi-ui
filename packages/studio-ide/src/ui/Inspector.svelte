@@ -1,0 +1,207 @@
+<script lang="ts">
+  import type {
+    BehaviorSpec,
+    EditCommand,
+    NodeRef,
+    Scope,
+    StateFieldSpec,
+    ViewModel,
+  } from "@gigiui/ir-types/edit";
+  import {
+    behaviorKinds,
+    behaviorPropRows,
+    isIdentifier,
+    widgetPropRows,
+    writableByOptions,
+  } from "../model/inspector.js";
+  import type { Selection } from "../model/outline.js";
+  import FieldEditor from "./FieldEditor.svelte";
+  import PropEditor from "./PropEditor.svelte";
+
+  interface Props {
+    view: ViewModel;
+    /** Selected node, or `null` for the app-level panel. */
+    selection: Selection | null;
+    /** Visual editing is off while the text has syntax errors (RFC-001 §8.4, D-03). */
+    readOnly: boolean;
+    /** Sends a command; resolves to an error message or `null`. */
+    run: (cmd: EditCommand) => Promise<string | null>;
+  }
+
+  let { view, selection, readOnly, run }: Props = $props();
+
+  let newBehaviorKind = $state("");
+  let newBehaviorName = $state("");
+  let behaviorError = $state<string | null>(null);
+  let renameDraft = $state("");
+  let renameError = $state<string | null>(null);
+
+  const setProp = (node: NodeRef) => (prop: string, exprSrc: string | null) =>
+    run({ kind: "set_prop", node, prop, exprSrc });
+
+  const upsertField = (scope: Scope) => (field: StateFieldSpec) =>
+    run({ kind: "upsert_state_field", scope, field });
+
+  const renameTarget = $derived.by((): { node: NodeRef; name: string } | null => {
+    if (!selection) return null;
+    switch (selection.kind) {
+      case "widget":
+        return selection.widget.id ? { node: selection.widget.node, name: selection.widget.id } : null;
+      case "behavior":
+        return { node: selection.behavior.node, name: selection.behavior.name };
+      case "field":
+        return { node: selection.field.node, name: selection.field.name };
+      case "station":
+        return { node: selection.station.node, name: selection.station.name };
+      case "decl":
+        return { node: selection.node, name: selection.name };
+      default:
+        return null;
+    }
+  });
+
+  $effect.pre(() => {
+    renameDraft = renameTarget?.name ?? "";
+    renameError = null;
+  });
+
+  async function rename(e: SubmitEvent): Promise<void> {
+    e.preventDefault();
+    if (!renameTarget || renameDraft === renameTarget.name) return;
+    if (!isIdentifier(renameDraft)) {
+      renameError = `"${renameDraft}" is not a valid name`;
+      return;
+    }
+    renameError = await run({ kind: "rename_symbol", symbol: { node: renameTarget.node }, newName: renameDraft });
+  }
+
+  async function addBehavior(e: SubmitEvent, scope: Scope): Promise<void> {
+    e.preventDefault();
+    if (!newBehaviorKind) {
+      behaviorError = "Choose a behavior";
+      return;
+    }
+    if (!isIdentifier(newBehaviorName)) {
+      behaviorError = `"${newBehaviorName}" is not a valid name`;
+      return;
+    }
+    const behavior: BehaviorSpec = { kind: newBehaviorKind, name: newBehaviorName, props: [] };
+    behaviorError = await run({ kind: "upsert_behavior", scope, behavior });
+    if (!behaviorError) newBehaviorName = "";
+  }
+
+  async function setPolicy(event: NodeRef, kind: string): Promise<void> {
+    await run({ kind: "set_policy", event, policy: { kind: kind as "drop_if_busy" | "cancel_previous" | "queue", args: [] } });
+  }
+</script>
+
+{#snippet addBehaviorForm(scope: Scope, kinds: string[])}
+  <form class="add-behavior" onsubmit={(e) => addBehavior(e, scope)}>
+    <h4>Add behavior</h4>
+    <select aria-label="Behavior kind" bind:value={newBehaviorKind} disabled={readOnly}>
+      <option value="">Kind…</option>
+      {#each kinds as k (k)}<option value={k}>{k}</option>{/each}
+    </select>
+    <input aria-label="Behavior name" placeholder="name" bind:value={newBehaviorName} disabled={readOnly} spellcheck="false" />
+    <button type="submit" disabled={readOnly}>Add</button>
+    {#if behaviorError}<p class="error" role="alert">{behaviorError}</p>{/if}
+  </form>
+{/snippet}
+
+<aside class="inspector" aria-label="Inspector">
+  {#if readOnly}
+    <p class="readonly-note">Read-only: the text has errors.</p>
+  {/if}
+
+  {#if selection === null || selection.kind === "app"}
+    <h3>App</h3>
+    {#if view.app}
+      <dl class="facts">
+        <dt>Name</dt><dd>{view.app.nameSrc}</dd>
+        <dt>Version</dt><dd>{view.app.versionSrc}</dd>
+        {#if view.app.start}<dt>Start</dt><dd>{view.app.start}</dd>{/if}
+      </dl>
+    {/if}
+    <section>
+      <h4>Add global field</h4>
+      <FieldEditor field={null} writableOptions={writableByOptions(view)} {readOnly} onSave={upsertField("global")} />
+    </section>
+    {@render addBehaviorForm("app", behaviorKinds("app"))}
+  {:else if selection.kind === "widget"}
+    {@const w = selection.widget}
+    <h3>{w.kind}{#if w.id}{" "}<span class="id">#{w.id}</span>{/if}</h3>
+    <p class="where">in {selection.station}</p>
+    <section class="props">
+      {#each widgetPropRows(w) as row (row.name)}
+        <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
+      {/each}
+    </section>
+  {:else if selection.kind === "behavior"}
+    {@const b = selection.behavior}
+    <h3>{b.kind} <span class="id">{b.name}</span></h3>
+    <p class="where">{selection.scope === "app" ? "app behavior" : `in ${selection.scope}`}</p>
+    <section class="props">
+      {#each behaviorPropRows(b) as row (row.name)}
+        <PropEditor {row} {readOnly} onCommit={setProp(b.node)} />
+      {/each}
+    </section>
+  {:else if selection.kind === "field"}
+    {@const f = selection.field}
+    {@const scope = selection.scope}
+    <h3>{scope === "config" ? "config" : scope === "global" ? "global" : "local"}.{f.name}</h3>
+    {#if scope === "config"}
+      <dl class="facts">
+        <dt>Type</dt><dd>{f.typeSrc}</dd>
+        {#if f.initSrc}<dt>Default</dt><dd>{f.initSrc}</dd>{/if}
+      </dl>
+      <p class="hint">Config values come from station.toml; edit the declaration in the text view.</p>
+    {:else}
+      <FieldEditor
+        field={f}
+        writableOptions={scope === "global" ? writableByOptions(view) : null}
+        {readOnly}
+        onSave={upsertField(scope === "global" ? "global" : { station: scope })}
+      />
+    {/if}
+  {:else if selection.kind === "station"}
+    {@const s = selection.station}
+    <h3>station {s.name}</h3>
+    <section class="props">
+      <PropEditor
+        row={{ name: "title", exprSrc: s.titleSrc ?? null, ty: "String", required: false, unknown: false }}
+        {readOnly}
+        onCommit={setProp(s.node)}
+      />
+    </section>
+    <section>
+      <h4>Add local field</h4>
+      <FieldEditor field={null} writableOptions={null} {readOnly} onSave={upsertField({ station: s.name })} />
+    </section>
+    {@render addBehaviorForm({ station: s.name }, behaviorKinds("station"))}
+  {:else if selection.kind === "event"}
+    {@const ev = selection.event}
+    <h3>on {ev.triggerSrc}</h3>
+    {#if ev.label}<p class="where">as {ev.label}</p>{/if}
+    {#if ev.guardSrc}<p class="where">when {ev.guardSrc}</p>{/if}
+    <label class="policy">
+      <span>Policy</span>
+      <select aria-label="Policy" value={ev.policy} disabled={readOnly} onchange={(e) => setPolicy(ev.node, e.currentTarget.value)}>
+        <option value="drop_if_busy">drop_if_busy</option>
+        <option value="cancel_previous">cancel_previous</option>
+        <option value="queue">queue</option>
+      </select>
+    </label>
+    <p class="hint">{ev.body.length} action rows. The Event Sheet editor arrives in a later Studio release; edit actions in the text view.</p>
+  {:else if selection.kind === "decl"}
+    <h3>{selection.what} {selection.name}</h3>
+  {/if}
+
+  {#if renameTarget}
+    <form class="rename" onsubmit={rename}>
+      <h4>Rename</h4>
+      <input aria-label="New name" bind:value={renameDraft} disabled={readOnly} spellcheck="false" />
+      <button type="submit" disabled={readOnly || renameDraft === renameTarget.name}>Rename</button>
+      {#if renameError}<p class="error" role="alert">{renameError}</p>{/if}
+    </form>
+  {/if}
+</aside>

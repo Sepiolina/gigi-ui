@@ -1,0 +1,33 @@
+[package]
+name = "gigi-studio"
+description = "GIGI Studio: Tauri v2 desktop shell for the visual .gigiui IDE"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[lib]
+name = "gigi_studio"
+crate-type = ["rlib"]
+
+[dependencies]
+tauri = { version = "2.13", features = [] }
+tauri-plugin-dialog = "2.9"
+tauri-plugin-log = "2.10"
+log = "0.4"
+notify.workspace = true
+blake3.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+tauri = { version = "2.13", features = ["test"] }
+tempfile.workspace = true
+
+[build-dependencies]
+tauri-build = { version = "2.8", features = [] }
+
+[lints]
+workspace = true

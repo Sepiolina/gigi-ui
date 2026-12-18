@@ -3,5 +3,5 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "e2e/**/*.ts", "playwright.config.ts", "../../packages/studio-ide/src/gigiui-wasm-web.d.ts"]
 }

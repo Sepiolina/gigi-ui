@@ -1,0 +1,79 @@
+//! GIGI Studio desktop shell (RFC-001 §8.1, D-01): a thin Tauri v2 window around
+//! `@gigiui/studio-ide`. The internal `gigi-studio` plugin gives the webview file access through
+//! native dialogs, conflict-checked saves and an external-change watcher ([`files`]). The
+//! compiler and edit engine run in the webview's worker (`gigiui-wasm`), so the same app also
+//! runs in a plain browser in dev mode.
+
+pub mod commands;
+pub mod files;
+
+use std::path::PathBuf;
+
+use tauri::Runtime;
+use tauri::plugin::TauriPlugin;
+
+use crate::commands::StudioState;
+
+/// Name of the internal plugin; commands are `plugin:gigi-studio|<name>`.
+pub const PLUGIN_NAME: &str = "gigi-studio";
+
+/// The `gigi-studio` plugin; `initial` is a file to open at start.
+#[must_use]
+pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
+    tauri::plugin::Builder::new(PLUGIN_NAME)
+        .invoke_handler(tauri::generate_handler![
+            commands::initial_file,
+            commands::open_dialog,
+            commands::open_path,
+            commands::save,
+            commands::save_as,
+            commands::watch,
+            commands::unwatch,
+        ])
+        .setup(move |app, _api| {
+            use tauri::Manager as _;
+            app.manage(StudioState::new(initial));
+            Ok(())
+        })
+        .build()
+}
+
+/// The first command-line argument that is not a flag (`gigi-studio app.gigiui`).
+#[must_use]
+pub fn initial_path(args: impl IntoIterator<Item = String>) -> Option<PathBuf> {
+    args.into_iter()
+        .skip(1)
+        .find(|a| !a.starts_with('-'))
+        .map(PathBuf::from)
+}
+
+/// Builds and runs Studio.
+pub fn run() {
+    let initial = initial_path(std::env::args());
+    let app = tauri::Builder::default()
+        .plugin(
+            tauri_plugin_log::Builder::new()
+                .clear_targets()
+                .targets([
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
+                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
+                        file_name: Some("studio".into()),
+                    }),
+                ])
+                .level(log::LevelFilter::Info)
+                .build(),
+        )
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(plugin(initial))
+        .build(tauri::generate_context!());
+    match app {
+        Ok(app) => app.run(|_, _| {}),
+        Err(e) => {
+            eprintln!("GIGI Studio could not start: {e}");
+            std::process::exit(1);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

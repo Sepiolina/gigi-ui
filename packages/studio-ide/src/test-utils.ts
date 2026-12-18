@@ -1,0 +1,25 @@
+// Test helpers (Node only; not exported from the package).
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { WasmEngineModule } from "./engine/client.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+/** Repository root. */
+export const repoRoot = path.resolve(here, "..", "..", "..");
+const wasmEntry = path.join(repoRoot, "target", "wasm-pkg", "gigiui_wasm.js");
+
+/** `true` if the Node build of `gigiui-wasm` exists (or CI requires it). */
+export const wasmAvailable = process.env["REQUIRE_WASM"] === "1" || fs.existsSync(wasmEntry);
+
+/** Loads `target/wasm-pkg` (built by `node scripts/build-wasm.mjs`). */
+export function loadWasm(): WasmEngineModule {
+  if (!fs.existsSync(wasmEntry)) throw new Error(`WASM package not built at ${wasmEntry}`);
+  return createRequire(import.meta.url)(wasmEntry) as WasmEngineModule;
+}
+
+/** Reads a file relative to the repository root. */
+export function readRepoFile(rel: string): string {
+  return fs.readFileSync(path.join(repoRoot, rel), "utf8");
+}

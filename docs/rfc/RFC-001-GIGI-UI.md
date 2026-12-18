@@ -225,7 +225,6 @@ flowchart TD
   ir --> wasm
   pkg --> host["gigiui-host"]
   host --> station["apps/station-tauri"]
-  host --> studioT["apps/studio-tauri"]
   irt["@gigiui/ir-types"] --> rc["@gigiui/runtime-core"]
   hb["@gigiui/host-bridge"] --> rc
   rc --> rsv["@gigiui/runtime-svelte"]
@@ -236,6 +235,7 @@ flowchart TD
 - The compiler crates (`syntax`, `sema`, `ir`, `edit`) have **no** I/O, Tokio or Tauri dependencies, so they compile cleanly to `wasm32-unknown-unknown`.
 - `gigiui-host` depends on Tokio/reqwest but **not** on Tauri. `src-tauri` crates are thin `#[tauri::command]` adapters. As a result almost all host logic is tested with plain `cargo test`.
 - `runtime-core` has no DOM or Svelte dependency, so it is tested in Node with Vitest.
+- `apps/studio-tauri` does not depend on `gigiui-host`: its file access (open, conflict-checked save, external-change watcher) is a few hundred lines in `src-tauri/src/files.rs` (A-18).
 - `gigiui-c` depends on `gigiui-edit` only to write the edit contract's JSON Schema (`gigiui-c schema --edit-out`), from which `@gigiui/ir-types/edit` is generated (A-16).
 
 ### 4.3 Toolchain & libraries (proposed)
@@ -664,6 +664,8 @@ flowchart LR
 - **Inspector** edits widget props (as expressions, validated by WASM), `global`/`local` fields (type, initializer, `writable_by`) and behavior instances (props from descriptors).
 - **Event Sheet editor** shows Construct-style rows. The left column holds the trigger and conditions, the right column holds the actions. Sub-events are nested; `else`/`else when` rows; a policy chip per event (`drop_if_busy` default); `match` renders as a "result row" whose arms are sub-rows. **Ordering note:** unlike C3 (where all parent actions run before sub-events), `.gigiui` keeps **textual order**, and the editor renders action groups between sub-event rows exactly where they occur.
 - **Preview** runs in an isolated iframe with the same runtime as Station and a `MockHost` (§8.5). App CSS and state cannot leak into the IDE.
+- **DocumentStore** (A-17) holds one document. Text-view edits are applied locally at once and sent to the worker in order against the engine's version, so typing never waits for WASM. Command and format edits are computed on the engine's text and rebased over edits typed meanwhile, so both sides always hold the same text. The single undo stack lives in the store (CodeMirror's own history is off); an undo step is one minimal edit back to the earlier text, whatever pane made the change. The snapshot (view, diagnostics, tokens) is published when the worker has caught up.
+- **Files** (A-18) go through a `StudioHost`: the desktop shell's `gigi-studio` plugin (native dialogs, save with a BLAKE3 expected-hash check and atomic rename, a watcher on the open file with a polling fallback), the File System Access API in browser dev mode, or memory in tests. A save over a disk version Studio has not loaded is refused as a conflict. The WASM engine is built for the web by `scripts/build-wasm.mjs` and loaded in the worker; the Studio CSP adds `'wasm-unsafe-eval'` (A-19).
 
 ### 8.2 Sync strategy options
 
@@ -735,7 +737,7 @@ type Snapshot = {
 
 ### 8.4 Text with syntax errors
 
-While the text has parse errors, the visual panes show the **last good snapshot as read-only**, with a banner "Text has errors — fix to resume visual editing" that links to the first error (D-03). The resilient parser still gives partial trees for highlighting and diagnostics. External edits (VS Code, `git pull`) are picked up by a file watcher in the Studio shell, then go through `open`/`applyText`, and the selection is restored by semantic path where possible.
+While the text has parse errors, the visual panes show the **last good snapshot as read-only**, with a banner "Text has errors — fix to resume visual editing" that links to the first error (D-03). The resilient parser still gives partial trees for highlighting and diagnostics. External edits (VS Code, `git pull`) are picked up by a file watcher in the Studio shell, then go through `applyText` as one undoable "Reload from disk" step, and the cursor is restored by semantic path where possible (`nodeAt` before, `resolve` after). If the document has unsaved changes, Studio asks first (Reload / Keep mine) (A-18).
 
 ### 8.5 Live Preview & REST Mock Simulator
 
@@ -1257,6 +1259,7 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 | `examples` | `gigiui-c fmt --check` / `check` / `build` on `examples/*`; compare IR digest across OS | From PR-03 / PR-06 |
 | `deny` | `cargo deny check` (Linux only) | From PR-01 |
 | `bundle` | `pnpm tauri build` → NSIS/MSI, `.deb`/AppImage artifacts + size report | From PR-12 |
+| `studio` | `node scripts/build-wasm.mjs` · Studio Vitest with `REQUIRE_WASM=1` · Playwright in browser dev mode (production build) | From PR-14 (A-19) |
 | nightly | parser fuzzing, Station `tauri-driver` smoke, full Playwright suite, timer soak | Not PR-gating |
 
 **Definition of Done (every PR):** CI is green on both OSes; new behavior is covered by tests (snapshot, unit or conformance); every new diagnostic code has a failing and a passing fixture; public APIs have docs; `docs/rfc/PROGRESS.md` is updated; no `TODO` without a linked follow-up issue.
