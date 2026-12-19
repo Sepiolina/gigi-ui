@@ -150,7 +150,7 @@ test("scenario editor checks the file, applies it live and saves it next to the 
   });
   await page.getByRole("tab", { name: "Preview" }).click();
   await expect(page.getByText("Text changed · restart to apply")).toBeVisible();
-  await page.getByRole("button", { name: "↻ Restart" }).click();
+  await page.getByRole("button", { name: "Restart" }).click();
   await expect(page.getByText("Text changed · restart to apply")).toBeHidden();
   await expect(station(page)).toHaveText("Login");
 });

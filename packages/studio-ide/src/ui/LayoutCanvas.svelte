@@ -26,6 +26,7 @@
   import { fromWire, previewFields } from "../model/state-preview.js";
   import { WIDGET_GROUPS, matchesWidget, widgetInfo } from "../model/catalog.js";
   import StatePreview from "./StatePreview.svelte";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     store: DocumentStore;
@@ -281,6 +282,24 @@
   }
 
   let paletteQuery = $state("");
+  /** The widget palette folds away for a wider canvas; remembered per user. */
+  const PALETTE_KEY = "gigi.studio.palette";
+  let paletteOpen = $state(readPaletteOpen());
+  function readPaletteOpen(): boolean {
+    try {
+      return globalThis.localStorage?.getItem(PALETTE_KEY) !== "closed";
+    } catch {
+      return true;
+    }
+  }
+  function togglePalette(): void {
+    paletteOpen = !paletteOpen;
+    try {
+      globalThis.localStorage?.setItem(PALETTE_KEY, paletteOpen ? "open" : "closed");
+    } catch {
+      // Not remembered; the toggle still applies.
+    }
+  }
   const paletteGroups = $derived(
     WIDGET_GROUPS.map((g) => ({
       ...g,
@@ -376,40 +395,56 @@
 
 <section class="layout-canvas" aria-label="Layout Canvas" data-live={live}>
   <header class="pane-toolbar">
-    <label>
-      <span class="muted">Station</span>
+    <button
+      class="btn toggle"
+      aria-pressed={paletteOpen}
+      aria-label="Widgets"
+      title={paletteOpen ? "Hide the widget list" : "Show the widget list"}
+      onclick={togglePalette}><Icon name="plus" size={15} /><span class="btn-label">Widgets</span></button>
+    <span class="tb-divider" aria-hidden="true"></span>
+    <label class="field-inline">
+      <Icon name="station" size={14} />
       <select aria-label="Station" value={station} onchange={(e) => onStation(e.currentTarget.value)}>
         {#each view.stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
       </select>
     </label>
     <div class="segmented" role="radiogroup" aria-label="Breakpoint">
       {#each BREAKPOINTS as b (b.id)}
-        <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} onclick={() => (bp = b)}>{b.label}</button>
+        <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} title="Screen size {b.label}" onclick={() => (bp = b)}>{b.label}</button>
       {/each}
     </div>
-    <span class="muted zoom">{Math.round(scale * 100)}%</span>
+    <span class="zoom" title="Zoom to fit">{Math.round(scale * 100)}%</span>
     {#if selectedWidget && inGrid && span}
+      <span class="tb-divider" aria-hidden="true"></span>
       <span class="span-stepper" aria-label="Span">
-        <span class="muted">span @{bp.width}</span>
-        <button aria-label="Narrower" disabled={!live} onclick={() => stepSpan(-1)}>−</button>
+        <span class="muted" title="Columns out of 12 at {bp.width} px">Width</span>
+        <button class="icon-btn small" aria-label="Narrower" disabled={!live} onclick={() => stepSpan(-1)}>−</button>
         <output aria-label="Columns">{effectiveSpan(bp.width, span)}</output>
-        <button aria-label="Wider" disabled={!live} onclick={() => stepSpan(1)}>+</button>
+        <button class="icon-btn small" aria-label="Wider" disabled={!live} onclick={() => stepSpan(1)}>+</button>
+        <span class="muted of-12">/ 12</span>
       </span>
     {/if}
-    <button class="toggle" aria-pressed={previewOn} onclick={() => (previewOn = !previewOn)}>State preview</button>
+    <span class="spacer"></span>
+    <button class="btn toggle" aria-pressed={previewOn} aria-label="State preview" onclick={() => (previewOn = !previewOn)} title="State preview: try values for the station's state on the canvas"><Icon name="state" size={15} /><span class="btn-label">State preview</span></button>
   </header>
 
   {#if readOnly}
-    <p class="canvas-note">Showing the last good layout (read-only) until the text errors are fixed.</p>
+    <p class="canvas-note"><Icon name="warning" size={14} /> Showing the last good layout (read-only) until the text errors are fixed.</p>
   {:else if ir && irVersion !== viewVersion && buildErrors > 0}
-    <p class="canvas-note">Showing the last version that compiled. Fix {buildErrors} error{buildErrors === 1 ? "" : "s"} in Problems to edit the layout.</p>
+    <p class="canvas-note"><Icon name="warning" size={14} /> Showing the last version that compiled. Fix {buildErrors} error{buildErrors === 1 ? "" : "s"} in Problems to edit the layout.</p>
   {/if}
   {#if notice}<p class="notice error" role="alert">{notice} <button class="link" aria-label="Dismiss" onclick={() => (notice = null)}>×</button></p>{/if}
 
   <div class="canvas-body">
-    <nav class="palette" aria-label="Widgets">
-      <input class="palette-search" type="search" placeholder="Find a widget…" aria-label="Find a widget" bind:value={paletteQuery} />
-      <p class="palette-hint muted">Click to add, or drag onto the screen.</p>
+    <nav class="palette" aria-label="Widgets" hidden={!paletteOpen}>
+      <div class="palette-head">
+        <div class="search-field">
+          <span class="search-icon" aria-hidden="true"><Icon name="search" size={14} /></span>
+          <input class="palette-search" type="search" placeholder="Find a widget…" aria-label="Find a widget" bind:value={paletteQuery} />
+        </div>
+        <p class="palette-hint muted">Click to add after the selection, or drag onto the screen.</p>
+      </div>
+      <div class="palette-list">
       {#each paletteGroups as g (g.id)}
         <h4 class="palette-group">{g.label}</h4>
         {#each g.items as item (item.kind)}
@@ -433,6 +468,7 @@
       {:else}
         <p class="muted palette-hint">No widget matches “{paletteQuery}”.</p>
       {/each}
+      </div>
     </nav>
 
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
