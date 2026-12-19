@@ -81,3 +81,14 @@ export function writableByOptions(view: ViewModel): string[] {
 export function isIdentifier(s: string): boolean {
   return /^[A-Za-z_][A-Za-z0-9_]*$/.test(s);
 }
+
+/**
+ * Splits Inspector rows into the ones shown up front (written, required or in `main`) and the
+ * ones folded under "More", keeping each list's order.
+ */
+export function splitPropRows(rows: readonly PropRow[], main: readonly string[]): { main: PropRow[]; more: PropRow[] } {
+  const up: PropRow[] = [];
+  const more: PropRow[] = [];
+  for (const r of rows) (r.exprSrc !== null || r.required || main.includes(r.name) ? up : more).push(r);
+  return { main: up, more };
+}

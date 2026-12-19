@@ -100,3 +100,24 @@ test("panels hide with the keyboard and the layout survives a reload", async ({ 
   await expect(code).toBeVisible();
   await expect(canvas).toBeHidden();
 });
+
+test("click a widget in the palette to add it after the selection; pick from quick choices", async ({ page }) => {
+  await page.getByRole("button", { name: "Button #sign_in" }).click();
+  const canvas = page.getByRole("region", { name: "Layout Canvas" });
+  await canvas.getByRole("searchbox", { name: "Find a widget" }).fill("title");
+  await expect(canvas.getByRole("button", { name: "Badge", exact: true })).toBeHidden();
+  await canvas.getByRole("button", { name: "Heading", exact: true }).click();
+  // The new Heading lands right after the Button and is selected.
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Heading");
+  await expect.poll(() => page.evaluate(() => window.__gigiStudio?.store?.text ?? "")).toMatch(/Button#sign_in\([^)]*\)\s*Heading\(text: "Heading"\)/);
+
+  // Built-in enums get a dropdown next to the text field.
+  await page.getByRole("button", { name: "Button #sign_in" }).click();
+  await inspector.getByRole("combobox", { name: "Choose variant" }).selectOption("Variant.Ghost");
+  await expect.poll(() => page.evaluate(() => window.__gigiStudio?.store?.text ?? "")).toContain("variant: Variant.Ghost");
+  // Less common props sit under "More settings".
+  await expect(inspector.getByRole("textbox", { name: "visible", exact: true })).toBeHidden();
+  await inspector.getByText(/^More settings/).click();
+  await expect(inspector.getByRole("textbox", { name: "visible", exact: true })).toBeVisible();
+});

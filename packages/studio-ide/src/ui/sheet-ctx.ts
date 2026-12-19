@@ -1,4 +1,5 @@
 import type { EditCommand, NodeRef } from "@gigiui/ir-types/edit";
+import type { PickItem } from "../model/catalog.js";
 import type { StmtSlot } from "../model/sheet.js";
 
 /** What every Event Sheet row needs (one object per sheet, shared down the row tree). */
@@ -10,6 +11,8 @@ export interface SheetCtx {
   /** Sends a command; resolves to an error message or `null`. */
   run(cmd: EditCommand): Promise<string | null>;
   select(path: string): void;
+  /** Actions the "+ Action" picker offers in this sheet's scope. */
+  actions: readonly PickItem[];
   /** Statement being dragged, and where it would land. */
   drag: { readonly node: NodeRef; readonly from: StmtSlot } | null;
   dropAt: StmtSlot | null;

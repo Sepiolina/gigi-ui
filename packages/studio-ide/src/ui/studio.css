@@ -170,9 +170,18 @@ button.toggle[aria-pressed="true"] { background: #2f4a6b; border-color: var(--st
 .canvas-note { margin: 0; padding: 4px 10px; background: #3b3220; color: #ffe7b0; }
 .layout-canvas, .event-sheet { display: flex; flex-direction: column; min-height: 0; height: 100%; }
 .canvas-body { display: flex; flex: 1; min-height: 0; }
-.palette { width: 112px; flex-shrink: 0; overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 3px; border-right: 1px solid var(--st-border); background: var(--st-panel); }
-.palette-item { text-align: left; cursor: grab; touch-action: none; font-size: 12px; }
+.palette { width: 196px; flex-shrink: 0; overflow: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; border-right: 1px solid var(--st-border); background: var(--st-panel); }
+.palette-search { width: 100%; box-sizing: border-box; font-family: var(--st-font); }
+.palette-hint { font-size: 11px; margin: 0 0 2px; }
+.palette-group { margin: 8px 0 2px; font-size: 11px; color: var(--st-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+.palette-item { display: flex; align-items: center; gap: 8px; text-align: left; cursor: grab; touch-action: none; padding: 5px 8px; min-height: 36px; border-radius: 6px; }
+.palette-item.common { border-color: #3d5878; }
 .palette-item.container { border-style: dashed; }
+.palette-item:hover:not(:disabled) { background: #2b3d55; border-color: var(--st-accent); }
+.pi-icon { width: 22px; height: 22px; flex-shrink: 0; display: grid; place-items: center; border-radius: 5px; background: #15181c; color: var(--st-accent); font-size: 13px; }
+.pi-text { display: flex; flex-direction: column; min-width: 0; }
+.pi-label { font-size: 12.5px; }
+.pi-blurb { font-size: 10.5px; color: var(--st-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .stage { flex: 1; overflow: auto; background: repeating-conic-gradient(#1f2329 0% 25%, #1b1e23 0% 50%) 0 0 / 16px 16px; padding: 16px; outline: none; }
 .stage-content { position: relative; }
 .frame { transform-origin: top left; overflow: hidden; box-shadow: 0 0 0 1px var(--st-border), 0 6px 24px rgba(0,0,0,.5); }
@@ -320,3 +329,21 @@ button.primary { background: #1f5fa8; border-color: #2c72c4; }
 .publish-result p { margin: 2px 0; }
 .hint { color: var(--st-muted); font-size: 11px; }
 .problems li.none { color: var(--st-muted); padding: 6px 10px; }
+
+/* ---- Picker (Event Sheet: + Event, + Action) ---- */
+.picker { display: flex; flex-direction: column; gap: 6px; width: min(560px, 100%); max-height: 380px; padding: 8px; background: var(--st-panel); border: 1px solid #454d59; border-radius: 8px; box-shadow: 0 10px 30px rgb(0 0 0 / 0.45); }
+.picker header { display: flex; align-items: center; justify-content: space-between; }
+.picker input[type="search"] { font-family: var(--st-font); font-size: 13px; padding: 5px 8px; }
+.picker-list { overflow: auto; min-height: 0; display: flex; flex-direction: column; }
+.picker-group { font-size: 11px; color: var(--st-muted); text-transform: uppercase; letter-spacing: 0.05em; margin: 6px 4px 2px; }
+.picker-list [role="option"] { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; text-align: left; border: none; background: none; padding: 5px 6px; border-radius: 5px; min-height: 32px; }
+.picker-list [role="option"].active { background: #2b4d75; }
+.pick-icon { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 5px; background: #15181c; color: var(--st-accent); font-size: 12px; }
+.pick-src { color: var(--st-muted); font: 11px var(--st-mono); max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picker footer { border-top: 1px solid var(--st-border); padding-top: 6px; }
+.picker-empty { padding: 8px; margin: 0; }
+.prop .quick { width: 100%; margin-top: 3px; font-family: var(--st-font); }
+.prop:has(.quick) .remove { bottom: auto; top: 20px; }
+.inspector .where .pi-icon { display: inline-grid; width: 18px; height: 18px; font-size: 11px; vertical-align: -3px; }
+.more-props { margin-top: 10px; border-top: 1px solid var(--st-border); padding-top: 6px; }
+.more-props summary { cursor: pointer; color: var(--st-muted); font-size: 12px; }

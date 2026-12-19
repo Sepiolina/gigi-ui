@@ -24,6 +24,7 @@
     type Rect,
   } from "../model/canvas.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
+  import { WIDGET_GROUPS, matchesWidget, widgetInfo } from "../model/catalog.js";
   import StatePreview from "./StatePreview.svelte";
 
   interface Props {
@@ -256,6 +257,39 @@
     listen();
   }
 
+  /**
+   * Click (or Enter) on a palette item: no drag needed. It goes into the selected container,
+   * after the selected widget, or at the end of the station.
+   */
+  async function addItem(item: PaletteItem): Promise<void> {
+    if (!live || !stationView) return;
+    const root = stationView.layout ?? stationView.node;
+    let parent: NodeRef = root;
+    let index = stationView.widgets.length;
+    const w = selectedWidget?.w;
+    if (w && DROP_CONTAINERS.has(w.kind)) {
+      parent = w.node;
+      index = w.children.length;
+    } else if (w) {
+      const at = widgetParent(stationView, w.node.path);
+      if (at) {
+        parent = at.parent?.node ?? root;
+        index = at.index + 1;
+      }
+    }
+    notice = await run({ kind: "insert_widget", parent, index, widget: item.spec });
+  }
+
+  let paletteQuery = $state("");
+  const paletteGroups = $derived(
+    WIDGET_GROUPS.map((g) => ({
+      ...g,
+      items: items
+        .filter((it) => widgetInfo(it.kind).group === g.id && matchesWidget(it.kind, paletteQuery))
+        .sort((a, b) => Number(!!widgetInfo(b.kind).common) - Number(!!widgetInfo(a.kind).common)),
+    })).filter((g) => g.items.length > 0),
+  );
+
   function onResizePointerDown(e: PointerEvent): void {
     if (e.button !== 0 || !live || !selectedWidget) return;
     e.preventDefault();
@@ -301,6 +335,10 @@
     dragging = null;
     target = null;
     resizeSpan = null;
+    if (p?.kind === "insert" && !kind) {
+      await addItem(p.item);
+      return;
+    }
     if (!p || !kind) return;
     let cmd: EditCommand | null = null;
     if (p.kind === "resize" && cols !== null) {
@@ -370,10 +408,30 @@
 
   <div class="canvas-body">
     <nav class="palette" aria-label="Widgets">
-      {#each items as item (item.kind)}
-        <button class="palette-item" class:container={item.container} disabled={!live} onpointerdown={(e) => onPalettePointerDown(e, item)} title={`Drag ${item.kind} onto the canvas`}>
-          {item.kind}
-        </button>
+      <input class="palette-search" type="search" placeholder="Find a widget…" aria-label="Find a widget" bind:value={paletteQuery} />
+      <p class="palette-hint muted">Click to add, or drag onto the screen.</p>
+      {#each paletteGroups as g (g.id)}
+        <h4 class="palette-group">{g.label}</h4>
+        {#each g.items as item (item.kind)}
+          {@const info = widgetInfo(item.kind)}
+          <button
+            class="palette-item"
+            class:container={item.container}
+            class:common={info.common}
+            disabled={!live}
+            aria-label={item.kind}
+            title={`${info.label}: ${info.blurb}. Click to add, or drag onto the screen.`}
+            onpointerdown={(e) => onPalettePointerDown(e, item)}
+            onclick={(e) => {
+              if (e.detail === 0) void addItem(item);
+            }}
+          >
+            <span class="pi-icon" aria-hidden="true">{info.icon}</span>
+            <span class="pi-text"><span class="pi-label">{info.label}</span><span class="pi-blurb">{info.blurb}</span></span>
+          </button>
+        {/each}
+      {:else}
+        <p class="muted palette-hint">No widget matches “{paletteQuery}”.</p>
       {/each}
     </nav>
 

@@ -529,6 +529,8 @@
       </nav>
       <div class="side left" hidden={!layout.leftOpen}>
         <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} />
+        <!-- A focusable separator is the ARIA window-splitter pattern (drag or arrow keys). -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="resize-x right-edge"
           role="separator"
@@ -591,6 +593,7 @@
             {/key}
           {/if}
         </div>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="resize-y"
           role="separator"
@@ -630,6 +633,7 @@
         </section>
       </div>
       <div class="side right" hidden={!layout.rightOpen || previewing}>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="resize-x left-edge"
           role="separator"

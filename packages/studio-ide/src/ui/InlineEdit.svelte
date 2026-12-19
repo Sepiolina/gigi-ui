@@ -17,9 +17,12 @@
     onCommit: (text: string) => Promise<string | null>;
     /** Called when editing ends without a change (Escape, or blur on an unchanged value). */
     onCancel?: () => void;
+    /** Text a new row starts with (a picked template), and where the cursor goes in it. */
+    initial?: string;
+    cursor?: number;
   }
 
-  let { value, label, placeholder = "", readOnly = false, editing = $bindable(false), chip = "", onCommit, onCancel }: Props = $props();
+  let { value, label, placeholder = "", readOnly = false, editing = $bindable(false), chip = "", onCommit, onCancel, initial, cursor }: Props = $props();
 
   let draft = $state("");
   let error = $state<string | null>(null);
@@ -38,8 +41,13 @@
 
   $effect(() => {
     if (editing && input && document.activeElement !== input && !busy) {
-      if (!draft) draft = value;
+      if (!draft) draft = initial ?? value;
       input.focus();
+      if (initial !== undefined) {
+        const at = Math.min(cursor ?? draft.length, draft.length);
+        const el = input;
+        void tick().then(() => el.setSelectionRange(at, at));
+      }
     }
   });
 
