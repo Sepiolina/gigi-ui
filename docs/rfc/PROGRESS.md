@@ -7,9 +7,9 @@
 |---|---|
 | RFC | [RFC-001-GIGI-UI.md](./RFC-001-GIGI-UI.md) |
 | RFC status | Approved — §12 pinned to recommended defaults |
-| Current milestone | U5 — GIGI Studio |
-| Current PR | PR-16 — Live Preview, Mock Simulator, Publish (`🟦 In review`) |
-| Last updated | 2026-12-18 |
+| Current milestone | U5 — GIGI Studio (complete) |
+| Current PR | None in progress (PR-17 merged as #10) |
+| Last updated | 2026-12-20 |
 
 **Status legend:** ⬜ Not started · 🟨 In progress · 🟦 In review · ✅ Merged · ⛔ Blocked · ⏭️ Deferred
 
@@ -72,7 +72,8 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | PR-13 | U5 | Edit engine | ✅ | `claude/project-thread-xg4j0t` | [#6](https://github.com/Sepiolina/gigi-ui/pull/6) | ✅ | ✅ | PR-03, PR-05 | Merged (`49c6ec1`); RFC A-13 – A-16 |
 | PR-14 | U5 | Studio shell, text view, inspector | ✅ | `claude/project-thread-4o80ag` | [#7](https://github.com/Sepiolina/gigi-ui/pull/7) | ✅ | ✅ | PR-13, PR-09 | Merged (`e7f828b`); RFC A-17 – A-19 |
 | PR-15 | U5 | Layout Canvas + Event Sheet editor | ✅ | `claude/project-thread-wxt3dv` | [#8](https://github.com/Sepiolina/gigi-ui/pull/8) | ✅ | ✅ | PR-14 | Merged (`cbdd68d`); RFC A-20 – A-22 |
-| PR-16 | U5 | Live Preview, Mock Simulator, Publish | 🟦 | `claude/project-thread-wxt3dv` | [#9](https://github.com/Sepiolina/gigi-ui/pull/9) | ✅ | ✅ | PR-15 | Preview iframe + `MockHost`, simulator panel, trace viewer, scenario editor, Publish (desktop); RFC A-23 – A-26 |
+| PR-16 | U5 | Live Preview, Mock Simulator, Publish | ✅ | `claude/project-thread-wxt3dv` | [#9](https://github.com/Sepiolina/gigi-ui/pull/9) | ✅ | ✅ | PR-15 | Merged (`b4f49cb`); RFC A-23 – A-26 |
+| PR-17 | U5 | Studio panels and plain-language pickers | ✅ | `claude/project-thread-h49025` | [#10](https://github.com/Sepiolina/gigi-ui/pull/10) | ✅ | ✅ | PR-16 | Merged (`7f0ffe7`); follow-up outside the §13.6 plan; RFC A-27 – A-28 |
 
 ### Milestone summary
 
@@ -82,7 +83,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 | U2 | Semantics & IR | PR-04 – PR-06 | ✅ |
 | U3 | Runtime | PR-07 – PR-09 | ✅ |
 | U4 | Packaging, trust & Station (first pilot) | PR-10 – PR-12 | ✅ (station-PC manual checklist open) |
-| U5 | GIGI Studio | PR-13 – PR-16 | 🟨 |
+| U5 | GIGI Studio | PR-13 – PR-17 | ✅ |
 
 ---
 
@@ -90,29 +91,7 @@ Record the outcome of every decision before the PR that it blocks starts. "Accep
 
 > Copy this block when starting a PR; move the finished worksheet into §5 (Completed PR Records) when merged.
 
-### PR-16 — Live Preview, Mock Simulator, Publish
-
-- **Branch:** `claude/project-thread-wxt3dv` (GitHub PR)
-- **RFC sections implemented:** §8.5 (1-click Preview in an iframe with `MockHost`, `<app>.mocks.json` scenarios, live scenario switch, forced responses, latency, injection of scans / hotkeys / file picks / drops / watcher and SSE events, runtime trace), §11 and §13.6 (Publish = build + pack + sign → folder or LAN share)
-- **Decisions relied on:** D-01 (Tauri + browser dev mode), D-16 (source in the package by default), D-18 (dev Ed25519 keys)
-- **Scope (in):**
-  - [x] `mock-sim`: scripted SSE streams (`events`, `keep_open`), activity listener (responses, faults, aborts, stream events, dialog answers), `config` for the preview, scenario-file validation, open streams / watches / files for the panel (A-23)
-  - [x] `runtime-core`: `TraceLog.onRecord` for a live trace viewer
-  - [x] `studio-ide`: `PreviewSession` (runtime + mock host + simulator commands), `postMessage` channel (`servePreview` / `PreviewClient`), Preview tab (run / restart / stop, stale marker), Simulator panel, Trace viewer (filter, tones, follow, copy), Scenario editor (checked as you type, apply live, save next to the source), Publish dialog; `StudioHost` gains optional `readCompanion` / `writeCompanion` / `signingKeys` / `pickFolder` / `publish` (A-24)
-  - [x] `apps/studio-tauri`: `preview.html` page; `gigi-studio` commands `read_companion`, `write_companion`, `signing_keys`, `pick_folder`, `publish` (compile → `build_package` → sign → atomic write; LAN share refuses a sequence that would roll back) (A-25)
-  - [x] `examples/tool_batch_processor.mocks.json`: scripted `Tools.log` stream so the reference flow reaches the results table
-- **Scope (out / deferred):**
-  - Optional "Live API (dev)" mode (routes preview HTTP through the Tauri host to a non-production profile) — deferred (A-26)
-  - Publishing from browser dev mode (needs native keys; the dialog points to `gigiui-c pack`)
-- **Test plan:**
-  - [x] Vitest `mock-sim`: scenario-file validation (both reference files pass; precise errors), scripted SSE, abort activity, injected events on an open stream
-  - [x] Vitest `studio-ide`: `PreviewSession` on both reference IRs (double scan dropped; F12 during submit → `station:exit`, `scope:abort`, `host:result_ignored`, `mock:aborted`; forced 401; file pick → upload → stream → results; drop; Save As saved / cancelled), frame channel, Simulator panel, Trace viewer
-  - [x] Rust: `publish.rs` (signed packages verify with the station verifier, rising sequences, rollback refused on the share, no temp files left, bad input writes nothing, companion files stay next to the source) and IPC test through the plugin ACL
-  - [x] Playwright (web mode) for both reference apps: forced 401, double scan dropped, F12 during submit → trace shows abort + ignored response; file pick → results table, drop, mocked Save As; scenario editor; Publish dialog (memory host)
-  - [x] CI matrix (`ubuntu-22.04` and `windows-2022`)
-- **Definition of Done:**
-  - [x] CI green on both OSes (`4f30a7c`)
-  - [x] This file and RFC updated (A-23 – A-26)
+No PR is in progress. The last worksheet (PR-16) is summarized in §5.
 
 ---
 
@@ -148,6 +127,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 | A-24 | 2026-12-18 | PR-16 | §8.5 | Preview runs in a same-origin iframe (`preview.html`) and talks to Studio only through `postMessage` (`load`, `command`, `stop` / `ready`, `trace`, `status`, `result`). Injections go to the runtime directly: scans to the first `KeyInput` with a `wedge` (station, then app), hotkeys to every `KeyInput` listing the key, drops to the station's first `FileDropZone`. The trace viewer merges the runtime trace with simulator activity (`mock:*`, `inject`) | The preview's key listeners, timers and theme CSS stay out of the IDE; injecting at the behavior keeps scans deterministic (no wedge timing) while real keyboard input in the frame still works |
 | A-25 | 2026-12-18 | PR-16 | §8.5, §11.6 | Publish runs in the desktop host: compile → `build_package` → sign with a dev key from the user's key folder (or unsigned) → `<name>-<sequence>.gigiui.pkg`, written atomically. The sequence defaults to one more than the highest package of that name in the target; on the LAN share a lower or equal one is refused | Signing keys must not reach the webview; stations polling the share must never read a half-written file or be offered a rollback |
 | A-26 | 2026-12-18 | PR-16 | §8.5 | "Live API (dev)" mode is deferred to a follow-up PR | It needs the Tauri host's HTTP transport and a non-production profile picker with its own review; the mock path covers the reference flows |
+| A-27 | 2026-12-19 | PR-17 | §8.1 | Studio shell layout: an activity bar toggles the outline, Problems and the Inspector; the outline and Inspector collapse (Ctrl+B / Ctrl+Alt+B) and resize; Code, Problems and the preview Trace share one resizable bottom panel (Ctrl+J); **Design / Split / Code** view modes replace the Text toggle; a status bar shows file, saved state, error and warning counts, station and host; the preview's simulator panel can be hidden. The layout is saved per user in `localStorage` (`gigi.studio.layout.v1`); anything missing or malformed falls back to the default | The visual panes and the code competed for one column; authors need to focus on one pane or see both, and the shape should survive a restart |
+| A-28 | 2026-12-19 | PR-17 | §8.1 | Plain-language pickers (`studio-ide/src/model/catalog.ts`, `ui/Picker.svelte`): the widget palette shows icons, friendly names and one-line descriptions in groups (Show, Ask the operator, Arrange) with search, and a click inserts after the selection or into a selected container; Event Sheet **+ Event** / **+ Action** open searchable lists of the triggers and actions in scope, each producing source text for the existing commands (templates that need a value open the text field prefilled; "Write it as code instead" keeps text entry); the Inspector lists written, required and common props first and folds the rest under "More settings", with dropdowns for `Bool` and built-in enums (`Tone`, `Variant`, `Size`, `Cue`). Friendly words are UI only; the file format keeps its names | Authors who do not know the DSL vocabulary must be able to build stations; no new edit commands or language changes were needed |
 
 ---
 
@@ -240,6 +221,19 @@ Design changes discovered during implementation. Each needs a short rationale an
 - Tests added: command snapshots and property-test ops; canvas / sheet / state-preview models; Event Sheet and Layout Canvas components; Playwright golden-file test. A Windows CI run of the property test found an indentation bug under wrapped guards, fixed with a regression test.
 - Deviations from RFC: A-20 – A-22.
 
+### PR-16 — Live Preview, Mock Simulator, Publish (merged 2026-12-18)
+- PR: [#9](https://github.com/Sepiolina/gigi-ui/pull/9) · Commit: `b4f49cb`
+- Delivered: `mock-sim` SSE scripts, activity listener, `config` and scenario-file validation; `TraceLog.onRecord`; `PreviewSession`, `postMessage` frame channel, Preview tab, Simulator panel, Trace viewer, Scenario editor and Publish dialog in `studio-ide`; `apps/studio-tauri/preview.html`; `gigi-studio` commands `read_companion`, `write_companion`, `signing_keys`, `pick_folder`, `publish`; scripted `Tools.log` stream in `tool_batch_processor.mocks.json`.
+- Tests added: Vitest for `mock-sim` and `PreviewSession` on both reference IRs, frame channel, Simulator and Trace panes; Rust `publish.rs` and IPC tests; Playwright for both reference apps (forced 401, double scan dropped, F12 during submit, file pick → results, drop, Save As, scenario editor, Publish dialog).
+- Deviations from RFC: A-23 – A-26.
+- Follow-ups: "Live API (dev)" mode (A-26); publishing from browser dev mode.
+
+### PR-17 — Studio panels and plain-language pickers (merged 2026-12-20)
+- PR: [#10](https://github.com/Sepiolina/gigi-ui/pull/10) · Commit: `7f0ffe7`
+- Delivered: activity bar, collapsible and resizable side panels, shared bottom panel (Code / Problems / Trace), Design / Split / Code view modes, status bar, hideable simulator panel, layout saved per user (`ui/layout.ts`); plain-language widget palette, trigger and action pickers, Inspector prop ordering with "More settings" and enum dropdowns (`model/catalog.ts`, `ui/Picker.svelte`).
+- Tests added: `layout.test.ts` (parse, clamp, defaults), `catalog.test.ts` (widget info, trigger and action choices, templates), Studio shell tests (with a `localStorage` stub: Node 25+ has its own global, undefined without `--localstorage-file`, which hid happy-dom's on CI), Playwright updates in `studio.spec.ts` and `canvas-sheet.spec.ts`. Screenshots in `docs/screenshots/studio-panel-shell/` and `docs/screenshots/studio-picker/`.
+- Deviations from RFC: A-27 – A-28 (recorded after merge).
+
 <!-- Append one block per merged PR, newest at the bottom. -->
 
 <!--
@@ -280,6 +274,8 @@ Design changes discovered during implementation. Each needs a short rationale an
 | 2026-12-17 | PR-14 Studio shell | PR-14 | Marked PR-13 merged (#6); built `@gigiui/studio-ide` (worker protocol, `DocumentStore`, CodeMirror 6 text view, project tree, Inspector, Studio shell, `StudioHost`), `apps/studio-tauri` (`gigi-studio` plugin, frontend, Playwright web-mode suite), `scripts/build-wasm.mjs`, CI `studio` job; RFC A-17 – A-19 | Local checks green (Rust, Vitest with and without WASM, Playwright) | Merge PR-14, then start PR-15 (Layout Canvas + Event Sheet editor) |
 | 2026-12-18 | PR-15 Canvas + Event Sheet | PR-15 | Marked PR-14 merged (#7); `gigiui-edit` commands `replace_stmt` / `set_trigger` / `set_condition` / `add_branch` with snapshots and property-test ops; `runtime-svelte` container-query breakpoints and design-mode hidden widgets; Layout Canvas (design IR, palette, drag and drop, span resize, breakpoints, state preview) and Event Sheet in `studio-ide`; Studio Layout / Events tabs; `new_app` template; Vitest and Playwright golden-file test; RFC A-20 – A-22 | Local checks green (fmt, clippy, edit tests, web typecheck / lint / test with WASM, Playwright 5 / 5 repeats); CI green on Linux and Windows | Merge PR-15, then PR-16 (Live Preview, Mock Simulator, Publish) |
 | 2026-12-18 | PR-16 Preview + Publish | PR-16 | Marked PR-15 merged (#8); `mock-sim` SSE scripts, activity, validation; `TraceLog.onRecord`; `PreviewSession`, iframe channel, Preview tab, Simulator panel, Trace viewer, Scenario editor, Publish dialog in `studio-ide`; `preview.html`; `gigi-studio` publish / companion / key commands; Vitest, Rust and Playwright tests for both reference apps; RFC A-23 – A-26 | Local checks green (fmt, clippy, Rust tests incl. Tauri crate, web typecheck / lint / test with WASM, Playwright 4 / 4 repeats); CI green on Linux and Windows | Merge PR-16, then the next milestone |
+| 2026-12-19 | PR-17 Studio UX | PR-17 | Panel shell (activity bar, collapsible / resizable panels, bottom panel, view modes, status bar, saved layout) and plain-language pickers (palette, + Event / + Action, Inspector ordering and dropdowns); `localStorage` stub for Node 26 CI | Merged as #10 (`7f0ffe7`) | Record in PROGRESS and RFC |
+| 2026-12-20 | Docs sync | — | Marked PR-16 (#9) and PR-17 (#10) merged; moved the PR-16 worksheet to §5; logged A-27 – A-28 and reflected them in RFC §8.1 and §13.6 | Docs only | Pick the next item (see §7) |
 
 ---
 
@@ -287,8 +283,9 @@ Design changes discovered during implementation. Each needs a short rationale an
 
 > Overwrite this section at the end of each session so the next session can start without re-reading everything.
 
-- **Where we are:** U1–U4 and PR-13 – PR-15 are on `origin/main` (PR-15 merged as #8, `cbdd68d`). PR-16 (Live Preview, Mock Simulator, Publish) is in review on `claude/project-thread-wxt3dv`. Open a GitHub PR per item so each one gets a review.
-- **What is next:** after PR-16, the next milestone in §13.6. Deferred from PR-16: "Live API (dev)" mode (A-26). Preview code: `studio-ide/src/preview/session.ts` (runtime + `MockHost` + commands), `preview/frame.ts` (channel), `ui/PreviewPane.svelte`; the iframe page is `apps/studio-tauri/preview.html` + `src/preview.ts`. Publish: `apps/studio-tauri/src-tauri/src/publish.rs`.
+- **Where we are:** U1–U5 are on `origin/main`. PR-16 merged as #9 (`b4f49cb`); PR-17 (Studio panels and plain-language pickers, outside the §13.6 plan) merged as #10 (`7f0ffe7`). No PR is in progress. Open a GitHub PR per item so each one gets a review.
+- **What is next:** the RFC plan (§13) ends at U5. Candidates: "Live API (dev)" mode (A-26), publishing from browser dev mode, the station-PC manual checklist from PR-12, and the open questions in §8. Deferred from PR-16: "Live API (dev)" mode (A-26). Preview code: `studio-ide/src/preview/session.ts` (runtime + `MockHost` + commands), `preview/frame.ts` (channel), `ui/PreviewPane.svelte`; the iframe page is `apps/studio-tauri/preview.html` + `src/preview.ts`. Publish: `apps/studio-tauri/src-tauri/src/publish.rs`.
+- **Studio layout (PR-17):** panel state lives in `studio-ide/src/ui/layout.ts` (`localStorage` key `gigi.studio.layout.v1`); picker wording lives in `model/catalog.ts` and is UI only. Tests that mount the shell need the `localStorage` stub on Node 25+.
 - **Gotcha (PR-16):** start the runtime before mounting `GigiApp` (it reads the entered station on mount). A leftover `vite preview` on port 1430 makes Playwright reuse a stale `dist/`; stop it before running the suite. Set `PR_SCREENSHOTS=<dir>` to write the PR screenshots from `e2e/preview.spec.ts` (2x).
 - **External confirmations to track before later PRs (non-blocking for U1–U2):**
   - Ops (before PR-08): scanner models and prefix configuration feasibility (D-09).
