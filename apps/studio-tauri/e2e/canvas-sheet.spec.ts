@@ -146,7 +146,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
   const text = await docText(page);
   if (process.env["UPDATE_GOLDEN"] === "1") fs.writeFileSync(golden, text);
   expect(text).toBe(fs.readFileSync(golden, "utf8").replace(/\r\n/g, "\n"));
-  await expect(page.getByLabel("Problems")).toContainText("0 errors");
+  await expect(page.getByRole("button", { name: /^Problems: / })).toHaveAccessibleName("Problems: 0 errors, 0 warnings");
 
   // One undo stack: undo walks back through the visual edits.
   await page.getByRole("button", { name: "Undo" }).click();

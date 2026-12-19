@@ -50,7 +50,11 @@ test("syntax errors make the visual panes read-only until fixed", async ({ page 
   await page.keyboard.insertText("\nstation {{");
   await expect(page.getByText("Text has errors — fix to resume visual editing.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "text", exact: true })).toBeDisabled();
-  await expect(page.getByLabel("Problems")).toContainText("syntax");
+  // The status bar opens the Problems tab of the bottom panel.
+  await page.getByRole("button", { name: /^Problems: [1-9]\d* errors/ }).click();
+  await expect(page.getByRole("region", { name: "Problems", exact: true })).toContainText("syntax");
+  await page.getByRole("radio", { name: "Split" }).click();
+  await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByText("Text has errors — fix to resume visual editing.")).toBeHidden();
   await expect(page.getByRole("textbox", { name: "text", exact: true })).toBeEnabled();
@@ -66,4 +70,33 @@ test("tree selection moves the text cursor, and the cursor selects in the tree",
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("TextInput #badge");
   await expect(page.locator(".project-tree .row.selected")).toContainText("TextInput #badge");
+});
+
+test("panels hide with the keyboard and the layout survives a reload", async ({ page }) => {
+  const tree = page.getByRole("tree");
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  const code = page.getByRole("region", { name: "Text view" });
+  await page.keyboard.press("ControlOrMeta+b");
+  await expect(tree).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+Alt+b");
+  await expect(inspector).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+j");
+  await expect(code).toBeHidden();
+  await expect(page.getByRole("radio", { name: "Design" })).toBeChecked();
+
+  // Wider canvas: the frame grows with the freed space.
+  const canvas = page.getByRole("region", { name: "Layout Canvas" });
+  expect((await canvas.boundingBox())!.width).toBeGreaterThan(1300);
+
+  await page.reload();
+  await expect(page.getByRole("region", { name: "Layout Canvas" })).toBeVisible();
+  await expect(tree).toBeHidden();
+  await expect(inspector).toBeHidden();
+
+  // The activity bar brings the outline back; Code mode fills the centre with the text.
+  await page.getByRole("button", { name: "Outline" }).click();
+  await expect(tree).toBeVisible();
+  await page.getByRole("radio", { name: "Code" }).click();
+  await expect(code).toBeVisible();
+  await expect(canvas).toBeHidden();
 });
