@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "../document/fake-engine.js";
 import { LocalEngineClient } from "../engine/client.js";
 import { MemoryStudioHost } from "../host.js";
@@ -15,7 +15,26 @@ async function mount(host: MemoryStudioHost, engine = new LocalEngineClient(load
   return { api: api!, titles };
 }
 
-beforeEach(() => localStorage.clear());
+// Node 25+ defines its own `localStorage` global (undefined without --localstorage-file), which can
+// shadow the DOM environment's; each test gets a fresh in-memory one.
+function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", memoryStorage());
+  return () => vi.unstubAllGlobals();
+});
 
 describe("Studio shell", () => {
   it("starts empty and opens a file from the dialog", async () => {
