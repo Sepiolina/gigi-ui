@@ -1,21 +1,21 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "GIGI Studio",
-  "mainBinaryName": "gigi-studio",
+  "productName": "Gembarq Studio",
+  "mainBinaryName": "gembarq-studio",
   "version": "0.1.0",
-  "identifier": "com.gigi.studio",
+  "identifier": "com.gembarq.studio",
   "build": {
     "frontendDist": "../dist",
     "devUrl": "http://localhost:1430",
-    "beforeDevCommand": "pnpm --filter @gigiui/studio-app dev",
-    "beforeBuildCommand": "pnpm --filter @gigiui/studio-app build"
+    "beforeDevCommand": "pnpm --filter @gembarq/studio-app dev",
+    "beforeBuildCommand": "pnpm --filter @gembarq/studio-app build"
   },
   "app": {
     "withGlobalTauri": false,
     "windows": [
       {
         "label": "main",
-        "title": "GIGI Studio",
+        "title": "Gembarq Studio",
         "width": 1440,
         "height": 900,
         "minWidth": 1024,
@@ -44,16 +44,16 @@
       "appimage"
     ],
     "category": "DeveloperTool",
-    "shortDescription": "Visual IDE for GIGI UI apps",
+    "shortDescription": "Visual IDE for Gembarq apps",
     "fileAssociations": [
       {
         "ext": [
-          "gigiui"
+          "gembarq"
         ],
-        "name": "GIGI UI source",
-        "description": "GIGI UI app source",
+        "name": "Gembarq source",
+        "description": "Gembarq app source",
         "role": "Editor",
-        "mimeType": "text/x-gigiui"
+        "mimeType": "text/x-gembarq"
       }
     ],
     "icon": [

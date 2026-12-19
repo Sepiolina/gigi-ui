@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
- * Builds `crates/gigiui-wasm` for the Studio and the Node tests:
+ * Builds `crates/gembarq-wasm` for the Studio and the Node tests:
  *   target/wasm-pkg  — `wasm-bindgen --target nodejs` (Vitest integration tests)
- *   target/wasm-web  — `wasm-bindgen --target web` (Studio engine worker, aliased as `gigiui-wasm-web`)
+ *   target/wasm-web  — `wasm-bindgen --target web` (Studio engine worker, aliased as `gembarq-wasm-web`)
  * Needs `wasm-bindgen-cli` matching the `wasm-bindgen` version in Cargo.lock.
  * Usage: node scripts/build-wasm.mjs [--debug]
  */
@@ -20,7 +20,7 @@ function run(cmd, args) {
   execFileSync(cmd, args, { cwd: repoRoot, stdio: "inherit" });
 }
 
-run("cargo", ["build", "-p", "gigiui-wasm", "--target", "wasm32-unknown-unknown", ...(debug ? [] : ["--release"])]);
-const wasm = path.join("target", "wasm32-unknown-unknown", profile, "gigiui_wasm.wasm");
+run("cargo", ["build", "-p", "gembarq-wasm", "--target", "wasm32-unknown-unknown", ...(debug ? [] : ["--release"])]);
+const wasm = path.join("target", "wasm32-unknown-unknown", profile, "gembarq_wasm.wasm");
 run("wasm-bindgen", ["--target", "nodejs", "--out-dir", path.join("target", "wasm-pkg"), wasm]);
 run("wasm-bindgen", ["--target", "web", "--out-dir", path.join("target", "wasm-web"), wasm]);

@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { BranchView, NodeRef, StmtView } from "@gigiui/ir-types/edit";
+  import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
   import { actionKind, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
   import { fillTemplate, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";

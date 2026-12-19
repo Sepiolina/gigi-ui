@@ -12,7 +12,7 @@ import type {
   WatchEvent,
   WatchSpec,
   WatchSubscription,
-} from "@gigiui/host-bridge";
+} from "@gembarq/host-bridge";
 import type {
   MockActivity,
   MockHostOptions,
@@ -119,8 +119,8 @@ interface ActiveWatch {
 }
 
 /**
- * In-memory REST Mock Simulator implementing [`HostBridge`] for GIGI Studio's Live Preview
- * and the `@gigiui/runtime-svelte` Vite playground (RFC-001 §8.5).
+ * In-memory REST Mock Simulator implementing [`HostBridge`] for Gembarq Studio's Live Preview
+ * and the `@gembarq/runtime-svelte` Vite playground (RFC-001 §8.5).
  */
 export class MockHost implements HostBridge {
   readonly kind = "mock" as const;
@@ -473,7 +473,7 @@ export class MockHost implements HostBridge {
   }
 
   log(_level: string, _fields: Readonly<Record<string, unknown>>): void {
-    // No-op in mock simulator; traces are recorded by GigiRuntime.
+    // No-op in mock simulator; traces are recorded by GembarqRuntime.
   }
 
   private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean } {

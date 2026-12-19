@@ -1,10 +1,10 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
-  import { FakeHost } from "@gigiui/host-bridge";
-  import type { IrApp } from "@gigiui/ir-types";
-  import type { EditCommand, NodeRef, StationView, ViewModel, WidgetView } from "@gigiui/ir-types/edit";
-  import { GigiRuntime } from "@gigiui/runtime-core";
-  import { GigiApp } from "@gigiui/runtime-svelte/svelte";
+  import { FakeHost } from "@gembarq/host-bridge";
+  import type { IrApp } from "@gembarq/ir-types";
+  import type { EditCommand, NodeRef, StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
+  import { GembarqRuntime } from "@gembarq/runtime-core";
+  import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
   import type { DocumentStore } from "../document/store.js";
   import {
     BREAKPOINTS,
@@ -91,7 +91,7 @@
 
   // ---- design runtime + state preview ----------------------------------------------------
 
-  let runtime = $state.raw<GigiRuntime | null>(null);
+  let runtime = $state.raw<GembarqRuntime | null>(null);
   let rev = $state(0);
   let previewOn = $state(false);
   /** Author-set state per station (wire JSON by `local.x` / `global.y`). */
@@ -105,7 +105,7 @@
       runtime = null;
       return;
     }
-    const rt = new GigiRuntime({ ir: app, host: new FakeHost() });
+    const rt = new GembarqRuntime({ ir: app, host: new FakeHost() });
     rt.start();
     const fields = new Map(previewFields(app, station).map((f) => [f.key, f]));
     for (const [key, wire] of ovr) {
@@ -186,7 +186,7 @@
   let notice = $state<string | null>(null);
 
   function rootTarget(): { el: HTMLElement; ref: NodeRef } | null {
-    const main = frameEl?.querySelector<HTMLElement>(".gigi-root > main") ?? frameEl?.querySelector<HTMLElement>(".gigi-root");
+    const main = frameEl?.querySelector<HTMLElement>(".gembarq-root > main") ?? frameEl?.querySelector<HTMLElement>(".gembarq-root");
     if (!main || !stationView) return null;
     return { el: main, ref: stationView.layout ?? stationView.node };
   }
@@ -220,7 +220,7 @@
     let layout: "grid" | "row" | "column" = "column";
     if (container?.w.kind === "Grid") layout = "grid";
     else if (container?.w.kind === "Flex") {
-      const inner = container.el.querySelector<HTMLElement>(".gigi-flex");
+      const inner = container.el.querySelector<HTMLElement>(".gembarq-flex");
       layout = inner && getComputedStyle(inner).flexDirection.startsWith("row") ? "row" : "column";
     }
     const index = dropIndex(rects, x, y, layout);
@@ -283,7 +283,7 @@
 
   let paletteQuery = $state("");
   /** The widget palette folds away for a wider canvas; remembered per user. */
-  const PALETTE_KEY = "gigi.studio.palette";
+  const PALETTE_KEY = "gembarq.studio.palette";
   let paletteOpen = $state(readPaletteOpen());
   function readPaletteOpen(): boolean {
     try {
@@ -314,7 +314,7 @@
     e.preventDefault();
     e.stopPropagation();
     const el = elFor(selectedWidget.id);
-    const grid = el?.parentElement?.closest<HTMLElement>(".gigi-grid");
+    const grid = el?.parentElement?.closest<HTMLElement>(".gembarq-grid");
     if (!el || !grid) return;
     const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length || 12;
     pending = { kind: "resize", w: selectedWidget.w, grid, widgetLeft: el.getBoundingClientRect().left, cols };
@@ -486,7 +486,7 @@
         >
           {#if runtime}
             {#key runtime}
-              <GigiApp {runtime} designMode={true} />
+              <GembarqApp {runtime} designMode={true} />
             {/key}
           {:else if !ir}
             <p class="canvas-empty muted">Building…</p>

@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-sema/tests/sema_tests.rs
+source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
 error[E1201]: 'global.line_id' is writable only by [Login]; this write is in '@app'

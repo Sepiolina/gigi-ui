@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { parseScenarioFile, type MockScenarioFile } from "@gigiui/mock-sim";
+  import { parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
 
   /**
    * Scenario editor (RFC-001 §8.5): the app's `<app>.mocks.json` as text, checked as you type.

@@ -3,7 +3,7 @@
  * Deterministic IR JSON Schema, Descriptor Catalog, and TypeScript codegen (RFC-001 D-25).
  *
  * Usage:
- *   node scripts/codegen-ir.mjs              # runs `gigiui-c schema` then generates TS
+ *   node scripts/codegen-ir.mjs              # runs `gembarq-c schema` then generates TS
  *   node scripts/codegen-ir.mjs --skip-rust  # regenerates TS from existing schema JSON files
  */
 
@@ -34,7 +34,7 @@ if (!skipRust) {
     [
       "run",
       "-p",
-      "gigiui-c",
+      "gembarq-c",
       "--",
       "schema",
       "--out",
@@ -57,7 +57,7 @@ const irSchema = JSON.parse(fs.readFileSync(irSchemaPath, "utf8"));
 const bannerComment = [
   "/*",
   " * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.",
-  " * Generated from crates/gigiui-ir via `node scripts/codegen-ir.mjs` (RFC-001 D-25).",
+  " * Generated from crates/gembarq-ir via `node scripts/codegen-ir.mjs` (RFC-001 D-25).",
   " */",
 ].join("\n");
 
@@ -147,7 +147,7 @@ fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8"
 
 // Edit-engine contract (RFC-001 §8.3): EditCommand, Snapshot, results, view model.
 const editSchema = JSON.parse(fs.readFileSync(editSchemaPath, "utf8"));
-const editBanner = bannerComment.replace("crates/gigiui-ir", "crates/gigiui-edit");
+const editBanner = bannerComment.replace("crates/gembarq-ir", "crates/gembarq-edit");
 const rawEditTs = await compile(editSchema, "EditContract", {
   bannerComment: editBanner,
   unreachableDefinitions: true,

@@ -1,0 +1,763 @@
+//! Station boot and the per-package service bundle (RFC-001 §10.2, §10.3, §10.5, §9.9).
+//!
+//! `apps/station-tauri` is a thin Tauri adapter over [`StationHost`]: each `plugin:gembarq-host|…`
+//! command forwards its wire arguments here. Everything Tauri-specific (windows, native dialogs,
+//! `Channel`s, the asset URI scheme) stays in the adapter; everything else is tested here with
+//! plain `cargo test`.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, RwLock};
+use std::time::Duration;
+
+use futures_util::StreamExt;
+use gembarq_pkg::verify::{TrustLevel, VerifyOptions, verify};
+use serde::Serialize;
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+
+use crate::audio::{AudioService, AudioSink};
+use crate::config::StationConfig;
+use crate::http::{HttpEngine, HttpLimits};
+use crate::net::NetworkPolicy;
+use crate::package::{
+    LoadOrigin, PackageCache, PackageSource, SharedVerifier, source_from_config,
+    verifier_from_config,
+};
+use crate::scope::{FileHandle, ScopeError, ScopeRegistry};
+use crate::transport::{DirectHttp, SharedTransport};
+use crate::watch::WatchService;
+
+/// IR format this Station runs (must match `gembarq-ir`'s `IR_VERSION`).
+pub const SUPPORTED_IR_VERSION: u32 = 1;
+
+/// Behavior contracts compiled into this Station (§10.9: static linking only).
+pub const SUPPORTED_BEHAVIORS: [&str; 8] = [
+    "AudioCue@1",
+    "FilePicker@1",
+    "FileWatcher@1",
+    "HttpClient@1",
+    "HttpStream@1",
+    "KeyInput@1",
+    "Timer@1",
+    "Toast@1",
+];
+
+/// Host capabilities this Station provides.
+pub const SUPPORTED_CAPABILITIES: [&str; 4] = ["audio", "dialog", "http", "watch"];
+
+/// Runtime version checked against the manifest's `requires.runtime` range.
+pub const RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
+
+/// Boot stage that failed, shown on the Station error screen.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum BootStage {
+    /// `station.toml` missing or invalid.
+    Config,
+    /// Trust policy or transport could not be built from `station.toml`.
+    Setup,
+    /// Neither the source nor the last-known-good cache gave a verified package.
+    Package,
+    /// The package needs a runtime, behavior, capability, profile or config key this Station
+    /// does not have.
+    Requirements,
+}
+
+/// Boot failure: the Station shows an error screen instead of crashing (§10.2 step 3).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BootError {
+    /// Failed stage.
+    pub stage: BootStage,
+    /// Human-readable reason.
+    pub message: String,
+    /// Station id, when `station.toml` was readable.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub station_id: Option<String>,
+    /// Path of the `station.toml` that was used.
+    pub config_path: String,
+}
+
+impl std::fmt::Display for BootError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "boot failed ({:?}): {}", self.stage, self.message)
+    }
+}
+
+impl std::error::Error for BootError {}
+
+/// Trust summary for the chrome (the `DevUnsigned` pill cannot be hidden by the app).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TrustInfo {
+    /// `dev_unsigned` or `dev_signed`.
+    pub level: &'static str,
+    /// Key ids of the signatures that verified.
+    pub key_ids: Vec<String>,
+}
+
+/// Package summary (Station "About" and logs).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PackageInfo {
+    /// Package name.
+    pub name: String,
+    /// App version.
+    pub version: String,
+    /// Anti-rollback sequence.
+    pub sequence: u64,
+    /// Payload digest (`blake3:<hex>`).
+    pub digest: String,
+    /// Source kind (`local_file`, `lan_folder`, `static_http`).
+    pub source_kind: &'static str,
+    /// Where the package was read from.
+    pub origin: String,
+    /// `Some(reason)` when the source failed and the last-known-good cache was used.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cache_reason: Option<String>,
+}
+
+/// `boot` result (§10.2 step 5).
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BootInfo {
+    /// The app IR (`ir.json` from the payload).
+    pub ir: Value,
+    /// Trust level and key ids.
+    pub trust: TrustInfo,
+    /// Read-only `[config]` values for the app's `config { }` block.
+    pub config_view: Value,
+    /// Base URL for package assets; filled in by the adapter (it depends on the platform).
+    pub assets_base: String,
+    /// Package summary.
+    pub package: PackageInfo,
+    /// Station id from `station.toml`.
+    pub station_id: String,
+    /// Kiosk mode.
+    pub kiosk: bool,
+    /// `ApiTransport` description.
+    pub transport: String,
+}
+
+/// `pkg_status` events (§9.9, D-21).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PkgUpdate {
+    /// A newer verified package is available; the webview applies it at the next safe point.
+    UpdateAvailable {
+        /// New app version.
+        version: String,
+        /// New sequence.
+        sequence: u64,
+    },
+    /// A newer package was seen but failed verification; the current one keeps running.
+    Rejected {
+        /// Why.
+        message: String,
+    },
+}
+
+/// Receives package update events (a Tauri `Channel` in Station).
+pub type PkgSink = Arc<dyn Fn(PkgUpdate) + Send + Sync>;
+
+/// `dialog_save_as` result (`SaveOutcome` in `@gembarq/host-bridge`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "tag")]
+pub enum SaveOutcome {
+    /// Copied to the chosen file; `name` is its file name (never the full path).
+    Saved {
+        /// File name.
+        name: String,
+    },
+    /// The user cancelled the dialog.
+    Cancelled,
+}
+
+/// An OS file drop delivered to the webview (§10.5). Coordinates are physical pixels relative
+/// to the window's client area; `runtime-svelte` hit-tests them against `FileDropZone` bounds.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DropEvent {
+    /// X in physical pixels.
+    pub x: f64,
+    /// Y in physical pixels.
+    pub y: f64,
+    /// Handles registered under the current station scope.
+    pub files: Vec<FileHandle>,
+}
+
+/// Options that do not come from `station.toml`.
+#[derive(Clone)]
+pub struct BootOptions {
+    /// Path of `station.toml`.
+    pub config_path: PathBuf,
+    /// `GEMBARQ_ENV` (D-27).
+    pub gembarq_env: Option<String>,
+    /// Root for per-scope temp directories.
+    pub temp_root: PathBuf,
+    /// Audio output (a `RodioSink` in release builds, `NullSink` in tests).
+    pub audio: Arc<dyn AudioSink>,
+    /// HTTP limits.
+    pub limits: HttpLimits,
+    /// `FileWatcher` poll interval.
+    pub watch_poll: Duration,
+}
+
+impl std::fmt::Debug for BootOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BootOptions")
+            .field("config_path", &self.config_path)
+            .field("gembarq_env", &self.gembarq_env)
+            .field("temp_root", &self.temp_root)
+            .finish_non_exhaustive()
+    }
+}
+
+impl BootOptions {
+    /// Defaults: `station.toml` from [`StationConfig::default_path`], `GEMBARQ_ENV` from the
+    /// environment, temp files under the OS temp dir.
+    #[must_use]
+    pub fn from_env(audio: Arc<dyn AudioSink>) -> Self {
+        Self {
+            config_path: StationConfig::default_path(),
+            gembarq_env: std::env::var("GEMBARQ_ENV").ok(),
+            temp_root: std::env::temp_dir().join("gembarq-station"),
+            audio,
+            limits: HttpLimits::default(),
+            watch_poll: Duration::from_secs(1),
+        }
+    }
+}
+
+/// Services for one loaded package. Replaced as a whole on package reload.
+pub struct Station {
+    /// Parsed `station.toml`.
+    pub config: StationConfig,
+    /// Scope registry.
+    pub scopes: Arc<ScopeRegistry>,
+    /// HTTP + SSE engine.
+    pub http: Arc<HttpEngine>,
+    /// Folder watchers.
+    pub watch: WatchService,
+    /// Audio cues.
+    pub audio: AudioService,
+    info: BootInfo,
+    payload: BTreeMap<String, Vec<u8>>,
+    source: Box<dyn PackageSource>,
+    verifier: SharedVerifier,
+    cache: PackageCache,
+    /// Open scopes in opening order; OS drops go to the newest one (the current station).
+    scope_stack: Mutex<Vec<String>>,
+    /// Cancels the update watcher.
+    shutdown: CancellationToken,
+}
+
+impl std::fmt::Debug for Station {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Station")
+            .field("station_id", &self.config.station_id)
+            .field("package", &self.info.package)
+            .finish_non_exhaustive()
+    }
+}
+
+fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+impl Station {
+    /// Runs the boot sequence (§10.2 steps 1–4).
+    pub async fn boot(opts: &BootOptions) -> Result<Self, BootError> {
+        let config_path = opts.config_path.display().to_string();
+        let fail = |stage, message: String, station_id: Option<&str>| BootError {
+            stage,
+            message,
+            station_id: station_id.map(str::to_string),
+            config_path: config_path.clone(),
+        };
+        let config = StationConfig::load(&opts.config_path)
+            .map_err(|e| fail(BootStage::Config, e.to_string(), None))?;
+        let sid = Some(config.station_id.as_str());
+        let transport: SharedTransport = Arc::new(
+            DirectHttp::new(&config.profiles)
+                .map_err(|e| fail(BootStage::Setup, e.to_string(), sid))?,
+        );
+        let source = source_from_config(&config.package, Arc::clone(&transport))
+            .map_err(|e| fail(BootStage::Setup, e.to_string(), sid))?;
+        let verifier = verifier_from_config(&config.trust, opts.gembarq_env.as_deref())
+            .map_err(|e| fail(BootStage::Setup, e.to_string(), sid))?;
+        let cache = PackageCache::new(&config.package.cache_dir);
+        let loaded = cache
+            .load(
+                source.as_ref(),
+                verifier.as_ref(),
+                &config.station_id,
+                &VerifyOptions::default(),
+            )
+            .await
+            .map_err(|e| fail(BootStage::Package, e.to_string(), sid))?;
+        let pkg = loaded.package;
+        let payload = gembarq_pkg::tar::read(&pkg.payload)
+            .map_err(|e| fail(BootStage::Package, format!("payload: {e}"), sid))?;
+        let ir: Value = payload
+            .get("ir.json")
+            .ok_or_else(|| "payload has no ir.json".to_string())
+            .and_then(|b| serde_json::from_slice(b).map_err(|e| format!("ir.json: {e}")))
+            .map_err(|m| fail(BootStage::Package, m, sid))?;
+        check_requires(&pkg.manifest, &ir, &config)
+            .map_err(|m| fail(BootStage::Requirements, m, sid))?;
+        let policy = NetworkPolicy::from_manifest(&pkg.manifest, &config)
+            .map_err(|m| fail(BootStage::Requirements, m, sid))?;
+
+        let temp_root = opts.temp_root.join(sanitize_id(&config.station_id));
+        let _ = std::fs::remove_dir_all(&temp_root);
+        let scopes = Arc::new(ScopeRegistry::new(temp_root));
+        let profiles: BTreeSet<String> = config.profiles.keys().cloned().collect();
+        let http = Arc::new(HttpEngine::new(
+            policy,
+            Arc::clone(&transport),
+            Arc::clone(&scopes),
+            profiles,
+            opts.limits,
+        ));
+        let watch = WatchService::new(
+            Arc::clone(&scopes),
+            config.watch.allowed_dirs.clone(),
+            opts.watch_poll,
+        );
+        let audio = AudioService::new(Arc::clone(&opts.audio)).with_package_assets(&payload);
+        let (origin, cache_reason) = match loaded.origin {
+            LoadOrigin::Source(o) => (o, None),
+            LoadOrigin::Cache { reason } => {
+                (cache.package_path().display().to_string(), Some(reason))
+            }
+        };
+        let info = BootInfo {
+            ir,
+            trust: TrustInfo {
+                level: match pkg.trust_level {
+                    TrustLevel::DevUnsigned => "dev_unsigned",
+                    TrustLevel::DevSigned => "dev_signed",
+                },
+                key_ids: pkg
+                    .valid_signatures
+                    .iter()
+                    .map(|s| s.key_id.clone())
+                    .collect(),
+            },
+            config_view: config.config_json(),
+            assets_base: String::new(),
+            package: PackageInfo {
+                name: pkg.manifest.name.clone(),
+                version: pkg.manifest.version.clone(),
+                sequence: pkg.manifest.sequence,
+                digest: pkg.manifest.payload.digest.clone(),
+                source_kind: source.describe().kind,
+                origin,
+                cache_reason,
+            },
+            station_id: config.station_id.clone(),
+            kiosk: config.kiosk,
+            transport: transport.describe(),
+        };
+        Ok(Self {
+            config,
+            scopes,
+            http,
+            watch,
+            audio,
+            info,
+            payload,
+            source,
+            verifier,
+            cache,
+            scope_stack: Mutex::new(Vec::new()),
+            shutdown: CancellationToken::new(),
+        })
+    }
+
+    /// The `boot` result.
+    #[must_use]
+    pub fn info(&self) -> &BootInfo {
+        &self.info
+    }
+
+    /// `scope_open`.
+    pub fn scope_open(&self, scope_id: &str, parent: Option<&str>) -> Result<(), ScopeError> {
+        self.scopes.open(scope_id, parent)?;
+        lock(&self.scope_stack).push(scope_id.to_string());
+        Ok(())
+    }
+
+    /// `scope_close`: also cancels everything the scope owns (requests, streams, watchers).
+    pub fn scope_close(&self, scope_id: &str) {
+        self.scopes.close(scope_id);
+        let scopes = &self.scopes;
+        lock(&self.scope_stack).retain(|s| scopes.is_open(s));
+    }
+
+    /// The scope that receives OS drops: the most recently opened scope that is still open.
+    #[must_use]
+    pub fn drop_scope(&self) -> Option<String> {
+        let mut stack = lock(&self.scope_stack);
+        stack.retain(|s| self.scopes.is_open(s));
+        stack.last().cloned()
+    }
+
+    /// Registers picked or dropped files under `scope_id`. Directories and unreadable entries
+    /// are skipped.
+    pub fn register_paths(
+        &self,
+        scope_id: &str,
+        paths: &[PathBuf],
+    ) -> Result<Vec<FileHandle>, ScopeError> {
+        if !self.scopes.is_open(scope_id) {
+            return Err(ScopeError::UnknownScope(scope_id.to_string()));
+        }
+        let mut out = Vec::new();
+        for p in paths {
+            if p.is_file() {
+                out.push(self.scopes.register_file(scope_id, p, None)?);
+            }
+        }
+        Ok(out)
+    }
+
+    /// An OS drop: registers the files under [`Self::drop_scope`]. `None` when no scope is
+    /// open or no dropped entry is a file.
+    #[must_use]
+    pub fn os_drop(&self, x: f64, y: f64, paths: &[PathBuf]) -> Option<DropEvent> {
+        let scope = self.drop_scope()?;
+        let files = self.register_paths(&scope, paths).ok()?;
+        (!files.is_empty()).then_some(DropEvent { x, y, files })
+    }
+
+    /// Checks a `dialog_save_as` request before the dialog opens; returns the handle's name.
+    pub fn save_as_source(&self, scope_id: &str, file_id: &str) -> Result<String, ScopeError> {
+        if !self.scopes.is_open(scope_id) {
+            return Err(ScopeError::UnknownScope(scope_id.to_string()));
+        }
+        Ok(self.scopes.file_path(file_id)?.1.name)
+    }
+
+    /// Copies the handle's file to `dest` (chosen in the native Save dialog).
+    pub async fn save_copy(&self, file_id: &str, dest: &Path) -> Result<SaveOutcome, ScopeError> {
+        let (src, _) = self.scopes.file_path(file_id)?;
+        let tmp = dest.with_extension("gembarq-partial");
+        tokio::fs::copy(&src, &tmp)
+            .await
+            .map_err(|e| ScopeError::Io(format!("cannot save file: {e}")))?;
+        tokio::fs::rename(&tmp, dest).await.map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            ScopeError::Io(format!("cannot save file: {e}"))
+        })?;
+        Ok(SaveOutcome::Saved {
+            name: dest
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        })
+    }
+
+    /// A package asset for the `gembarq-asset` URI scheme: `<digest hex>/<path under assets/>`.
+    /// The digest must be the running package's, so a stale page cannot read a newer package.
+    #[must_use]
+    pub fn asset(&self, request_path: &str) -> Option<(&[u8], &'static str)> {
+        let (digest, path) = request_path.trim_start_matches('/').split_once('/')?;
+        let own = self.info.package.digest.strip_prefix("blake3:")?;
+        if digest != own
+            || path
+                .split('/')
+                .any(|s| s.is_empty() || s == "." || s == "..")
+        {
+            return None;
+        }
+        let bytes = self.payload.get(&format!("assets/{path}"))?;
+        Some((bytes, asset_mime(path)))
+    }
+
+    /// `pkg_status` updates: watches the source and reports newer verified packages. Ends on
+    /// [`Self::shutdown`].
+    pub fn watch_updates(self: &Arc<Self>, sink: PkgSink) {
+        let Some(mut updates) = self.source.updates(&self.config.station_id) else {
+            return;
+        };
+        let me = Arc::clone(self);
+        tokio::spawn(async move {
+            loop {
+                let notice = tokio::select! {
+                    () = me.shutdown.cancelled() => return,
+                    n = updates.next() => n,
+                };
+                if notice.is_none() {
+                    return;
+                }
+                if let Some(ev) = me.check_update().await {
+                    sink(ev);
+                }
+            }
+        });
+    }
+
+    /// Fetches and verifies the source's package without accepting it.
+    async fn check_update(&self) -> Option<PkgUpdate> {
+        let raw = self.source.fetch(&self.config.station_id).await.ok()?;
+        let store = self.cache.sequence_store();
+        match verify(
+            &raw.bytes,
+            self.verifier.as_ref(),
+            &store,
+            &VerifyOptions::default(),
+        ) {
+            Ok(p) if p.manifest.sequence > self.info.package.sequence => {
+                Some(PkgUpdate::UpdateAvailable {
+                    version: p.manifest.version,
+                    sequence: p.manifest.sequence,
+                })
+            }
+            Ok(_) => None,
+            Err(e) => Some(PkgUpdate::Rejected {
+                message: format!("{}: {e}", raw.origin),
+            }),
+        }
+    }
+
+    /// Closes every scope and stops the update watcher (app shutdown or reload).
+    pub fn shutdown(&self) {
+        self.shutdown.cancel();
+        self.scopes.close_all();
+        lock(&self.scope_stack).clear();
+    }
+}
+
+/// Owns the current [`Station`] and boots or reboots it.
+#[derive(Debug)]
+pub struct StationHost {
+    opts: BootOptions,
+    /// Serializes boots; holds the last result.
+    boot: tokio::sync::Mutex<Option<Result<Arc<Station>, BootError>>>,
+    current: RwLock<Option<Arc<Station>>>,
+}
+
+impl StationHost {
+    /// Creates the host; nothing is loaded until [`Self::boot`].
+    #[must_use]
+    pub fn new(opts: BootOptions) -> Self {
+        Self {
+            opts,
+            boot: tokio::sync::Mutex::new(None),
+            current: RwLock::new(None),
+        }
+    }
+
+    /// Boot options.
+    #[must_use]
+    pub fn options(&self) -> &BootOptions {
+        &self.opts
+    }
+
+    /// `boot`: boots on the first call (and after [`Self::reload`] or a failed boot), then
+    /// returns the cached result.
+    pub async fn boot(&self) -> Result<Arc<Station>, BootError> {
+        let mut slot = self.boot.lock().await;
+        if let Some(Ok(st)) = slot.as_ref() {
+            return Ok(Arc::clone(st));
+        }
+        let result = Station::boot(&self.opts).await.map(Arc::new);
+        *self
+            .current
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner) = result.as_ref().ok().cloned();
+        *slot = Some(result.clone());
+        result
+    }
+
+    /// The booted station, if any.
+    #[must_use]
+    pub fn current(&self) -> Option<Arc<Station>> {
+        self.current
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Shuts the current station down; the next [`Self::boot`] loads the package again (D-21:
+    /// the webview calls this at a safe point, then boots).
+    pub async fn reload(&self) {
+        let mut slot = self.boot.lock().await;
+        if let Some(st) = self
+            .current
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .take()
+        {
+            st.shutdown();
+        }
+        *slot = None;
+    }
+
+    /// App exit.
+    pub fn shutdown(&self) {
+        if let Some(st) = self.current() {
+            st.shutdown();
+        }
+    }
+}
+
+/// Checks `requires` (runtime range, IR version, behaviors, capabilities, profiles, config keys).
+pub fn check_requires(
+    manifest: &gembarq_pkg::Manifest,
+    ir: &Value,
+    config: &StationConfig,
+) -> Result<(), String> {
+    let mut problems = Vec::new();
+    if manifest.compiler.ir_version != SUPPORTED_IR_VERSION {
+        problems.push(format!(
+            "IR version {} is not supported (this Station runs IR {SUPPORTED_IR_VERSION})",
+            manifest.compiler.ir_version
+        ));
+    }
+    match version_in_range(RUNTIME_VERSION, &manifest.requires.runtime) {
+        Ok(true) => {}
+        Ok(false) => problems.push(format!(
+            "package needs runtime `{}`, this Station is {RUNTIME_VERSION}",
+            manifest.requires.runtime
+        )),
+        Err(e) => problems.push(format!("requires.runtime: {e}")),
+    }
+    let missing = |want: &[String], have: &[&str]| -> Vec<String> {
+        want.iter()
+            .filter(|w| !have.contains(&w.as_str()))
+            .cloned()
+            .collect()
+    };
+    let b = missing(&manifest.requires.behaviors, &SUPPORTED_BEHAVIORS);
+    if !b.is_empty() {
+        problems.push(format!("unsupported behaviors: {}", b.join(", ")));
+    }
+    let c = missing(
+        &manifest.requires.host_capabilities,
+        &SUPPORTED_CAPABILITIES,
+    );
+    if !c.is_empty() {
+        problems.push(format!("unsupported host capabilities: {}", c.join(", ")));
+    }
+    let p: Vec<String> = manifest
+        .requires
+        .profiles
+        .iter()
+        .filter(|p| !config.profiles.contains_key(*p))
+        .cloned()
+        .collect();
+    if !p.is_empty() {
+        problems.push(format!(
+            "station.toml has no [profiles.{}]",
+            p.join("], [profiles.")
+        ));
+    }
+    let required_keys: Vec<String> = ir
+        .get("config")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter(|c| c.get("default").is_none_or(Value::is_null))
+        .filter_map(|c| c.get("key").and_then(Value::as_str))
+        .filter(|k| !config.config.contains_key(*k))
+        .map(str::to_string)
+        .collect();
+    if !required_keys.is_empty() {
+        problems.push(format!(
+            "station.toml [config] is missing {}",
+            required_keys.join(", ")
+        ));
+    }
+    if problems.is_empty() {
+        Ok(())
+    } else {
+        Err(problems.join("; "))
+    }
+}
+
+fn parse_version(s: &str) -> Result<(u64, u64, u64), String> {
+    let core = s.split(['-', '+']).next().unwrap_or(s);
+    let mut it = core.split('.').map(|p| {
+        p.trim()
+            .parse::<u64>()
+            .map_err(|_| format!("bad version `{s}`"))
+    });
+    let mut next = || it.next().unwrap_or(Ok(0));
+    Ok((next()?, next()?, next()?))
+}
+
+/// `version` satisfies every comma-separated comparator (`>=`, `>`, `<=`, `<`, `=`) in `range`.
+pub fn version_in_range(version: &str, range: &str) -> Result<bool, String> {
+    let v = parse_version(version)?;
+    for part in range.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let (op, rest) = ["<=", ">=", "<", ">", "="]
+            .iter()
+            .find_map(|op| part.strip_prefix(op).map(|r| (*op, r)))
+            .unwrap_or(("=", part));
+        let r = parse_version(rest.trim())?;
+        let ok = match op {
+            ">=" => v >= r,
+            ">" => v > r,
+            "<=" => v <= r,
+            "<" => v < r,
+            _ => v == r,
+        };
+        if !ok {
+            return Ok(false);
+        }
+    }
+    Ok(true)
+}
+
+fn sanitize_id(id: &str) -> String {
+    id.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '_' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+fn asset_mime(path: &str) -> &'static str {
+    let ext = path.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase());
+    match ext.as_deref() {
+        Some("png") => "image/png",
+        Some("jpg" | "jpeg") => "image/jpeg",
+        Some("svg") => "image/svg+xml",
+        Some("gif") => "image/gif",
+        Some("webp") => "image/webp",
+        Some("wav") => "audio/wav",
+        Some("woff2") => "font/woff2",
+        Some("ttf") => "font/ttf",
+        Some("css") => "text/css",
+        Some("json") => "application/json",
+        _ => "application/octet-stream",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn version_ranges() {
+        assert_eq!(version_in_range("0.1.0", ">=0.1.0, <0.2.0"), Ok(true));
+        assert_eq!(version_in_range("0.2.0", ">=0.1.0, <0.2.0"), Ok(false));
+        assert_eq!(version_in_range("0.1.5", ">0.1.0"), Ok(true));
+        assert_eq!(version_in_range("1.0.0", "=1.0"), Ok(true));
+        assert!(version_in_range("0.1.0", ">=x").is_err());
+    }
+
+    #[test]
+    fn asset_paths_need_the_digest() {
+        assert_eq!(asset_mime("img/logo.PNG"), "image/png");
+        assert_eq!(sanitize_id("LINE01/ST 07"), "LINE01_ST_07");
+    }
+}

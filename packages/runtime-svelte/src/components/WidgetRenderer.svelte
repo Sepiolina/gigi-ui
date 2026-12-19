@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { FileHandle } from "@gigiui/host-bridge";
-  import type { IrWidget } from "@gigiui/ir-types";
+  import type { FileHandle } from "@gembarq/host-bridge";
+  import type { IrWidget } from "@gembarq/ir-types";
   import {
     isRecordValue,
     makeFileValue,
-    type GigiRuntime,
+    type GembarqRuntime,
     type RuntimeValue,
-  } from "@gigiui/runtime-core";
+  } from "@gembarq/runtime-core";
   import {
     matchesAcceptExtensions,
     type FileDropZoneRegistry,
@@ -24,7 +24,7 @@
 
   interface Props {
     widget: IrWidget;
-    runtime: GigiRuntime;
+    runtime: GembarqRuntime;
     rev: number;
     designMode: boolean;
     dropRegistry?: FileDropZoneRegistry;
@@ -121,7 +121,7 @@
 
 {#if visible || designMode}
   <div
-    class={hasSpan ? "gigi-span" : undefined}
+    class={hasSpan ? "gembarq-span" : undefined}
     data-design-hidden={designMode && !visible ? "true" : undefined}
     style={hasSpan ? spanStyle : undefined}
     data-widget-id={widget.id}
@@ -133,8 +133,8 @@
       {@const gap = asNumber(evalProp("gap"), 12)}
       {@const padding = asNumber(evalProp("padding"), 0)}
       <div
-        class="gigi-grid"
-        style={`--gigi-cols:${cols};--gigi-gap:${gap}px;--gigi-padding:${padding}px;`}
+        class="gembarq-grid"
+        style={`--gembarq-cols:${cols};--gembarq-gap:${gap}px;--gembarq-padding:${padding}px;`}
       >
         {#each widget.children as child (child.id)}
           <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
@@ -149,7 +149,7 @@
       {@const justify = asText(evalProp("justify"), "")}
       {@const wrap = asBool(evalProp("wrap"), false)}
       <div
-        class="gigi-flex"
+        class="gembarq-flex"
         style={`flex-direction:${dir};gap:${gap}px;padding:${padding}px;${align ? `align-items:${align};` : ""}${justify ? `justify-content:${justify};` : ""}${wrap ? "flex-wrap:wrap;" : ""}`}
       >
         {#each widget.children as child (child.id)}
@@ -160,9 +160,9 @@
     {:else if widget.kind === "Panel"}
       {@const title = asText(evalProp("title"), "")}
       {@const padding = asNumber(evalProp("padding"), 16)}
-      <section class="gigi-panel" style={`padding:${padding}px;`}>
+      <section class="gembarq-panel" style={`padding:${padding}px;`}>
         {#if title}
-          <h2 class="gigi-panel-title">{title}</h2>
+          <h2 class="gembarq-panel-title">{title}</h2>
         {/if}
         {#each widget.children as child (child.id)}
           <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
@@ -174,7 +174,7 @@
       {@const boundKey = asText(readBound("active"), "")}
       {@const firstKey = tabs[0] ? asText(tabs[0].props["key"] ? runtime.evalPureExpr(tabs[0].props["key"]) : tabs[0].props["title"] ? runtime.evalPureExpr(tabs[0].props["title"]) : undefined, "0") : ""}
       {@const currentKey = boundKey || localActiveTab || firstKey}
-      <div class="gigi-tabs">
+      <div class="gembarq-tabs">
         <div role="tablist" style="display:flex;gap:8px;margin-bottom:10px;">
           {#each tabs as tab, idx (tab.id)}
             {@const tabTitle = tab.props["title"] ? asText(runtime.evalPureExpr(tab.props["title"]), `Tab ${idx + 1}`) : `Tab ${idx + 1}`}
@@ -183,7 +183,7 @@
               type="button"
               role="tab"
               aria-selected={currentKey === tabKey}
-              class="gigi-btn"
+              class="gembarq-btn"
               data-variant={currentKey === tabKey ? "primary" : "secondary"}
               onclick={() => {
                 localActiveTab = tabKey;
@@ -217,29 +217,29 @@
       {@const text = asText(evalProp("text"), "")}
       {@const level = Math.min(6, Math.max(1, Math.round(asNumber(evalProp("level"), 1))))}
       {#if level === 1}
-        <h1 class="gigi-heading" style="font-size:28px;">{text}</h1>
+        <h1 class="gembarq-heading" style="font-size:28px;">{text}</h1>
       {:else if level === 2}
-        <h2 class="gigi-heading" style="font-size:22px;">{text}</h2>
+        <h2 class="gembarq-heading" style="font-size:22px;">{text}</h2>
       {:else}
-        <h3 class="gigi-heading" style="font-size:18px;">{text}</h3>
+        <h3 class="gembarq-heading" style="font-size:18px;">{text}</h3>
       {/if}
 
     {:else if widget.kind === "Text"}
       {@const text = asText(evalProp("text"), "")}
       {@const muted = asBool(evalProp("muted"), false)}
       {@const size = enumVariantLower(evalProp("size"), "md")}
-      <p class="gigi-text" data-muted={muted} data-size={size}>{text}</p>
+      <p class="gembarq-text" data-muted={muted} data-size={size}>{text}</p>
 
     {:else if widget.kind === "StatusBanner"}
       {@const text = asText(evalProp("text"), "")}
       {@const size = enumVariantLower(evalProp("size"), "md")}
-      <div class="gigi-banner" data-tone={tone} data-size={size} role="status">
+      <div class="gembarq-banner" data-tone={tone} data-size={size} role="status">
         {text}
       </div>
 
     {:else if widget.kind === "Badge"}
       {@const text = asText(evalProp("text"), "")}
-      <span class="gigi-badge" data-tone={tone}>{text}</span>
+      <span class="gembarq-badge" data-tone={tone}>{text}</span>
 
     {:else if widget.kind === "Button"}
       {@const text = asText(evalProp("text"), "")}
@@ -247,7 +247,7 @@
       {@const busy = asBool(evalProp("busy"), false)}
       <button
         type="button"
-        class="gigi-btn"
+        class="gembarq-btn"
         data-variant={variant}
         data-busy={busy}
         disabled={!enabled || busy}
@@ -266,11 +266,11 @@
       {@const placeholder = asText(evalProp("placeholder"), "")}
       {@const readonly = asBool(evalProp("readonly"), false)}
       {@const val = asText(readBound("bind"), "")}
-      <label class="gigi-field">
-        {#if label}<span class="gigi-field-label">{label}</span>{/if}
+      <label class="gembarq-field">
+        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
         <input
           type="text"
-          class="gigi-input"
+          class="gembarq-input"
           value={val}
           {placeholder}
           {readonly}
@@ -294,11 +294,11 @@
       {@const max = evalProp("max")}
       {@const step = evalProp("step")}
       {@const val = asNumber(readBound("bind"), 0)}
-      <label class="gigi-field">
-        {#if label}<span class="gigi-field-label">{label}</span>{/if}
+      <label class="gembarq-field">
+        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
         <input
           type="number"
-          class="gigi-input"
+          class="gembarq-input"
           value={val}
           min={typeof min === "number" ? min : undefined}
           max={typeof max === "number" ? max : undefined}
@@ -325,10 +325,10 @@
       {@const rawOpts = evalProp("options")}
       {@const options = Array.isArray(rawOpts) ? rawOpts.map((o) => asText(o)) : []}
       {@const val = asText(readBound("bind"), options[0] ?? "")}
-      <label class="gigi-field">
-        {#if label}<span class="gigi-field-label">{label}</span>{/if}
+      <label class="gembarq-field">
+        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
         <select
-          class="gigi-input"
+          class="gembarq-input"
           value={val}
           disabled={!enabled}
           onchange={(ev) => {
@@ -370,7 +370,7 @@
       {@const hint = asText(evalProp("hint"), "Drop files here")}
       <div
         bind:this={dropZoneEl}
-        class="gigi-dropzone"
+        class="gembarq-dropzone"
         data-drag-over={dragOver}
         role="region"
         aria-label={hint}
@@ -391,28 +391,28 @@
       {@const max = Math.max(1, asNumber(evalProp("max"), 100))}
       {@const label = asText(evalProp("label"), "")}
       {@const pct = Math.min(100, Math.max(0, (value / max) * 100))}
-      <div class="gigi-field">
-        {#if label}<span class="gigi-field-label">{label}</span>{/if}
+      <div class="gembarq-field">
+        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
         <div
-          class="gigi-progress-track"
+          class="gembarq-progress-track"
           role="progressbar"
           aria-valuenow={value}
           aria-valuemin={0}
           aria-valuemax={max}
         >
-          <div class="gigi-progress-fill" style={`width:${pct}%;`}></div>
+          <div class="gembarq-progress-fill" style={`width:${pct}%;`}></div>
         </div>
       </div>
 
     {:else if widget.kind === "KeyValue"}
       {@const rawItems = evalProp("items")}
       {@const items = Array.isArray(rawItems) ? rawItems : []}
-      <dl class="gigi-kv" style="margin:0;">
+      <dl class="gembarq-kv" style="margin:0;">
         {#each items as item, idx (idx)}
           {#if isRecordValue(item)}
             <div>
-              <dt class="gigi-kv-label">{asText(item["label"], "")}</dt>
-              <dd class="gigi-kv-value" style="margin:2px 0 0 0;">{asText(item["value"], "")}</dd>
+              <dt class="gembarq-kv-label">{asText(item["label"], "")}</dt>
+              <dd class="gembarq-kv-value" style="margin:2px 0 0 0;">{asText(item["value"], "")}</dd>
             </div>
           {/if}
         {/each}

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { MockResponseRule } from "@gigiui/mock-sim";
+  import type { MockResponseRule } from "@gembarq/mock-sim";
   import { PREVIEW_KEYS, type PreviewCommand, type PreviewStatus } from "../preview/session.js";
 
   /**

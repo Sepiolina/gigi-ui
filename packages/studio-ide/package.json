@@ -1,5 +1,5 @@
 {
-  "name": "@gigiui/studio-ide",
+  "name": "@gembarq/studio-ide",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -14,11 +14,11 @@
     "@codemirror/lint": "^6.9.8",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.44.3",
-    "@gigiui/host-bridge": "workspace:*",
-    "@gigiui/ir-types": "workspace:*",
-    "@gigiui/mock-sim": "workspace:*",
-    "@gigiui/runtime-core": "workspace:*",
-    "@gigiui/runtime-svelte": "workspace:*",
+    "@gembarq/host-bridge": "workspace:*",
+    "@gembarq/ir-types": "workspace:*",
+    "@gembarq/mock-sim": "workspace:*",
+    "@gembarq/runtime-core": "workspace:*",
+    "@gembarq/runtime-svelte": "workspace:*",
     "svelte": "^5.61.1"
   },
   "scripts": {

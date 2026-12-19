@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { FieldView, StateFieldSpec } from "@gigiui/ir-types/edit";
+  import type { FieldView, StateFieldSpec } from "@gembarq/ir-types/edit";
   import { isIdentifier } from "../model/inspector.js";
 
   interface Props {

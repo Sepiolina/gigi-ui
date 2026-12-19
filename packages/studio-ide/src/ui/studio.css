@@ -1,4 +1,4 @@
-/* GIGI Studio shell (RFC-001 §8.1).
+/* Gembarq Studio shell (RFC-001 §8.1).
  *
  * One token set drives every pane. Layered surfaces (app → panel → raised) separate regions
  * instead of heavy borders; one accent colour marks selection and the single primary action
@@ -102,7 +102,7 @@
 /* ---------------------------------------------------------------- base */
 html, body { margin: 0; height: 100%; background: var(--st-bg); color: var(--st-fg); font: 13px/1.45 var(--st-font); -webkit-font-smoothing: antialiased; }
 #app { height: 100%; }
-.studio *:not(:where(.gigi-root, .gigi-root *)) { box-sizing: border-box; }
+.studio *:not(:where(.gembarq-root, .gembarq-root *)) { box-sizing: border-box; }
 [hidden] { display: none !important; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .muted { color: var(--st-muted); }
@@ -111,14 +111,14 @@ code, kbd { font-family: var(--st-mono); }
 kbd { display: inline-block; min-width: 18px; padding: 0 4px; border: 1px solid var(--st-border-strong); border-bottom-width: 2px; border-radius: var(--st-r-sm); font-size: 10.5px; line-height: 15px; text-align: center; color: var(--st-muted); background: var(--st-raised); }
 .icon-svg { flex-shrink: 0; display: block; }
 ::selection { background: var(--st-accent-soft); }
-:focus-visible:not(:where(.gigi-root, .gigi-root *)) { outline: none; box-shadow: var(--st-ring); }
-.studio *:not(:where(.gigi-root, .gigi-root *)) { scrollbar-width: thin; scrollbar-color: var(--st-border-strong) transparent; }
+:focus-visible:not(:where(.gembarq-root, .gembarq-root *)) { outline: none; box-shadow: var(--st-ring); }
+.studio *:not(:where(.gembarq-root, .gembarq-root *)) { scrollbar-width: thin; scrollbar-color: var(--st-border-strong) transparent; }
 
 /* Buttons: one neutral style, a ghost icon style and a single primary style per area. */
-button:not(:where(.gigi-root, .gigi-root *)) { font: inherit; color: inherit; background: var(--st-raised); border: 1px solid var(--st-border-strong); border-radius: var(--st-r); min-height: 26px; padding: 2px 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.12s var(--st-ease), border-color 0.12s var(--st-ease), color 0.12s var(--st-ease); }
-button:hover:not(:disabled):not(:where(.gigi-root, .gigi-root *)) { background: var(--st-hover); border-color: var(--st-border-strong); }
-button:active:not(:disabled):not(:where(.gigi-root, .gigi-root *)) { background: var(--st-active); }
-button:disabled:not(:where(.gigi-root, .gigi-root *)) { opacity: 0.42; cursor: default; }
+button:not(:where(.gembarq-root, .gembarq-root *)) { font: inherit; color: inherit; background: var(--st-raised); border: 1px solid var(--st-border-strong); border-radius: var(--st-r); min-height: 26px; padding: 2px 10px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background 0.12s var(--st-ease), border-color 0.12s var(--st-ease), color 0.12s var(--st-ease); }
+button:hover:not(:disabled):not(:where(.gembarq-root, .gembarq-root *)) { background: var(--st-hover); border-color: var(--st-border-strong); }
+button:active:not(:disabled):not(:where(.gembarq-root, .gembarq-root *)) { background: var(--st-active); }
+button:disabled:not(:where(.gembarq-root, .gembarq-root *)) { opacity: 0.42; cursor: default; }
 button.btn { min-height: var(--st-ctl); padding: 0 12px; font-weight: 500; }
 button.btn.large { min-height: 36px; padding: 0 18px; font-size: 14px; }
 button.primary, button.btn.primary { background: var(--st-accent-bg); border-color: var(--st-accent-bg); color: var(--st-accent-fg); font-weight: 600; box-shadow: var(--st-shadow-sm); }
@@ -132,16 +132,16 @@ button.icon-btn.on, button.icon-btn[aria-pressed="true"] { color: var(--st-accen
 button.toggle[aria-pressed="true"] { background: var(--st-accent-soft); border-color: var(--st-accent); color: var(--st-accent); }
 
 /* Inputs: 28 px, quiet border, accent ring on focus. Code-valued fields use the mono font. */
-:is(input, select, textarea):not(:where(.gigi-root, .gigi-root *)) { font: 12.5px var(--st-mono); color: var(--st-fg); background: var(--st-input); border: 1px solid var(--st-border-strong); border-radius: var(--st-r); padding: 0 8px; min-height: var(--st-ctl); transition: border-color 0.12s var(--st-ease), box-shadow 0.12s var(--st-ease); }
-textarea:not(:where(.gigi-root, .gigi-root *)) { padding: 6px 8px; }
-select:not(:where(.gigi-root, .gigi-root *)) { font-family: var(--st-font); padding-right: 4px; cursor: pointer; }
-:is(input[type="checkbox"], input[type="radio"]):not(:where(.gigi-root, .gigi-root *)) { min-height: 0; accent-color: var(--st-accent); width: 14px; height: 14px; margin: 0; }
-input[type="search"]:not(:where(.gigi-root, .gigi-root *)) { font-family: var(--st-font); }
+:is(input, select, textarea):not(:where(.gembarq-root, .gembarq-root *)) { font: 12.5px var(--st-mono); color: var(--st-fg); background: var(--st-input); border: 1px solid var(--st-border-strong); border-radius: var(--st-r); padding: 0 8px; min-height: var(--st-ctl); transition: border-color 0.12s var(--st-ease), box-shadow 0.12s var(--st-ease); }
+textarea:not(:where(.gembarq-root, .gembarq-root *)) { padding: 6px 8px; }
+select:not(:where(.gembarq-root, .gembarq-root *)) { font-family: var(--st-font); padding-right: 4px; cursor: pointer; }
+:is(input[type="checkbox"], input[type="radio"]):not(:where(.gembarq-root, .gembarq-root *)) { min-height: 0; accent-color: var(--st-accent); width: 14px; height: 14px; margin: 0; }
+input[type="search"]:not(:where(.gembarq-root, .gembarq-root *)) { font-family: var(--st-font); }
 .studio input::placeholder, .studio textarea::placeholder { color: var(--st-subtle); }
-:is(input, select, textarea):hover:not(:disabled):not(:where(.gigi-root, .gigi-root *)) { border-color: var(--st-subtle); }
-:is(input, select, textarea):focus:not(:where(.gigi-root, .gigi-root *)) { outline: none; border-color: var(--st-accent); box-shadow: 0 0 0 3px var(--st-accent-soft); }
-:is(input, select, textarea):disabled:not(:where(.gigi-root, .gigi-root *)) { opacity: 0.55; cursor: not-allowed; }
-:is(input, textarea)[aria-invalid="true"]:not(:where(.gigi-root, .gigi-root *)) { border-color: var(--st-error); box-shadow: 0 0 0 3px var(--st-error-soft); }
+:is(input, select, textarea):hover:not(:disabled):not(:where(.gembarq-root, .gembarq-root *)) { border-color: var(--st-subtle); }
+:is(input, select, textarea):focus:not(:where(.gembarq-root, .gembarq-root *)) { outline: none; border-color: var(--st-accent); box-shadow: 0 0 0 3px var(--st-accent-soft); }
+:is(input, select, textarea):disabled:not(:where(.gembarq-root, .gembarq-root *)) { opacity: 0.55; cursor: not-allowed; }
+:is(input, textarea)[aria-invalid="true"]:not(:where(.gembarq-root, .gembarq-root *)) { border-color: var(--st-error); box-shadow: 0 0 0 3px var(--st-error-soft); }
 
 .search-field { position: relative; display: flex; }
 .search-field input, .tree-filter input { width: 100%; padding-left: 28px; }
@@ -309,8 +309,8 @@ input[type="search"]:not(:where(.gigi-root, .gigi-root *)) { font-family: var(--
 .cm-cursor { border-left-color: var(--st-cursor) !important; }
 .cm-selectionBackground, .cm-focused .cm-selectionBackground { background: var(--st-code-sel) !important; }
 .cm-tooltip { background: var(--st-panel) !important; color: var(--st-fg); border: 1px solid var(--st-border-strong) !important; border-radius: var(--st-r); box-shadow: var(--st-shadow-lg); }
-.gigi-hover { padding: 4px 10px; font-family: var(--st-mono); }
-/* Semantic token colours (legend from gigiui-wasm Engine.legend()). */
+.gembarq-hover { padding: 4px 10px; font-family: var(--st-mono); }
+/* Semantic token colours (legend from gembarq-wasm Engine.legend()). */
 .tok-keyword { color: #c586c0; }
 .tok-comment { color: #6a9955; font-style: italic; }
 .tok-string { color: #ce9178; }
@@ -453,9 +453,9 @@ input[type="search"]:not(:where(.gigi-root, .gigi-root *)) { font-family: var(--
 .stage { flex: 1; overflow: auto; background-color: var(--st-stage); background-image: radial-gradient(var(--st-stage-dot) 1px, transparent 1px); background-size: 16px 16px; padding: 24px; outline: none; }
 .stage-content { position: relative; margin: 0 auto; }
 .frame { transform-origin: top left; overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px var(--st-border-strong), 0 12px 32px rgb(0 0 0 / 0.35); }
-.frame .gigi-root { min-height: 100%; }
+.frame .gembarq-root { min-height: 100%; }
 .frame [data-widget-id] { cursor: default; }
-.frame .gigi-grid:empty, .frame .gigi-flex:empty, .frame .gigi-panel:empty { min-height: 48px; outline: 1px dashed #5c6470; }
+.frame .gembarq-grid:empty, .frame .gembarq-flex:empty, .frame .gembarq-panel:empty { min-height: 48px; outline: 1px dashed #5c6470; }
 .sel-box { position: absolute; pointer-events: none; outline: 2px solid var(--st-accent); outline-offset: 0; border-radius: 2px; }
 .sel-box.resizing { outline-style: dashed; }
 .sel-label { position: absolute; top: -21px; left: -2px; background: var(--st-accent-bg); color: #fff; font: 600 11px/1 var(--st-mono); padding: 4px 6px; border-radius: 4px 4px 0 0; white-space: nowrap; }

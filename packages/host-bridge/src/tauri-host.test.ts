@@ -59,7 +59,7 @@ describe("TauriHost", () => {
     mockIPC((cmd, args) => {
       const a = (args ?? {}) as Record<string, unknown>;
       calls.push({ cmd, args: a });
-      const h = handlers[cmd.replace("plugin:gigi-host|", "")];
+      const h = handlers[cmd.replace("plugin:gembarq-host|", "")];
       return h ? h(a) : null;
     });
   });
@@ -104,9 +104,9 @@ describe("TauriHost", () => {
     const pending = host.httpRequest(spec(7), ac.signal);
     await flush();
     expect(calls.map((c) => c.cmd)).toEqual([
-      "plugin:gigi-host|scope_open",
-      "plugin:gigi-host|scope_open",
-      "plugin:gigi-host|http_request",
+      "plugin:gembarq-host|scope_open",
+      "plugin:gembarq-host|scope_open",
+      "plugin:gembarq-host|http_request",
     ]);
     expect(calls[0]!.args).toEqual({ scopeId: "app", parent: null });
     expect(calls[1]!.args).toEqual({ scopeId: "station:Main#1", parent: "app" });
@@ -114,7 +114,7 @@ describe("TauriHost", () => {
 
     ac.abort();
     await flush();
-    expect(calls.at(-1)).toEqual({ cmd: "plugin:gigi-host|http_cancel", args: { reqId: 7 } });
+    expect(calls.at(-1)).toEqual({ cmd: "plugin:gembarq-host|http_cancel", args: { reqId: 7 } });
     release({ ok: false, error: { tag: "Cancelled" } });
     expect(await pending).toEqual({ ok: false, error: { tag: "Network", message: "cancelled" } });
     expect(host.inflightRequests).toBe(0);
@@ -160,7 +160,7 @@ describe("TauriHost", () => {
     await flush();
     send(open.args.onEvent, { kind: "message", data: { n: 2 } });
     expect(sse).toEqual([{ kind: "open" }, { kind: "message", data: { n: 1 } }]);
-    expect(calls.at(-1)).toEqual({ cmd: "plugin:gigi-host|sse_close", args: { streamId: 3 } });
+    expect(calls.at(-1)).toEqual({ cmd: "plugin:gembarq-host|sse_close", args: { streamId: 3 } });
 
     const watch: WatchEvent[] = [];
     const sub = host.watchStart(
@@ -176,7 +176,7 @@ describe("TauriHost", () => {
     await flush();
     send(start.args.onEvent, { kind: "file_ready", file });
     expect(watch).toEqual([{ kind: "file_ready", file }]);
-    expect(calls.at(-1)).toEqual({ cmd: "plugin:gigi-host|watch_stop", args: { watchId: 4 } });
+    expect(calls.at(-1)).toEqual({ cmd: "plugin:gembarq-host|watch_stop", args: { watchId: 4 } });
   });
 
   it("runs dialogs, file reads, drops and package updates through the host", async () => {
@@ -212,14 +212,14 @@ describe("TauriHost", () => {
     send(st.args.onUpdate, { kind: "update_available", version: "1.1.0", sequence: 3 });
     expect(updates).toEqual([{ kind: "update_available", version: "1.1.0", sequence: 3 }]);
     await host.pkgApply();
-    expect(calls.at(-1)?.cmd).toBe("plugin:gigi-host|pkg_apply");
+    expect(calls.at(-1)?.cmd).toBe("plugin:gembarq-host|pkg_apply");
 
     host.audioPlay("pass");
     host.log("info", { msg: "hi" });
     await flush();
     expect(calls.slice(-2)).toEqual([
-      { cmd: "plugin:gigi-host|audio_play", args: { cue: "pass" } },
-      { cmd: "plugin:gigi-host|log", args: { level: "info", fields: { msg: "hi" } } },
+      { cmd: "plugin:gembarq-host|audio_play", args: { cue: "pass" } },
+      { cmd: "plugin:gembarq-host|log", args: { level: "info", fields: { msg: "hi" } } },
     ]);
   });
 });

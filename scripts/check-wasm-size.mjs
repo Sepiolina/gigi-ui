@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Verifies the compiled `gigiui_wasm` binary stays within RFC-001 §13.1's 2 MiB gzipped budget.
+ * Verifies the compiled `gembarq_wasm` binary stays within RFC-001 §13.1's 2 MiB gzipped budget.
  */
 
 import fs from "node:fs";
@@ -13,7 +13,7 @@ const repoRoot = path.resolve(__dirname, "..");
 
 const wasmPath =
   process.argv[2] ??
-  path.join(repoRoot, "target", "wasm-pkg", "gigiui_wasm_bg.wasm");
+  path.join(repoRoot, "target", "wasm-pkg", "gembarq_wasm_bg.wasm");
 
 const MAX_GZ_BYTES = 2 * 1024 * 1024; // 2 MiB (RFC-001 §13.1)
 

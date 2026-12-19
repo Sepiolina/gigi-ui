@@ -1,12 +1,12 @@
-import { createHostBridgeInfo, type HostBridgeInfo } from "@gigiui/host-bridge";
-import { IR_VERSION } from "@gigiui/ir-types";
+import { createHostBridgeInfo, type HostBridgeInfo } from "@gembarq/host-bridge";
+import { IR_VERSION } from "@gembarq/ir-types";
 
 export * from "./types.js";
 export * from "./mock-host.js";
 export * from "./scenario-file.js";
 
 /**
- * REST Mock Simulator engine powering GIGI Studio's Live Preview without hitting production APIs
+ * REST Mock Simulator engine powering Gembarq Studio's Live Preview without hitting production APIs
  * (RFC-001 §8.5).
  */
 export interface MockSimInfo {

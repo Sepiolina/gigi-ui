@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { HttpRequestSpec } from "@gigiui/host-bridge";
+import type { HttpRequestSpec } from "@gembarq/host-bridge";
 import { describe, expect, it } from "vitest";
-import type { SseEvent, SseSpec } from "@gigiui/host-bridge";
+import type { SseEvent, SseSpec } from "@gembarq/host-bridge";
 import {
   createMockSimInfo,
   mocksFileName,
@@ -37,7 +37,7 @@ function makeSpec(overrides: Partial<HttpRequestSpec> = {}): HttpRequestSpec {
   };
 }
 
-describe("@gigiui/mock-sim", () => {
+describe("@gembarq/mock-sim", () => {
   it("creates mock simulator metadata linked to IR version", () => {
     expect(createMockSimInfo()).toEqual({
       irVersion: 1,
@@ -142,7 +142,7 @@ describe("@gigiui/mock-sim", () => {
       'scenarios.a["not a key"]: key must be "Api.endpoint", "Api.*" or "*"',
       'scenarios.a["Tools.log"][0].events[0].delay_ms: must be a whole number of milliseconds',
     ]);
-    expect(mocksFileName("line_7.gigiui")).toBe("line_7.mocks.json");
+    expect(mocksFileName("line_7.gembarq")).toBe("line_7.mocks.json");
   });
 
   it("plays scripted SSE events, closes the stream, and reports activity", async () => {

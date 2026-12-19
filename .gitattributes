@@ -1,7 +1,7 @@
 # Normalize line endings across Windows and Linux for deterministic digests (RFC-001 D-02).
 * text=auto eol=lf
 
-*.gigiui text eol=lf
+*.gembarq text eol=lf
 *.rs text eol=lf
 *.toml text eol=lf
 *.ts text eol=lf
@@ -27,4 +27,4 @@
 *.ogg binary
 
 # Golden vectors are exact bytes (RFC-001 §11.4); never convert them.
-crates/gigiui-pkg/tests/vectors/vector* -text
+crates/gembarq-pkg/tests/vectors/vector* -text

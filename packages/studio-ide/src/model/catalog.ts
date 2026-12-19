@@ -3,8 +3,8 @@
  * actions are available in a scope, and the values of the built-in enums. The words here are
  * UI only; the file format keeps its own names.
  */
-import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gigiui/ir-types";
-import type { StationView, ViewModel, WidgetView } from "@gigiui/ir-types/edit";
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
+import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 
 export type WidgetGroup = "show" | "ask" | "arrange";
 

@@ -1,5 +1,5 @@
 {
-  "name": "@gigiui/studio-app",
+  "name": "@gembarq/studio-app",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,9 +7,9 @@
     ".": "./src/tauri-host.ts"
   },
   "dependencies": {
-    "@gigiui/ir-types": "workspace:*",
-    "@gigiui/runtime-svelte": "workspace:*",
-    "@gigiui/studio-ide": "workspace:*",
+    "@gembarq/ir-types": "workspace:*",
+    "@gembarq/runtime-svelte": "workspace:*",
+    "@gembarq/studio-ide": "workspace:*",
     "@tauri-apps/api": "^2.13.0",
     "svelte": "^5.61.1"
   },

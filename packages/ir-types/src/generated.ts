@@ -1,6 +1,6 @@
 /*
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
- * Generated from crates/gigiui-ir via `node scripts/codegen-ir.mjs` (RFC-001 D-25).
+ * Generated from crates/gembarq-ir via `node scripts/codegen-ir.mjs` (RFC-001 D-25).
  */
 
 /**
@@ -1048,7 +1048,7 @@ export type IrTrigger =
     };
 
 /**
- * Complete compiled IR for a single `.gigiui` application (`ir_version: 1`).
+ * Complete compiled IR for a single `.gembarq` application (`ir_version: 1`).
  */
 export interface IrApp {
   /**

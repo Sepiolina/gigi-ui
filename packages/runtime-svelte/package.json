@@ -1,5 +1,5 @@
 {
-  "name": "@gigiui/runtime-svelte",
+  "name": "@gembarq/runtime-svelte",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,9 +9,9 @@
     "./themes.css": "./src/themes.css"
   },
   "dependencies": {
-    "@gigiui/host-bridge": "workspace:*",
-    "@gigiui/ir-types": "workspace:*",
-    "@gigiui/runtime-core": "workspace:*",
+    "@gembarq/host-bridge": "workspace:*",
+    "@gembarq/ir-types": "workspace:*",
+    "@gembarq/runtime-core": "workspace:*",
     "svelte": "^5.61.1"
   },
   "scripts": {
@@ -21,7 +21,7 @@
     "playground": "vite --config vite.playground.config.ts"
   },
   "devDependencies": {
-    "@gigiui/mock-sim": "workspace:*",
+    "@gembarq/mock-sim": "workspace:*",
     "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/svelte": "^5.4.2",

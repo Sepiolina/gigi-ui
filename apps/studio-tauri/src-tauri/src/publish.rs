@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use gigiui_pkg::{
+use gembarq_pkg::{
     DevKeyPair, PackOptions, PackageFile, PackageLimits, build_package, sign_package,
 };
 use serde::{Deserialize, Serialize};
@@ -42,7 +42,7 @@ impl PublishTarget {
 pub struct PublishRequest {
     /// Current source text (saved or not).
     pub source: String,
-    /// Source file name (`line7.gigiui`), recorded under `source/` in the payload.
+    /// Source file name (`line7.gembarq`), recorded under `source/` in the payload.
     pub source_name: String,
     /// Package name (`[a-z0-9][a-z0-9._-]*`).
     pub name: String,
@@ -64,7 +64,7 @@ pub enum PublishOutcome {
     Published {
         /// Always `true`.
         ok: bool,
-        /// Full path of the written `.gigiui.pkg`.
+        /// Full path of the written `.gembarq.pkg`.
         path: String,
         /// Manifest `sequence`.
         sequence: u64,
@@ -107,9 +107,9 @@ pub struct SigningKey {
 }
 
 const KEY_EXT: &str = "ed25519";
-const PKG_SUFFIX: &str = ".gigiui.pkg";
+const PKG_SUFFIX: &str = ".gembarq.pkg";
 
-/// Keys `gigiui-c keygen` wrote to `dir` (`<name>.ed25519`), sorted by name. Unreadable or
+/// Keys `gembarq-c keygen` wrote to `dir` (`<name>.ed25519`), sorted by name. Unreadable or
 /// invalid files are skipped.
 #[must_use]
 pub fn signing_keys(dir: &Path) -> Vec<SigningKey> {
@@ -180,7 +180,7 @@ fn run(
     key_dir: Option<&Path>,
     created_at: &str,
 ) -> Result<PublishOutcome, String> {
-    if !gigiui_pkg::manifest::is_valid_name(&req.name) {
+    if !gembarq_pkg::manifest::is_valid_name(&req.name) {
         return Err(format!(
             "Package name `{}` must use lower-case letters, digits, `.`, `_` and `-`.",
             req.name
@@ -191,19 +191,19 @@ fn run(
         return Err(format!("{} is not a folder.", dir.display()));
     }
 
-    let res = gigiui_ir::compile(&req.source, &req.source_name);
+    let res = gembarq_ir::compile(&req.source, &req.source_name);
     if let Some(e) = res.syntax_errors.first() {
         return Err(format!("The text has syntax errors: {}", e.message));
     }
     let errors = res
         .diagnostics
         .iter()
-        .filter(|d| d.severity == gigiui_sema::Severity::Error)
+        .filter(|d| d.severity == gembarq_sema::Severity::Error)
         .count();
     let warnings = res
         .diagnostics
         .iter()
-        .filter(|d| d.severity == gigiui_sema::Severity::Warning)
+        .filter(|d| d.severity == gembarq_sema::Severity::Warning)
         .count();
     let (Some(ir), Some(canonical)) = (res.ir.as_ref(), res.canonical_json.as_deref()) else {
         return Err(format!(
@@ -259,7 +259,7 @@ fn run(
     };
 
     // Atomic: a station polling the share never sees half a package (the temporary file does
-    // not end in `.gigiui.pkg`).
+    // not end in `.gembarq.pkg`).
     atomic_write(&out, &pkg.to_bytes())?;
     log::info!(
         "published {} {} sequence={sequence} -> {}",
@@ -311,15 +311,15 @@ fn companion(source: &Path, file_name: &str) -> Result<PathBuf, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use gigiui_pkg::verify::{DevKeyEd25519, VerifyOptions, verify};
-    use gigiui_pkg::{MemorySequenceStore, TrustedKeys};
+    use gembarq_pkg::verify::{DevKeyEd25519, VerifyOptions, verify};
+    use gembarq_pkg::{MemorySequenceStore, TrustedKeys};
 
-    const SRC: &str = include_str!("../../../../examples/mes_station_rest.gigiui");
+    const SRC: &str = include_str!("../../../../examples/mes_station_rest.gembarq");
 
     fn req(dir: &Path, lan: bool, sequence: Option<u64>, key: Option<&str>) -> PublishRequest {
         PublishRequest {
             source: SRC.to_string(),
-            source_name: "mes_station_rest.gigiui".into(),
+            source_name: "mes_station_rest.gembarq".into(),
             name: "mes-line7".into(),
             target: if lan {
                 PublishTarget::Lan { dir: dir.into() }
@@ -373,7 +373,7 @@ mod tests {
             now,
         ));
         assert_eq!((s1, k1.as_deref()), (1, Some(kp.key_id.as_str())));
-        assert!(p1.ends_with("mes-line7-1.gigiui.pkg"), "{p1}");
+        assert!(p1.ends_with("mes-line7-1.gembarq.pkg"), "{p1}");
         let (_, s2, _) = ok(publish(
             &req(share.path(), true, None, Some("line7")),
             Some(keys.path()),
@@ -420,9 +420,9 @@ mod tests {
         assert_eq!(
             names,
             [
-                "mes-line7-1.gigiui.pkg",
-                "mes-line7-2.gigiui.pkg",
-                "mes-line7-9.gigiui.pkg"
+                "mes-line7-1.gembarq.pkg",
+                "mes-line7-2.gembarq.pkg",
+                "mes-line7-9.gembarq.pkg"
             ]
         );
     }
@@ -453,7 +453,7 @@ mod tests {
     #[test]
     fn companion_files_stay_next_to_the_source() {
         let dir = tempfile::tempdir().unwrap();
-        let src = dir.path().join("line.gigiui");
+        let src = dir.path().join("line.gembarq");
         assert_eq!(read_companion(&src, "line.mocks.json").unwrap(), None);
         write_companion(&src, "line.mocks.json", "{}").unwrap();
         assert_eq!(

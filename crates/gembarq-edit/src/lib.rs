@@ -1,0 +1,53 @@
+//! Lossless CST edit-command engine powering Gembarq Studio visual ↔ text sync (RFC-001 §8.2–8.3).
+//!
+//! The text is the single source of truth (sync strategy D, D-02). Each [`EditCommand`] from a
+//! visual pane becomes a minimal list of [`TextEdit`]s on the lossless CST: only the affected
+//! node's range is rewritten, and the canonical formatter runs only on the new or changed
+//! subtree, at the surrounding indentation. Comments and hand formatting elsewhere stay
+//! byte-identical, and every result is re-parsed before it is accepted.
+//!
+//! - [`Engine`]: open documents, versioned [`Snapshot`]s, `apply_text`, `apply_command`,
+//!   `format`.
+//! - [`path`]: semantic `NodeRef` paths (`station:S/layout/#banner`).
+//! - [`symbols`]: scope-aware symbol index for rename and semantic tokens.
+//! - [`text`]: edits, inversion (undo), UTF-8/UTF-16 offset maps.
+
+pub mod api;
+mod commands;
+mod cst;
+mod engine;
+mod format;
+mod ops;
+pub mod path;
+mod snippet;
+pub mod symbols;
+pub mod text;
+pub mod view;
+
+pub use crate::api::{
+    Applied, BehaviorSpec, CommandResult, DiagnosticView, EditCommand, EventSpec, NodeRef,
+    PolicyKind, PolicySpec, PropSpec, RejectReason, Rejected, Scope, ScopeKeyword, Snapshot, Span,
+    StateFieldSpec, SymbolInfo, SymbolRef, TextApplied, TextResult, TokenLegend, WidgetSpec,
+    edit_json_schema_pretty,
+};
+pub use crate::engine::Engine;
+pub use crate::text::{OffsetEncoding, TextEdit, apply_edits, invert_edits};
+pub use crate::view::ViewModel;
+
+/// Returns the language version supported by the edit engine.
+#[must_use]
+pub fn edit_engine_lang_version() -> u32 {
+    let (sema_lang, _) = gembarq_sema::sema_capabilities();
+    debug_assert_eq!(sema_lang, gembarq_syntax::LANG_VERSION);
+    sema_lang
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matches_syntax_and_sema_version() {
+        assert_eq!(edit_engine_lang_version(), 1);
+    }
+}

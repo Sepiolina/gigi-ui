@@ -1530,6 +1530,177 @@ dependencies = [
 ]
 
 [[package]]
+name = "gembarq-behaviors"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gembarq-c"
+version = "0.1.0"
+dependencies = [
+ "gembarq-behaviors",
+ "gembarq-edit",
+ "gembarq-ir",
+ "gembarq-pkg",
+ "gembarq-sema",
+ "gembarq-syntax",
+ "serde_json",
+]
+
+[[package]]
+name = "gembarq-edit"
+version = "0.1.0"
+dependencies = [
+ "gembarq-sema",
+ "gembarq-syntax",
+ "insta",
+ "proptest",
+ "rowan",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gembarq-host"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.23.1",
+ "bytes",
+ "futures-util",
+ "gembarq-behaviors",
+ "gembarq-ir",
+ "gembarq-mock-server",
+ "gembarq-pkg",
+ "getrandom 0.4.4",
+ "notify",
+ "reqwest",
+ "rodio",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "toml",
+ "url",
+]
+
+[[package]]
+name = "gembarq-ir"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "gembarq-behaviors",
+ "gembarq-sema",
+ "gembarq-syntax",
+ "insta",
+ "schemars",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "gembarq-mock-server"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "bytes",
+ "futures-util",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "gembarq-pkg"
+version = "0.1.0"
+dependencies = [
+ "base64 0.23.1",
+ "blake3",
+ "ed25519-dalek",
+ "gembarq-ir",
+ "getrandom 0.4.4",
+ "serde",
+ "serde_json",
+ "toml",
+]
+
+[[package]]
+name = "gembarq-sema"
+version = "0.1.0"
+dependencies = [
+ "gembarq-behaviors",
+ "gembarq-syntax",
+ "insta",
+]
+
+[[package]]
+name = "gembarq-station"
+version = "0.1.0"
+dependencies = [
+ "gembarq-host",
+ "gembarq-ir",
+ "gembarq-mock-server",
+ "gembarq-pkg",
+ "log",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-log",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "gembarq-studio"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "gembarq-ir",
+ "gembarq-pkg",
+ "gembarq-sema",
+ "log",
+ "notify",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-log",
+ "tempfile",
+]
+
+[[package]]
+name = "gembarq-syntax"
+version = "0.1.0"
+dependencies = [
+ "insta",
+ "proptest",
+ "rowan",
+]
+
+[[package]]
+name = "gembarq-wasm"
+version = "0.1.0"
+dependencies = [
+ "gembarq-behaviors",
+ "gembarq-edit",
+ "gembarq-ir",
+ "gembarq-sema",
+ "gembarq-syntax",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "getrandom"
 version = "0.2.17"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1565,177 +1736,6 @@ dependencies = [
  "libc",
  "r-efi 7.2.0",
  "rand_core",
- "wasm-bindgen",
-]
-
-[[package]]
-name = "gigi-station"
-version = "0.1.0"
-dependencies = [
- "gigiui-host",
- "gigiui-ir",
- "gigiui-mock-server",
- "gigiui-pkg",
- "log",
- "rfd",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-log",
- "tauri-plugin-single-instance",
- "tempfile",
- "tokio",
-]
-
-[[package]]
-name = "gigi-studio"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "gigiui-ir",
- "gigiui-pkg",
- "gigiui-sema",
- "log",
- "notify",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-log",
- "tempfile",
-]
-
-[[package]]
-name = "gigiui-behaviors"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "gigiui-c"
-version = "0.1.0"
-dependencies = [
- "gigiui-behaviors",
- "gigiui-edit",
- "gigiui-ir",
- "gigiui-pkg",
- "gigiui-sema",
- "gigiui-syntax",
- "serde_json",
-]
-
-[[package]]
-name = "gigiui-edit"
-version = "0.1.0"
-dependencies = [
- "gigiui-sema",
- "gigiui-syntax",
- "insta",
- "proptest",
- "rowan",
- "schemars",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "gigiui-host"
-version = "0.1.0"
-dependencies = [
- "async-trait",
- "base64 0.23.1",
- "bytes",
- "futures-util",
- "getrandom 0.4.4",
- "gigiui-behaviors",
- "gigiui-ir",
- "gigiui-mock-server",
- "gigiui-pkg",
- "notify",
- "reqwest",
- "rodio",
- "serde",
- "serde_json",
- "tempfile",
- "tokio",
- "tokio-util",
- "toml",
- "url",
-]
-
-[[package]]
-name = "gigiui-ir"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "gigiui-behaviors",
- "gigiui-sema",
- "gigiui-syntax",
- "insta",
- "schemars",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "gigiui-mock-server"
-version = "0.1.0"
-dependencies = [
- "axum",
- "bytes",
- "futures-util",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "gigiui-pkg"
-version = "0.1.0"
-dependencies = [
- "base64 0.23.1",
- "blake3",
- "ed25519-dalek",
- "getrandom 0.4.4",
- "gigiui-ir",
- "serde",
- "serde_json",
- "toml",
-]
-
-[[package]]
-name = "gigiui-sema"
-version = "0.1.0"
-dependencies = [
- "gigiui-behaviors",
- "gigiui-syntax",
- "insta",
-]
-
-[[package]]
-name = "gigiui-syntax"
-version = "0.1.0"
-dependencies = [
- "insta",
- "proptest",
- "rowan",
-]
-
-[[package]]
-name = "gigiui-wasm"
-version = "0.1.0"
-dependencies = [
- "gigiui-behaviors",
- "gigiui-edit",
- "gigiui-ir",
- "gigiui-sema",
- "gigiui-syntax",
- "serde",
- "serde_json",
  "wasm-bindgen",
 ]
 

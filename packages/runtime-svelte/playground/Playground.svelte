@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { IrApp } from "@gigiui/ir-types";
-  import { MockHost, type MockScenarioFile } from "@gigiui/mock-sim";
-  import { GigiRuntime } from "@gigiui/runtime-core";
+  import type { IrApp } from "@gembarq/ir-types";
+  import { MockHost, type MockScenarioFile } from "@gembarq/mock-sim";
+  import { GembarqRuntime } from "@gembarq/runtime-core";
   import mesMocks from "../../../examples/mes_station_rest.mocks.json";
   import toolMocks from "../../../examples/tool_batch_processor.mocks.json";
   import mesSnapRaw from "../../../tests/fixtures/ir/mes_station_rest.snap?raw";
   import toolSnapRaw from "../../../tests/fixtures/ir/tool_batch_processor.snap?raw";
-  import { GigiApp } from "../src/components/index.js";
+  import { GembarqApp } from "../src/components/index.js";
   import { DomKeyEventSource } from "../src/index.js";
 
   function parseSnap(raw: string): IrApp {
@@ -36,7 +36,7 @@
   let active = $derived.by(() => {
     const cfg = APPS[selectedApp];
     const host = new MockHost({ scenarioFile: cfg.mocks, initialScenario: selectedScenario });
-    const runtime = new GigiRuntime({
+    const runtime = new GembarqRuntime({
       ir: cfg.ir,
       host,
       keySource: new DomKeyEventSource(),
@@ -53,7 +53,7 @@
 </script>
 
 <div style="display:flex;align-items:center;gap:12px;padding:10px 16px;background:#1e293b;border-bottom:1px solid #334155;">
-  <strong>GIGI Playground</strong>
+  <strong>Gembarq Playground</strong>
   <select bind:value={selectedApp} onchange={() => (selectedScenario = "happy_path")}>
     <option value="mes">Reference App 1 — MES Station (REST)</option>
     <option value="batch">Reference App 2 — Batch Processor</option>
@@ -87,4 +87,4 @@
   {/if}
 </div>
 
-<GigiApp runtime={active.runtime} trustLevel="dev_unsigned" />
+<GembarqApp runtime={active.runtime} trustLevel="dev_unsigned" />

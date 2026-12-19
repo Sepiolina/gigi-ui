@@ -1,0 +1,23 @@
+[package]
+name = "gembarq-edit"
+description = "Lossless CST edit-command engine powering Gembarq Studio visual-to-text sync"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+gembarq-sema.workspace = true
+gembarq-syntax.workspace = true
+rowan.workspace = true
+schemars.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+insta.workspace = true
+proptest.workspace = true
+
+[lints]
+workspace = true

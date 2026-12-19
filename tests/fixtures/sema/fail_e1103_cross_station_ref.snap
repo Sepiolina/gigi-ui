@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-sema/tests/sema_tests.rs
+source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
 error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field

@@ -2,11 +2,11 @@ import { expect, test, type Page } from "@playwright/test";
 
 /** Text of the open document (the store, not the editor DOM, which is virtualized). */
 function docText(page: Page): Promise<string> {
-  return page.evaluate(() => window.__gigiStudio?.store?.text ?? "");
+  return page.evaluate(() => window.__gembarqStudio?.store?.text ?? "");
 }
 
 async function settled(page: Page): Promise<void> {
-  await page.evaluate(() => window.__gigiStudio?.store?.settled());
+  await page.evaluate(() => window.__gembarqStudio?.store?.settled());
 }
 
 test.beforeEach(async ({ page }) => {
@@ -34,13 +34,13 @@ test("editing a prop in the Inspector changes exactly one line of text", async (
   expect(after[changed[0]!]).toContain('Button#sign_in(text: "เริ่มกะ"');
   // The text view shows the edit, and the title marks the file dirty.
   await expect(page.locator(".cm-content")).toContainText('"เริ่มกะ"');
-  await expect(page).toHaveTitle("● mes_station_rest.gigiui — GIGI Studio");
+  await expect(page).toHaveTitle("● mes_station_rest.gembarq — Gembarq Studio");
 
   // One undo stack: Ctrl+Z in the text view reverts the Inspector edit.
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => docText(page)).toBe(before.join("\n"));
-  await expect(page).toHaveTitle("mes_station_rest.gigiui — GIGI Studio");
+  await expect(page).toHaveTitle("mes_station_rest.gembarq — Gembarq Studio");
 });
 
 test("syntax errors make the visual panes read-only until fixed", async ({ page }) => {
@@ -110,12 +110,12 @@ test("click a widget in the palette to add it after the selection; pick from qui
   // The new Heading lands right after the Button and is selected.
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Heading");
-  await expect.poll(() => page.evaluate(() => window.__gigiStudio?.store?.text ?? "")).toMatch(/Button#sign_in\([^)]*\)\s*Heading\(text: "Heading"\)/);
+  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toMatch(/Button#sign_in\([^)]*\)\s*Heading\(text: "Heading"\)/);
 
   // Built-in enums get a dropdown next to the text field.
   await page.getByRole("button", { name: "Button #sign_in" }).click();
   await inspector.getByRole("combobox", { name: "Choose variant" }).selectOption("Variant.Ghost");
-  await expect.poll(() => page.evaluate(() => window.__gigiStudio?.store?.text ?? "")).toContain("variant: Variant.Ghost");
+  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain("variant: Variant.Ghost");
   // Less common props sit under "More settings".
   await expect(inspector.getByRole("textbox", { name: "visible", exact: true })).toBeHidden();
   await inspector.getByText(/^More settings/).click();

@@ -1,4 +1,4 @@
-import { IR_VERSION } from "@gigiui/ir-types";
+import { IR_VERSION } from "@gembarq/ir-types";
 import type { HostBridgeInfo } from "./types.js";
 
 export * from "./types.js";

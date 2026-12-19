@@ -1,4 +1,4 @@
-import type { FileHandle, SaveOutcome } from "@gigiui/host-bridge";
+import type { FileHandle, SaveOutcome } from "@gembarq/host-bridge";
 
 /** Single mock response or fault rule inside a scenario (RFC-001 §8.5). */
 export interface MockResponseRule {

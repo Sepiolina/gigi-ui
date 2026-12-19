@@ -5,14 +5,14 @@ import { TauriStudioHost } from "./tauri-host.js";
 afterEach(() => clearMocks());
 
 describe("TauriStudioHost", () => {
-  it("maps calls onto gigi-studio commands", async () => {
+  it("maps calls onto gembarq-studio commands", async () => {
     const calls: Array<[string, unknown]> = [];
     mockIPC((cmd, args) => {
       calls.push([cmd, args]);
       switch (cmd) {
-        case "plugin:gigi-studio|initial_file":
-          return { path: "/w/app.gigiui", name: "app.gigiui", text: "x", hash: "h0" };
-        case "plugin:gigi-studio|save":
+        case "plugin:gembarq-studio|initial_file":
+          return { path: "/w/app.gembarq", name: "app.gembarq", text: "x", hash: "h0" };
+        case "plugin:gembarq-studio|save":
           return (args as { expectedHash: string }).expectedHash === "h0"
             ? { ok: true, hash: "h1" }
             : { ok: false, conflict: true, diskText: "y", diskHash: "h2" };
@@ -22,17 +22,17 @@ describe("TauriStudioHost", () => {
     });
     const host = new TauriStudioHost();
     const f = await host.initialFile();
-    expect(f?.name).toBe("app.gigiui");
-    expect(await host.save("/w/app.gigiui", "z", "h0")).toEqual({ ok: true, hash: "h1" });
-    expect(await host.save("/w/app.gigiui", "z", "old")).toMatchObject({ conflict: true, diskText: "y" });
-    expect(calls[1]).toEqual(["plugin:gigi-studio|save", { path: "/w/app.gigiui", text: "z", expectedHash: "h0" }]);
+    expect(f?.name).toBe("app.gembarq");
+    expect(await host.save("/w/app.gembarq", "z", "h0")).toEqual({ ok: true, hash: "h1" });
+    expect(await host.save("/w/app.gembarq", "z", "old")).toMatchObject({ conflict: true, diskText: "y" });
+    expect(calls[1]).toEqual(["plugin:gembarq-studio|save", { path: "/w/app.gembarq", text: "z", expectedHash: "h0" }]);
   });
 
   it("reports save errors instead of throwing", async () => {
     mockIPC(() => {
       throw new Error("disk full");
     });
-    const res = await new TauriStudioHost().save("/w/a.gigiui", "x");
+    const res = await new TauriStudioHost().save("/w/a.gembarq", "x");
     expect(res.ok).toBe(false);
     if (!res.ok && !res.conflict) expect(res.message).toContain("disk full");
   });
@@ -43,27 +43,27 @@ describe("TauriStudioHost", () => {
       calls.push(cmd);
       return null;
     });
-    const stop = new TauriStudioHost().watch("/w/a.gigiui", () => {});
+    const stop = new TauriStudioHost().watch("/w/a.gembarq", () => {});
     await new Promise((r) => setTimeout(r, 0));
     stop();
     await new Promise((r) => setTimeout(r, 0));
-    expect(calls).toEqual(["plugin:gigi-studio|watch", "plugin:gigi-studio|unwatch"]);
+    expect(calls).toEqual(["plugin:gembarq-studio|watch", "plugin:gembarq-studio|unwatch"]);
   });
 
-  it("maps scenario files and Publish onto gigi-studio commands", async () => {
+  it("maps scenario files and Publish onto gembarq-studio commands", async () => {
     const calls: Array<[string, unknown]> = [];
     mockIPC((cmd, args) => {
       calls.push([cmd, args]);
-      if (cmd === "plugin:gigi-studio|publish") throw new Error("no such folder");
-      if (cmd === "plugin:gigi-studio|signing_keys") return [{ name: "dev", keyId: "dev:00" }];
+      if (cmd === "plugin:gembarq-studio|publish") throw new Error("no such folder");
+      if (cmd === "plugin:gembarq-studio|signing_keys") return [{ name: "dev", keyId: "dev:00" }];
       return null;
     });
     const host = new TauriStudioHost();
-    expect(await host.readCompanion("/w/a.gigiui", "a.mocks.json")).toBeNull();
+    expect(await host.readCompanion("/w/a.gembarq", "a.mocks.json")).toBeNull();
     expect(await host.signingKeys()).toEqual([{ name: "dev", keyId: "dev:00" }]);
     const req = {
       source: "x",
-      sourceName: "a.gigiui",
+      sourceName: "a.gembarq",
       name: "a",
       target: { kind: "lan" as const, dir: "/share" },
       sequence: null,
@@ -72,11 +72,11 @@ describe("TauriStudioHost", () => {
     };
     expect(await host.publish(req)).toEqual({ ok: false, message: "Error: no such folder" });
     expect(calls.map((c) => c[0])).toEqual([
-      "plugin:gigi-studio|read_companion",
-      "plugin:gigi-studio|signing_keys",
-      "plugin:gigi-studio|publish",
+      "plugin:gembarq-studio|read_companion",
+      "plugin:gembarq-studio|signing_keys",
+      "plugin:gembarq-studio|publish",
     ]);
-    expect(calls[0]![1]).toEqual({ sourcePath: "/w/a.gigiui", fileName: "a.mocks.json" });
+    expect(calls[0]![1]).toEqual({ sourcePath: "/w/a.gembarq", fileName: "a.mocks.json" });
     expect(calls[2]![1]).toEqual({ req });
   });
 });

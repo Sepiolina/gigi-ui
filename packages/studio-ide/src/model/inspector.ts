@@ -2,8 +2,8 @@ import {
   BUILTIN_DESCRIPTORS,
   type DescriptorCatalog,
   type PropDescriptor,
-} from "@gigiui/ir-types";
-import type { BehaviorView, PropView, ViewModel, WidgetView } from "@gigiui/ir-types/edit";
+} from "@gembarq/ir-types";
+import type { BehaviorView, PropView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 
 /** One editable prop row in the Inspector. */
 export interface PropRow {

@@ -1,4 +1,4 @@
-import type { EditCommand, NodeRef } from "@gigiui/ir-types/edit";
+import type { EditCommand, NodeRef } from "@gembarq/ir-types/edit";
 import type { PickItem } from "../model/catalog.js";
 import type { StmtSlot } from "../model/sheet.js";
 

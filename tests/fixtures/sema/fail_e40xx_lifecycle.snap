@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-sema/tests/sema_tests.rs
+source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
 error[E4010]: duplicate event label 'dup' in station 'Main'

@@ -6,7 +6,7 @@ import {
   type RuntimeValue,
 } from "./value.js";
 
-/** Structured deterministic trace entry emitted by `GigiRuntime` (RFC-001 §9.10). */
+/** Structured deterministic trace entry emitted by `GembarqRuntime` (RFC-001 §9.10). */
 export interface TraceEvent {
   readonly t: number;
   readonly kind: string;

@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-edit/tests/commands.rs
+source: crates/gembarq-edit/tests/commands.rs
 expression: body
 ---
 ### replace with two statements

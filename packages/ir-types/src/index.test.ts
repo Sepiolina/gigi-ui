@@ -24,7 +24,7 @@ function parseGoldenIrSnapshot(filename: string): { digest: string; ir: IrApp } 
   return { digest: digestMatch[1], ir };
 }
 
-describe("@gigiui/ir-types", () => {
+describe("@gembarq/ir-types", () => {
   it("exports IR_VERSION 1", () => {
     expect(IR_VERSION).toBe(1);
   });
@@ -56,8 +56,8 @@ describe("@gigiui/ir-types", () => {
     ) as Record<string, string>;
 
     for (const [exampleRel, snapFile] of [
-      ["examples/mes_station_rest.gigiui", "mes_station_rest.snap"],
-      ["examples/tool_batch_processor.gigiui", "tool_batch_processor.snap"],
+      ["examples/mes_station_rest.gembarq", "mes_station_rest.snap"],
+      ["examples/tool_batch_processor.gembarq", "tool_batch_processor.snap"],
     ] as const) {
       const { digest, ir } = parseGoldenIrSnapshot(snapFile);
       expect(digest).toBe(expectedDigests[exampleRel]);

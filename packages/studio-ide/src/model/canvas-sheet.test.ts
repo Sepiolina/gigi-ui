@@ -1,5 +1,5 @@
-import type { IrApp } from "@gigiui/ir-types";
-import type { Snapshot, StmtView } from "@gigiui/ir-types/edit";
+import type { IrApp } from "@gembarq/ir-types";
+import type { Snapshot, StmtView } from "@gembarq/ir-types/edit";
 import { describe, expect, it } from "vitest";
 import { LocalEngineClient } from "../engine/client.js";
 import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
@@ -110,12 +110,12 @@ describe("event sheet model", () => {
 });
 
 describe.runIf(wasmAvailable)("canvas model with the engine", () => {
-  const src = readRepoFile("examples/mes_station_rest.gigiui");
+  const src = readRepoFile("examples/mes_station_rest.gembarq");
 
   async function build(): Promise<{ ir: IrApp; snap: Snapshot }> {
     const client = new LocalEngineClient(loadWasm());
-    const snap = await client.open("file:///mes.gigiui", src);
-    const payload = JSON.parse((await client.build("file:///mes.gigiui", "mes.gigiui"))!) as { ok: boolean; ir: IrApp };
+    const snap = await client.open("file:///mes.gembarq", src);
+    const payload = JSON.parse((await client.build("file:///mes.gembarq", "mes.gembarq"))!) as { ok: boolean; ir: IrApp };
     expect(payload.ok).toBe(true);
     return { ir: payload.ir, snap };
   }

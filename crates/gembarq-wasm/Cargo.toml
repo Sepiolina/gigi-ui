@@ -1,0 +1,24 @@
+[package]
+name = "gembarq-wasm"
+description = "WASM facade over the gembarq compiler and edit engine for Gembarq Studio"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+gembarq-behaviors.workspace = true
+gembarq-edit.workspace = true
+gembarq-ir.workspace = true
+gembarq-sema.workspace = true
+gembarq-syntax.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+
+[lints]
+workspace = true

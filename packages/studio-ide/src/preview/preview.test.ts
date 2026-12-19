@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { IrApp, IrPlace } from "@gigiui/ir-types";
-import type { MockScenarioFile } from "@gigiui/mock-sim";
+import type { IrApp, IrPlace } from "@gembarq/ir-types";
+import type { MockScenarioFile } from "@gembarq/mock-sim";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PreviewClient, servePreview, type FrameWindow, type PostTarget } from "./frame.js";
 import { PreviewSession, previewConfig, type PreviewStatus, type TraceRow } from "./session.js";

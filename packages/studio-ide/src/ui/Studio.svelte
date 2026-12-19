@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import type { DiagnosticView, EditCommand, Snapshot } from "@gigiui/ir-types/edit";
+  import type { DiagnosticView, EditCommand, Snapshot } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
   import { createTextView, type TextView } from "../editor/text-view.js";
@@ -202,7 +202,7 @@
   });
   const readOnly = $derived(snapshot ? !snapshot.parseOk : true);
   const firstError = $derived(snapshot?.diagnostics.find((d) => d.code === "syntax") ?? null);
-  const title = $derived(`${dirty ? "● " : ""}${file?.name ?? "Untitled"} — GIGI Studio`);
+  const title = $derived(`${dirty ? "● " : ""}${file?.name ?? "Untitled"} — Gembarq Studio`);
 
   $effect(() => {
     onTitle?.(title);
@@ -483,9 +483,9 @@
 <div class="studio" class:has-doc={store !== null}>
   <header class="topbar">
     <div class="tb-group tb-start">
-      <span class="brand" title="GIGI Studio">
+      <span class="brand" title="Gembarq Studio">
         <span class="brand-mark" aria-hidden="true">G</span>
-        <span class="brand-name">GIGI Studio</span>
+        <span class="brand-name">Gembarq Studio</span>
       </span>
       {#if store}
         <span class="doc-title" title={file?.path}>
@@ -641,7 +641,7 @@
                 station={shownStation}
                 selected={selectedPath}
                 {readOnly}
-                sourceFile={file?.name ?? "app.gigiui"}
+                sourceFile={file?.name ?? "app.gembarq"}
                 {run}
                 onSelect={(p) => select(p)}
                 onStation={(n) => (canvasStation = n)}
@@ -662,8 +662,8 @@
                 hidden={pane !== "preview"}
                 {store}
                 {host}
-                filePath={file?.path ?? "app.gigiui"}
-                sourceFile={file?.name ?? "app.gigiui"}
+                filePath={file?.path ?? "app.gembarq"}
+                sourceFile={file?.name ?? "app.gembarq"}
                 viewVersion={snapshot.viewVersion}
                 {readOnly}
                 {previewUrl}
@@ -752,7 +752,7 @@
     {#if publishing && store}
       <PublishDialog
         {host}
-        sourceName={file?.name ?? "app.gigiui"}
+        sourceName={file?.name ?? "app.gembarq"}
         source={async () => {
           await store?.settled();
           return store?.text ?? "";
@@ -765,8 +765,8 @@
     <main class="empty">
       <div class="welcome">
         <span class="brand-mark large" aria-hidden="true">G</span>
-        <h1>Welcome to GIGI Studio</h1>
-        <p class="muted">Open a <code>.gigiui</code> file to start designing screens, events and mock data.</p>
+        <h1>Welcome to Gembarq Studio</h1>
+        <p class="muted">Open a <code>.gembarq</code> file to start designing screens, events and mock data.</p>
         <button class="btn primary large" onclick={doOpen}><Icon name="open" /> <span>Open…</span></button>
         <ul class="welcome-tips muted">
           <li><Icon name="layout" size={14} /> <b>Layout</b> — drag widgets onto the screen</li>

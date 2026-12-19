@@ -1,9 +1,9 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { IrApp } from "@gigiui/ir-types";
-import { MockHost, type MockScenarioFile } from "@gigiui/mock-sim";
-import { GigiRuntime, VirtualClock } from "@gigiui/runtime-core";
+import type { IrApp } from "@gembarq/ir-types";
+import { MockHost, type MockScenarioFile } from "@gembarq/mock-sim";
+import { GembarqRuntime, VirtualClock } from "@gembarq/runtime-core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import {
@@ -14,7 +14,7 @@ import {
   FileDropZoneRegistry,
   matchesAcceptExtensions,
 } from "./index.js";
-import { GigiApp } from "./components/index.js";
+import { GembarqApp } from "./components/index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
@@ -32,7 +32,7 @@ function loadMocks(filename: string): MockScenarioFile {
   ) as MockScenarioFile;
 }
 
-describe("@gigiui/runtime-svelte primitives", () => {
+describe("@gembarq/runtime-svelte primitives", () => {
   it("creates Svelte 5 renderer metadata", () => {
     expect(createRendererInfo()).toEqual({
       framework: "svelte-5",
@@ -98,7 +98,7 @@ describe("@gigiui/runtime-svelte primitives", () => {
   });
 });
 
-describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)", () => {
+describe("@gembarq/runtime-svelte component & playground smoke tests (happy-dom)", () => {
   it("renders persistent UNSIGNED DEV PACKAGE pill, virtualizes 5,000 DataTable rows, and caps ToastStack at 3", async () => {
     const bigRows = Array.from({ length: 5_000 }, (_, i) => ({
       serial: `SN-${i}`,
@@ -159,21 +159,21 @@ describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)"
           handlers: [],
         },
       ],
-      source_map: { file: "table.gigiui" },
+      source_map: { file: "table.gembarq" },
     };
 
-    const rt = new GigiRuntime({ ir, host: new MockHost(), clock: new VirtualClock(0) });
+    const rt = new GembarqRuntime({ ir, host: new MockHost(), clock: new VirtualClock(0) });
     rt.start();
     rt.writeTwoWayBind({ scope: "local", slot: 0, fields: [] }, bigRows);
 
-    const { container } = render(GigiApp, {
+    const { container } = render(GembarqApp, {
       props: { runtime: rt, trustLevel: "dev_unsigned" },
     });
 
     // Persistent dev trust pill is visible
     expect(screen.getByTestId("trust-pill").textContent).toContain("UNSIGNED DEV PACKAGE");
     // Industrial-light theme attribute applied
-    expect(container.querySelector(".gigi-root")?.getAttribute("data-gigi-theme")).toBe(
+    expect(container.querySelector(".gembarq-root")?.getAttribute("data-gembarq-theme")).toBe(
       "industrial-light",
     );
     // Virtualized DataTable renders only ~16 visible rows out of 5,000!
@@ -196,7 +196,7 @@ describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)"
     const clock = new VirtualClock(0);
     const keySource = new DomKeyEventSource(document, window);
 
-    const rt = new GigiRuntime({
+    const rt = new GembarqRuntime({
       ir,
       host,
       clock,
@@ -205,7 +205,7 @@ describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)"
     });
     rt.start();
 
-    const { container } = render(GigiApp, {
+    const { container } = render(GembarqApp, {
       props: { runtime: rt, trustLevel: "dev_unsigned" },
     });
 
@@ -218,7 +218,7 @@ describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)"
     // 2. Click "Start shift" -> transitions to ShopFloor and loads DataTable rows!
     await fireEvent.click(screen.getByRole("button", { name: "Start shift" }));
     await waitFor(() => {
-      expect(container.querySelector(".gigi-root")?.getAttribute("data-station")).toBe("ShopFloor");
+      expect(container.querySelector(".gembarq-root")?.getAttribute("data-station")).toBe("ShopFloor");
     });
     await waitFor(() => {
       expect(screen.getByText("SN-2026-0001")).toBeTruthy();
@@ -242,7 +242,7 @@ describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)"
 
     // 4. Assert giant StatusBanner switches to PASS (tone="success", size="giant") & Scans today == 1!
     await waitFor(() => {
-      const banner = container.querySelector(".gigi-banner");
+      const banner = container.querySelector(".gembarq-banner");
       expect(banner?.textContent?.trim()).toBe("PASS — Good unit");
       expect(banner?.getAttribute("data-tone")).toBe("success");
       expect(banner?.getAttribute("data-size")).toBe("giant");
@@ -254,7 +254,7 @@ describe("@gigiui/runtime-svelte component & playground smoke tests (happy-dom)"
     host.setScenario("conflict_409");
     rt.emitBehaviorEvent("station", "scanner", "scan", ["SN-DUP-1"]);
     await waitFor(() => {
-      const banner = container.querySelector(".gigi-banner");
+      const banner = container.querySelector(".gembarq-banner");
       expect(banner?.textContent?.trim()).toBe("SN-DUP-1 was already submitted");
       expect(banner?.getAttribute("data-tone")).toBe("danger");
     });

@@ -10,7 +10,7 @@ import {
   keymap,
   lineNumbers,
 } from "@codemirror/view";
-import type { Span, Symbol as GigiSymbol, TextEdit } from "@gigiui/ir-types/edit";
+import type { Span, Symbol as GembarqSymbol, TextEdit } from "@gembarq/ir-types/edit";
 import type { DocumentStore } from "../document/store.js";
 import { toLintDiagnostics } from "./diagnostics.js";
 import { semanticHighlighting, setSemanticTokens, tokenRanges } from "./semantic.js";
@@ -40,7 +40,7 @@ export interface TextView {
 }
 
 /** Short hover text for a symbol. */
-export function describeSymbol(symbol: GigiSymbol, occurrences: number): string {
+export function describeSymbol(symbol: GembarqSymbol, occurrences: number): string {
   const s = symbol as { kind: string; name: string; station?: string; enum?: string; api?: string };
   const owner = s.station ?? s.enum ?? s.api;
   const where = owner ? ` in ${owner}` : "";
@@ -85,7 +85,7 @@ export function createTextView(opts: TextViewOptions): TextView {
       above: true,
       create: () => {
         const dom = document.createElement("div");
-        dom.className = "gigi-hover";
+        dom.className = "gembarq-hover";
         dom.textContent = describeSymbol(info.symbol, info.occurrences.length);
         return { dom };
       },
@@ -124,7 +124,7 @@ export function createTextView(opts: TextViewOptions): TextView {
         studioKeys,
         keymap.of([...defaultKeymap, indentWithTab]),
         syncToStore,
-        EditorView.contentAttributes.of({ "aria-label": "GIGI source", spellcheck: "false" }),
+        EditorView.contentAttributes.of({ "aria-label": "Gembarq source", spellcheck: "false" }),
         opts.extraExtensions ?? [],
       ],
     }),
@@ -144,7 +144,7 @@ export function createTextView(opts: TextViewOptions): TextView {
       view.dispatch({
         changes: e.change.edits.map((x) => ({ from: x.from, to: x.to, insert: x.insert })),
         annotations: fromStore.of(true),
-        userEvent: `gigi.${e.change.origin}`,
+        userEvent: `gembarq.${e.change.origin}`,
       });
     } else if (e.type === "snapshot") {
       applySnapshot();

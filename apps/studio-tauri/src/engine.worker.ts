@@ -1,2 +1,2 @@
-// The Studio engine worker: `gigiui-wasm` behind the `@gigiui/studio-ide` worker protocol.
-import "@gigiui/studio-ide/worker";
+// The Studio engine worker: `gembarq-wasm` behind the `@gembarq/studio-ide` worker protocol.
+import "@gembarq/studio-ide/worker";

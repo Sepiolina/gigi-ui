@@ -21,7 +21,7 @@ export interface StudioLayout {
   simOpen: boolean;
 }
 
-export const LAYOUT_KEY = "gigi.studio.layout.v1";
+export const LAYOUT_KEY = "gembarq.studio.layout.v1";
 
 export const LIMITS = {
   left: { min: 180, max: 480 },

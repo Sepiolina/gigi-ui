@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-syntax/tests/parse_fixtures.rs
+source: crates/gembarq-syntax/tests/parse_fixtures.rs
 expression: parsed.dump_cst()
 ---
 SOURCE_FILE@0..597

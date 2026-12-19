@@ -4,7 +4,7 @@ import type {
   HttpBodySpec,
   HttpRequestSpec,
   HttpResponseKind,
-} from "@gigiui/host-bridge";
+} from "@gembarq/host-bridge";
 import type {
   IrAction,
   IrApi,
@@ -20,7 +20,7 @@ import type {
   IrStation,
   IrTrigger,
   IrWidget,
-} from "@gigiui/ir-types";
+} from "@gembarq/ir-types";
 import {
   BehaviorRegistry,
   type BehaviorInstance,
@@ -60,7 +60,7 @@ export interface ToastMessage {
   readonly timestamp: number;
 }
 
-/** Evaluated widget snapshot returned to renderers (`@gigiui/runtime-svelte`). */
+/** Evaluated widget snapshot returned to renderers (`@gembarq/runtime-svelte`). */
 export interface EvaluatedWidget {
   readonly id: number;
   readonly kind: string;
@@ -70,7 +70,7 @@ export interface EvaluatedWidget {
   readonly children: readonly EvaluatedWidget[];
 }
 
-/** Options for constructing [`GigiRuntime`]. */
+/** Options for constructing [`GembarqRuntime`]. */
 export interface RuntimeOptions {
   readonly ir: IrApp;
   readonly host: HostBridge;
@@ -157,7 +157,7 @@ function placeKey(place: IrPlace, epoch: number): string {
  * trigger dispatch, concurrency policies (`drop_if_busy`, `queue`, `cancel_previous`),
  * coalesced `change` triggers, and atomic 9-step station transitions.
  */
-export class GigiRuntime {
+export class GembarqRuntime {
   readonly ir: IrApp;
   readonly host: HostBridge;
   readonly clock: Clock;

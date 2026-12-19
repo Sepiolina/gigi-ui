@@ -7,7 +7,7 @@ import type {
   StationView,
   ViewModel,
   WidgetView,
-} from "@gigiui/ir-types/edit";
+} from "@gembarq/ir-types/edit";
 
 /** What an Inspector shows for a selected node. */
 export type Selection =

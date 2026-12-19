@@ -1,6 +1,6 @@
 <script lang="ts">
   import Icon from "./Icon.svelte";
-  import type { DiagnosticView } from "@gigiui/ir-types/edit";
+  import type { DiagnosticView } from "@gembarq/ir-types/edit";
 
   interface Props {
     diagnostics: readonly DiagnosticView[];

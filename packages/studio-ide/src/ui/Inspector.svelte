@@ -6,7 +6,7 @@
     Scope,
     StateFieldSpec,
     ViewModel,
-  } from "@gigiui/ir-types/edit";
+  } from "@gembarq/ir-types/edit";
   import {
     behaviorKinds,
     behaviorPropRows,

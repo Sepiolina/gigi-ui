@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-syntax/tests/fmt_tests.rs
+source: crates/gembarq-syntax/tests/fmt_tests.rs
 expression: formatted
 ---
 /// Messy formatting fixture: extra blank lines, bad indent, semicolons, comments, long lines.

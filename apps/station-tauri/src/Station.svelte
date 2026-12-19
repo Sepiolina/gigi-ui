@@ -6,11 +6,11 @@
     OsDropEvent,
     PackageInfo,
     PkgUpdate,
-  } from "@gigiui/host-bridge";
-  import type { IrApp } from "@gigiui/ir-types";
-  import { GigiRuntime } from "@gigiui/runtime-core";
-  import { DomKeyEventSource, FileDropZoneRegistry } from "@gigiui/runtime-svelte";
-  import { GigiApp } from "@gigiui/runtime-svelte/svelte";
+  } from "@gembarq/host-bridge";
+  import type { IrApp } from "@gembarq/ir-types";
+  import { GembarqRuntime } from "@gembarq/runtime-core";
+  import { DomKeyEventSource, FileDropZoneRegistry } from "@gembarq/runtime-svelte";
+  import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
   import {
     ConfigValueError,
     SafePointGate,
@@ -40,7 +40,7 @@
   type View =
     | { kind: "booting" }
     | { kind: "error"; error: BootError }
-    | { kind: "running"; info: BootInfo; runtime: GigiRuntime };
+    | { kind: "running"; info: BootInfo; runtime: GembarqRuntime };
 
   let view = $state<View>({ kind: "booting" });
   let pendingUpdate = $state<string | null>(null);
@@ -65,7 +65,7 @@
       view = { kind: "error", error: { stage: "config", message, stationId: res.info.stationId } };
       return;
     }
-    const runtime = new GigiRuntime({ ir, host, config, keySource: new DomKeyEventSource() });
+    const runtime = new GembarqRuntime({ ir, host, config, keySource: new DomKeyEventSource() });
     runtime.start();
     view = { kind: "running", info: res.info, runtime };
     notice = res.info.package.cacheReason
@@ -131,7 +131,7 @@
 {#if view.kind === "booting"}
   <div class="station-screen" data-testid="booting">
     <div class="spinner" aria-hidden="true"></div>
-    <p>Starting GIGI Station…</p>
+    <p>Starting Gembarq Station…</p>
   </div>
 {:else if view.kind === "error"}
   {@const d = describeBootError(view.error)}
@@ -147,7 +147,7 @@
     <button type="button" onclick={() => void start()}>Retry</button>
   </div>
 {:else}
-  <GigiApp
+  <GembarqApp
     runtime={view.runtime}
     trustLevel={view.info.trust.level === "dev_unsigned" ? "dev_unsigned" : "verified"}
     {dropRegistry}

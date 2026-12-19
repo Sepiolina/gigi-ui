@@ -1,8 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import Icon from "./Icon.svelte";
-  import type { IrApp } from "@gigiui/ir-types";
-  import { emptyScenarioFile, mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gigiui/mock-sim";
+  import type { IrApp } from "@gembarq/ir-types";
+  import { emptyScenarioFile, mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
   import type { DocumentStore } from "../document/store.js";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";

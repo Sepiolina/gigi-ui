@@ -1,8 +1,8 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { FakeHost } from "@gigiui/host-bridge";
-import type { IrApp } from "@gigiui/ir-types";
+import { FakeHost } from "@gembarq/host-bridge";
+import type { IrApp } from "@gembarq/ir-types";
 import { describe, expect, it } from "vitest";
 import {
   audioCueBehavior,
@@ -13,7 +13,7 @@ import {
   FakeKeySource,
   filePickerBehavior,
   fileWatcherBehavior,
-  GigiRuntime,
+  GembarqRuntime,
   httpClientBehavior,
   httpStreamBehavior,
   isBuiltinEnumValue,
@@ -366,7 +366,7 @@ describe("PR-08 End-to-End Reference Apps with real behaviors", () => {
     const clock = new VirtualClock(0);
     const keySource = new FakeKeySource();
 
-    const rt = new GigiRuntime({
+    const rt = new GembarqRuntime({
       ir,
       host,
       clock,
@@ -438,7 +438,7 @@ describe("PR-08 End-to-End Reference Apps with real behaviors", () => {
     const host = new FakeHost();
     const clock = new VirtualClock(0);
 
-    const rt = new GigiRuntime({
+    const rt = new GembarqRuntime({
       ir,
       host,
       clock,

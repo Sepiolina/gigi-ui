@@ -8,7 +8,7 @@ import { EditEngine, type EditCommand, type WasmEditEngine } from "./edit.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
-const wasmEntry = path.join(repoRoot, "target", "wasm-pkg", "gigiui_wasm.js");
+const wasmEntry = path.join(repoRoot, "target", "wasm-pkg", "gembarq_wasm.js");
 const requireWasm = process.env["REQUIRE_WASM"] === "1";
 const hasWasmPkg = fs.existsSync(wasmEntry);
 const editSchemaPath = path.resolve(__dirname, "..", "schema", "edit.v1.schema.json");
@@ -39,7 +39,7 @@ describe("edit contract schema", () => {
   });
 });
 
-describe.runIf(requireWasm || hasWasmPkg)("gigiui-wasm Engine (Node integration)", () => {
+describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm Engine (Node integration)", () => {
   it("edits a reference app through commands with UTF-16 offsets", () => {
     expect(hasWasmPkg, `WASM package not built at ${wasmEntry}`).toBe(true);
     const req = createRequire(import.meta.url);
@@ -48,8 +48,8 @@ describe.runIf(requireWasm || hasWasmPkg)("gigiui-wasm Engine (Node integration)
       JSON.parse(fs.readFileSync(editSchemaPath, "utf8")),
     );
     const engine = new EditEngine(new wasm.Engine());
-    const uri = "file:///mes_station_rest.gigiui";
-    const src = fs.readFileSync(path.join(repoRoot, "examples", "mes_station_rest.gigiui"), "utf8");
+    const uri = "file:///mes_station_rest.gembarq";
+    const src = fs.readFileSync(path.join(repoRoot, "examples", "mes_station_rest.gembarq"), "utf8");
     const snap = engine.open(uri, src);
     expect(snap.parseOk).toBe(true);
     expect(snap.version).toBe(0);

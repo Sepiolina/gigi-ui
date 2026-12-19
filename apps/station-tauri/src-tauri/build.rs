@@ -1,8 +1,8 @@
-//! Generates the Tauri context and the ACL for the internal `gigi-host` plugin (RFC-001 §10.10).
+//! Generates the Tauri context and the ACL for the internal `gembarq-host` plugin (RFC-001 §10.10).
 
 use tauri_build::{Attributes, DefaultPermissionRule, InlinedPlugin};
 
-/// Every `plugin:gigi-host|…` command. `gigi-host:default` allows all of them; the main window's
+/// Every `plugin:gembarq-host|…` command. `gembarq-host:default` allows all of them; the main window's
 /// capability grants only that (no `fs`, `shell`, `http` or `dialog` permissions).
 const COMMANDS: &[&str] = &[
     "boot",
@@ -33,7 +33,7 @@ fn main() {
         std::fs::create_dir_all(dist).expect("create ../dist");
         std::fs::write(
             dist.join("index.html"),
-            "<!doctype html><title>GIGI Station</title><p>Frontend not built. Run `pnpm --filter @gigiui/station-app build`.</p>\n",
+            "<!doctype html><title>Gembarq Station</title><p>Frontend not built. Run `pnpm --filter @gembarq/station-app build`.</p>\n",
         )
         .expect("write ../dist/index.html");
     }
@@ -41,7 +41,7 @@ fn main() {
 
     tauri_build::try_build(
         Attributes::new().plugin(
-            "gigi-host",
+            "gembarq-host",
             InlinedPlugin::new()
                 .commands(COMMANDS)
                 .default_permission(DefaultPermissionRule::AllowAllCommands),

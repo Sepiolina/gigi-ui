@@ -1,4 +1,4 @@
-//! File access for GIGI Studio (RFC-001 §8.1, §8.4): open, conflict-checked atomic save, and a
+//! File access for Gembarq Studio (RFC-001 §8.1, §8.4): open, conflict-checked atomic save, and a
 //! watcher that reports edits made outside Studio (VS Code, `git pull`). Plain Rust, tested with
 //! `cargo test`; the Tauri commands in [`crate::commands`] only forward to it.
 
@@ -10,7 +10,7 @@ use std::time::{Duration, SystemTime};
 
 use serde::Serialize;
 
-/// A file opened in Studio (`StudioFile` in `@gigiui/studio-ide`).
+/// A file opened in Studio (`StudioFile` in `@gembarq/studio-ide`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct OpenedFile {
     /// Absolute path.
@@ -23,7 +23,7 @@ pub struct OpenedFile {
     pub hash: String,
 }
 
-/// Result of [`save`] (`SaveResult` in `@gigiui/studio-ide`).
+/// Result of [`save`] (`SaveResult` in `@gembarq/studio-ide`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(untagged)]
 pub enum SaveOutcome {
@@ -49,7 +49,7 @@ pub enum SaveOutcome {
     },
 }
 
-/// An edit made outside Studio (`ExternalChange` in `@gigiui/studio-ide`).
+/// An edit made outside Studio (`ExternalChange` in `@gembarq/studio-ide`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct ExternalChange {
     /// New text.
@@ -68,7 +68,7 @@ fn io_err(path: &Path, e: &std::io::Error) -> String {
     format!("{}: {e}", path.display())
 }
 
-/// Reads a `.gigiui` file. Fails on I/O errors and on text that is not UTF-8.
+/// Reads a `.gembarq` file. Fails on I/O errors and on text that is not UTF-8.
 pub fn read(path: &Path) -> Result<OpenedFile, String> {
     let bytes = std::fs::read(path).map_err(|e| io_err(path, &e))?;
     let hash = hash(&bytes);
@@ -281,10 +281,10 @@ mod tests {
     #[test]
     fn save_refuses_to_overwrite_an_external_edit() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("app.gigiui");
+        let path = dir.path().join("app.gembarq");
         std::fs::write(&path, "app \"A\"\n").unwrap();
         let opened = read(&path).unwrap();
-        assert_eq!(opened.name, "app.gigiui");
+        assert_eq!(opened.name, "app.gembarq");
         assert_eq!(opened.hash, hash(b"app \"A\"\n"));
 
         let saved = save(&path, "app \"B\"\n", Some(&opened.hash)).unwrap();
@@ -313,7 +313,7 @@ mod tests {
     #[test]
     fn read_rejects_non_utf8() {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("bad.gigiui");
+        let path = dir.path().join("bad.gembarq");
         std::fs::write(&path, [0xff, 0xfe, 0x00]).unwrap();
         assert!(read(&path).unwrap_err().contains("not UTF-8"));
     }
@@ -339,7 +339,7 @@ mod tests {
 
     fn watcher_reports_external_edits_only(poll: Duration) {
         let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("app.gigiui");
+        let path = dir.path().join("app.gembarq");
         std::fs::write(&path, "one\n").unwrap();
         let known = KnownHash::default();
         known.set(hash(b"one\n"));

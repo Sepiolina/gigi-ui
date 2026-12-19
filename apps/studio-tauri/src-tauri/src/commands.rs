@@ -1,4 +1,4 @@
-//! `plugin:gigi-studio|…` commands. Each one forwards to [`crate::files`]; the only
+//! `plugin:gembarq-studio|…` commands. Each one forwards to [`crate::files`]; the only
 //! Tauri-specific parts are the native dialogs and the change `Channel`.
 
 use std::path::{Path, PathBuf};
@@ -45,8 +45,8 @@ impl StudioState {
     }
 }
 
-const FILTER_NAME: &str = "GIGI UI source";
-const FILTER_EXT: &[&str] = &["gigiui"];
+const FILTER_NAME: &str = "Gembarq source";
+const FILTER_EXT: &[&str] = &["gembarq"];
 
 /// The file named on the command line, once.
 #[tauri::command]
@@ -173,10 +173,10 @@ pub fn write_companion(
     })
 }
 
-/// Dev keys in the user's key folder (`gigiui-c keygen`).
+/// Dev keys in the user's key folder (`gembarq-c keygen`).
 #[tauri::command]
 pub fn signing_keys() -> Vec<publish::SigningKey> {
-    gigiui_pkg::keys::default_key_dir()
+    gembarq_pkg::keys::default_key_dir()
         .map(|d| publish::signing_keys(&d))
         .unwrap_or_default()
 }
@@ -193,7 +193,7 @@ pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>
 /// Build + pack + sign → folder or LAN share (RFC-001 §8.5).
 #[tauri::command]
 pub async fn publish(req: publish::PublishRequest) -> publish::PublishOutcome {
-    let now = gigiui_pkg::time::format_rfc3339(gigiui_pkg::time::now_unix());
-    let key_dir = gigiui_pkg::keys::default_key_dir();
+    let now = gembarq_pkg::time::format_rfc3339(gembarq_pkg::time::now_unix());
+    let key_dir = gembarq_pkg::keys::default_key_dir();
     publish::publish(&req, key_dir.as_deref(), &now)
 }

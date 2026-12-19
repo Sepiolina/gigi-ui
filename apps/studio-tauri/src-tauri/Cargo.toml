@@ -1,6 +1,6 @@
 [package]
-name = "gigi-studio"
-description = "GIGI Studio: Tauri v2 desktop shell for the visual .gigiui IDE"
+name = "gembarq-studio"
+description = "Gembarq Studio: Tauri v2 desktop shell for the visual .gembarq IDE"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 publish = false
 
 [lib]
-name = "gigi_studio"
+name = "gembarq_studio"
 crate-type = ["rlib"]
 
 [dependencies]
@@ -21,9 +21,9 @@ notify.workspace = true
 blake3.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-gigiui-ir.workspace = true
-gigiui-sema.workspace = true
-gigiui-pkg.workspace = true
+gembarq-ir.workspace = true
+gembarq-sema.workspace = true
+gembarq-pkg.workspace = true
 
 [dev-dependencies]
 tauri = { version = "2.13", features = ["test"] }

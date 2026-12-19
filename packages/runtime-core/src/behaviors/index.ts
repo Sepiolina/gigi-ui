@@ -1,4 +1,4 @@
-import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gigiui/ir-types";
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import { BehaviorRegistry } from "../behavior.js";
 import { audioCueBehavior } from "./audio-cue.js";
 import { filePickerBehavior } from "./file-picker.js";

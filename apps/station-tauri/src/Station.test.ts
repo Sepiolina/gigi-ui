@@ -8,7 +8,7 @@ import {
   type OsDropEvent,
   type PackageInfo,
   type PkgUpdate,
-} from "@gigiui/host-bridge";
+} from "@gembarq/host-bridge";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
 import Station from "./Station.svelte";
@@ -27,7 +27,7 @@ const pkg: PackageInfo = {
   sequence: 1,
   digest: "blake3:00",
   sourceKind: "local_file",
-  origin: "/pkgs/app.gigiui.pkg",
+  origin: "/pkgs/app.gembarq.pkg",
 };
 
 /** `FakeHost` plus the Station-only calls of `TauriHost`. */
@@ -61,7 +61,7 @@ function info(trust: "dev_unsigned" | "dev_signed", cacheReason?: string): BootI
     ir: goldenIr("mes_station_rest.snap"),
     trust: { level: trust, keyIds: [] },
     configView: { mes_base_url: "http://mes.local:8080", refresh_every: "5s" },
-    assetsBase: "gigi-asset://localhost/00/",
+    assetsBase: "gembarq-asset://localhost/00/",
     package: cacheReason ? { ...pkg, cacheReason } : pkg,
     stationId: "LINE01-ST07",
     kiosk: false,
@@ -79,7 +79,7 @@ describe("Station shell", () => {
           stage: "requirements",
           message: "unsupported behaviors: SerialPort@1",
           stationId: "LINE01-ST07",
-          configPath: "/etc/gigi/station.toml",
+          configPath: "/etc/gembarq/station.toml",
         },
       },
       { ok: true, info: info("dev_signed") },
@@ -88,7 +88,7 @@ describe("Station shell", () => {
     const err = await screen.findByTestId("boot-error");
     expect(err.textContent).toContain("This app cannot run on this station");
     expect(err.textContent).toContain("SerialPort@1");
-    expect(err.textContent).toContain("/etc/gigi/station.toml");
+    expect(err.textContent).toContain("/etc/gembarq/station.toml");
 
     await fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByTestId("boot-error")).toBeNull());

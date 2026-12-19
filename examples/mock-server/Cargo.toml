@@ -1,6 +1,6 @@
 [package]
-name = "gigiui-mock-server"
-description = "Tiny axum REST/SSE mock server used by gigiui-host integration tests (RFC-001 §4.1, §13.5)"
+name = "gembarq-mock-server"
+description = "Tiny axum REST/SSE mock server used by gembarq-host integration tests (RFC-001 §4.1, §13.5)"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

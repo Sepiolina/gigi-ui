@@ -1,4 +1,4 @@
-import type { SseSubscription } from "@gigiui/host-bridge";
+import type { SseSubscription } from "@gembarq/host-bridge";
 import type { BehaviorDefinition } from "../behavior.js";
 import { linkSignal } from "../signal.js";
 import {

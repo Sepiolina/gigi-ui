@@ -1,6 +1,6 @@
 /**
- * `@gigiui/ir-types` — Generated TypeScript definitions, JSON Schema metadata,
- * and built-in behavior/widget descriptors for the gigi-ui IR (RFC-001 §7.1, D-25).
+ * `@gembarq/ir-types` — Generated TypeScript definitions, JSON Schema metadata,
+ * and built-in behavior/widget descriptors for the gembarq IR (RFC-001 §7.1, D-25).
  */
 
 export const IR_VERSION = 1 as const;

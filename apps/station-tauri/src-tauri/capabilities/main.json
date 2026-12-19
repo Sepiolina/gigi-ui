@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The Station window may call only the gigi-host plugin (RFC-001 §10.10). No fs, shell, http or dialog permissions.",
+  "description": "The Station window may call only the gembarq-host plugin (RFC-001 §10.10). No fs, shell, http or dialog permissions.",
   "windows": ["main"],
-  "permissions": ["gigi-host:default"]
+  "permissions": ["gembarq-host:default"]
 }

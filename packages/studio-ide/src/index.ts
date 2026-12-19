@@ -1,12 +1,12 @@
 /**
- * `@gigiui/studio-ide` — GIGI Studio (RFC-001 §8): the engine worker client, the
+ * `@gembarq/studio-ide` — Gembarq Studio (RFC-001 §8): the engine worker client, the
  * `DocumentStore` (single source of truth and undo stack for one document), the CodeMirror 6
  * text view with semantic highlighting and quick fixes, the project tree, Inspector, Layout Canvas
  * and Event Sheet models,
- * and the host interface for files. Svelte components live in `@gigiui/studio-ide/svelte`.
+ * and the host interface for files. Svelte components live in `@gembarq/studio-ide/svelte`.
  */
-import { createMockSimInfo } from "@gigiui/mock-sim";
-import { describeRenderer } from "@gigiui/runtime-svelte";
+import { createMockSimInfo } from "@gembarq/mock-sim";
+import { describeRenderer } from "@gembarq/runtime-svelte";
 
 export { LocalEngineClient, type EngineClient, type WasmEngineModule } from "./engine/client.js";
 export { serveEngine, WorkerEngineClient, type Endpoint, type EngineRequest, type EngineResponse } from "./engine/rpc.js";

@@ -1,5 +1,5 @@
 import { mount } from "svelte";
-import { TauriHost } from "@gigiui/host-bridge";
+import { TauriHost } from "@gembarq/host-bridge";
 import Station from "./Station.svelte";
 
 const target = document.getElementById("app");

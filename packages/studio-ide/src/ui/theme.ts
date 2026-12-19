@@ -7,7 +7,7 @@
 export type ThemePref = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
 
-export const THEME_KEY = "gigi.studio.theme";
+export const THEME_KEY = "gembarq.studio.theme";
 
 export function parseTheme(raw: string | null | undefined): ThemePref {
   return raw === "light" || raw === "dark" || raw === "system" ? raw : "system";
