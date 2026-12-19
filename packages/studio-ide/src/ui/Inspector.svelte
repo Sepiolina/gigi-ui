@@ -11,10 +11,12 @@
     behaviorKinds,
     behaviorPropRows,
     isIdentifier,
+    splitPropRows,
     widgetPropRows,
     writableByOptions,
   } from "../model/inspector.js";
   import type { Selection } from "../model/outline.js";
+  import { widgetInfo } from "../model/catalog.js";
   import FieldEditor from "./FieldEditor.svelte";
   import PropEditor from "./PropEditor.svelte";
 
@@ -130,12 +132,25 @@
   {:else if selection.kind === "widget"}
     {@const w = selection.widget}
     <h3>{w.kind}{#if w.id}{" "}<span class="id">#{w.id}</span>{/if}</h3>
-    <p class="where">in {selection.station}</p>
+    {@const info = widgetInfo(w.kind)}
+    {@const split = splitPropRows(widgetPropRows(w), info.mainProps ?? [])}
+    <p class="where"><span class="pi-icon" aria-hidden="true">{info.icon}</span> {info.label} in {selection.station}</p>
+    {#if info.blurb}<p class="hint">{info.blurb}.</p>{/if}
     <section class="props">
-      {#each widgetPropRows(w) as row (row.name)}
+      {#each split.main as row (row.name)}
         <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
       {/each}
     </section>
+    {#if split.more.length}
+      <details class="more-props">
+        <summary>More settings ({split.more.length})</summary>
+        <section class="props">
+          {#each split.more as row (row.name)}
+            <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
+          {/each}
+        </section>
+      </details>
+    {/if}
   {:else if selection.kind === "behavior"}
     {@const b = selection.behavior}
     <h3>{b.kind} <span class="id">{b.name}</span></h3>

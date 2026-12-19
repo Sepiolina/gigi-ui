@@ -1,0 +1,200 @@
+/**
+ * Plain-language catalog for the Studio pickers: what each widget is for, which triggers and
+ * actions are available in a scope, and the values of the built-in enums. The words here are
+ * UI only; the file format keeps its own names.
+ */
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gigiui/ir-types";
+import type { StationView, ViewModel, WidgetView } from "@gigiui/ir-types/edit";
+
+export type WidgetGroup = "show" | "ask" | "arrange";
+
+export interface WidgetInfo {
+  readonly icon: string;
+  readonly label: string;
+  readonly blurb: string;
+  readonly group: WidgetGroup;
+  /** Shown first and highlighted. */
+  readonly common?: boolean;
+  /** Props shown above the Inspector's "More" fold (besides written and required ones). */
+  readonly mainProps?: readonly string[];
+}
+
+export const WIDGET_GROUPS: readonly { id: WidgetGroup; label: string }[] = [
+  { id: "show", label: "Show" },
+  { id: "ask", label: "Ask the operator" },
+  { id: "arrange", label: "Arrange" },
+];
+
+export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
+  Heading: { icon: "H", label: "Title", blurb: "A big line of text at the top", group: "show", common: true, mainProps: ["text", "level"] },
+  Text: { icon: "T", label: "Text", blurb: "A line or paragraph of text", group: "show", common: true, mainProps: ["text", "size", "muted"] },
+  StatusBanner: { icon: "▬", label: "Status banner", blurb: "A large coloured message, like PASS or FAIL", group: "show", common: true, mainProps: ["text", "tone", "size"] },
+  Badge: { icon: "●", label: "Badge", blurb: "A small coloured label, like ONLINE", group: "show", mainProps: ["text", "tone"] },
+  KeyValue: { icon: "☷", label: "Info list", blurb: "Label and value pairs, like Operator: Somchai", group: "show", mainProps: ["items"] },
+  DataTable: { icon: "▦", label: "Table", blurb: "Rows and columns of data", group: "show", common: true, mainProps: ["rows", "row_key", "height"] },
+  ProgressBar: { icon: "▰", label: "Progress bar", blurb: "Shows how far along something is", group: "show", mainProps: ["value", "max", "label"] },
+  Image: { icon: "▣", label: "Picture", blurb: "An image from the app's assets", group: "show", mainProps: ["src", "alt"] },
+  LogView: { icon: "≣", label: "Log", blurb: "A scrolling list of messages", group: "show", mainProps: ["rows", "text"] },
+  Button: { icon: "⏺", label: "Button", blurb: "Something to press", group: "ask", common: true, mainProps: ["text", "variant"] },
+  TextInput: { icon: "⌨", label: "Text box", blurb: "The operator types or scans text", group: "ask", common: true, mainProps: ["label", "bind", "placeholder"] },
+  NumberInput: { icon: "#", label: "Number box", blurb: "The operator enters a number", group: "ask", mainProps: ["label", "bind", "min", "max"] },
+  Select: { icon: "▾", label: "Dropdown", blurb: "Pick one option from a list", group: "ask", mainProps: ["label", "bind", "options"] },
+  Toggle: { icon: "◐", label: "Switch", blurb: "On or off", group: "ask", mainProps: ["label", "bind"] },
+  FileDropZone: { icon: "⇩", label: "File drop area", blurb: "Drop files here", group: "ask", mainProps: ["hint", "accept", "multiple"] },
+  Grid: { icon: "⊞", label: "Grid", blurb: "Places items in rows of 12 columns", group: "arrange", common: true, mainProps: ["cols", "gap", "padding"] },
+  Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side or stacked", group: "arrange", mainProps: ["direction", "gap", "align"] },
+  Panel: { icon: "▢", label: "Box", blurb: "A framed box with an optional title", group: "arrange", mainProps: ["title", "padding"] },
+  Tabs: { icon: "⊟", label: "Tabs", blurb: "Pages the operator switches between", group: "arrange", mainProps: ["active"] },
+  Spacer: { icon: "↕", label: "Space", blurb: "Empty space between items", group: "arrange", mainProps: ["size"] },
+  Column: { icon: "▥", label: "Table column", blurb: "One column of a table", group: "show", mainProps: ["title", "value", "width"] },
+  Tab: { icon: "▭", label: "Tab page", blurb: "One page of Tabs", group: "arrange", mainProps: ["title", "key"] },
+};
+
+export function widgetInfo(kind: string): WidgetInfo {
+  return WIDGET_INFO[kind] ?? { icon: "◇", label: kind, blurb: "", group: "show" };
+}
+
+/** `true` if `query` matches a widget by its kind, friendly name or description. */
+export function matchesWidget(kind: string, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  if (!q) return true;
+  const i = widgetInfo(kind);
+  return [kind, i.label, i.blurb].some((s) => s.toLowerCase().includes(q));
+}
+
+/** Values of the built-in enums (RFC-001 §4 built-in sum types). */
+export const BUILTIN_ENUMS: Readonly<Record<string, readonly string[]>> = {
+  Tone: ["Neutral", "Info", "Success", "Warn", "Danger"],
+  Variant: ["Primary", "Secondary", "Ghost", "Danger"],
+  Size: ["Small", "Medium", "Large", "Giant"],
+  Cue: ["Pass", "Fail", "Warn", "Info"],
+};
+
+/** Choices for a prop's quick picker, or `null` if the type has none. */
+export function quickChoices(ty: string | undefined): { label: string; src: string }[] | null {
+  if (!ty) return null;
+  const bare = ty.replace(/^Expr<(.*)>$/, "$1");
+  if (bare === "Bool") return [{ label: "yes", src: "true" }, { label: "no", src: "false" }];
+  const values = BUILTIN_ENUMS[bare];
+  return values ? values.map((v) => ({ label: v, src: `${bare}.${v}` })) : null;
+}
+
+// ---- Event Sheet pickers ------------------------------------------------------------------
+
+export interface PickItem {
+  /** Plain-language line. */
+  readonly label: string;
+  /** Source to insert. `…` marks the part the user still has to fill in. */
+  readonly src: string;
+  readonly icon: string;
+  readonly group: string;
+  /** The source needs editing before it is complete. */
+  readonly needsInput: boolean;
+}
+
+const TRIGGER_WORDS: Readonly<Record<string, (name: string, binders: string) => string>> = {
+  click: (n) => `When ${n} is pressed`,
+  submit: (n) => `When Enter is pressed in ${n}`,
+  changed: (n) => `When ${n} changes`,
+  row_selected: (n) => `When a row of ${n} is picked`,
+  dropped: (n) => `When files are dropped on ${n}`,
+  scan: (n) => `When ${n} scans a code`,
+  hotkey: (n) => `When a key is pressed (${n})`,
+  tick: (n) => `Every time ${n} ticks`,
+  message: (n) => `When ${n} gets a message`,
+  closed: (n) => `When ${n} closes`,
+  error: (n) => `When ${n} fails`,
+  file_ready: (n) => `When ${n} sees a new file`,
+};
+
+function triggerLabel(target: string, trigger: string, binders: string): string {
+  return TRIGGER_WORDS[trigger]?.(target, binders) ?? `When ${target}.${trigger} happens`;
+}
+
+function eachWidget(list: readonly WidgetView[], out: WidgetView[] = []): WidgetView[] {
+  for (const w of list) {
+    out.push(w);
+    eachWidget(w.children, out);
+  }
+  return out;
+}
+
+/** Triggers a new event can start from, in the app scope or a station. */
+export function triggerChoices(view: ViewModel, station: StationView | null, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PickItem[] {
+  const out: PickItem[] = [];
+  const add = (label: string, src: string, icon: string, group: string): void => {
+    out.push({ label, src, icon, group, needsInput: false });
+  };
+  if (station) {
+    add(`When ${station.name} opens`, "station.enter", "▶", "Screen");
+    add(`When leaving ${station.name}`, "station.exit", "⏏", "Screen");
+    for (const w of eachWidget(station.widgets)) {
+      if (!w.id) continue;
+      for (const [t, d] of Object.entries(catalog.widgets[w.kind]?.triggers ?? {})) {
+        const binders = d.binders.map((b) => b.name).join(", ");
+        add(triggerLabel(w.id, t, binders), `${w.id}.${t}${binders ? `(${binders})` : ""}`, widgetInfo(w.kind).icon, "On screen");
+      }
+    }
+  } else {
+    add("When the app starts", "app.start", "▶", "App");
+    add("When something goes wrong", "app.error(err)", "⚠", "App");
+  }
+  const behaviors = station ? station.behaviors : view.behaviors;
+  for (const b of behaviors) {
+    for (const [t, d] of Object.entries(catalog.behaviors[b.kind]?.triggers ?? {})) {
+      const binders = d.binders.map((x) => x.name).join(", ");
+      add(triggerLabel(b.name, t, binders), `${b.name}.${t}${binders ? `(${binders})` : ""}`, "⚙", "Devices and timers");
+    }
+  }
+  const fields = [...view.globals.map((f) => `global.${f.name}`), ...(station?.locals.map((f) => `local.${f.name}`) ?? [])];
+  for (const f of fields) add(`When ${f} changes`, `change ${f}(old, new)`, "Δ", "Values");
+  return out;
+}
+
+const ACTION_WORDS: Readonly<Record<string, string>> = {
+  start: "Start",
+  stop: "Stop",
+  restart: "Restart",
+  clear: "Clear",
+  open: "Open",
+  close: "Close",
+};
+
+/** Actions a new row can do, in the app scope or a station. */
+export function actionChoices(view: ViewModel, station: StationView | null, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PickItem[] {
+  const out: PickItem[] = [];
+  const add = (label: string, src: string, icon: string, group: string, needsInput = src.includes("…")): void => {
+    out.push({ label, src, icon, group, needsInput });
+  };
+  const places = [...(station?.locals.map((f) => `local.${f.name}`) ?? []), ...view.globals.map((f) => `global.${f.name}`)];
+  for (const p of places) add(`Set ${p} to…`, `set ${p} = …`, "=", "Values");
+  for (const p of places) add(`Reset ${p}`, `reset ${p}`, "↺", "Values");
+  for (const s of view.stations) if (s.name !== station?.name) add(`Go to ${s.name}`, `goto ${s.name}`, "→", "Screens");
+  add("Toast: show a message", 'toast.info("…")', "💬", "Feedback");
+  add("Toast: show a success", 'toast.success("…")', "💬", "Feedback");
+  add("Toast: show an error", 'toast.error("…")', "💬", "Feedback");
+  for (const cue of BUILTIN_ENUMS["Cue"]!) add(`Play the ${cue} sound`, `audio.play(Cue.${cue})`, "♪", "Feedback");
+  add("Wait…", "wait …", "⏱", "Flow");
+  add("Stop here", "stop", "■", "Flow");
+  const behaviors = [...(station?.behaviors ?? []), ...view.behaviors];
+  for (const b of behaviors) {
+    for (const [a, d] of Object.entries(catalog.behaviors[b.kind]?.actions ?? {})) {
+      const args = d.args.map(() => "…").join(", ");
+      const verb = ACTION_WORDS[a] ?? a.replace(/_/g, " ");
+      add(`${verb[0]!.toUpperCase()}${verb.slice(1)} ${b.name}`, `${d.async ? "await " : ""}${b.name}.${a}(${args})`, "⚙", "Devices and timers");
+    }
+  }
+  return out;
+}
+
+/** `true` if `query` matches a pick item's words or source. */
+export function matchesPick(item: PickItem, query: string): boolean {
+  const q = query.trim().toLowerCase();
+  return !q || item.label.toLowerCase().includes(q) || item.src.toLowerCase().includes(q);
+}
+
+/** Replaces the `…` placeholders with nothing, leaving the cursor where the first one was. */
+export function fillTemplate(src: string): { text: string; cursor: number } {
+  const at = src.indexOf("…");
+  return { text: src.replace(/…/g, ""), cursor: at < 0 ? src.length : at };
+}

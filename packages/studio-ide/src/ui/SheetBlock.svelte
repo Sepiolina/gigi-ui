@@ -2,7 +2,9 @@
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gigiui/ir-types/edit";
   import { actionKind, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
+  import { fillTemplate, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";
+  import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
   import type { SheetCtx } from "./sheet-ctx.js";
 
@@ -26,7 +28,19 @@
   const first = $derived(segs[0]?.kind === "actions" ? segs[0] : null);
   const rest = $derived(first ? segs.slice(1) : segs);
 
-  let adding = $state<"action" | "sub" | null>(null);
+  let adding = $state<"pick" | "action" | "sub" | null>(null);
+  /** A picked template still to be completed in the text field. */
+  let template = $state<{ text: string; cursor: number } | null>(null);
+
+  async function pick(item: PickItem): Promise<void> {
+    if (item.needsInput) {
+      template = fillTemplate(item.src);
+      adding = "action";
+      return;
+    }
+    const err = await insert(body.length, item.src);
+    if (!err) adding = null;
+  }
 
   function slotAfter(index: number): StmtSlot {
     return { holder, index };
@@ -248,19 +262,37 @@
 >
   <div class="cond-cell"></div>
   <div class="act-cell">
-    {#if adding === "action"}
+    {#if adding === "pick"}
+      <Picker
+        title="Add an action"
+        items={ctx.actions}
+        onPick={(it) => void pick(it)}
+        onCode={() => {
+          template = null;
+          adding = "action";
+        }}
+        onClose={() => (adding = null)}
+      />
+    {:else if adding === "action"}
       <InlineEdit
         value=""
         label="New action"
         placeholder="set local.x = 1"
         editing={true}
         chip="code"
+        {...template ? { initial: template.text, cursor: template.cursor } : {}}
         onCommit={async (src) => {
           const err = await insert(body.length, src);
-          if (!err) adding = null;
+          if (!err) {
+            adding = null;
+            template = null;
+          }
           return err;
         }}
-        onCancel={() => (adding = null)}
+        onCancel={() => {
+          adding = null;
+          template = null;
+        }}
       />
     {:else if adding === "sub"}
       <InlineEdit
@@ -277,7 +309,7 @@
         onCancel={() => (adding = null)}
       />
     {:else if !ctx.readOnly}
-      <button class="add" onclick={() => (adding = "action")}>+ Action</button>
+      <button class="add" onclick={() => (adding = "pick")}>+ Action</button>
       <button class="add" onclick={() => (adding = "sub")}>+ Sub-event</button>
     {/if}
   </div>

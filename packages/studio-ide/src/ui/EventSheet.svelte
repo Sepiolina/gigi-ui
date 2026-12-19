@@ -2,7 +2,9 @@
   import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gigiui/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
   import { joinConditions, policyLabel, sheetScopes, splitConditions, stmtMoveIndex } from "../model/sheet.js";
+  import { actionChoices, triggerChoices, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";
+  import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
   import type { SheetCtx } from "./sheet-ctx.js";
 
@@ -21,7 +23,10 @@
 
   const scopes = $derived(sheetScopes(view));
   const current = $derived(scopes.find((s) => s.id === scope) ?? scopes[0]!);
-  let addingEvent = $state(false);
+  let addingEvent = $state<false | "pick" | "code">(false);
+  const station = $derived(current.station ?? null);
+  const triggers = $derived(triggerChoices(view, station));
+  const actions = $derived(actionChoices(view, station));
   let error = $state<string | null>(null);
 
   async function exec(cmd: EditCommand): Promise<string | null> {
@@ -35,6 +40,7 @@
     selected: null,
     run: (cmd: EditCommand) => exec(cmd),
     select: (p: string) => onSelect(p),
+    actions: [],
     drag: null,
     dropAt: null,
     drop: async () => {
@@ -49,6 +55,14 @@
       await exec({ kind: "move_node", node: d.node, newParent: to.holder, index });
     },
   });
+
+  $effect.pre(() => {
+    ctx.actions = actions;
+  });
+
+  async function pickTrigger(item: PickItem): Promise<void> {
+    await addEvent(item.src);
+  }
 
   $effect.pre(() => {
     ctx.readOnly = readOnly;
@@ -150,10 +164,18 @@
   </div>
 
   <footer class="sheet-footer">
-    {#if addingEvent}
+    {#if addingEvent === "pick"}
+      <Picker
+        title="When should this happen?"
+        items={triggers}
+        onPick={(it) => void pickTrigger(it)}
+        onCode={() => (addingEvent = "code")}
+        onClose={() => (addingEvent = false)}
+      />
+    {:else if addingEvent === "code"}
       <InlineEdit value="" label="New event trigger" placeholder="scanner.scan(code)" editing={true} chip="code" onCommit={addEvent} onCancel={() => (addingEvent = false)} />
     {:else}
-      <button class="add" disabled={readOnly} onclick={() => (addingEvent = true)}>+ Event</button>
+      <button class="add" disabled={readOnly} onclick={() => (addingEvent = "pick")}>+ Event</button>
     {/if}
   </footer>
 </section>

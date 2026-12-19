@@ -31,6 +31,8 @@
           <button class="fix" disabled={readOnly} onclick={() => onFix(d, i)}>💡 {fix}</button>
         {/each}
       </li>
+    {:else}
+      <li class="none">No problems in this file.</li>
     {/each}
   </ul>
 </section>
