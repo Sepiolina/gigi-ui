@@ -8,11 +8,11 @@
   import type { PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
   import ScenarioEditor from "./ScenarioEditor.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
-  import TraceViewer from "./TraceViewer.svelte";
 
   /**
    * Live Preview (RFC-001 §8.5): one click builds the IR in the worker and boots the runtime in
-   * an iframe with `MockHost`. No network. The simulator panel and the trace sit beside it.
+   * an iframe with `MockHost`. No network. The simulator panel sits beside it; the trace rows
+   * are bound out to the shell, which shows them in its bottom panel.
    */
   interface Props {
     store: DocumentStore;
@@ -26,15 +26,29 @@
     previewUrl: string;
     /** Another tab is shown; the preview keeps running. */
     hidden?: boolean;
+    /** Runtime trace rows (bindable; the shell shows them in its bottom panel). */
+    rows?: TraceRow[];
+    /** Simulator / Scenarios side panel shown (bindable). */
+    simOpen?: boolean;
   }
 
-  let { store, host, filePath, sourceFile, viewVersion, readOnly, previewUrl, hidden = false }: Props = $props();
+  let {
+    store,
+    host,
+    filePath,
+    sourceFile,
+    viewVersion,
+    readOnly,
+    previewUrl,
+    hidden = false,
+    rows = $bindable([]),
+    simOpen = $bindable(true),
+  }: Props = $props();
 
   const MAX_ROWS = 5000;
   let frame = $state<HTMLIFrameElement | undefined>(undefined);
   let client: PreviewClient | null = null;
   let status = $state.raw<PreviewStatus | null>(null);
-  let rows = $state.raw<TraceRow[]>([]);
   let ir = $state.raw<IrApp | null>(null);
   let runningVersion = $state<number | null>(null);
   let starting = $state(false);
@@ -101,6 +115,7 @@
       if (!parsed.ok) {
         problem = `${mocksName} has errors: ${parsed.errors[0]}`;
         side = "scenarios";
+        simOpen = true;
         return;
       }
       boot(next, parsed.file, version);
@@ -182,16 +197,22 @@
     {/if}
     <span class="spacer"></span>
     <span class="mock-pill" title="Requests go to the mock simulator; nothing leaves this computer">MOCK API</span>
+    <button
+      class="icon"
+      aria-pressed={simOpen}
+      aria-label={simOpen ? "Hide simulator" : "Show simulator"}
+      title={simOpen ? "Hide simulator" : "Show simulator"}
+      onclick={() => (simOpen = !simOpen)}>{simOpen ? "⇥" : "⇤"} Simulator</button>
   </div>
   {#if problem}<p class="preview-problem" role="alert">{problem}</p>{/if}
-  <div class="preview-body">
+  <div class="preview-body" class:sim-closed={!simOpen}>
     <iframe
       bind:this={frame}
       src={previewUrl}
       title="Live preview"
       class="preview-frame"
     ></iframe>
-    <aside class="preview-side">
+    <aside class="preview-side" hidden={!simOpen}>
       <div class="side-tabs" role="tablist" aria-label="Preview tools">
         <button role="tab" aria-selected={side === "simulator"} class:active={side === "simulator"} onclick={() => (side = "simulator")}>Simulator</button>
         <button role="tab" aria-selected={side === "scenarios"} class:active={side === "scenarios"} onclick={() => (side = "scenarios")}>Scenarios</button>
@@ -211,5 +232,4 @@
       {/if}
     </aside>
   </div>
-  <TraceViewer {rows} onClear={() => (rows = [])} />
 </div>

@@ -1,0 +1,118 @@
+/**
+ * Studio panel layout: which panels are open and how big they are. Saved per user in
+ * `localStorage` so Studio reopens the way it was left.
+ */
+
+export type BottomTab = "code" | "problems" | "trace";
+/** Design hides the code, Split shows it under the visual pane, Code shows only the code. */
+export type ViewMode = "design" | "split" | "code";
+
+export interface StudioLayout {
+  leftOpen: boolean;
+  rightOpen: boolean;
+  bottomOpen: boolean;
+  /** Code fills the middle column; the visual pane is hidden. */
+  codeOnly: boolean;
+  leftWidth: number;
+  rightWidth: number;
+  bottomHeight: number;
+  bottomTab: BottomTab;
+  /** Preview: the Simulator / Scenarios side panel. */
+  simOpen: boolean;
+}
+
+export const LAYOUT_KEY = "gigi.studio.layout.v1";
+
+export const LIMITS = {
+  left: { min: 180, max: 480 },
+  right: { min: 240, max: 520 },
+  bottom: { min: 120, max: 720 },
+} as const;
+
+export const DEFAULT_LAYOUT: StudioLayout = {
+  leftOpen: true,
+  rightOpen: true,
+  bottomOpen: true,
+  codeOnly: false,
+  leftWidth: 240,
+  rightWidth: 300,
+  bottomHeight: 260,
+  bottomTab: "code",
+  simOpen: true,
+};
+
+export function clamp(n: number, lim: { min: number; max: number }): number {
+  return Math.round(Math.min(lim.max, Math.max(lim.min, n)));
+}
+
+const TABS: readonly BottomTab[] = ["code", "problems", "trace"];
+
+/** Reads a saved layout; anything missing or malformed falls back to the default. */
+export function parseLayout(raw: string | null | undefined): StudioLayout {
+  if (!raw) return { ...DEFAULT_LAYOUT };
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    return { ...DEFAULT_LAYOUT };
+  }
+  if (typeof v !== "object" || v === null) return { ...DEFAULT_LAYOUT };
+  const o = v as Record<string, unknown>;
+  const bool = (k: keyof StudioLayout): boolean => (typeof o[k] === "boolean" ? (o[k] as boolean) : (DEFAULT_LAYOUT[k] as boolean));
+  const num = (k: "leftWidth" | "rightWidth" | "bottomHeight", lim: { min: number; max: number }): number =>
+    typeof o[k] === "number" && Number.isFinite(o[k]) ? clamp(o[k] as number, lim) : DEFAULT_LAYOUT[k];
+  return {
+    leftOpen: bool("leftOpen"),
+    rightOpen: bool("rightOpen"),
+    bottomOpen: bool("bottomOpen"),
+    codeOnly: bool("codeOnly"),
+    leftWidth: num("leftWidth", LIMITS.left),
+    rightWidth: num("rightWidth", LIMITS.right),
+    bottomHeight: num("bottomHeight", LIMITS.bottom),
+    bottomTab: TABS.includes(o["bottomTab"] as BottomTab) ? (o["bottomTab"] as BottomTab) : DEFAULT_LAYOUT.bottomTab,
+    simOpen: bool("simOpen"),
+  };
+}
+
+export function loadLayout(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): StudioLayout {
+  try {
+    return parseLayout(storage?.getItem(LAYOUT_KEY));
+  } catch {
+    return { ...DEFAULT_LAYOUT };
+  }
+}
+
+export function saveLayout(layout: StudioLayout, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
+  try {
+    storage?.setItem(LAYOUT_KEY, JSON.stringify(layout));
+  } catch {
+    // Private mode or a full quota: the layout just isn't remembered.
+  }
+}
+
+export function viewModeOf(l: StudioLayout): ViewMode {
+  if (l.codeOnly) return "code";
+  return l.bottomOpen && l.bottomTab === "code" ? "split" : "design";
+}
+
+export function withViewMode(l: StudioLayout, mode: ViewMode): StudioLayout {
+  switch (mode) {
+    case "design":
+      return { ...l, codeOnly: false, bottomOpen: false };
+    case "split":
+      return { ...l, codeOnly: false, bottomOpen: true, bottomTab: "code" };
+    case "code":
+      return { ...l, codeOnly: true, bottomOpen: true, bottomTab: "code" };
+  }
+}
+
+/** Ctrl+J: open the bottom panel, or close it (leaving Code mode, which needs it). */
+export function toggleBottom(l: StudioLayout): StudioLayout {
+  return l.bottomOpen ? { ...l, bottomOpen: false, codeOnly: false } : { ...l, bottomOpen: true };
+}
+
+/** Opens the bottom panel on a tab; clicking the tab that is already showing closes the panel. */
+export function showTab(l: StudioLayout, tab: BottomTab, toggle = false): StudioLayout {
+  if (toggle && l.bottomOpen && l.bottomTab === tab && !l.codeOnly) return { ...l, bottomOpen: false };
+  return { ...l, bottomOpen: true, bottomTab: tab, codeOnly: tab === "code" ? l.codeOnly : false };
+}

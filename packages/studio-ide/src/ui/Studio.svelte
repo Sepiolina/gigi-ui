@@ -14,6 +14,20 @@
   import PublishDialog from "./PublishDialog.svelte";
   import ProjectTree from "./ProjectTree.svelte";
   import type { StudioApi } from "./api.js";
+  import TraceViewer from "./TraceViewer.svelte";
+  import type { TraceRow } from "../preview/session.js";
+  import {
+    LIMITS,
+    clamp,
+    loadLayout,
+    saveLayout,
+    showTab,
+    toggleBottom,
+    viewModeOf,
+    withViewMode,
+    type BottomTab,
+    type ViewMode,
+  } from "./layout.js";
 
   interface Props {
     host: StudioHost;
@@ -51,7 +65,80 @@
   $effect(() => {
     if (pane === "preview") previewOpened = true;
   });
-  let showText = $state(true);
+  /** Panel layout (RFC-001 §8.1 shell): sidebars, bottom panel, view mode. Saved per user. */
+  let layout = $state(loadLayout());
+  $effect(() => saveLayout($state.snapshot(layout)));
+  let traceRows = $state.raw<TraceRow[]>([]);
+  const previewing = $derived(pane === "preview");
+  /** The code editor isn't offered beside the preview; its tab falls back to the trace. */
+  const bottomTab = $derived<BottomTab>(previewing && layout.bottomTab === "code" ? "trace" : layout.bottomTab);
+  const codeOnly = $derived(layout.codeOnly && !previewing);
+  const viewMode = $derived<ViewMode>(viewModeOf(layout));
+  const showText = $derived(layout.bottomOpen && bottomTab === "code");
+  const errorCount = $derived(snapshot?.diagnostics.filter((d) => d.severity !== "warning").length ?? 0);
+  const warningCount = $derived((snapshot?.diagnostics.length ?? 0) - errorCount);
+
+  // Entering the preview shows its trace; leaving it brings the code back.
+  let wasPreviewing = false;
+  $effect(() => {
+    const now = previewing;
+    if (now === wasPreviewing) return;
+    wasPreviewing = now;
+    const tab = layout.bottomTab;
+    if (now && tab !== "trace") layout.bottomTab = "trace";
+    else if (!now && tab === "trace") layout.bottomTab = "code";
+  });
+
+  function setLayout(next: typeof layout): void {
+    layout = next;
+    queueMicrotask(() => textView?.view.requestMeasure());
+  }
+
+  function setViewMode(mode: ViewMode): void {
+    if (previewing && mode !== "design") pane = "layout";
+    setLayout(withViewMode(layout, mode));
+  }
+
+  function openTab(tab: BottomTab, toggle = false): void {
+    setLayout(showTab(layout, tab, toggle));
+  }
+
+  /** Drag handle between panels: pointer capture, clamped, saved on release. */
+  function startResize(e: PointerEvent, which: "left" | "right" | "bottom"): void {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    const el = e.currentTarget as HTMLElement;
+    el.setPointerCapture(e.pointerId);
+    const x0 = e.clientX;
+    const y0 = e.clientY;
+    const start = which === "left" ? layout.leftWidth : which === "right" ? layout.rightWidth : layout.bottomHeight;
+    const move = (ev: PointerEvent): void => {
+      if (which === "left") layout.leftWidth = clamp(start + ev.clientX - x0, LIMITS.left);
+      else if (which === "right") layout.rightWidth = clamp(start - (ev.clientX - x0), LIMITS.right);
+      else layout.bottomHeight = clamp(start - (ev.clientY - y0), LIMITS.bottom);
+      textView?.view.requestMeasure();
+    };
+    const up = (): void => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerup", up);
+      el.removeEventListener("pointercancel", up);
+    };
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerup", up);
+    el.addEventListener("pointercancel", up);
+  }
+
+  /** Arrow keys on a focused handle resize by 16 px. */
+  function resizeKey(e: KeyboardEvent, which: "left" | "right" | "bottom"): void {
+    const step = e.shiftKey ? 64 : 16;
+    const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? step : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -step : 0;
+    if (d === 0) return;
+    e.preventDefault();
+    if (which === "left") layout.leftWidth = clamp(layout.leftWidth + d, LIMITS.left);
+    else if (which === "right") layout.rightWidth = clamp(layout.rightWidth - d, LIMITS.right);
+    else layout.bottomHeight = clamp(layout.bottomHeight + d, LIMITS.bottom);
+    textView?.view.requestMeasure();
+  }
   let canvasStation = $state<string | null>(null);
   let sheetScope = $state<string>("app");
 
@@ -228,7 +315,9 @@
   }
 
   function reveal(d: DiagnosticView): void {
-    textView?.reveal(d.span);
+    if (previewing) pane = "layout";
+    if (!showText) openTab("code");
+    queueMicrotask(() => textView?.reveal(d.span));
   }
 
   // --- Files ------------------------------------------------------------------------------
@@ -320,7 +409,14 @@
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
     const k = e.key.toLowerCase();
-    if (k === "s") {
+    if (store && k === "b" && !e.shiftKey) {
+      e.preventDefault();
+      if (e.altKey) setLayout({ ...layout, rightOpen: !layout.rightOpen });
+      else setLayout({ ...layout, leftOpen: !layout.leftOpen });
+    } else if (store && k === "j" && !e.shiftKey && !e.altKey) {
+      e.preventDefault();
+      setLayout(toggleBottom(layout));
+    } else if (k === "s") {
       e.preventDefault();
       if (e.shiftKey) void saveAs();
       else void save();
@@ -370,8 +466,14 @@
     <span class="sep"></span>
     <button onclick={() => (pane = "preview")} disabled={!store}>▶ Preview</button>
     <button onclick={() => (publishing = true)} disabled={!store}>Publish…</button>
-    <span class="file" data-dirty={dirty}>{#if file}{dirty ? "● " : ""}{file.name}{/if}</span>
-    <span class="mode">{host.kind === "tauri" ? "Desktop" : host.kind === "browser" ? "Browser dev mode" : "Memory"}</span>
+    <span class="spacer"></span>
+    {#if store}
+      <div class="segmented view-mode" role="radiogroup" aria-label="View mode">
+        {#each [["design", "Design", "Visual editor only"], ["split", "Split", "Visual editor with code below"], ["code", "Code", "Code only"]] as [id, label, hint] (id)}
+          <button role="radio" aria-checked={viewMode === id} class:active={viewMode === id} title={hint} onclick={() => setViewMode(id as ViewMode)}>{label}</button>
+        {/each}
+      </div>
+    {/if}
   </header>
 
   {#if conflict}
@@ -394,17 +496,66 @@
   {/if}
 
   {#if store && view && snapshot}
-    <main class="panes" class:previewing={pane === "preview"}>
-      <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} />
-      <div class="center" class:with-text={showText && pane !== "preview"}>
-        <div class="pane-tabs" role="tablist" aria-label="Visual panes">
+    <main
+      class="panes"
+      class:previewing
+      style:--left-w="{layout.leftOpen ? layout.leftWidth : 0}px"
+      style:--right-w="{layout.rightOpen && !previewing ? layout.rightWidth : 0}px"
+    >
+      <nav class="activity-bar" aria-label="Panels">
+        <button
+          class="activity"
+          class:on={layout.leftOpen}
+          aria-pressed={layout.leftOpen}
+          aria-label="Outline"
+          title="Outline (Ctrl+B)"
+          onclick={() => setLayout({ ...layout, leftOpen: !layout.leftOpen })}>☰</button>
+        <button
+          class="activity"
+          class:on={layout.bottomOpen && bottomTab === "problems"}
+          aria-pressed={layout.bottomOpen && bottomTab === "problems"}
+          aria-label="Show problems"
+          title="Problems"
+          onclick={() => openTab("problems", true)}>⚠{#if errorCount > 0}<span class="activity-badge">{errorCount}</span>{/if}</button>
+        <span class="spacer"></span>
+        <button
+          class="activity"
+          class:on={layout.rightOpen}
+          aria-pressed={layout.rightOpen}
+          aria-label="Inspector"
+          title="Inspector (Ctrl+Alt+B)"
+          disabled={previewing}
+          onclick={() => setLayout({ ...layout, rightOpen: !layout.rightOpen })}>◧</button>
+      </nav>
+      <div class="side left" hidden={!layout.leftOpen}>
+        <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} />
+        <!-- A focusable separator is the ARIA window-splitter pattern (drag or arrow keys). -->
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="resize-x right-edge"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize outline"
+          aria-valuenow={layout.leftWidth}
+          aria-valuemin={LIMITS.left.min}
+          aria-valuemax={LIMITS.left.max}
+          tabindex="0"
+          onpointerdown={(e) => startResize(e, "left")}
+          onkeydown={(e) => resizeKey(e, "left")}
+        ></div>
+      </div>
+      <div
+        class="center"
+        class:code-only={codeOnly}
+        class:bottom-open={layout.bottomOpen}
+        style:--bottom-h="{layout.bottomHeight}px"
+      >
+        <div class="pane-tabs" role="tablist" aria-label="Visual panes" hidden={codeOnly}>
           <button role="tab" aria-selected={pane === "layout"} class:active={pane === "layout"} onclick={() => (pane = "layout")}>Layout</button>
           <button role="tab" aria-selected={pane === "events"} class:active={pane === "events"} onclick={() => (pane = "events")}>Events</button>
           <button role="tab" aria-selected={pane === "preview"} class:active={pane === "preview"} onclick={() => (pane = "preview")}>Preview</button>
-          <span class="spacer"></span>
-          <button class="toggle" aria-pressed={showText} onclick={() => { showText = !showText; queueMicrotask(() => textView?.view.requestMeasure()); }}>Text</button>
         </div>
-        <div class="visual-pane" role="tabpanel">
+        <div class="visual-pane" role="tabpanel" hidden={codeOnly}>
           {#if pane === "layout"}
             {#if shownStation}
               <LayoutCanvas
@@ -420,7 +571,7 @@
                 onStation={(n) => (canvasStation = n)}
               />
             {:else}
-              <p class="muted canvas-empty">No stations yet. Add one in the text view.</p>
+              <p class="muted canvas-empty">No stations yet. Add one in the code view.</p>
             {/if}
           {:else if pane === "events"}
             <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => select(p)} onScope={(sc) => (sheetScope = sc)} />
@@ -436,15 +587,82 @@
                 viewVersion={snapshot.viewVersion}
                 {readOnly}
                 {previewUrl}
+                bind:rows={traceRows}
+                bind:simOpen={layout.simOpen}
               />
             {/key}
           {/if}
         </div>
-        <section class="text-pane" class:hidden={!showText || pane === "preview"} bind:this={editorHost} aria-label="Text view"></section>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="resize-y"
+          role="separator"
+          aria-orientation="horizontal"
+          aria-label="Resize bottom panel"
+          aria-valuenow={layout.bottomHeight}
+          aria-valuemin={LIMITS.bottom.min}
+          aria-valuemax={LIMITS.bottom.max}
+          tabindex="0"
+          hidden={!layout.bottomOpen || codeOnly}
+          onpointerdown={(e) => startResize(e, "bottom")}
+          onkeydown={(e) => resizeKey(e, "bottom")}
+        ></div>
+        <section class="bottom-panel" aria-label="Bottom panel" hidden={!layout.bottomOpen}>
+          <div class="bottom-tabs" role="tablist" aria-label="Bottom panel tabs">
+            {#if !previewing}
+              <button role="tab" aria-selected={bottomTab === "code"} class:active={bottomTab === "code"} onclick={() => openTab("code")}>Code</button>
+            {/if}
+            <button role="tab" aria-selected={bottomTab === "problems"} class:active={bottomTab === "problems"} onclick={() => openTab("problems")}>
+              Problems <span class="tab-count" class:err={errorCount > 0}>{errorCount + warningCount}</span>
+            </button>
+            {#if previewOpened}
+              <button role="tab" aria-selected={bottomTab === "trace"} class:active={bottomTab === "trace"} onclick={() => openTab("trace")}>Trace</button>
+            {/if}
+            <span class="spacer"></span>
+            <button class="icon" aria-label="Close panel" title="Close panel (Ctrl+J)" onclick={() => setLayout(toggleBottom(layout))}>✕</button>
+          </div>
+          <section class="text-pane" hidden={bottomTab !== "code"} bind:this={editorHost} aria-label="Text view"></section>
+          {#if bottomTab === "problems"}
+            <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} />
+          {/if}
+          {#if previewOpened}
+            <div class="trace-slot" hidden={bottomTab !== "trace"}>
+              <TraceViewer rows={traceRows} onClear={() => (traceRows = [])} />
+            </div>
+          {/if}
+        </section>
       </div>
-      {#if pane !== "preview"}<Inspector {view} {selection} {readOnly} {run} />{/if}
+      <div class="side right" hidden={!layout.rightOpen || previewing}>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div
+          class="resize-x left-edge"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize inspector"
+          aria-valuenow={layout.rightWidth}
+          aria-valuemin={LIMITS.right.min}
+          aria-valuemax={LIMITS.right.max}
+          tabindex="0"
+          onpointerdown={(e) => startResize(e, "right")}
+          onkeydown={(e) => resizeKey(e, "right")}
+        ></div>
+        {#if !previewing}<Inspector {view} {selection} {readOnly} {run} />{/if}
+      </div>
     </main>
-    <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} />
+    <footer class="status-bar" aria-label="Status">
+      <span class="file" data-dirty={dirty}>{file?.name ?? "Untitled"}</span>
+      <span class="muted">{dirty ? "● Unsaved" : "Saved"}</span>
+      <button
+        class="status-problems"
+        class:err={errorCount > 0}
+        aria-label="Problems: {errorCount} errors, {warningCount} warnings"
+        title="Show problems"
+        onclick={() => openTab("problems", true)}>⊘ {errorCount} &nbsp;⚠ {warningCount}</button>
+      {#if pane !== "preview" && shownStation}<span class="muted">Station {shownStation}</span>{/if}
+      <span class="spacer"></span>
+      <span class="muted">Ctrl+B outline · Ctrl+J panel · Ctrl+Alt+B inspector</span>
+      <span class="mode">{host.kind === "tauri" ? "Desktop" : host.kind === "browser" ? "Browser dev mode" : "Memory"}</span>
+    </footer>
       {#if publishing && store}
       <PublishDialog
         {host}

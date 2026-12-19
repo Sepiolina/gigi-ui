@@ -17,6 +17,8 @@ async function settled(page: Page): Promise<void> {
 async function pointerDrag(page: Page, from: Locator, to: Locator, at: { x: number; y: number } = { x: 0.5, y: 0.5 }): Promise<void> {
   // The canvas edits once it shows the current text (after the worker rebuilt the IR).
   await expect(page.locator('.layout-canvas[data-live="true"]')).toBeVisible();
+  // The palette scrolls; bring the item into view before pressing on it.
+  await from.scrollIntoViewIfNeeded();
   const a = (await from.boundingBox())!;
   const b = (await to.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
@@ -110,25 +112,34 @@ test("build a minimal scan station visually: the text equals the golden file", a
   await page.getByRole("tab", { name: "Events" }).click();
   const sheet = page.getByRole("region", { name: "Event Sheet" });
   await expect(sheet.getByLabel("Event scope")).toHaveValue("station:Main");
+  // "+ Event" opens a picker of the triggers in scope, in plain words.
   await sheet.getByRole("button", { name: "+ Event" }).click();
-  await commit(sheet.getByRole("textbox", { name: "New event trigger" }), "scanner.scan(code)");
+  const triggers = sheet.getByRole("dialog", { name: "When should this happen?" });
+  await triggers.getByRole("searchbox").fill("scan");
+  await triggers.getByRole("option", { name: /When scanner scans a code/ }).click();
   const event = sheet.getByRole("listitem", { name: /on scanner\.scan\(code\)/ });
   await expect(event).toBeVisible();
 
+  // "+ Action" opens a picker; a template that needs a value opens the text field prefilled.
   await event.getByRole("button", { name: "+ Action" }).click();
-  await commit(sheet.getByRole("textbox", { name: "New action" }), 'set local.message = "Scanned {code}"');
+  await sheet.getByRole("dialog", { name: "Add an action" }).getByRole("option", { name: /Set local\.message to/ }).click();
+  await expect(sheet.getByRole("textbox", { name: "New action" })).toHaveValue("set local.message = ");
+  await page.keyboard.type('"Scanned {code}"');
+  await page.keyboard.press("Enter");
+  await expect(sheet.getByRole("textbox", { name: "New action" })).toBeHidden();
   await event.hover();
   await event.getByRole("button", { name: "+ Sub-event" }).last().click();
   await commit(sheet.getByRole("textbox", { name: "New sub-event condition" }), 'code == ""');
   await event.hover();
   // The sub-event's own block comes first; the event's block is last.
   await event.getByRole("group", { name: "Add to block" }).first().getByRole("button", { name: "+ Action" }).click();
+  await sheet.getByRole("button", { name: "Write it as code instead" }).click();
   await commit(sheet.getByRole("textbox", { name: "New action" }), 'set local.message = "Empty scan"');
   await event.hover();
   await event.getByRole("button", { name: "Add else", exact: true }).click();
   await event.hover();
   await event.getByRole("group", { name: "Add to block" }).nth(1).getByRole("button", { name: "+ Action" }).click();
-  await commit(sheet.getByRole("textbox", { name: "New action" }), "audio.play(Cue.Pass)");
+  await sheet.getByRole("dialog", { name: "Add an action" }).getByRole("option", { name: "Play the Pass sound" }).click();
 
   // Edit an action in place, add a guard and set the policy chip.
   await event.getByRole("button", { name: 'Action: set local.message = "Scanned {code}"' }).click();
@@ -146,7 +157,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
   const text = await docText(page);
   if (process.env["UPDATE_GOLDEN"] === "1") fs.writeFileSync(golden, text);
   expect(text).toBe(fs.readFileSync(golden, "utf8").replace(/\r\n/g, "\n"));
-  await expect(page.getByLabel("Problems")).toContainText("0 errors");
+  await expect(page.getByRole("button", { name: /^Problems: / })).toHaveAccessibleName("Problems: 0 errors, 0 warnings");
 
   // One undo stack: undo walks back through the visual edits.
   await page.getByRole("button", { name: "Undo" }).click();

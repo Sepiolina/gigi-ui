@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "../document/fake-engine.js";
 import { LocalEngineClient } from "../engine/client.js";
 import { MemoryStudioHost } from "../host.js";
@@ -14,6 +14,27 @@ async function mount(host: MemoryStudioHost, engine = new LocalEngineClient(load
   await waitFor(() => expect(api).toBeDefined());
   return { api: api!, titles };
 }
+
+// Node 25+ defines its own `localStorage` global (undefined without --localstorage-file), which can
+// shadow the DOM environment's; each test gets a fresh in-memory one.
+function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}
+
+beforeEach(() => {
+  vi.stubGlobal("localStorage", memoryStorage());
+  return () => vi.unstubAllGlobals();
+});
 
 describe("Studio shell", () => {
   it("starts empty and opens a file from the dialog", async () => {
@@ -94,5 +115,47 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     expect(await screen.findByText(/Text has errors/)).toBeTruthy();
     expect(screen.getByText("Read-only: the text has errors.")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Add field" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("hides and resizes panels from the keyboard and remembers the layout", async () => {
+    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    await mount(host);
+    const tree = await screen.findByRole("tree");
+    const left = tree.closest(".side") as HTMLElement;
+    const inspector = screen.getByRole("complementary", { name: "Inspector" }).closest(".side") as HTMLElement;
+    const text = screen.getByLabelText("Text view");
+    expect(left.hidden).toBe(false);
+    expect(inspector.hidden).toBe(false);
+    expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(false);
+
+    await fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    await waitFor(() => expect(left.hidden).toBe(true));
+    await fireEvent.keyDown(window, { key: "b", ctrlKey: true, altKey: true });
+    await waitFor(() => expect(inspector.hidden).toBe(true));
+    await fireEvent.keyDown(window, { key: "j", ctrlKey: true });
+    await waitFor(() => expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(true));
+    expect(screen.getByRole("radio", { name: "Design" }).getAttribute("aria-checked")).toBe("true");
+
+    // Arrow keys on the outline's edge resize it.
+    await fireEvent.keyDown(window, { key: "b", ctrlKey: true });
+    const handle = screen.getByRole("separator", { name: "Resize outline" });
+    await fireEvent.keyDown(handle, { key: "ArrowRight" });
+    await waitFor(() => expect(handle.getAttribute("aria-valuenow")).toBe("256"));
+
+    const saved = JSON.parse(localStorage.getItem("gigi.studio.layout.v1") ?? "{}");
+    expect(saved).toMatchObject({ leftOpen: true, rightOpen: false, bottomOpen: false, leftWidth: 256 });
+  });
+
+  it("shows problems in the bottom panel from the status bar", async () => {
+    const host = new MemoryStudioHost({ "mes.gigiui": src + "\nstation {{\n" }, "mes.gigiui");
+    await mount(host);
+    await screen.findByText(/Text has errors/);
+    const status = screen.getByRole("button", { name: /^Problems: [1-9]\d* errors/ });
+    expect(screen.queryByRole("region", { name: "Problems" })).toBeNull();
+    await fireEvent.click(status);
+    expect((await screen.findByRole("region", { name: "Problems" })).textContent).toContain("syntax");
+    expect(screen.getByLabelText("Text view").hidden).toBe(true);
+    await fireEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await waitFor(() => expect(screen.getByLabelText("Text view").hidden).toBe(false));
   });
 });
