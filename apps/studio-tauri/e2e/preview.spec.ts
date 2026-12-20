@@ -11,12 +11,14 @@ async function openPreview(page: Page, example: string): Promise<{ app: FrameLoc
   await page.goto(`/?example=${example}`);
   await expect(page.getByRole("tree")).toBeVisible();
   await page.getByRole("tab", { name: "Preview" }).click();
-  // The bottom panel starts as a one-line strip (A-39); open it on the trace.
-  await page.getByRole("tab", { name: "Trace" }).click();
+  // The bottom panel starts as a one-line strip (A-39); open it on the Timeline with the
+  // engine's trace rows (A-40).
+  await page.getByRole("tab", { name: /^Timeline/ }).click();
+  await page.getByLabel("Show engine details").check();
   return {
     app: page.frameLocator('iframe[title="Live preview"]'),
     sim: page.getByRole("region", { name: "Mock simulator" }),
-    trace: page.getByTestId("trace"),
+    trace: page.getByTestId("timeline"),
   };
 }
 
@@ -75,9 +77,9 @@ test("MES station: forced 401, double scan dropped, F12 during submit aborts and
   await expect(rows(trace, "mock:aborted").filter({ hasText: "Mes.scan" })).toHaveCount(1);
 
   // The trace filter narrows to the teardown.
-  await page.getByLabel("Filter trace").fill("abort");
-  await expect(trace.locator("li.row").first()).toBeVisible();
-  for (const kind of await trace.locator("li.row").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind") ?? ""))) {
+  await page.getByLabel("Filter timeline").fill("abort");
+  await expect(trace.locator("li.row[data-kind]").first()).toBeVisible();
+  for (const kind of await trace.locator("li.row[data-kind]").evaluateAll((els) => els.map((e) => e.getAttribute("data-kind") ?? ""))) {
     expect(["scope:abort", "mock:aborted"]).toContain(kind);
   }
   if (shots) await page.screenshot({ path: `${shots}/2-preview-mes-f12-trace.png` });

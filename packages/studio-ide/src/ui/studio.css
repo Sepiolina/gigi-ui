@@ -698,18 +698,22 @@ button.add:hover:not(:disabled) { color: var(--st-accent); border-color: var(--s
 .trace-viewer .row .detail.link:hover { text-decoration: underline; color: var(--st-accent); }
 .trace-viewer .row .detail.link:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 1px; }
 .trace-viewer .muted { color: var(--st-muted); padding: 10px 14px; font-family: var(--st-font); }
-/* Log tab (A-38). */
-.log-viewer header select { min-height: 26px; }
-.log-viewer .row.log-row { grid-template-columns: 72px 52px 64px 1fr; }
-.log-viewer .row .lvl { text-transform: uppercase; font-weight: 650; color: var(--st-muted); }
-.log-viewer .row .cat { color: #5aa9e6; }
-.log-viewer .row .fields { margin-left: 12px; color: var(--st-subtle); }
-.log-viewer .row.lvl-info .lvl { color: var(--st-accent); }
-.log-viewer .row.lvl-warn { background: var(--st-warn-soft); }
-.log-viewer .row.lvl-warn .lvl { color: var(--st-warn); }
-.log-viewer .row.lvl-error { background: var(--st-error-soft); }
-.log-viewer .row.lvl-error .lvl { color: var(--st-error); }
-.log-viewer .row.lvl-debug .detail, .log-viewer .row.lvl-trace .detail { color: var(--st-muted); }
+/* Timeline (A-40): log lines, and the engine's trace rows when asked for. */
+.timeline header select { min-height: 26px; }
+.timeline .row.log-row, .timeline .row.engine { grid-template-columns: 72px 52px 116px 1fr; }
+.timeline .row .lvl { text-transform: uppercase; font-weight: 650; color: var(--st-muted); }
+.timeline .row .cat { color: #5aa9e6; }
+.timeline .row .fields { margin-left: 12px; color: var(--st-subtle); }
+.timeline .row.lvl-info .lvl { color: var(--st-accent); }
+.timeline .row.lvl-warn { background: var(--st-warn-soft); }
+.timeline .row.lvl-warn .lvl { color: var(--st-warn); }
+.timeline .row.lvl-error { background: var(--st-error-soft); }
+.timeline .row.lvl-error .lvl { color: var(--st-error); }
+.timeline .row.lvl-debug .detail, .timeline .row.lvl-trace .detail { color: var(--st-muted); }
+.timeline .row.engine { opacity: 0.85; }
+.timeline .row.engine .engine-tag { font-weight: 500; text-transform: none; color: var(--st-subtle); }
+.timeline .row.engine .kind, .timeline .row.engine .detail { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.timeline .row.engine .detail.link { display: block; max-width: 100%; }
 
 /* ---------------------------------------------------------------- dialogs */
 .modal-backdrop { position: fixed; inset: 0; background: rgb(8 10 14 / 0.55); backdrop-filter: blur(2px); display: grid; place-items: center; z-index: 50; }

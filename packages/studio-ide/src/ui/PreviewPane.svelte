@@ -29,7 +29,7 @@
     hidden?: boolean;
     /** Runtime trace rows (bindable; the shell shows them in its bottom panel). */
     rows?: TraceRow[];
-    /** Log rows (bindable; the shell's Log tab, A-38). */
+    /** Log rows (bindable; the shell's Timeline, A-38, A-40). */
     logs?: LogRow[];
     /** Simulator / Scenarios side panel shown (bindable). */
     simOpen?: boolean;

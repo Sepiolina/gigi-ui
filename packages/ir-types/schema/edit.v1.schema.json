@@ -342,6 +342,13 @@
             "null"
           ]
         },
+        "condWords": {
+          "description": "Each top-level condition of a `when` / `else when` in words, in order (A-40).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "kind": {
           "description": "`when`, `else_when`, `else` or `arm`.",
           "type": "string"
@@ -1312,6 +1319,14 @@
             "null"
           ]
         },
+        "guardWords": {
+          "description": "Each top-level guard condition in words (`the badge is empty`), in order (A-40).",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
         "label": {
           "description": "`as` label.",
           "type": [
@@ -1352,6 +1367,11 @@
         },
         "triggerSrc": {
           "description": "Trigger source (`scanner.scan(code)`).",
+          "type": "string"
+        },
+        "triggerWords": {
+          "description": "The trigger in words (`When the badge scanner reads a code`, A-40).",
+          "default": "",
           "type": "string"
         }
       }
@@ -1718,7 +1738,7 @@
           }
         },
         "summary": {
-          "description": "The trigger and guard in words (`When sign_in is pressed`).",
+          "description": "The trigger and guard in words (`When the sign in button is pressed`, A-40).",
           "type": "string"
         },
         "trigger": {

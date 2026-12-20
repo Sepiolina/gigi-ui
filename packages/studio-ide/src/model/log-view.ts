@@ -1,7 +1,7 @@
 import type { LogLevel } from "@gembarq/runtime-core";
 
 /**
- * Helpers for the preview's Log tab (A-38). A floor is the least severe level shown: `info`
+ * Helpers for the log lines in the preview's Timeline (A-38, A-40). A floor is the least severe level shown: `info`
  * shows info, warnings and errors.
  */
 export type LogFloor = "error" | "warn" | "info" | "debug";

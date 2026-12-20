@@ -235,6 +235,12 @@ pub struct EventView {
     /// `when` guard source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub guard_src: Option<String>,
+    /// The trigger in words (`When the badge scanner reads a code`, A-40).
+    #[serde(default)]
+    pub trigger_words: String,
+    /// Each top-level guard condition in words (`the badge is empty`), in order (A-40).
+    #[serde(default)]
+    pub guard_words: Vec<String>,
     /// Body rows.
     pub body: Vec<StmtView>,
 }
@@ -279,6 +285,9 @@ pub struct BranchView {
     /// Conditions (`when`) or pattern (`arm`) source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cond_src: Option<String>,
+    /// Each top-level condition of a `when` / `else when` in words, in order (A-40).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cond_words: Vec<String>,
     /// Rows.
     pub body: Vec<StmtView>,
 }
@@ -406,6 +415,7 @@ impl ViewBuilder<'_> {
             .iter()
             .map(|s| self.station(s))
             .collect();
+        fill_words(&mut vm);
         vm
     }
 
@@ -539,6 +549,8 @@ impl ViewBuilder<'_> {
                 SyntaxKind::POLICY_ARG,
             ),
             guard_src: child(e, SyntaxKind::COND_LIST).map(|c| self.src(&c)),
+            trigger_words: String::new(),
+            guard_words: Vec::new(),
             body: self.stmts(e),
         }
     }
@@ -574,21 +586,25 @@ impl ViewBuilder<'_> {
         match s.kind() {
             SyntaxKind::SUB_EVENT => {
                 if let Some(b) = child(s, SyntaxKind::BLOCK) {
+                    let cond_src = child(s, SyntaxKind::COND_LIST).map(|c| self.src(&c));
                     v.branches.push(BranchView {
                         node: self.nref(&b),
                         span: self.span(&b),
                         kind: "when".into(),
-                        cond_src: child(s, SyntaxKind::COND_LIST).map(|c| self.src(&c)),
+                        cond_words: cond_words(cond_src.as_deref()),
+                        cond_src,
                         body: self.stmts(&b),
                     });
                 }
                 for eb in children(s, SyntaxKind::ELSE_BRANCH) {
                     let cond = child(&eb, SyntaxKind::COND_LIST);
+                    let cond_src = cond.as_ref().map(|c| self.src(c));
                     v.branches.push(BranchView {
                         node: self.nref(&eb),
                         span: self.span(&eb),
                         kind: if cond.is_some() { "else_when" } else { "else" }.into(),
-                        cond_src: cond.map(|c| self.src(&c)),
+                        cond_words: cond_words(cond_src.as_deref()),
+                        cond_src,
                         body: self.stmts(&eb),
                     });
                 }
@@ -604,6 +620,7 @@ impl ViewBuilder<'_> {
                         span: self.span(a),
                         kind: "arm".into(),
                         cond_src: a.children().next().map(|p| self.src(&p)),
+                        cond_words: Vec::new(),
                         body: self.stmts(a),
                     })
                     .collect();
@@ -656,4 +673,63 @@ impl ViewBuilder<'_> {
             children: widget_children(w).iter().map(|c| self.widget(c)).collect(),
         }
     }
+}
+
+fn widget_kinds(ws: &[WidgetView], out: &mut Vec<(String, String)>) {
+    for w in ws {
+        if let Some(id) = &w.id {
+            out.push((id.clone(), w.kind.clone()));
+        }
+        widget_kinds(&w.children, out);
+    }
+}
+
+fn word_events(
+    events: &mut [EventView],
+    widgets: &[(String, String)],
+    behaviors: &[(String, String)],
+) {
+    let kind_of = |name: &str| {
+        widgets
+            .iter()
+            .find(|(n, _)| n == name)
+            .map(|(_, k)| ("widget".to_string(), k.clone()))
+            .or_else(|| {
+                behaviors
+                    .iter()
+                    .find(|(n, _)| n == name)
+                    .map(|(_, k)| ("behavior".to_string(), k.clone()))
+            })
+    };
+    for e in events {
+        let t = crate::words::parse_trigger(&e.trigger_src, &kind_of);
+        e.trigger_words = crate::words::trigger_words(&t);
+        e.guard_words = cond_words(e.guard_src.as_deref());
+    }
+}
+
+/// Fills each event's `trigger_words` and `guard_words` once every name's kind is known (A-40).
+fn fill_words(vm: &mut ViewModel) {
+    let app: Vec<(String, String)> = vm
+        .behaviors
+        .iter()
+        .map(|b| (b.name.clone(), b.kind.clone()))
+        .collect();
+    word_events(&mut vm.events, &[], &app);
+    for s in &mut vm.stations {
+        let mut widgets = Vec::new();
+        widget_kinds(&s.widgets, &mut widgets);
+        let mut behaviors = app.clone();
+        behaviors.extend(s.behaviors.iter().map(|b| (b.name.clone(), b.kind.clone())));
+        word_events(&mut s.events, &widgets, &behaviors);
+    }
+}
+
+/// Each top-level condition in words (the Event Sheet shows one chip per condition).
+fn cond_words(src: Option<&str>) -> Vec<String> {
+    src.map(crate::words::conditions)
+        .unwrap_or_default()
+        .iter()
+        .map(|c| crate::words::statement(c))
+        .collect()
 }

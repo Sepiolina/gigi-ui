@@ -98,3 +98,36 @@ function widget(ws: readonly WidgetView[], id: string): WidgetView | null {
   }
   return null;
 }
+
+/**
+ * Where a log line points in the source (A-40): the event that wrote it, else the API endpoint it
+ * called, else its screen. `fields` are the line's fields (`event`, `screen`, `api`, `endpoint`).
+ */
+export function logTarget(view: ViewModel, fields: Readonly<Record<string, unknown>>): string | null {
+  const text = (k: string): string | null => (typeof fields[k] === "string" && fields[k] !== "" ? (fields[k] as string) : null);
+  const screen = text("screen");
+  const st = screen ? view.stations.find((s) => s.name === screen) : undefined;
+  const event = text("event");
+  if (event) {
+    const scopes: (readonly EventView[])[] = [...(st ? [st.events] : []), view.events, ...view.stations.filter((s) => s !== st).map((s) => s.events)];
+    for (const events of scopes) {
+      const ev = events.find((e) => e.label === event) ?? handler(events, eventTrigger(event, screen));
+      if (ev) return ev.node.path;
+    }
+  }
+  const api = text("api");
+  if (api) {
+    const a = view.apis.find((x) => x.name === api);
+    const hit = a?.endpoints.find((e) => e.name === text("endpoint")) ?? a;
+    if (hit) return hit.node.path;
+  }
+  return st?.node.path ?? null;
+}
+
+/** The trigger an event name stands for (`runtime-core` `handlerEventName`): `Login.enter` → `station.enter`. */
+function eventTrigger(name: string, screen: string | null): string {
+  const change = /^change of (.+)$/.exec(name);
+  if (change) return `change ${change[1]}`;
+  if (screen && name.startsWith(`${screen}.`)) return `station.${name.slice(screen.length + 1)}`;
+  return name;
+}

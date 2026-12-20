@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::{NodeRef, Span};
 use crate::flow::{FlowEvent, FlowField, FlowModel, FlowStation, FlowStep, each_step};
+use crate::words::{event_words, question, split_all, statement, subject_words, value_words};
 
 /// A generated diagram.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -510,7 +511,7 @@ fn steps_flow(b: &mut Builder, steps: &[FlowStep], mut preds: Ends, group: Optio
                 let label = if st.kind == "when" {
                     st.branches
                         .first()
-                        .map_or_else(|| st.text.clone(), |br| format!("{}?", br.label))
+                        .map_or_else(|| st.text.clone(), |br| question(&br.label))
                 } else {
                     st.text.clone()
                 };
@@ -531,7 +532,7 @@ fn steps_flow(b: &mut Builder, steps: &[FlowStep], mut preds: Ends, group: Optio
                         } else if br.label == "else" {
                             "no".to_string()
                         } else {
-                            format!("no, {}", br.label)
+                            format!("no, if {}", statement(&br.label))
                         }
                     } else {
                         br.label.clone()
@@ -609,8 +610,9 @@ fn official_event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> 
         None => format!("App · {}", e.summary),
     };
     let mut b = Builder::new(id.into(), "event", title, "TB");
+    let (head, rest) = event_words(&e.trigger, e.guard.as_deref());
     let start = b.node(
-        &crate::flow::trigger_words(&e.trigger),
+        &head,
         "start",
         None,
         None,
@@ -619,9 +621,11 @@ fn official_event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> 
     );
     let mut preds: Ends = vec![(start, None)];
     let mut ends: Ends = Vec::new();
-    if let Some(g) = &e.guard {
+    // A key press already names its key; ask only about the rest.
+    if !rest.is_empty() {
+        let g = rest.join(", ");
         let q = b.node(
-            &question(g),
+            &question(&g),
             "decision",
             None,
             None,
@@ -802,156 +806,6 @@ fn official_match(b: &mut Builder, st: &FlowStep, mut preds: Ends, group: Option
     }
     ends.extend(preds);
     ends
-}
-
-/// `local.badge` → `the badge`, `global.line_id` → `the line id`, `config.x` → `the x setting`,
-/// `r.verdict` → `the verdict`; other expressions stay as written.
-fn subject_words(expr: &str) -> String {
-    let e = expr.trim();
-    let simple = |s: &str| {
-        s.chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
-    };
-    if !simple(e) || e.is_empty() {
-        return e.to_string();
-    }
-    let words = |s: &str| s.replace('_', " ");
-    if let Some(r) = e.strip_prefix("config.") {
-        return format!("the {} setting", words(r));
-    }
-    let last = e.rsplit('.').next().unwrap_or(e);
-    format!("the {}", words(last))
-}
-
-/// The value side of a comparison in words.
-fn value_words(v: &str) -> String {
-    let v = v.trim();
-    if let Some((_, variant)) = v.rsplit_once('.')
-        && v.chars().next().is_some_and(char::is_uppercase)
-        && variant
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    {
-        return variant.to_string();
-    }
-    if v.starts_with(|c: char| c.is_ascii_lowercase()) && !v.contains(['(', ' ', '"']) {
-        return subject_words(v);
-    }
-    v.to_string()
-}
-
-/// One condition as the start of a question: `("Is", "the badge empty")`.
-fn clause(c: &str) -> String {
-    let c = c.trim();
-    if let Some(r) = c.strip_prefix("not ") {
-        let r = r.trim();
-        if r.chars()
-            .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
-        {
-            return format!("is {} false", subject_words(r));
-        }
-        return format!("is it false that {r}");
-    }
-    if let Some((lhs, pat)) = split_top(c, " is ") {
-        let s = subject_words(lhs);
-        let p = pat.trim();
-        return if p.starts_with("Some") {
-            format!("is {s} set")
-        } else if p == "None" || p == "none" {
-            format!("is {s} missing")
-        } else {
-            format!("is {s} {}", value_words(p))
-        };
-    }
-    for (op, words) in [
-        ("==", ""),
-        ("!=", "not "),
-        (">=", "at least "),
-        ("<=", "at most "),
-        (">", "more than "),
-        ("<", "less than "),
-    ] {
-        if let Some((lhs, rhs)) = split_top(c, &format!(" {op} ")) {
-            let s = subject_words(lhs);
-            let r = rhs.trim();
-            let neg = op == "!=";
-            let not = if neg { "not " } else { "" };
-            return match r {
-                "\"\"" => format!("is {s} {not}empty"),
-                "none" => format!("is {s} {}", if neg { "set" } else { "missing" }),
-                "true" => format!("is {s} {}", if neg { "false" } else { "true" }),
-                "false" => format!("is {s} {}", if neg { "true" } else { "false" }),
-                _ if r.parse::<f64>().is_ok() && op == "==" => format!("is {s} equal to {r}"),
-                _ if r.parse::<f64>().is_ok() && neg => format!("is {s} not equal to {r}"),
-                _ => format!("is {s} {words}{}", value_words(r)),
-            };
-        }
-    }
-    if c.chars()
-        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
-    {
-        return format!("is {} true", subject_words(c));
-    }
-    format!("is {c} true")
-}
-
-/// Splits at the first `sep` outside brackets and strings.
-fn split_top<'a>(s: &'a str, sep: &str) -> Option<(&'a str, &'a str)> {
-    let mut depth = 0i32;
-    let mut in_str = false;
-    let bytes = s.as_bytes();
-    let mut i = 0;
-    while i < bytes.len() {
-        let c = bytes[i];
-        match c {
-            b'"' => in_str = !in_str,
-            b'(' | b'[' | b'{' if !in_str => depth += 1,
-            b')' | b']' | b'}' if !in_str => depth -= 1,
-            _ => {}
-        }
-        if !in_str && depth == 0 && s[i..].starts_with(sep) {
-            return Some((&s[..i], &s[i + sep.len()..]));
-        }
-        i += 1;
-    }
-    None
-}
-
-/// Every top-level part of `s` split by any of `seps`.
-fn split_all<'a>(s: &'a str, seps: &[&str]) -> Vec<&'a str> {
-    let mut out = Vec::new();
-    let mut rest = s;
-    'outer: loop {
-        for sep in seps {
-            if let Some((a, b)) = split_top(rest, sep) {
-                out.push(a);
-                rest = b;
-                continue 'outer;
-            }
-        }
-        out.push(rest);
-        return out;
-    }
-}
-
-/// A condition as one plain yes/no question: `local.badge == ""` → `Is the badge empty?`.
-fn question(cond: &str) -> String {
-    let ors = split_all(cond, &[" or "]);
-    let parts: Vec<String> = ors
-        .iter()
-        .map(|o| {
-            split_all(o, &[", ", " and "])
-                .iter()
-                .map(|c| clause(c))
-                .collect::<Vec<_>>()
-                .join(" and ")
-        })
-        .collect();
-    let q = parts.join(" or ");
-    let mut c = q.chars();
-    c.next().map_or_else(String::new, |f| {
-        format!("{}{}?", f.to_uppercase(), c.as_str())
-    })
 }
 
 /// One `match` arm as a yes/no question about the subject (or the call's result).

@@ -1,8 +1,8 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import type { PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
+import type { LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
 import SimulatorPanel from "./SimulatorPanel.svelte";
-import TraceViewer from "./TraceViewer.svelte";
+import Timeline from "./Timeline.svelte";
 
 const base: PreviewStatus = {
   station: "Processor",
@@ -55,22 +55,32 @@ describe("SimulatorPanel", () => {
   });
 });
 
-describe("TraceViewer", () => {
-  it("filters rows and marks policy decisions and teardown", async () => {
-    const rows: TraceRow[] = [
+describe("Timeline", () => {
+  it("shows the log by default and adds the engine's rows on request, in time order", async () => {
+    const trace: TraceRow[] = [
       { seq: 0, t: 0, source: "runtime", kind: "trigger", detail: "scanner.scan" },
       { seq: 1, t: 5, source: "runtime", kind: "policy:dropped", detail: "submit busy" },
       { seq: 2, t: 9, source: "mock", kind: "mock:aborted", detail: "Mes.scan" },
     ];
-    render(TraceViewer, { props: { rows, onClear: () => {} } });
-    const list = screen.getByTestId("trace");
-    expect(list.querySelectorAll("li.row")).toHaveLength(3);
+    const logs: LogRow[] = [
+      { seq: 0, t: 1, level: "info", category: "event", msg: "Ignored while still busy: submit", fields: { event: "submit" } },
+      { seq: 1, t: 2, level: "debug", category: "event", msg: "Event started: scan", fields: {} },
+    ];
+    const jumps: string[] = [];
+    render(Timeline, {
+      props: { logs, trace, onClear: () => {}, logTarget: (r: LogRow) => (r.fields["event"] ? "station:S/events/submit" : null), onJump: (p: string) => jumps.push(p) },
+    });
+    const list = screen.getByTestId("timeline");
+    // Info and up, no engine rows.
+    expect(list.querySelectorAll("li.row")).toHaveLength(1);
+    await fireEvent.click(screen.getByRole("button", { name: /Ignored while still busy/ }));
+    expect(jumps).toEqual(["station:S/events/submit"]);
+    await fireEvent.click(screen.getByLabelText("Show engine details"));
+    const rows = [...list.querySelectorAll("li.row")];
+    expect(rows.map((r) => r.getAttribute("data-kind") ?? r.getAttribute("data-level"))).toEqual(["trigger", "info", "policy:dropped", "mock:aborted"]);
     expect(list.querySelector('[data-kind="policy:dropped"]')?.classList.contains("warn")).toBe(true);
     expect(list.querySelector('[data-kind="mock:aborted"]')?.classList.contains("teardown")).toBe(true);
-    await fireEvent.input(screen.getByLabelText("Filter trace"), { target: { value: "dropped" } });
+    await fireEvent.input(screen.getByLabelText("Filter timeline"), { target: { value: "dropped" } });
     expect(list.querySelectorAll("li.row")).toHaveLength(1);
-    await fireEvent.input(screen.getByLabelText("Filter trace"), { target: { value: "" } });
-    await fireEvent.click(screen.getByLabelText("Simulator"));
-    expect(list.querySelectorAll("li.row")).toHaveLength(2);
   });
 });

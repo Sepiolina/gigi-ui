@@ -54,7 +54,7 @@ export type PreviewCommand =
   /** Adds a mock file (files pick and drop by name; the first with a name wins). */
   | { readonly kind: "add_file"; readonly name: string; readonly text: string };
 
-/** One line of the trace viewer. */
+/** One row of the runtime trace (the Timeline's engine details, A-40). */
 export interface TraceRow {
   readonly seq: number;
   /** Milliseconds since the preview started. */
@@ -137,7 +137,7 @@ export interface LogRow {
   readonly fields: Readonly<Record<string, unknown>>;
 }
 
-/** The preview logs every level; the Log tab filters. */
+/** The preview logs every level; the Timeline filters. */
 const PREVIEW_LOG_LEVELS = { app: "debug", screen: "debug", event: "debug", api: "debug" } as const;
 
 export class PreviewSession {

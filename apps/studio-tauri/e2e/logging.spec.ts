@@ -25,10 +25,10 @@ test("the Log tab shows app and runtime lines with levels", async ({ page }) => 
   await expect(page.getByTestId("preview-station")).toHaveText("ShopFloor");
 
   // The tab counts the warnings.
-  const tab = page.getByRole("tab", { name: /^Log/ });
+  const tab = page.getByRole("tab", { name: /^Timeline/ });
   await expect(tab).toContainText("2");
   await tab.click();
-  const log = page.getByTestId("log");
+  const log = page.getByTestId("timeline");
   await expect(log.getByText("Screen opened: Login")).toBeVisible();
   await expect(log.getByText("Unknown badge OP-17")).toBeVisible();
   await expect(log.locator('[data-level="warn"][data-category="api"]')).toContainText("Mes.login answered 401");
@@ -36,7 +36,7 @@ test("the Log tab shows app and runtime lines with levels", async ({ page }) => 
   await expect(log.locator('[data-category="app"]').first()).toContainText("event=login");
   // Debug lines (events starting and finishing) are hidden until asked for.
   await expect(log.getByText("Event started: login")).toHaveCount(0);
-  const panel = page.getByRole("region", { name: "Log" });
+  const panel = page.getByRole("region", { name: "Timeline" });
   await panel.getByLabel("Lowest level shown").selectOption("debug");
   await expect(log.getByText("Event started: login").first()).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/log-tab.png` });

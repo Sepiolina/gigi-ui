@@ -76,14 +76,14 @@ test("the preview keeps the height: a one-line strip shows the last log line", a
   const last = strip.locator(".strip-last");
   await expect(last).toContainText(/Screen opened: ShopFloor|Mes\.items answered 200/);
   await expect(last).not.toContainText("Event finished");
-  await expect(page.getByTestId("log")).toBeHidden();
+  await expect(page.getByTestId("timeline")).toBeHidden();
   // The mock-API notice is shown once, in the app's frame.
   await expect(app.getByTestId("preview-pill")).toBeVisible();
   await expect(page.locator(".mock-pill")).toHaveCount(0);
   if (shots) await page.screenshot({ path: `${shots}/5-preview-strip.png` });
 
   await last.click();
-  await expect(page.getByTestId("log")).toBeVisible();
+  await expect(page.getByTestId("timeline")).toBeVisible();
   await expect(strip).toHaveCount(0);
   // Leaving the preview puts the panel back as it was (closed).
   await page.getByRole("tab", { name: "Layout" }).click();

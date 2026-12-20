@@ -113,7 +113,7 @@ export const GUIDES: readonly Guide[] = [
         id: "preview",
         title: "Try it",
         body: [
-          "Preview runs the app the way a station does, against mock answers instead of real systems. The strip below it shows the latest log line; open Trace there to see each event and action as it runs, and click a row to jump to it.",
+          "Preview runs the app the way a station does, against mock answers instead of real systems. The strip below it shows the latest log line; open the Timeline there to read every line, turn on Show engine details to see each trigger and action as it runs, and click a row to jump to it.",
         ],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => c.visited.has("preview"),
@@ -174,9 +174,9 @@ export const GUIDES: readonly Guide[] = [
       },
       {
         id: "run",
-        title: "Run it and read the Trace",
+        title: "Run it and read the Timeline",
         body: [
-          "Run the preview, trigger the call (for example, scan a badge from the simulator) and watch the request and the mock answer appear in the Trace.",
+          "Run the preview, trigger the call (for example, scan a badge from the simulator) and watch the call's answer appear in the Timeline (Show engine details adds the request and the mock answer).",
         ],
         done: (c) => c.visited.has("preview"),
       },

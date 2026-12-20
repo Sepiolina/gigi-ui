@@ -9,6 +9,7 @@ import {
   quickChoices,
   testPattern,
   triggerChoices,
+  nounWords,
   WIDGET_INFO,
 } from "./catalog.js";
 import { flowSteps } from "./canvas.js";
@@ -52,7 +53,11 @@ describe("picker catalog", () => {
     expect(srcs).toContain("change global.operator_id(old, new)");
     // Widgets without an id can't be referenced.
     expect(srcs.some((s) => s.startsWith("Heading"))).toBe(false);
-    expect(t.find((x) => x.src === "scanner.scan(code)")?.label).toBe("When scanner scans a code");
+    expect(t.find((x) => x.src === "scanner.scan(code)")?.label).toBe("When the scanner reads a code");
+    expect(t.find((x) => x.src === "submit.click")?.label).toBe("When the submit button is pressed");
+    expect(t.find((x) => x.src === "change global.operator_id(old, new)")?.label).toBe("When the operator id changes");
+    expect(nounWords("drop", "FileDropZone")).toBe("the drop zone");
+    expect(nounWords("badgeScanner", "KeyInput")).toBe("the badge scanner");
     expect(triggerChoices(view, null).map((x) => x.src)).toContain("app.start");
   });
 
@@ -99,8 +104,8 @@ describe("InputFlow in Studio (A-31)", () => {
 
   it("names flow triggers and actions in plain words", () => {
     const t = triggerChoices(view, flowStation);
-    expect(t.find((x) => x.src === "sign_in.completed")?.label).toBe("When sign_in is finished");
-    expect(t.find((x) => x.src === "sign_in.step_changed(step)")?.label).toBe("When sign_in moves to another step");
+    expect(t.find((x) => x.src === "sign_in.completed")?.label).toBe("When the sign in flow is finished");
+    expect(t.find((x) => x.src === "sign_in.step_changed(step)")?.label).toBe("When the sign in flow moves to another step");
     const a = actionChoices(view, flowStation);
     expect(a.find((x) => x.src === "sign_in.next()")?.label).toBe("Confirm the current step of sign_in");
     expect(a.find((x) => x.src === "sign_in.back()")?.label).toBe("Go back one step in sign_in");
