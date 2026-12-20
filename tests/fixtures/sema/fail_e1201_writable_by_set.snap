@@ -2,22 +2,44 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
+warning[W5001]: global field 'line_id' is never read
+  --> 6:3
+   |
+ 6 |   line_id: String? = none writable_by [Login]
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: global field 'ctx' is never read
+  --> 7:3
+   |
+ 7 |   ctx: Ctx = { line: "L01" } writable_by [Login]
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
 error[E1201]: 'global.line_id' is writable only by [Login]; this write is in '@app'
   --> 16:11
-   |     reset global.line_id
-  label (6:3): 'global.line_id' declared here
+   |
+16 |     reset global.line_id
+   |           ^^^^^^^^^^^^^^
+   = see 6:3: 'global.line_id' declared here
 
 error[E1201]: 'global.line_id' is writable only by [Login]; this write is in station 'ShopFloor'
   --> 32:11
-   |       set global.line_id = "L99"
-  label (6:3): 'global.line_id' declared here
+   |
+32 |       set global.line_id = "L99"
+   |           ^^^^^^^^^^^^^^
+   = see 6:3: 'global.line_id' declared here
 
 error[E1201]: 'global.ctx' is writable only by [Login]; this write is in station 'ShopFloor'
   --> 33:11
-   |       set global.ctx.line = "L99"
-  label (7:3): 'global.ctx' declared here
+   |
+33 |       set global.ctx.line = "L99"
+   |           ^^^^^^^^^^^^^^^
+   = see 7:3: 'global.ctx' declared here
 
 error[E1201]: 'global.line_id' is writable only by [Login]; this write is in station 'ShopFloor'
   --> 34:13
-   |       reset global.line_id
-  label (6:3): 'global.line_id' declared here
+   |
+34 |       reset global.line_id
+   |             ^^^^^^^^^^^^^^
+   = see 6:3: 'global.line_id' declared here

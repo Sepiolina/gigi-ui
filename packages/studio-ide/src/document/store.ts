@@ -58,6 +58,19 @@ export interface DocumentStoreOptions {
   readonly maxHistory?: number;
   /** Clock for typing merges (tests). */
   readonly now?: () => number;
+  /** Report the strict checks (`W50xx`) as errors (A-36). */
+  readonly strict?: boolean;
+}
+
+/** `W50xx` strict-check codes (A-36). */
+export function isStrictCode(code: string): boolean {
+  return /^W50\d\d$/.test(code);
+}
+
+/** The snapshot with strict-check warnings reported as errors. */
+export function withStrict(s: Snapshot): Snapshot {
+  if (!s.diagnostics.some((d) => isStrictCode(d.code))) return s;
+  return { ...s, diagnostics: s.diagnostics.map((d) => (isStrictCode(d.code) ? { ...d, severity: "error" } : d)) };
 }
 
 /**
@@ -81,6 +94,9 @@ export class DocumentStore {
   private engineVersion: number;
   private current: Snapshot;
   private engineSnapshot: Snapshot;
+  private strict: boolean;
+  private strictFor: Snapshot | null = null;
+  private strictView: Snapshot | null = null;
   private saved: string;
   private readonly queue: Op[] = [];
   private pumping = false;
@@ -110,6 +126,7 @@ export class DocumentStore {
     this.mergeTypingMs = options.mergeTypingMs ?? 500;
     this.maxHistory = options.maxHistory ?? 200;
     this.now = options.now ?? Date.now;
+    this.strict = options.strict ?? false;
   }
 
   /** Opens `text` as `uri` in the engine. */
@@ -128,9 +145,29 @@ export class DocumentStore {
     return this.localText;
   }
 
-  /** Latest snapshot that matches {@link text} (or the newest one while edits are pending). */
+  /**
+   * Latest snapshot that matches {@link text} (or the newest one while edits are pending).
+   * With strict checks on, `W50xx` warnings are reported as errors (A-36).
+   */
   get snapshot(): Snapshot {
-    return this.current;
+    if (!this.strict) return this.current;
+    if (this.strictFor !== this.current) {
+      this.strictFor = this.current;
+      this.strictView = withStrict(this.current);
+    }
+    return this.strictView!;
+  }
+
+  /** Whether the strict checks count as errors (A-36). */
+  get strictChecks(): boolean {
+    return this.strict;
+  }
+
+  /** Turns strict checks on or off; listeners get the re-labelled snapshot. */
+  setStrict(on: boolean): void {
+    if (on === this.strict) return;
+    this.strict = on;
+    this.emit({ type: "snapshot", snapshot: this.snapshot });
   }
 
   /** Engine version of the latest processed change. */
@@ -380,7 +417,7 @@ export class DocumentStore {
 
   private publish(): void {
     this.current = this.engineSnapshot;
-    this.emit({ type: "snapshot", snapshot: this.current });
+    this.emit({ type: "snapshot", snapshot: this.snapshot });
   }
 
   /** Runs one queued op; returns the callback that resolves its promise. */

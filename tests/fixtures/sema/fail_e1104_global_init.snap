@@ -2,10 +2,35 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
+warning[W5001]: global field 'a' is never read
+ --> 4:3
+  |
+4 |   a: String = "ok"
+  |   ^^^^^^^^^^^^^^^^
+  = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: global field 'b' is never read
+ --> 5:3
+  |
+5 |   b: String = global.a
+  |   ^^^^^^^^^^^^^^^^^^^^
+  = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
 error[E1104]: global initializer for 'b' may only reference literals and 'config.*', not 'global.a'
-  --> 5:15
-   |   b: String = global.a
+ --> 5:15
+  |
+5 |   b: String = global.a
+  |               ^^^^^^^^
+
+warning[W5001]: global field 'c' is never read
+ --> 6:3
+  |
+6 |   c: String = trim("hi")
+  |   ^^^^^^^^^^^^^^^^^^^^^^
+  = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
 
 error[E1104]: global initializer for 'c' may only reference literals and 'config.*'
-  --> 6:15
-   |   c: String = trim("hi")
+ --> 6:15
+  |
+6 |   c: String = trim("hi")
+  |               ^^^^^^^^^^

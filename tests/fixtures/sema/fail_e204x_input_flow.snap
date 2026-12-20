@@ -2,53 +2,75 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
-error[E2043]: '{...}' in a string is interpolation; write '{{' and '}}' for pattern braces
-  --> 21:44
-   |     TextInput#a_in(bind: local.a, pattern: "[0-9]{8}")
-  note: for example, eight digits is written 'pattern: "[0-9]{{8}}"'
-
-error[E2043]: invalid pattern: only plain '( )' and '(?: )' groups are supported
-  --> 22:44
-   |     TextInput#b_in(bind: local.b, pattern: "(?i)abc")
-
 error[E2040]: 'empty.steps' needs at least one input widget
   --> 13:23
-   |     InputFlow empty { steps: [] }
+   |
+13 |     InputFlow empty { steps: [] }
+   |                       ^^^^^^^^^
 
 error[E2041]: 'heading' is a Heading, which cannot be a flow step
   --> 14:31
-   |     InputFlow wrong { steps: [heading, tick, go, a_in] }
-  note: steps can be TextInput, NumberInput, Select, Toggle, or a Button as the last step
+   |
+14 |     InputFlow wrong { steps: [heading, tick, go, a_in] }
+   |                               ^^^^^^^
+   = note: steps can be TextInput, NumberInput, Select, Toggle, or a Button as the last step
 
 error[E2040]: a flow step must name an input widget of this station by its '#id'
   --> 14:40
-   |     InputFlow wrong { steps: [heading, tick, go, a_in] }
+   |
+14 |     InputFlow wrong { steps: [heading, tick, go, a_in] }
+   |                                        ^^^^
 
 error[E2041]: button 'go' can only be the last step of a flow
   --> 14:46
-   |     InputFlow wrong { steps: [heading, tick, go, a_in] }
+   |
+14 |     InputFlow wrong { steps: [heading, tick, go, a_in] }
+   |                                              ^^
 
 error[E2042]: 'a_in' is already a step of flow 'wrong'; an input can belong to one flow only
   --> 15:31
-   |     InputFlow twice { steps: [a_in, b_in, b_in] }
-  label (14:50): first listed here
+   |
+15 |     InputFlow twice { steps: [a_in, b_in, b_in] }
+   |                               ^^^^
+   = see 14:50: first listed here
 
 error[E2042]: 'b_in' is listed twice in flow 'twice'
   --> 15:43
-   |     InputFlow twice { steps: [a_in, b_in, b_in] }
-  label (15:37): first listed here
+   |
+15 |     InputFlow twice { steps: [a_in, b_in, b_in] }
+   |                                           ^^^^
+   = see 15:37: first listed here
 
 error[E2042]: 'a_in' is already a step of flow 'wrong'; an input can belong to one flow only
   --> 16:31
-   |     InputFlow other { steps: [a_in, c_in, d_in] }
-  label (14:50): first listed here
+   |
+16 |     InputFlow other { steps: [a_in, c_in, d_in] }
+   |                               ^^^^
+   = see 14:50: first listed here
+
+error[E2043]: '{...}' in a string is interpolation; write '{{' and '}}' for pattern braces
+  --> 21:44
+   |
+21 |     TextInput#a_in(bind: local.a, pattern: "[0-9]{8}")
+   |                                            ^^^^^^^^^^
+   = note: for example, eight digits is written 'pattern: "[0-9]{{8}}"'
+
+error[E2043]: invalid pattern: only plain '( )' and '(?: )' groups are supported
+  --> 22:44
+   |
+22 |     TextInput#b_in(bind: local.b, pattern: "(?i)abc")
+   |                                            ^^^^^^^^^
 
 error[E2044]: 'c_in' moves on automatically but has no 'pattern' or 'max_length' to tell when its value is complete
   --> 23:5
-   |     TextInput#c_in(bind: local.c, auto_advance: true)
-  note: add e.g. 'pattern: "[0-9]{{8}}"' or 'max_length: 8', or set 'auto_advance: false'
+   |
+23 |     TextInput#c_in(bind: local.c, auto_advance: true)
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = note: add e.g. 'pattern: "[0-9]{{8}}"' or 'max_length: 8', or set 'auto_advance: false'
 
 warning[W2045]: 'd_in' moves on at the first value that matches, but this pattern can match longer values
   --> 24:35
-   |     TextInput#d_in(bind: local.d, pattern: "[A-Z]+", auto_advance: true)
-  note: use a fixed-length pattern such as '[0-9]{{8}}', add 'max_length', or set 'auto_advance: false'
+   |
+24 |     TextInput#d_in(bind: local.d, pattern: "[A-Z]+", auto_advance: true)
+   |                                   ^^^^^^^^^^^^^^^^^
+   = note: use a fixed-length pattern such as '[0-9]{{8}}', add 'max_length', or set 'auto_advance: false'

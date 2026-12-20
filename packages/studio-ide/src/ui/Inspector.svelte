@@ -1,6 +1,7 @@
 <script lang="ts">
   import type {
     BehaviorSpec,
+    EventView,
     EditCommand,
     NodeRef,
     Scope,
@@ -30,9 +31,11 @@
     readOnly: boolean;
     /** Sends a command; resolves to an error message or `null`. */
     run: (cmd: EditCommand) => Promise<string | null>;
+    /** Opens the helper on an event (A-36); absent when no model server can be reached. */
+    onAskHelper?: ((ev: EventView, scope: string) => void) | undefined;
   }
 
-  let { view, selection, readOnly, run }: Props = $props();
+  let { view, selection, readOnly, run, onAskHelper }: Props = $props();
 
   let newBehaviorKind = $state("");
   let newBehaviorName = $state("");
@@ -266,6 +269,7 @@
     {@render addBehaviorForm({ station: s.name }, behaviorKinds("station"))}
   {:else if selection.kind === "event"}
     {@const ev = selection.event}
+    {@const evScope = selection.scope}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name="events" /></span>
       <div class="insp-title">
@@ -283,6 +287,10 @@
       </select>
     </label>
     <p class="hint">{ev.body.length} action rows. Edit them in the Events tab or the text view.</p>
+    {#if onAskHelper}
+      <button class="btn small helper-btn" onclick={() => onAskHelper(ev, evScope)}><Icon name="sparkle" size={12} /> Ask the helper…</button>
+      <p class="hint">Describe a change in a sentence; a model on this computer rewrites this event and the compiler checks it.</p>
+    {/if}
   {:else if selection.kind === "decl"}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name={selection.what === "api" ? "api" : "type"} /></span>

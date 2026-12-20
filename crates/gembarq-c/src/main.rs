@@ -6,7 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod corpus_cmd;
 mod doc_cmd;
+mod json_report;
 mod pkg_cmds;
 
 fn banner() -> String {
@@ -29,9 +31,11 @@ pub(crate) fn usage() -> &'static str {
         "Usage:\n",
         "  gembarq-c parse [--dump-cst] <file.gembarq>\n",
         "  gembarq-c fmt [--check] [--stdout] <file-or-dir...>\n",
-        "  gembarq-c check [--deny-warnings] <file-or-dir...>\n",
-        "  gembarq-c build [--out <path>] [--pretty] [--digest] [--deny-warnings] <file.gembarq>\n",
-        "  gembarq-c doc [--out <dir>] [--mocks <file>] [--check] <file.gembarq>\n",
+        "  gembarq-c check [--deny-warnings] [--strict] [--format text|json] <file-or-dir...>\n",
+        "  gembarq-c build [--out <path>] [--pretty] [--digest] [--deny-warnings] [--strict] <file.gembarq>\n",
+        "  gembarq-c explain <code>          (for example: gembarq-c explain E2001)\n",
+        "  gembarq-c doc [--out <dir>] [--mocks <file>] [--style modern|official] [--check] <file.gembarq>\n",
+        "  gembarq-c corpus [--out <file.jsonl>] [--eval-every <n>] <file-or-dir...>\n",
         "  gembarq-c schema [--out <path>] [--descriptors-out <path>] [--edit-out <path>]\n",
         "  gembarq-c keygen [--namespace dev] [--name <name>] [--out-dir <dir>] [--force]\n",
         "  gembarq-c pack --sequence <n> [--name <name>] [--out <pkg>] [--key <file>]... [--assets <dir>]\n",
@@ -91,17 +95,13 @@ fn cmd_parse(args: &[String]) -> ExitCode {
         ExitCode::SUCCESS
     } else {
         if !dump_cst {
-            for err in parsed.errors() {
-                let start: u32 = err.range.start().into();
-                let end: u32 = err.range.end().into();
-                eprintln!("{path}:{start}..{end}: error: {}", err.message);
-            }
+            report(path, &src, parsed.errors(), &[]);
         }
         ExitCode::from(1)
     }
 }
 
-fn collect_gembarq_files(path: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
+pub(crate) fn collect_gembarq_files(path: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
     if path.is_file() {
         out.push(path.to_path_buf());
         return Ok(());
@@ -180,11 +180,7 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
         let formatted = match gembarq_syntax::format_source(&src) {
             Ok(f) => f,
             Err(errors) => {
-                for err in errors {
-                    let start: u32 = err.range.start().into();
-                    let end: u32 = err.range.end().into();
-                    eprintln!("{}:{start}..{end}: error: {}", file.display(), err.message);
-                }
+                report(&file.display().to_string(), &src, &errors, &[]);
                 had_error = true;
                 continue;
             }
@@ -218,11 +214,23 @@ fn cmd_fmt(args: &[String]) -> ExitCode {
 
 fn cmd_check(args: &[String]) -> ExitCode {
     let mut deny_warnings = false;
+    let mut json = false;
+    let mut strict = false;
     let mut inputs: Vec<&str> = Vec::new();
 
-    for arg in args {
+    let mut it = args.iter();
+    while let Some(arg) = it.next() {
         match arg.as_str() {
             "--deny-warnings" => deny_warnings = true,
+            "--strict" => strict = true,
+            "--format" => match it.next().map(String::as_str) {
+                Some("json") => json = true,
+                Some("text") => json = false,
+                other => {
+                    eprintln!("gembarq-c check: --format takes `text` or `json`, got {other:?}");
+                    return ExitCode::from(2);
+                }
+            },
             "--help" | "-h" => {
                 println!("{}", usage());
                 return ExitCode::SUCCESS;
@@ -249,6 +257,7 @@ fn cmd_check(args: &[String]) -> ExitCode {
     }
 
     let mut failed = false;
+    let mut json_out: Vec<serde_json::Value> = Vec::new();
     for file in files {
         let src = match fs::read_to_string(&file) {
             Ok(s) => s,
@@ -263,29 +272,37 @@ fn cmd_check(args: &[String]) -> ExitCode {
         };
 
         let parsed = gembarq_syntax::parse(&src);
+        let name = file.display().to_string();
         if !parsed.is_ok() {
-            for err in parsed.errors() {
-                let start: u32 = err.range.start().into();
-                let end: u32 = err.range.end().into();
-                eprintln!("{}:{start}..{end}: error: {}", file.display(), err.message);
+            if json {
+                json_out.extend(json_report::problems(&name, &src, parsed.errors(), &[]));
+            } else {
+                report(&name, &src, parsed.errors(), &[]);
             }
             failed = true;
             continue;
         }
 
-        let sema = gembarq_sema::analyze(&parsed);
-        if !sema.diagnostics.is_empty() {
-            eprintln!(
-                "=== {} ===\n{}",
-                file.display(),
-                gembarq_sema::render_diagnostics(&src, &sema.diagnostics)
-            );
+        let mut sema = gembarq_sema::analyze(&parsed);
+        if strict {
+            gembarq_sema::lint::apply_strict(&mut sema.diagnostics);
+        }
+        if json {
+            json_out.extend(json_report::problems(&name, &src, &[], &sema.diagnostics));
+        } else {
+            report(&name, &src, &[], &sema.diagnostics);
         }
         if !sema.is_ok() || (deny_warnings && sema.warning_count() > 0) {
             failed = true;
         }
     }
 
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&json_out).expect("problems serialize")
+        );
+    }
     if failed {
         ExitCode::from(1)
     } else {
@@ -298,6 +315,7 @@ fn cmd_build(args: &[String]) -> ExitCode {
     let mut pretty = false;
     let mut digest_only = false;
     let mut deny_warnings = false;
+    let mut strict = false;
     let mut file_path: Option<String> = None;
 
     let mut i = 0;
@@ -321,6 +339,10 @@ fn cmd_build(args: &[String]) -> ExitCode {
             }
             "--deny-warnings" => {
                 deny_warnings = true;
+                i += 1;
+            }
+            "--strict" => {
+                strict = true;
                 i += 1;
             }
             "--help" | "-h" => {
@@ -355,22 +377,15 @@ fn cmd_build(args: &[String]) -> ExitCode {
         }
     };
 
-    let res = gembarq_ir::compile(&src, &path);
+    let mut res = gembarq_ir::compile(&src, &path);
+    if strict {
+        gembarq_sema::lint::apply_strict(&mut res.diagnostics);
+    }
     if !res.syntax_errors.is_empty() {
-        for err in &res.syntax_errors {
-            let start: u32 = err.range.start().into();
-            let end: u32 = err.range.end().into();
-            eprintln!("{path}:{start}..{end}: error: {}", err.message);
-        }
+        report(&path, &src, &res.syntax_errors, &[]);
         return ExitCode::from(1);
     }
-
-    if !res.diagnostics.is_empty() {
-        eprintln!(
-            "=== {path} ===\n{}",
-            gembarq_sema::render_diagnostics(&src, &res.diagnostics)
-        );
-    }
+    report(&path, &src, &[], &res.diagnostics);
 
     let has_warnings = res
         .diagnostics
@@ -521,6 +536,8 @@ fn main() -> ExitCode {
         Some("build") => cmd_build(&args[1..]),
         Some("schema") => cmd_schema(&args[1..]),
         Some("doc") => doc_cmd::cmd_doc(&args[1..]),
+        Some("explain") => cmd_explain(&args[1..]),
+        Some("corpus") => corpus_cmd::cmd_corpus(&args[1..]),
         Some("keygen") => pkg_cmds::cmd_keygen(&args[1..]),
         Some("pack") => pkg_cmds::cmd_pack(&args[1..]),
         Some("sign") => pkg_cmds::cmd_sign(&args[1..]),
@@ -529,6 +546,42 @@ fn main() -> ExitCode {
         Some(cmd) => {
             eprintln!("gembarq-c: subcommand `{cmd}` is not yet implemented");
             ExitCode::from(2)
+        }
+    }
+}
+
+/// Prints a file's syntax errors and diagnostics as one readable report on stderr (A-36):
+/// `path:line:col`, the code line with the spot underlined, a help line, and a summary.
+pub(crate) fn report(
+    path: &str,
+    src: &str,
+    syntax: &[gembarq_syntax::SyntaxError],
+    diags: &[gembarq_sema::Diagnostic],
+) {
+    let text = gembarq_sema::render_report(path, src, syntax, diags);
+    if !text.is_empty() {
+        eprint!("{text}");
+    }
+}
+
+/// `gembarq-c explain <code>` (A-36): what a diagnostic means, an example and the fix.
+fn cmd_explain(args: &[String]) -> ExitCode {
+    let Some(raw) = args.first() else {
+        eprintln!("gembarq-c explain: give a code, for example `gembarq-c explain E2001`");
+        return ExitCode::from(2);
+    };
+    let Some(code) = gembarq_sema::DiagnosticCode::parse(raw) else {
+        eprintln!("gembarq-c explain: unknown code `{raw}`. Codes look like E2001 or W5001.");
+        return ExitCode::from(2);
+    };
+    match gembarq_sema::explain::explain(code) {
+        Some(page) => {
+            print!("{page}");
+            ExitCode::SUCCESS
+        }
+        None => {
+            eprintln!("gembarq-c explain: no page for {code} yet");
+            ExitCode::from(1)
         }
     }
 }

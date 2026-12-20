@@ -4,7 +4,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use gembarq_edit::docs::{DocFile, GENERATED_MARK, docs};
+use gembarq_edit::diagram::DiagramStyle;
+use gembarq_edit::docs::{DocFile, GENERATED_MARK, docs_in};
 
 /// What writing `pages` into `dir` would change.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -41,11 +42,19 @@ pub(crate) fn cmd_doc(args: &[String]) -> ExitCode {
     let mut out: Option<PathBuf> = None;
     let mut mocks: Option<PathBuf> = None;
     let mut check = false;
+    let mut style = DiagramStyle::Modern;
     let mut input: Option<&str> = None;
     let mut it = args.iter();
     while let Some(arg) = it.next() {
         match arg.as_str() {
             "--check" => check = true,
+            "--style" => match it.next().and_then(|s| DiagramStyle::parse(s)) {
+                Some(s) => style = s,
+                None => {
+                    eprintln!("gembarq-c doc: --style takes `modern` or `official`");
+                    return ExitCode::from(2);
+                }
+            },
             "--out" | "--mocks" => {
                 let Some(v) = it.next() else {
                     eprintln!("gembarq-c doc: {arg} needs a value");
@@ -85,10 +94,7 @@ pub(crate) fn cmd_doc(args: &[String]) -> ExitCode {
         }
     };
     if let Err(errors) = gembarq_syntax::format_source(&src) {
-        for err in errors {
-            let start: u32 = err.range.start().into();
-            eprintln!("{input}:{start}: error: {}", err.message);
-        }
+        crate::report(input, &src, &errors, &[]);
         eprintln!("gembarq-c doc: fix the syntax errors first");
         return ExitCode::from(1);
     }
@@ -115,7 +121,7 @@ pub(crate) fn cmd_doc(args: &[String]) -> ExitCode {
         None => None,
     };
     let out = out.unwrap_or_else(|| dir.join("docs"));
-    let pages = docs(&src, &file, mocks_text.as_deref());
+    let pages = docs_in(&src, &file, mocks_text.as_deref(), style);
     let p = plan(&out, &pages);
 
     if check {

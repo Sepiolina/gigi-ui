@@ -465,7 +465,7 @@ fn action_verb(action: &str) -> Option<&'static str> {
 }
 
 /// A trigger in words; matches Studio's pickers (`model/catalog.ts`).
-fn trigger_words(t: &FlowTrigger) -> String {
+pub(crate) fn trigger_words(t: &FlowTrigger) -> String {
     let n = &t.source;
     match (t.kind.as_str(), t.member.as_str()) {
         ("change", _) => format!("When {} changes", place_words(n)),
@@ -534,6 +534,22 @@ pub fn action_words(src: &str) -> Option<String> {
     }
     if let Some(r) = s.strip_prefix("audio.play(Cue.") {
         return Some(format!("Play the {} sound", r.strip_suffix(')')?));
+    }
+    // `audio.play(if c then Cue.A else Cue.B)` (A-37: plain words, not code).
+    if let Some(r) = s.strip_prefix("audio.play(if ")
+        && let Some((cond, rest)) = r.strip_suffix(')')?.split_once(" then Cue.")
+        && let Some((a, b)) = rest.split_once(" else Cue.")
+        && [a, b]
+            .iter()
+            .all(|w| w.chars().all(|c| c.is_alphanumeric() || c == '_'))
+    {
+        let cond = cond
+            .trim()
+            .replace(" == ", " is ")
+            .replace(" != ", " is not ");
+        return Some(format!(
+            "Play the {a} sound if {cond}, otherwise the {b} sound"
+        ));
     }
     if let Some((obj, rest)) = s.split_once('.')
         && let Some(action) = rest.strip_suffix("()")
@@ -1117,6 +1133,11 @@ mod tests {
         assert_eq!(
             action_words("audio.play(Cue.Warn)").as_deref(),
             Some("Play the Warn sound")
+        );
+        assert_eq!(
+            action_words("audio.play(if local.fail_count == 0 then Cue.Pass else Cue.Fail)")
+                .as_deref(),
+            Some("Play the Pass sound if local.fail_count is 0, otherwise the Fail sound")
         );
         assert_eq!(
             action_words("toast.error(\"x\")").as_deref(),

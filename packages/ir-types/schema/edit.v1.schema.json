@@ -408,6 +408,13 @@
             "type": "string"
           }
         },
+        "help": {
+          "description": "What to do about it, in plain words (A-36).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "description": "Id for `apply_fixit` (`<code>@<from>-<to>#<n>`), unique within the snapshot.",
           "type": "string"
@@ -482,6 +489,11 @@
           "items": {
             "$ref": "#/definitions/DiagramNode"
           }
+        },
+        "style": {
+          "description": "`modern` or `official` (A-37): how Studio and Mermaid draw it. Official event flowcharts also ask only yes/no questions.",
+          "default": "modern",
+          "type": "string"
         },
         "title": {
           "description": "Title.",

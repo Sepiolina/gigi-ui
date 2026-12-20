@@ -154,5 +154,9 @@ export class FakeEngine implements EngineClient {
     return undefined;
   }
 
+  async explain() {
+    return undefined;
+  }
+
   dispose(): void {}
 }

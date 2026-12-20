@@ -11,6 +11,7 @@ pub mod fmt;
 mod grammar;
 mod lexer;
 mod parser;
+pub mod report;
 mod syntax_kind;
 
 use std::fmt::Write as _;
@@ -20,6 +21,7 @@ use rowan::{GreenNode, NodeOrToken};
 pub use crate::ast::AstNode;
 pub use crate::fmt::{format_node, format_node_at, format_parse, format_source};
 pub use crate::lexer::SyntaxError;
+pub use crate::report::{primary_errors, syntax_help};
 pub use crate::syntax_kind::{GembarqLanguage, SyntaxElement, SyntaxKind, SyntaxNode, SyntaxToken};
 pub use rowan::{TextRange, TextSize};
 

@@ -40,12 +40,19 @@ export interface WasmEditEngine {
   symbol_at(uri: string, at: number): string | undefined;
   flow(uri: string): string | undefined;
   diagram_index(uri: string): string | undefined;
-  diagram(uri: string, id: string, collapsedJson: string): string | undefined;
-  diagram_mermaid(uri: string, id: string, collapsedJson: string): string | undefined;
-  docs(uri: string, file: string, mocks: string): string | undefined;
+  diagram(uri: string, id: string, collapsedJson: string, style?: string): string | undefined;
+  diagram_mermaid(uri: string, id: string, collapsedJson: string, style?: string): string | undefined;
+  docs(uri: string, file: string, mocks: string, style?: string): string | undefined;
+  explain(code: string): string | undefined;
 }
 
 /** Result of {@link EditEngine.format}. */
+/**
+ * How diagrams are drawn (A-37): `modern` (Studio's look) or `official` (a classic flowchart:
+ * standard symbols in black and white, yes/no questions, lines from a diamond's corners).
+ */
+export type DiagramStyle = "modern" | "official";
+
 export type FormatResult = { ok: true; edits: TextEdit[] } | Rejected;
 
 /** Typed wrapper over {@link WasmEditEngine}. */
@@ -120,20 +127,25 @@ export class EditEngine {
     return s === undefined ? undefined : (JSON.parse(s) as DiagramRef[]);
   }
 
-  /** One diagram by id, with the named groups folded. */
-  diagram(uri: string, id: string, collapsed: readonly string[] = []): Diagram | undefined {
-    const s = this.raw.diagram(uri, id, JSON.stringify(collapsed));
+  /** One diagram by id, with the named groups folded, in a style (A-37). */
+  diagram(uri: string, id: string, collapsed: readonly string[] = [], style: DiagramStyle = "modern"): Diagram | undefined {
+    const s = this.raw.diagram(uri, id, JSON.stringify(collapsed), style);
     return s === undefined ? undefined : (JSON.parse(s) as Diagram);
   }
 
   /** Mermaid flowchart text of a diagram, with the named groups folded. */
-  diagramMermaid(uri: string, id: string, collapsed: readonly string[] = []): string | undefined {
-    return this.raw.diagram_mermaid(uri, id, JSON.stringify(collapsed));
+  diagramMermaid(uri: string, id: string, collapsed: readonly string[] = [], style: DiagramStyle = "modern"): string | undefined {
+    return this.raw.diagram_mermaid(uri, id, JSON.stringify(collapsed), style);
+  }
+
+  /** The `gembarq-c explain` page (Markdown) for a diagnostic code (A-36). */
+  explain(code: string): string | undefined {
+    return this.raw.explain(code);
   }
 
   /** Markdown documentation pages (what `gembarq-c doc` writes), or `undefined` if not open. */
-  docs(uri: string, file: string, mocks?: string): DocFile[] | undefined {
-    const json = this.raw.docs(uri, file, mocks ?? "");
+  docs(uri: string, file: string, mocks?: string, style: DiagramStyle = "modern"): DocFile[] | undefined {
+    const json = this.raw.docs(uri, file, mocks ?? "", style);
     return json === undefined ? undefined : (JSON.parse(json) as DocFile[]);
   }
 }

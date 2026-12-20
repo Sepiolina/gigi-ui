@@ -226,3 +226,24 @@ describe.runIf(wasmAvailable)("DocumentStore (gembarq-wasm engine)", () => {
     expect(store.text).toBe(src());
   });
 });
+
+describe("strict checks (A-36)", () => {
+  it("reports W50xx warnings as errors and leaves other warnings alone", async () => {
+    const { withStrict, isStrictCode } = await import("./store.js");
+    expect(isStrictCode("W5001")).toBe(true);
+    expect(isStrictCode("W4004")).toBe(false);
+    const span = { from: 0, to: 1 };
+    const base = { id: "", message: "m", span, notes: [], fixits: [] };
+    const snap = {
+      diagnostics: [
+        { ...base, code: "W5001", severity: "warning" },
+        { ...base, code: "W4004", severity: "warning" },
+      ],
+    } as unknown as import("@gembarq/ir-types/edit").Snapshot;
+    const out = withStrict(snap);
+    expect(out.diagnostics.map((d) => d.severity)).toEqual(["error", "warning"]);
+    expect(snap.diagnostics[0]!.severity).toBe("warning");
+    const clean = { diagnostics: [{ ...base, code: "E2001", severity: "error" }] } as unknown as import("@gembarq/ir-types/edit").Snapshot;
+    expect(withStrict(clean)).toBe(clean);
+  });
+});

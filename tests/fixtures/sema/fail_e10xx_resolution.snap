@@ -2,38 +2,77 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
+error[E1001]: unknown start station 'MissingStation'
+  --> 1:39
+   |
+ 1 | app "FailE10xx" version "0.1.0" start MissingStation
+   |                                       ^^^^^^^^^^^^^^
+
+warning[W5001]: global field 'dup' is never read
+  --> 4:3
+   |
+ 4 |   dup: Int = 1
+   |   ^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
 error[E1002]: duplicate global field 'dup'
   --> 5:3
-   |   dup: Int = 2
+   |
+ 5 |   dup: Int = 2
+   |   ^^^
 
 error[E1003]: behavior 'FilePicker' is not allowed in app scope
   --> 9:3
-   |   FilePicker illegal_app_picker {}
+   |
+ 9 |   FilePicker illegal_app_picker {}
+   |   ^^^^^^^^^^
 
 error[E1001]: unknown behavior kind 'UnknownBehavior'
   --> 10:3
-   |   UnknownBehavior mystery {}
+   |
+10 |   UnknownBehavior mystery {}
+   |   ^^^^^^^^^^^^^^^
+
+warning[W5001]: local field 'bad_guard' is never read
+  --> 15:5
+   |
+15 |     bad_guard: Int = 0 writable_by [Main]
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
 
 error[E1004]: 'writable_by' is only allowed on 'global' fields, not 'local'
   --> 15:24
-   |     bad_guard: Int = 0 writable_by [Main]
+   |
+15 |     bad_guard: Int = 0 writable_by [Main]
+   |                        ^^^^^^^^^^^^^^^^^^
 
-error[E1001]: unknown widget kind 'UnknownWidget'
-  --> 20:5
-   |     UnknownWidget(text: row.serial)
-
-error[E1001]: unknown start station 'MissingStation'
-  --> 1:39
-   | app "FailE10xx" version "0.1.0" start MissingStation
+warning[W5001]: local field 'bad_type' is never read
+  --> 16:5
+   |
+16 |     bad_type: GhostType = 0
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
 
 error[E1001]: unknown type 'GhostType'
   --> 16:15
-   |     bad_type: GhostType = 0
+   |
+16 |     bad_type: GhostType = 0
+   |               ^^^^^^^^^
+
+error[E1001]: unknown widget kind 'UnknownWidget'
+  --> 20:5
+   |
+20 |     UnknownWidget(text: row.serial)
+   |     ^^^^^^^^^^^^^
 
 error[E1005]: 'row' is only available inside DataTable/LogView row expressions
   --> 20:25
-   |     UnknownWidget(text: row.serial)
+   |
+20 |     UnknownWidget(text: row.serial)
+   |                         ^^^
 
 error[E4003]: unknown station 'Nowhere' in 'goto'
   --> 25:12
-   |       goto Nowhere
+   |
+25 |       goto Nowhere
+   |            ^^^^^^^

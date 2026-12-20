@@ -393,6 +393,9 @@ pub struct DiagnosticView {
     pub span: Span,
     /// Message.
     pub message: String,
+    /// What to do about it, in plain words (A-36).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub help: Option<String>,
     /// Notes.
     #[serde(default)]
     pub notes: Vec<String>,

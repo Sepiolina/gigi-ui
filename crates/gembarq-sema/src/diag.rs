@@ -3,7 +3,7 @@
 
 use std::fmt::{self, Write as _};
 
-use gembarq_syntax::TextRange;
+use gembarq_syntax::{SyntaxError, TextRange};
 
 /// Diagnostic severity level.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -50,8 +50,18 @@ pub enum DiagnosticCode {
     E1202,
 
     // ---- Type checking & state constraints (E20xx / W20xx) ----
-    /// Type mismatch, invalid operator/call/index/field, or out-of-range 53-bit `Int` literal.
+    /// A value has the wrong type for where it is used.
     E2001,
+    /// A value has no such field, method, property, action or variant (A-36).
+    E2002,
+    /// A call has the wrong number or kind of arguments (A-36).
+    E2003,
+    /// An operator or indexing does not work on these types (A-36).
+    E2004,
+    /// `await` is missing, or used on something that is not async (A-36).
+    E2005,
+    /// An `Int` literal is outside the 53-bit safe range (A-36).
+    E2006,
     /// `Result<T, E>` cannot be stored in `global` or `local` state.
     E2011,
     /// `File` values cannot be stored in `global` state (D-26).
@@ -120,6 +130,18 @@ pub enum DiagnosticCode {
     E4010,
     /// Multiple wedge-enabled `KeyInput` behaviors can be active simultaneously.
     W4011,
+
+    // ---- Strict checks (W50xx, A-36): warnings; `--strict` makes them errors ----
+    /// A `local` or `global` field is never read.
+    W5001,
+    /// A `set` is overwritten by the next statement before anything reads it.
+    W5002,
+    /// An event handler has an empty body.
+    W5003,
+    /// A `let`, `for` or trigger name hides another name in the same handler.
+    W5004,
+    /// A condition is always true or always false.
+    W5005,
 }
 
 impl DiagnosticCode {
@@ -141,6 +163,11 @@ impl DiagnosticCode {
             Self::E1201 => "E1201",
             Self::E1202 => "E1202",
             Self::E2001 => "E2001",
+            Self::E2002 => "E2002",
+            Self::E2003 => "E2003",
+            Self::E2004 => "E2004",
+            Self::E2005 => "E2005",
+            Self::E2006 => "E2006",
             Self::E2011 => "E2011",
             Self::E2012 => "E2012",
             Self::E2013 => "E2013",
@@ -173,7 +200,83 @@ impl DiagnosticCode {
             Self::W4009 => "W4009",
             Self::E4010 => "E4010",
             Self::W4011 => "W4011",
+            Self::W5001 => "W5001",
+            Self::W5002 => "W5002",
+            Self::W5003 => "W5003",
+            Self::W5004 => "W5004",
+            Self::W5005 => "W5005",
         }
+    }
+}
+
+impl DiagnosticCode {
+    /// Every code, in numeric order within each group (A-36).
+    pub const ALL: &'static [Self] = &[
+        Self::E1001,
+        Self::E1002,
+        Self::E1003,
+        Self::E1004,
+        Self::E1005,
+        Self::E1101,
+        Self::E1102,
+        Self::E1103,
+        Self::E1104,
+        Self::E1105,
+        Self::E1106,
+        Self::E1201,
+        Self::E1202,
+        Self::E2001,
+        Self::E2002,
+        Self::E2003,
+        Self::E2004,
+        Self::E2005,
+        Self::E2006,
+        Self::E2011,
+        Self::E2012,
+        Self::E2013,
+        Self::E2020,
+        Self::E2021,
+        Self::E2022,
+        Self::E2023,
+        Self::E2024,
+        Self::E2025,
+        Self::W2026,
+        Self::E2027,
+        Self::E2028,
+        Self::W2030,
+        Self::E2040,
+        Self::E2041,
+        Self::E2042,
+        Self::E2043,
+        Self::E2044,
+        Self::W2045,
+        Self::E3001,
+        Self::W3002,
+        Self::E4001,
+        Self::E4002,
+        Self::E4003,
+        Self::W4004,
+        Self::W4005,
+        Self::W4006,
+        Self::E4007,
+        Self::E4008,
+        Self::W4009,
+        Self::E4010,
+        Self::W4011,
+        Self::W5001,
+        Self::W5002,
+        Self::W5003,
+        Self::W5004,
+        Self::W5005,
+    ];
+
+    /// The code for a string like `"E2001"` (case-insensitive).
+    #[must_use]
+    pub fn parse(s: &str) -> Option<Self> {
+        Self::ALL
+            .iter()
+            .copied()
+            .find(|c| c.as_str().eq_ignore_ascii_case(s.trim()))
     }
 }
 
@@ -216,6 +319,8 @@ pub struct Diagnostic {
     pub range: TextRange,
     /// Optional secondary labels pointing to related declarations.
     pub labels: Vec<Label>,
+    /// What to do about it, in plain words (A-36).
+    pub help: Option<String>,
     /// Optional trailing notes/hints.
     pub notes: Vec<String>,
     /// Optional machine-applicable fix-its.
@@ -232,6 +337,7 @@ impl Diagnostic {
             message: message.into(),
             range,
             labels: Vec::new(),
+            help: None,
             notes: Vec::new(),
             fixits: Vec::new(),
         }
@@ -246,6 +352,7 @@ impl Diagnostic {
             message: message.into(),
             range,
             labels: Vec::new(),
+            help: None,
             notes: Vec::new(),
             fixits: Vec::new(),
         }
@@ -277,6 +384,13 @@ impl Diagnostic {
         self
     }
 
+    /// Sets the plain-language help line (what to do about it).
+    #[must_use]
+    pub fn with_help(mut self, help: impl Into<String>) -> Self {
+        self.help = Some(help.into());
+        self
+    }
+
     /// Attaches an explanatory note to this diagnostic.
     #[must_use]
     pub fn with_note(mut self, note: impl Into<String>) -> Self {
@@ -291,28 +405,148 @@ pub fn render_diagnostics(src: &str, diags: &[Diagnostic]) -> String {
     if diags.is_empty() {
         return "no diagnostics\n".to_string();
     }
+    let items: Vec<Item<'_>> = diags.iter().map(Item::from_diag).collect();
+    render_items(None, src, &items)
+}
+
+/// Renders a file's syntax errors (cascades collapsed, with help lines) and diagnostics as one
+/// report with `path:line:col` locations and a summary line (A-36).
+#[must_use]
+pub fn render_report(
+    path: &str,
+    src: &str,
+    syntax: &[SyntaxError],
+    diags: &[Diagnostic],
+) -> String {
+    let mut items: Vec<Item<'_>> = gembarq_syntax::primary_errors(src, syntax)
+        .into_iter()
+        .map(|e| Item {
+            severity: "error",
+            code: None,
+            message: &e.message,
+            range: e.range,
+            help: gembarq_syntax::syntax_help(&e.message),
+            notes: &[],
+            labels: &[],
+        })
+        .collect();
+    items.extend(diags.iter().map(Item::from_diag));
+    if items.is_empty() {
+        return String::new();
+    }
+    let mut out = render_items(Some(path), src, &items);
+    let errors = items.iter().filter(|i| i.severity == "error").count();
+    let warnings = items.len() - errors;
+    let plural = |n: usize, w: &str| format!("{n} {w}{}", if n == 1 { "" } else { "s" });
+    let _ = writeln!(
+        out,
+        "\n{path}: {}, {}",
+        plural(errors, "error"),
+        plural(warnings, "warning")
+    );
+    out
+}
+
+/// Drops errors that start where an earlier error already starts: they are follow-on reports of
+/// the same mistake (A-36). Warnings are kept.
+#[must_use]
+pub fn dedupe(diags: Vec<Diagnostic>) -> Vec<Diagnostic> {
+    let mut out: Vec<Diagnostic> = Vec::with_capacity(diags.len());
+    for d in diags {
+        let repeat = d.severity == Severity::Error
+            && out
+                .iter()
+                .any(|k| k.severity == Severity::Error && k.range.start() == d.range.start());
+        if !repeat {
+            out.push(d);
+        }
+    }
+    out
+}
+
+struct Item<'a> {
+    severity: &'static str,
+    code: Option<&'static str>,
+    message: &'a str,
+    range: TextRange,
+    help: Option<&'a str>,
+    notes: &'a [String],
+    labels: &'a [Label],
+}
+
+impl<'a> Item<'a> {
+    fn from_diag(d: &'a Diagnostic) -> Self {
+        Self {
+            severity: match d.severity {
+                Severity::Error => "error",
+                Severity::Warning => "warning",
+            },
+            code: Some(d.code.as_str()),
+            message: &d.message,
+            range: d.range,
+            help: d.help.as_deref(),
+            notes: &d.notes,
+            labels: &d.labels,
+        }
+    }
+}
+
+fn render_items(path: Option<&str>, src: &str, items: &[Item<'_>]) -> String {
     let line_starts = compute_line_starts(src);
+    let last_line = items
+        .iter()
+        .map(|i| offset_to_line_col(&line_starts, i.range.start().into()).0)
+        .max()
+        .unwrap_or(1);
+    let w = last_line.to_string().len();
+    let pad = " ".repeat(w);
     let mut out = String::new();
-    for (idx, d) in diags.iter().enumerate() {
+    for (idx, d) in items.iter().enumerate() {
         if idx > 0 {
             out.push('\n');
         }
-        let sev = match d.severity {
-            Severity::Error => "error",
-            Severity::Warning => "warning",
-        };
+        match d.code {
+            Some(code) => {
+                let _ = writeln!(out, "{}[{code}]: {}", d.severity, d.message);
+            }
+            None => {
+                let _ = writeln!(out, "{}: {}", d.severity, d.message);
+            }
+        }
         let (line, col) = offset_to_line_col(&line_starts, d.range.start().into());
-        let _ = writeln!(out, "{sev}[{}]: {}", d.code, d.message);
-        let _ = writeln!(out, "  --> {line}:{col}");
+        match path {
+            Some(p) => {
+                let _ = writeln!(out, "{pad}--> {p}:{line}:{col}");
+            }
+            None => {
+                let _ = writeln!(out, "{pad}--> {line}:{col}");
+            }
+        }
         if let Some(snippet) = line_text(src, &line_starts, line) {
-            let _ = writeln!(out, "   | {snippet}");
+            let _ = writeln!(out, "{pad} |");
+            let _ = writeln!(out, "{line:>w$} | {snippet}");
+            let start = col - 1;
+            let len: usize = d.range.len().into();
+            let width = len.min(snippet.len().saturating_sub(start)).max(1);
+            let lead: String = snippet
+                .chars()
+                .take(snippet[..start.min(snippet.len())].chars().count())
+                .map(|c| if c == '\t' { '\t' } else { ' ' })
+                .collect();
+            let carets = snippet
+                .get(start..start + width)
+                .map_or(1, |t| t.chars().count().max(1));
+            let _ = writeln!(out, "{pad} | {lead}{}", "^".repeat(carets));
         }
-        for label in &d.labels {
+        if let Some(help) = d.help {
+            let _ = writeln!(out, "{pad} = help: {help}");
+        }
+        for note in d.notes {
+            let _ = writeln!(out, "{pad} = note: {note}");
+        }
+        for label in d.labels {
             let (ll, lc) = offset_to_line_col(&line_starts, label.range.start().into());
-            let _ = writeln!(out, "  label ({ll}:{lc}): {}", label.message);
-        }
-        for note in &d.notes {
-            let _ = writeln!(out, "  note: {note}");
+            let _ = writeln!(out, "{pad} = see {ll}:{lc}: {}", label.message);
         }
     }
     out
@@ -342,4 +576,72 @@ fn line_text<'a>(src: &'a str, line_starts: &[usize], line_1based: usize) -> Opt
     let start = *line_starts.get(line_1based.checked_sub(1)?)?;
     let end = line_starts.get(line_1based).copied().unwrap_or(src.len());
     Some(src[start..end].trim_end_matches(['\r', '\n']))
+}
+
+/// The closest known name to a misspelled one, if it is close enough to be a likely typo
+/// (case-insensitive match, or an edit distance of at most a third of the name, minimum 1) (A-36).
+#[must_use]
+pub fn did_you_mean<'a>(
+    name: &str,
+    candidates: impl IntoIterator<Item = &'a str>,
+) -> Option<&'a str> {
+    let lower = name.to_lowercase();
+    let limit = (name.chars().count() / 3).max(1);
+    let mut best: Option<(usize, &'a str)> = None;
+    for c in candidates {
+        if c == name || c.is_empty() {
+            continue;
+        }
+        let d = if c.to_lowercase() == lower {
+            0
+        } else {
+            edit_distance(&lower, &c.to_lowercase())
+        };
+        if d <= limit && best.is_none_or(|(bd, bc)| d < bd || (d == bd && c < bc)) {
+            best = Some((d, c));
+        }
+    }
+    best.map(|(_, c)| c)
+}
+
+fn edit_distance(a: &str, b: &str) -> usize {
+    // Optimal string alignment: insertions, deletions, substitutions and adjacent swaps
+    // ("bagde" → "badge") each count as one edit.
+    let a: Vec<char> = a.chars().collect();
+    let b: Vec<char> = b.chars().collect();
+    let mut d = vec![vec![0usize; b.len() + 1]; a.len() + 1];
+    for (i, row) in d.iter_mut().enumerate() {
+        row[0] = i;
+    }
+    for (j, cell) in d[0].iter_mut().enumerate() {
+        *cell = j;
+    }
+    for i in 1..=a.len() {
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            let mut v = (d[i - 1][j] + 1)
+                .min(d[i][j - 1] + 1)
+                .min(d[i - 1][j - 1] + cost);
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                v = v.min(d[i - 2][j - 2] + 1);
+            }
+            d[i][j] = v;
+        }
+    }
+    d[a.len()][b.len()]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn suggests_close_names_only() {
+        let names = ["badge", "line", "error", "ShopFloor"];
+        assert_eq!(did_you_mean("bagde", names), Some("badge"));
+        assert_eq!(did_you_mean("shopfloor", names), Some("ShopFloor"));
+        assert_eq!(did_you_mean("lin", names), Some("line"));
+        assert_eq!(did_you_mean("operator", names), None);
+        assert_eq!(did_you_mean("x", names), None);
+    }
 }

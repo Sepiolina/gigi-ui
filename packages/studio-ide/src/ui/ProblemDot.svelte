@@ -1,5 +1,6 @@
 <script lang="ts">
   import { countLabel, countOf } from "../model/problems.js";
+  import HelpLine from "./HelpLine.svelte";
   import Icon from "./Icon.svelte";
   import { getProblemsCtx } from "./problems-ctx.js";
 
@@ -67,11 +68,18 @@
         {#each list as d (d.id)}
           <div class="problem-entry sev-{d.severity}">
             <p class="problem-msg"><Icon name={d.severity === "warning" ? "warning" : "error"} size={13} /> <span>{d.message}</span> <span class="code">{d.code}</span></p>
+            {#if d.help}<p class="problem-help"><HelpLine text={d.help} /></p>{/if}
             <div class="problem-actions">
               {#each d.fixits ?? [] as fix, i (i)}
                 <button class="btn small primary" onclick={() => { open = false; ctx?.fix(d, i); }}><Icon name="sparkle" size={12} /> {fix}</button>
               {/each}
               <button class="btn small" onclick={() => { open = false; ctx?.reveal(d); }}>Show in code</button>
+              {#if ctx?.canAskHelper?.(d)}
+                <button class="btn small" onclick={() => { open = false; ctx?.askHelper?.(d); }}><Icon name="sparkle" size={12} /> Fix with helper</button>
+              {/if}
+              {#if d.code !== "syntax" && ctx?.explain}
+                <button class="btn small" onclick={() => { open = false; ctx?.explain?.(d); }}>What does this mean?</button>
+              {/if}
             </div>
           </div>
         {/each}

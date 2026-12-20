@@ -1,5 +1,6 @@
 import { mount } from "svelte";
 import { Studio, type StudioApi } from "@gembarq/studio-ide/svelte";
+import type { StudioHost } from "@gembarq/studio-ide";
 import "@gembarq/studio-ide/studio.css";
 import { EXAMPLES, pickHost, startEngine } from "./boot.js";
 import { isTauri } from "./tauri-host.js";
@@ -10,6 +11,8 @@ declare global {
   interface Window {
     /** The mounted Studio (browser dev mode only; used by the Playwright suite). */
     __gembarqStudio?: StudioApi;
+    /** The host (browser dev mode only): tests script the memory host's helper replies. */
+    __gembarqHost?: StudioHost;
   }
 }
 
@@ -17,6 +20,7 @@ async function main(): Promise<void> {
   const target = document.getElementById("app");
   if (!target) return;
   const host = await pickHost(location.search);
+  if (!isTauri()) window.__gembarqHost = host;
   const engine = startEngine();
   let api: StudioApi | null = null;
 

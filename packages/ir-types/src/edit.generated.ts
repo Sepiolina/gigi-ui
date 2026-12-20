@@ -686,6 +686,10 @@ export interface DiagnosticView {
    */
   fixits?: string[];
   /**
+   * What to do about it, in plain words (A-36).
+   */
+  help?: string | null;
+  /**
    * Id for `apply_fixit` (`<code>@<from>-<to>#<n>`), unique within the snapshot.
    */
   id: string;
@@ -1217,6 +1221,10 @@ export interface Diagram {
    * Boxes.
    */
   nodes: DiagramNode[];
+  /**
+   * `modern` or `official` (A-37): how Studio and Mermaid draw it. Official event flowcharts also ask only yes/no questions.
+   */
+  style?: string;
   /**
    * Title.
    */

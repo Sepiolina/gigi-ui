@@ -2,26 +2,45 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
+warning[W5001]: local field 'tone' is never read
+  --> 16:5
+   |
+16 |     tone: Tone = match local.p {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
 error[E3001]: non-exhaustive match: missing Phase.Done
   --> 16:18
-   |     tone: Tone = match local.p {
+   |
+16 |     tone: Tone = match local.p {
+   |                  ^^^^^^^^^^^^^^^
 
 warning[W3002]: unreachable match arm
   --> 28:9
-   |         _ => stop
+   |
+28 |         _ => stop
+   |         ^
 
 error[E3001]: non-exhaustive match: missing None
   --> 31:7
-   |       match local.opt {
+   |
+31 |       match local.opt {
+   |       ^^^^^^^^^^^^^^^^^
 
 error[E3001]: non-exhaustive match: missing false
   --> 35:7
-   |       match local.flag {
+   |
+35 |       match local.flag {
+   |       ^^^^^^^^^^^^^^^^^^
 
 error[E3001]: non-exhaustive match: missing _
   --> 39:7
-   |       match local.num {
+   |
+39 |       match local.num {
+   |       ^^^^^^^^^^^^^^^^^
 
 error[E3001]: non-exhaustive match: missing Err(Status(_, _)), Err(Network(_)), Err(Decode(_)), Err(Denied(_))
   --> 44:7
-   |       match await Demo.fetch() {
+   |
+44 |       match await Demo.fetch() {
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^

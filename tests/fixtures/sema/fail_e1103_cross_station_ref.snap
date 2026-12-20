@@ -2,18 +2,40 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
+warning[W5001]: local field 'copied' is never read
+  --> 15:5
+   |
+15 |     copied: String = Login.badge
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
 error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
   --> 15:22
-   |     copied: String = Login.badge
+   |
+15 |     copied: String = Login.badge
+   |                      ^^^^^^^^^^^
+
+warning[W5001]: local field 'via_local' is never read
+  --> 16:5
+   |
+16 |     via_local: String = Login.local.badge
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
 
 error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
   --> 16:25
-   |     via_local: String = Login.local.badge
+   |
+16 |     via_local: String = Login.local.badge
+   |                         ^^^^^^^^^^^
 
 error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
   --> 20:8
-   |     on Login.badge_input.changed(v) {
+   |
+20 |     on Login.badge_input.changed(v) {
+   |        ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E1103]: cross-station reference to station 'Login' is forbidden; share data through a 'global' field
   --> 25:15
-   |       let s = Login
+   |
+25 |       let s = Login
+   |               ^^^^^

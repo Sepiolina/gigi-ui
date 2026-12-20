@@ -53,7 +53,7 @@ test("syntax errors make the visual panes read-only until fixed", async ({ page 
   await expect(page.getByText("Text has errors — fix to resume visual editing.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "text", exact: true })).toBeDisabled();
   // The status bar opens the Problems tab of the bottom panel.
-  await page.getByRole("button", { name: /^Problems: [1-9]\d* errors/ }).click();
+  await page.getByRole("button", { name: /^Problems: [1-9]\d* errors?,/ }).click();
   await expect(page.getByRole("region", { name: "Problems", exact: true })).toContainText("syntax");
   await page.getByRole("radio", { name: "Split" }).click();
   await page.locator(".cm-content").click();
