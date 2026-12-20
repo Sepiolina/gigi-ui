@@ -39,7 +39,7 @@ describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm (Node integration)", () 
     };
     expect(versions.lang_version).toBe(1);
     expect(versions.ir_version).toBe(1);
-    expect(versions.behavior_count).toBe(8);
+    expect(versions.behavior_count).toBe(9);
 
     const schema = JSON.parse(wasm.ir_schema_json()) as Record<string, unknown>;
     const ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
@@ -52,6 +52,7 @@ describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm (Node integration)", () 
     for (const rel of [
       "examples/mes_station_rest.gembarq",
       "examples/tool_batch_processor.gembarq",
+      "examples/guided_entry.gembarq",
     ]) {
       const src = fs.readFileSync(path.join(repoRoot, rel), "utf8");
 
@@ -101,7 +102,7 @@ describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm (Node integration)", () 
       behaviors: Record<string, unknown>;
       widgets: Record<string, unknown>;
     };
-    expect(Object.keys(desc.behaviors)).toHaveLength(8);
+    expect(Object.keys(desc.behaviors)).toHaveLength(9);
     expect(Object.keys(desc.widgets)).toHaveLength(22);
   });
 });

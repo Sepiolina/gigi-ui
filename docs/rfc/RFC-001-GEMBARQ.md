@@ -458,6 +458,9 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 | `KeyInput` | app / station | `hotkeys: [Key…]`, `wedge: { prefix?, suffix, min_length, max_gap }` | `hotkey(key)`, `scan(code)` | `clear()` | — |
 | `audio` (singleton `AudioCue`) | app | `volume` | — | `play(Cue)` | — |
 | `toast` (singleton `Toast`) | app | `position`, `duration` | — | `info/success/warn/error(msg)` | — |
+| `InputFlow` (A-31) | station | `steps: [widget…]`, `auto_advance`, `back_on_empty`, `reopen_done` | `completed`, `step_changed(step)` | `next()`, `back()`, `restart()` | `step: Int`, `done: Bool` |
+
+**Guided-input widget props (A-31):** `TextInput` adds `pattern` (a regex the whole value must match), `max_length`, `hint` (help text under the field), `auto_advance` and `keep_value`; `NumberInput` adds `hint` and `keep_value`; `Select` and `Toggle` add `auto_advance` and `keep_value`. `pattern` and `max_length` also apply outside a flow (the browser limits the length and the field is marked invalid). `auto_advance` and `keep_value` only matter on a widget listed in an `InputFlow`'s `steps` (§9.11).
 
 Behavior signatures live in **descriptor JSON** files (`crates/gembarq-behaviors/descriptors/*.json`, §10.9). The compiler type-checks against these descriptors, and the TS runtime registry is generated from the same files.
 
@@ -549,6 +552,19 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 | W4009 | `queue` on a `Timer.tick` trigger (backlog risk). Suggests `drop_if_busy`. |
 | E4010 | Duplicate event label. Labels expose `label.busy: Bool` for UI (`Button(busy: process.busy)`). |
 | W4011 | More than one wedge-enabled `KeyInput` can be active at the same time (app + station). |
+
+### 6.7 Guided input checks (`InputFlow`, A-31)
+
+`steps` takes widget names of the same station; inside it a widget name has type `Widget`, which exists only for this prop and cannot be stored or compared. Widgets not listed in any flow stay free fields. A station may declare several flows.
+
+| Code | Check |
+|---|---|
+| E2040 | `steps` is missing, empty, or not a list of widget names (a typo, a non-widget, another station's widget). |
+| E2041 | A step is not one of `TextInput`, `NumberInput`, `Select`, `Toggle`, `Button`, or a `Button` is not the last step. |
+| E2042 | A widget is listed twice in one flow, or in two flows. |
+| E2043 | `pattern` is not a string literal, uses `{…}` interpolation, or is not in the portable regex subset: literals, `.`, `\d \D \w \W \s \S \n \r \t`, escaped syntax characters, `[…]` classes and ranges, `(…)` and `(?:…)`, `\|`, and the quantifiers `* + ? {n} {n,} {n,m}` (lazy forms allowed). Inline flags, named groups, look-around, back-references, `\p{…}` and `\A`-style escapes are refused, so the pattern means the same in Rust and JavaScript. The pattern always matches the whole value (`^` and `$` are accepted but not needed). Literal braces in a DSL string are written doubled: `"[0-9]{{8}}"`. |
+| E2044 | A `TextInput` that auto-advances has neither `pattern` nor `max_length`, so it would never be known to be complete. |
+| W2045 | An auto-advancing `pattern` can match values of different lengths (e.g. `[A-Z]+`): the step moves on as soon as the shortest match is typed. Use a fixed length, add `max_length`, or confirm with Enter. |
 
 Every diagnostic carries a code, severity, primary span, secondary labels, notes and optional fix-its. Diagnostics are snapshot-tested (`tests/fixtures/sema/*.gembarq` + `.snap`).
 
@@ -903,6 +919,22 @@ When a `PackageSource` announces a new verified package, Station applies it at t
 
 `runtime-core` accepts an injected `Clock` and `HostBridge`. Conformance tests run IR plus a scripted timeline (`t=0 scan("A")`, `t=5 scan("A")`, `t=300 http_resolve(1, 200, …)`, `t=310 goto`) and compare the **trace** exactly (`trigger`, `policy:dropped`, `action:set local.phase`, `host:request#1`, `scope:abort epoch=2`, `host:result_ignored#1`).
 
+
+### 9.11 Guided input (`InputFlow`, A-31)
+
+An `InputFlow` walks the operator through its `steps` in order. Exactly one step is **active** (unlocked and focused); earlier steps are **done** (read-only, marked ✓) and later steps are **locked** (disabled and dimmed). The rules, implemented by `InputFlowController` in `runtime-core`:
+
+- **Confirm.** Enter on the active step (or a click on a `Button` step, or `next()`) checks the value: a `TextInput` must be non-empty, no longer than `max_length` and match `pattern`; a `NumberInput` must be a number within `min`/`max`; a `Select` must have a choice; `Toggle` and `Button` are always complete. A refused value keeps the step active, marks it invalid and shakes it (no sound). An accepted value moves to the next step. Confirming the last step emits `completed` and leaves the flow done until `restart()`.
+- **Auto-advance.** With `auto_advance` (on the widget, else the flow's default), a step moves on by itself once its value is complete; for a `TextInput` with `max_length` that means exactly that length. The move waits 60 ms after the last change and re-checks the value, so a barcode scan is never split across two fields; a new keystroke cancels it.
+- **Back.** Backspace in an empty active field (and on a `Select`, `Toggle` or `Button` step) reopens the previous step, one step at a time (`back_on_empty: false` turns this off; `back()` always works). Escape and Shift+Tab never move the flow.
+- **Kept values.** Going back remembers the reopened step's value. If it is confirmed unchanged, the later steps keep their values and Enter walks through them. If it changed, every later step is emptied (reset to its declared initial value) except steps marked `keep_value: true`.
+- **Reopen by click.** Off by default. With `reopen_done: true`, focusing a done step reopens it with the same kept-value rule.
+- **Skipped steps.** A step that is hidden (`visible: false` on it or a container) or disabled (`enabled: false`) is skipped in both directions.
+- **Restart.** `restart()` empties every step except `keep_value` ones, makes the first available step active and emits `step_changed(1)`.
+- **Events and focus.** `step_changed(step)` carries the 1-based number of the new active step. On station enter, focus goes to the first `autofocus: true` widget, else to the active step of the station's first flow; afterwards each step change focuses the new active step. The confirming Enter is consumed, so it never clicks the `Button` that receives focus.
+- **Scanners.** A `KeyInput` wedge scan can fill a step (`set local.badge = code`) and call `flow.next()`; with `auto_advance` a scan typed into the field moves on by itself.
+
+The renderer shows the step number in a chip before the label (a lock when locked, ✓ when done), the `hint` or a default hint under the active field, `enterkeyhint="next"` / `"done"` and a numeric keyboard for digit-only patterns. Studio shows numbered step badges on the canvas and a "Try a value" tester for `pattern`.
 
 ---
 

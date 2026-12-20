@@ -14,6 +14,7 @@
     effectiveSpan,
     isWithin,
     moveIndex,
+    flowSteps,
     palette,
     parseSpan,
     setSpan,
@@ -158,7 +159,33 @@
   const spanSrc = $derived(selectedWidget?.w.props.find((p) => p.name === "span")?.exprSrc ?? null);
   const span = $derived(parseSpan(spanSrc));
 
+  // Numbered badges on every InputFlow step, so the fill-in order is visible while designing.
+  type StepBadge = { key: string; label: string; title: string; flowIndex: number; left: number; top: number };
+  let stepBadges = $state<StepBadge[]>([]);
+  const flows = $derived(flowSteps(stationView));
+
+  function measureSteps(): void {
+    const out: StepBadge[] = [];
+    flows.forEach((f, flowIndex) => {
+      f.steps.forEach((name, i) => {
+        const el = frameEl?.querySelector<HTMLElement>(`[data-widget-name="${name}"]`);
+        if (!el) return;
+        const box = rel(el.getBoundingClientRect());
+        out.push({
+          key: `${f.flow}/${name}`,
+          label: String(i + 1),
+          title: `${f.flow}: step ${i + 1} of ${f.steps.length}`,
+          flowIndex,
+          left: box.left,
+          top: box.top,
+        });
+      });
+    });
+    stepBadges = out;
+  }
+
   function measure(): void {
+    if (contentEl) measureSteps();
     if (!contentEl || !selectedWidget) {
       selBox = null;
       return;
@@ -168,7 +195,7 @@
   }
 
   $effect(() => {
-    void [rev, scale, bp, selectedWidget, runtime];
+    void [rev, scale, bp, selectedWidget, runtime, flows];
     void tick().then(() => requestAnimationFrame(measure));
   });
 
@@ -492,6 +519,11 @@
             <p class="canvas-empty muted">Building…</p>
           {/if}
         </div>
+        {#if !dragging}
+          {#each stepBadges as b (b.key)}
+            <span class="step-badge" data-flow-index={b.flowIndex % 3} style:left="{b.left}px" style:top="{b.top}px" title={b.title} aria-label={b.title}>{b.label}</span>
+          {/each}
+        {/if}
         {#if selBox && !dragging}
           <div class="sel-box" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
             <span class="sel-label">{selectedWidget?.w.kind}{selectedWidget?.w.id ? ` #${selectedWidget.w.id}` : ""}</span>

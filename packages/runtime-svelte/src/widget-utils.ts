@@ -83,3 +83,15 @@ export function asBool(val: RuntimeValue | undefined, fallback: boolean): boolea
 export function asNumber(val: RuntimeValue | undefined, fallback: number): number {
   return typeof val === "number" && Number.isFinite(val) ? val : fallback;
 }
+
+/**
+ * Picks the on-screen keyboard for a `TextInput` pattern: the number pad when the pattern
+ * accepts digits only (e.g. `[0-9]{8}`, `\\d+`), otherwise the default keyboard.
+ */
+export function inputModeForPattern(pattern: string): "numeric" | undefined {
+  if (!pattern) return undefined;
+  const stripped = pattern
+    .replace(/^\^|\$$/g, "")
+    .replace(/\{\d+(,\d*)?\}|[+*?]/g, "");
+  return /^(?:\[0-9\]|\\d)+$/.test(stripped) ? "numeric" : undefined;
+}

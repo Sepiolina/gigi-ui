@@ -1,0 +1,535 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:6a034dd29eadc4eea850d6b17f76c559e075e34d1e5420d8f04a14a0c4986116
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "PassInputFlow",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": null,
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "InputFlow@1",
+      "Toast@1"
+    ],
+    "host_capabilities": []
+  },
+  "config": [],
+  "types": [],
+  "enums": [],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Login",
+      "title": null,
+      "locals": [
+        {
+          "slot": 0,
+          "name": "badge",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 1,
+          "name": "line",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "L01"
+          }
+        },
+        {
+          "slot": 2,
+          "name": "pin",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 3,
+          "name": "note",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 4,
+          "name": "serial",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 5,
+          "name": "qty",
+          "ty": {
+            "k": "float"
+          },
+          "init": {
+            "op": "int",
+            "value": 1
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "InputFlow",
+          "name": "sign_in",
+          "props": {
+            "back_on_empty": {
+              "op": "bool",
+              "value": true
+            },
+            "steps": {
+              "op": "list",
+              "items": [
+                {
+                  "op": "widget_ref",
+                  "widget": 1
+                },
+                {
+                  "op": "widget_ref",
+                  "widget": 2
+                },
+                {
+                  "op": "widget_ref",
+                  "widget": 3
+                },
+                {
+                  "op": "widget_ref",
+                  "widget": 4
+                }
+              ]
+            }
+          },
+          "src": [
+            232,
+            321
+          ]
+        },
+        {
+          "id": 1,
+          "kind": "InputFlow",
+          "name": "scan",
+          "props": {
+            "auto_advance": {
+              "op": "bool",
+              "value": true
+            },
+            "steps": {
+              "op": "list",
+              "items": [
+                {
+                  "op": "widget_ref",
+                  "widget": 6
+                },
+                {
+                  "op": "widget_ref",
+                  "widget": 7
+                }
+              ]
+            }
+          },
+          "src": [
+            326,
+            385
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "TextInput",
+              "name": "badge",
+              "props": {
+                "auto_advance": {
+                  "op": "bool",
+                  "value": true
+                },
+                "label": {
+                  "op": "string",
+                  "value": "Badge"
+                },
+                "pattern": {
+                  "op": "string",
+                  "value": "[0-9]{8}"
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 0,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                429,
+                522
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "Select",
+              "name": "line",
+              "props": {
+                "keep_value": {
+                  "op": "bool",
+                  "value": true
+                },
+                "label": {
+                  "op": "string",
+                  "value": "Line"
+                },
+                "options": {
+                  "op": "list",
+                  "items": [
+                    {
+                      "op": "string",
+                      "value": "L01"
+                    },
+                    {
+                      "op": "string",
+                      "value": "L02"
+                    }
+                  ]
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 1,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                529,
+                616
+              ]
+            },
+            {
+              "id": 3,
+              "kind": "TextInput",
+              "name": "pin",
+              "props": {
+                "auto_advance": {
+                  "op": "bool",
+                  "value": true
+                },
+                "hint": {
+                  "op": "string",
+                  "value": "4 digits"
+                },
+                "label": {
+                  "op": "string",
+                  "value": "PIN"
+                },
+                "max_length": {
+                  "op": "int",
+                  "value": 4
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 2,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                623,
+                720
+              ]
+            },
+            {
+              "id": 4,
+              "kind": "Button",
+              "name": "go",
+              "props": {
+                "text": {
+                  "op": "string",
+                  "value": "Sign in"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                727,
+                753
+              ]
+            },
+            {
+              "id": 5,
+              "kind": "TextInput",
+              "name": "note",
+              "props": {
+                "label": {
+                  "op": "string",
+                  "value": "Note (free field)"
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 3,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                760,
+                820
+              ]
+            },
+            {
+              "id": 6,
+              "kind": "TextInput",
+              "name": "serial",
+              "props": {
+                "label": {
+                  "op": "string",
+                  "value": "Serial"
+                },
+                "pattern": {
+                  "op": "string",
+                  "value": "SN-\\d{6}"
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 4,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                827,
+                904
+              ]
+            },
+            {
+              "id": 7,
+              "kind": "NumberInput",
+              "name": "qty",
+              "props": {
+                "label": {
+                  "op": "string",
+                  "value": "Qty"
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 5,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                911,
+                957
+              ]
+            }
+          ],
+          "src": [
+            406,
+            963
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "completed"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "call_singleton",
+              "singleton": "toast",
+              "action": "info",
+              "args": [
+                {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Signed in on "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "local",
+                        "slot": 1
+                      }
+                    },
+                    {
+                      "part": "lit",
+                      "text": " at step "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "behavior_expr",
+                        "scope": "station",
+                        "behavior": 0,
+                        "prop": "step"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                1013,
+                1075
+              ]
+            },
+            {
+              "act": "call_behavior",
+              "scope": "station",
+              "behavior": 0,
+              "action": "restart",
+              "args": [],
+              "src": [
+                1082,
+                1099
+              ]
+            }
+          ],
+          "src": [
+            984,
+            1105
+          ]
+        },
+        {
+          "id": 1,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 1,
+            "event": "step_changed"
+          },
+          "binders": [
+            "step"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "bin_op",
+                "operator": "==",
+                "lhs": {
+                  "op": "behavior_expr",
+                  "scope": "station",
+                  "behavior": 1,
+                  "prop": "done"
+                },
+                "rhs": {
+                  "op": "bool",
+                  "value": false
+                },
+                "numeric": null
+              },
+              "pattern": null
+            }
+          ],
+          "body": [
+            {
+              "act": "call_singleton",
+              "singleton": "toast",
+              "action": "info",
+              "args": [
+                {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "step "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "binder",
+                        "name": "step"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                1169,
+                1194
+              ]
+            }
+          ],
+          "src": [
+            1110,
+            1200
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "tests/fixtures/sema/pass_input_flow.gembarq"
+  }
+}

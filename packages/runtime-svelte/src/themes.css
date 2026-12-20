@@ -482,3 +482,106 @@
   opacity: 0.35;
   outline: 1px dashed var(--gembarq-text-muted);
 }
+
+/* ---- Input flow (A-31): locked → active → done ---- */
+.gembarq-flow-chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  margin-right: 6px;
+  border-radius: 999px;
+  border: 1px solid var(--gembarq-border);
+  background: var(--gembarq-surface-alt);
+  color: var(--gembarq-text-muted);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0;
+  vertical-align: 1px;
+}
+
+.gembarq-flow-chip[data-state="active"] {
+  background: var(--gembarq-primary);
+  border-color: var(--gembarq-primary);
+  color: var(--gembarq-primary-text);
+}
+
+.gembarq-flow-chip[data-state="done"] {
+  background: var(--gembarq-tone-success-bg);
+  border-color: var(--gembarq-tone-success-border);
+  color: var(--gembarq-tone-success-text);
+}
+
+[data-flow="locked"] {
+  opacity: 0.5;
+}
+
+[data-flow="locked"] .gembarq-input,
+[data-flow="locked"] input {
+  cursor: not-allowed;
+}
+
+.gembarq-field[data-flow="active"] .gembarq-input {
+  border-color: var(--gembarq-primary);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gembarq-primary) 28%, transparent);
+}
+
+.gembarq-field[data-flow="done"] .gembarq-input {
+  border-color: var(--gembarq-tone-success-border);
+  color: var(--gembarq-text);
+  opacity: 1;
+}
+
+.gembarq-field[data-invalid="true"] .gembarq-input {
+  border-color: var(--gembarq-tone-danger-border);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gembarq-tone-danger-border) 28%, transparent);
+}
+
+.gembarq-btn[data-flow="active"] {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--gembarq-primary) 35%, transparent);
+}
+
+.gembarq-field-hint {
+  font-size: 13px;
+  color: var(--gembarq-text-muted);
+}
+
+.gembarq-field-hint[data-invalid="true"] {
+  color: var(--gembarq-tone-danger-border);
+  font-weight: 600;
+}
+
+.gembarq-input[data-shake="true"] {
+  animation: gembarq-shake 240ms ease-in-out;
+}
+
+@keyframes gembarq-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  25% {
+    transform: translateX(-6px);
+  }
+  75% {
+    transform: translateX(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gembarq-input[data-shake="true"] {
+    animation: none;
+  }
+}
+
+.gembarq-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

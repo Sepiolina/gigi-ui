@@ -3,6 +3,7 @@ import type { IrApp, IrBehaviorScope } from "@gembarq/ir-types";
 import type { Clock } from "./clock.js";
 import type { TraceLog } from "./trace.js";
 import type { RuntimeValue } from "./value.js";
+import type { WidgetInteraction } from "./behaviors/input-flow.js";
 
 /**
  * DOM-free keyboard event shape consumed by `KeyInput` (RFC-001 §10.7, D-09/D-10).
@@ -89,6 +90,33 @@ export class FakeKeySource implements KeyEventSource {
   }
 }
 
+/**
+ * Station widget access for behaviors that guide input (`InputFlow`, A-31). Widget IDs are the
+ * station-local IDs that `IrExpr.widget_ref` evaluates to.
+ */
+export interface WidgetAccess {
+  /** Visible and enabled; unavailable steps are skipped. */
+  isAvailable(widget: number): boolean;
+  /**
+   * Whether the widget's current value finishes its step. `"enter"`: non-empty, matches
+   * `pattern`, within `max_length`/`min`/`max`. `"auto"`: additionally exactly `max_length`
+   * characters when `max_length` is set.
+   */
+  isComplete(widget: number, mode: "enter" | "auto"): boolean;
+  /** Current bound value (`null` when unbound). */
+  readValue(widget: number): RuntimeValue;
+  /** Resets the bound place to its declared starting value. */
+  clearValue(widget: number): void;
+  /** `keep_value: true` on the widget. */
+  keepsValue(widget: number): boolean;
+  /** The widget's own `auto_advance`, or `null` when it does not set one. */
+  autoAdvance(widget: number): boolean | null;
+  /** Asks the renderer to move keyboard focus to the widget. */
+  requestFocus(widget: number): void;
+  /** Tells renderers that flow state changed. */
+  changed(): void;
+}
+
 /** Context provided to a behavior instance on creation (RFC-001 §10.9). */
 export interface BehaviorContext {
   readonly ir: IrApp;
@@ -103,6 +131,8 @@ export interface BehaviorContext {
   readonly clock: Clock;
   readonly trace: TraceLog;
   readonly keySource?: KeyEventSource;
+  /** Widget access of the owning station (station-scoped behaviors only). */
+  readonly widgets?: WidgetAccess;
   /** Resolves dynamic API headers and auth for a given API ID (used by `HttpStream`). */
   resolveApiRequestMeta(apiId: number): {
     readonly headers: Readonly<Record<string, string>>;
@@ -122,6 +152,8 @@ export interface BehaviorInstance {
   readExpr?(prop: string): RuntimeValue;
   /** Cleanup hook invoked after `ctx.signal` aborts. */
   dispose?(): void;
+  /** Widget interaction hooks offered to renderers (`InputFlow`). */
+  readonly interaction?: WidgetInteraction;
 }
 
 /** Plugin contract for a behavior kind (`Timer`, `KeyInput`, `HttpStream`, …). */

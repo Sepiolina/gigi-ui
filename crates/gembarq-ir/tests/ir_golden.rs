@@ -139,3 +139,43 @@ fn json_schema_contains_all_top_level_properties() {
         assert!(props.contains_key(key), "missing schema property `{key}`");
     }
 }
+
+#[test]
+fn input_flow_steps_lower_to_widget_refs() {
+    let (ir, _canonical, digest) = compile_example("tests/fixtures/sema/pass_input_flow.gembarq");
+    let st = &ir.stations[0];
+    let flow = st
+        .behaviors
+        .iter()
+        .find(|b| b.kind == "InputFlow" && b.name == "sign_in")
+        .expect("sign_in flow");
+    let widget_id = |name: &str| {
+        fn find(ws: &[gembarq_ir::IrWidget], name: &str) -> Option<u32> {
+            ws.iter().find_map(|w| {
+                if w.name.as_deref() == Some(name) {
+                    Some(w.id)
+                } else {
+                    find(&w.children, name)
+                }
+            })
+        }
+        find(&st.layout, name).expect("widget exists")
+    };
+    let expected: Vec<gembarq_ir::IrExpr> = ["badge", "line", "pin", "go"]
+        .iter()
+        .map(|n| gembarq_ir::IrExpr::WidgetRef {
+            widget: widget_id(n),
+        })
+        .collect();
+    match &flow.props["steps"] {
+        gembarq_ir::IrExpr::List { items } => assert_eq!(items, &expected),
+        other => panic!("steps should lower to a list, got {other:?}"),
+    }
+
+    // Golden IR consumed by the TypeScript runtime tests (`input-flow.test.ts`).
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("input_flow", doc);
+    });
+}

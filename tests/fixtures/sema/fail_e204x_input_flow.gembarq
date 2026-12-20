@@ -1,0 +1,27 @@
+app "FailE204x" version "0.1.0" start Login
+
+station Login {
+  local {
+    a: String = ""
+    b: String = ""
+    c: String = ""
+    d: String = ""
+  }
+
+  behaviors {
+    Timer tick { every: 1s }
+    InputFlow empty { steps: [] }
+    InputFlow wrong { steps: [heading, tick, go, a_in] }
+    InputFlow twice { steps: [a_in, b_in, b_in] }
+    InputFlow other { steps: [a_in, c_in, d_in] }
+  }
+
+  layout {
+    Heading#heading(text: "Sign in")
+    TextInput#a_in(bind: local.a, pattern: "[0-9]{8}")
+    TextInput#b_in(bind: local.b, pattern: "(?i)abc")
+    TextInput#c_in(bind: local.c, auto_advance: true)
+    TextInput#d_in(bind: local.d, pattern: "[A-Z]+", auto_advance: true)
+    Button#go(text: "Go")
+  }
+}

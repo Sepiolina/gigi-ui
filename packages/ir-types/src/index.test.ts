@@ -36,6 +36,7 @@ describe("@gembarq/ir-types", () => {
       "FileWatcher",
       "HttpClient",
       "HttpStream",
+      "InputFlow",
       "KeyInput",
       "Timer",
       "Toast",

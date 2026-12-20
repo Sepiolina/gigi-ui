@@ -125,7 +125,12 @@
         "placeholder": { "ty": "String", "required": false },
         "bind": { "ty": "String", "required": false, "writes": true },
         "autofocus": { "ty": "Bool", "required": false, "default": false },
-        "readonly": { "ty": "Bool", "required": false, "default": false }
+        "readonly": { "ty": "Bool", "required": false, "default": false },
+        "pattern": { "ty": "String", "required": false },
+        "max_length": { "ty": "Int", "required": false },
+        "auto_advance": { "ty": "Bool", "required": false },
+        "hint": { "ty": "String", "required": false },
+        "keep_value": { "ty": "Bool", "required": false }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] },
@@ -141,7 +146,9 @@
         "bind": { "ty": "Float", "required": false, "writes": true },
         "min": { "ty": "Float", "required": false },
         "max": { "ty": "Float", "required": false },
-        "step": { "ty": "Float", "required": false }
+        "step": { "ty": "Float", "required": false },
+        "hint": { "ty": "String", "required": false },
+        "keep_value": { "ty": "Bool", "required": false }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "Float" }] },
@@ -155,7 +162,9 @@
       "props": {
         "label": { "ty": "String", "required": false },
         "bind": { "ty": "String", "required": false, "writes": true },
-        "options": { "ty": "List<String>", "required": true }
+        "options": { "ty": "List<String>", "required": true },
+        "auto_advance": { "ty": "Bool", "required": false },
+        "keep_value": { "ty": "Bool", "required": false }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] }
@@ -167,7 +176,9 @@
       "provides_row": false,
       "props": {
         "label": { "ty": "String", "required": false },
-        "bind": { "ty": "Bool", "required": false, "writes": true }
+        "bind": { "ty": "Bool", "required": false, "writes": true },
+        "auto_advance": { "ty": "Bool", "required": false },
+        "keep_value": { "ty": "Bool", "required": false }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "Bool" }] }

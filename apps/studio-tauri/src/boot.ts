@@ -26,6 +26,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
     const examples: Record<string, string> = {
       mes_station_rest: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
       tool_batch_processor: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
+      guided_entry: (await import("../../../examples/guided_entry.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
     const files: Record<string, string> = Object.fromEntries(

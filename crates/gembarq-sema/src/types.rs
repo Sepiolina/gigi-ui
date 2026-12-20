@@ -195,6 +195,9 @@ pub enum Ty {
     Auth,
     /// Widget layout span (`Int` or `{ sm?: Int, md?: Int, lg?: Int }`).
     Span,
+    /// Reference to a named widget of the enclosing station (valid only where a descriptor
+    /// expects `Widget`, e.g. `InputFlow { steps: [badge, line] }`).
+    Widget,
     /// Type error / unresolved placeholder (suppresses cascading diagnostics).
     Error,
 }
@@ -268,6 +271,7 @@ impl Ty {
             Self::SseEndpoint(_) => "SseEndpoint".to_string(),
             Self::Auth => "Auth".to_string(),
             Self::Span => "Int | { sm?: Int, md?: Int, lg?: Int }".to_string(),
+            Self::Widget => "Widget".to_string(),
             Self::Error => "<error>".to_string(),
         }
     }
@@ -478,6 +482,7 @@ pub fn parse_descriptor_ty(raw: &str) -> Ty {
         "Json" => Ty::Json,
         "Auth" => Ty::Auth,
         "Span" => Ty::Span,
+        "Widget" => Ty::Widget,
         // Generic placeholders in descriptors (`Row`, `StreamItem`, `SseEndpoint`)
         "Row" | "StreamItem" | "SseEndpoint" => Ty::Error,
         other => BuiltinEnumKind::from_name(other).map_or(Ty::Error, Ty::BuiltinEnum),

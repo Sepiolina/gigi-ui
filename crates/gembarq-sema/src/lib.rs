@@ -12,6 +12,7 @@ pub mod builtins;
 pub mod diag;
 mod exhaustiveness;
 pub mod hir;
+pub mod input_flow;
 mod lower;
 mod typeck;
 pub mod types;
@@ -101,7 +102,7 @@ mod tests {
 
     #[test]
     fn wires_syntax_and_behaviors() {
-        assert_eq!(sema_capabilities(), (1, 8));
+        assert_eq!(sema_capabilities(), (1, 9));
     }
 
     #[test]

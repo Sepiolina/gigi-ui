@@ -4,6 +4,7 @@
   import {
     isRecordValue,
     makeFileValue,
+    type FlowStepInfo,
     type GembarqRuntime,
     type RuntimeValue,
   } from "@gembarq/runtime-core";
@@ -16,6 +17,7 @@
     asNumber,
     asText,
     enumVariantLower,
+    inputModeForPattern,
     spanStyleVars,
   } from "../widget-utils.js";
   import DataTableWidget from "./DataTableWidget.svelte";
@@ -88,6 +90,69 @@
     }
   }
 
+  // ---- Input flow (A-31) ----
+  let flow = $derived.by((): FlowStepInfo | null => {
+    void rev;
+    return designMode ? null : runtime.inputFlowStep(widget.id);
+  });
+  let flowState = $derived(flow?.state ?? null);
+  let invalid = $state(false);
+  let shaking = $state(false);
+  let focusEl: HTMLElement | undefined = $state();
+  let hintId = $derived(`gembarq-hint-${widget.id}`);
+
+  // Take keyboard focus when the runtime asks for this widget (flow step change, autofocus).
+  $effect(() => {
+    void rev;
+    const el = focusEl;
+    if (designMode || !el) return;
+    if (runtime.takeFocusRequest(widget.id)) {
+      el.focus();
+      if (el instanceof HTMLInputElement && el.type === "text") {
+        const end = el.value.length;
+        el.setSelectionRange(end, end);
+      }
+    }
+  });
+
+  function flowConfirm(ev?: KeyboardEvent) {
+    if (!flow) return;
+    // The confirming Enter must not travel on to the next step: when focus moves to a
+    // Button, the same key press would otherwise click it straight away.
+    ev?.preventDefault();
+    if (runtime.inputFlowConfirm(widget.id) === "invalid") {
+      invalid = true;
+      shaking = true;
+    }
+  }
+
+  function flowBack(ev: KeyboardEvent) {
+    if (flow && runtime.inputFlowBackspace(widget.id)) ev.preventDefault();
+  }
+
+  function flowInput() {
+    invalid = false;
+    if (flow) runtime.inputFlowInput(widget.id);
+  }
+
+  function flowReopen() {
+    if (flow?.reopenable) runtime.inputFlowReopen(widget.id);
+  }
+
+  function hintText(hint: string): string {
+    if (invalid) return hint || "This value does not match the expected format";
+    if (flow?.state === "active") {
+      if (hint) return hint;
+      return flow.autoAdvance ? "Moves on when the value is complete" : "Press Enter to continue";
+    }
+    return flow ? "" : hint;
+  }
+
+  function enterKeyHint(): "next" | "done" | undefined {
+    if (!flow) return undefined;
+    return flow.index >= flow.count - 1 ? "done" : "next";
+  }
+
   function handleHtml5Drop(ev: DragEvent) {
     ev.preventDefault();
     dragOver = false;
@@ -118,6 +183,27 @@
     }
   }
 </script>
+
+{#snippet fieldLabel(label: string)}
+  {#if flow}
+    <span class="gembarq-field-label">
+      <span class="gembarq-flow-chip" data-state={flow.state} aria-hidden="true">
+        {#if flow.state === "done"}✓{:else}{#if flow.state === "locked"}<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>{/if}{flow.index + 1}{/if}
+      </span>
+      {label}
+      <span class="gembarq-sr-only">, step {flow.index + 1} of {flow.count}{flow.state === "locked" ? ", locked" : flow.state === "done" ? ", done" : ""}</span>
+    </span>
+  {:else if label}
+    <span class="gembarq-field-label">{label}</span>
+  {/if}
+{/snippet}
+
+{#snippet fieldHint(hint: string)}
+  {@const text = hintText(hint)}
+  {#if text}
+    <span id={hintId} class="gembarq-field-hint" data-invalid={invalid ? "true" : undefined}>{text}</span>
+  {/if}
+{/snippet}
 
 {#if visible || designMode}
   <div
@@ -246,15 +332,24 @@
       {@const variant = enumVariantLower(evalProp("variant"), "secondary")}
       {@const busy = asBool(evalProp("busy"), false)}
       <button
+        bind:this={focusEl}
         type="button"
         class="gembarq-btn"
         data-variant={variant}
         data-busy={busy}
-        disabled={!enabled || busy}
+        data-flow={flowState ?? undefined}
+        disabled={!enabled || busy || flowState === "locked" || flowState === "done"}
         onclick={() => {
           if (!designMode && enabled && !busy) {
             runtime.emitWidgetEvent(widget.id, "click", []);
+            if (flow) runtime.inputFlowConfirm(widget.id);
           }
+        }}
+        onkeydown={(ev) => {
+          if (designMode || !flow) return;
+          // A held-down Enter must not run through the last step by key repeat.
+          if (ev.key === "Enter" && ev.repeat) ev.preventDefault();
+          else if (ev.key === "Backspace") flowBack(ev);
         }}
       >
         {#if busy}<span aria-hidden="true">⏳</span>{/if}
@@ -266,26 +361,49 @@
       {@const placeholder = asText(evalProp("placeholder"), "")}
       {@const readonly = asBool(evalProp("readonly"), false)}
       {@const val = asText(readBound("bind"), "")}
-      <label class="gembarq-field">
-        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
+      {@const pattern = asText(evalProp("pattern"), "")}
+      {@const maxLen = evalProp("max_length")}
+      {@const hint = asText(evalProp("hint"), "")}
+      <label class="gembarq-field" data-flow={flowState ?? undefined} data-invalid={invalid ? "true" : undefined}>
+        {@render fieldLabel(label)}
         <input
+          bind:this={focusEl}
           type="text"
           class="gembarq-input"
           value={val}
           {placeholder}
-          {readonly}
-          disabled={!enabled}
+          readonly={readonly || flowState === "done"}
+          disabled={!enabled || flowState === "locked"}
+          maxlength={typeof maxLen === "number" ? maxLen : undefined}
+          inputmode={inputModeForPattern(pattern)}
+          enterkeyhint={enterKeyHint()}
+          aria-invalid={invalid ? "true" : undefined}
+          aria-describedby={hintText(hint) ? hintId : undefined}
+          data-shake={shaking ? "true" : undefined}
+          onanimationend={() => (shaking = false)}
+          onfocus={flowReopen}
           oninput={(ev) => {
             const next = (ev.currentTarget as HTMLInputElement).value;
             writeBound("bind", next);
-            if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [next]);
+            if (designMode) return;
+            runtime.emitWidgetEvent(widget.id, "changed", [next]);
+            if ((ev as InputEvent).isComposing) invalid = false;
+            else flowInput();
+          }}
+          oncompositionend={() => {
+            if (!designMode) flowInput();
           }}
           onkeydown={(ev) => {
-            if (ev.key === "Enter" && !designMode) {
+            if (designMode || ev.isComposing) return;
+            if (ev.key === "Enter") {
               runtime.emitWidgetEvent(widget.id, "submit", [(ev.currentTarget as HTMLInputElement).value]);
+              flowConfirm(ev);
+            } else if (ev.key === "Backspace" && (ev.currentTarget as HTMLInputElement).value === "") {
+              flowBack(ev);
             }
           }}
         />
+        {@render fieldHint(hint)}
       </label>
 
     {:else if widget.kind === "NumberInput"}
@@ -294,30 +412,47 @@
       {@const max = evalProp("max")}
       {@const step = evalProp("step")}
       {@const val = asNumber(readBound("bind"), 0)}
-      <label class="gembarq-field">
-        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
+      {@const hint = asText(evalProp("hint"), "")}
+      <label class="gembarq-field" data-flow={flowState ?? undefined} data-invalid={invalid ? "true" : undefined}>
+        {@render fieldLabel(label)}
         <input
+          bind:this={focusEl}
           type="number"
           class="gembarq-input"
           value={val}
           min={typeof min === "number" ? min : undefined}
           max={typeof max === "number" ? max : undefined}
           step={typeof step === "number" ? step : undefined}
-          disabled={!enabled}
+          readonly={flowState === "done"}
+          disabled={!enabled || flowState === "locked"}
+          enterkeyhint={enterKeyHint()}
+          aria-invalid={invalid ? "true" : undefined}
+          aria-describedby={hintText(hint) ? hintId : undefined}
+          data-shake={shaking ? "true" : undefined}
+          onanimationend={() => (shaking = false)}
+          onfocus={flowReopen}
           oninput={(ev) => {
             const next = Number((ev.currentTarget as HTMLInputElement).value);
             if (Number.isFinite(next)) {
               writeBound("bind", next);
-              if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [next]);
+              if (!designMode) {
+                runtime.emitWidgetEvent(widget.id, "changed", [next]);
+                flowInput();
+              }
             }
           }}
           onkeydown={(ev) => {
-            if (ev.key === "Enter" && !designMode) {
+            if (designMode) return;
+            if (ev.key === "Enter") {
               const next = Number((ev.currentTarget as HTMLInputElement).value);
               if (Number.isFinite(next)) runtime.emitWidgetEvent(widget.id, "submit", [next]);
+              flowConfirm(ev);
+            } else if (ev.key === "Backspace" && (ev.currentTarget as HTMLInputElement).value === "") {
+              flowBack(ev);
             }
           }}
         />
+        {@render fieldHint(hint)}
       </label>
 
     {:else if widget.kind === "Select"}
@@ -325,39 +460,74 @@
       {@const rawOpts = evalProp("options")}
       {@const options = Array.isArray(rawOpts) ? rawOpts.map((o) => asText(o)) : []}
       {@const val = asText(readBound("bind"), options[0] ?? "")}
-      <label class="gembarq-field">
-        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
+      <label class="gembarq-field" data-flow={flowState ?? undefined}>
+        {@render fieldLabel(label)}
         <select
+          bind:this={focusEl}
           class="gembarq-input"
           value={val}
-          disabled={!enabled}
+          disabled={!enabled || flowState === "locked" || (flowState === "done" && !flow?.reopenable)}
+          enterkeyhint={enterKeyHint()}
+          aria-describedby={hintText("") ? hintId : undefined}
+          onfocus={flowReopen}
           onchange={(ev) => {
             const next = (ev.currentTarget as HTMLSelectElement).value;
             writeBound("bind", next);
-            if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [next]);
+            if (designMode) return;
+            runtime.emitWidgetEvent(widget.id, "changed", [next]);
+            flowInput();
+          }}
+          onkeydown={(ev) => {
+            if (designMode) return;
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              flowConfirm();
+            } else if (ev.key === "Backspace") {
+              flowBack(ev);
+            }
           }}
         >
           {#each options as opt (opt)}
             <option value={opt}>{opt}</option>
           {/each}
         </select>
+        {@render fieldHint("")}
       </label>
 
     {:else if widget.kind === "Toggle"}
       {@const label = asText(evalProp("label"), "")}
       {@const checked = asBool(readBound("bind"), false)}
-      <label style="display:inline-flex;align-items:center;gap:10px;cursor:pointer;min-height:42px;">
+      <label
+        class="gembarq-toggle"
+        data-flow={flowState ?? undefined}
+        style="display:inline-flex;align-items:center;gap:10px;cursor:pointer;min-height:42px;"
+      >
         <input
+          bind:this={focusEl}
           type="checkbox"
           {checked}
-          disabled={!enabled}
+          disabled={!enabled || flowState === "locked" || (flowState === "done" && !flow?.reopenable)}
+          aria-describedby={hintText("") ? hintId : undefined}
+          onfocus={flowReopen}
           onchange={(ev) => {
             const next = (ev.currentTarget as HTMLInputElement).checked;
             writeBound("bind", next);
-            if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [next]);
+            if (designMode) return;
+            runtime.emitWidgetEvent(widget.id, "changed", [next]);
+            flowInput();
+          }}
+          onkeydown={(ev) => {
+            if (designMode) return;
+            if (ev.key === "Enter") {
+              ev.preventDefault();
+              flowConfirm();
+            } else if (ev.key === "Backspace") {
+              flowBack(ev);
+            }
           }}
         />
-        <span>{label}</span>
+        {#if flow}{@render fieldLabel(label)}{:else}<span>{label}</span>{/if}
+        {@render fieldHint("")}
       </label>
 
     {:else if widget.kind === "DataTable"}

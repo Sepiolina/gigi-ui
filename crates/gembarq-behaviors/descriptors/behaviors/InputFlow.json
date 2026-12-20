@@ -1,0 +1,26 @@
+{
+  "kind": "InputFlow",
+  "version": 1,
+  "singleton": null,
+  "scopes": ["station"],
+  "props": {
+    "steps": { "ty": "List<Widget>", "required": true },
+    "auto_advance": { "ty": "Bool", "required": false, "default": false },
+    "back_on_empty": { "ty": "Bool", "required": false, "default": true },
+    "reopen_done": { "ty": "Bool", "required": false, "default": false }
+  },
+  "triggers": {
+    "completed": { "binders": [] },
+    "step_changed": { "binders": [{ "name": "step", "ty": "Int" }] }
+  },
+  "actions": {
+    "next": { "args": [], "return_ty": "Unit", "async": false, "idempotent": true },
+    "back": { "args": [], "return_ty": "Unit", "async": false, "idempotent": true },
+    "restart": { "args": [], "return_ty": "Unit", "async": false, "idempotent": true }
+  },
+  "expressions": {
+    "step": { "ty": "Int" },
+    "done": { "ty": "Bool" }
+  },
+  "host_capabilities": []
+}

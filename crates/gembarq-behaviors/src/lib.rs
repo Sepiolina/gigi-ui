@@ -18,6 +18,7 @@ pub const BUILTIN_BEHAVIORS: &[&str] = &[
     "KeyInput",
     "AudioCue",
     "Toast",
+    "InputFlow",
 ];
 
 const RAW_BEHAVIORS: &[&str] = &[
@@ -29,6 +30,7 @@ const RAW_BEHAVIORS: &[&str] = &[
     include_str!("../descriptors/behaviors/KeyInput.json"),
     include_str!("../descriptors/behaviors/AudioCue.json"),
     include_str!("../descriptors/behaviors/Toast.json"),
+    include_str!("../descriptors/behaviors/InputFlow.json"),
 ];
 
 const RAW_WIDGETS: &str = include_str!("../descriptors/widgets.json");

@@ -25,8 +25,10 @@ import {
   BehaviorRegistry,
   type BehaviorInstance,
   type KeyEventSource,
+  type WidgetAccess,
 } from "./behavior.js";
 import { createDefaultBehaviorRegistry } from "./behaviors/index.js";
+import type { FlowConfirmResult, FlowStepInfo, WidgetInteraction } from "./behaviors/input-flow.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
 import { linkSignal } from "./signal.js";
@@ -179,6 +181,10 @@ export class GembarqRuntime {
   private nextToastId = 1;
   private started = false;
   private disposed = false;
+
+  /** Pending request to move keyboard focus to a widget of the active station (A-31). */
+  private focusRequest: { readonly widget: number; readonly epoch: number } | null = null;
+  private readonly patternCache = new Map<string, RegExp | null>();
 
   private readonly triggerFifo: TriggerEvent[] = [];
   private drainingFifo = false;
@@ -442,6 +448,183 @@ export class GembarqRuntime {
     });
   }
 
+  // ---- Input flows & focus (A-31) ----
+
+  /** Flow facts for a widget of the active station, or `null` when it is in no flow. */
+  inputFlowStep(widgetId: number): FlowStepInfo | null {
+    for (const flow of this.stationInteractions()) {
+      const info = flow.stepInfo(widgetId);
+      if (info) return info;
+    }
+    return null;
+  }
+
+  /** Reports that an input's value changed by typing or picking (call after the bind write). */
+  inputFlowInput(widgetId: number): void {
+    this.flowFor(widgetId)?.onInput(widgetId);
+  }
+
+  /** Reports Enter on an input, or a click on a Button step. */
+  inputFlowConfirm(widgetId: number): FlowConfirmResult {
+    return this.flowFor(widgetId)?.onConfirm(widgetId) ?? "ignored";
+  }
+
+  /** Reports Backspace in an empty input; `true` when the flow moved back a step. */
+  inputFlowBackspace(widgetId: number): boolean {
+    return this.flowFor(widgetId)?.onBackspaceEmpty(widgetId) ?? false;
+  }
+
+  /** Reports a click on a finished step; `true` when it reopened (`reopen_done`). */
+  inputFlowReopen(widgetId: number): boolean {
+    return this.flowFor(widgetId)?.onReopen(widgetId) ?? false;
+  }
+
+  /** Requests keyboard focus for a widget of the active station. */
+  requestFocus(widgetId: number): void {
+    const st = this.stationScope;
+    if (!st || st.state !== "active") return;
+    this.focusRequest = { widget: widgetId, epoch: st.epoch };
+    this.flushUi();
+  }
+
+  /** Renderers call this for their widget; `true` (once) when the widget should take focus. */
+  takeFocusRequest(widgetId: number): boolean {
+    const req = this.focusRequest;
+    const st = this.stationScope;
+    if (!req || !st || req.epoch !== st.epoch || req.widget !== widgetId) return false;
+    this.focusRequest = null;
+    return true;
+  }
+
+  private stationInteractions(): WidgetInteraction[] {
+    const st = this.stationScope;
+    if (!st || st.state !== "active") return [];
+    const out: WidgetInteraction[] = [];
+    for (const inst of st.behaviors.values()) {
+      if (inst.interaction) out.push(inst.interaction);
+    }
+    return out;
+  }
+
+  private flowFor(widgetId: number): WidgetInteraction | null {
+    return this.stationInteractions().find((f) => f.stepInfo(widgetId) !== null) ?? null;
+  }
+
+  private makeWidgetAccess(st: ScopeRuntime): WidgetAccess {
+    const layout = st.stationDef?.layout ?? [];
+    const env = () => this.makePureEnv(st, new Map());
+    const prop = (w: IrWidget, name: string): RuntimeValue | undefined => {
+      const expr = w.props[name];
+      return expr ? evalExpr(expr, env()) : undefined;
+    };
+    const find = (id: number) => findWidgetPath(layout, id);
+    const widget = (id: number) => find(id)?.at(-1) ?? null;
+    const readBound = (w: IrWidget): RuntimeValue => {
+      const place = w.binds["bind"];
+      if (place) return this.readPlace(place, st);
+      const v = prop(w, "bind");
+      return v === undefined ? null : v;
+    };
+    return {
+      isAvailable: (id) => {
+        const path = find(id);
+        if (!path) return false;
+        if (path.some((w) => prop(w, "visible") === false)) return false;
+        return prop(path.at(-1)!, "enabled") !== false;
+      },
+      isComplete: (id, mode) => {
+        const w = widget(id);
+        return w ? this.isWidgetValueComplete(w, readBound(w), prop, mode) : false;
+      },
+      readValue: (id) => {
+        const w = widget(id);
+        return w ? deepClone(readBound(w)) : null;
+      },
+      clearValue: (id) => {
+        const w = widget(id);
+        const place = w?.binds["bind"];
+        if (!w || !place || st.state !== "active") return;
+        let value: RuntimeValue;
+        if (place.fields.length === 0) {
+          const init =
+            place.scope === "global"
+              ? this.ir.globals[place.slot]?.init
+              : st.stationDef?.locals[place.slot]?.init;
+          value = init ? evalExpr(init, env()) : null;
+        } else {
+          value = w.kind === "Toggle" ? false : w.kind === "NumberInput" ? null : "";
+        }
+        this.writeTwoWayBind(place, value);
+      },
+      keepsValue: (id) => {
+        const w = widget(id);
+        return w ? prop(w, "keep_value") === true : false;
+      },
+      autoAdvance: (id) => {
+        const w = widget(id);
+        const v = w ? prop(w, "auto_advance") : undefined;
+        return typeof v === "boolean" ? v : null;
+      },
+      requestFocus: (id) => {
+        if (st.state === "active") this.focusRequest = { widget: id, epoch: st.epoch };
+      },
+      changed: () => this.flushUi(),
+    };
+  }
+
+  private isWidgetValueComplete(
+    w: IrWidget,
+    value: RuntimeValue,
+    prop: (w: IrWidget, name: string) => RuntimeValue | undefined,
+    mode: "enter" | "auto",
+  ): boolean {
+    switch (w.kind) {
+      case "TextInput": {
+        if (typeof value !== "string" || value.length === 0) return false;
+        const maxLen = prop(w, "max_length");
+        const len = [...value].length;
+        if (typeof maxLen === "number") {
+          if (len > maxLen) return false;
+          if (mode === "auto" && len !== maxLen) return false;
+        }
+        const pattern = prop(w, "pattern");
+        if (typeof pattern === "string" && pattern.length > 0) {
+          const re = this.compilePattern(pattern);
+          if (re && !re.test(value)) return false;
+        }
+        return true;
+      }
+      case "NumberInput": {
+        if (typeof value !== "number" || !Number.isFinite(value)) return false;
+        const min = prop(w, "min");
+        const max = prop(w, "max");
+        if (typeof min === "number" && value < min) return false;
+        if (typeof max === "number" && value > max) return false;
+        return true;
+      }
+      case "Select":
+        return typeof value === "string" && value.length > 0;
+      case "Toggle":
+      case "Button":
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  private compilePattern(pattern: string): RegExp | null {
+    if (!this.patternCache.has(pattern)) {
+      let re: RegExp | null = null;
+      try {
+        re = new RegExp(`^(?:${pattern})$`, "u");
+      } catch {
+        re = null; // the compiler rejects invalid patterns (E2043); never block the operator
+      }
+      this.patternCache.set(pattern, re);
+    }
+    return this.patternCache.get(pattern)!;
+  }
+
   /** Emits a behavior trigger into the dispatcher (used by behaviors and test harnesses). */
   emitBehaviorEvent(
     scope: IrBehaviorScope,
@@ -603,6 +786,20 @@ export class GembarqRuntime {
 
     // Step 8: instantiate station behaviors bound to st.controller.signal.
     this.instantiateBehaviors(st, def.behaviors);
+
+    // Initial focus: the first `autofocus: true` widget, else the first input flow's first step.
+    {
+      const env = this.makePureEnv(st, new Map());
+      const target = findWidget(def.layout, (w) => {
+        const expr = w.props["autofocus"];
+        return expr !== undefined && evalExpr(expr, env) === true;
+      });
+      const flowFirst = this.stationInteractions()
+        .map((f) => f.activeWidget())
+        .find((w): w is number => w !== null);
+      const focusId = target?.id ?? flowFirst;
+      this.focusRequest = focusId !== undefined ? { widget: focusId, epoch } : null;
+    }
     this.trace.record(this.clock.now(), "station:enter", `${def.name} epoch=${epoch}`);
 
     // Step 9: dispatch station.enter (may be async under B's cancellation token).
@@ -640,6 +837,7 @@ export class GembarqRuntime {
         clock: this.clock,
         trace: this.trace,
         ...(this.keySource !== undefined ? { keySource: this.keySource } : {}),
+        ...(scope.kind === "station" ? { widgets: this.makeWidgetAccess(scope) } : {}),
         resolveApiRequestMeta: (apiId) => this.resolveApiRequestMeta(apiId),
         emitToast: (severity, text) => this.pushToast(severity, text),
         emit: (event, binders = []) => {
@@ -1723,6 +1921,28 @@ export class GembarqRuntime {
     };
     return bindings.size > 0 ? extendEvalEnv(base, bindings) : base;
   }
+}
+
+function findWidget(
+  widgets: readonly IrWidget[],
+  pred: (w: IrWidget) => boolean,
+): IrWidget | null {
+  for (const w of widgets) {
+    if (pred(w)) return w;
+    const found = findWidget(w.children, pred);
+    if (found) return found;
+  }
+  return null;
+}
+
+/** Root-to-widget path of the widget with station-local `id`, or `null`. */
+function findWidgetPath(widgets: readonly IrWidget[], id: number): IrWidget[] | null {
+  for (const w of widgets) {
+    if (w.id === id) return [w];
+    const rest = findWidgetPath(w.children, id);
+    if (rest) return [w, ...rest];
+  }
+  return null;
 }
 
 function findWidgetIdByName(widgets: readonly IrWidget[], name: string): number | null {

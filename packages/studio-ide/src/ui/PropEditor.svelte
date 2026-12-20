@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { quickChoices } from "../model/catalog.js";
+  import { quickChoices, testPattern } from "../model/catalog.js";
   import type { PropRow } from "../model/inspector.js";
 
   interface Props {
@@ -13,7 +13,9 @@
   let draft = $state("");
   let error = $state<string | null>(null);
   let busy = $state(false);
-  const choices = $derived(quickChoices(row.ty));
+  const choices = $derived(quickChoices(row.ty, row.name));
+  let sample = $state("");
+  const sampleResult = $derived(row.name === "pattern" && sample !== "" ? testPattern(row.exprSrc, sample) : null);
 
   async function choose(src: string): Promise<void> {
     if (busy || src === (row.exprSrc ?? "")) return;
@@ -81,4 +83,12 @@
     <button class="remove" title="Remove {row.name}" aria-label="Remove {row.name}" onclick={() => onCommit(row.name, null).then((e) => (error = e))}>×</button>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
+  {#if row.name === "pattern" && row.exprSrc !== null}
+    <label class="try">
+      <span>Try a value</span>
+      <input type="text" spellcheck="false" aria-label="Try a value for pattern" bind:value={sample} />
+      {#if sampleResult === true}<span class="try-ok" role="status">✓ matches</span>
+      {:else if sampleResult === false}<span class="try-bad" role="status">✗ does not match</span>{/if}
+    </label>
+  {/if}
 </div>

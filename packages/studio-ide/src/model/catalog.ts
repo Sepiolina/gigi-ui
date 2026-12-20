@@ -36,7 +36,7 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
   Image: { icon: "▣", label: "Picture", blurb: "An image from the app's assets", group: "show", mainProps: ["src", "alt"] },
   LogView: { icon: "≣", label: "Log", blurb: "A scrolling list of messages", group: "show", mainProps: ["rows", "text"] },
   Button: { icon: "⏺", label: "Button", blurb: "Something to press", group: "ask", common: true, mainProps: ["text", "variant"] },
-  TextInput: { icon: "⌨", label: "Text box", blurb: "The operator types or scans text", group: "ask", common: true, mainProps: ["label", "bind", "placeholder"] },
+  TextInput: { icon: "⌨", label: "Text box", blurb: "The operator types or scans text", group: "ask", common: true, mainProps: ["label", "bind", "placeholder", "pattern"] },
   NumberInput: { icon: "#", label: "Number box", blurb: "The operator enters a number", group: "ask", mainProps: ["label", "bind", "min", "max"] },
   Select: { icon: "▾", label: "Dropdown", blurb: "Pick one option from a list", group: "ask", mainProps: ["label", "bind", "options"] },
   Toggle: { icon: "◐", label: "Switch", blurb: "On or off", group: "ask", mainProps: ["label", "bind"] },
@@ -70,8 +70,62 @@ export const BUILTIN_ENUMS: Readonly<Record<string, readonly string[]>> = {
   Cue: ["Pass", "Fail", "Warn", "Info"],
 };
 
+/**
+ * Ready-made input patterns (A-31), as `.gembarq` source: braces are doubled because `{...}`
+ * in a string is interpolation.
+ */
+export const PATTERN_PRESETS: readonly { label: string; src: string }[] = [
+  { label: "Digits only", src: '"[0-9]+"' },
+  { label: "Exactly 4 digits", src: '"[0-9]{{4}}"' },
+  { label: "Exactly 6 digits", src: '"[0-9]{{6}}"' },
+  { label: "Exactly 8 digits", src: '"[0-9]{{8}}"' },
+  { label: "Letters and digits", src: '"[A-Za-z0-9]+"' },
+  { label: "Code like AB-1234", src: '"[A-Z]{{2}}-[0-9]{{4}}"' },
+  { label: "Serial like SN-123456", src: '"SN-[0-9]{{6}}"' },
+];
+
+/**
+ * Turns a `pattern:` source (a plain string literal) into the pattern text the runtime uses,
+ * or `null` if the source is not a plain literal.
+ */
+export function patternFromSource(src: string | null): string | null {
+  if (!src) return null;
+  const m = /^"((?:[^"\\]|\\.)*)"$/.exec(src.trim());
+  if (!m) return null;
+  let out = "";
+  const body = m[1]!;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i]!;
+    const n = body[i + 1];
+    if (c === "\\" && n !== undefined) {
+      out += n === "n" ? "\n" : n === "t" ? "\t" : n === "r" ? "\r" : n;
+      i++;
+    } else if ((c === "{" || c === "}") && n === c) {
+      out += c;
+      i++;
+    } else if (c === "{" || c === "}") {
+      return null; // interpolation: not a plain pattern
+    } else {
+      out += c;
+    }
+  }
+  return out;
+}
+
+/** Whether `value` matches the whole `pattern:` source; `null` if the pattern can't be read. */
+export function testPattern(src: string | null, value: string): boolean | null {
+  const pattern = patternFromSource(src);
+  if (pattern === null) return null;
+  try {
+    return new RegExp(`^(?:${pattern})$`, "u").test(value);
+  } catch {
+    return null;
+  }
+}
+
 /** Choices for a prop's quick picker, or `null` if the type has none. */
-export function quickChoices(ty: string | undefined): { label: string; src: string }[] | null {
+export function quickChoices(ty: string | undefined, name?: string): { label: string; src: string }[] | null {
+  if (name === "pattern") return [...PATTERN_PRESETS];
   if (!ty) return null;
   const bare = ty.replace(/^Expr<(.*)>$/, "$1");
   if (bare === "Bool") return [{ label: "yes", src: "true" }, { label: "no", src: "false" }];
@@ -105,6 +159,8 @@ const TRIGGER_WORDS: Readonly<Record<string, (name: string, binders: string) => 
   closed: (n) => `When ${n} closes`,
   error: (n) => `When ${n} fails`,
   file_ready: (n) => `When ${n} sees a new file`,
+  completed: (n) => `When ${n} is finished`,
+  step_changed: (n) => `When ${n} moves to another step`,
 };
 
 function triggerLabel(target: string, trigger: string, binders: string): string {
@@ -158,6 +214,8 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   clear: "Clear",
   open: "Open",
   close: "Close",
+  next: "Confirm the current step of",
+  back: "Go back one step in",
 };
 
 /** Actions a new row can do, in the app scope or a station. */

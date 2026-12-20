@@ -863,6 +863,12 @@ pub enum IrExpr {
         /// Property name.
         prop: String,
     },
+    /// Reference to a station-local widget passed to a behavior prop typed `Widget`
+    /// (e.g. `InputFlow { steps: [badge, line] }`, A-31).
+    WidgetRef {
+        /// Station-local widget ID.
+        widget: u32,
+    },
     /// Reference to an SSE endpoint passed as `HttpStream.source`.
     SseEndpoint {
         /// API ID.

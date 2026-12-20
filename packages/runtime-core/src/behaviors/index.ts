@@ -5,6 +5,7 @@ import { filePickerBehavior } from "./file-picker.js";
 import { fileWatcherBehavior } from "./file-watcher.js";
 import { httpClientBehavior } from "./http-client.js";
 import { httpStreamBehavior } from "./http-stream.js";
+import { inputFlowBehavior } from "./input-flow.js";
 import { keyInputBehavior } from "./key-input.js";
 import { timerBehavior } from "./timer.js";
 import { toastBehavior } from "./toast.js";
@@ -14,11 +15,12 @@ export * from "./file-picker.js";
 export * from "./file-watcher.js";
 export * from "./http-client.js";
 export * from "./http-stream.js";
+export * from "./input-flow.js";
 export * from "./key-input.js";
 export * from "./timer.js";
 export * from "./toast.js";
 
-/** Creates a [`BehaviorRegistry`] populated with all 8 built-in v1 behaviors (RFC-001 §10.9). */
+/** Creates a [`BehaviorRegistry`] populated with all 9 built-in v1 behaviors (RFC-001 §10.9, A-31). */
 export function createDefaultBehaviorRegistry(): BehaviorRegistry {
   return new BehaviorRegistry()
     .register(audioCueBehavior)
@@ -26,6 +28,7 @@ export function createDefaultBehaviorRegistry(): BehaviorRegistry {
     .register(fileWatcherBehavior)
     .register(httpClientBehavior)
     .register(httpStreamBehavior)
+    .register(inputFlowBehavior)
     .register(keyInputBehavior)
     .register(timerBehavior)
     .register(toastBehavior);
