@@ -364,6 +364,85 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "http"
       ]
     },
+    "InputFlow": {
+      "kind": "InputFlow",
+      "version": 1,
+      "singleton": null,
+      "scopes": [
+        "station"
+      ],
+      "props": {
+        "auto_advance": {
+          "ty": "Bool",
+          "required": false,
+          "default": false,
+          "writes": false
+        },
+        "back_on_empty": {
+          "ty": "Bool",
+          "required": false,
+          "default": true,
+          "writes": false
+        },
+        "reopen_done": {
+          "ty": "Bool",
+          "required": false,
+          "default": false,
+          "writes": false
+        },
+        "steps": {
+          "ty": "List<Widget>",
+          "required": true,
+          "default": null,
+          "writes": false
+        }
+      },
+      "triggers": {
+        "completed": {
+          "binders": []
+        },
+        "step_changed": {
+          "binders": [
+            {
+              "name": "step",
+              "ty": "Int"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "back": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "next": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "restart": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        }
+      },
+      "expressions": {
+        "done": {
+          "ty": "Bool"
+        },
+        "step": {
+          "ty": "Int"
+        }
+      },
+      "host_capabilities": []
+    },
     "KeyInput": {
       "kind": "KeyInput",
       "version": 1,
@@ -923,6 +1002,18 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "default": null,
           "writes": true
         },
+        "hint": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
+        "keep_value": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
         "label": {
           "ty": "String",
           "required": false,
@@ -1018,11 +1109,23 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "container": false,
       "provides_row": false,
       "props": {
+        "auto_advance": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
         "bind": {
           "ty": "String",
           "required": false,
           "default": null,
           "writes": true
+        },
+        "keep_value": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false
         },
         "label": {
           "ty": "String",
@@ -1156,6 +1259,12 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "container": false,
       "provides_row": false,
       "props": {
+        "auto_advance": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
         "autofocus": {
           "ty": "Bool",
           "required": false,
@@ -1168,7 +1277,31 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "default": null,
           "writes": true
         },
+        "hint": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
+        "keep_value": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
         "label": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
+        "max_length": {
+          "ty": "Int",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
+        "pattern": {
           "ty": "String",
           "required": false,
           "default": null,
@@ -1211,11 +1344,23 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "container": false,
       "provides_row": false,
       "props": {
+        "auto_advance": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false
+        },
         "bind": {
           "ty": "Bool",
           "required": false,
           "default": null,
           "writes": true
+        },
+        "keep_value": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false
         },
         "label": {
           "ty": "String",

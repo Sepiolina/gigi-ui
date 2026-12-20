@@ -84,6 +84,8 @@ export function evalExpr(expr: IrExpr, env: EvalEnv): RuntimeValue {
       );
     case "sse_endpoint":
       return { $kind: "sse_endpoint", api: expr.api, endpoint: expr.endpoint };
+    case "widget_ref":
+      return expr.widget;
     case "behavior_expr":
       return env.readBehaviorExpr(expr.scope, expr.behavior, expr.prop);
     case "label_busy":

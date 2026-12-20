@@ -78,6 +78,18 @@ pub enum DiagnosticCode {
     E2028,
     /// Read-only `Json` escape-hatch type used (D-22).
     W2030,
+    /// `InputFlow.steps` must be a non-empty list of named widgets of the same station (A-31).
+    E2040,
+    /// Widget kind cannot be an `InputFlow` step, or a `Button` step is not the last one (A-31).
+    E2041,
+    /// Widget listed twice in one flow, or in two flows of the same station (A-31).
+    E2042,
+    /// Invalid or non-portable input `pattern` (A-31).
+    E2043,
+    /// Auto-advancing `TextInput` step has no `pattern` or `max_length` (A-31).
+    E2044,
+    /// Auto-advancing step's pattern can match values of different lengths (A-31).
+    W2045,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -142,6 +154,12 @@ impl DiagnosticCode {
             Self::E2027 => "E2027",
             Self::E2028 => "E2028",
             Self::W2030 => "W2030",
+            Self::E2040 => "E2040",
+            Self::E2041 => "E2041",
+            Self::E2042 => "E2042",
+            Self::E2043 => "E2043",
+            Self::E2044 => "E2044",
+            Self::W2045 => "W2045",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",

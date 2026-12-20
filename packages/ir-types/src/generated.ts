@@ -189,6 +189,13 @@ export type IrExpr =
       scope: IrBehaviorScope;
     }
   | {
+      op: "widget_ref";
+      /**
+       * Station-local widget ID.
+       */
+      widget: number;
+    }
+  | {
       /**
        * API ID.
        */

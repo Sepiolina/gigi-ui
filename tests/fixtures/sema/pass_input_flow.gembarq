@@ -1,0 +1,42 @@
+app "PassInputFlow" version "0.1.0" start Login
+
+station Login {
+  local {
+    badge: String = ""
+    line: String = "L01"
+    pin: String = ""
+    note: String = ""
+    serial: String = ""
+    qty: Float = 1
+  }
+
+  behaviors {
+    InputFlow sign_in {
+      steps: [badge, line, pin, go],
+      back_on_empty: true,
+    }
+    InputFlow scan { steps: [serial, qty], auto_advance: true }
+  }
+
+  layout {
+    Grid(cols: 12) {
+      TextInput#badge(label: "Badge", bind: local.badge, pattern: "[0-9]{{8}}", auto_advance: true)
+      Select#line(label: "Line", bind: local.line, options: ["L01", "L02"], keep_value: true)
+      TextInput#pin(label: "PIN", bind: local.pin, max_length: 4, auto_advance: true, hint: "4 digits")
+      Button#go(text: "Sign in")
+      TextInput#note(label: "Note (free field)", bind: local.note)
+      TextInput#serial(label: "Serial", bind: local.serial, pattern: "SN-\\d{{6}}")
+      NumberInput#qty(label: "Qty", bind: local.qty)
+    }
+  }
+
+  events {
+    on sign_in.completed {
+      toast.info("Signed in on {local.line} at step {sign_in.step}")
+      sign_in.restart()
+    }
+    on scan.step_changed(step) when scan.done == false {
+      toast.info("step {step}")
+    }
+  }
+}

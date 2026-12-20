@@ -207,3 +207,27 @@ export function setSpan(span: SpanValue, width: number, cols: number): string {
   const parts = (["sm", "md", "lg"] as const).filter((k) => next[k] !== undefined).map((k) => `${k}: ${next[k]}`);
   return `{ ${parts.join(", ")} }`;
 }
+
+/** One `InputFlow` of a station, with its steps as widget names in order (A-31). */
+export interface FlowSteps {
+  readonly flow: string;
+  readonly steps: readonly string[];
+}
+
+/** Reads every `InputFlow`'s `steps: [a, b, c]` list, for the canvas step badges. */
+export function flowSteps(station: StationView | null): FlowSteps[] {
+  if (!station) return [];
+  const out: FlowSteps[] = [];
+  for (const b of station.behaviors) {
+    if (b.kind !== "InputFlow") continue;
+    const src = b.props.find((p) => p.name === "steps")?.exprSrc ?? "";
+    const inner = /^\s*\[([\s\S]*)\]\s*$/.exec(src)?.[1];
+    if (inner === undefined) continue;
+    const steps = inner
+      .split(",")
+      .map((s) => s.trim())
+      .filter((s) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(s));
+    out.push({ flow: b.name, steps });
+  }
+  return out;
+}

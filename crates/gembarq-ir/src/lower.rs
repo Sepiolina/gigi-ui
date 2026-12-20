@@ -983,6 +983,10 @@ impl<'a> LowerCtx<'a> {
                     ctor: ctor.clone(),
                     args: Vec::new(),
                 },
+                ResolvedSymbol::Widget(wid) => match self.station_widget_idx.get(wid) {
+                    Some(&widget) => IrExpr::WidgetRef { widget },
+                    None => IrExpr::Null,
+                },
                 _ => IrExpr::Null,
             },
             ExprKind::Field { base, field } => match &self.hir.exprs[*base].kind {

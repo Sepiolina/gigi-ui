@@ -1,4 +1,5 @@
 {
   "examples/mes_station_rest.gembarq": "blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828",
-  "examples/tool_batch_processor.gembarq": "blake3:571bb7dc06451182832601c83f5e01bd2bed31564be73f3d54ad9fe94f4c4802"
+  "examples/tool_batch_processor.gembarq": "blake3:571bb7dc06451182832601c83f5e01bd2bed31564be73f3d54ad9fe94f4c4802",
+  "examples/guided_entry.gembarq": "blake3:8634d29be3053c20d94584901fe33d25fa64058b4433ba4c68e8fdfba4e02870"
 }

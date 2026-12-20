@@ -1,0 +1,161 @@
+// Guided entry with InputFlow (Amendment A-31).
+//
+// Each screen walks the operator through its inputs in order: only the current input is
+// unlocked, Enter (or a complete value, for auto-advancing inputs) moves on, and Backspace in
+// an empty input goes back one step. Inputs not listed in a flow stay free to edit.
+app "Guided Entry" version "0.1.0" start SignIn {
+  lang = 1
+  theme = "industrial-dark"
+}
+
+type Receipt = { po: String, part: String, qty: Float, lot: String, note: String }
+
+global {
+  operator: String = "" writable_by [SignIn, @app]
+  line: String = "L01" writable_by [SignIn]
+}
+
+behaviors {
+  KeyInput app_keys { hotkeys: [Key.F12] }
+}
+
+events {
+  // F12 anywhere: sign out.
+  on app_keys.hotkey(key) when key == Key.F12 {
+    reset global.operator
+    goto SignIn
+  }
+}
+
+station SignIn {
+  title = "Sign in"
+
+  local {
+    badge: String = ""
+    line: String = global.line
+    pin: String = ""
+  }
+
+  behaviors {
+    // Badge → Line → PIN → Start shift.
+    InputFlow sign_in { steps: [badge, line, pin, start_shift] }
+    KeyInput badge_scanner { wedge: { prefix: Key.F9, suffix: Key.Enter, min_length: 8 } }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 32) {
+      Heading(text: "Operator sign-in", span: 12)
+      TextInput#badge(
+        label: "Badge",
+        bind: local.badge,
+        pattern: "[0-9]{{8}}",
+        auto_advance: true,
+        hint: "Scan or type the 8-digit badge number",
+        span: { sm: 12, lg: 4 },
+      )
+      Select#line(
+        label: "Line",
+        bind: local.line,
+        options: ["L01", "L02", "L03"],
+        keep_value: true,
+        span: { sm: 12, lg: 4 },
+      )
+      TextInput#pin(
+        label: "PIN",
+        bind: local.pin,
+        max_length: 4,
+        pattern: "[0-9]{{4}}",
+        auto_advance: true,
+        span: { sm: 12, lg: 4 },
+      )
+      Button#start_shift(text: "Start shift", variant: Variant.Primary, span: 12)
+    }
+  }
+
+  events {
+    // A scanned badge fills the field and confirms the step.
+    on badge_scanner.scan(code) {
+      set local.badge = code
+      sign_in.next()
+    }
+
+    on sign_in.completed {
+      set global.operator = local.badge
+      set global.line = local.line
+      goto Receive
+    }
+  }
+}
+
+station Receive {
+  title = "Goods receiving"
+
+  local {
+    po: String = ""
+    part: String = ""
+    qty: Float = 1
+    lot: String = ""
+    note: String = ""
+    received: List<Receipt> = []
+  }
+
+  behaviors {
+    // PO → Part → Qty → Lot → Save. The note is a free field, outside the flow.
+    InputFlow receive { steps: [po, part, qty, lot, save] }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 24) {
+      Heading(text: "Receive goods on {global.line}", span: 12)
+      Text(text: "Operator {global.operator} · F12 signs out", muted: true, span: 12)
+      TextInput#po(
+        label: "Purchase order",
+        bind: local.po,
+        pattern: "PO-[0-9]{{6}}",
+        auto_advance: true,
+        hint: "Like PO-123456",
+        span: { sm: 12, lg: 3 },
+      )
+      TextInput#part(
+        label: "Part number",
+        bind: local.part,
+        pattern: "[A-Z0-9-]+",
+        span: { sm: 12, lg: 3 },
+      )
+      NumberInput#qty(label: "Quantity", bind: local.qty, min: 1, span: { sm: 12, lg: 2 })
+      TextInput#lot(
+        label: "Lot",
+        bind: local.lot,
+        pattern: "[A-Z0-9]{{4,12}}",
+        keep_value: true,
+        hint: "Kept for the next receipt",
+        span: { sm: 12, lg: 4 },
+      )
+      TextInput#note(
+        label: "Note (optional)",
+        bind: local.note,
+        placeholder: "Damage, missing labels…",
+        span: 12,
+      )
+      Button#save(text: "Save receipt", variant: Variant.Primary, span: 12)
+      DataTable#log(span: 12, rows: local.received, row_key: "po", height: 260) {
+        Column(title: "PO", value: row.po, width: 140)
+        Column(title: "Part", value: row.part)
+        Column(title: "Qty", value: "{row.qty}", width: 90)
+        Column(title: "Lot", value: row.lot, width: 140)
+        Column(title: "Note", value: row.note)
+      }
+    }
+  }
+
+  events {
+    on receive.completed {
+      set local.received += [
+        { po: local.po, part: local.part, qty: local.qty, lot: local.lot, note: local.note },
+      ]
+      toast.success("Received {local.part} × {local.qty}")
+      reset local.note
+      receive.restart()
+    }
+  }
+}

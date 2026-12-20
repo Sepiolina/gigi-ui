@@ -1642,6 +1642,28 @@
           "type": "object"
         },
         {
+          "description": "Reference to a station-local widget passed to a behavior prop typed `Widget` (e.g. `InputFlow { steps: [badge, line] }`, A-31).",
+          "properties": {
+            "op": {
+              "enum": [
+                "widget_ref"
+              ],
+              "type": "string"
+            },
+            "widget": {
+              "description": "Station-local widget ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "widget"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Reference to an SSE endpoint passed as `HttpStream.source`.",
           "properties": {
             "api": {

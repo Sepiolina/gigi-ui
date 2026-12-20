@@ -1,7 +1,17 @@
 import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { describe, expect, it } from "vitest";
-import { actionChoices, fillTemplate, matchesWidget, quickChoices, triggerChoices, WIDGET_INFO } from "./catalog.js";
+import {
+  actionChoices,
+  fillTemplate,
+  matchesWidget,
+  patternFromSource,
+  quickChoices,
+  testPattern,
+  triggerChoices,
+  WIDGET_INFO,
+} from "./catalog.js";
+import { flowSteps } from "./canvas.js";
 import { splitPropRows, type PropRow } from "./inspector.js";
 
 const node = (path: string) => ({ path }) as never;
@@ -72,3 +82,42 @@ describe("picker catalog", () => {
     expect(more.map((r) => r.name)).toEqual(["tone", "visible"]);
   });
 });
+
+describe("InputFlow in Studio (A-31)", () => {
+  const flowStation = {
+    ...station,
+    behaviors: [
+      { kind: "InputFlow", name: "sign_in", node: node("b/sign_in"), props: [{ name: "steps", exprSrc: "[badge, line,\n  go]" }] },
+      { kind: "InputFlow", name: "broken", node: node("b/broken"), props: [{ name: "steps", exprSrc: "local.x" }] },
+    ],
+  } as unknown as StationView;
+
+  it("reads each flow's steps in order for the canvas badges", () => {
+    expect(flowSteps(flowStation)).toEqual([{ flow: "sign_in", steps: ["badge", "line", "go"] }]);
+    expect(flowSteps(null)).toEqual([]);
+  });
+
+  it("names flow triggers and actions in plain words", () => {
+    const t = triggerChoices(view, flowStation);
+    expect(t.find((x) => x.src === "sign_in.completed")?.label).toBe("When sign_in is finished");
+    expect(t.find((x) => x.src === "sign_in.step_changed(step)")?.label).toBe("When sign_in moves to another step");
+    const a = actionChoices(view, flowStation);
+    expect(a.find((x) => x.src === "sign_in.next()")?.label).toBe("Confirm the current step of sign_in");
+    expect(a.find((x) => x.src === "sign_in.back()")?.label).toBe("Go back one step in sign_in");
+    expect(a.find((x) => x.src === "sign_in.restart()")?.label).toBe("Restart sign_in");
+  });
+
+  it("offers ready-made patterns and tests a value against the written pattern", () => {
+    const presets = quickChoices("String", "pattern")!;
+    expect(presets.find((p) => p.label === "Exactly 8 digits")?.src).toBe('"[0-9]{{8}}"');
+    expect(quickChoices("String", "label")).toBeNull();
+    expect(patternFromSource('"[0-9]{{8}}"')).toBe("[0-9]{8}");
+    expect(patternFromSource('"SN-\\\\d+"')).toBe("SN-\\d+");
+    expect(patternFromSource('"a{x}"')).toBeNull(); // interpolation
+    expect(patternFromSource("local.p")).toBeNull();
+    expect(testPattern('"[0-9]{{8}}"', "12345678")).toBe(true);
+    expect(testPattern('"[0-9]{{8}}"', "1234567")).toBe(false);
+    expect(testPattern('"SN-\\\\d{{6}}"', "SN-123456")).toBe(true);
+  });
+});
+

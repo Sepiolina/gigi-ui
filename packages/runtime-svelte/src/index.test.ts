@@ -12,6 +12,7 @@ import {
   createRendererInfo,
   DomKeyEventSource,
   FileDropZoneRegistry,
+  inputModeForPattern,
   matchesAcceptExtensions,
 } from "./index.js";
 import { GembarqApp } from "./components/index.js";
@@ -260,5 +261,67 @@ describe("@gembarq/runtime-svelte component & playground smoke tests (happy-dom)
     });
 
     rt.dispose();
+  });
+
+  it("InputFlow: locks later steps, moves focus on Enter, refuses bad values and goes back on Backspace", async () => {
+    const ir = loadGoldenIr("input_flow.snap");
+    const clock = new VirtualClock(0);
+    const rt = new GembarqRuntime({ ir, host: new MockHost(), clock });
+    rt.start();
+    const { container } = render(GembarqApp, { props: { runtime: rt } });
+
+    const field = (name: string) =>
+      container.querySelector(`[data-widget-name="${name}"] input, [data-widget-name="${name}"] select, [data-widget-name="${name}"] button`) as HTMLInputElement;
+    const flowOf = (name: string) =>
+      container.querySelector(`[data-widget-name="${name}"] [data-flow]`)?.getAttribute("data-flow") ?? null;
+
+    // Opening state: step 1 unlocked and focused; later steps locked; free field untouched.
+    await waitFor(() => expect(document.activeElement).toBe(field("badge")));
+    expect(flowOf("badge")).toBe("active");
+    expect(field("line").disabled).toBe(true);
+    expect(field("go").disabled).toBe(true);
+    expect(flowOf("note")).toBeNull();
+    expect(field("note").disabled).toBe(false);
+    expect(field("badge").getAttribute("inputmode")).toBe("numeric");
+    expect(field("badge").getAttribute("enterkeyhint")).toBe("next");
+    expect(container.querySelector('[data-widget-name="badge"] .gembarq-field-hint')?.textContent).toBe(
+      "Moves on when the value is complete",
+    );
+
+    // Enter on an incomplete value: refused with a message, step stays open.
+    await fireEvent.input(field("badge"), { target: { value: "123" } });
+    await fireEvent.keyDown(field("badge"), { key: "Enter" });
+    await waitFor(() => expect(field("badge").getAttribute("aria-invalid")).toBe("true"));
+    expect(container.querySelector('[data-widget-name="badge"] .gembarq-field-hint')?.textContent).toBe(
+      "This value does not match the expected format",
+    );
+
+    // Complete value: auto-advance after typing settles; focus moves to Line.
+    await fireEvent.input(field("badge"), { target: { value: "12345678" } });
+    clock.advanceBy(100);
+    await waitFor(() => expect(flowOf("badge")).toBe("done"));
+    expect(field("badge").readOnly).toBe(true);
+    await waitFor(() => expect(document.activeElement).toBe(field("line")));
+
+    // Line (Select) confirms with Enter; PIN opens.
+    await fireEvent.keyDown(field("line"), { key: "Enter" });
+    await waitFor(() => expect(flowOf("pin")).toBe("active"));
+    expect(field("pin").maxLength).toBe(4);
+
+    // Backspace in the empty PIN goes back to Line.
+    await fireEvent.keyDown(field("pin"), { key: "Backspace" });
+    await waitFor(() => expect(flowOf("line")).toBe("active"));
+    expect(flowOf("pin")).toBe("locked");
+    expect(document.activeElement).toBe(field("line"));
+
+    rt.dispose();
+  });
+
+  it("inputModeForPattern opens the number pad for digit-only patterns", () => {
+    expect(inputModeForPattern("[0-9]{8}")).toBe("numeric");
+    expect(inputModeForPattern("\\d+")).toBe("numeric");
+    expect(inputModeForPattern("^[0-9]{2,4}$")).toBe("numeric");
+    expect(inputModeForPattern("SN-\\d{6}")).toBeUndefined();
+    expect(inputModeForPattern("")).toBeUndefined();
   });
 });

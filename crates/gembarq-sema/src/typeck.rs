@@ -114,6 +114,9 @@ impl<'a> TypeChecker<'a> {
         // 3. Check station titles and layouts (widget props, row scope typing)
         self.check_stations_layout();
 
+        // 3b. InputFlow steps and input patterns (E2040–W2045, A-31)
+        self.diagnostics.extend(crate::input_flow::check(self.hir));
+
         // 4. Check event handlers (app + stations)
         for (hid, _) in self.hir.app_handlers.iter() {
             self.check_handler(WriterScope::App, hid);
@@ -1223,6 +1226,10 @@ impl<'a> TypeChecker<'a> {
                 ResolvedSymbol::Enum(id) => Ty::Enum(*id),
                 ResolvedSymbol::BuiltinEnum(name) => {
                     BuiltinEnumKind::from_name(name).map_or(Ty::Error, Ty::BuiltinEnum)
+                }
+                // A named widget is a value only where a descriptor expects `Widget`.
+                ResolvedSymbol::Widget(_) if matches!(unwrap_opt(expected), Some(Ty::Widget)) => {
+                    Ty::Widget
                 }
                 _ => Ty::Error,
             },

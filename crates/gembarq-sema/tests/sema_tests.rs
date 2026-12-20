@@ -66,6 +66,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
     for rel in [
         "examples/mes_station_rest.gembarq",
         "examples/tool_batch_processor.gembarq",
+        "examples/guided_entry.gembarq",
     ] {
         let src = fs::read_to_string(repo_root().join(rel))
             .expect("read reference app")
@@ -201,6 +202,26 @@ fn fixture_fail_e40xx_lifecycle() {
             DiagnosticCode::W4009,
             DiagnosticCode::E4010,
             DiagnosticCode::W4011,
+        ],
+    );
+}
+
+#[test]
+fn fixture_pass_input_flow() {
+    run_sema_fixture("pass_input_flow", &[]);
+}
+
+#[test]
+fn fixture_fail_e204x_input_flow() {
+    run_sema_fixture(
+        "fail_e204x_input_flow",
+        &[
+            DiagnosticCode::E2040,
+            DiagnosticCode::E2041,
+            DiagnosticCode::E2042,
+            DiagnosticCode::E2043,
+            DiagnosticCode::E2044,
+            DiagnosticCode::W2045,
         ],
     );
 }
