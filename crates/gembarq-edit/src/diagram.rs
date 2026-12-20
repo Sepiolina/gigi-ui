@@ -28,6 +28,10 @@ pub struct Diagram {
     pub title: String,
     /// `TB` (top to bottom) or `LR` (left to right).
     pub direction: String,
+    /// `modern` or `official` (A-37): how Studio and Mermaid draw it. Official event flowcharts
+    /// also ask only yes/no questions.
+    #[serde(default = "modern")]
+    pub style: String,
     /// Boxes.
     pub nodes: Vec<DiagramNode>,
     /// Arrows.
@@ -104,6 +108,42 @@ pub struct DiagramRef {
     pub group: String,
 }
 
+fn modern() -> String {
+    "modern".into()
+}
+
+/// How a diagram is drawn (A-37).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum DiagramStyle {
+    /// Studio's own look: coloured boxes, multi-way decisions.
+    #[default]
+    Modern,
+    /// A classic enterprise flowchart: standard symbols in black and white, every decision a
+    /// yes/no question in plain words, lines leaving a diamond at its corners.
+    Official,
+}
+
+impl DiagramStyle {
+    /// `modern` or `official` (case ignored); anything else is `None`.
+    #[must_use]
+    pub fn parse(s: &str) -> Option<Self> {
+        match s.trim().to_ascii_lowercase().as_str() {
+            "modern" => Some(Self::Modern),
+            "official" => Some(Self::Official),
+            _ => None,
+        }
+    }
+
+    /// `modern` or `official`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Modern => "modern",
+            Self::Official => "official",
+        }
+    }
+}
+
 const MAX_LABEL: usize = 72;
 
 fn short(s: &str) -> String {
@@ -128,6 +168,7 @@ impl Builder {
                 kind: kind.into(),
                 title,
                 direction: direction.into(),
+                style: modern(),
                 ..Diagram::default()
             },
             next: 0,
@@ -276,6 +317,28 @@ pub fn index(m: &FlowModel) -> Vec<DiagramRef> {
 /// The diagram `id` names (see [`index`]), or `None` if it does not exist.
 #[must_use]
 pub fn diagram(m: &FlowModel, id: &str) -> Option<Diagram> {
+    diagram_in(m, id, DiagramStyle::Modern)
+}
+
+/// [`diagram`] in a style (A-37). Official event flowcharts ask only yes/no questions; every
+/// other kind keeps its graph and only its drawing changes.
+#[must_use]
+pub fn diagram_in(m: &FlowModel, id: &str, style: DiagramStyle) -> Option<Diagram> {
+    let mut d = if style == DiagramStyle::Official
+        && let Some(target) = id.strip_prefix("event:")
+    {
+        let (scope, e) = all_events(m)
+            .into_iter()
+            .find(|(_, e)| e.node.path == target)?;
+        official_event_flow(id, scope, e)
+    } else {
+        modern_diagram(m, id)?
+    };
+    d.style = style.as_str().into();
+    Some(d)
+}
+
+fn modern_diagram(m: &FlowModel, id: &str) -> Option<Diagram> {
     if id == "map" {
         return Some(app_map(m));
     }
@@ -534,6 +597,412 @@ fn steps_flow(b: &mut Builder, steps: &[FlowStep], mut preds: Ends, group: Optio
         }
     }
     preds
+}
+
+// --- Official flowcharts (A-37) --------------------------------------------------------------
+
+/// One event as a classic flowchart: a terminator for the trigger, the guard as a yes/no
+/// question, steps as processes, every `when` / `match` as a chain of yes/no questions.
+fn official_event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> Diagram {
+    let title = match scope {
+        Some(s) => format!("{} · {}", s.name, e.summary),
+        None => format!("App · {}", e.summary),
+    };
+    let mut b = Builder::new(id.into(), "event", title, "TB");
+    let start = b.node(
+        &crate::flow::trigger_words(&e.trigger),
+        "start",
+        None,
+        None,
+        Some((&e.node, e.span)),
+        Some(&e.trigger.src),
+    );
+    let mut preds: Ends = vec![(start, None)];
+    let mut ends: Ends = Vec::new();
+    if let Some(g) = &e.guard {
+        let q = b.node(
+            &question(g),
+            "decision",
+            None,
+            None,
+            None,
+            Some(&format!("when {g}")),
+        );
+        connect(&mut b, &preds, &q);
+        preds = vec![(q.clone(), Some(YES.into()))];
+        ends.push((q, Some(NO.into())));
+    }
+    ends.extend(official_steps(&mut b, &e.steps, preds, None));
+    if !ends.is_empty() {
+        let done = b.node("End", "end", None, None, None, None);
+        for (from, label) in ends {
+            b.edge(&from, &done, label.as_deref(), false);
+        }
+    }
+    b.d
+}
+
+const YES: &str = "Yes";
+const NO: &str = "No";
+
+fn official_steps(
+    b: &mut Builder,
+    steps: &[FlowStep],
+    mut preds: Ends,
+    group: Option<&str>,
+) -> Ends {
+    for st in steps {
+        match st.kind.as_str() {
+            "when" => preds = official_when(b, st, preds, group),
+            "match" => preds = official_match(b, st, preds, group),
+            "for" => {
+                let lp = b.node(
+                    &st.text,
+                    "loop",
+                    group,
+                    None,
+                    Some((&st.node, st.span)),
+                    Some(&st.src),
+                );
+                connect(b, &preds, &lp);
+                let body = st
+                    .branches
+                    .first()
+                    .map(|br| br.steps.as_slice())
+                    .unwrap_or_default();
+                let ends = official_steps(
+                    b,
+                    body,
+                    vec![(lp.clone(), Some("Each item".into()))],
+                    Some(&lp),
+                );
+                // A question's "No" keeps its label on the way back to the loop.
+                for (from, label) in ends {
+                    b.edge(
+                        &from,
+                        &lp,
+                        Some(label.as_deref().unwrap_or("Next item")),
+                        false,
+                    );
+                }
+                preds = vec![(lp, Some("No more items".into()))];
+            }
+            _ => {
+                let (label, shape) = if let Some(to) = &st.goto {
+                    (format!("Go to {to}"), "goto")
+                } else if st.stop {
+                    ("End".to_string(), "end")
+                } else if st.calls.iter().any(|c| c.kind == "api") {
+                    (st.text.clone(), "call")
+                } else {
+                    (st.text.clone(), "action")
+                };
+                let n = b.node(
+                    &label,
+                    shape,
+                    group,
+                    None,
+                    Some((&st.node, st.span)),
+                    Some(&st.src),
+                );
+                connect(b, &preds, &n);
+                preds = if st.goto.is_some() || st.stop {
+                    Vec::new()
+                } else {
+                    vec![(n, None)]
+                };
+            }
+        }
+    }
+    preds
+}
+
+/// `when a { } else when b { } else { }`: "a?" Yes → first branch, No → "b?" and so on.
+fn official_when(b: &mut Builder, st: &FlowStep, preds: Ends, group: Option<&str>) -> Ends {
+    let mut ends = Vec::new();
+    let mut incoming = preds;
+    let mut first: Option<String> = None;
+    for br in &st.branches {
+        if br.label == "else" {
+            let g = first.as_deref().or(group);
+            ends.extend(official_steps(b, &br.steps, incoming, g));
+            return ends;
+        }
+        let g = first.as_deref().or(group);
+        let q = b.node(
+            &question(&br.label),
+            "decision",
+            g,
+            None,
+            Some((&st.node, st.span)),
+            Some(&format!("when {}", br.label)),
+        );
+        connect(b, &incoming, &q);
+        let inner = first.get_or_insert_with(|| q.clone()).clone();
+        ends.extend(official_steps(
+            b,
+            &br.steps,
+            vec![(q.clone(), Some(YES.into()))],
+            Some(&inner),
+        ));
+        incoming = vec![(q, Some(NO.into()))];
+    }
+    ends.extend(incoming);
+    ends
+}
+
+/// `match` as yes/no questions, one per arm but the last: a match covers every case, so the
+/// last "No" is the last arm. An awaited call becomes its own box first.
+fn official_match(b: &mut Builder, st: &FlowStep, mut preds: Ends, group: Option<&str>) -> Ends {
+    let subject = st.src.trim_start_matches("match ").trim();
+    let call = st
+        .calls
+        .iter()
+        .find(|c| c.kind == "api")
+        .or_else(|| st.calls.first());
+    if let Some(c) = call {
+        let n = b.node(
+            &format!("Call {}", c.target),
+            if c.kind == "api" { "call" } else { "action" },
+            group,
+            None,
+            Some((&st.node, st.span)),
+            Some(&st.src),
+        );
+        connect(b, &preds, &n);
+        preds = vec![(n, None)];
+    }
+    let target = call.map(|c| c.target.as_str());
+    let mut ends = Vec::new();
+    let mut first: Option<String> = None;
+    let last = st.branches.len().saturating_sub(1);
+    for (i, br) in st.branches.iter().enumerate() {
+        let g = first.as_deref().or(group).map(str::to_string);
+        if i == last {
+            ends.extend(official_steps(b, &br.steps, preds, g.as_deref()));
+            return ends;
+        }
+        let q = b.node(
+            &arm_question(subject, target, &br.label),
+            "decision",
+            g.as_deref(),
+            None,
+            Some((&br.node, br.span)),
+            Some(&format!("{subject}: {}", br.label)),
+        );
+        connect(b, &preds, &q);
+        let inner = first.get_or_insert_with(|| q.clone()).clone();
+        ends.extend(official_steps(
+            b,
+            &br.steps,
+            vec![(q.clone(), Some(YES.into()))],
+            Some(&inner),
+        ));
+        preds = vec![(q, Some(NO.into()))];
+    }
+    ends.extend(preds);
+    ends
+}
+
+/// `local.badge` → `the badge`, `global.line_id` → `the line id`, `config.x` → `the x setting`,
+/// `r.verdict` → `the verdict`; other expressions stay as written.
+fn subject_words(expr: &str) -> String {
+    let e = expr.trim();
+    let simple = |s: &str| {
+        s.chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
+    };
+    if !simple(e) || e.is_empty() {
+        return e.to_string();
+    }
+    let words = |s: &str| s.replace('_', " ");
+    if let Some(r) = e.strip_prefix("config.") {
+        return format!("the {} setting", words(r));
+    }
+    let last = e.rsplit('.').next().unwrap_or(e);
+    format!("the {}", words(last))
+}
+
+/// The value side of a comparison in words.
+fn value_words(v: &str) -> String {
+    let v = v.trim();
+    if let Some((_, variant)) = v.rsplit_once('.')
+        && v.chars().next().is_some_and(char::is_uppercase)
+        && variant
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return variant.to_string();
+    }
+    if v.starts_with(|c: char| c.is_ascii_lowercase()) && !v.contains(['(', ' ', '"']) {
+        return subject_words(v);
+    }
+    v.to_string()
+}
+
+/// One condition as the start of a question: `("Is", "the badge empty")`.
+fn clause(c: &str) -> String {
+    let c = c.trim();
+    if let Some(r) = c.strip_prefix("not ") {
+        let r = r.trim();
+        if r.chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
+        {
+            return format!("is {} false", subject_words(r));
+        }
+        return format!("is it false that {r}");
+    }
+    if let Some((lhs, pat)) = split_top(c, " is ") {
+        let s = subject_words(lhs);
+        let p = pat.trim();
+        return if p.starts_with("Some") {
+            format!("is {s} set")
+        } else if p == "None" || p == "none" {
+            format!("is {s} missing")
+        } else {
+            format!("is {s} {}", value_words(p))
+        };
+    }
+    for (op, words) in [
+        ("==", ""),
+        ("!=", "not "),
+        (">=", "at least "),
+        ("<=", "at most "),
+        (">", "more than "),
+        ("<", "less than "),
+    ] {
+        if let Some((lhs, rhs)) = split_top(c, &format!(" {op} ")) {
+            let s = subject_words(lhs);
+            let r = rhs.trim();
+            let neg = op == "!=";
+            let not = if neg { "not " } else { "" };
+            return match r {
+                "\"\"" => format!("is {s} {not}empty"),
+                "none" => format!("is {s} {}", if neg { "set" } else { "missing" }),
+                "true" => format!("is {s} {}", if neg { "false" } else { "true" }),
+                "false" => format!("is {s} {}", if neg { "true" } else { "false" }),
+                _ if r.parse::<f64>().is_ok() && op == "==" => format!("is {s} equal to {r}"),
+                _ if r.parse::<f64>().is_ok() && neg => format!("is {s} not equal to {r}"),
+                _ => format!("is {s} {words}{}", value_words(r)),
+            };
+        }
+    }
+    if c.chars()
+        .all(|ch| ch.is_ascii_alphanumeric() || ch == '_' || ch == '.')
+    {
+        return format!("is {} true", subject_words(c));
+    }
+    format!("is {c} true")
+}
+
+/// Splits at the first `sep` outside brackets and strings.
+fn split_top<'a>(s: &'a str, sep: &str) -> Option<(&'a str, &'a str)> {
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let bytes = s.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let c = bytes[i];
+        match c {
+            b'"' => in_str = !in_str,
+            b'(' | b'[' | b'{' if !in_str => depth += 1,
+            b')' | b']' | b'}' if !in_str => depth -= 1,
+            _ => {}
+        }
+        if !in_str && depth == 0 && s[i..].starts_with(sep) {
+            return Some((&s[..i], &s[i + sep.len()..]));
+        }
+        i += 1;
+    }
+    None
+}
+
+/// Every top-level part of `s` split by any of `seps`.
+fn split_all<'a>(s: &'a str, seps: &[&str]) -> Vec<&'a str> {
+    let mut out = Vec::new();
+    let mut rest = s;
+    'outer: loop {
+        for sep in seps {
+            if let Some((a, b)) = split_top(rest, sep) {
+                out.push(a);
+                rest = b;
+                continue 'outer;
+            }
+        }
+        out.push(rest);
+        return out;
+    }
+}
+
+/// A condition as one plain yes/no question: `local.badge == ""` → `Is the badge empty?`.
+fn question(cond: &str) -> String {
+    let ors = split_all(cond, &[" or "]);
+    let parts: Vec<String> = ors
+        .iter()
+        .map(|o| {
+            split_all(o, &[", ", " and "])
+                .iter()
+                .map(|c| clause(c))
+                .collect::<Vec<_>>()
+                .join(" and ")
+        })
+        .collect();
+    let q = parts.join(" or ");
+    let mut c = q.chars();
+    c.next().map_or_else(String::new, |f| {
+        format!("{}{}?", f.to_uppercase(), c.as_str())
+    })
+}
+
+/// One `match` arm as a yes/no question about the subject (or the call's result).
+fn arm_question(subject: &str, call: Option<&str>, pattern: &str) -> String {
+    let p = pattern.trim();
+    if let Some(t) = call {
+        let inner = p.strip_prefix("Err(").and_then(|r| r.strip_suffix(')'));
+        if p.starts_with("Ok") {
+            return format!("Did {t} succeed?");
+        }
+        if let Some(err) = inner {
+            let err = err.trim();
+            return if err.starts_with("Timeout") {
+                format!("Did {t} time out?")
+            } else if let Some(st) = err.strip_prefix("Status(") {
+                let code = st.split([',', ')']).next().unwrap_or("").trim();
+                if code.chars().all(|c| c.is_ascii_digit()) && !code.is_empty() {
+                    format!("Did {t} answer with status {code}?")
+                } else {
+                    format!("Did {t} answer with an error status?")
+                }
+            } else if err.starts_with("Network") {
+                format!("Did {t} fail to connect?")
+            } else if err.starts_with("Decode") {
+                format!("Did {t} send an answer that cannot be read?")
+            } else if err.starts_with("Denied") {
+                format!("Was {t} refused?")
+            } else if err.starts_with("Cancelled") {
+                format!("Was {t} cancelled?")
+            } else {
+                format!("Did {t} fail?")
+            };
+        }
+    }
+    let s = subject_words(subject);
+    let alts: Vec<String> = split_all(p, &[" | "])
+        .iter()
+        .map(|a| {
+            let a = a.trim();
+            if a.starts_with("Some") {
+                "set".to_string()
+            } else if a == "None" {
+                "missing".to_string()
+            } else if a == "\"\"" {
+                "empty".to_string()
+            } else {
+                value_words(a)
+            }
+        })
+        .collect();
+    format!("Is {s} {}?", alts.join(" or "))
 }
 
 fn trigger_lane(e: &FlowEvent) -> &'static str {
@@ -1043,14 +1512,25 @@ fn mermaid_id(id: &str) -> String {
 /// Mermaid flowchart text (GitHub and many wikis draw it). Lanes become subgraphs.
 #[must_use]
 pub fn mermaid(d: &Diagram) -> String {
-    let mut out = format!(
-        "flowchart {}\n",
+    let official = d.style == "official";
+    let mut out = String::new();
+    if official {
+        // Black and white, right-angled lines (A-37).
+        out.push_str(
+            "%%{init: {\"theme\": \"neutral\", \"flowchart\": {\"curve\": \"step\"}}}%%\n",
+        );
+    }
+    let _ = writeln!(
+        out,
+        "flowchart {}",
         if d.direction == "LR" { "LR" } else { "TB" }
     );
     let shape = |n: &DiagramNode| -> String {
         let id = mermaid_id(&n.id);
         let l = esc(&n.label);
         match n.shape.as_str() {
+            // Terminators are the classic rounded "stadium" in the official style.
+            "start" | "end" if official => format!("{id}([\"{l}\"])"),
             "start" | "end" => format!("{id}((\"{l}\"))"),
             "event" => format!("{id}([\"{l}\"])"),
             "call" => format!("{id}[[\"{l}\"]]"),
@@ -1114,4 +1594,63 @@ pub fn mermaid(d: &Diagram) -> String {
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{arm_question, question};
+
+    #[test]
+    fn conditions_read_as_questions() {
+        for (cond, q) in [
+            ("local.badge == \"\"", "Is the badge empty?"),
+            ("local.badge != \"\"", "Is the badge not empty?"),
+            ("global.line_id is Some(line)", "Is the line id set?"),
+            ("local.active == none", "Is the active missing?"),
+            ("r.verdict == ItemStatus.Passed", "Is the verdict Passed?"),
+            ("local.count >= 10", "Is the count at least 10?"),
+            ("local.count == 3", "Is the count equal to 3?"),
+            ("local.online", "Is the online true?"),
+            ("not local.online", "Is the online false?"),
+            (
+                "global.operator_id is Some(op), global.line_id is Some(line)",
+                "Is the operator id set and is the line id set?",
+            ),
+            ("config.retries > 0", "Is the retries setting more than 0?"),
+            ("len(local.items) > 0", "Is len(local.items) more than 0?"),
+            ("key == Key.F12", "Is the key F12?"),
+        ] {
+            assert_eq!(question(cond), q, "{cond}");
+        }
+    }
+
+    #[test]
+    fn match_arms_read_as_questions() {
+        let call = Some("Mes.scan");
+        assert_eq!(
+            arm_question("await Mes.scan(x)", call, "Ok(r)"),
+            "Did Mes.scan succeed?"
+        );
+        assert_eq!(
+            arm_question("await Mes.scan(x)", call, "Err(Timeout)"),
+            "Did Mes.scan time out?"
+        );
+        assert_eq!(
+            arm_question("await Mes.scan(x)", call, "Err(Status(409, _))"),
+            "Did Mes.scan answer with status 409?"
+        );
+        assert_eq!(
+            arm_question("await Mes.scan(x)", call, "Err(e)"),
+            "Did Mes.scan fail?"
+        );
+        assert_eq!(arm_question("key", None, "Key.F5"), "Is the key F5?");
+        assert_eq!(
+            arm_question("local.phase", None, "Phase.Pass | Phase.Fail"),
+            "Is the phase Pass or Fail?"
+        );
+        assert_eq!(
+            arm_question("local.lot", None, "Some(l)"),
+            "Is the lot set?"
+        );
+    }
 }

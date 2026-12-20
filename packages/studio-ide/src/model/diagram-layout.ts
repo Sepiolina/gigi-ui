@@ -3,6 +3,11 @@
  * edges, swimlanes); this module sizes the boxes, lays them out with ELK's layered algorithm,
  * fits swimlane diagrams into horizontal bands, and draws a standalone SVG for export. Shape
  * geometry lives here so the pane and the exported file look the same.
+ *
+ * The official style (A-37) draws the classic black-and-white flowchart: true diamonds, square
+ * boxes, square line bends, and fixed exits: every line leaves a box at the middle of its bottom
+ * side and enters at the middle of its top side, and a decision sends "Yes" out of its bottom
+ * corner and "No" out of its right corner.
  */
 import type { DiagnosticView, Diagram, DiagramNode, Span } from "@gembarq/ir-types/edit";
 
@@ -49,6 +54,8 @@ export interface DiagramLayout {
   lanes: PlacedLane[];
   /** Left gutter that holds the lane names (0 without lanes). */
   gutter: number;
+  /** Drawn in the official flowchart style (A-37). */
+  official?: boolean;
 }
 
 export const CHAR_W = 6.8;
@@ -140,8 +147,59 @@ export function problemsByNode(nodes: readonly DiagramNode[], diagnostics: reado
   return out;
 }
 
+/** Longest line of a decision's label in the official style, so the diamond stays compact. */
+const OFFICIAL_DECISION_CHARS = 18;
+
+/** Box size for a shape in the official style: decisions are diamonds that hold their text. */
+export function officialNodeSize(shape: string, lines: string[]): { w: number; h: number } {
+  const textW = Math.max(...lines.map((l) => l.length)) * CHAR_W;
+  const textH = lines.length * LINE_H;
+  switch (shape) {
+    case "decision":
+      // The text box's corners stay inside the diamond: textW / w + textH / h <= 1.
+      return { w: Math.max(132, Math.round(textW * 1.7 + 28)), h: Math.max(72, Math.round(textH * 2.4 + 16)) };
+    case "goto":
+      // An off-page connector: the label sits above the point.
+      return { w: Math.max(96, textW + 2 * PAD_X), h: textH + 2 * PAD_Y + 14 };
+    case "loop":
+      return { w: Math.max(110, textW + 2 * PAD_X + 28), h: Math.max(40, textH + 2 * PAD_Y) };
+    default:
+      return nodeSize(shape, lines);
+  }
+}
+
+/** Outline of a node in the official style: the classic flowchart symbols. */
+function officialShapePath(shape: string, w: number, h: number): string | null {
+  switch (shape) {
+    case "decision":
+      return `M${w / 2} 0L${w} ${h / 2}L${w / 2} ${h}L0 ${h / 2}Z`;
+    case "loop": {
+      // Preparation (hexagon).
+      const k = Math.min(16, w / 6);
+      return `M${k} 0H${w - k}L${w} ${h / 2}L${w - k} ${h}H${k}L0 ${h / 2}Z`;
+    }
+    case "goto": {
+      // Off-page connector (pentagon pointing down).
+      const t = Math.min(14, h / 3);
+      return `M0 0H${w}V${h - t}L${w / 2} ${h}L0 ${h - t}Z`;
+    }
+    case "call":
+      // Predefined process.
+      return `M0 0H${w}V${h}H0ZM9 0V${h}M${w - 9} 0V${h}`;
+    case "start":
+    case "end":
+      return null;
+    default:
+      return `M0 0H${w}V${h}H0Z`;
+  }
+}
+
 /** SVG path of a node's outline, in its own box (0,0)–(w,h). */
-export function shapePath(shape: string, w: number, h: number): string {
+export function shapePath(shape: string, w: number, h: number, official = false): string {
+  if (official) {
+    const p = officialShapePath(shape, w, h);
+    if (p) return p;
+  }
   const r = (rx: number) =>
     `M${rx} 0H${w - rx}A${rx} ${rx} 0 0 1 ${w} ${rx}V${h - rx}A${rx} ${rx} 0 0 1 ${w - rx} ${h}H${rx}A${rx} ${rx} 0 0 1 0 ${h - rx}V${rx}A${rx} ${rx} 0 0 1 ${rx} 0Z`;
   switch (shape) {
@@ -169,11 +227,12 @@ export function shapePath(shape: string, w: number, h: number): string {
   }
 }
 
-/** Rounded orthogonal path through `points`. */
+/** Orthogonal path through `points`, its bends rounded by `radius` (0: square bends). */
 export function edgePath(points: readonly Point[], radius = 6): string {
   if (points.length === 0) return "";
   const [first, ...rest] = points as [Point, ...Point[]];
   let d = `M${round(first.x)} ${round(first.y)}`;
+  if (radius <= 0) return d + rest.map((p) => `L${round(p.x)} ${round(p.y)}`).join("");
   for (let i = 0; i < rest.length; i++) {
     const p = rest[i]!;
     const prev = i === 0 ? first : rest[i - 1]!;
@@ -210,11 +269,20 @@ interface ElkSection {
   bendPoints?: Point[];
 }
 interface ElkLabel {
+  layoutOptions?: Record<string, string>;
   text: string;
   width: number;
   height: number;
   x?: number;
   y?: number;
+}
+interface ElkPort {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  layoutOptions?: Record<string, string>;
 }
 interface ElkEdge {
   id: string;
@@ -230,6 +298,7 @@ interface ElkNode {
   x?: number;
   y?: number;
   children?: ElkNode[];
+  ports?: ElkPort[];
   edges?: ElkEdge[];
   layoutOptions?: Record<string, string>;
 }
@@ -249,12 +318,15 @@ function loadElk(): Promise<Elk> {
 
 /** Lays out a diagram. `hidden` gives the folded-node count shown on group nodes. */
 export async function layoutDiagram(d: Diagram, hidden: ReadonlyMap<string, number> = new Map()): Promise<DiagramLayout> {
+  const official = d.style === "official";
   const sized = d.nodes.map((n) => {
-    const lines = wrapLabel(n.label);
-    return { ...n, lines, ...nodeSize(n.shape, lines), x: 0, y: 0, hidden: hidden.get(n.id) ?? 0 } satisfies PlacedNode;
+    const lines = wrapLabel(n.label, official && n.shape === "decision" ? OFFICIAL_DECISION_CHARS : MAX_CHARS);
+    const size = official ? officialNodeSize(n.shape, lines) : nodeSize(n.shape, lines);
+    return { ...n, lines, ...size, x: 0, y: 0, hidden: hidden.get(n.id) ?? 0 } satisfies PlacedNode;
   });
-  if ((d.lanes ?? []).length > 0) return laneLayout(d, sized);
-  if (d.kind === "input") return chainLayout(d, sized);
+  if ((d.lanes ?? []).length > 0) return { ...laneLayout(d, sized), official };
+  if (d.kind === "input") return { ...chainLayout(d, sized), official };
+  const ports = official ? officialPorts(d, sized) : null;
   const graph: ElkNode = {
     id: "root",
     layoutOptions: {
@@ -266,15 +338,32 @@ export async function layoutDiagram(d: Diagram, hidden: ReadonlyMap<string, numb
       "elk.layered.spacing.edgeNodeBetweenLayers": "20",
       "elk.spacing.edgeLabel": "4",
       "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+      // Official: keep the column hints (Yes straight down, No to the right),
+      // and the way back up to a loop counts as the back edge, so a loop's body hangs below it.
+      ...(official ? { "elk.layered.crossingMinimization.strategy": "INTERACTIVE", "elk.layered.cycleBreaking.strategy": "INTERACTIVE" } : {}),
       "elk.layered.nodePlacement.strategy": "BRANDES_KOEPF",
       "elk.padding": `[top=${MARGIN},left=${MARGIN},bottom=${MARGIN},right=${MARGIN}]`,
     },
-    children: sized.map((n) => ({ id: n.id, width: n.w, height: n.h })),
+    children: sized.map((n) =>
+      ports
+        ? { id: n.id, width: n.w, height: n.h, ...(ports.hint.get(n.id) ?? {}), ports: ports.nodePorts.get(n.id) ?? [], layoutOptions: { "elk.portConstraints": "FIXED_POS" } }
+        : { id: n.id, width: n.w, height: n.h },
+    ),
     edges: d.edges.map((e, i) => ({
       id: `e${i}`,
-      sources: [e.from],
-      targets: [e.to],
-      labels: e.label ? [{ text: e.label, width: labelWidth(e.label), height: LINE_H }] : [],
+      sources: [ports?.source[i] ?? e.from],
+      targets: [ports?.target[i] ?? e.to],
+      labels: e.label
+        ? [
+            {
+              text: e.label,
+              width: labelWidth(e.label),
+              height: LINE_H,
+              // Official: "Yes" / "No" sit right where the line leaves the decision.
+              ...(official ? { layoutOptions: { "elk.edgeLabels.placement": "TAIL" } } : {}),
+            },
+          ]
+        : [],
     })),
   };
   const out = await (await loadElk()).layout(graph);
@@ -305,7 +394,92 @@ export async function layoutDiagram(d: Diagram, hidden: ReadonlyMap<string, numb
     edges,
     lanes: [],
     gutter: 0,
+    official,
   };
+}
+
+/** Edge labels that leave a decision (or a loop) by its side corner in the official style. */
+const SIDE_EXITS = new Set(["No", "No more items"]);
+
+/**
+ * Fixed ports for the official style. Every box gets an entry at the middle of its top side and
+ * an exit at the middle of its bottom side; a "No" line leaves by the right corner, and a line
+ * that goes back up to a loop enters it from the left, so it never crosses the way in. Left to
+ * right diagrams turn all of this a quarter.
+ */
+function officialPorts(
+  d: Diagram,
+  nodes: readonly PlacedNode[],
+): { nodePorts: Map<string, ElkPort[]>; source: string[]; target: string[]; hint: Map<string, { x: number; y: number }> } {
+  const down = d.direction !== "LR";
+  const order = new Map(nodes.map((n, i) => [n.id, i]));
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const nodePorts = new Map<string, ElkPort[]>();
+  const add = (n: PlacedNode, kind: "in" | "out" | "side" | "back"): string => {
+    const id = `${n.id}::${kind}`;
+    const list = nodePorts.get(n.id) ?? [];
+    if (!list.some((p) => p.id === id)) {
+      const at = {
+        in: down ? { x: n.w / 2, y: 0, side: "NORTH" } : { x: 0, y: n.h / 2, side: "WEST" },
+        out: down ? { x: n.w / 2, y: n.h, side: "SOUTH" } : { x: n.w, y: n.h / 2, side: "EAST" },
+        side: down ? { x: n.w, y: n.h / 2, side: "EAST" } : { x: n.w / 2, y: n.h, side: "SOUTH" },
+        back: down ? { x: 0, y: n.h / 2, side: "WEST" } : { x: n.w / 2, y: 0, side: "NORTH" },
+      }[kind];
+      list.push({ id, x: at.x, y: at.y, width: 0, height: 0, layoutOptions: { "elk.port.side": at.side } });
+      nodePorts.set(n.id, list);
+    }
+    return id;
+  };
+  // Position hints: a "No" branch goes one column right of its question, everything else stays
+  // in its column; the first path that reaches a box decides its column. ELK's interactive
+  // crossing minimisation keeps that order, so a "No" line never has to cross back left.
+  // Rows: the longest path along forward lines, so a shared box (End) comes after every way in.
+  const isBack = (e: { from: string; to: string }) => byId.get(e.to)?.shape === "loop" && (order.get(e.from) ?? 0) > (order.get(e.to) ?? 0);
+  const column = new Map<string, number>();
+  const depth = new Map<string, number>(nodes.map((n) => [n.id, 0]));
+  const first = nodes[0];
+  if (first) column.set(first.id, 0);
+  const queue = first ? [first.id] : [];
+  while (queue.length > 0) {
+    const id = queue.shift()!;
+    for (const e of d.edges) {
+      if (e.from !== id || column.has(e.to) || isBack(e)) continue;
+      column.set(e.to, (column.get(id) ?? 0) + (e.label && SIDE_EXITS.has(e.label) ? 1 : 0));
+      queue.push(e.to);
+    }
+  }
+  const forward = d.edges.filter((e) => !isBack(e) && byId.has(e.from) && byId.has(e.to));
+  for (let round = 0; round < nodes.length; round++) {
+    let changed = false;
+    for (const e of forward) {
+      const r = (depth.get(e.from) ?? 0) + 1;
+      if (r > (depth.get(e.to) ?? 0)) {
+        depth.set(e.to, r);
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  const hint = new Map<string, { x: number; y: number }>();
+  for (const n of nodes) {
+    const c = column.get(n.id) ?? 0;
+    const r = depth.get(n.id) ?? 0;
+    hint.set(n.id, down ? { x: c * 400, y: r * 100 } : { x: r * 400, y: c * 100 });
+  }
+  const source: string[] = [];
+  const target: string[] = [];
+  for (const e of d.edges) {
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) {
+      source.push(e.from);
+      target.push(e.to);
+      continue;
+    }
+    source.push(add(a, e.label && SIDE_EXITS.has(e.label) ? "side" : "out"));
+    target.push(add(b, isBack(e) ? "back" : "in"));
+  }
+  return { nodePorts, source, target, hint };
 }
 
 function labelWidth(text: string): number {
@@ -549,13 +723,18 @@ function xml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+/** Colours of the exported SVG in the official style: black on white. */
+const OFFICIAL_EXPORT = { line: "#000000", text: "#000000", fill: "#ffffff" };
+
 /** A standalone SVG file of a laid-out diagram, for export and docs. */
 export function diagramSvg(l: DiagramLayout, title: string): string {
+  const official = !!l.official;
+  const line = official ? OFFICIAL_EXPORT.line : EXPORT.line;
   const out: string[] = [];
   out.push(
     `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(l.width)}" height="${Math.ceil(l.height)}" viewBox="0 0 ${Math.ceil(l.width)} ${Math.ceil(l.height)}" font-family="Inter, 'Segoe UI', system-ui, sans-serif" font-size="12">`,
     `<title>${xml(title)}</title>`,
-    `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${EXPORT.line}"/></marker></defs>`,
+    `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10Z" fill="${line}"/></marker></defs>`,
     `<rect width="100%" height="100%" fill="${EXPORT.bg}"/>`,
   );
   l.lanes.forEach((lane, i) => {
@@ -566,20 +745,22 @@ export function diagramSvg(l: DiagramLayout, title: string): string {
     );
   });
   for (const e of l.edges) {
-    out.push(`<path d="${edgePath(e.points)}" fill="none" stroke="${EXPORT.line}" stroke-width="1.4"${e.dashed ? ' stroke-dasharray="5 4"' : ""} marker-end="url(#arrow)"/>`);
+    out.push(`<path d="${edgePath(e.points, official ? 0 : 6)}" fill="none" stroke="${line}" stroke-width="${official ? 1.2 : 1.4}"${e.dashed ? ' stroke-dasharray="5 4"' : ""} marker-end="url(#arrow)"/>`);
     if (e.labelAt && e.label) {
       const { x, y, w, h } = e.labelAt;
       out.push(
         `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="3" fill="${EXPORT.bg}" opacity="0.92"/>`,
-        `<text x="${x + w / 2}" y="${y + h - 4}" text-anchor="middle" fill="${EXPORT.muted}" font-size="11">${xml(e.label)}</text>`,
+        official
+          ? `<text x="${x + w / 2}" y="${y + h - 4}" text-anchor="middle" fill="${OFFICIAL_EXPORT.text}" font-size="11" font-weight="600">${xml(e.label)}</text>`
+          : `<text x="${x + w / 2}" y="${y + h - 4}" text-anchor="middle" fill="${EXPORT.muted}" font-size="11">${xml(e.label)}</text>`,
       );
     }
   }
   for (const n of l.nodes) {
-    const fill = EXPORT.fill[n.shape] ?? EXPORT.fill["action"];
+    const fill = official ? OFFICIAL_EXPORT.fill : (EXPORT.fill[n.shape] ?? EXPORT.fill["action"]);
     out.push(`<g transform="translate(${round(n.x)} ${round(n.y)})">`);
-    out.push(`<path d="${shapePath(n.shape, n.w, n.h)}" fill="${fill}" stroke="${EXPORT.line}" stroke-width="1.2"/>`);
-    out.push(...labelSvg(n).map((t) => `<text x="${t.x}" y="${t.y}" text-anchor="middle" fill="${EXPORT.text}">${xml(t.text)}</text>`));
+    out.push(`<path d="${shapePath(n.shape, n.w, n.h, official)}" fill="${fill}" stroke="${line}" stroke-width="1.2"/>`);
+    out.push(...labelSvg(n, official).map((t) => `<text x="${t.x}" y="${t.y}" text-anchor="middle" fill="${official ? OFFICIAL_EXPORT.text : EXPORT.text}">${xml(t.text)}</text>`));
     if (n.hidden > 0) out.push(`<text x="${n.w - 6}" y="-4" text-anchor="end" fill="${EXPORT.muted}" font-size="10">+${n.hidden} folded</text>`);
     out.push(`</g>`);
   }
@@ -588,8 +769,10 @@ export function diagramSvg(l: DiagramLayout, title: string): string {
 }
 
 /** Positions of a node's label lines, centred in its box (the screen shape has a title bar). */
-export function labelSvg(n: Pick<PlacedNode, "lines" | "w" | "h" | "shape">): { x: number; y: number; text: string }[] {
+export function labelSvg(n: Pick<PlacedNode, "lines" | "w" | "h" | "shape">, official = false): { x: number; y: number; text: string }[] {
   const top = n.shape === "screen" ? 6 : 0;
-  const start = top + (n.h - top - n.lines.length * LINE_H) / 2 + LINE_H - 4;
+  // The official off-page connector keeps its label above the point.
+  const bottom = official && n.shape === "goto" ? Math.min(14, n.h / 3) : 0;
+  const start = top + (n.h - top - bottom - n.lines.length * LINE_H) / 2 + LINE_H - 4;
   return n.lines.map((text, i) => ({ x: round(n.w / 2), y: round(start + i * LINE_H), text }));
 }

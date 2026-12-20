@@ -440,7 +440,19 @@ impl Engine {
     /// One diagram by id (see [`crate::diagram::index`]).
     #[must_use]
     pub fn diagram(&self, uri: &str, id: &str) -> Option<crate::diagram::Diagram> {
-        self.flow(uri).and_then(|m| crate::diagram::diagram(&m, id))
+        self.diagram_in(uri, id, crate::diagram::DiagramStyle::Modern)
+    }
+
+    /// One diagram by id in a style (A-37).
+    #[must_use]
+    pub fn diagram_in(
+        &self,
+        uri: &str,
+        id: &str,
+        style: crate::diagram::DiagramStyle,
+    ) -> Option<crate::diagram::Diagram> {
+        self.flow(uri)
+            .and_then(|m| crate::diagram::diagram_in(&m, id, style))
     }
 
     /// Markdown documentation pages for an open document (same output as `gembarq-c doc`).
@@ -452,7 +464,20 @@ impl Engine {
         file: &str,
         mocks: Option<&str>,
     ) -> Option<Vec<crate::docs::DocFile>> {
-        self.text(uri).map(|t| crate::docs::docs(t, file, mocks))
+        self.docs_in(uri, file, mocks, crate::diagram::DiagramStyle::Modern)
+    }
+
+    /// [`Self::docs`] with the diagrams in a style (A-37).
+    #[must_use]
+    pub fn docs_in(
+        &self,
+        uri: &str,
+        file: &str,
+        mocks: Option<&str>,
+        style: crate::diagram::DiagramStyle,
+    ) -> Option<Vec<crate::docs::DocFile>> {
+        self.text(uri)
+            .map(|t| crate::docs::docs_in(t, file, mocks, style))
     }
 
     /// Span of the node a reference points to (for reveal/selection), if it still resolves.

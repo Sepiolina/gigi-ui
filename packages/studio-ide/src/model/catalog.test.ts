@@ -126,6 +126,9 @@ describe("plain-language actions (A-32)", () => {
   it("reads common action rows in words and leaves the rest as code", async () => {
     const { describeAction, policyWords } = await import("./catalog.js");
     expect(describeAction("set local.phase = Phase.Busy")).toBe("Set phase to Phase.Busy");
+    expect(describeAction("audio.play(if local.fail_count == 0 then Cue.Pass else Cue.Fail)")).toBe(
+      "Play the Pass sound if local.fail_count is 0, otherwise the Fail sound",
+    );
     expect(describeAction("set global.operator_id = r.id")).toBe("Set global operator_id to r.id");
     expect(describeAction("reset global.operator_name")).toBe("Reset global operator_name");
     expect(describeAction("global.scans_today += 1")).toBe("Add 1 to global scans_today");

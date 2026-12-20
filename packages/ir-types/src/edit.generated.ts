@@ -1222,6 +1222,10 @@ export interface Diagram {
    */
   nodes: DiagramNode[];
   /**
+   * `modern` or `official` (A-37): how Studio and Mermaid draw it. Official event flowcharts also ask only yes/no questions.
+   */
+  style?: string;
+  /**
    * Title.
    */
   title: string;

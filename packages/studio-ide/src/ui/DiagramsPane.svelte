@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { DiagnosticView, Diagram, DiagramRef, Span } from "@gembarq/ir-types/edit";
+  import type { DiagnosticView, Diagram, DiagramRef, DiagramStyle, Span } from "@gembarq/ir-types/edit";
   import { tick } from "svelte";
   import type { EngineClient } from "../engine/client.js";
   import { diagramSvg, groupSizes, layoutDiagram, problemsByNode, type DiagramLayout, type PlacedNode } from "../model/diagram-layout.js";
@@ -25,9 +25,12 @@
     onSelectSource: (path: string) => void;
     onRevealSource: (span: Span) => void;
     onNotice: (kind: "info" | "error", text: string) => void;
+    /** `modern` or `official` (A-37). */
+    diagramStyle?: DiagramStyle;
+    onStyle?: (style: DiagramStyle) => void;
   }
 
-  let { client, uri, version, diagnostics, fileStem, station = null, exportFile, onSelectSource, onRevealSource, onNotice }: Props = $props();
+  let { client, uri, version, diagnostics, fileStem, station = null, exportFile, onSelectSource, onRevealSource, onNotice, diagramStyle = "modern", onStyle }: Props = $props();
 
   let refs = $state.raw<DiagramRef[]>([]);
   let current = $state("map");
@@ -63,6 +66,7 @@
   $effect(() => {
     void version;
     void uri;
+    void diagramStyle;
     const t = setTimeout(() => void loadIndex(), refs.length === 0 ? 0 : 180);
     return () => clearTimeout(t);
   });
@@ -87,7 +91,8 @@
   async function loadDiagram(): Promise<void> {
     const mine = ++token;
     const id = current;
-    const base = await client.diagram(uri, id);
+    const style = diagramStyle;
+    const base = await client.diagram(uri, id, [], style);
     if (mine !== token) return;
     if (!base) {
       full = null;
@@ -97,7 +102,7 @@
     }
     const sz = groupSizes(base);
     const keep = new Set([...(foldedBy.get(id) ?? [])].filter((g) => sz.has(g)));
-    const shown = keep.size > 0 ? ((await client.diagram(uri, id, [...keep])) ?? base) : base;
+    const shown = keep.size > 0 ? ((await client.diagram(uri, id, [...keep], style)) ?? base) : base;
     const hidden = new Map([...keep].map((g) => [g, sz.get(g) ?? 0]));
     const placed = await layoutDiagram(shown, hidden);
     if (mine !== token) return;
@@ -225,7 +230,7 @@
   }
 
   async function mermaidText(): Promise<string | undefined> {
-    return client.diagramMermaid(uri, current, [...folded]);
+    return client.diagramMermaid(uri, current, [...folded], diagramStyle);
   }
   async function exportMermaid(): Promise<void> {
     const text = await mermaidText();
@@ -316,6 +321,13 @@
   <div class="dg-main">
     <div class="dg-toolbar">
       <h2 class="dg-title" title={currentRef?.title}>{currentRef?.title ?? "Diagram"}</h2>
+      {#if onStyle}
+        <div class="segmented dg-style" role="radiogroup" aria-label="Diagram style">
+          {#each [["modern", "Modern", "Studio's look: coloured boxes, several answers per decision"], ["official", "Official", "Classic flowchart: standard symbols in black and white, yes/no questions only"]] as [id, label, tip] (id)}
+            <button role="radio" aria-checked={diagramStyle === id} class:active={diagramStyle === id} title={tip} onclick={() => { fitNext = true; onStyle(id as DiagramStyle); }}>{label}</button>
+          {/each}
+        </div>
+      {/if}
       <div class="btn-row" role="group" aria-label="Fold">
         <button class="icon-btn" aria-label="Fold all" title="Fold every decision and loop" disabled={groups.size === 0} onclick={() => setFolded(new Set(groups))}><Icon name="collapse" size={16} /></button>
         <button class="icon-btn" aria-label="Unfold all" title="Show every step" disabled={folded.size === 0} onclick={() => setFolded(new Set())}><Icon name="expand" size={16} /></button>
@@ -376,11 +388,17 @@
         {/if}
       {:else}
         <span class="dg-legend" aria-label="Legend">
+          {#if layout?.official}
+          <span><i class="sw sw-official sw-diamond"></i>Question: Yes goes down, No goes right</span>
+          <span><i class="sw sw-official"></i>Step</span>
+          <span><i class="sw sw-official sw-terminal"></i>Start / End</span>
+          {:else}
           <span><i class="sw shape-event"></i>Trigger</span>
           <span><i class="sw shape-action"></i>Action</span>
           <span><i class="sw shape-decision"></i>Decision</span>
           <span><i class="sw shape-call"></i>API call</span>
           <span><i class="sw shape-goto"></i>Go to screen</span>
+          {/if}
           <span class="muted">Click a box to select it; double-click to see its code. Ctrl + scroll zooms.</span>
         </span>
       {/if}

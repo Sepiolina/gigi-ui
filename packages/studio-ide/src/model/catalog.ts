@@ -288,6 +288,10 @@ export function describeAction(src: string): string | null {
   if ((m = /^wait\s+(.+)$/.exec(s))) return `Wait ${m[1]!.trim()}`;
   if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return `${TOAST_WORDS[m[1]!]} ${m[2]!.trim()}`;
   if ((m = /^audio\.play\(Cue\.(\w+)\)$/.exec(s))) return `Play the ${m[1]} sound`;
+  if ((m = /^audio\.play\(if ([\s\S]+) then Cue\.(\w+) else Cue\.(\w+)\)$/.exec(s))) {
+    const cond = m[1]!.trim().replaceAll(" == ", " is ").replaceAll(" != ", " is not ");
+    return `Play the ${m[2]} sound if ${cond}, otherwise the ${m[3]} sound`;
+  }
   if ((m = /^(\w+)\.(\w+)\(\s*\)$/.exec(s))) {
     const verb = ACTION_WORDS[m[2]!];
     if (verb) return `${verb} ${m[1]}`;

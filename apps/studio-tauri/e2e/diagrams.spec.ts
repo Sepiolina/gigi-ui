@@ -135,3 +135,39 @@ test("descriptions go into the code, the diagrams and the exported docs", async 
   await page.getByRole("menuitem", { name: /Export docs/ }).click();
   await expect(page.getByRole("status").filter({ hasText: /Wrote 3 docs pages to docs/ })).toBeVisible();
 });
+
+// Amendment A-37: the official style — a classic flowchart that asks yes/no questions.
+test("official style asks yes/no questions and is remembered", async ({ page }) => {
+  await openDiagrams(page, "mes_station_rest");
+  const pane = page.getByRole("region", { name: "Diagrams" });
+  const list = pane.getByRole("navigation", { name: "Diagram list" });
+  await list.getByRole("button", { name: /When sign_in is pressed/ }).click();
+  const styles = pane.getByRole("radiogroup", { name: "Diagram style" });
+  await expect(styles.getByRole("radio", { name: "Modern" })).toBeChecked();
+  await styles.getByRole("radio", { name: "Official" }).click();
+  await expect(styles.getByRole("radio", { name: "Official" })).toBeChecked();
+
+  // Every decision is a plain question with exactly a Yes and a No.
+  await expect(box(pane, "Start: When sign_in is pressed")).toBeVisible();
+  await expect(box(pane, "Decision: Is the badge empty?")).toBeVisible();
+  await expect(box(pane, "Decision: Did Mes.login succeed?")).toBeVisible();
+  await expect(box(pane, "Decision: Did Mes.login answer with status 401?")).toBeVisible();
+  await expect(pane.locator("svg.dg-svg.official")).toBeVisible();
+  const labels = await pane.locator(".dg-edge-label").allTextContents();
+  expect(labels.length).toBeGreaterThan(0);
+  expect(new Set(labels)).toEqual(new Set(["Yes", "No"]));
+  await expect(pane.locator(".dg-legend")).toContainText("Yes goes down, No goes right");
+  if (shots) await page.screenshot({ path: `${shots}/official-login.png` });
+
+  // The choice stays when another app opens, and a loop reads as "Each item" / "No more items".
+  await openDiagrams(page, "tool_batch_processor");
+  const pane2 = page.getByRole("region", { name: "Diagrams" });
+  await expect(pane2.getByRole("radiogroup", { name: "Diagram style" }).getByRole("radio", { name: "Official" })).toBeChecked();
+  const list2 = pane2.getByRole("navigation", { name: "Diagram list" });
+  await list2.getByRole("combobox").selectOption("all");
+  await list2.getByRole("button", { name: /When feed closes/ }).click();
+  await expect(box(pane2, /^Loop: For each r in rows/)).toBeVisible();
+  await expect(pane2.locator(".dg-edge-label", { hasText: "Each item" })).toHaveCount(1);
+  await expect(pane2.locator(".dg-edge-label", { hasText: "No more items" })).toHaveCount(1);
+  if (shots) await page.screenshot({ path: `${shots}/official-loop.png` });
+});

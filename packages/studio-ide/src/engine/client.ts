@@ -4,6 +4,7 @@ import {
   type CommandResult,
   type Diagram,
   type DiagramRef,
+  type DiagramStyle,
   type DocFile,
   type EditCommand,
   type FormatResult,
@@ -38,13 +39,13 @@ export interface EngineClient {
   /** The diagrams the current text has (A-35). */
   diagramIndex(uri: string): Promise<DiagramRef[] | undefined>;
   /** One diagram, with the named groups folded. */
-  diagram(uri: string, id: string, collapsed?: string[]): Promise<Diagram | undefined>;
+  diagram(uri: string, id: string, collapsed?: string[], style?: DiagramStyle): Promise<Diagram | undefined>;
   /** Mermaid text of one diagram, with the named groups folded. */
-  diagramMermaid(uri: string, id: string, collapsed?: string[]): Promise<string | undefined>;
+  diagramMermaid(uri: string, id: string, collapsed?: string[], style?: DiagramStyle): Promise<string | undefined>;
   /** What a diagnostic code means, with an example and the fix (Markdown, A-36). */
   explain(code: string): Promise<string | undefined>;
   /** Markdown documentation pages for the document (A-35). */
-  docs(uri: string, file: string, mocks?: string): Promise<DocFile[] | undefined>;
+  docs(uri: string, file: string, mocks?: string, style?: DiagramStyle): Promise<DocFile[] | undefined>;
   /** Stops the worker, if any. */
   dispose(): void;
 }
@@ -107,19 +108,19 @@ export class LocalEngineClient implements EngineClient {
   diagramIndex(uri: string): Promise<DiagramRef[] | undefined> {
     return run(() => this.engine.diagramIndex(uri));
   }
-  diagram(uri: string, id: string, collapsed: string[] = []): Promise<Diagram | undefined> {
-    return run(() => this.engine.diagram(uri, id, collapsed));
+  diagram(uri: string, id: string, collapsed: string[] = [], style: DiagramStyle = "modern"): Promise<Diagram | undefined> {
+    return run(() => this.engine.diagram(uri, id, collapsed, style));
   }
-  diagramMermaid(uri: string, id: string, collapsed: string[] = []): Promise<string | undefined> {
-    return run(() => this.engine.diagramMermaid(uri, id, collapsed));
+  diagramMermaid(uri: string, id: string, collapsed: string[] = [], style: DiagramStyle = "modern"): Promise<string | undefined> {
+    return run(() => this.engine.diagramMermaid(uri, id, collapsed, style));
   }
 
   explain(code: string): Promise<string | undefined> {
     return run(() => this.engine.explain(code));
   }
 
-  docs(uri: string, file: string, mocks?: string): Promise<DocFile[] | undefined> {
-    return run(() => this.engine.docs(uri, file, mocks));
+  docs(uri: string, file: string, mocks?: string, style: DiagramStyle = "modern"): Promise<DocFile[] | undefined> {
+    return run(() => this.engine.docs(uri, file, mocks, style));
   }
   dispose(): void {}
 }

@@ -295,3 +295,60 @@ fn docs_cover_the_reference_app() {
     let bare = gembarq_edit::docs::docs(&src, "mes_station_rest.gembarq", None);
     assert!(bare[0].text.contains("No mocks file was given"));
 }
+
+#[test]
+fn official_flowcharts_ask_only_yes_no_questions() {
+    use gembarq_edit::diagram::{DiagramStyle, diagram_in};
+    for name in ["mes_station_rest", "tool_batch_processor", "guided_entry"] {
+        let m = flow_model(&example(name));
+        for r in index(&m) {
+            let d = diagram_in(&m, &r.id, DiagramStyle::Official).unwrap();
+            assert_eq!(d.style, "official");
+            for n in d.nodes.iter().filter(|n| n.shape == "decision") {
+                let mut out: Vec<_> = d
+                    .edges
+                    .iter()
+                    .filter(|e| e.from == n.id)
+                    .map(|e| e.label.clone().unwrap_or_default())
+                    .collect();
+                out.sort();
+                assert_eq!(out, ["No", "Yes"], "{name} {}: {}", r.id, n.label);
+                assert!(n.label.ends_with('?'), "{}", n.label);
+            }
+        }
+    }
+}
+
+#[test]
+fn official_login_flowchart_reads_as_questions() {
+    use gembarq_edit::diagram::{DiagramStyle, diagram_in};
+    let m = flow_model(&example("mes_station_rest"));
+    let d = diagram_in(
+        &m,
+        "event:station:Login/events/login",
+        DiagramStyle::Official,
+    )
+    .unwrap();
+    let e = edges(&d);
+    for want in [
+        "When sign_in is pressed -> Is the badge empty?",
+        "Is the badge empty? -[Yes]-> Set error to \"Scan or type your badge\"",
+        "Is the badge empty? -[No]-> Set error to none",
+        "Call Mes.login -> Did Mes.login succeed?",
+        "Did Mes.login succeed? -[No]-> Did Mes.login answer with status 401?",
+        "Did Mes.login answer with status 401? -[No]-> Set error to \"Sign-in failed: {e.message}\"",
+        "Go to ShopFloor",
+    ] {
+        assert!(
+            e.iter().any(|l| l.contains(want)),
+            "missing `{want}` in\n{}",
+            e.join("\n")
+        );
+    }
+    let text = mermaid(&d);
+    assert!(
+        text.starts_with("%%{init: {\"theme\": \"neutral\""),
+        "{text}"
+    );
+    assert!(text.contains("([\"When sign_in is pressed\"])"), "{text}");
+}

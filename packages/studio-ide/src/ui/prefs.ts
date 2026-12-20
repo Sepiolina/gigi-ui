@@ -3,6 +3,7 @@
  * Every reader falls back to a default when storage is missing, full or holds junk.
  */
 
+import type { DiagramStyle } from "@gembarq/ir-types/edit";
 import { isLoopbackUrl } from "../host.js";
 import { DEFAULT_HELPER, HELPER_KEY, type HelperSettings } from "../model/helper.js";
 
@@ -113,6 +114,27 @@ export function loadHelper(storage: Read = store()): HelperSettings {
 
 export function saveHelper(settings: HelperSettings, storage: Write = store()): void {
   writeJson(HELPER_KEY, settings, storage);
+}
+
+// --- Diagram style (A-37) -------------------------------------------------------------------
+
+export const DIAGRAM_STYLE_KEY = "gembarq.studio.diagramStyle";
+
+/** `modern` unless the author picked `official`. */
+export function loadDiagramStyle(storage: Read = store()): DiagramStyle {
+  try {
+    return storage?.getItem(DIAGRAM_STYLE_KEY) === "official" ? "official" : "modern";
+  } catch {
+    return "modern";
+  }
+}
+
+export function saveDiagramStyle(style: DiagramStyle, storage: Write = store()): void {
+  try {
+    storage?.setItem(DIAGRAM_STYLE_KEY, style);
+  } catch {
+    // Applies to this window only.
+  }
 }
 
 // --- Density --------------------------------------------------------------------------------

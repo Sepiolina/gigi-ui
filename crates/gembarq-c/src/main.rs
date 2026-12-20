@@ -34,7 +34,7 @@ pub(crate) fn usage() -> &'static str {
         "  gembarq-c check [--deny-warnings] [--strict] [--format text|json] <file-or-dir...>\n",
         "  gembarq-c build [--out <path>] [--pretty] [--digest] [--deny-warnings] [--strict] <file.gembarq>\n",
         "  gembarq-c explain <code>          (for example: gembarq-c explain E2001)\n",
-        "  gembarq-c doc [--out <dir>] [--mocks <file>] [--check] <file.gembarq>\n",
+        "  gembarq-c doc [--out <dir>] [--mocks <file>] [--style modern|official] [--check] <file.gembarq>\n",
         "  gembarq-c corpus [--out <file.jsonl>] [--eval-every <n>] <file-or-dir...>\n",
         "  gembarq-c schema [--out <path>] [--descriptors-out <path>] [--edit-out <path>]\n",
         "  gembarq-c keygen [--namespace dev] [--name <name>] [--out-dir <dir>] [--force]\n",

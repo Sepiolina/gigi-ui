@@ -11,7 +11,7 @@ use std::fmt::Write as _;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-use crate::diagram::{DiagramRef, diagram, index, mermaid};
+use crate::diagram::{DiagramRef, DiagramStyle, diagram_in, index, mermaid};
 use crate::flow::{FlowBehavior, FlowField, FlowModel, FlowStation};
 
 /// First line of every generated page. Writers replace or remove only pages that start with it.
@@ -30,17 +30,23 @@ pub struct DocFile {
 /// on each page; `mocks` is the `<app>.mocks.json` text, if any, for the mock column.
 #[must_use]
 pub fn docs(source: &str, file: &str, mocks: Option<&str>) -> Vec<DocFile> {
+    docs_in(source, file, mocks, DiagramStyle::Modern)
+}
+
+/// [`docs`] with the diagrams drawn in `style` (A-37).
+#[must_use]
+pub fn docs_in(source: &str, file: &str, mocks: Option<&str>, style: DiagramStyle) -> Vec<DocFile> {
     let m = crate::flow::flow_model(source);
     let refs = index(&m);
     let mocked = mock_keys(mocks);
     let mut out = vec![DocFile {
         name: "README.md".into(),
-        text: overview(&m, &refs, file, mocked.as_ref()),
+        text: overview(&m, style, &refs, file, mocked.as_ref()),
     }];
     for s in &m.stations {
         out.push(DocFile {
             name: page_name(&s.name),
-            text: screen_page(&m, s, &refs, file),
+            text: screen_page(&m, style, s, &refs, file),
         });
     }
     out
@@ -92,8 +98,9 @@ fn first_line(doc: Option<&String>) -> String {
         .unwrap_or_default()
 }
 
-fn mermaid_block(m: &FlowModel, id: &str) -> String {
-    diagram(m, id).map_or_else(String::new, |d| format!("```mermaid\n{}```\n", mermaid(&d)))
+fn mermaid_block(m: &FlowModel, style: DiagramStyle, id: &str) -> String {
+    diagram_in(m, id, style)
+        .map_or_else(String::new, |d| format!("```mermaid\n{}```\n", mermaid(&d)))
 }
 
 fn station_label(s: &FlowStation) -> String {
@@ -183,6 +190,7 @@ fn behaviors_table(out: &mut String, list: &[(String, &FlowBehavior)]) {
 
 fn overview(
     m: &FlowModel,
+    style: DiagramStyle,
     refs: &[DiagramRef],
     file: &str,
     mocked: Option<&Vec<String>>,
@@ -228,7 +236,7 @@ fn overview(
     out.push('\n');
 
     out.push_str("## App map\n\nHow the operator moves between screens.\n\n");
-    out.push_str(&mermaid_block(m, "map"));
+    out.push_str(&mermaid_block(m, style, "map"));
     out.push('\n');
 
     let app_events: Vec<&DiagramRef> = refs
@@ -242,7 +250,7 @@ fn overview(
             if let Some(d) = &e.doc {
                 let _ = writeln!(out, "{}\n", d.trim());
             }
-            out.push_str(&mermaid_block(m, &r.id));
+            out.push_str(&mermaid_block(m, style, &r.id));
             out.push('\n');
         }
     }
@@ -331,7 +339,13 @@ fn overview(
     out.trim_end().to_string() + "\n"
 }
 
-fn screen_page(m: &FlowModel, s: &FlowStation, refs: &[DiagramRef], file: &str) -> String {
+fn screen_page(
+    m: &FlowModel,
+    style: DiagramStyle,
+    s: &FlowStation,
+    refs: &[DiagramRef],
+    file: &str,
+) -> String {
     let mut out = header(file);
     let _ = writeln!(out, "# Screen: {}\n", station_label(s));
     let _ = writeln!(out, "[Back to the overview](README.md)\n");
@@ -361,7 +375,7 @@ fn screen_page(m: &FlowModel, s: &FlowStation, refs: &[DiagramRef], file: &str) 
     {
         let _ = writeln!(out, "## Field order: {}\n", i.name);
         out.push_str("Only the current field is open. Enter (or a complete value, for fields marked auto) moves on; Backspace in an empty field goes back one step.\n\n");
-        out.push_str(&mermaid_block(m, &r.id));
+        out.push_str(&mermaid_block(m, style, &r.id));
         out.push('\n');
     }
 
@@ -369,7 +383,7 @@ fn screen_page(m: &FlowModel, s: &FlowStation, refs: &[DiagramRef], file: &str) 
         out.push_str("## What happens\n\n");
         if let Some(r) = mine.iter().find(|r| r.kind == "lanes") {
             out.push_str("### Who does what\n\n");
-            out.push_str(&mermaid_block(m, &r.id));
+            out.push_str(&mermaid_block(m, style, &r.id));
             out.push('\n');
         }
         for (r, e) in mine.iter().filter(|r| r.kind == "event").zip(&s.events) {
@@ -380,14 +394,14 @@ fn screen_page(m: &FlowModel, s: &FlowStation, refs: &[DiagramRef], file: &str) 
             if e.policy != "drop_if_busy" {
                 let _ = writeln!(out, "Runs with policy {}.\n", code(&e.policy));
             }
-            out.push_str(&mermaid_block(m, &r.id));
+            out.push_str(&mermaid_block(m, style, &r.id));
             out.push('\n');
         }
     }
 
     for r in mine.iter().filter(|r| r.kind == "state") {
         let _ = writeln!(out, "## {}\n", r.title);
-        out.push_str(&mermaid_block(m, &r.id));
+        out.push_str(&mermaid_block(m, style, &r.id));
         out.push('\n');
     }
 

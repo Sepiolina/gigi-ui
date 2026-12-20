@@ -414,27 +414,46 @@ impl Engine {
     }
 
     /// `Diagram` JSON for an id, with the groups named in `collapsed_json` (a JSON string
-    /// array) folded, or `undefined` when the id is unknown.
+    /// array) folded, or `undefined` when the id is unknown. `style` is `modern` (default) or
+    /// `official` (A-37).
     #[must_use]
-    pub fn diagram(&self, uri: &str, id: &str, collapsed_json: &str) -> Option<String> {
-        self.folded(uri, id, collapsed_json)
+    pub fn diagram(
+        &self,
+        uri: &str,
+        id: &str,
+        collapsed_json: &str,
+        style: Option<String>,
+    ) -> Option<String> {
+        self.folded(uri, id, collapsed_json, style.as_deref())
             .map(|d| serde_json::to_string(&d).expect("diagram serializes"))
     }
 
     /// Mermaid flowchart text for a diagram (same folding as `diagram`), or `undefined`.
     #[must_use]
-    pub fn diagram_mermaid(&self, uri: &str, id: &str, collapsed_json: &str) -> Option<String> {
-        self.folded(uri, id, collapsed_json)
+    pub fn diagram_mermaid(
+        &self,
+        uri: &str,
+        id: &str,
+        collapsed_json: &str,
+        style: Option<String>,
+    ) -> Option<String> {
+        self.folded(uri, id, collapsed_json, style.as_deref())
             .map(|d| gembarq_edit::diagram::mermaid(&d))
     }
 
     /// `DocFile[]` JSON: the Markdown pages `gembarq-c doc` would write for this document.
     /// `mocks` is the mocks JSON text, or empty for none.
     #[must_use]
-    pub fn docs(&self, uri: &str, file: &str, mocks: &str) -> Option<String> {
+    pub fn docs(
+        &self,
+        uri: &str,
+        file: &str,
+        mocks: &str,
+        style: Option<String>,
+    ) -> Option<String> {
         let mocks = (!mocks.trim().is_empty()).then_some(mocks);
         self.inner
-            .docs(uri, file, mocks)
+            .docs_in(uri, file, mocks, style_of(style.as_deref()))
             .map(|d| serde_json::to_string(&d).expect("doc files serialize"))
     }
 
@@ -454,8 +473,14 @@ impl Engine {
 }
 
 impl Engine {
-    fn folded(&self, uri: &str, id: &str, collapsed_json: &str) -> Option<gembarq_edit::Diagram> {
-        let d = self.inner.diagram(uri, id)?;
+    fn folded(
+        &self,
+        uri: &str,
+        id: &str,
+        collapsed_json: &str,
+        style: Option<&str>,
+    ) -> Option<gembarq_edit::Diagram> {
+        let d = self.inner.diagram_in(uri, id, style_of(style))?;
         let collapsed: std::collections::BTreeSet<String> =
             serde_json::from_str(collapsed_json).unwrap_or_default();
         Some(if collapsed.is_empty() {
@@ -464,6 +489,11 @@ impl Engine {
             gembarq_edit::diagram::collapse(&d, &collapsed)
         })
     }
+}
+
+fn style_of(s: Option<&str>) -> gembarq_edit::diagram::DiagramStyle {
+    s.and_then(gembarq_edit::diagram::DiagramStyle::parse)
+        .unwrap_or_default()
 }
 
 /// JSON Schema of the edit contract (`EditCommand`, `Snapshot`, results, …).
@@ -549,19 +579,38 @@ mod tests {
         let refs: serde_json::Value = serde_json::from_str(&e.diagram_index("d").unwrap()).unwrap();
         assert_eq!(refs[0]["id"], "map");
         let map: serde_json::Value =
-            serde_json::from_str(&e.diagram("d", "map", "[]").unwrap()).unwrap();
+            serde_json::from_str(&e.diagram("d", "map", "[]", None).unwrap()).unwrap();
         assert_eq!(map["kind"], "map");
         assert!(
-            e.diagram_mermaid("d", "map", "[]")
+            e.diagram_mermaid("d", "map", "[]", None)
                 .unwrap()
                 .starts_with("flowchart LR")
         );
-        assert!(e.diagram("d", "nope", "[]").is_none());
+        assert!(e.diagram("d", "nope", "[]", None).is_none());
         let flow: serde_json::Value = serde_json::from_str(&e.flow("d").unwrap()).unwrap();
         assert_eq!(flow["start"], "Main");
         let docs: serde_json::Value =
-            serde_json::from_str(&e.docs("d", "app.gembarq", "").unwrap()).unwrap();
+            serde_json::from_str(&e.docs("d", "app.gembarq", "", None).unwrap()).unwrap();
         assert_eq!(docs[0]["name"], "README.md");
         assert!(docs[0]["text"].as_str().unwrap().contains("app.gembarq"));
+        // A-37: the official style marks the diagram and draws the event as a yes/no flowchart.
+        let ev = refs
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|r| r["id"].as_str().unwrap().starts_with("event:"))
+            .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        let official: serde_json::Value =
+            serde_json::from_str(&e.diagram("d", &ev, "[]", Some("official".into())).unwrap())
+                .unwrap();
+        assert_eq!(official["style"], "official");
+        assert!(
+            e.diagram_mermaid("d", &ev, "[]", Some("official".into()))
+                .unwrap()
+                .contains("\"theme\": \"neutral\"")
+        );
     }
 }

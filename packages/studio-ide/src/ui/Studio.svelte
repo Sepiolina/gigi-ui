@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import type { DiagnosticView, EditCommand, Snapshot, Span } from "@gembarq/ir-types/edit";
+  import type { DiagnosticView, DiagramStyle, EditCommand, Snapshot, Span } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
   import { createTextView, type TextView } from "../editor/text-view.js";
@@ -20,7 +20,7 @@
   import { GUIDES, guideById, type GuideAction, type GuideContext } from "../model/guides.js";
   import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
-  import { loadDensity, loadHelper, loadStrict, saveDensity, saveHelper, saveStrict, type Density } from "./prefs.js";
+  import { loadDensity, loadDiagramStyle, loadHelper, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveStrict, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, shortFolder, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
   import { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
@@ -669,7 +669,7 @@
         notice = { kind: "error", text: "Fix the syntax errors first, then export the docs again." };
         return;
       }
-      const pages = await s.client.docs(s.uri, f.name, mocks);
+      const pages = await s.client.docs(s.uri, f.name, mocks, diagramStyle);
       if (!pages) return;
       const dir = await host.writeDocs(f.path, pages);
       notice = { kind: "info", text: `Wrote ${pages.length} docs pages to ${dir}. Commit them with the source.` };
@@ -756,6 +756,8 @@
   }
   let helper = $state.raw<HelperTarget | null>(null);
   let helperSettings = $state<HelperSettings>(loadHelper());
+  /** How diagrams and exported docs are drawn (A-37). */
+  let diagramStyle = $state<DiagramStyle>(loadDiagramStyle());
   /** The helper needs a host that can reach a model server and a file that parses. */
   const helperReady = $derived(typeof host.chat === "function" && store !== null && !readOnly);
 
@@ -1218,6 +1220,11 @@
               onSelectSource={selectFromDiagram}
               onRevealSource={revealFromDiagram}
               onNotice={(kind, text) => (notice = { kind, text })}
+              {diagramStyle}
+              onStyle={(st) => {
+                diagramStyle = st;
+                saveDiagramStyle(st);
+              }}
             />
           {/if}
           {#if previewOpened}

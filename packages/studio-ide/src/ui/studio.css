@@ -971,6 +971,16 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 .dg-fold text { fill: var(--st-muted); font-size: 10.5px; font-weight: 650; text-anchor: middle; }
 .dg-fold:hover rect, .dg-fold.folded rect { stroke: var(--st-accent); }
 .dg-fold.folded text { fill: var(--st-accent); }
+/* Official style (A-37): black-and-white flowchart in the theme's text colour. */
+.dg-svg.official .dg-edge path { stroke: var(--st-fg); stroke-width: 1.2; }
+.dg-svg.official .dg-arrowhead { fill: var(--st-fg); }
+.dg-svg.official .dg-edge.hot path { stroke: var(--st-accent); stroke-width: 2; }
+.dg-svg.official .dg-edge-label { fill: var(--st-fg); font-weight: 650; }
+.dg-svg.official .dg-node .dg-shape { fill: var(--st-panel); stroke: var(--st-fg); stroke-width: 1.3; }
+.dg-svg.official .dg-node:hover .dg-shape { stroke: var(--st-accent); }
+.dg-svg.official .dg-node:focus-visible .dg-shape,
+.dg-svg.official .dg-node.selected .dg-shape { stroke: var(--st-accent); stroke-width: 2.5; }
+.dg-svg.official .dg-node.selected .dg-shape { fill: var(--st-accent-soft); }
 .dg-status { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px 10px; border-top: 1px solid var(--st-border); font-size: 12px; }
 .dg-sel { flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .dg-sel b { font-weight: 600; white-space: nowrap; }
@@ -982,6 +992,9 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 .dg-legend .sw.shape-decision { background: rgb(179 146 240 / 0.25); }
 .dg-legend .sw.shape-call { background: rgb(68 190 201 / 0.25); }
 .dg-legend .sw.shape-goto { background: var(--st-accent-soft); }
+.dg-legend .sw.sw-official { background: var(--st-panel); border: 1.3px solid var(--st-fg); border-radius: 0; }
+.dg-legend .sw.sw-terminal { border-radius: 5px; }
+.dg-legend .sw.sw-diamond { width: 10px; height: 10px; transform: rotate(45deg); margin: 0 2px; }
 [data-density="compact"] .dg-list { width: 208px; }
 [data-density="compact"] .dg-item { padding: 4px 8px; }
 [data-density="compact"] .dg-toolbar { min-height: 36px; padding: 3px 8px; }

@@ -112,3 +112,27 @@ fn custom_out_dir_and_bad_input() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("fix the syntax errors first"));
 }
+
+#[test]
+fn official_style_writes_yes_no_flowcharts() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = dir.path().join("mes_station_rest.gembarq");
+    fs::copy(repo_root().join("examples/mes_station_rest.gembarq"), &src).unwrap();
+    let out = doc(&["--style", "official"], &src);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let login = fs::read_to_string(dir.path().join("docs/screen-login.md")).unwrap();
+    assert!(login.contains("\"theme\": \"neutral\""), "{login}");
+    assert!(login.contains("{\"Did Mes.login succeed?\"}"), "{login}");
+    // `--check` compares in the same style.
+    assert!(
+        doc(&["--style", "official", "--check"], &src)
+            .status
+            .success()
+    );
+    assert!(!doc(&["--check"], &src).status.success());
+    assert_eq!(doc(&["--style", "fancy"], &src).status.code(), Some(2));
+}

@@ -1,5 +1,7 @@
 import type { Diagram, DiagnosticView } from "@gembarq/ir-types/edit";
 import { describe, expect, it } from "vitest";
+import { LocalEngineClient } from "../engine/client.js";
+import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
 import { diagramSvg, edgePath, groupSizes, layoutDiagram, problemsByNode, wrapLabel } from "./diagram-layout.js";
 
 const flow: Diagram = {
@@ -105,5 +107,95 @@ describe("diagram layout (A-35)", () => {
 
   it("rounds corners of edge paths", () => {
     expect(edgePath([{ x: 0, y: 0 }, { x: 0, y: 20 }, { x: 20, y: 20 }])).toBe("M0 0L0 14Q0 20 6 20L20 20");
+  });
+});
+
+/** An official event flowchart (A-37): a loop, a question inside it, and an end. */
+const official: Diagram = {
+  id: "event:y",
+  kind: "event",
+  title: "Line · When scan is pressed",
+  direction: "TB",
+  style: "official",
+  nodes: [
+    { id: "s", label: "When scan is pressed", shape: "start" },
+    { id: "q", label: "Is the badge empty?", shape: "decision" },
+    { id: "l", label: "For each part in parts", shape: "loop" },
+    { id: "c", label: "Is the part rejected?", shape: "decision" },
+    { id: "a", label: "Play the Fail sound", shape: "action" },
+    { id: "e", label: "End", shape: "end" },
+  ],
+  edges: [
+    { from: "s", to: "q", style: "solid" },
+    { from: "q", to: "l", label: "Yes", style: "solid" },
+    { from: "q", to: "e", label: "No", style: "solid" },
+    { from: "l", to: "c", label: "Each item", style: "solid" },
+    { from: "c", to: "a", label: "Yes", style: "solid" },
+    { from: "c", to: "l", label: "No", style: "solid" },
+    { from: "a", to: "l", label: "Next item", style: "solid" },
+    { from: "l", to: "e", label: "No more items", style: "solid" },
+  ],
+  lanes: [],
+};
+
+describe("official diagram style (A-37)", () => {
+  it("sends Yes out of the bottom corner and No out of the right corner", async () => {
+    const l = await layoutDiagram(official);
+    expect(l.official).toBe(true);
+    const node = new Map(l.nodes.map((n) => [n.id, n]));
+    const near = (a: number, b: number) => Math.abs(a - b) < 0.6;
+    for (const e of l.edges) {
+      const a = node.get(e.from)!;
+      const b = node.get(e.to)!;
+      const start = e.points[0]!;
+      const end = e.points[e.points.length - 1]!;
+      if (e.label === "No" || e.label === "No more items") {
+        // The right corner.
+        expect(near(start.x, a.x + a.w) && near(start.y, a.y + a.h / 2), `${e.from}→${e.to} starts at ${JSON.stringify(start)}`).toBe(true);
+      } else {
+        // The middle of the bottom side (a diamond's bottom corner).
+        expect(near(start.x, a.x + a.w / 2) && near(start.y, a.y + a.h), `${e.from}→${e.to} starts at ${JSON.stringify(start)}`).toBe(true);
+      }
+      const back = b.shape === "loop" && l.nodes.indexOf(a) > l.nodes.indexOf(b);
+      if (back) expect(near(end.x, b.x) && near(end.y, b.y + b.h / 2)).toBe(true);
+      else expect(near(end.x, b.x + b.w / 2) && near(end.y, b.y), `${e.from}→${e.to} ends at ${JSON.stringify(end)}`).toBe(true);
+      // Square bends only.
+      for (let i = 1; i < e.points.length; i++) {
+        const p = e.points[i - 1]!;
+        const q = e.points[i]!;
+        expect(near(p.x, q.x) || near(p.y, q.y)).toBe(true);
+      }
+    }
+  });
+
+  it("draws true diamonds and exports black on white", async () => {
+    const l = await layoutDiagram(official);
+    const q = l.nodes.find((n) => n.id === "q")!;
+    expect(q.lines.every((line) => line.length <= 18)).toBe(true);
+    const svg = diagramSvg(l, "Line");
+    expect(svg).toContain(`M${q.w / 2} 0L${q.w} ${q.h / 2}L${q.w / 2} ${q.h}L0 ${q.h / 2}Z`);
+    expect(svg).toContain('stroke="#000000"');
+    expect(svg).not.toContain("Q");
+    expect(svg).toContain(">Yes</text>");
+  });
+});
+
+describe.runIf(wasmAvailable)("official flowcharts of the examples (A-37)", () => {
+  it("never send a No branch back to the left, except up to a loop", async () => {
+    for (const ex of ["mes_station_rest", "tool_batch_processor", "guided_entry"]) {
+      const c = new LocalEngineClient(loadWasm());
+      const uri = `file:///${ex}.gembarq`;
+      await c.open(uri, readRepoFile(`examples/${ex}.gembarq`));
+      for (const r of (await c.diagramIndex(uri))!.filter((x) => x.id.startsWith("event:"))) {
+        const l = await layoutDiagram((await c.diagram(uri, r.id, [], "official"))!);
+        const by = new Map(l.nodes.map((n) => [n.id, n]));
+        for (const e of l.edges.filter((x) => x.label === "No")) {
+          const a = by.get(e.from)!;
+          const b = by.get(e.to)!;
+          if (b.shape === "loop") continue;
+          expect(b.x + b.w / 2, `${ex}: ${r.title}: ${a.label} → ${b.label}`).toBeGreaterThanOrEqual(a.x + a.w / 2 - 1);
+        }
+      }
+    }
   });
 });

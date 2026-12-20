@@ -103,6 +103,7 @@
 >
   <svg
     class="dg-svg"
+    class:official={layout.official}
     role="group"
     aria-label={title}
     width={Math.ceil(layout.width * zoom)}
@@ -123,7 +124,7 @@
     {/each}
     {#each layout.edges as e, i (i)}
       <g class="dg-edge" class:dashed={e.dashed} class:hot={selected !== null && (e.from === selected || e.to === selected)}>
-        <path d={edgePath(e.points)} marker-end="url(#{uid}-arrow)" />
+        <path d={edgePath(e.points, layout.official ? 0 : 6)} marker-end="url(#{uid}-arrow)" />
         {#if e.labelAt && e.label}
           <rect class="dg-edge-label-bg" x={e.labelAt.x} y={e.labelAt.y} width={e.labelAt.w} height={e.labelAt.h} rx="3" />
           <text class="dg-edge-label" x={e.labelAt.x + e.labelAt.w / 2} y={e.labelAt.y + e.labelAt.h - 4}>{e.label}</text>
@@ -147,8 +148,8 @@
         onkeydown={(e) => onNodeKey(e, n)}
       >
         <title>{n.detail ? `${n.label}\n\n${n.detail}` : n.label}</title>
-        <path class="dg-shape" d={shapePath(n.shape, n.w, n.h)} />
-        {#each labelSvg(n) as t, li (li)}
+        <path class="dg-shape" d={shapePath(n.shape, n.w, n.h, layout.official)} />
+        {#each labelSvg(n, layout.official) as t, li (li)}
           <text x={t.x} y={t.y}>{t.text}</text>
         {/each}
         {#if problem}

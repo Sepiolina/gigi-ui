@@ -490,6 +490,11 @@
             "$ref": "#/definitions/DiagramNode"
           }
         },
+        "style": {
+          "description": "`modern` or `official` (A-37): how Studio and Mermaid draw it. Official event flowcharts also ask only yes/no questions.",
+          "default": "modern",
+          "type": "string"
+        },
         "title": {
           "description": "Title.",
           "type": "string"
