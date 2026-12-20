@@ -1,6 +1,7 @@
 <script lang="ts">
   import { quickChoices, testPattern } from "../model/catalog.js";
   import type { PropRow } from "../model/inspector.js";
+  import HelpTip from "./HelpTip.svelte";
 
   interface Props {
     row: PropRow;
@@ -53,7 +54,7 @@
 
 <div class="prop" class:unset={row.exprSrc === null} class:unknown={row.unknown}>
   <label>
-    <span class="name">{row.name}{#if row.required}<span class="req" title="required">*</span>{/if}</span>
+    <span class="name">{row.name}{#if row.required}<span class="req" title="required">*</span>{/if}{#if row.doc}<HelpTip text={row.doc} topic={row.name} />{/if}</span>
     {#if row.ty}<span class="ty">{row.ty}</span>{/if}
     <input
       type="text"

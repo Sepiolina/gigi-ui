@@ -59,6 +59,9 @@ pub struct PropDescriptor {
     /// Whether this property performs two-way writes back to a bound state place (`bind:`).
     #[serde(default)]
     pub writes: bool,
+    /// One-line help Studio shows next to the setting (A-33). Not used by the compiler.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
 }
 
 /// Single binder parameter delivered by a trigger or action.

@@ -4,10 +4,10 @@
   "singleton": null,
   "scopes": ["station"],
   "props": {
-    "steps": { "ty": "List<Widget>", "required": true },
-    "auto_advance": { "ty": "Bool", "required": false, "default": false },
-    "back_on_empty": { "ty": "Bool", "required": false, "default": true },
-    "reopen_done": { "ty": "Bool", "required": false, "default": false }
+    "steps": { "ty": "List<Widget>", "required": true, "doc": "Widgets the operator fills in order; each unlocks when the one before is done." },
+    "auto_advance": { "ty": "Bool", "required": false, "default": false, "doc": "Moves on as soon as a field's value matches its pattern, without Enter." },
+    "back_on_empty": { "ty": "Bool", "required": false, "default": true, "doc": "Backspace in an empty field reopens the previous one." },
+    "reopen_done": { "ty": "Bool", "required": false, "default": false, "doc": "Lets the operator click a finished field to change it." }
   },
   "triggers": {
     "completed": { "binders": [] },

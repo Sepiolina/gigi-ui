@@ -4,8 +4,8 @@
   "singleton": null,
   "scopes": ["app", "station"],
   "props": {
-    "source": { "ty": "SseEndpoint", "required": true },
-    "reconnect": { "ty": "Bool", "required": false, "default": true }
+    "source": { "ty": "SseEndpoint", "required": true, "doc": "The SSE endpoint to listen to." },
+    "reconnect": { "ty": "Bool", "required": false, "default": true, "doc": "Reconnects by itself when the stream drops." }
   },
   "triggers": {
     "message": { "binders": [{ "name": "value", "ty": "StreamItem" }] },

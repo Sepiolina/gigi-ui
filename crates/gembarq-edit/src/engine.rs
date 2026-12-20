@@ -413,6 +413,45 @@ impl Engine {
         Ok(Self::to_public_edits(&doc.map, &edits))
     }
 
+    /// What the app does, for diagrams and documentation (A-35). Built from the current text,
+    /// errors and all.
+    #[must_use]
+    pub fn flow(&self, uri: &str) -> Option<crate::flow::FlowModel> {
+        let doc = self.docs.get(uri)?;
+        let vb = ViewBuilder {
+            text: &doc.text,
+            map: &doc.map,
+            version: doc.version,
+        };
+        let root = doc.parse.syntax();
+        let view = vb.build(&root);
+        Some(crate::flow::FlowBuilder::new(&vb, &view).build(&root, &view))
+    }
+
+    /// The diagrams this document has (A-35).
+    #[must_use]
+    pub fn diagram_index(&self, uri: &str) -> Option<Vec<crate::diagram::DiagramRef>> {
+        self.flow(uri).map(|m| crate::diagram::index(&m))
+    }
+
+    /// One diagram by id (see [`crate::diagram::index`]).
+    #[must_use]
+    pub fn diagram(&self, uri: &str, id: &str) -> Option<crate::diagram::Diagram> {
+        self.flow(uri).and_then(|m| crate::diagram::diagram(&m, id))
+    }
+
+    /// Markdown documentation pages for an open document (same output as `gembarq-c doc`).
+    /// `file` names the source in the generated header; `mocks` is the mocks JSON, if any.
+    #[must_use]
+    pub fn docs(
+        &self,
+        uri: &str,
+        file: &str,
+        mocks: Option<&str>,
+    ) -> Option<Vec<crate::docs::DocFile>> {
+        self.text(uri).map(|t| crate::docs::docs(t, file, mocks))
+    }
+
     /// Span of the node a reference points to (for reveal/selection), if it still resolves.
     #[must_use]
     pub fn resolve(&self, uri: &str, node: &NodeRef) -> Option<Span> {

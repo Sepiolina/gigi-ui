@@ -4,6 +4,7 @@ import {
   WorkerEngineClient,
   type Endpoint,
   type EngineClient,
+  type StudioExample,
   type StudioHost,
 } from "@gembarq/studio-ide";
 import { TauriStudioHost, isTauri } from "./tauri-host.js";
@@ -40,3 +41,31 @@ export async function pickHost(search: string): Promise<StudioHost> {
   }
   return new BrowserStudioHost();
 }
+
+/** The three reference apps, offered on the welcome screen as unsaved copies (A-33). */
+export const EXAMPLES: readonly StudioExample[] = [
+  {
+    id: "mes_station_rest",
+    title: "MES station (REST)",
+    blurb: "Badge sign-in, work order scan and API calls with mock answers",
+    load: async () => ({
+      source: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
+      mocks: (await import("../../../examples/mes_station_rest.mocks.json?raw")).default,
+    }),
+  },
+  {
+    id: "tool_batch_processor",
+    title: "Tool batch processor",
+    blurb: "File upload, a live log feed and a result table, with mock answers",
+    load: async () => ({
+      source: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
+      mocks: (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default,
+    }),
+  },
+  {
+    id: "guided_entry",
+    title: "Guided entry (InputFlow)",
+    blurb: "Fields that unlock one after another as the operator fills them",
+    load: async () => ({ source: (await import("../../../examples/guided_entry.gembarq?raw")).default }),
+  },
+];

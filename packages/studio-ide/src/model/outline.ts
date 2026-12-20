@@ -93,8 +93,8 @@ export function buildOutline(view: ViewModel): OutlineItem[] {
   const app: OutlineItem[] = view.app
     ? [{
         key: view.app.node.path,
-        label: `app ${view.app.nameSrc}`,
-        detail: view.app.versionSrc,
+        label: unquote(view.app.nameSrc),
+        detail: `v${unquote(view.app.versionSrc)}`,
         kind: "app",
         path: view.app.node.path,
         span: view.app.span,
@@ -178,4 +178,10 @@ export function ancestorKeys(items: readonly OutlineItem[], path: string): strin
   };
   walk(items, []);
   return out;
+}
+
+/** A plain string literal as its text (`"MES Station"` → `MES Station`); anything else as written. */
+export function unquote(src: string): string {
+  const m = /^"((?:[^"\\{}]|\\.)*)"$/.exec(src.trim());
+  return m ? m[1]!.replace(/\\(.)/g, "$1") : src;
 }

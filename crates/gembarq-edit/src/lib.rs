@@ -15,7 +15,10 @@
 pub mod api;
 mod commands;
 mod cst;
+pub mod diagram;
+pub mod docs;
 mod engine;
+pub mod flow;
 mod format;
 mod ops;
 pub mod path;
@@ -30,7 +33,9 @@ pub use crate::api::{
     StateFieldSpec, SymbolInfo, SymbolRef, TextApplied, TextResult, TokenLegend, WidgetSpec,
     edit_json_schema_pretty,
 };
+pub use crate::diagram::{Diagram, DiagramRef};
 pub use crate::engine::Engine;
+pub use crate::flow::{FlowModel, flow_model};
 pub use crate::text::{OffsetEncoding, TextEdit, apply_edits, invert_edits};
 pub use crate::view::ViewModel;
 

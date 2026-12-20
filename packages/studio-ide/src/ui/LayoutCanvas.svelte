@@ -23,8 +23,12 @@
     type Breakpoint,
     type PaletteItem,
     type Rect,
+    stepZoom,
+    ZOOM_STEPS,
   } from "../model/canvas.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
+  import ProblemDot from "./ProblemDot.svelte";
+  import { getProblemsCtx } from "./problems-ctx.js";
   import { WIDGET_GROUPS, matchesWidget, widgetInfo } from "../model/catalog.js";
   import StatePreview from "./StatePreview.svelte";
   import Icon from "./Icon.svelte";
@@ -42,9 +46,11 @@
     run: (cmd: EditCommand) => Promise<string | null>;
     onSelect: (path: string) => void;
     onStation: (name: string) => void;
+    /** Opens the screen templates (A-33). */
+    onAddScreen?: () => void;
   }
 
-  let { store, view, viewVersion, station, selected, readOnly, sourceFile, run, onSelect, onStation }: Props = $props();
+  let { store, view, viewVersion, station, selected, readOnly, sourceFile, run, onSelect, onStation, onAddScreen }: Props = $props();
 
   // ---- IR from the worker ---------------------------------------------------------------
 
@@ -139,7 +145,27 @@
   let stageEl = $state<HTMLElement | undefined>(undefined);
   let contentEl = $state<HTMLElement | undefined>(undefined);
   let frameEl = $state<HTMLElement | undefined>(undefined);
-  const scale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 32) / bp.width)));
+  /** Fit-to-width scale, or a fixed zoom the author picked (A-32). */
+  const fitScale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 32) / bp.width)));
+  let zoom = $state<"fit" | number>("fit");
+  const scale = $derived(zoom === "fit" ? fitScale : zoom);
+
+  function zoomBy(dir: 1 | -1): void {
+    zoom = stepZoom(scale, dir);
+  }
+
+  // Ctrl/Cmd + mouse wheel zooms the stage (a non-passive listener, so the page does not zoom).
+  $effect(() => {
+    const el = stageEl;
+    if (!el) return;
+    const onWheel = (e: WheelEvent): void => {
+      if (!(e.ctrlKey || e.metaKey) || e.deltaY === 0) return;
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  });
 
   type Box = { left: number; top: number; width: number; height: number };
   let selBox = $state<Box | null>(null);
@@ -184,8 +210,51 @@
     stepBadges = out;
   }
 
+  // Red dots on widgets with problems (A-33). Matched by position and kind against the last
+  // IR that built, so a widget whose prop has an error still gets its dot.
+  const problems = getProblemsCtx();
+  const looseIds = $derived.by(() => {
+    const st = ir?.stations.find((s) => s.name === station);
+    return st && stationView ? zipWidgets(st.layout, stationView.widgets) : new Map<number, WidgetView>();
+  });
+  type Dot = { path: string; what: string; left: number; top: number };
+  let dots = $state<Dot[]>([]);
+
+  /**
+   * A leaf widget's visible content: a Button fills only part of its grid cell, so the dot goes
+   * on the button, not on the cell's far corner. Containers use their own box.
+   */
+  function contentRect(el: HTMLElement, kind: string): DOMRect | Rect {
+    const kids = DROP_CONTAINERS.has(kind) ? [] : [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    if (kids.length === 0) return el.getBoundingClientRect();
+    return {
+      left: Math.min(...kids.map((r) => r.left)),
+      top: Math.min(...kids.map((r) => r.top)),
+      right: Math.max(...kids.map((r) => r.right)),
+      bottom: Math.max(...kids.map((r) => r.bottom)),
+    };
+  }
+
+    function measureDots(): void {
+    const placed = problems?.placed.byPath;
+    const out: Dot[] = [];
+    if (placed && placed.size > 0) {
+      for (const [id, w] of looseIds) {
+        if (!placed.has(w.node.path)) continue;
+        const el = elFor(id);
+        if (!el) continue;
+        const box = rel(contentRect(el, w.kind));
+        out.push({ path: w.node.path, what: `${w.kind}${w.id ? ` #${w.id}` : ""}`, left: box.left + box.width, top: box.top });
+      }
+    }
+    dots = out;
+  }
+
   function measure(): void {
-    if (contentEl) measureSteps();
+    if (contentEl) {
+      measureSteps();
+      measureDots();
+    }
     if (!contentEl || !selectedWidget) {
       selBox = null;
       return;
@@ -195,7 +264,7 @@
   }
 
   $effect(() => {
-    void [rev, scale, bp, selectedWidget, runtime, flows];
+    void [rev, scale, bp, selectedWidget, runtime, flows, problems?.placed, looseIds];
     void tick().then(() => requestAnimationFrame(measure));
   });
 
@@ -411,6 +480,12 @@
   }
 
   function onKeydown(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && ["=", "+", "-", "0"].includes(e.key)) {
+      e.preventDefault();
+      if (e.key === "0") zoom = "fit";
+      else zoomBy(e.key === "-" ? -1 : 1);
+      return;
+    }
     if ((e.key === "Delete" || e.key === "Backspace") && selectedWidget && live) {
       e.preventDefault();
       void run({ kind: "delete_node", node: selectedWidget.w.node }).then((err) => (notice = err));
@@ -435,12 +510,24 @@
         {#each view.stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
       </select>
     </label>
+    {#if onAddScreen}
+      <button class="icon-btn" aria-label="Add a screen…" title="Add a screen from a template" aria-haspopup="dialog" disabled={readOnly} onclick={onAddScreen}><Icon name="plus" size={15} /></button>
+    {/if}
     <div class="segmented" role="radiogroup" aria-label="Breakpoint">
       {#each BREAKPOINTS as b (b.id)}
         <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} title="Screen size {b.label}" onclick={() => (bp = b)}>{b.label}</button>
       {/each}
     </div>
-    <span class="zoom" title="Zoom to fit">{Math.round(scale * 100)}%</span>
+    <div class="zoom-ctl" role="group" aria-label="Zoom">
+      <button class="icon-btn small" aria-label="Zoom out" title="Zoom out (Ctrl+−, or Ctrl+wheel)" disabled={scale <= ZOOM_STEPS[0]!} onclick={() => zoomBy(-1)}>−</button>
+      <button
+        class="zoom"
+        aria-label="Zoom {Math.round(scale * 100)}%"
+        title={zoom === "fit" ? "Fitted to the width. Click for 100%" : "Click to fit the width (Ctrl+0)"}
+        onclick={() => (zoom = zoom === "fit" ? 1 : "fit")}
+      >{zoom === "fit" ? "Fit · " : ""}{Math.round(scale * 100)}%</button>
+      <button class="icon-btn small" aria-label="Zoom in" title="Zoom in (Ctrl+=, or Ctrl+wheel)" disabled={scale >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onclick={() => zoomBy(1)}>+</button>
+    </div>
     {#if selectedWidget && inGrid && span}
       <span class="tb-divider" aria-hidden="true"></span>
       <span class="span-stepper" aria-label="Span">
@@ -522,6 +609,11 @@
         {#if !dragging}
           {#each stepBadges as b (b.key)}
             <span class="step-badge" data-flow-index={b.flowIndex % 3} style:left="{b.left}px" style:top="{b.top}px" title={b.title} aria-label={b.title}>{b.label}</span>
+          {/each}
+        {/if}
+        {#if !dragging}
+          {#each dots as d (d.path)}
+            <span class="canvas-dot" style:left="{d.left}px" style:top="{d.top}px"><ProblemDot path={d.path} what={d.what} /></span>
           {/each}
         {/if}
         {#if selBox && !dragging}

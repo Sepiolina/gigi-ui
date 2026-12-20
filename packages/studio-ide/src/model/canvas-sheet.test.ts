@@ -11,8 +11,10 @@ import {
   palette,
   parseSpan,
   setSpan,
+  stepZoom,
   widgetParent,
   zipWidgets,
+  ZOOM_STEPS,
 } from "./canvas.js";
 import { joinConditions, policyLabel, segments, splitConditions, stmtMoveIndex } from "./sheet.js";
 import { fromWire, previewFields, toWire } from "./state-preview.js";
@@ -25,6 +27,15 @@ const stmt = (kind: string, i: number): StmtView => ({
 });
 
 describe("canvas model", () => {
+  it("steps the zoom from a fitted value to the next level and stops at the ends (A-32)", () => {
+    expect(stepZoom(0.38, 1)).toBe(0.5);
+    expect(stepZoom(0.38, -1)).toBe(0.33);
+    expect(stepZoom(1, 1)).toBe(1.25);
+    expect(stepZoom(1, -1)).toBe(0.9);
+    expect(stepZoom(ZOOM_STEPS[0]!, -1)).toBe(ZOOM_STEPS[0]);
+    expect(stepZoom(2, 1)).toBe(2);
+  });
+
   it("computes drop indexes for grid rows and flex axes", () => {
     // Two rows: [a b] [c].
     const rects = [

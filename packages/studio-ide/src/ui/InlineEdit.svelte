@@ -20,9 +20,11 @@
     /** Text a new row starts with (a picked template), and where the cursor goes in it. */
     initial?: string;
     cursor?: number;
+    /** Plain-language text shown instead of the source when not editing (A-32). */
+    display?: string | null;
   }
 
-  let { value, label, placeholder = "", readOnly = false, editing = $bindable(false), chip = "", onCommit, onCancel, initial, cursor }: Props = $props();
+  let { value, label, placeholder = "", readOnly = false, editing = $bindable(false), chip = "", onCommit, onCancel, initial, cursor, display = null }: Props = $props();
 
   let draft = $state("");
   let error = $state<string | null>(null);
@@ -98,7 +100,16 @@
     {#if error}<span class="error" role="alert">{error}</span>{/if}
   </span>
 {:else}
-  <button type="button" class="chip {chip}" class:empty={!value} aria-label={`${label}: ${value || placeholder}`} disabled={readOnly && !value} onclick={start} title={readOnly ? value : "Click to edit"}>
-    {value || placeholder}
+  <button
+    type="button"
+    class="chip {chip}"
+    class:empty={!value}
+    class:words={!!display}
+    aria-label={`${label}: ${value || placeholder}`}
+    disabled={readOnly && !value}
+    onclick={start}
+    title={display ? `${value}${readOnly ? "" : " · click to edit"}` : readOnly ? value : "Click to edit"}
+  >
+    {display || value || placeholder}
   </button>
 {/if}

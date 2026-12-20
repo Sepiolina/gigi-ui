@@ -11,4 +11,20 @@ export interface StudioApi {
   save(): Promise<boolean>;
   /** Selects a node by semantic path (tree, Inspector and text view follow). */
   select(path: string): void;
+  /**
+   * Asks Save / Don't save / Cancel when there are unsaved changes (A-32). Resolves `true`
+   * when the window may close (saved, discarded, or nothing to save).
+   */
+  confirmClose(): Promise<boolean>;
+}
+
+/** A reference app offered on the welcome screen (A-33). It opens as an unsaved copy. */
+export interface StudioExample {
+  /** File stem (`mes_station_rest`). */
+  readonly id: string;
+  readonly title: string;
+  /** One line on what it shows. */
+  readonly blurb: string;
+  /** Source text and, if it has one, its `<id>.mocks.json`. */
+  load(): Promise<{ readonly source: string; readonly mocks?: string | undefined }>;
 }

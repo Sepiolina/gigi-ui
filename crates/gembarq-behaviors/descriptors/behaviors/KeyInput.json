@@ -4,7 +4,7 @@
   "singleton": null,
   "scopes": ["app", "station"],
   "props": {
-    "hotkeys": { "ty": "List<Key>", "required": false },
+    "hotkeys": { "ty": "List<Key>", "required": false, "doc": "Keys that fire the hotkey trigger, such as [Key.F12]." },
     "wedge": {
       "ty": "{ prefix: Key?, suffix: Key, min_length: Int?, max_gap: Duration? }",
       "required": false

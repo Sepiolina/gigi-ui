@@ -121,3 +121,23 @@ describe("InputFlow in Studio (A-31)", () => {
   });
 });
 
+
+describe("plain-language actions (A-32)", () => {
+  it("reads common action rows in words and leaves the rest as code", async () => {
+    const { describeAction, policyWords } = await import("./catalog.js");
+    expect(describeAction("set local.phase = Phase.Busy")).toBe("Set phase to Phase.Busy");
+    expect(describeAction("set global.operator_id = r.id")).toBe("Set global operator_id to r.id");
+    expect(describeAction("reset global.operator_name")).toBe("Reset global operator_name");
+    expect(describeAction("global.scans_today += 1")).toBe("Add 1 to global scans_today");
+    expect(describeAction("goto Login")).toBe("Go to Login");
+    expect(describeAction("stop")).toBe("Stop here");
+    expect(describeAction('toast.success("Saved")')).toBe('Show success "Saved"');
+    expect(describeAction("audio.play(Cue.Error)")).toBe("Play the Error sound");
+    expect(describeAction("poll.restart()")).toBe("Restart poll");
+    expect(describeAction("receive.next()")).toBe("Confirm the current step of receive");
+    expect(describeAction("match await Mes.login(x) {")).toBeNull();
+    expect(describeAction("uploader.upload(a, b)")).toBeNull();
+    expect(policyWords("queue").label).toBe("If busy: wait in line");
+    expect(policyWords("drop_if_busy").tip).toContain("drop_if_busy");
+  });
+});

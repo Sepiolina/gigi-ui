@@ -63,17 +63,31 @@ export {
   MemoryStudioHost,
   dirOf,
   packageNameFor,
+  projectRequestProblem,
   textHash,
+  type CreateProjectRequest,
   type PublishRequest,
   type PublishResult,
   type PublishTarget,
   type SigningKey,
+  type KeyTrust,
+  type TrustFileWrite,
+  type DocFile,
   type ExternalChange,
   type SaveResult,
   type StudioFile,
   type StudioHost,
 } from "./host.js";
-export type { StudioApi } from "./ui/api.js";
+export type { StudioApi, StudioExample } from "./ui/api.js";
+export {
+  cleanAppName,
+  newAppSource,
+  projectNameProblem,
+  projectSlug,
+  scaffoldProject,
+  type ProjectFile,
+  type ProjectScaffold,
+} from "./model/project.js";
 
 /** What Studio is built on (renderer themes for Preview, mock host kind). */
 export function describeStudio(): {

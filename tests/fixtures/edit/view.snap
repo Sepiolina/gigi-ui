@@ -4,6 +4,7 @@ expression: body
 ---
 {
   "app": {
+    "doc": "Edit-engine fixture: comments and hand formatting must survive edits elsewhere.",
     "node": {
       "path": "app",
       "version": 0

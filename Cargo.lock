@@ -1548,12 +1548,14 @@ dependencies = [
  "gembarq-sema",
  "gembarq-syntax",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
 name = "gembarq-edit"
 version = "0.1.0"
 dependencies = [
+ "gembarq-behaviors",
  "gembarq-sema",
  "gembarq-syntax",
  "insta",

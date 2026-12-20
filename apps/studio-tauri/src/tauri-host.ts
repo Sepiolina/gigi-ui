@@ -1,12 +1,16 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
+  CreateProjectRequest,
+  DocFile,
   ExternalChange,
   PublishRequest,
   PublishResult,
+  KeyTrust,
   SaveResult,
   SigningKey,
   StudioFile,
   StudioHost,
+  TrustFileWrite,
 } from "@gembarq/studio-ide";
 
 const cmd = (name: string) => `plugin:gembarq-studio|${name}`;
@@ -24,6 +28,18 @@ export class TauriStudioHost implements StudioHost {
 
   openDialog(): Promise<StudioFile | null> {
     return invoke<StudioFile | null>(cmd("open_dialog"));
+  }
+
+  openPath(path: string): Promise<StudioFile> {
+    return invoke<StudioFile>(cmd("open_path"), { path });
+  }
+
+  createProject(req: CreateProjectRequest): Promise<StudioFile | null> {
+    return invoke<StudioFile | null>(cmd("create_project"), {
+      folder: req.folder,
+      files: req.files,
+      main: req.main,
+    });
   }
 
   async save(path: string, text: string, expectedHash?: string): Promise<SaveResult> {
@@ -67,6 +83,31 @@ export class TauriStudioHost implements StudioHost {
 
   signingKeys(): Promise<SigningKey[]> {
     return invoke<SigningKey[]>(cmd("signing_keys"));
+  }
+
+  keyFolder(): Promise<string | null> {
+    return invoke<string | null>(cmd("key_folder"));
+  }
+
+  createSigningKey(name: string): Promise<KeyTrust> {
+    return invoke<KeyTrust>(cmd("create_signing_key"), { name });
+  }
+
+  keyTrust(name: string): Promise<KeyTrust> {
+    return invoke<KeyTrust>(cmd("key_trust"), { name });
+  }
+
+  saveTrustFile(name: string): Promise<TrustFileWrite | null> {
+    return invoke<TrustFileWrite | null>(cmd("save_trust_file"), { name });
+  }
+
+  exportFile(suggestedName: string, data: string | Uint8Array): Promise<string | null> {
+    const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+    return invoke<string | null>(cmd("export_file"), { suggestedName, data: Array.from(bytes) });
+  }
+
+  writeDocs(sourcePath: string, files: readonly DocFile[]): Promise<string> {
+    return invoke<string>(cmd("write_docs"), { sourcePath, files });
   }
 
   pickFolder(): Promise<string | null> {

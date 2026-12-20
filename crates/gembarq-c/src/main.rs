@@ -1,4 +1,4 @@
-//! `gembarq-c` CLI binary (`parse`, `fmt`, `check`, `build`, `pack`, `sign`, `verify`, `keygen`, `inspect`).
+//! `gembarq-c` CLI binary (`parse`, `fmt`, `check`, `build`, `doc`, `pack`, `sign`, `verify`, `keygen`, `inspect`).
 //!
 //! Subcommands are implemented incrementally across PR-02 through PR-10 (RFC-001 §4.1, §13).
 
@@ -6,6 +6,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+mod doc_cmd;
 mod pkg_cmds;
 
 fn banner() -> String {
@@ -30,6 +31,7 @@ pub(crate) fn usage() -> &'static str {
         "  gembarq-c fmt [--check] [--stdout] <file-or-dir...>\n",
         "  gembarq-c check [--deny-warnings] <file-or-dir...>\n",
         "  gembarq-c build [--out <path>] [--pretty] [--digest] [--deny-warnings] <file.gembarq>\n",
+        "  gembarq-c doc [--out <dir>] [--mocks <file>] [--check] <file.gembarq>\n",
         "  gembarq-c schema [--out <path>] [--descriptors-out <path>] [--edit-out <path>]\n",
         "  gembarq-c keygen [--namespace dev] [--name <name>] [--out-dir <dir>] [--force]\n",
         "  gembarq-c pack --sequence <n> [--name <name>] [--out <pkg>] [--key <file>]... [--assets <dir>]\n",
@@ -518,6 +520,7 @@ fn main() -> ExitCode {
         Some("check") => cmd_check(&args[1..]),
         Some("build") => cmd_build(&args[1..]),
         Some("schema") => cmd_schema(&args[1..]),
+        Some("doc") => doc_cmd::cmd_doc(&args[1..]),
         Some("keygen") => pkg_cmds::cmd_keygen(&args[1..]),
         Some("pack") => pkg_cmds::cmd_pack(&args[1..]),
         Some("sign") => pkg_cmds::cmd_sign(&args[1..]),

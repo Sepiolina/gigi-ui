@@ -28,6 +28,45 @@ describe("TauriStudioHost", () => {
     expect(calls[1]).toEqual(["plugin:gembarq-studio|save", { path: "/w/app.gembarq", text: "z", expectedHash: "h0" }]);
   });
 
+  it("opens recent files by path and creates projects (A-33)", async () => {
+    const calls: Array<[string, unknown]> = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      return { path: "/p/line/line.gembarq", name: "line.gembarq", text: "x", hash: "h" };
+    });
+    const host = new TauriStudioHost();
+    expect((await host.openPath("/p/line/line.gembarq")).name).toBe("line.gembarq");
+    const files = [{ name: "line.gembarq", text: "x" }];
+    expect(await host.createProject({ folder: "line", files, main: "line.gembarq" })).toMatchObject({ name: "line.gembarq" });
+    expect(calls).toEqual([
+      ["plugin:gembarq-studio|open_path", { path: "/p/line/line.gembarq" }],
+      ["plugin:gembarq-studio|create_project", { folder: "line", files, main: "line.gembarq" }],
+    ]);
+  });
+
+  it("creates signing keys and trust files (A-34)", async () => {
+    const calls: Array<[string, unknown]> = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      return cmd.endsWith("key_folder") ? "/home/me/.config/gembarq/keys" : { name: "line7", keyId: "dev:0011223344556677" };
+    });
+    const host = new TauriStudioHost();
+    expect(await host.keyFolder()).toBe("/home/me/.config/gembarq/keys");
+    expect((await host.createSigningKey("line7")).keyId).toBe("dev:0011223344556677");
+    await host.keyTrust("line7");
+    await host.saveTrustFile("line7");
+    await host.exportFile("map.mmd", "flowchart LR");
+    await host.writeDocs("/p/app.gembarq", [{ name: "README.md", text: "# App" }]);
+    expect(calls.map(([c, a]) => [c.split("|")[1], a])).toEqual([
+      ["key_folder", {}],
+      ["create_signing_key", { name: "line7" }],
+      ["key_trust", { name: "line7" }],
+      ["save_trust_file", { name: "line7" }],
+      ["export_file", { suggestedName: "map.mmd", data: Array.from(new TextEncoder().encode("flowchart LR")) }],
+      ["write_docs", { sourcePath: "/p/app.gembarq", files: [{ name: "README.md", text: "# App" }] }],
+    ]);
+  });
+
   it("reports save errors instead of throwing", async () => {
     mockIPC(() => {
       throw new Error("disk full");

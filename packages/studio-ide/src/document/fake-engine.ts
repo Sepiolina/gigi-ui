@@ -138,5 +138,21 @@ export class FakeEngine implements EngineClient {
     return undefined;
   }
 
+  async diagramIndex() {
+    return undefined;
+  }
+
+  async diagram() {
+    return undefined;
+  }
+
+  async diagramMermaid() {
+    return undefined;
+  }
+
+  async docs() {
+    return undefined;
+  }
+
   dispose(): void {}
 }

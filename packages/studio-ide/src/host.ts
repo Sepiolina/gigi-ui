@@ -46,6 +46,25 @@ export interface SigningKey {
   readonly keyId: string;
 }
 
+/** A key and what a station needs to trust it (A-34). */
+export interface KeyTrust extends SigningKey {
+  /** The secret key file. It stays on this computer and is never committed. */
+  readonly keyFile: string;
+  /** `<name>.trusted_keys.toml` next to it: the public half, safe to copy to stations. */
+  readonly publicFile: string;
+  /** `trusted_keys.toml` text listing only this key. */
+  readonly trustedKeysToml: string;
+}
+
+/** What {@link StudioHost.saveTrustFile} wrote. */
+export interface TrustFileWrite {
+  readonly path: string;
+  /** `false` when the file already listed the key. */
+  readonly added: boolean;
+  /** Keys in the file now. */
+  readonly keys: number;
+}
+
 /** Build + pack + sign. */
 export interface PublishRequest {
   /** Current source text and its file name (`line7.gembarq`). */
@@ -76,6 +95,22 @@ export type PublishResult =
     }
   | { readonly ok: false; readonly message: string };
 
+/** A new project folder (A-33): `files` go into `<parent>/<folder>/`. */
+export interface CreateProjectRequest {
+  /** Folder name (`line-7-packing`): letters, digits, `-`, `_`, `.`; no path. */
+  readonly folder: string;
+  /** Files to write; names without folders. */
+  readonly files: readonly { readonly name: string; readonly text: string }[];
+  /** The source file to open afterwards (one of `files`). */
+  readonly main: string;
+}
+
+/** A generated docs page (A-35): a name in `docs/` and its Markdown. */
+export interface DocFile {
+  readonly name: string;
+  readonly text: string;
+}
+
 /** Host services used by the Studio shell. */
 export interface StudioHost {
   readonly kind: "tauri" | "browser" | "memory";
@@ -83,6 +118,16 @@ export interface StudioHost {
   initialFile(): Promise<StudioFile | null>;
   /** Shows an Open dialog. `null` if cancelled. */
   openDialog(): Promise<StudioFile | null>;
+  /**
+   * Opens a file by path (Recent files). Throws if it is gone. Hosts that cannot reopen a file
+   * without a dialog leave this out; Studio then shows no recent files.
+   */
+  openPath?(path: string): Promise<StudioFile>;
+  /**
+   * Asks where to put a new project, creates `<parent>/<folder>/` with the files and returns
+   * the main file. `null` if cancelled. Throws if the folder exists and is not empty.
+   */
+  createProject?(req: CreateProjectRequest): Promise<StudioFile | null>;
   /**
    * Writes `text` to `path`. If `expectedHash` is given and the file on disk no longer has it,
    * nothing is written and the result is a conflict.
@@ -104,8 +149,29 @@ export interface StudioHost {
   writeCompanion?(sourcePath: string, fileName: string, text: string): Promise<SaveResult>;
   /** Dev signing keys found in the user's key folder. Hosts that cannot publish leave it out. */
   signingKeys?(): Promise<SigningKey[]>;
+  /** The user's key folder, or `null` if there is none (A-34). */
+  keyFolder?(): Promise<string | null>;
+  /** Creates a dev signing key `name` in the key folder; rejects a taken or invalid name (A-34). */
+  createSigningKey?(name: string): Promise<KeyTrust>;
+  /** Key `name`'s id and public half (A-34). */
+  keyTrust?(name: string): Promise<KeyTrust>;
+  /**
+   * Asks for a folder and adds key `name` to the `trusted_keys.toml` there, keeping the keys it
+   * already lists (A-34). `null` if cancelled.
+   */
+  saveTrustFile?(name: string): Promise<TrustFileWrite | null>;
   /** Folder picker for Publish. `null` if cancelled. */
   pickFolder?(): Promise<string | null>;
+  /**
+   * Saves an exported diagram or page through a Save dialog (A-35). Resolves to where it went,
+   * or `null` if cancelled.
+   */
+  exportFile?(suggestedName: string, data: string | Uint8Array): Promise<string | null>;
+  /**
+   * Writes generated docs into `docs/` next to the source (A-35), replacing generated pages and
+   * removing ones no longer produced; hand-written files stay. Resolves to the folder.
+   */
+  writeDocs?(sourcePath: string, files: readonly DocFile[]): Promise<string>;
   /** Build + pack + sign → folder or LAN share. */
   publish?(req: PublishRequest): Promise<PublishResult>;
 }
@@ -162,6 +228,25 @@ export class MemoryStudioHost implements StudioHost {
     return this.nextDialogPath === null ? null : this.file(this.nextDialogPath);
   }
 
+  async openPath(path: string): Promise<StudioFile> {
+    return this.file(path);
+  }
+
+  /** Parent folder the next New project goes into (`null` = cancel). */
+  nextProjectParent: string | null = "/projects";
+
+  async createProject(req: CreateProjectRequest): Promise<StudioFile | null> {
+    if (this.nextProjectParent === null) return null;
+    const problem = projectRequestProblem(req);
+    if (problem) throw new Error(problem);
+    const dir = joinPath(this.nextProjectParent, req.folder);
+    if ([...this.files.keys()].some((k) => k.startsWith(`${dir}/`))) {
+      throw new Error(`The folder ${req.folder} already exists and is not empty.`);
+    }
+    for (const f of req.files) this.files.set(joinPath(dir, f.name), f.text);
+    return this.file(joinPath(dir, req.main));
+  }
+
   async save(path: string, text: string, expectedHash?: string): Promise<SaveResult> {
     const disk = this.files.get(path);
     if (expectedHash !== undefined && disk !== undefined && textHash(disk) !== expectedHash) {
@@ -204,8 +289,70 @@ export class MemoryStudioHost implements StudioHost {
     return this.keys;
   }
 
+  async keyFolder(): Promise<string | null> {
+    return "/home/me/.config/gembarq/keys";
+  }
+
+  async createSigningKey(name: string): Promise<KeyTrust> {
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(name)) {
+      throw new Error("Use lower-case letters, digits, `.`, `_` and `-`, starting with a letter or digit.");
+    }
+    if (this.keys.some((k) => k.name === name)) throw new Error(`A key named \`${name}\` already exists. Pick another name.`);
+    const hex = textHash(name).replace(/[^0-9a-f]/g, "").padEnd(16, "0").slice(0, 16);
+    this.keys = [...this.keys, { name, keyId: `dev:${hex}` }].sort((a, b) => a.name.localeCompare(b.name));
+    return this.keyTrust(name);
+  }
+
+  async keyTrust(name: string): Promise<KeyTrust> {
+    const k = this.keys.find((x) => x.name === name);
+    if (!k) throw new Error(`No key named \`${name}\``);
+    const folder = "/home/me/.config/gembarq/keys";
+    return {
+      ...k,
+      keyFile: `${folder}/${name}.ed25519`,
+      publicFile: `${folder}/${name}.trusted_keys.toml`,
+      trustedKeysToml: `[[keys]]\nkey_id = "${k.keyId}"\nalg = "Ed25519"\npublic_key = "PUBLIC-${name}"\n`,
+    };
+  }
+
+  /** Key ids written by {@link saveTrustFile}, per folder. */
+  readonly trustFiles = new Map<string, string[]>();
+
+  async saveTrustFile(name: string): Promise<TrustFileWrite | null> {
+    const dir = this.nextFolder;
+    if (dir === null) return null;
+    const { keyId } = await this.keyTrust(name);
+    const ids = this.trustFiles.get(dir) ?? [];
+    const added = !ids.includes(keyId);
+    if (added) this.trustFiles.set(dir, [...ids, keyId]);
+    return { path: joinPath(dir, "trusted_keys.toml"), added, keys: ids.length + (added ? 1 : 0) };
+  }
+
   async pickFolder(): Promise<string | null> {
     return this.nextFolder;
+  }
+
+  /** Files saved by {@link exportFile}, by name. Set {@link nextExport} to `null` to cancel. */
+  readonly exports = new Map<string, string | Uint8Array>();
+  nextExport: string | null = "/exports";
+
+  async exportFile(suggestedName: string, data: string | Uint8Array): Promise<string | null> {
+    if (this.nextExport === null) return null;
+    const path = joinPath(this.nextExport, suggestedName);
+    this.exports.set(path, data);
+    return path;
+  }
+
+  async writeDocs(sourcePath: string, files: readonly DocFile[]): Promise<string> {
+    const dir = joinPath(dirOf(sourcePath), "docs");
+    const mark = "<!-- Generated by gembarq-c doc";
+    for (const [path, text] of [...this.files]) {
+      if (dirOf(path) === dir && text.startsWith(mark) && !files.some((f) => joinPath(dir, f.name) === path)) {
+        this.files.delete(path);
+      }
+    }
+    for (const f of files) this.files.set(joinPath(dir, f.name), f.text);
+    return dir;
   }
 
   async publish(req: PublishRequest): Promise<PublishResult> {
@@ -238,17 +385,41 @@ function joinPath(dir: string, name: string): string {
   return dir === "" ? name : `${dir}/${name}`;
 }
 
+const PLAIN_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+
+/** Why a {@link CreateProjectRequest} cannot be written, or `null`. Hosts check it before writing. */
+export function projectRequestProblem(req: CreateProjectRequest): string | null {
+  if (!PLAIN_NAME.test(req.folder)) return `"${req.folder}" cannot be used as a folder name.`;
+  for (const f of req.files) {
+    if (!/^[A-Za-z0-9_.][A-Za-z0-9._-]*$/.test(f.name) || f.name === "." || f.name === "..") {
+      return `"${f.name}" cannot be used as a file name.`;
+    }
+  }
+  if (!req.files.some((f) => f.name === req.main)) return `${req.main} is not one of the files.`;
+  return null;
+}
+
 // --- Browser dev mode -------------------------------------------------------------------
 
 interface FsFileHandle {
+  readonly kind?: "file";
   readonly name: string;
   getFile(): Promise<{ text(): Promise<string>; lastModified: number }>;
   createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
 }
 
+interface FsDirHandle {
+  readonly kind?: "directory";
+  readonly name: string;
+  getDirectoryHandle(name: string, opts?: { create?: boolean }): Promise<FsDirHandle>;
+  getFileHandle(name: string, opts?: { create?: boolean }): Promise<FsFileHandle>;
+  keys(): AsyncIterableIterator<string>;
+}
+
 interface FsWindow {
   showOpenFilePicker?(opts: unknown): Promise<FsFileHandle[]>;
   showSaveFilePicker?(opts: unknown): Promise<FsFileHandle>;
+  showDirectoryPicker?(opts: unknown): Promise<FsDirHandle>;
 }
 
 const PICKER_TYPES = [{ description: "Gembarq source", accept: { "text/plain": [".gembarq"] } }];
@@ -262,11 +433,51 @@ export class BrowserStudioHost implements StudioHost {
   readonly kind = "browser" as const;
   private readonly handles = new Map<string, FsFileHandle>();
   private readonly lastWritten = new Map<string, string>();
+  /** Folders of projects created here, so the mocks file next to the source can be read. */
+  private readonly dirs = new Map<string, FsDirHandle>();
+
+  /** Only where the browser can write folders (Chromium's File System Access API). */
+  readonly createProject?: (req: CreateProjectRequest) => Promise<StudioFile | null>;
 
   constructor(
     private readonly win: Window & FsWindow = window as Window & FsWindow,
     private readonly pollMs = 1500,
-  ) {}
+  ) {
+    const pick = win.showDirectoryPicker?.bind(win);
+    if (pick) this.createProject = (req) => this.writeProject(pick, req);
+  }
+
+  private async writeProject(
+    pick: (opts: unknown) => Promise<FsDirHandle>,
+    req: CreateProjectRequest,
+  ): Promise<StudioFile | null> {
+    const problem = projectRequestProblem(req);
+    if (problem) throw new Error(problem);
+    let parent: FsDirHandle;
+    try {
+      parent = await pick({ mode: "readwrite", id: "gembarq-projects" });
+    } catch {
+      return null;
+    }
+    const dir = await parent.getDirectoryHandle(req.folder, { create: true });
+    for await (const _ of dir.keys()) {
+      throw new Error(`The folder ${req.folder} already exists and is not empty.`);
+    }
+    let main: FsFileHandle | null = null;
+    for (const f of req.files) {
+      const h = await dir.getFileHandle(f.name, { create: true });
+      const w = await h.createWritable();
+      await w.write(f.text);
+      await w.close();
+      if (f.name === req.main) main = h;
+    }
+    const text = req.files.find((f) => f.name === req.main)?.text ?? "";
+    // Browsers expose no real paths; the folder name keeps the title bar honest.
+    const path = `${req.folder}/${req.main}`;
+    if (main) this.handles.set(path, main);
+    this.dirs.set(path, dir);
+    return { path, name: req.main, text, hash: textHash(text) };
+  }
 
   async initialFile(): Promise<StudioFile | null> {
     return null;
@@ -353,8 +564,37 @@ export class BrowserStudioHost implements StudioHost {
     };
   }
 
-  private download(name: string, text: string): void {
-    const url = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  /** Reads the mocks file of a project created in this session (other files have no folder). */
+  async readCompanion(sourcePath: string, fileName: string): Promise<string | null> {
+    const dir = this.dirs.get(sourcePath);
+    if (!dir) return null;
+    try {
+      return await (await (await dir.getFileHandle(fileName)).getFile()).text();
+    } catch {
+      return null;
+    }
+  }
+
+  async exportFile(suggestedName: string, data: string | Uint8Array): Promise<string | null> {
+    if (!this.win.showSaveFilePicker) {
+      this.download(suggestedName, data);
+      return suggestedName;
+    }
+    let h: FsFileHandle;
+    try {
+      h = await this.win.showSaveFilePicker({ suggestedName });
+    } catch {
+      return null;
+    }
+    const w = await h.createWritable();
+    await w.write(data as string);
+    await w.close();
+    return h.name;
+  }
+
+  private download(name: string, data: string | Uint8Array): void {
+    const part: BlobPart = typeof data === "string" ? data : new Uint8Array(data);
+    const url = URL.createObjectURL(new Blob([part], { type: typeof data === "string" ? "text/plain" : "application/octet-stream" }));
     const a = this.win.document.createElement("a");
     a.href = url;
     a.download = name;

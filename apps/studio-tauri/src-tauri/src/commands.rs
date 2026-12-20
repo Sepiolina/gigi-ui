@@ -9,8 +9,10 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::files::{self, ExternalChange, FileWatch, KnownHash, OpenedFile, SaveOutcome};
-use crate::publish;
+use crate::files::{
+    self, ExternalChange, FileWatch, KnownHash, OpenedFile, ProjectFile, SaveOutcome,
+};
+use crate::{publish, signing};
 
 /// Studio state managed by the plugin.
 #[derive(Debug, Default)]
@@ -181,6 +183,78 @@ pub fn signing_keys() -> Vec<publish::SigningKey> {
         .unwrap_or_default()
 }
 
+/// The user's dev key folder (`%APPDATA%\\gembarq\\keys`, `~/.config/gembarq/keys`), A-34.
+#[tauri::command]
+pub fn key_folder() -> Option<String> {
+    gembarq_pkg::keys::default_key_dir().map(|d| d.display().to_string())
+}
+
+fn key_dir() -> Result<PathBuf, String> {
+    gembarq_pkg::keys::default_key_dir()
+        .ok_or_else(|| "Cannot find your user profile folder.".to_string())
+}
+
+/// Creates a dev signing key in the key folder (A-34).
+#[tauri::command]
+pub fn create_signing_key(name: String) -> Result<signing::KeyTrust, String> {
+    let made = signing::create_signing_key(&key_dir()?, &name)?;
+    log::info!("created signing key {} ({})", made.name, made.key_id);
+    Ok(made)
+}
+
+/// A key's id and public half (A-34).
+#[tauri::command]
+pub fn key_trust(name: String) -> Result<signing::KeyTrust, String> {
+    signing::key_trust(&key_dir()?, &name)
+}
+
+/// Asks for a folder (a station's config folder or a USB stick) and adds key `name` to the
+/// `trusted_keys.toml` there (A-34). `None` if cancelled.
+#[tauri::command]
+pub async fn save_trust_file<R: Runtime>(
+    app: AppHandle<R>,
+    name: String,
+) -> Result<Option<signing::TrustFileWrite>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Choose the folder for trusted_keys.toml")
+        .blocking_pick_folder();
+    let Some(fp) = picked else { return Ok(None) };
+    let dest = fp.into_path().map_err(|e| e.to_string())?;
+    signing::add_to_trust_file(&key_dir()?, &name, &dest).map(Some)
+}
+
+/// Save dialog for an exported diagram or page (A-35); writes `data` and returns the path,
+/// or `None` if cancelled.
+#[tauri::command]
+pub async fn export_file<R: Runtime>(
+    app: AppHandle<R>,
+    suggested_name: String,
+    data: Vec<u8>,
+) -> Result<Option<String>, String> {
+    let ext = Path::new(&suggested_name)
+        .extension()
+        .map(|e| e.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut dialog = app.dialog().file().set_file_name(&suggested_name);
+    if !ext.is_empty() {
+        dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);
+    }
+    let Some(fp) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    files::atomic_write(&path, &data)?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Writes generated docs into `docs/` next to the source (A-35); returns the folder.
+#[tauri::command]
+pub fn write_docs(source_path: PathBuf, files: Vec<files::ProjectFile>) -> Result<String, String> {
+    files::write_docs(&source_path, &files).map(|d| d.display().to_string())
+}
+
 /// Native folder picker for Publish.
 #[tauri::command]
 pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {
@@ -188,6 +262,26 @@ pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>
     let Some(fp) = picked else { return Ok(None) };
     let path = fp.into_path().map_err(|e| e.to_string())?;
     Ok(Some(path.display().to_string()))
+}
+
+/// Asks for a parent folder and creates a new project folder in it (A-33). `None` if cancelled.
+#[tauri::command]
+pub async fn create_project<R: Runtime>(
+    app: AppHandle<R>,
+    folder: String,
+    files: Vec<ProjectFile>,
+    main: String,
+) -> Result<Option<OpenedFile>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Choose where to create the project folder")
+        .blocking_pick_folder();
+    let Some(fp) = picked else { return Ok(None) };
+    let parent = fp.into_path().map_err(|e| e.to_string())?;
+    let opened = files::create_project(&parent, &folder, &files, &main)?;
+    log::info!("created project {}", parent.join(&folder).display());
+    Ok(Some(opened))
 }
 
 /// Build + pack + sign → folder or LAN share (RFC-001 §8.5).

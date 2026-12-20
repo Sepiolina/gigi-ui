@@ -1,9 +1,9 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "../document/fake-engine.js";
 import { LocalEngineClient } from "../engine/client.js";
 import { MemoryStudioHost } from "../host.js";
-import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
+import { loadWasm, memoryStorage, readRepoFile, wasmAvailable } from "../test-utils.js";
 import type { StudioApi } from "./api.js";
 import Studio from "./Studio.svelte";
 
@@ -15,22 +15,6 @@ async function mount(host: MemoryStudioHost, engine = new LocalEngineClient(load
   return { api: api!, titles };
 }
 
-// Node 25+ defines its own `localStorage` global (undefined without --localstorage-file), which can
-// shadow the DOM environment's; each test gets a fresh in-memory one.
-function memoryStorage(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() {
-      return m.size;
-    },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, String(v)),
-  };
-}
-
 beforeEach(() => {
   vi.stubGlobal("localStorage", memoryStorage());
   return () => vi.unstubAllGlobals();
@@ -40,7 +24,7 @@ describe("Studio shell", () => {
   it("starts empty and opens a file from the dialog", async () => {
     const host = new MemoryStudioHost({ "a.gembarq": "hello" });
     const { api } = await mount(host, new FakeEngine() as never);
-    expect(screen.getByText(/Open a/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Welcome to Gembarq Studio" })).toBeTruthy();
     host.nextDialogPath = "a.gembarq";
     await fireEvent.click(screen.getAllByRole("button", { name: "Open…" })[0]!);
     await waitFor(() => expect(api.store?.text).toBe("hello"));
@@ -83,12 +67,26 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const { api } = await mount(host);
     await screen.findByRole("tree");
     await fireEvent.input(screen.getByLabelText("Field name"), { target: { value: "shift_no" } });
-    await fireEvent.input(screen.getByLabelText("Field type"), { target: { value: "Int" } });
-    await fireEvent.input(screen.getByLabelText("Initial value"), { target: { value: "0" } });
-    await fireEvent.click(screen.getByLabelText("writable_by"));
+    // Picking a type fills a matching starting value (A-32).
+    await fireEvent.change(screen.getByLabelText("Field type"), { target: { value: "Int" } });
+    await waitFor(() => expect((screen.getByLabelText("Initial value") as HTMLInputElement).value).toBe("0"));
+    await fireEvent.click(screen.getByLabelText("Only some can change it"));
     await fireEvent.click(screen.getByLabelText("Login"));
     await fireEvent.click(screen.getByRole("button", { name: "Add field" }));
     await waitFor(() => expect(api.store?.text).toMatch(/shift_no: Int = 0 writable_by \[Login\]/));
+  });
+
+  it("offers the app's enums as field types and makes them optional", async () => {
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
+    const { api } = await mount(host);
+    await screen.findByRole("tree");
+    await fireEvent.input(screen.getByLabelText("Field name"), { target: { value: "last_phase" } });
+    await fireEvent.change(screen.getByLabelText("Field type"), { target: { value: "Phase" } });
+    await waitFor(() => expect((screen.getByLabelText("Initial value") as HTMLInputElement).value).toMatch(/^Phase\.\w+$/));
+    await fireEvent.click(screen.getByLabelText("Can be empty"));
+    await waitFor(() => expect((screen.getByLabelText("Initial value") as HTMLInputElement).value).toBe("none"));
+    await fireEvent.click(screen.getByRole("button", { name: "Add field" }));
+    await waitFor(() => expect(api.store?.text).toMatch(/last_phase: Phase\? = none/));
   });
 
   it("reloads external changes when clean and asks when dirty", async () => {
@@ -109,6 +107,37 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     expect(host.files.get("mes.gembarq")).toBe("// mine\n// from git\n" + src);
   });
 
+  it("asks Save / Don't save / Cancel before leaving unsaved changes (A-32)", async () => {
+    const host = new MemoryStudioHost({ "mes.gembarq": src, "other.gembarq": src }, "mes.gembarq");
+    host.nextDialogPath = "other.gembarq";
+    const { api } = await mount(host);
+    await screen.findByRole("tree");
+    api.store!.editorChange([{ from: 0, to: 0, insert: "// mine\n" }]);
+    await waitFor(() => expect(api.store?.dirty).toBe(true));
+
+    // Cancel keeps the document and its changes.
+    await fireEvent.click(screen.getByRole("button", { name: "Open…" }));
+    const ask = await screen.findByRole("alertdialog", { name: "Save changes to mes.gembarq?" });
+    await fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(api.file?.name).toBe("mes.gembarq");
+    expect(api.store?.dirty).toBe(true);
+
+    // Escape cancels the close question too.
+    const closing = api.confirmClose();
+    await fireEvent.keyDown(await screen.findByRole("alertdialog"), { key: "Escape" });
+    expect(await closing).toBe(false);
+
+    // Save writes the file, then opens the next one.
+    await fireEvent.click(screen.getByRole("button", { name: "Open…" }));
+    await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.file?.name).toBe("other.gembarq"));
+    expect(host.files.get("mes.gembarq")).toBe("// mine\n" + src);
+
+    // Nothing unsaved: no question.
+    expect(await api.confirmClose()).toBe(true);
+  });
+
   it("shows the read-only banner while the text has syntax errors", async () => {
     const host = new MemoryStudioHost({ "mes.gembarq": src + "\nstation {{\n" }, "mes.gembarq");
     await mount(host);
@@ -126,12 +155,17 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const text = screen.getByLabelText("Text view");
     expect(left.hidden).toBe(false);
     expect(inspector.hidden).toBe(false);
-    expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(false);
+    // First run opens in Design view: the code panel starts closed (A-32).
+    expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(true);
+    expect(screen.getByRole("radio", { name: "Design" }).getAttribute("aria-checked")).toBe("true");
 
     await fireEvent.keyDown(window, { key: "b", ctrlKey: true });
     await waitFor(() => expect(left.hidden).toBe(true));
     await fireEvent.keyDown(window, { key: "b", ctrlKey: true, altKey: true });
     await waitFor(() => expect(inspector.hidden).toBe(true));
+    await fireEvent.keyDown(window, { key: "j", ctrlKey: true });
+    await waitFor(() => expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(false));
+    expect(screen.getByRole("radio", { name: "Split" }).getAttribute("aria-checked")).toBe("true");
     await fireEvent.keyDown(window, { key: "j", ctrlKey: true });
     await waitFor(() => expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(true));
     expect(screen.getByRole("radio", { name: "Design" }).getAttribute("aria-checked")).toBe("true");

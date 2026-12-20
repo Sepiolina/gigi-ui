@@ -267,7 +267,16 @@ export class DocumentStore {
   }
 
   /** Marks `text` (default: the current text) as saved. */
-  markSaved(text: string = this.localText): void {
+  /**
+   * Replaces the whole text as one undoable step titled `title` (restoring a recovered draft,
+   * A-33). The document stays dirty until saved.
+   */
+  async replaceText(text: string, title: string): Promise<void> {
+    this.localChange(text, "external", title);
+    await this.settled();
+  }
+
+    markSaved(text: string = this.localText): void {
     this.saved = text;
     this.emitStatus();
   }

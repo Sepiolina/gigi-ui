@@ -2,7 +2,7 @@
   import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
   import { joinConditions, policyLabel, sheetScopes, splitConditions, stmtMoveIndex } from "../model/sheet.js";
-  import { actionChoices, triggerChoices, type PickItem } from "../model/catalog.js";
+  import { actionChoices, policyWords, triggerChoices, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
@@ -80,6 +80,18 @@
     await exec({ kind: "set_policy", event: ev.node, policy: { kind, args: [] } });
   }
 
+  /** Arrow keys, Home and End move between the sheet tabs. */
+  function tabKey(e: KeyboardEvent): void {
+    const i = scopes.findIndex((x) => x.id === current.id);
+    const n = scopes.length;
+    const next = e.key === "ArrowRight" ? (i + 1) % n : e.key === "ArrowLeft" ? (i - 1 + n) % n : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : -1;
+    if (next < 0) return;
+    e.preventDefault();
+    const id = scopes[next]!.id;
+    onScope(id);
+    queueMicrotask(() => (e.currentTarget as HTMLElement | null)?.querySelector<HTMLElement>(`[data-scope="${CSS.escape(id)}"]`)?.focus());
+  }
+
   async function addEvent(trigger: string): Promise<string | null> {
     const err = await exec({
       kind: "insert_event",
@@ -94,13 +106,21 @@
 
 <section class="event-sheet" aria-label="Event Sheet">
   <header class="pane-toolbar">
-    <label>
-      <span class="muted">Sheet</span>
-      <select aria-label="Event scope" value={current.id} onchange={(e) => onScope(e.currentTarget.value)}>
-        {#each scopes as s (s.id)}<option value={s.id}>{s.label} ({s.events.length})</option>{/each}
-      </select>
-    </label>
-    <span class="legend muted">Conditions on the left, actions on the right. Rows run top to bottom, in text order.</span>
+    <!-- One tab per sheet: the app's events, then each station's (A-32). -->
+    <div class="sheet-tabs" role="tablist" aria-label="Event scope" tabindex="-1" onkeydown={tabKey}>
+      {#each scopes as s (s.id)}
+        <button
+          role="tab"
+          aria-selected={s.id === current.id}
+          tabindex={s.id === current.id ? 0 : -1}
+          class:active={s.id === current.id}
+          title={s.label}
+          data-scope={s.id}
+          onclick={() => onScope(s.id)}
+        ><span>{s.station ? s.station.name : "App"}</span><span class="tab-count">{s.events.length}</span></button>
+      {/each}
+    </div>
+    <span class="legend muted" title="Rows run top to bottom, in text order.">Conditions on the left, actions on the right.</span>
   </header>
   {#if error}<p class="notice error" role="alert">{error} <button class="link" aria-label="Dismiss" onclick={() => (error = null)}>×</button></p>{/if}
 
@@ -126,13 +146,14 @@
             class="chip policy"
             class:explicit={ev.policyExplicit}
             aria-label="Policy"
-            title="Concurrency policy"
+            title={policyWords(ev.policy).tip}
             value={ev.policy}
             disabled={readOnly}
             onchange={(e) => setPolicy(ev, e.currentTarget.value as PolicyKind)}
           >
             {#each ["drop_if_busy", "cancel_previous", "queue"] as p (p)}
-              <option value={p}>{p === ev.policy ? policyLabel(ev) : p}</option>
+              {@const args = p === ev.policy ? policyLabel(ev).slice(p.length) : ""}
+              <option value={p} title={policyWords(p).tip}>{policyWords(p).label}{args ? ` ${args}` : ""}</option>
             {/each}
           </select>
         </div>

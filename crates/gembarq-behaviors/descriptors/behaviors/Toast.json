@@ -4,8 +4,8 @@
   "singleton": "toast",
   "scopes": ["app"],
   "props": {
-    "position": { "ty": "String", "required": false, "default": "top-right" },
-    "duration": { "ty": "Duration", "required": false }
+    "position": { "ty": "String", "required": false, "default": "top-right", "doc": "Where messages appear on the screen." },
+    "duration": { "ty": "Duration", "required": false, "doc": "How long a message stays on screen." }
   },
   "triggers": {},
   "actions": {

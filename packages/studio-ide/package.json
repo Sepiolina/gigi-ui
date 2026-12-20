@@ -19,6 +19,7 @@
     "@gembarq/mock-sim": "workspace:*",
     "@gembarq/runtime-core": "workspace:*",
     "@gembarq/runtime-svelte": "workspace:*",
+    "elkjs": "^0.10.2",
     "svelte": "^5.61.1"
   },
   "scripts": {

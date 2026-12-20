@@ -1,10 +1,12 @@
 import { mount } from "svelte";
 import { Studio, type StudioApi } from "@gembarq/studio-ide/svelte";
 import "@gembarq/studio-ide/studio.css";
-import { pickHost, startEngine } from "./boot.js";
+import { EXAMPLES, pickHost, startEngine } from "./boot.js";
 import { isTauri } from "./tauri-host.js";
 
 declare global {
+  /** `package.json` version, set by `vite.config.ts`. */
+  const __STUDIO_VERSION__: string;
   interface Window {
     /** The mounted Studio (browser dev mode only; used by the Playwright suite). */
     __gembarqStudio?: StudioApi;
@@ -28,8 +30,9 @@ async function main(): Promise<void> {
       document.title = t;
       void win.setTitle(t);
     };
-    await win.onCloseRequested((e) => {
-      if (api?.store?.dirty && !window.confirm("Discard unsaved changes and quit?")) e.preventDefault();
+    // Tauri waits for this handler before closing; Studio asks Save / Don't save / Cancel.
+    await win.onCloseRequested(async (e) => {
+      if (api && !(await api.confirmClose())) e.preventDefault();
     });
   }
 
@@ -39,6 +42,8 @@ async function main(): Promise<void> {
       host,
       engine,
       onTitle: setTitle,
+      examples: EXAMPLES,
+      version: __STUDIO_VERSION__,
       onReady: (a: StudioApi) => {
         api = a;
         if (!isTauri()) window.__gembarqStudio = a;

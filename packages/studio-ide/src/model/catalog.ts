@@ -256,3 +256,52 @@ export function fillTemplate(src: string): { text: string; cursor: number } {
   const at = src.indexOf("…");
   return { text: src.replace(/…/g, ""), cursor: at < 0 ? src.length : at };
 }
+
+/** A place as an author reads it: `local.lot` → `lot`, `global.line` → `global line`. */
+function placeWords(place: string): string {
+  const p = place.trim();
+  if (p.startsWith("local.")) return p.slice("local.".length);
+  if (p.startsWith("global.")) return `global ${p.slice("global.".length)}`;
+  return p;
+}
+
+const TOAST_WORDS: Readonly<Record<string, string>> = {
+  info: "Show message",
+  success: "Show success",
+  warn: "Show warning",
+  error: "Show error",
+};
+
+/**
+ * An action row in plain words (A-32), or `null` when it is best read as code (`match`,
+ * `await` calls with results, anything unusual). Values stay as written.
+ */
+export function describeAction(src: string): string | null {
+  const s = src.trim();
+  let m: RegExpExecArray | null;
+  if ((m = /^set\s+([\w.[\]]+)\s*=\s*([\s\S]+)$/.exec(s))) return `Set ${placeWords(m[1]!)} to ${m[2]!.trim()}`;
+  if ((m = /^reset\s+([\w.]+)$/.exec(s))) return `Reset ${placeWords(m[1]!)}`;
+  if ((m = /^([\w.]+)\s*\+=\s*([\s\S]+)$/.exec(s))) return `Add ${m[2]!.trim()} to ${placeWords(m[1]!)}`;
+  if ((m = /^([\w.]+)\s*-=\s*([\s\S]+)$/.exec(s))) return `Subtract ${m[2]!.trim()} from ${placeWords(m[1]!)}`;
+  if ((m = /^goto\s+(\w+)$/.exec(s))) return `Go to ${m[1]}`;
+  if (s === "stop") return "Stop here";
+  if ((m = /^wait\s+(.+)$/.exec(s))) return `Wait ${m[1]!.trim()}`;
+  if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return `${TOAST_WORDS[m[1]!]} ${m[2]!.trim()}`;
+  if ((m = /^audio\.play\(Cue\.(\w+)\)$/.exec(s))) return `Play the ${m[1]} sound`;
+  if ((m = /^(\w+)\.(\w+)\(\s*\)$/.exec(s))) {
+    const verb = ACTION_WORDS[m[2]!];
+    if (verb) return `${verb} ${m[1]}`;
+  }
+  return null;
+}
+
+const POLICY_WORDS: Readonly<Record<string, { label: string; tip: string }>> = {
+  drop_if_busy: { label: "If busy: ignore", tip: "While this event is still running, new triggers are ignored (drop_if_busy)" },
+  cancel_previous: { label: "If busy: restart", tip: "A new trigger stops the running one and starts over (cancel_previous)" },
+  queue: { label: "If busy: wait in line", tip: "New triggers wait and run one after another (queue)" },
+};
+
+/** Concurrency policy in plain words, with the source name in the tooltip. */
+export function policyWords(policy: string): { label: string; tip: string } {
+  return POLICY_WORDS[policy] ?? { label: policy, tip: policy };
+}

@@ -1,8 +1,9 @@
 <script lang="ts">
+  import ProblemDot from "./ProblemDot.svelte";
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
   import { actionKind, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
-  import { fillTemplate, type PickItem } from "../model/catalog.js";
+  import { describeAction, fillTemplate, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
@@ -108,8 +109,10 @@
       label="Action"
       readOnly={ctx.readOnly}
       chip="code"
+      display={describeAction(stmt.src ?? "")}
       onCommit={(src) => ctx.run({ kind: "replace_stmt", node: stmt.node, stmtSrc: src })}
     />
+    <ProblemDot path={stmt.node.path} what="this action" />
     <button class="del" aria-label="Delete action" disabled={ctx.readOnly} onclick={() => ctx.run({ kind: "delete_node", node: stmt.node })}>×</button>
   </div>
 {/snippet}
@@ -151,7 +154,7 @@
     ctx.dropAt = null;
   }}
 >
-  <div class="cond-cell">{@render head()}</div>
+  <div class="cond-cell"><ProblemDot path={holder.path} what={kind === "event-head" ? "this event" : "this block"} />{@render head()}</div>
   <div class="act-cell">
     {#if first}{@render actions(first.items)}{/if}
   </div>
@@ -212,6 +215,7 @@
       }}
     >
       <div class="cond-cell">
+        <ProblemDot path={m.node.path} what="this match" />
         <div class="head">
           <code class="kw">{m.head}</code>
           <span class="tools">

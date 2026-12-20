@@ -4,10 +4,10 @@
   "singleton": null,
   "scopes": ["app", "station"],
   "props": {
-    "dir": { "ty": "String", "required": true },
-    "pattern": { "ty": "String?", "required": false },
-    "stable_ms": { "ty": "Int", "required": false, "default": 250 },
-    "mode": { "ty": "String", "required": false, "default": "auto" }
+    "dir": { "ty": "String", "required": true, "doc": "Folder to watch." },
+    "pattern": { "ty": "String?", "required": false, "doc": "Only files whose names match, such as \"*.csv\"." },
+    "stable_ms": { "ty": "Int", "required": false, "default": 250, "doc": "Waits until a file has not changed for this long before reporting it." },
+    "mode": { "ty": "String", "required": false, "default": "auto", "doc": "\"auto\" (polls network shares, else operating system events), \"native\" or \"poll\"." }
   },
   "triggers": {
     "file_ready": { "binders": [{ "name": "file", "ty": "File" }] },

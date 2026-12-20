@@ -1,0 +1,113 @@
+<script lang="ts" module>
+  /** Every Studio shortcut, grouped by where it works (A-33). `Mod` is Ctrl (⌘ on macOS). */
+  export const SHORTCUTS: readonly { readonly group: string; readonly items: readonly (readonly [string, string])[] }[] = [
+    {
+      group: "Files",
+      items: [
+        ["Mod+O", "Open a file"],
+        ["Mod+S", "Save"],
+        ["Mod+Shift+S", "Save as"],
+      ],
+    },
+    {
+      group: "Editing",
+      items: [
+        ["Mod+Z", "Undo (canvas, sheet, Inspector and code share one history)"],
+        ["Mod+Y", "Redo (also Mod+Shift+Z)"],
+        ["Shift+Alt+F", "Format the document (code view)"],
+        ["Enter", "Apply a value you are editing"],
+        ["Esc", "Cancel editing a value"],
+      ],
+    },
+    {
+      group: "Panels",
+      items: [
+        ["Mod+B", "Show or hide the outline"],
+        ["Mod+Alt+B", "Show or hide the Inspector"],
+        ["Mod+J", "Show or hide the bottom panel"],
+        ["Mod+/", "This list of shortcuts"],
+        ["F1", "Help menu: guides, signing setup, examples"],
+      ],
+    },
+    {
+      group: "Layout canvas",
+      items: [
+        ["Mod+=", "Zoom in (also Mod+wheel)"],
+        ["Mod+-", "Zoom out"],
+        ["Mod+0", "Fit the screen to the window"],
+        ["Delete", "Delete the selected widget"],
+      ],
+    },
+    {
+      group: "Event Sheet",
+      items: [
+        ["← →", "Switch between App and station tabs"],
+        ["Home / End", "First or last tab"],
+      ],
+    },
+    {
+      group: "Diagrams",
+      items: [
+        ["Mod+= / Mod+-", "Zoom in or out (also Mod+wheel)"],
+        ["Mod+0", "Fit the diagram to the window"],
+        ["Space", "Select a box (details below the diagram)"],
+        ["Enter", "Select a box; again shows it in the code"],
+        ["- / +", "Fold or unfold the steps under a box"],
+      ],
+    },
+  ];
+</script>
+
+<script lang="ts">
+  import { onMount } from "svelte";
+
+  interface Props {
+    onClose: () => void;
+  }
+
+  let { onClose }: Props = $props();
+  const uid = $props.id();
+  let closeBtn = $state<HTMLButtonElement | undefined>(undefined);
+  const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform ?? "");
+
+  onMount(() => closeBtn?.focus());
+
+  function keys(combo: string): string[] {
+    if (combo.includes(" ") && !combo.includes("+")) return [combo];
+    return combo.split("+").map((k) => (k === "Mod" ? (mac ? "⌘" : "Ctrl") : k));
+  }
+
+  function onKeydown(e: KeyboardEvent): void {
+    if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key === "/")) {
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    } else if (e.key === "Tab") {
+      e.preventDefault();
+      closeBtn?.focus();
+    }
+  }
+</script>
+
+<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <div class="modal shortcuts" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" onkeydown={onKeydown}>
+    <h3 id="{uid}-title">Keyboard shortcuts</h3>
+    <div class="shortcut-groups">
+      {#each SHORTCUTS as g (g.group)}
+        <section aria-label={g.group}>
+          <h4>{g.group}</h4>
+          <dl>
+            {#each g.items as [combo, what] (combo)}
+              <dt>{#each keys(combo) as k, i (i)}<kbd>{k}</kbd>{/each}</dt>
+              <dd>{what}</dd>
+            {/each}
+          </dl>
+        </section>
+      {/each}
+    </div>
+    <div class="actions">
+      <button class="primary" bind:this={closeBtn} onclick={onClose}>Close</button>
+    </div>
+  </div>
+</div>

@@ -8,7 +8,11 @@
 
 import type {
   CommandResult,
+  Diagram,
+  DiagramRef,
+  DocFile,
   EditCommand,
+  FlowModel,
   NodeRef,
   Rejected,
   Snapshot,
@@ -34,6 +38,11 @@ export interface WasmEditEngine {
   resolve(uri: string, nodeJson: string): string | undefined;
   node_at(uri: string, at: number): string | undefined;
   symbol_at(uri: string, at: number): string | undefined;
+  flow(uri: string): string | undefined;
+  diagram_index(uri: string): string | undefined;
+  diagram(uri: string, id: string, collapsedJson: string): string | undefined;
+  diagram_mermaid(uri: string, id: string, collapsedJson: string): string | undefined;
+  docs(uri: string, file: string, mocks: string): string | undefined;
 }
 
 /** Result of {@link EditEngine.format}. */
@@ -97,6 +106,35 @@ export class EditEngine {
   symbolAt(uri: string, at: number): SymbolInfo | undefined {
     const s = this.raw.symbol_at(uri, at);
     return s === undefined ? undefined : (JSON.parse(s) as SymbolInfo);
+  }
+
+  /** The app as a graph of screens, events, steps and calls (A-35). */
+  flow(uri: string): FlowModel | undefined {
+    const s = this.raw.flow(uri);
+    return s === undefined ? undefined : (JSON.parse(s) as FlowModel);
+  }
+
+  /** The diagrams a document has: app map, swimlanes, event flowcharts, states, field orders. */
+  diagramIndex(uri: string): DiagramRef[] | undefined {
+    const s = this.raw.diagram_index(uri);
+    return s === undefined ? undefined : (JSON.parse(s) as DiagramRef[]);
+  }
+
+  /** One diagram by id, with the named groups folded. */
+  diagram(uri: string, id: string, collapsed: readonly string[] = []): Diagram | undefined {
+    const s = this.raw.diagram(uri, id, JSON.stringify(collapsed));
+    return s === undefined ? undefined : (JSON.parse(s) as Diagram);
+  }
+
+  /** Mermaid flowchart text of a diagram, with the named groups folded. */
+  diagramMermaid(uri: string, id: string, collapsed: readonly string[] = []): string | undefined {
+    return this.raw.diagram_mermaid(uri, id, JSON.stringify(collapsed));
+  }
+
+  /** Markdown documentation pages (what `gembarq-c doc` writes), or `undefined` if not open. */
+  docs(uri: string, file: string, mocks?: string): DocFile[] | undefined {
+    const json = this.raw.docs(uri, file, mocks ?? "");
+    return json === undefined ? undefined : (JSON.parse(json) as DocFile[]);
   }
 }
 

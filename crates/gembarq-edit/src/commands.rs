@@ -133,6 +133,7 @@ impl Ctx<'_> {
             }
             EditCommand::SetPolicy { event, policy } => self.set_policy(event, policy)?,
             EditCommand::RenameSymbol { symbol, new_name } => return self.rename(symbol, new_name),
+            EditCommand::SetDoc { node, text } => self.set_doc(node, text)?,
             EditCommand::ApplyFixit {
                 diagnostic,
                 fix_index,
@@ -987,6 +988,71 @@ impl Ctx<'_> {
         };
         Ok(Plan {
             edits: vec![edit],
+            select: Select::Path(path_of(&n).unwrap_or_default()),
+        })
+    }
+
+    // ---- descriptions (A-35) ----
+
+    /// Replaces the `///` lines above an item (inside its node or just before it) with `text`.
+    fn set_doc(&self, node: &NodeRef, text: &str) -> Result<Plan, CmdError> {
+        use rowan::NodeOrToken;
+        let n = self.node(node)?;
+        if n.parent().is_none() {
+            return invalid("the whole file has no description; describe the app header instead");
+        }
+        let trivia = |k: SyntaxKind| matches!(k, SyntaxKind::WHITESPACE | SyntaxKind::NEWLINE);
+        let mut docs: Vec<TextRange> = Vec::new();
+        let mut item = None;
+        for el in n.children_with_tokens() {
+            match el.kind() {
+                SyntaxKind::DOC_COMMENT => docs.push(el.text_range()),
+                k if trivia(k) => {}
+                _ => {
+                    item = Some(el.text_range().start());
+                    break;
+                }
+            }
+        }
+        if docs.is_empty() {
+            let mut prev = n.prev_sibling_or_token();
+            while let Some(el) = prev {
+                match &el {
+                    NodeOrToken::Token(t) if t.kind() == SyntaxKind::DOC_COMMENT => {
+                        docs.insert(0, t.text_range());
+                    }
+                    NodeOrToken::Token(t) if trivia(t.kind()) => {}
+                    _ => break,
+                }
+                prev = el.prev_sibling_or_token();
+            }
+        }
+        let item = off(item.unwrap_or_else(|| n.text_range().start()));
+        let line_start = self.text[..item].rfind('\n').map_or(0, |i| i + 1);
+        let indent = &self.text[line_start..item];
+        if !indent.chars().all(|c| c == ' ' || c == '\t') {
+            return invalid("put the item on its own line to give it a description");
+        }
+        let lines: Vec<String> = text
+            .trim_end()
+            .lines()
+            .map(|l| {
+                let l = l.trim_end();
+                if l.is_empty() {
+                    "///".to_string()
+                } else {
+                    format!("/// {l}")
+                }
+            })
+            .collect();
+        let body: String = if text.trim().is_empty() {
+            String::new()
+        } else {
+            lines.iter().map(|l| format!("{l}\n{indent}")).collect()
+        };
+        let from = docs.first().map_or(item, |r| off(r.start()));
+        Ok(Plan {
+            edits: vec![TextEdit::new(from as u32, item as u32, body)],
             select: Select::Path(path_of(&n).unwrap_or_default()),
         })
     }

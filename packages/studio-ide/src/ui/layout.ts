@@ -29,10 +29,11 @@ export const LIMITS = {
   bottom: { min: 120, max: 720 },
 } as const;
 
+/** First-run layout: Design view (A-32), so the canvas gets the whole middle column. */
 export const DEFAULT_LAYOUT: StudioLayout = {
   leftOpen: true,
   rightOpen: true,
-  bottomOpen: true,
+  bottomOpen: false,
   codeOnly: false,
   leftWidth: 240,
   rightWidth: 300,

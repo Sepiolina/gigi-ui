@@ -17,6 +17,8 @@ export interface PropRow {
   readonly placeholder?: string;
   /** The prop is not in the descriptor (the checker reports it). */
   readonly unknown: boolean;
+  /** The descriptor's one-line help (A-33). */
+  readonly doc?: string;
 }
 
 function placeholder(d: PropDescriptor): string | undefined {
@@ -41,6 +43,7 @@ function rows(
       required: d?.required ?? false,
       ...(ph !== undefined ? { placeholder: ph } : {}),
       unknown: d === undefined,
+      ...(d?.doc ? { doc: d.doc } : {}),
     });
   }
   const rest = Object.entries(declared)
@@ -48,7 +51,15 @@ function rows(
     .sort(([a, da], [b, db]) => Number(db.required) - Number(da.required) || a.localeCompare(b));
   for (const [name, d] of rest) {
     const ph = placeholder(d);
-    out.push({ name, exprSrc: null, ty: d.ty, required: d.required, ...(ph !== undefined ? { placeholder: ph } : {}), unknown: false });
+    out.push({
+      name,
+      exprSrc: null,
+      ty: d.ty,
+      required: d.required,
+      ...(ph !== undefined ? { placeholder: ph } : {}),
+      unknown: false,
+      ...(d.doc ? { doc: d.doc } : {}),
+    });
   }
   return out;
 }
@@ -91,4 +102,46 @@ export function splitPropRows(rows: readonly PropRow[], main: readonly string[])
   const more: PropRow[] = [];
   for (const r of rows) (r.exprSrc !== null || r.required || main.includes(r.name) ? up : more).push(r);
   return { main: up, more };
+}
+
+/** Types offered in the field form's dropdown (A-32); anything else is written as text. */
+export const BASIC_FIELD_TYPES = ["String", "Int", "Float", "Bool", "Duration", "Timestamp"] as const;
+
+/** A user type the field form can offer: enums carry their variants for the default value. */
+export interface FieldTypeChoice {
+  readonly name: string;
+  readonly variants?: readonly string[];
+}
+
+export function fieldTypeChoices(view: ViewModel): FieldTypeChoice[] {
+  return [
+    ...view.enums.map((e) => ({ name: e.name, variants: e.variants })),
+    ...view.types.map((t) => ({ name: t.name })),
+  ];
+}
+
+/** Splits `String?` into the base type and the optional flag. */
+export function splitFieldType(src: string): { base: string; optional: boolean } {
+  const t = src.trim();
+  return t.endsWith("?") ? { base: t.slice(0, -1).trim(), optional: true } : { base: t, optional: false };
+}
+
+export function joinFieldType(base: string, optional: boolean): string {
+  const b = base.trim();
+  return b === "" ? "" : optional ? `${b}?` : b;
+}
+
+/** A sensible initial value for a new field of this type, or `""` when there is none to offer. */
+export function defaultInitial(base: string, optional: boolean, choices: readonly FieldTypeChoice[] = []): string {
+  if (optional) return "none";
+  switch (base.trim()) {
+    case "String": return '""';
+    case "Int": return "0";
+    case "Float": return "0.0";
+    case "Bool": return "false";
+    case "Duration": return "0s";
+  }
+  if (/^List<.+>$/.test(base.trim())) return "[]";
+  const en = choices.find((c) => c.name === base.trim() && c.variants?.length);
+  return en ? `${en.name}.${en.variants![0]}` : "";
 }
