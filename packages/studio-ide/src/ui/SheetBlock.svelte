@@ -2,7 +2,7 @@
   import ProblemDot from "./ProblemDot.svelte";
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
-  import { actionKind, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
+  import { actionKind, condWords, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
   import { describeAction, fillTemplate, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
@@ -125,11 +125,18 @@
   </div>
 {/snippet}
 
-{#snippet condChips(conds: string[], save: (next: string[]) => Promise<string | null>, removable: boolean)}
+{#snippet condChips(conds: string[], words: readonly string[] | undefined, save: (next: string[]) => Promise<string | null>, removable: boolean)}
   <div class="conds">
     {#each conds as c, i (i + c)}
       <div class="cond">
-        <InlineEdit value={c} label="Condition" readOnly={ctx.readOnly} chip="code" onCommit={(src) => save(conds.map((x, j) => (j === i ? src : x)))} />
+        <InlineEdit
+          value={c}
+          label="Condition"
+          readOnly={ctx.readOnly}
+          chip="code"
+          display={condWords(words, conds, i, i === 0 ? "" : "and")}
+          onCommit={(src) => save(conds.map((x, j) => (j === i ? src : x)))}
+        />
         {#if removable || conds.length > 1}
           <button class="del" aria-label="Delete condition" disabled={ctx.readOnly} onclick={() => save(conds.filter((_, j) => j !== i))}>×</button>
         {/if}
@@ -187,7 +194,7 @@
           </span>
         </div>
         {#if b.kind !== "else"}
-          {@render condChips(splitConditions(b.condSrc ?? ""), (next) => setBranchConds(b, next), b.kind === "else_when")}
+          {@render condChips(splitConditions(b.condSrc ?? ""), b.condWords, (next) => setBranchConds(b, next), b.kind === "else_when")}
         {/if}
       {/snippet}
       <SheetBlock

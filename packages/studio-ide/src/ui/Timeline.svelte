@@ -1,0 +1,148 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import type { LogRow, TraceRow } from "../preview/session.js";
+  import { logFieldsText, logLevelShown, type LogFloor } from "../model/log-view.js";
+  import { mergeTimeline, type TimelineItem } from "../model/timeline.js";
+
+  /**
+   * The preview's timeline (A-40): one list in time order. By default it shows the log, written
+   * for authors: the app's `log.info(…)` lines and the runtime's own lines about screens, events
+   * and API calls. **Show engine details** adds the runtime trace (triggers, policy decisions,
+   * scopes) and the simulator's activity. A row that points at the source is a link to it.
+   */
+  interface Props {
+    logs: readonly LogRow[];
+    trace: readonly TraceRow[];
+    onClear: () => void;
+    /** Source node a trace row points at, or `null`. */
+    traceTarget?: (row: TraceRow) => string | null;
+    /** Source node a log line points at, or `null`. */
+    logTarget?: (row: LogRow) => string | null;
+    /** Select the node a row points at. */
+    onJump?: (path: string) => void;
+    /** Show the trace rows too (kept by Studio across previews). */
+    engine?: boolean;
+  }
+
+  let { logs, trace, onClear, traceTarget, logTarget, onJump, engine = $bindable(false) }: Props = $props();
+  let filter = $state("");
+  let floor = $state<LogFloor>("info");
+  let category = $state<"all" | LogRow["category"]>("all");
+  let follow = $state(true);
+  let list = $state<HTMLElement | undefined>(undefined);
+
+  const CATEGORY_WORDS: Record<LogRow["category"], string> = { app: "App", screen: "Screens", event: "Events", api: "API" };
+
+  const shown = $derived.by(() => {
+    const f = filter.trim().toLowerCase();
+    const logShown = logs.filter(
+      (r) =>
+        logLevelShown(r.level, floor) &&
+        (category === "all" || r.category === category) &&
+        (f === "" || r.msg.toLowerCase().includes(f) || logFieldsText(r.fields).toLowerCase().includes(f)),
+    );
+    const traceShown = engine ? trace.filter((r) => f === "" || r.kind.toLowerCase().includes(f) || r.detail.toLowerCase().includes(f)) : [];
+    return mergeTimeline(logShown, traceShown);
+  });
+  const total = $derived(logs.length + (engine ? trace.length : 0));
+
+  /** Trace row tone: what an author looks for first. */
+  function tone(kind: string): string {
+    if (kind === "fault" || kind === "error") return "bad";
+    if (kind.startsWith("policy:")) return "warn";
+    if (kind === "scope:abort" || kind === "station:exit" || kind === "host:result_ignored" || kind === "mock:aborted") return "teardown";
+    if (kind === "trigger" || kind === "inject") return "trigger";
+    if (kind.startsWith("host:") || kind.startsWith("mock:")) return "io";
+    return "";
+  }
+
+  function targetOf(item: TimelineItem): string | null {
+    return item.type === "log" ? (logTarget?.(item.row) ?? null) : (traceTarget?.(item.row) ?? null);
+  }
+
+  $effect(() => {
+    void shown.length;
+    if (!follow) return;
+    void tick().then(() => list?.scrollTo({ top: list.scrollHeight }));
+  });
+
+  function line(item: TimelineItem): string {
+    const t = String(item.row.t).padStart(6);
+    if (item.type === "trace") return `${t} ms  ${item.row.kind}  ${item.row.detail}`;
+    const r = item.row;
+    const fields = Object.keys(r.fields).length ? `  ${logFieldsText(r.fields)}` : "";
+    return `${t} ms  ${r.level.toUpperCase().padEnd(5)}  [${r.category}] ${r.msg}${fields}`;
+  }
+
+  function copy(): void {
+    void navigator.clipboard?.writeText(shown.map(line).join("\n"));
+  }
+</script>
+
+<section class="trace-viewer timeline" aria-label="Timeline">
+  <header>
+    <strong>Timeline</strong>
+    <input type="search" placeholder="Filter (e.g. Mes.login, failed)" aria-label="Filter timeline" bind:value={filter} />
+    <label>
+      Show
+      <select aria-label="Lowest level shown" value={floor} onchange={(e) => (floor = e.currentTarget.value as LogFloor)}>
+        <option value="error">Errors</option>
+        <option value="warn">Warnings and errors</option>
+        <option value="info">Info and above</option>
+        <option value="debug">Everything (debug)</option>
+      </select>
+    </label>
+    <label>
+      From
+      <select aria-label="Category" value={category} onchange={(e) => (category = e.currentTarget.value as typeof category)}>
+        <option value="all">Everything</option>
+        {#each Object.entries(CATEGORY_WORDS) as [id, words] (id)}
+          <option value={id}>{words}</option>
+        {/each}
+      </select>
+    </label>
+    <label title="Add the runtime trace: triggers, busy-policy decisions, scopes and the simulator's activity">
+      <input type="checkbox" bind:checked={engine} /> Show engine details
+    </label>
+    <label><input type="checkbox" bind:checked={follow} /> Follow</label>
+    <span class="count">{shown.length}/{total}</span>
+    <button onclick={copy} disabled={shown.length === 0}>Copy</button>
+    <button onclick={onClear} disabled={logs.length + trace.length === 0}>Clear</button>
+  </header>
+  <ol bind:this={list} data-testid="timeline">
+    {#each shown as item (item.key)}
+      {@const target = onJump ? targetOf(item) : null}
+      {#if item.type === "log"}
+        {@const r = item.row}
+        <li class="row log-row lvl-{r.level}" data-level={r.level} data-category={r.category}>
+          <span class="t">{r.t} ms</span>
+          <span class="lvl">{r.level}</span>
+          <span class="cat">{CATEGORY_WORDS[r.category]}</span>
+          {#if target && onJump}
+            <button class="detail link" title="Show in the editor" onclick={() => onJump(target)}>{r.msg}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
+          {:else}
+            <span class="detail">{r.msg}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</span>
+          {/if}
+        </li>
+      {:else}
+        {@const r = item.row}
+        <li class="row engine {tone(r.kind)}" data-kind={r.kind}>
+          <span class="t">{r.t} ms</span>
+          <span class="lvl engine-tag" title={r.source === "mock" ? "Simulator" : "Runtime trace"}>{r.source === "mock" ? "sim" : "engine"}</span>
+          <span class="kind" title={r.kind}>{r.kind}</span>
+          {#if target && onJump}
+            <button class="detail link" title={`${r.detail}\nClick to show it in the editor`} onclick={() => onJump(target)}>{r.detail}</button>
+          {:else}
+            <span class="detail" title={r.detail}>{r.detail}</span>
+          {/if}
+        </li>
+      {/if}
+    {:else}
+      <li class="muted">
+        {logs.length + trace.length === 0
+          ? "Nothing yet. Use the app or the simulator; add log.info(\"…\") to an event to write your own lines."
+          : "Nothing matches. Show more levels, turn on engine details or clear the filter."}
+      </li>
+    {/each}
+  </ol>
+</section>

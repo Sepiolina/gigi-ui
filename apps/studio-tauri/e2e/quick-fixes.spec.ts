@@ -73,8 +73,9 @@ test("Event Sheet tabs, plain-language actions and the field form", async ({ pag
 
 test("the preview trace shows names and a row jumps to its handler", async ({ page }) => {
   await page.getByRole("tab", { name: "Preview" }).click();
-  await page.getByRole("tab", { name: "Trace" }).click();
-  const trace = page.getByTestId("trace");
+  await page.getByRole("tab", { name: /^Timeline/ }).click();
+  await page.getByLabel("Show engine details").check();
+  const trace = page.getByTestId("timeline");
   await expect(trace).toBeVisible();
   const enter = trace.getByRole("button", { name: "station(Login).enter" });
   await expect(enter).toBeVisible();

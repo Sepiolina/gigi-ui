@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
-  import { joinConditions, policyLabel, sheetScopes, splitConditions, stmtMoveIndex } from "../model/sheet.js";
+  import { condWords, joinConditions, policyLabel, sheetScopes, splitConditions, stmtMoveIndex } from "../model/sheet.js";
   import { actionChoices, policyWords, triggerChoices, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
@@ -128,12 +128,13 @@
     {#each current.events as ev, i (ev.node.path)}
       {#snippet eventHead()}
         <div class="head">
-          <span class="kw">on</span>
+          {#if !ev.triggerWords}<span class="kw">on</span>{/if}
           <InlineEdit
             value={ev.triggerSrc}
             label="Trigger"
             readOnly={readOnly}
             chip="code trigger"
+            display={ev.triggerWords || null}
             onCommit={(src) => exec({ kind: "set_trigger", event: ev.node, triggerSrc: src })}
           />
           {#if ev.label}<span class="label-tag" title="Label">as {ev.label}</span>{/if}
@@ -161,7 +162,14 @@
           {#each splitConditions(ev.guardSrc ?? "") as c, j (j + c)}
             {@const conds = splitConditions(ev.guardSrc ?? "")}
             <div class="cond">
-              <InlineEdit value={c} label="Condition" {readOnly} chip="code" onCommit={(src) => setGuard(ev, conds.map((x, k) => (k === j ? src : x)))} />
+              <InlineEdit
+                value={c}
+                label="Condition"
+                {readOnly}
+                chip="code"
+                display={condWords(ev.guardWords, conds, j, j === 0 ? "if" : "and")}
+                onCommit={(src) => setGuard(ev, conds.map((x, k) => (k === j ? src : x)))}
+              />
               <button class="del" aria-label="Delete condition" disabled={readOnly} onclick={() => setGuard(ev, conds.filter((_, k) => k !== j))}>×</button>
             </div>
           {/each}

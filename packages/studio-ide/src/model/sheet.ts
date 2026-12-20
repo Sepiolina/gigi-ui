@@ -111,3 +111,15 @@ export function stmtMoveIndex(from: StmtSlot, to: StmtSlot): number | null {
   if (to.index === from.index || to.index === from.index + 1) return null;
   return to.index > from.index ? to.index - 1 : to.index;
 }
+
+/**
+ * Chip `i` of a condition list in words (A-40): the engine's words for it, after `lead` ("if",
+ * "and" or nothing). `null` (show the code) when the words do not line up with the chips, as
+ * while the view is a step behind the text.
+ */
+export function condWords(words: readonly string[] | undefined, conds: readonly string[], i: number, lead: string): string | null {
+  if (!words || words.length !== conds.length) return null;
+  const w = words[i];
+  if (!w) return null;
+  return lead ? `${lead} ${w}` : w;
+}

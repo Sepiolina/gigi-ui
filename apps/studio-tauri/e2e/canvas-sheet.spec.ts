@@ -122,7 +122,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
   await sheet.getByRole("button", { name: "+ Event" }).click();
   const triggers = sheet.getByRole("dialog", { name: "When should this happen?" });
   await triggers.getByRole("searchbox").fill("scan");
-  await triggers.getByRole("option", { name: /When scanner scans a code/ }).click();
+  await triggers.getByRole("option", { name: /When the scanner reads a code/ }).click();
   const event = sheet.getByRole("listitem", { name: /on scanner\.scan\(code\)/ });
   await expect(event).toBeVisible();
 

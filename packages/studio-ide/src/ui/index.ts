@@ -8,7 +8,7 @@ export { default as EventSheet } from "./EventSheet.svelte";
 export { default as PreviewPane } from "./PreviewPane.svelte";
 export { default as PreviewApp } from "./PreviewApp.svelte";
 export { default as SimulatorPanel } from "./SimulatorPanel.svelte";
-export { default as TraceViewer } from "./TraceViewer.svelte";
+export { default as Timeline } from "./Timeline.svelte";
 export { default as ScenarioEditor } from "./ScenarioEditor.svelte";
 export { default as PublishDialog } from "./PublishDialog.svelte";
 export type { StudioApi, StudioExample } from "./api.js";

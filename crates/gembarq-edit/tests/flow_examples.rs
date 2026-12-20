@@ -77,7 +77,7 @@ fn mes_app_map_follows_the_screens() {
     let e = edges(&d);
     assert!(e.contains(&"Start -> Sign in (Login)".to_string()), "{e:?}");
     assert!(
-        e.contains(&"When sign_in is pressed -> Shop floor (ShopFloor)".to_string()),
+        e.contains(&"When the sign in button is pressed -> Shop floor (ShopFloor)".to_string()),
         "{e:?}"
     );
     assert!(e.iter().any(|x| x.starts_with("Any screen -> ")), "{e:?}");
@@ -90,7 +90,7 @@ fn mes_login_flowchart_branches_on_the_api_result() {
     let e = edges(&d);
     assert!(
         e.contains(
-            &"local.badge == \"\"? -[yes]-> Set error to \"Scan or type your badge\"".to_string()
+            &"Is the badge empty? -[yes]-> Set error to \"Scan or type your badge\"".to_string()
         ),
         "{e:?}"
     );
@@ -118,7 +118,7 @@ fn mes_swimlane_puts_each_part_in_its_lane() {
             .and_then(|n| n.lane.clone())
             .unwrap_or_default()
     };
-    assert_eq!(lane_of("When sign_in is pressed"), "operator");
+    assert_eq!(lane_of("When the sign in button is pressed"), "operator");
     assert_eq!(lane_of("POST /auth/operator (login)"), "api:Mes");
     assert_eq!(lane_of("Play the Warn sound"), "devices");
     assert_eq!(lane_of("Go to ShopFloor"), "screen");
@@ -331,7 +331,7 @@ fn official_login_flowchart_reads_as_questions() {
     .unwrap();
     let e = edges(&d);
     for want in [
-        "When sign_in is pressed -> Is the badge empty?",
+        "When the sign in button is pressed -> Is the badge empty?",
         "Is the badge empty? -[Yes]-> Set error to \"Scan or type your badge\"",
         "Is the badge empty? -[No]-> Set error to none",
         "Call Mes.login -> Did Mes.login succeed?",
@@ -350,5 +350,27 @@ fn official_login_flowchart_reads_as_questions() {
         text.starts_with("%%{init: {\"theme\": \"neutral\""),
         "{text}"
     );
-    assert!(text.contains("([\"When sign_in is pressed\"])"), "{text}");
+    assert!(
+        text.contains("([\"When the sign in button is pressed\"])"),
+        "{text}"
+    );
+}
+
+#[test]
+fn a_key_press_names_its_key_in_words() {
+    let m = flow_model(&example("mes_station_rest"));
+    assert!(
+        m.events.iter().any(|e| e.summary == "When F12 is pressed"),
+        "{:?}",
+        m.events.iter().map(|e| &e.summary).collect::<Vec<_>>()
+    );
+    let floor = m.stations.iter().find(|s| s.name == "ShopFloor").unwrap();
+    assert!(
+        floor
+            .events
+            .iter()
+            .any(|e| e.summary == "Every time the refresh timer ticks, if the line id is set"),
+        "{:?}",
+        floor.events.iter().map(|e| &e.summary).collect::<Vec<_>>()
+    );
 }

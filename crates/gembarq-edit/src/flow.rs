@@ -226,7 +226,7 @@ pub struct FlowEvent {
     /// Description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
-    /// The trigger and guard in words (`When sign_in is pressed`).
+    /// The trigger and guard in words (`When the sign in button is pressed`, A-40).
     pub summary: String,
     /// Steps in order.
     pub steps: Vec<FlowStep>,
@@ -462,32 +462,6 @@ fn action_verb(action: &str) -> Option<&'static str> {
         "back" => "Go back one step in",
         _ => return None,
     })
-}
-
-/// A trigger in words; matches Studio's pickers (`model/catalog.ts`).
-pub(crate) fn trigger_words(t: &FlowTrigger) -> String {
-    let n = &t.source;
-    match (t.kind.as_str(), t.member.as_str()) {
-        ("change", _) => format!("When {} changes", place_words(n)),
-        ("station", "enter") => "When the screen opens".to_string(),
-        ("station", "exit") => "When the screen closes".to_string(),
-        (_, "click") => format!("When {n} is pressed"),
-        (_, "submit") => format!("When Enter is pressed in {n}"),
-        (_, "changed") => format!("When {n} changes"),
-        (_, "row_selected") => format!("When a row of {n} is picked"),
-        (_, "dropped") => format!("When files are dropped on {n}"),
-        (_, "scan") => format!("When {n} scans a code"),
-        (_, "hotkey") => format!("When a key is pressed ({n})"),
-        (_, "tick") => format!("Every time {n} ticks"),
-        (_, "message") => format!("When {n} gets a message"),
-        (_, "closed") => format!("When {n} closes"),
-        (_, "error") => format!("When {n} fails"),
-        (_, "file_ready") => format!("When {n} sees a new file"),
-        (_, "completed") => format!("When {n} is finished"),
-        (_, "step_changed") => format!("When {n} moves to another step"),
-        (_, m) if !m.is_empty() => format!("When {n}.{m} happens"),
-        _ => format!("When {} happens", t.src),
-    }
 }
 
 /// A leaf action in words, or `None` when it reads best as code. Matches `describeAction`.
@@ -804,10 +778,7 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
             |t| self.trigger(&t, scope),
         );
         let guard = child(e, SyntaxKind::COND_LIST).map(|c| self.vb.src(&c));
-        let mut summary = trigger_words(&trigger);
-        if let Some(g) = &guard {
-            summary.push_str(&format!(" and {g}"));
-        }
+        let summary = crate::words::event_summary(&trigger, guard.as_deref());
         let policy = child(e, SyntaxKind::POLICY)
             .and_then(|p| p.first_token())
             .map_or_else(|| "drop_if_busy".to_string(), |t| t.text().to_string());
@@ -849,8 +820,8 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
         let head = src.split('(').next().unwrap_or("");
         let (source, member) = head.split_once('.').unwrap_or((head, ""));
         let (source, member) = (source.trim().to_string(), member.trim().to_string());
-        let (kind, source_kind) = if source == "station" {
-            ("station", None)
+        let (kind, source_kind) = if source == "station" || source == "app" {
+            (source.as_str(), None)
         } else if let Some(k) = scope.widget_kind(&source) {
             ("widget", Some(k.to_string()))
         } else if let Some(k) = scope.behavior_kind(&source) {
@@ -894,7 +865,7 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
                     .map(|c| self.vb.src(&c))
                     .unwrap_or_default();
                 step.src = format!("when {cond}");
-                step.text = format!("If {cond}");
+                step.text = format!("If {}", crate::words::statement(&cond));
                 if let Some(b) = child(s, SyntaxKind::BLOCK) {
                     step.branches.push(FlowBranch {
                         node: self.vb.nref(&b),

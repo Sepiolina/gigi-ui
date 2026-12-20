@@ -297,6 +297,8 @@ expression: body
           "policy": "drop_if_busy",
           "policyExplicit": false,
           "policyArgs": [],
+          "triggerWords": "When the run button is pressed",
+          "guardWords": [],
           "body": [
             {
               "node": {
@@ -320,6 +322,9 @@ expression: body
                   },
                   "kind": "when",
                   "condSrc": "local.phase == Phase.Idle",
+                  "condWords": [
+                    "the phase is Idle"
+                  ],
                   "body": [
                     {
                       "node": {
@@ -455,6 +460,8 @@ expression: body
           "policy": "drop_if_busy",
           "policyExplicit": false,
           "policyArgs": [],
+          "triggerWords": "When a key is pressed",
+          "guardWords": [],
           "body": [
             {
               "node": {

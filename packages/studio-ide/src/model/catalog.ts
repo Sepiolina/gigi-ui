@@ -146,14 +146,48 @@ export interface PickItem {
   readonly needsInput: boolean;
 }
 
-const TRIGGER_WORDS: Readonly<Record<string, (name: string, binders: string) => string>> = {
+/** `badge_scanner` → `badge scanner` (A-40; `gembarq-edit/src/words.rs::name_words` matches). */
+export function nameWords(name: string): string {
+  return name
+    .replace(/([a-z0-9])([A-Z])/g, (_, a: string, b: string) => `${a} ${b.toLowerCase()}`)
+    .replace(/_+/g, " ")
+    .trim();
+}
+
+const KIND_NOUN: Readonly<Record<string, string>> = {
+  Button: "button",
+  TextInput: "field",
+  NumberInput: "field",
+  Select: "list",
+  Toggle: "switch",
+  DataTable: "table",
+  FileDropZone: "drop zone",
+  Timer: "timer",
+  InputFlow: "flow",
+};
+
+/** A widget or behavior as an author says it: `the sign in button` (A-40; `words.rs::noun`). */
+export function nounWords(name: string, kind?: string): string {
+  const w = nameWords(name);
+  const suffix = (kind && KIND_NOUN[kind]) || "";
+  const last = w.split(" ").at(-1) ?? "";
+  if (suffix.startsWith(`${last} `)) return `the ${w}${suffix.slice(last.length)}`;
+  const has =
+    !suffix ||
+    w.endsWith(suffix) ||
+    (suffix === "field" && ["input", "box", "field"].includes(last)) ||
+    (suffix === "list" && ["select", "choice", "picker"].includes(last));
+  return has ? `the ${w}` : `the ${w} ${suffix}`;
+}
+
+const TRIGGER_WORDS: Readonly<Record<string, (n: string) => string>> = {
   click: (n) => `When ${n} is pressed`,
   submit: (n) => `When Enter is pressed in ${n}`,
   changed: (n) => `When ${n} changes`,
   row_selected: (n) => `When a row of ${n} is picked`,
   dropped: (n) => `When files are dropped on ${n}`,
-  scan: (n) => `When ${n} scans a code`,
-  hotkey: (n) => `When a key is pressed (${n})`,
+  scan: (n) => `When ${n} reads a code`,
+  hotkey: () => "When a key is pressed",
   tick: (n) => `Every time ${n} ticks`,
   message: (n) => `When ${n} gets a message`,
   closed: (n) => `When ${n} closes`,
@@ -163,8 +197,14 @@ const TRIGGER_WORDS: Readonly<Record<string, (name: string, binders: string) => 
   step_changed: (n) => `When ${n} moves to another step`,
 };
 
-function triggerLabel(target: string, trigger: string, binders: string): string {
-  return TRIGGER_WORDS[trigger]?.(target, binders) ?? `When ${target}.${trigger} happens`;
+/** A trigger in words, as the engine words it in the sheet (`words.rs::trigger_words`). */
+function triggerLabel(target: string, kind: string, trigger: string): string {
+  return TRIGGER_WORDS[trigger]?.(nounWords(target, kind)) ?? `When ${target}.${trigger} happens`;
+}
+
+/** `local.lot` → `the lot`, `global.line_id` → `the line id`. */
+function placeNoun(place: string): string {
+  return `the ${nameWords(place.split(".").at(-1) ?? place)}`;
 }
 
 function eachWidget(list: readonly WidgetView[], out: WidgetView[] = []): WidgetView[] {
@@ -182,13 +222,13 @@ export function triggerChoices(view: ViewModel, station: StationView | null, cat
     out.push({ label, src, icon, group, needsInput: false });
   };
   if (station) {
-    add(`When ${station.name} opens`, "station.enter", "▶", "Screen");
-    add(`When leaving ${station.name}`, "station.exit", "⏏", "Screen");
+    add("When the screen opens", "station.enter", "▶", "Screen");
+    add("When the screen closes", "station.exit", "⏏", "Screen");
     for (const w of eachWidget(station.widgets)) {
       if (!w.id) continue;
       for (const [t, d] of Object.entries(catalog.widgets[w.kind]?.triggers ?? {})) {
         const binders = d.binders.map((b) => b.name).join(", ");
-        add(triggerLabel(w.id, t, binders), `${w.id}.${t}${binders ? `(${binders})` : ""}`, widgetInfo(w.kind).icon, "On screen");
+        add(triggerLabel(w.id, w.kind, t), `${w.id}.${t}${binders ? `(${binders})` : ""}`, widgetInfo(w.kind).icon, "On screen");
       }
     }
   } else {
@@ -199,11 +239,11 @@ export function triggerChoices(view: ViewModel, station: StationView | null, cat
   for (const b of behaviors) {
     for (const [t, d] of Object.entries(catalog.behaviors[b.kind]?.triggers ?? {})) {
       const binders = d.binders.map((x) => x.name).join(", ");
-      add(triggerLabel(b.name, t, binders), `${b.name}.${t}${binders ? `(${binders})` : ""}`, "⚙", "Devices and timers");
+      add(triggerLabel(b.name, b.kind, t), `${b.name}.${t}${binders ? `(${binders})` : ""}`, "⚙", "Devices and timers");
     }
   }
   const fields = [...view.globals.map((f) => `global.${f.name}`), ...(station?.locals.map((f) => `local.${f.name}`) ?? [])];
-  for (const f of fields) add(`When ${f} changes`, `change ${f}(old, new)`, "Δ", "Values");
+  for (const f of fields) add(`When ${placeNoun(f)} changes`, `change ${f}(old, new)`, "Δ", "Values");
   return out;
 }
 

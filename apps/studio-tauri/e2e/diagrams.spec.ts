@@ -43,7 +43,7 @@ test("app map and event flowchart follow the code", async ({ page }) => {
   await expect(page.getByRole("complementary", { name: "Inspector" })).toContainText("ShopFloor");
 
   // The sign-in event as a flowchart: the API result decides the path.
-  await list.getByRole("button", { name: /When sign_in is pressed/ }).click();
+  await list.getByRole("button", { name: /When the sign in button is pressed/ }).click();
   const decision = box(pane, "Decision: Call Mes.login and check the result");
   await expect(decision).toBeVisible();
   await expect(box(pane, "Go to screen: Go to ShopFloor")).toBeVisible();
@@ -111,7 +111,7 @@ test("diagrams update while editing and show problems", async ({ page }) => {
   await expect(box(pane, "Screen: Badge in (Login)")).toBeVisible();
 
   // A goto to a screen that does not exist: the event box gets a problem dot.
-  await list.getByRole("button", { name: /When sign_in is pressed/ }).click();
+  await list.getByRole("button", { name: /When the sign in button is pressed/ }).click();
   await edit(page, "goto ShopFloor\n", "goto Nowhere\n");
   await expect(box(pane, /Go to screen: Go to Nowhere, has an error/)).toBeVisible();
   await expect(pane.locator(".dg-problem.error")).toHaveCount(1);
@@ -141,14 +141,14 @@ test("official style asks yes/no questions and is remembered", async ({ page }) 
   await openDiagrams(page, "mes_station_rest");
   const pane = page.getByRole("region", { name: "Diagrams" });
   const list = pane.getByRole("navigation", { name: "Diagram list" });
-  await list.getByRole("button", { name: /When sign_in is pressed/ }).click();
+  await list.getByRole("button", { name: /When the sign in button is pressed/ }).click();
   const styles = pane.getByRole("radiogroup", { name: "Diagram style" });
   await expect(styles.getByRole("radio", { name: "Modern" })).toBeChecked();
   await styles.getByRole("radio", { name: "Official" }).click();
   await expect(styles.getByRole("radio", { name: "Official" })).toBeChecked();
 
   // Every decision is a plain question with exactly a Yes and a No.
-  await expect(box(pane, "Start: When sign_in is pressed")).toBeVisible();
+  await expect(box(pane, "Start: When the sign in button is pressed")).toBeVisible();
   await expect(box(pane, "Decision: Is the badge empty?")).toBeVisible();
   await expect(box(pane, "Decision: Did Mes.login succeed?")).toBeVisible();
   await expect(box(pane, "Decision: Did Mes.login answer with status 401?")).toBeVisible();
@@ -165,7 +165,7 @@ test("official style asks yes/no questions and is remembered", async ({ page }) 
   await expect(pane2.getByRole("radiogroup", { name: "Diagram style" }).getByRole("radio", { name: "Official" })).toBeChecked();
   const list2 = pane2.getByRole("navigation", { name: "Diagram list" });
   await list2.getByRole("combobox").selectOption("all");
-  await list2.getByRole("button", { name: /When feed closes/ }).click();
+  await list2.getByRole("button", { name: /When the feed closes/ }).click();
   await expect(box(pane2, /^Loop: For each r in rows/)).toBeVisible();
   await expect(pane2.locator(".dg-edge-label", { hasText: "Each item" })).toHaveCount(1);
   await expect(pane2.locator(".dg-edge-label", { hasText: "No more items" })).toHaveCount(1);

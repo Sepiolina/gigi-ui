@@ -3,7 +3,8 @@
  * `localStorage` so Studio reopens the way it was left.
  */
 
-export type BottomTab = "code" | "problems" | "trace" | "log";
+/** `timeline` is the preview's log and trace in one list (A-40; it replaced `trace` and `log`). */
+export type BottomTab = "code" | "problems" | "timeline";
 /** What the left column shows: the outline, or (on Layout) the widget list (A-39). */
 export type LeftTab = "outline" | "widgets";
 /**
@@ -30,6 +31,8 @@ export interface StudioLayout {
   bottomTab: BottomTab;
   /** Preview: the Simulator / Scenarios side panel. */
   simOpen: boolean;
+  /** The Timeline also shows the runtime trace and the simulator's activity (A-40). */
+  engineDetails: boolean;
 }
 
 /** v2 (A-39): the Inspector starts closed and the widget list moved into the left column. */
@@ -56,13 +59,14 @@ export const DEFAULT_LAYOUT: StudioLayout = {
   bottomHeight: 260,
   bottomTab: "code",
   simOpen: true,
+  engineDetails: false,
 };
 
 export function clamp(n: number, lim: { min: number; max: number }): number {
   return Math.round(Math.min(lim.max, Math.max(lim.min, n)));
 }
 
-const TABS: readonly BottomTab[] = ["code", "problems", "trace", "log"];
+const TABS: readonly BottomTab[] = ["code", "problems", "timeline"];
 
 /** Reads a saved layout; anything missing or malformed falls back to the default. */
 export function parseLayout(raw: string | null | undefined): StudioLayout {
@@ -87,8 +91,13 @@ export function parseLayout(raw: string | null | undefined): StudioLayout {
     leftWidth: num("leftWidth", LIMITS.left),
     rightWidth: num("rightWidth", LIMITS.right),
     bottomHeight: num("bottomHeight", LIMITS.bottom),
-    bottomTab: TABS.includes(o["bottomTab"] as BottomTab) ? (o["bottomTab"] as BottomTab) : DEFAULT_LAYOUT.bottomTab,
+    bottomTab: TABS.includes(o["bottomTab"] as BottomTab)
+      ? (o["bottomTab"] as BottomTab)
+      : o["bottomTab"] === "trace" || o["bottomTab"] === "log"
+        ? "timeline"
+        : DEFAULT_LAYOUT.bottomTab,
     simOpen: bool("simOpen"),
+    engineDetails: bool("engineDetails"),
   };
 }
 

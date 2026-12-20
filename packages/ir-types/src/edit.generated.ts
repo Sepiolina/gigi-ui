@@ -994,6 +994,10 @@ export interface EventView {
    */
   guardSrc?: string | null;
   /**
+   * Each top-level guard condition in words (`the badge is empty`), in order (A-40).
+   */
+  guardWords?: string[];
+  /**
    * `as` label.
    */
   label?: string | null;
@@ -1021,6 +1025,10 @@ export interface EventView {
    * Trigger source (`scanner.scan(code)`).
    */
   triggerSrc: string;
+  /**
+   * The trigger in words (`When the badge scanner reads a code`, A-40).
+   */
+  triggerWords?: string;
 }
 /**
  * Statement row. Leaf actions carry `src`; compound rows carry `head` plus nested rows.
@@ -1077,6 +1085,10 @@ export interface BranchView {
    * Conditions (`when`) or pattern (`arm`) source.
    */
   condSrc?: string | null;
+  /**
+   * Each top-level condition of a `when` / `else when` in words, in order (A-40).
+   */
+  condWords?: string[];
   /**
    * `when`, `else_when`, `else` or `arm`.
    */
@@ -1590,7 +1602,7 @@ export interface FlowEvent {
    */
   steps: FlowStep[];
   /**
-   * The trigger and guard in words (`When sign_in is pressed`).
+   * The trigger and guard in words (`When the sign in button is pressed`, A-40).
    */
   summary: string;
   /**

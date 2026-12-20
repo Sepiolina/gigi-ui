@@ -35,13 +35,12 @@
   import WidgetPalette, { type PaletteHandlers } from "./WidgetPalette.svelte";
   import FileMenu from "./FileMenu.svelte";
   import type { StudioApi, StudioExample } from "./api.js";
-  import TraceViewer from "./TraceViewer.svelte";
-  import LogViewer from "./LogViewer.svelte";
+  import Timeline from "./Timeline.svelte";
   import Icon from "./Icon.svelte";
   import { historyKeyOf, isTextEntry } from "./keys.js";
   import { loadTheme, nextTheme, resolveTheme, saveTheme, systemTheme, type Theme, type ThemePref } from "./theme.js";
   import type { LogRow, TraceRow } from "../preview/session.js";
-  import { traceTarget } from "../model/trace-link.js";
+  import { logTarget, traceTarget } from "../model/trace-link.js";
   import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
   import { withVersion } from "../model/publish-check.js";
   import { setProblemsCtx } from "./problems-ctx.js";
@@ -232,12 +231,12 @@
   }
   const themeLabel = $derived(themePref === "system" ? `Theme: follow the system (${theme})` : `Theme: ${themePref}`);
   const previewing = $derived(pane === "preview");
-  /** The code editor isn't offered beside the preview; its tab falls back to the log (A-39). */
-  const bottomTab = $derived<BottomTab>(previewing && layout.bottomTab === "code" ? "log" : layout.bottomTab);
+  /** The code editor isn't offered beside the preview; its tab falls back to the timeline (A-39). */
+  const bottomTab = $derived<BottomTab>(previewing && layout.bottomTab === "code" ? "timeline" : layout.bottomTab);
   const codeOnly = $derived(layout.codeOnly && !previewing);
   const viewMode = $derived<ViewMode>(viewModeOf(layout));
   const showText = $derived(layout.bottomOpen && bottomTab === "code");
-  /** Warnings and errors in the preview's log, counted on its tab. */
+  /** Warnings and errors in the preview's log, counted on the Timeline tab. */
   const logErrors = $derived(logRows.filter((r) => r.level === "error").length);
   const logProblems = $derived(logErrors + logRows.filter((r) => r.level === "warn").length);
   const errorCount = $derived(snapshot?.diagnostics.filter((d) => d.severity !== "warning").length ?? 0);
@@ -255,10 +254,10 @@
     const tab = layout.bottomTab;
     if (now) {
       bottomBeforePreview = layout.bottomOpen;
-      if (tab !== "trace" && tab !== "log") layout.bottomTab = "log";
+      if (tab !== "timeline") layout.bottomTab = "timeline";
       layout.bottomOpen = false;
     } else {
-      if (tab === "trace" || tab === "log") layout.bottomTab = "code";
+      if (tab === "timeline") layout.bottomTab = "code";
       if (bottomBeforePreview !== null) layout.bottomOpen = bottomBeforePreview;
       bottomBeforePreview = null;
     }
@@ -542,10 +541,10 @@
     }
   }
 
-  /** A trace row was clicked: show its handler (Events) or the thing it names (Layout). */
+  /** A Timeline row was clicked: show its handler (Events) or the thing it names (Layout). */
   function jumpFromTrace(path: string): void {
     const sel = selectionAt(index, path)?.selection;
-    // Leaving the preview this way keeps the trace open below.
+    // Leaving the preview this way keeps the timeline open below.
     wasPreviewing = false;
     bottomBeforePreview = null;
     pane = sel?.kind === "event" ? "events" : "layout";
@@ -1326,19 +1325,18 @@
           {/if}
         </div>
         {#if previewing && !layout.bottomOpen}
-          <!-- The last line the Log tab shows by default (info and up). -->
+          <!-- The last line the Timeline shows by default (info and up). -->
           {@const last = logRows.findLast((r) => r.level !== "debug")}
           <div class="preview-strip">
             <div class="bottom-tabs strip-tabs" role="tablist" aria-label="Preview output">
               <button role="tab" aria-selected="false" title="Open the panel on Problems" onclick={() => openTab("problems")}>
                 <Icon name="problems" size={14} />Problems <span class="tab-count" class:err={errorCount > 0} class:warn={errorCount === 0 && warningCount > 0}>{errorCount + warningCount}</span>
               </button>
-              <button role="tab" aria-selected="false" title="Open the panel on the trace" onclick={() => openTab("trace")}><Icon name="filter" size={14} />Trace</button>
-              <button role="tab" aria-selected="false" title="Open the panel on the log" onclick={() => openTab("log")}>
-                <Icon name="log" size={14} />Log{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
+              <button role="tab" aria-selected="false" title="Open the panel on the timeline" onclick={() => openTab("timeline")}>
+                <Icon name="log" size={14} />Timeline{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
               </button>
             </div>
-            <button class="strip-last lvl-{last?.level ?? 'none'}" title="Open the log" onclick={() => openTab("log")}>
+            <button class="strip-last lvl-{last?.level ?? 'none'}" title="Open the timeline" onclick={() => openTab("timeline")}>
               {#if last}<b>{last.level}</b> {last.msg}{:else}<span class="muted">The app's log lines show here.</span>{/if}
             </button>
             <button class="icon-btn small" aria-label="Open panel" title="Open the panel (Ctrl+J)" onclick={() => openTab(bottomTab)}><Icon name="chevron-up" size={14} /></button>
@@ -1367,9 +1365,8 @@
               <Icon name="problems" size={14} />Problems <span class="tab-count" class:err={errorCount > 0} class:warn={errorCount === 0 && warningCount > 0}>{errorCount + warningCount}</span>
             </button>
             {#if previewOpened}
-              <button role="tab" aria-selected={bottomTab === "trace"} class:active={bottomTab === "trace"} onclick={() => openTab("trace")}><Icon name="filter" size={14} />Trace</button>
-              <button role="tab" aria-selected={bottomTab === "log"} class:active={bottomTab === "log"} onclick={() => openTab("log")}>
-                <Icon name="log" size={14} />Log{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
+              <button role="tab" aria-selected={bottomTab === "timeline"} class:active={bottomTab === "timeline"} onclick={() => openTab("timeline")}>
+                <Icon name="log" size={14} />Timeline{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
               </button>
             {/if}
             <span class="spacer"></span>
@@ -1380,11 +1377,19 @@
             <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} {strict} onStrict={setStrict} onExplain={(d) => (explainCode = d.code)} />
           {/if}
           {#if previewOpened}
-            <div class="trace-slot" hidden={bottomTab !== "trace"}>
-              <TraceViewer rows={traceRows} onClear={() => (traceRows = [])} targetOf={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)} onJump={jumpFromTrace} />
-            </div>
-            <div class="trace-slot" hidden={bottomTab !== "log"}>
-              <LogViewer rows={logRows} onClear={() => (logRows = [])} />
+            <div class="trace-slot" hidden={bottomTab !== "timeline"}>
+              <Timeline
+                logs={logRows}
+                trace={traceRows}
+                bind:engine={layout.engineDetails}
+                onClear={() => {
+                  logRows = [];
+                  traceRows = [];
+                }}
+                traceTarget={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)}
+                logTarget={(r) => (view ? logTarget(view, r.fields) : null)}
+                onJump={jumpFromTrace}
+              />
             </div>
           {/if}
         </section>

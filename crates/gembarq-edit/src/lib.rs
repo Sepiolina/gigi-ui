@@ -26,6 +26,7 @@ mod snippet;
 pub mod symbols;
 pub mod text;
 pub mod view;
+pub mod words;
 
 pub use crate::api::{
     Applied, BehaviorSpec, CommandResult, DiagnosticView, EditCommand, EventSpec, NodeRef,
