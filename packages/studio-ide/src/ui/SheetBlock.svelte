@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
   import { actionKind, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
-  import { fillTemplate, type PickItem } from "../model/catalog.js";
+  import { describeAction, fillTemplate, type PickItem } from "../model/catalog.js";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
@@ -108,6 +108,7 @@
       label="Action"
       readOnly={ctx.readOnly}
       chip="code"
+      display={describeAction(stmt.src ?? "")}
       onCommit={(src) => ctx.run({ kind: "replace_stmt", node: stmt.node, stmtSrc: src })}
     />
     <button class="del" aria-label="Delete action" disabled={ctx.readOnly} onclick={() => ctx.run({ kind: "delete_node", node: stmt.node })}>×</button>

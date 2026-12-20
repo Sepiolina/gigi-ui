@@ -23,6 +23,8 @@
     type Breakpoint,
     type PaletteItem,
     type Rect,
+    stepZoom,
+    ZOOM_STEPS,
   } from "../model/canvas.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
   import { WIDGET_GROUPS, matchesWidget, widgetInfo } from "../model/catalog.js";
@@ -139,7 +141,27 @@
   let stageEl = $state<HTMLElement | undefined>(undefined);
   let contentEl = $state<HTMLElement | undefined>(undefined);
   let frameEl = $state<HTMLElement | undefined>(undefined);
-  const scale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 32) / bp.width)));
+  /** Fit-to-width scale, or a fixed zoom the author picked (A-32). */
+  const fitScale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 32) / bp.width)));
+  let zoom = $state<"fit" | number>("fit");
+  const scale = $derived(zoom === "fit" ? fitScale : zoom);
+
+  function zoomBy(dir: 1 | -1): void {
+    zoom = stepZoom(scale, dir);
+  }
+
+  // Ctrl/Cmd + mouse wheel zooms the stage (a non-passive listener, so the page does not zoom).
+  $effect(() => {
+    const el = stageEl;
+    if (!el) return;
+    const onWheel = (e: WheelEvent): void => {
+      if (!(e.ctrlKey || e.metaKey) || e.deltaY === 0) return;
+      e.preventDefault();
+      zoomBy(e.deltaY < 0 ? 1 : -1);
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => el.removeEventListener("wheel", onWheel);
+  });
 
   type Box = { left: number; top: number; width: number; height: number };
   let selBox = $state<Box | null>(null);
@@ -411,6 +433,12 @@
   }
 
   function onKeydown(e: KeyboardEvent): void {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && ["=", "+", "-", "0"].includes(e.key)) {
+      e.preventDefault();
+      if (e.key === "0") zoom = "fit";
+      else zoomBy(e.key === "-" ? -1 : 1);
+      return;
+    }
     if ((e.key === "Delete" || e.key === "Backspace") && selectedWidget && live) {
       e.preventDefault();
       void run({ kind: "delete_node", node: selectedWidget.w.node }).then((err) => (notice = err));
@@ -440,7 +468,16 @@
         <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} title="Screen size {b.label}" onclick={() => (bp = b)}>{b.label}</button>
       {/each}
     </div>
-    <span class="zoom" title="Zoom to fit">{Math.round(scale * 100)}%</span>
+    <div class="zoom-ctl" role="group" aria-label="Zoom">
+      <button class="icon-btn small" aria-label="Zoom out" title="Zoom out (Ctrl+−, or Ctrl+wheel)" disabled={scale <= ZOOM_STEPS[0]!} onclick={() => zoomBy(-1)}>−</button>
+      <button
+        class="zoom"
+        aria-label="Zoom {Math.round(scale * 100)}%"
+        title={zoom === "fit" ? "Fitted to the width. Click for 100%" : "Click to fit the width (Ctrl+0)"}
+        onclick={() => (zoom = zoom === "fit" ? 1 : "fit")}
+      >{zoom === "fit" ? "Fit · " : ""}{Math.round(scale * 100)}%</button>
+      <button class="icon-btn small" aria-label="Zoom in" title="Zoom in (Ctrl+=, or Ctrl+wheel)" disabled={scale >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onclick={() => zoomBy(1)}>+</button>
+    </div>
     {#if selectedWidget && inGrid && span}
       <span class="tb-divider" aria-hidden="true"></span>
       <span class="span-stepper" aria-label="Span">

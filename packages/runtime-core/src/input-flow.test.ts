@@ -57,6 +57,20 @@ async function boot() {
   return { rt, clock, id, state, type, value, behaviorExpr };
 }
 
+describe("trace labels (A-32)", () => {
+  it("names locals and widgets instead of slot numbers", async () => {
+    const { rt, clock, id, type } = await boot();
+    type("badge", "1234");
+    rt.emitWidgetEvent(id("badge"), "changed", ["1234"]);
+    clock.advanceBy(1);
+    await rt.settle();
+    const details = rt.trace.byKind("trigger").map((e) => e.detail);
+    expect(details).toContain("badge.changed");
+    expect(details).toContain("change local.badge");
+    expect(details.some((d) => /widget#|local\.\d/.test(d))).toBe(false);
+  });
+});
+
 describe("InputFlow in the runtime (A-31)", () => {
   it("opens with only the first step of each flow unlocked and leaves free fields alone", async () => {
     const { rt, id, state } = await boot();

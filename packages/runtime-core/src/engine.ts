@@ -886,7 +886,10 @@ export class GembarqRuntime {
   }
 
   private dispatchTrigger(ev: TriggerEvent): void {
-    this.trace.record(this.clock.now(), "trigger", describeTriggerEvent(ev, this.ir));
+    // A local change from a station that has since exited keeps its slot number.
+    const live = this.stationScope;
+    const labelStation = live && (ev.kind !== "change" || ev.epoch === live.epoch) ? live.stationDef : null;
+    this.trace.record(this.clock.now(), "trigger", describeTriggerEvent(ev, this.ir, labelStation));
 
     // Select subscribed handlers in deterministic order: station first, then app (D-07).
     const candidates: Array<{ scope: ScopeRuntime; state: HandlerRuntimeState }> = [];
@@ -2010,7 +2013,8 @@ function extractBinders(ev: TriggerEvent): readonly RuntimeValue[] {
   return ev.binders;
 }
 
-function describeTriggerEvent(ev: TriggerEvent, ir: IrApp): string {
+/** Trace label of a trigger. Names come from the IR so the trace reads like the source (A-32). */
+function describeTriggerEvent(ev: TriggerEvent, ir: IrApp, station: IrStation | null): string {
   switch (ev.kind) {
     case "app_lifecycle":
       return `app.${ev.event}`;
@@ -2020,7 +2024,7 @@ function describeTriggerEvent(ev: TriggerEvent, ir: IrApp): string {
       const target =
         ev.place.scope === "global"
           ? `global.${ir.globals[ev.place.slot]?.name ?? ev.place.slot}`
-          : `local.${ev.place.slot}`;
+          : `local.${station?.locals[ev.place.slot]?.name ?? ev.place.slot}`;
       return `change ${target}`;
     }
     case "app_behavior": {
@@ -2031,7 +2035,11 @@ function describeTriggerEvent(ev: TriggerEvent, ir: IrApp): string {
       const b = ir.stations[ev.stationId]?.behaviors[ev.behavior]?.name ?? `#${ev.behavior}`;
       return `${b}.${ev.event}`;
     }
-    case "widget":
-      return `widget#${ev.widget}.${ev.event}`;
+    case "widget": {
+      const layout = ir.stations[ev.stationId]?.layout;
+      const w = layout ? findWidget(layout, (x) => x.id === ev.widget) : null;
+      const label = w ? (w.name ?? `${w.kind}#${w.id}`) : `widget#${ev.widget}`;
+      return `${label}.${ev.event}`;
+    }
   }
 }

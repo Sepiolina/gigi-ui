@@ -28,8 +28,9 @@ async function main(): Promise<void> {
       document.title = t;
       void win.setTitle(t);
     };
-    await win.onCloseRequested((e) => {
-      if (api?.store?.dirty && !window.confirm("Discard unsaved changes and quit?")) e.preventDefault();
+    // Tauri waits for this handler before closing; Studio asks Save / Don't save / Cancel.
+    await win.onCloseRequested(async (e) => {
+      if (api && !(await api.confirmClose())) e.preventDefault();
     });
   }
 

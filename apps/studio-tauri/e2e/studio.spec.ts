@@ -12,6 +12,8 @@ async function settled(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await page.goto("/?example=mes_station_rest");
   await expect(page.getByRole("tree")).toBeVisible();
+  // Studio opens in Design view (A-32); these tests work with the code below the canvas.
+  await page.getByRole("radio", { name: "Split" }).click();
 });
 
 test("editing a prop in the Inspector changes exactly one line of text", async ({ page }) => {

@@ -231,3 +231,12 @@ export function flowSteps(station: StationView | null): FlowSteps[] {
   }
   return out;
 }
+
+/** Canvas zoom levels the − / + buttons and Ctrl+wheel step through (A-32). */
+export const ZOOM_STEPS: readonly number[] = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2];
+
+/** Next zoom level from `current` (which may be a fitted value between steps). */
+export function stepZoom(current: number, dir: 1 | -1): number {
+  if (dir > 0) return ZOOM_STEPS.find((z) => z > current + 0.001) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1]!;
+  return [...ZOOM_STEPS].reverse().find((z) => z < current - 0.001) ?? ZOOM_STEPS[0]!;
+}

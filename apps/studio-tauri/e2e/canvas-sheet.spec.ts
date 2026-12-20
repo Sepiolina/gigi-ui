@@ -45,6 +45,7 @@ async function commit(input: Locator, text: string): Promise<void> {
 test("build a minimal scan station visually: the text equals the golden file", async ({ page }) => {
   await page.goto("/?example=new_app");
   await expect(page.getByRole("tree")).toBeVisible();
+  await page.getByRole("radio", { name: "Split" }).click();
   const canvas = page.getByRole("region", { name: "Layout Canvas" });
   const frame = canvas.locator(".frame");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
@@ -52,7 +53,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
   // State and behavior through the Inspector.
   await page.getByRole("button", { name: "Main", exact: true }).click();
   await inspector.getByLabel("Field name").fill("message");
-  await inspector.getByLabel("Field type").fill("String");
+  await inspector.getByLabel("Field type").selectOption("String");
   await inspector.getByLabel("Initial value").fill('"Scan a serial number"');
   await inspector.getByRole("button", { name: "Add field" }).click();
   await expect.poll(() => docText(page)).toContain('message: String = "Scan a serial number"');
@@ -111,7 +112,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
   // Events: a scan event with a guard, an action, a sub-event with else, and a policy.
   await page.getByRole("tab", { name: "Events" }).click();
   const sheet = page.getByRole("region", { name: "Event Sheet" });
-  await expect(sheet.getByLabel("Event scope")).toHaveValue("station:Main");
+  await expect(sheet.getByRole("tablist", { name: "Event scope" }).getByRole("tab", { name: /^Main/ })).toHaveAttribute("aria-selected", "true");
   // "+ Event" opens a picker of the triggers in scope, in plain words.
   await sheet.getByRole("button", { name: "+ Event" }).click();
   const triggers = sheet.getByRole("dialog", { name: "When should this happen?" });
@@ -151,7 +152,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
 
   // Drag the first action below the sub-event (text order is the run order).
   await event.hover();
-  await event.getByRole("listitem").filter({ hasText: 'set local.message = "Scanned: {code}"' }).dragTo(event.getByRole("group", { name: "Add to block" }).last());
+  await event.getByRole("listitem").filter({ hasText: 'Set message to "Scanned: {code}"' }).dragTo(event.getByRole("group", { name: "Add to block" }).last());
   await settled(page);
 
   const text = await docText(page);
@@ -167,6 +168,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
 test("the canvas follows breakpoints and the state preview", async ({ page }) => {
   await page.goto("/?example=mes_station_rest");
   await expect(page.getByRole("tree")).toBeVisible();
+  await page.getByRole("radio", { name: "Split" }).click();
   const canvas = page.getByRole("region", { name: "Layout Canvas" });
   const frame = canvas.locator(".frame");
 

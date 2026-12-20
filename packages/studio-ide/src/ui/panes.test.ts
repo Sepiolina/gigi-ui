@@ -35,7 +35,7 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     const api = await mount(src);
     await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
     const sheet = screen.getByRole("region", { name: "Event Sheet" });
-    await fireEvent.change(within(sheet).getByLabelText("Event scope"), { target: { value: "station:Login" } });
+    await fireEvent.click(within(within(sheet).getByRole("tablist", { name: "Event scope" })).getByRole("tab", { name: /^Login/ }));
 
     // Rows: trigger, label, policy chip, sub-event branches and match arms in text order.
     const login = await within(sheet).findByRole("listitem", { name: /on sign_in\.click/ });
@@ -125,6 +125,11 @@ describe.runIf(wasmAvailable)("Layout Canvas", () => {
     // Turning the preview off restores the initial state.
     await fireEvent.click(within(canvas).getByRole("button", { name: "State preview" }));
     await waitFor(() => expect(frame.querySelector(".gembarq-banner")?.getAttribute("data-tone")).toBe("neutral"));
+
+    // The Event Sheet follows the station picked on the canvas (A-32).
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const tabs = within(screen.getByRole("region", { name: "Event Sheet" })).getByRole("tablist", { name: "Event scope" });
+    expect(within(tabs).getByRole("tab", { name: /^ShopFloor/ }).getAttribute("aria-selected")).toBe("true");
   });
 
   it("steps a grid child's span for the current breakpoint", async () => {

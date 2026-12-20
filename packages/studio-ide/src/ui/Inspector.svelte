@@ -14,6 +14,7 @@
     splitPropRows,
     widgetPropRows,
     writableByOptions,
+    fieldTypeChoices,
   } from "../model/inspector.js";
   import type { Selection } from "../model/outline.js";
   import { widgetInfo } from "../model/catalog.js";
@@ -131,7 +132,7 @@
     {/if}
     <section>
       <h4>Add global field</h4>
-      <FieldEditor field={null} writableOptions={writableByOptions(view)} {readOnly} onSave={upsertField("global")} />
+      <FieldEditor field={null} writableOptions={writableByOptions(view)} typeChoices={fieldTypeChoices(view)} {readOnly} onSave={upsertField("global")} />
     </section>
     {@render addBehaviorForm("app", behaviorKinds("app"))}
   {:else if selection.kind === "widget"}
@@ -197,6 +198,7 @@
       <FieldEditor
         field={f}
         writableOptions={scope === "global" ? writableByOptions(view) : null}
+        typeChoices={fieldTypeChoices(view)}
         {readOnly}
         onSave={upsertField(scope === "global" ? "global" : { station: scope })}
       />
@@ -217,7 +219,7 @@
     </section>
     <section>
       <h4>Add local field</h4>
-      <FieldEditor field={null} writableOptions={null} {readOnly} onSave={upsertField({ station: s.name })} />
+      <FieldEditor field={null} writableOptions={null} typeChoices={fieldTypeChoices(view)} {readOnly} onSave={upsertField({ station: s.name })} />
     </section>
     {@render addBehaviorForm({ station: s.name }, behaviorKinds("station"))}
   {:else if selection.kind === "event"}

@@ -11,4 +11,9 @@ export interface StudioApi {
   save(): Promise<boolean>;
   /** Selects a node by semantic path (tree, Inspector and text view follow). */
   select(path: string): void;
+  /**
+   * Asks Save / Don't save / Cancel when there are unsaved changes (A-32). Resolves `true`
+   * when the window may close (saved, discarded, or nothing to save).
+   */
+  confirmClose(): Promise<boolean>;
 }

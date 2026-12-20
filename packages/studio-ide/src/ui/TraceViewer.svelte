@@ -6,9 +6,13 @@
   interface Props {
     rows: readonly TraceRow[];
     onClear: () => void;
+    /** Source node a row points at (A-32), or `null` when it points nowhere. */
+    targetOf?: (row: TraceRow) => string | null;
+    /** Select the node a row points at. */
+    onJump?: (path: string) => void;
   }
 
-  let { rows, onClear }: Props = $props();
+  let { rows, onClear, targetOf, onJump }: Props = $props();
   let filter = $state("");
   let showMock = $state(true);
   let follow = $state(true);
@@ -57,10 +61,15 @@
   </header>
   <ol bind:this={list} data-testid="trace">
     {#each shown as r (r.seq)}
+      {@const target = targetOf?.(r) ?? null}
       <li class="row {tone(r.kind)}" data-kind={r.kind}>
         <span class="t">{r.t} ms</span>
         <span class="kind">{r.kind}</span>
-        <span class="detail">{r.detail}</span>
+        {#if target && onJump}
+          <button class="detail link" title="Show in the editor" onclick={() => onJump(target)}>{r.detail}</button>
+        {:else}
+          <span class="detail">{r.detail}</span>
+        {/if}
       </li>
     {:else}
       <li class="muted">No trace yet. Use the app or the simulator.</li>

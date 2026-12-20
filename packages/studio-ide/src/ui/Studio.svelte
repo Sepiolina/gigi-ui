@@ -12,12 +12,15 @@
   import PreviewPane from "./PreviewPane.svelte";
   import Problems from "./Problems.svelte";
   import PublishDialog from "./PublishDialog.svelte";
+  import UnsavedDialog, { type UnsavedChoice } from "./UnsavedDialog.svelte";
   import ProjectTree from "./ProjectTree.svelte";
   import type { StudioApi } from "./api.js";
   import TraceViewer from "./TraceViewer.svelte";
   import Icon from "./Icon.svelte";
+  import { historyKeyOf, isTextEntry } from "./keys.js";
   import { loadTheme, nextTheme, resolveTheme, saveTheme, systemTheme, type Theme, type ThemePref } from "./theme.js";
   import type { TraceRow } from "../preview/session.js";
+  import { traceTarget } from "../model/trace-link.js";
   import {
     LIMITS,
     clamp,
@@ -99,15 +102,24 @@
   const errorCount = $derived(snapshot?.diagnostics.filter((d) => d.severity !== "warning").length ?? 0);
   const warningCount = $derived((snapshot?.diagnostics.length ?? 0) - errorCount);
 
-  // Entering the preview shows its trace; leaving it brings the code back.
+  // Entering the preview shows its trace (opening the bottom panel if needed); leaving it
+  // brings back the code tab and the panel as it was.
   let wasPreviewing = false;
+  let bottomBeforePreview: boolean | null = null;
   $effect(() => {
     const now = previewing;
     if (now === wasPreviewing) return;
     wasPreviewing = now;
     const tab = layout.bottomTab;
-    if (now && tab !== "trace") layout.bottomTab = "trace";
-    else if (!now && tab === "trace") layout.bottomTab = "code";
+    if (now) {
+      bottomBeforePreview = layout.bottomOpen;
+      if (tab !== "trace") layout.bottomTab = "trace";
+      if (!layout.bottomOpen) layout.bottomOpen = true;
+    } else {
+      if (tab === "trace") layout.bottomTab = "code";
+      if (bottomBeforePreview !== null) layout.bottomOpen = bottomBeforePreview;
+      bottomBeforePreview = null;
+    }
   });
 
   function setLayout(next: typeof layout): void {
@@ -314,6 +326,23 @@
     }
   }
 
+  /** A trace row was clicked: show its handler (Events) or the thing it names (Layout). */
+  function jumpFromTrace(path: string): void {
+    const sel = selectionAt(index, path)?.selection;
+    // Leaving the preview this way keeps the trace open below.
+    wasPreviewing = false;
+    bottomBeforePreview = null;
+    pane = sel?.kind === "event" ? "events" : "layout";
+    if (layout.codeOnly) setLayout(withViewMode(layout, "split"));
+    select(path);
+  }
+
+  /** `mes_station_rest.gembarq` → stem and extension, so the stem keeps the room (A-32). */
+  function splitFileName(name: string): { stem: string; ext: string } {
+    const i = name.lastIndexOf(".");
+    return i > 0 ? { stem: name.slice(0, i), ext: name.slice(i) } : { stem: name, ext: "" };
+  }
+
   function onSelectItem(item: OutlineItem): void {
     if (item.path) select(item.path);
   }
@@ -350,13 +379,38 @@
   // --- Files ------------------------------------------------------------------------------
 
   async function doOpen(): Promise<void> {
-    if (dirty && !confirmDiscard()) return;
+    if (!(await confirmLeave("open another file"))) return;
     const f = await host.openDialog();
     if (f) await open(f);
   }
 
-  function confirmDiscard(): boolean {
-    return typeof window.confirm !== "function" || window.confirm("Discard unsaved changes?");
+  // In a browser tab, closing or reloading with unsaved changes gets the browser's own warning.
+  $effect(() => {
+    if (!dirty || host.kind === "tauri" || typeof window === "undefined") return;
+    const warn = (e: BeforeUnloadEvent): void => {
+      e.preventDefault();
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  });
+
+  /** The unsaved-changes question on screen, if any (A-32). */
+  let unsavedAsk = $state.raw<{ action: string; resolve: (c: UnsavedChoice) => void } | null>(null);
+
+  /** Before leaving the document: Save / Don't save / Cancel. `true` when it is fine to go on. */
+  async function confirmLeave(action: string): Promise<boolean> {
+    if (!store || !dirty) return true;
+    unsavedAsk?.resolve("cancel");
+    const choice = await new Promise<UnsavedChoice>((resolve) => (unsavedAsk = { action, resolve }));
+    if (choice === "cancel") return false;
+    if (choice === "save") return save();
+    return true;
+  }
+
+  function answerUnsaved(choice: UnsavedChoice): void {
+    const ask = unsavedAsk;
+    unsavedAsk = null;
+    ask?.resolve(choice);
   }
 
   async function save(): Promise<boolean> {
@@ -436,6 +490,15 @@
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
     const k = e.key.toLowerCase();
+    const history = historyKeyOf(e);
+    if (history) {
+      // The code editor handles these keys itself; a field being typed in keeps its own undo.
+      if (!store || e.defaultPrevented || isTextEntry(e.target)) return;
+      e.preventDefault();
+      if (history === "undo") void store.undo();
+      else void store.redo();
+      return;
+    }
     if (store && k === "b" && !e.shiftKey) {
       e.preventDefault();
       if (e.altKey) setLayout({ ...layout, rightOpen: !layout.rightOpen });
@@ -463,6 +526,7 @@
     open,
     save,
     select: (p) => select(p),
+    confirmClose: () => confirmLeave("close Studio"),
   };
 
   async function start(): Promise<void> {
@@ -488,8 +552,9 @@
         <span class="brand-name">Gembarq Studio</span>
       </span>
       {#if store}
-        <span class="doc-title" title={file?.path}>
-          <span class="doc-name">{file?.name ?? "Untitled"}</span>
+        {@const parts = splitFileName(file?.name ?? "Untitled")}
+        <span class="doc-title" title={file?.path ?? file?.name}>
+          <span class="doc-name">{parts.stem}</span>{#if parts.ext}<span class="doc-ext">{parts.ext}</span>{/if}
           {#if dirty}<span class="dirty-dot" aria-label="Unsaved changes" role="img"></span>{/if}
         </span>
       {/if}
@@ -502,7 +567,7 @@
       <span class="tb-divider" aria-hidden="true"></span>
       <div class="btn-row" role="group" aria-label="Edit">
         <button class="icon-btn" aria-label="Undo" onclick={() => store?.undo()} disabled={!canUndo} title={store?.undoTitle ? `Undo ${store.undoTitle} (Ctrl+Z)` : "Undo (Ctrl+Z)"}><Icon name="undo" /></button>
-        <button class="icon-btn" aria-label="Redo" onclick={() => store?.redo()} disabled={!canRedo} title={store?.redoTitle ? `Redo ${store.redoTitle} (Ctrl+Y)` : "Redo (Ctrl+Y)"}><Icon name="redo" /></button>
+        <button class="icon-btn" aria-label="Redo" onclick={() => store?.redo()} disabled={!canRedo} title={store?.redoTitle ? `Redo ${store.redoTitle} (Ctrl+Y or Ctrl+Shift+Z)` : "Redo (Ctrl+Y or Ctrl+Shift+Z)"}><Icon name="redo" /></button>
         <button class="icon-btn" aria-label="Format" title="Format the document" onclick={format} disabled={!store || readOnly}><Icon name="format" /></button>
       </div>
     </div>
@@ -644,7 +709,10 @@
                 sourceFile={file?.name ?? "app.gembarq"}
                 {run}
                 onSelect={(p) => select(p)}
-                onStation={(n) => (canvasStation = n)}
+                onStation={(n) => {
+                  canvasStation = n;
+                  sheetScope = `station:${n}`;
+                }}
               />
             {:else}
               <div class="empty-state small">
@@ -654,7 +722,10 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => select(p)} onScope={(sc) => (sheetScope = sc)} />
+            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => select(p)} onScope={(sc) => {
+              sheetScope = sc;
+              if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
+            }} />
           {/if}
           {#if previewOpened}
             {#key store}
@@ -707,7 +778,7 @@
           {/if}
           {#if previewOpened}
             <div class="trace-slot" hidden={bottomTab !== "trace"}>
-              <TraceViewer rows={traceRows} onClear={() => (traceRows = [])} />
+              <TraceViewer rows={traceRows} onClear={() => (traceRows = [])} targetOf={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)} onJump={jumpFromTrace} />
             </div>
           {/if}
         </section>
@@ -749,6 +820,9 @@
       <span class="status-item muted keys"><kbd>Ctrl</kbd><kbd>B</kbd> outline <kbd>Ctrl</kbd><kbd>J</kbd> panel <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>B</kbd> inspector</span>
       <span class="status-item mode">{host.kind === "tauri" ? "Desktop" : host.kind === "browser" ? "Browser dev mode" : "Memory"}</span>
     </footer>
+    {#if unsavedAsk}
+      <UnsavedDialog fileName={file?.name ?? "Untitled"} action={unsavedAsk.action} onChoose={answerUnsaved} />
+    {/if}
     {#if publishing && store}
       <PublishDialog
         {host}
