@@ -15,7 +15,6 @@
     isWithin,
     moveIndex,
     flowSteps,
-    palette,
     parseSpan,
     setSpan,
     widgetParent,
@@ -29,7 +28,7 @@
   import { fromWire, previewFields } from "../model/state-preview.js";
   import ProblemDot from "./ProblemDot.svelte";
   import { getProblemsCtx } from "./problems-ctx.js";
-  import { WIDGET_GROUPS, matchesWidget, widgetInfo } from "../model/catalog.js";
+  import type { PaletteHandlers } from "./WidgetPalette.svelte";
   import StatePreview from "./StatePreview.svelte";
   import Icon from "./Icon.svelte";
 
@@ -48,9 +47,30 @@
     onStation: (name: string) => void;
     /** Opens the screen templates (A-33). */
     onAddScreen?: () => void;
+    /** The widget list is showing in the left column (A-39). */
+    paletteOpen?: boolean;
+    /** The toolbar's Widgets button. */
+    onTogglePalette?: () => void;
+    /** Set while the canvas is shown, so the widget list can add and drag widgets (A-39). */
+    inserter?: PaletteHandlers | null;
   }
 
-  let { store, view, viewVersion, station, selected, readOnly, sourceFile, run, onSelect, onStation, onAddScreen }: Props = $props();
+  let {
+    store,
+    view,
+    viewVersion,
+    station,
+    selected,
+    readOnly,
+    sourceFile,
+    run,
+    onSelect,
+    onStation,
+    onAddScreen,
+    paletteOpen = false,
+    onTogglePalette,
+    inserter = $bindable(null),
+  }: Props = $props();
 
   // ---- IR from the worker ---------------------------------------------------------------
 
@@ -377,33 +397,12 @@
     notice = await run({ kind: "insert_widget", parent, index, widget: item.spec });
   }
 
-  let paletteQuery = $state("");
-  /** The widget palette folds away for a wider canvas; remembered per user. */
-  const PALETTE_KEY = "gembarq.studio.palette";
-  let paletteOpen = $state(readPaletteOpen());
-  function readPaletteOpen(): boolean {
-    try {
-      return globalThis.localStorage?.getItem(PALETTE_KEY) !== "closed";
-    } catch {
-      return true;
-    }
-  }
-  function togglePalette(): void {
-    paletteOpen = !paletteOpen;
-    try {
-      globalThis.localStorage?.setItem(PALETTE_KEY, paletteOpen ? "open" : "closed");
-    } catch {
-      // Not remembered; the toggle still applies.
-    }
-  }
-  const paletteGroups = $derived(
-    WIDGET_GROUPS.map((g) => ({
-      ...g,
-      items: items
-        .filter((it) => widgetInfo(it.kind).group === g.id && matchesWidget(it.kind, paletteQuery))
-        .sort((a, b) => Number(!!widgetInfo(b.kind).common) - Number(!!widgetInfo(a.kind).common)),
-    })).filter((g) => g.items.length > 0),
-  );
+  // The widget list in the left column adds and drags through these (A-39).
+  $effect(() => {
+    const isLive = live;
+    inserter = { live: isLive, add: (item) => void addItem(item), start: onPalettePointerDown };
+  });
+  onDestroy(() => (inserter = null));
 
   function onResizePointerDown(e: PointerEvent): void {
     if (e.button !== 0 || !live || !selectedWidget) return;
@@ -492,7 +491,6 @@
     }
   }
 
-  const items = palette();
 </script>
 
 <section class="layout-canvas" aria-label="Layout Canvas" data-live={live}>
@@ -501,8 +499,8 @@
       class="btn toggle"
       aria-pressed={paletteOpen}
       aria-label="Widgets"
-      title={paletteOpen ? "Hide the widget list" : "Show the widget list"}
-      onclick={togglePalette}><Icon name="plus" size={15} /><span class="btn-label">Widgets</span></button>
+      title={paletteOpen ? "Back to the outline" : "Show the widget list in the left column"}
+      onclick={() => onTogglePalette?.()}><Icon name="plus" size={15} /><span class="btn-label">Widgets</span></button>
     <span class="tb-divider" aria-hidden="true"></span>
     <label class="field-inline">
       <Icon name="station" size={14} />
@@ -550,41 +548,6 @@
   {#if notice}<p class="notice error" role="alert">{notice} <button class="link" aria-label="Dismiss" onclick={() => (notice = null)}>×</button></p>{/if}
 
   <div class="canvas-body">
-    <nav class="palette" aria-label="Widgets" hidden={!paletteOpen}>
-      <div class="palette-head">
-        <div class="search-field">
-          <span class="search-icon" aria-hidden="true"><Icon name="search" size={14} /></span>
-          <input class="palette-search" type="search" placeholder="Find a widget…" aria-label="Find a widget" bind:value={paletteQuery} />
-        </div>
-        <p class="palette-hint muted">Click to add after the selection, or drag onto the screen.</p>
-      </div>
-      <div class="palette-list">
-      {#each paletteGroups as g (g.id)}
-        <h4 class="palette-group">{g.label}</h4>
-        {#each g.items as item (item.kind)}
-          {@const info = widgetInfo(item.kind)}
-          <button
-            class="palette-item"
-            class:container={item.container}
-            class:common={info.common}
-            disabled={!live}
-            aria-label={item.kind}
-            title={`${info.label}: ${info.blurb}. Click to add, or drag onto the screen.`}
-            onpointerdown={(e) => onPalettePointerDown(e, item)}
-            onclick={(e) => {
-              if (e.detail === 0) void addItem(item);
-            }}
-          >
-            <span class="pi-icon" aria-hidden="true">{info.icon}</span>
-            <span class="pi-text"><span class="pi-label">{info.label}</span><span class="pi-blurb">{info.blurb}</span></span>
-          </button>
-        {/each}
-      {:else}
-        <p class="muted palette-hint">No widget matches “{paletteQuery}”.</p>
-      {/each}
-      </div>
-    </nav>
-
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div class="stage" bind:this={stageEl} bind:clientWidth={stageWidth} tabindex="-1" role="application" aria-label="Canvas" onkeydown={onKeydown}>
       <div class="stage-content" bind:this={contentEl} style:width="{bp.width * scale}px" style:height="{bp.height * scale}px">

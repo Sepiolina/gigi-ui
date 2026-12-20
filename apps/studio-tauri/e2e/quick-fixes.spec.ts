@@ -16,7 +16,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("opens in Design view; the canvas zooms; Ctrl+Z undoes a canvas edit", async ({ page }) => {
-  await expect(page.getByRole("radio", { name: "Design" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Code below" })).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByRole("region", { name: "Text view" })).toBeHidden();
   // The file name is not cut off.
   await expect(page.locator(".doc-name")).toHaveText("mes_station_rest");
@@ -34,7 +34,8 @@ test("opens in Design view; the canvas zooms; Ctrl+Z undoes a canvas edit", asyn
   // Add a widget from the palette, then undo it from the canvas with the keyboard.
   const before = await docText(page);
   await page.getByRole("button", { name: "Button #sign_in" }).click();
-  await canvas.getByRole("button", { name: "Text", exact: true }).click();
+  await canvas.getByRole("button", { name: "Widgets" }).click();
+  await page.getByRole("navigation", { name: "Widgets" }).getByRole("button", { name: "Text", exact: true }).click();
   await expect.poll(() => docText(page)).not.toBe(before);
   await canvas.getByRole("application", { name: "Canvas" }).focus();
   await page.keyboard.press("ControlOrMeta+z");
@@ -58,7 +59,8 @@ test("Event Sheet tabs, plain-language actions and the field form", async ({ pag
   // The global field form: a type dropdown with a matching starting value.
   await page.getByRole("tab", { name: "Layout" }).click();
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await page.getByRole("button", { name: "MES Station (REST)" }).click();
+  // The + on the Global state heading opens the form in the Inspector (A-39).
+  await page.getByRole("tree").getByRole("button", { name: "Add a global field" }).click();
   await inspector.getByLabel("Field name").fill("shift_no");
   await inspector.getByLabel("Field type").selectOption("Int");
   await expect(inspector.getByLabel("Initial value")).toHaveValue("0");
@@ -71,6 +73,7 @@ test("Event Sheet tabs, plain-language actions and the field form", async ({ pag
 
 test("the preview trace shows names and a row jumps to its handler", async ({ page }) => {
   await page.getByRole("tab", { name: "Preview" }).click();
+  await page.getByRole("tab", { name: "Trace" }).click();
   const trace = page.getByTestId("trace");
   await expect(trace).toBeVisible();
   const enter = trace.getByRole("button", { name: "station(Login).enter" });
@@ -107,7 +110,8 @@ test("leaving unsaved changes asks Save / Don't save / Cancel", async ({ page })
   await prop.fill('"Go"');
   await prop.press("Enter");
   await expect(page.getByLabel("Unsaved changes")).toBeVisible();
-  await page.getByRole("button", { name: "Open…" }).click();
+  await page.getByRole("button", { name: "File" }).click();
+  await page.getByRole("menuitem", { name: /^Open…/ }).click();
   const ask = page.getByRole("alertdialog", { name: "Save changes to mes_station_rest.gembarq?" });
   await expect(ask).toBeVisible();
   await expect(ask.getByRole("button", { name: "Save", exact: true })).toBeFocused();

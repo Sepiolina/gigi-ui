@@ -4,12 +4,23 @@
  */
 
 export type BottomTab = "code" | "problems" | "trace" | "log";
-/** Design hides the code, Split shows it under the visual pane, Code shows only the code. */
+/** What the left column shows: the outline, or (on Layout) the widget list (A-39). */
+export type LeftTab = "outline" | "widgets";
+/**
+ * Design hides the code, Split shows it under the visual pane (the "Code below" toggle), Code
+ * shows only the code (the Code place in the top nav, A-39).
+ */
 export type ViewMode = "design" | "split" | "code";
 
 export interface StudioLayout {
   leftOpen: boolean;
+  /**
+   * The Inspector is open (A-39). It starts closed so the work area gets the room, opens when
+   * something is picked, and stays open until closed.
+   */
   rightOpen: boolean;
+  /** Outline or widget list in the left column (A-39). */
+  leftTab: LeftTab;
   bottomOpen: boolean;
   /** Code fills the middle column; the visual pane is hidden. */
   codeOnly: boolean;
@@ -21,7 +32,8 @@ export interface StudioLayout {
   simOpen: boolean;
 }
 
-export const LAYOUT_KEY = "gembarq.studio.layout.v1";
+/** v2 (A-39): the Inspector starts closed and the widget list moved into the left column. */
+export const LAYOUT_KEY = "gembarq.studio.layout.v2";
 
 export const LIMITS = {
   left: { min: 180, max: 480 },
@@ -29,10 +41,14 @@ export const LIMITS = {
   bottom: { min: 120, max: 720 },
 } as const;
 
-/** First-run layout: Design view (A-32), so the canvas gets the whole middle column. */
+/**
+ * First-run layout: Design view, no code below (A-32) with the Inspector closed (A-39), so the canvas gets the
+ * whole middle column.
+ */
 export const DEFAULT_LAYOUT: StudioLayout = {
   leftOpen: true,
-  rightOpen: true,
+  rightOpen: false,
+  leftTab: "outline",
   bottomOpen: false,
   codeOnly: false,
   leftWidth: 240,
@@ -65,6 +81,7 @@ export function parseLayout(raw: string | null | undefined): StudioLayout {
   return {
     leftOpen: bool("leftOpen"),
     rightOpen: bool("rightOpen"),
+    leftTab: o["leftTab"] === "widgets" ? "widgets" : "outline",
     bottomOpen: bool("bottomOpen"),
     codeOnly: bool("codeOnly"),
     leftWidth: num("leftWidth", LIMITS.left),

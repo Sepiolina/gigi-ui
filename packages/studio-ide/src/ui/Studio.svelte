@@ -22,7 +22,7 @@
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
   import { loadDensity, loadDiagramStyle, loadHelper, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveStrict, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, shortFolder, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
-  import { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem } from "../model/outline.js";
+  import { ancestorKeys, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
   import EventSheet from "./EventSheet.svelte";
   import Inspector from "./Inspector.svelte";
@@ -32,6 +32,8 @@
   import PublishDialog from "./PublishDialog.svelte";
   import UnsavedDialog, { type UnsavedChoice } from "./UnsavedDialog.svelte";
   import ProjectTree from "./ProjectTree.svelte";
+  import WidgetPalette, { type PaletteHandlers } from "./WidgetPalette.svelte";
+  import FileMenu from "./FileMenu.svelte";
   import type { StudioApi, StudioExample } from "./api.js";
   import TraceViewer from "./TraceViewer.svelte";
   import LogViewer from "./LogViewer.svelte";
@@ -230,8 +232,8 @@
   }
   const themeLabel = $derived(themePref === "system" ? `Theme: follow the system (${theme})` : `Theme: ${themePref}`);
   const previewing = $derived(pane === "preview");
-  /** The code editor isn't offered beside the preview; its tab falls back to the trace. */
-  const bottomTab = $derived<BottomTab>(previewing && layout.bottomTab === "code" ? "trace" : layout.bottomTab);
+  /** The code editor isn't offered beside the preview; its tab falls back to the log (A-39). */
+  const bottomTab = $derived<BottomTab>(previewing && layout.bottomTab === "code" ? "log" : layout.bottomTab);
   const codeOnly = $derived(layout.codeOnly && !previewing);
   const viewMode = $derived<ViewMode>(viewModeOf(layout));
   const showText = $derived(layout.bottomOpen && bottomTab === "code");
@@ -241,8 +243,9 @@
   const errorCount = $derived(snapshot?.diagnostics.filter((d) => d.severity !== "warning").length ?? 0);
   const warningCount = $derived((snapshot?.diagnostics.length ?? 0) - errorCount);
 
-  // Entering the preview shows its trace (opening the bottom panel if needed); leaving it
-  // brings back the code tab and the panel as it was.
+  // Entering the preview gives the app the height (A-39): the bottom panel folds to a one-line
+  // strip with the log's last line, and opens on a click. Leaving it brings back the code tab
+  // and the panel as it was.
   let wasPreviewing = false;
   let bottomBeforePreview: boolean | null = null;
   $effect(() => {
@@ -252,8 +255,8 @@
     const tab = layout.bottomTab;
     if (now) {
       bottomBeforePreview = layout.bottomOpen;
-      if (tab !== "trace" && tab !== "log") layout.bottomTab = "trace";
-      if (!layout.bottomOpen) layout.bottomOpen = true;
+      if (tab !== "trace" && tab !== "log") layout.bottomTab = "log";
+      layout.bottomOpen = false;
     } else {
       if (tab === "trace" || tab === "log") layout.bottomTab = "code";
       if (bottomBeforePreview !== null) layout.bottomOpen = bottomBeforePreview;
@@ -271,10 +274,62 @@
     setLayout(withViewMode(layout, mode));
   }
 
-  /** Primary navigation: in Code mode a visual tab brings the visual pane back above the code. */
+  /** Whether the code showed below the visual pane before Code was opened (A-39). */
+  let splitBeforeCode = false;
+
+  /** Code is a place of its own in the top navigation (A-39). */
+  function showCode(): void {
+    if (codeOnly) return;
+    splitBeforeCode = viewMode === "split";
+    setViewMode("code");
+  }
+
+  /** Primary navigation: leaving Code brings the visual pane back as it was before. */
   function showPane(next: "layout" | "events" | "diagrams" | "preview"): void {
     pane = next;
-    if (layout.codeOnly && next !== "preview") setLayout(withViewMode(layout, "split"));
+    if (layout.codeOnly && next !== "preview") setLayout(withViewMode(layout, splitBeforeCode ? "split" : "design"));
+  }
+
+  // --- Inspector on demand (A-39) -------------------------------------------------------------
+  /** An add form opened from an outline heading's + button. */
+  let adding = $state.raw<AddTarget | null>(null);
+  /** On Diagrams the Inspector shows only once something is picked there. */
+  let diagramInspector = $state(false);
+  $effect(() => {
+    if (pane !== "diagrams") diagramInspector = false;
+  });
+  const onDiagrams = $derived(pane === "diagrams" && !codeOnly);
+  const inspectorShown = $derived(layout.rightOpen && !previewing && (!onDiagrams || diagramInspector));
+
+  function showInspector(on: boolean): void {
+    if (onDiagrams) {
+      diagramInspector = on;
+      if (on && !layout.rightOpen) setLayout({ ...layout, rightOpen: true });
+      return;
+    }
+    if (layout.rightOpen !== on) setLayout({ ...layout, rightOpen: on });
+  }
+
+  /** A click on something to edit: select it and open the Inspector, which then stays open. */
+  function pick(path: string): void {
+    adding = null;
+    select(path);
+    showInspector(true);
+  }
+
+  function startAdd(t: AddTarget): void {
+    adding = t;
+    showInspector(true);
+  }
+
+  // --- Widget list in the left column (A-39) --------------------------------------------------
+  /** Handed over by the Layout Canvas while it shows. */
+  let paletteHandlers = $state.raw<PaletteHandlers | null>(null);
+  const widgetsShown = $derived(pane === "layout" && !codeOnly && layout.leftTab === "widgets");
+
+  function togglePalette(): void {
+    if (layout.leftOpen && layout.leftTab === "widgets") setLayout({ ...layout, leftTab: "outline" });
+    else setLayout({ ...layout, leftOpen: true, leftTab: "widgets" });
   }
 
   function openTab(tab: BottomTab, toggle = false): void {
@@ -416,6 +471,7 @@
         computeLines(s.text);
       } else if (e.type === "text" && e.change.select) {
         selectedPath = e.change.select.path;
+        adding = null;
       }
       refreshStatus(s);
     });
@@ -494,13 +550,13 @@
     bottomBeforePreview = null;
     pane = sel?.kind === "event" ? "events" : "layout";
     if (layout.codeOnly) setLayout(withViewMode(layout, "split"));
-    select(path);
+    pick(path);
   }
 
   /** A diagram box was clicked: select what it stands for (A-35). */
   function selectFromDiagram(path: string): void {
     const hit = selectionAt(index, path);
-    if (hit) select(hit.path);
+    if (hit) pick(hit.path);
   }
 
   /** A diagram box was opened: show its code below the diagram. */
@@ -517,7 +573,7 @@
   }
 
   function onSelectItem(item: OutlineItem): void {
-    if (item.path) select(item.path);
+    if (item.path) pick(item.path);
   }
 
   function onToggle(key: string): void {
@@ -956,7 +1012,7 @@
     }
     if (store && k === "b" && !e.shiftKey) {
       e.preventDefault();
-      if (e.altKey) setLayout({ ...layout, rightOpen: !layout.rightOpen });
+      if (e.altKey) showInspector(!inspectorShown);
       else setLayout({ ...layout, leftOpen: !layout.leftOpen });
     } else if (store && k === "j" && !e.shiftKey && !e.altKey) {
       e.preventDefault();
@@ -980,7 +1036,7 @@
     },
     open,
     save,
-    select: (p) => select(p),
+    select: (p) => pick(p),
     confirmClose: () => confirmLeave("close Studio"),
   };
 
@@ -1016,22 +1072,31 @@
       {/if}
       <span class="tb-divider" aria-hidden="true"></span>
       <div class="btn-row" role="group" aria-label="File">
-        <button class="icon-btn" aria-label="New project…" title="New project… (folder ready for Git)" onclick={() => (newProjectOpen = true)}><Icon name="plus" /></button>
-        <button class="icon-btn" aria-label="Open…" title="Open… (Ctrl+O)" onclick={doOpen}><Icon name="open" /></button>
+        <FileMenu
+          hasDoc={store !== null}
+          canFormat={store !== null && !readOnly}
+          recent={host.openPath ? recent.filter((r) => r.path !== file?.path) : []}
+          onNewProject={() => (newProjectOpen = true)}
+          onNewApp={() => void newBlank()}
+          onOpen={() => void doOpen()}
+          onOpenRecent={(r) => void openRecent(r)}
+          onSave={() => void save()}
+          onSaveAs={() => void saveAs()}
+          onDocs={store && host.writeDocs ? () => void exportDocs() : undefined}
+          onFormat={() => void format()}
+        />
         <button class="icon-btn" aria-label="Save" title="Save (Ctrl+S)" onclick={() => save()} disabled={!store}><Icon name="save" /></button>
-        <button class="icon-btn" aria-label="Save As…" title="Save As… (Ctrl+Shift+S)" onclick={saveAs} disabled={!store}><Icon name="save-as" /></button>
       </div>
       <span class="tb-divider" aria-hidden="true"></span>
       <div class="btn-row" role="group" aria-label="Edit">
         <button class="icon-btn" aria-label="Undo" onclick={() => store?.undo()} disabled={!canUndo} title={store?.undoTitle ? `Undo ${store.undoTitle} (Ctrl+Z)` : "Undo (Ctrl+Z)"}><Icon name="undo" /></button>
         <button class="icon-btn" aria-label="Redo" onclick={() => store?.redo()} disabled={!canRedo} title={store?.redoTitle ? `Redo ${store.redoTitle} (Ctrl+Y or Ctrl+Shift+Z)` : "Redo (Ctrl+Y or Ctrl+Shift+Z)"}><Icon name="redo" /></button>
-        <button class="icon-btn" aria-label="Format" title="Format the document" onclick={format} disabled={!store || readOnly}><Icon name="format" /></button>
       </div>
     </div>
 
     {#if store}
       <div class="tb-group tb-center">
-        <div class="nav-tabs" role="tablist" aria-label="Visual panes">
+        <div class="nav-tabs" role="tablist" aria-label="Places">
           {#each [["layout", "Layout", "layout", "Arrange the screens"], ["events", "Events", "events", "What happens when"], ["diagrams", "Diagrams", "diagram", "See how the app flows: app map, swimlanes, flowcharts"], ["preview", "Preview", "preview", "Run the app with mock data"]] as [id, label, icon, tip] (id)}
             <button
               role="tab"
@@ -1041,17 +1106,18 @@
               onclick={() => showPane(id as typeof pane)}
             ><Icon name={icon as "layout"} size={15} /><span>{label}</span></button>
           {/each}
+          <button role="tab" aria-selected={codeOnly} class:active={codeOnly} title="The whole file as text" onclick={showCode}><Icon name="code" size={15} /><span>Code</span></button>
         </div>
       </div>
     {/if}
 
     <div class="tb-group tb-end">
-      {#if store}
-        <div class="segmented view-mode" role="radiogroup" aria-label="View mode">
-          {#each [["design", "Design", "Visual editor only"], ["split", "Split", "Visual editor with code below"], ["code", "Code", "Code only"]] as [id, label, tip] (id)}
-            <button role="radio" aria-checked={viewMode === id} class:active={viewMode === id} title={tip} onclick={() => setViewMode(id as ViewMode)}>{label}</button>
-          {/each}
-        </div>
+      {#if store && !codeOnly && !previewing}
+        <button
+          class="btn toggle code-below"
+          aria-pressed={viewMode === "split"}
+          title={viewMode === "split" ? "Hide the code under the editor" : "Show the code under the editor, kept in step with it"}
+          onclick={() => setViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span>Code below</span></button>
       {/if}
       <button
         class="icon-btn"
@@ -1069,7 +1135,6 @@
         onShortcuts={() => (shortcutsOpen = true)}
         onExample={(ex) => void openExample(ex)}
         onAbout={() => (aboutOpen = true)}
-        onDocs={store && host.writeDocs ? () => void exportDocs() : undefined}
       />
       <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={cycleTheme}>
         <Icon name={themePref === "system" ? "sparkle" : theme === "dark" ? "moon" : "sun"} />
@@ -1119,7 +1184,7 @@
       class="panes"
       class:previewing
       style:--left-w="{layout.leftOpen ? layout.leftWidth : 0}px"
-      style:--right-w="{layout.rightOpen && !previewing ? layout.rightWidth : 0}px"
+      style:--right-w="{inspectorShown ? layout.rightWidth : 0}px"
     >
       <nav class="activity-bar" aria-label="Panels">
         <button
@@ -1136,31 +1201,37 @@
           aria-label="Show problems"
           title="Problems"
           onclick={() => openTab("problems", true)}><Icon name="problems" size={18} />{#if errorCount > 0}<span class="activity-badge">{errorCount}</span>{/if}</button>
-        <button
-          class="activity"
-          class:on={layout.bottomOpen && bottomTab === "code"}
-          aria-pressed={layout.bottomOpen && bottomTab === "code"}
-          aria-label="Show code"
-          title="Code (Ctrl+J)"
-          disabled={previewing}
-          onclick={() => openTab("code", true)}><Icon name="code" size={18} /></button>
         <span class="spacer"></span>
         <button
           class="activity"
-          class:on={layout.rightOpen && !previewing}
-          aria-pressed={layout.rightOpen}
+          class:on={inspectorShown}
+          aria-pressed={inspectorShown}
           aria-label="Inspector"
-          title="Inspector (Ctrl+Alt+B)"
+          title="Inspector (Ctrl+Alt+B). It also opens when you pick something."
           disabled={previewing}
-          onclick={() => setLayout({ ...layout, rightOpen: !layout.rightOpen })}><Icon name="inspector" size={18} /></button>
+          onclick={() => showInspector(!inspectorShown)}><Icon name="inspector" size={18} /></button>
       </nav>
       <div class="side left" hidden={!layout.leftOpen}>
         <div class="panel-header">
-          <h2 class="panel-title">Outline</h2>
-          <button class="icon-btn small" aria-label="Collapse all" title="Collapse all" onclick={() => (collapsed = new Set(outline.filter((o) => o.children.length).map((o) => o.key)))}><Icon name="collapse" size={14} /></button>
-          <button class="icon-btn small" aria-label="Hide outline" title="Hide outline (Ctrl+B)" onclick={() => setLayout({ ...layout, leftOpen: false })}><Icon name="panel-left" size={14} /></button>
+          {#if pane === "layout" && !codeOnly}
+            <div class="left-tabs" role="tablist" aria-label="Left column">
+              <button role="tab" aria-selected={!widgetsShown} class:active={!widgetsShown} onclick={() => setLayout({ ...layout, leftTab: "outline" })}>Outline</button>
+              <button role="tab" aria-selected={widgetsShown} class:active={widgetsShown} onclick={() => setLayout({ ...layout, leftTab: "widgets" })}>Widgets</button>
+            </div>
+          {:else}
+            <h2 class="panel-title">Outline</h2>
+          {/if}
+          <span class="spacer"></span>
+          {#if !widgetsShown}
+            <button class="icon-btn small" aria-label="Collapse all" title="Collapse all" onclick={() => (collapsed = new Set(outline.filter((o) => o.children.length).map((o) => o.key)))}><Icon name="collapse" size={14} /></button>
+          {/if}
+          <button class="icon-btn small" aria-label="Hide outline" title="Hide the left column (Ctrl+B)" onclick={() => setLayout({ ...layout, leftOpen: false })}><Icon name="panel-left" size={14} /></button>
         </div>
-        <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} />
+        {#if widgetsShown}
+          <WidgetPalette handlers={paletteHandlers} />
+        {:else}
+          <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} onAdd={startAdd} />
+        {/if}
         <!-- A focusable separator is the ARIA window-splitter pattern (drag or arrow keys). -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
@@ -1194,12 +1265,15 @@
                 {readOnly}
                 sourceFile={file?.name ?? "app.gembarq"}
                 {run}
-                onSelect={(p) => select(p)}
+                onSelect={(p) => pick(p)}
                 onStation={(n) => {
                   canvasStation = n;
                   sheetScope = `station:${n}`;
                 }}
                 onAddScreen={() => (templatesOpen = true)}
+                paletteOpen={layout.leftOpen && widgetsShown}
+                onTogglePalette={togglePalette}
+                bind:inserter={paletteHandlers}
               />
             {:else}
               <div class="empty-state small">
@@ -1210,7 +1284,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => select(p)} onScope={(sc) => {
+            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => pick(p)} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1251,6 +1325,25 @@
             {/key}
           {/if}
         </div>
+        {#if previewing && !layout.bottomOpen}
+          <!-- The last line the Log tab shows by default (info and up). -->
+          {@const last = logRows.findLast((r) => r.level !== "debug")}
+          <div class="preview-strip">
+            <div class="bottom-tabs strip-tabs" role="tablist" aria-label="Preview output">
+              <button role="tab" aria-selected="false" title="Open the panel on Problems" onclick={() => openTab("problems")}>
+                <Icon name="problems" size={14} />Problems <span class="tab-count" class:err={errorCount > 0} class:warn={errorCount === 0 && warningCount > 0}>{errorCount + warningCount}</span>
+              </button>
+              <button role="tab" aria-selected="false" title="Open the panel on the trace" onclick={() => openTab("trace")}><Icon name="filter" size={14} />Trace</button>
+              <button role="tab" aria-selected="false" title="Open the panel on the log" onclick={() => openTab("log")}>
+                <Icon name="log" size={14} />Log{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
+              </button>
+            </div>
+            <button class="strip-last lvl-{last?.level ?? 'none'}" title="Open the log" onclick={() => openTab("log")}>
+              {#if last}<b>{last.level}</b> {last.msg}{:else}<span class="muted">The app's log lines show here.</span>{/if}
+            </button>
+            <button class="icon-btn small" aria-label="Open panel" title="Open the panel (Ctrl+J)" onclick={() => openTab(bottomTab)}><Icon name="chevron-up" size={14} /></button>
+          </div>
+        {/if}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="resize-y"
@@ -1296,7 +1389,7 @@
           {/if}
         </section>
       </div>
-      <div class="side right" hidden={!layout.rightOpen || previewing}>
+      <div class="side right" hidden={!inspectorShown}>
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
           class="resize-x left-edge"
@@ -1312,7 +1405,7 @@
         ></div>
         <div class="panel-header">
           <h2 class="panel-title">Inspector</h2>
-          <button class="icon-btn small" aria-label="Hide inspector" title="Hide inspector (Ctrl+Alt+B)" onclick={() => setLayout({ ...layout, rightOpen: false })}><Icon name="panel-right" size={14} /></button>
+          <button class="icon-btn small" aria-label="Hide inspector" title="Hide the Inspector (Ctrl+Alt+B). It opens again when you pick something." onclick={() => showInspector(false)}><Icon name="panel-right" size={14} /></button>
         </div>
         {#if !previewing}<Inspector
             {view}
@@ -1320,6 +1413,9 @@
             {readOnly}
             {run}
             onAskHelper={helperReady ? (ev, scope) => openHelper(ev.span, scope === "app" ? null : scope, `on ${ev.triggerSrc}`) : undefined}
+            {adding}
+            onAdd={startAdd}
+            onCancelAdd={() => (adding = null)}
           />{/if}
       </div>
     </main>
@@ -1337,7 +1433,10 @@
       {#if pane !== "preview" && shownStation}<span class="status-item"><Icon name="station" size={13} />{shownStation}</span>{/if}
       <span class="spacer"></span>
       <span class="status-item muted keys"><kbd>Ctrl</kbd><kbd>B</kbd> outline <kbd>Ctrl</kbd><kbd>J</kbd> panel <kbd>Ctrl</kbd><kbd>/</kbd> all shortcuts <kbd>F1</kbd> help</span>
-      <span class="status-item mode">{host.kind === "tauri" ? "Desktop" : host.kind === "browser" ? "Browser dev mode" : "Memory"}</span>
+      <span
+        class="status-item mode"
+        title={host.kind === "tauri" ? "Files are read and saved on this computer." : host.kind === "browser" ? "Running in a browser for development; files go through the browser's file access." : "A demo session: files stay in this tab and are lost when it closes."}
+      >{host.kind === "tauri" ? "Desktop app" : host.kind === "browser" ? "Browser (dev mode)" : "Demo: files stay in this tab"}</span>
     </footer>
     {#if unsavedAsk}
       <UnsavedDialog fileName={file?.name ?? "Untitled"} action={unsavedAsk.action} onChoose={answerUnsaved} />

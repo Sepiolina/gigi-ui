@@ -130,8 +130,8 @@ test("descriptions go into the code, the diagrams and the exported docs", async 
     .toMatch(/\/\/\/ Operators badge in here at the start of a shift\.\n\s*station Login/);
   if (shots) await page.screenshot({ path: `${shots}/description.png` });
 
-  // Help → Export docs saves the copy, then writes docs/ next to it.
-  await page.getByRole("button", { name: "Help" }).click();
+  // File → Export docs saves the copy, then writes docs/ next to it.
+  await page.getByRole("button", { name: "File" }).click();
   await page.getByRole("menuitem", { name: /Export docs/ }).click();
   await expect(page.getByRole("status").filter({ hasText: /Wrote 3 docs pages to docs/ })).toBeVisible();
 });

@@ -95,7 +95,7 @@ export const GUIDES: readonly Guide[] = [
         id: "widgets",
         title: "Arrange the widgets",
         body: [
-          "In Layout, click a widget in the palette to add it after the selection, or drag it onto the screen. Select a widget to change its settings in the Inspector; the “?” next to each setting explains it.",
+          "In Layout, open the Widgets tab at the top of the left column, then click a widget to add it after the selection or drag it onto the screen. Pick a widget to change its settings in the Inspector, which opens on the right; the “?” next to each setting explains it.",
         ],
         action: { label: "Open Layout", run: "show-layout" },
         done: (c) => widgets(c.view) >= 4,
@@ -113,7 +113,7 @@ export const GUIDES: readonly Guide[] = [
         id: "preview",
         title: "Try it",
         body: [
-          "Preview runs the app the way a station does, against mock answers instead of real systems. The Trace below it shows each event and action as it runs; click a row to jump to it.",
+          "Preview runs the app the way a station does, against mock answers instead of real systems. The strip below it shows the latest log line; open Trace there to see each event and action as it runs, and click a row to jump to it.",
         ],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => c.visited.has("preview"),

@@ -334,6 +334,8 @@ input[type="search"]:not(:where(.gembarq-root, .gembarq-root *)) { font-family: 
 .project-tree .kind-behavior > .label .tree-icon { color: var(--st-violet); }
 .project-tree .heading { display: inline-flex; align-items: center; gap: 6px; color: var(--st-subtle); text-transform: uppercase; font-size: 10.5px; font-weight: 650; letter-spacing: 0.06em; }
 .project-tree .heading .count { font-size: 10px; font-weight: 600; letter-spacing: 0; color: var(--st-subtle); background: var(--st-raised); border-radius: 8px; padding: 0 5px; line-height: 15px; }
+.project-tree .tree-add { margin-left: auto; margin-right: 4px; width: 22px; height: 22px; opacity: 0.55; }
+.project-tree .row:hover .tree-add, .project-tree .tree-add:focus-visible { opacity: 1; }
 .project-tree .detail { color: var(--st-subtle); margin-left: auto; padding-left: 8px; font-family: var(--st-mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
 
 /* ---------------------------------------------------------------- code view */
@@ -399,6 +401,8 @@ input[type="search"]:not(:where(.gembarq-root, .gembarq-root *)) { font-family: 
 .inspector .facts { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 8px 0 0; padding: 10px 12px; background: var(--st-raised); border-radius: var(--st-r); font-size: 12px; }
 .inspector .facts dt { color: var(--st-muted); }
 .inspector .facts dd { margin: 0; font-family: var(--st-mono); overflow-wrap: anywhere; }
+.inspector .add-buttons { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 4px; }
+.inspector .cancel-add { margin-top: 8px; align-self: flex-start; }
 .props { display: flex; flex-direction: column; gap: 10px; }
 .prop { position: relative; }
 .prop label { display: grid; grid-template-columns: 1fr auto; gap: 4px 6px; align-items: baseline; }
@@ -1010,3 +1014,25 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 [data-density="compact"] .dg-list { width: 208px; }
 [data-density="compact"] .dg-item { padding: 4px 8px; }
 [data-density="compact"] .dg-toolbar { min-height: 36px; padding: 3px 8px; }
+
+/* ---- Room to work (A-39) ---------------------------------------------------------------- */
+.file-menu .file-btn { gap: 4px; padding: 0 8px 0 10px; font-weight: 550; }
+.file-menu .file-btn.on { background: var(--st-hover); }
+.file-dropdown { left: 0; right: auto; width: 300px; }
+.help-dropdown [role="menuitem"]:disabled { opacity: 0.45; cursor: default; }
+.help-dropdown [role="menuitem"]:hover:not(:disabled), .help-dropdown [role="menuitem"]:focus-visible { background: var(--st-hover); }
+.code-below { gap: 6px; }
+.left-tabs { display: flex; gap: 2px; align-self: stretch; margin-left: -6px; }
+.left-tabs [role="tab"] { position: relative; border: none; border-radius: 0; background: none; color: var(--st-muted); padding: 0 8px; min-height: 0; font-size: 11px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; }
+.left-tabs [role="tab"]:hover:not(:disabled) { background: none; color: var(--st-fg); }
+.left-tabs [role="tab"].active { color: var(--st-fg-strong); }
+.left-tabs [role="tab"].active::after { content: ""; position: absolute; left: 6px; right: 6px; bottom: 0; height: 2px; border-radius: 2px 2px 0 0; background: var(--st-accent); }
+.side.left > .palette { width: auto; flex: 1; border-right: none; background: none; }
+.preview-strip { display: flex; align-items: center; gap: 6px; height: 34px; flex-shrink: 0; padding-right: 6px; border-top: 1px solid var(--st-border); background: var(--st-panel); }
+.preview-strip .strip-tabs { border-bottom: none; height: 100%; padding-right: 0; }
+.preview-strip .strip-last { flex: 1; min-width: 0; display: block; height: 26px; padding: 0 10px; border: none; border-left: 1px solid var(--st-border); border-radius: 0; background: none; text-align: left; font: 12px var(--st-mono); color: var(--st-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.preview-strip .strip-last b { font-weight: 650; text-transform: uppercase; font-size: 11px; color: var(--st-muted); margin-right: 6px; }
+.preview-strip .strip-last.lvl-warn b { color: var(--st-warn); }
+.preview-strip .strip-last.lvl-error b { color: var(--st-error); }
+.preview-strip .strip-last:hover { background: var(--st-hover); }
+html[data-density="compact"] .preview-strip { height: 30px; }

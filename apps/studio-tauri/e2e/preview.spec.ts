@@ -11,6 +11,8 @@ async function openPreview(page: Page, example: string): Promise<{ app: FrameLoc
   await page.goto(`/?example=${example}`);
   await expect(page.getByRole("tree")).toBeVisible();
   await page.getByRole("tab", { name: "Preview" }).click();
+  // The bottom panel starts as a one-line strip (A-39); open it on the trace.
+  await page.getByRole("tab", { name: "Trace" }).click();
   return {
     app: page.frameLocator('iframe[title="Live preview"]'),
     sim: page.getByRole("region", { name: "Mock simulator" }),

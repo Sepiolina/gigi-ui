@@ -205,13 +205,12 @@
       <span class="chip-label">Station</span>
       <span class="station-chip" data-testid="preview-station">{status.station ?? "—"}</span>
       {#if status.busy}<span class="busy-chip">busy</span>{/if}
-      <span class="chip-label">Scenario</span><span class="station-chip">{status.scenario}</span>
+      {#if !simOpen}<span class="chip-label">Scenario</span><span class="station-chip">{status.scenario}</span>{/if}
     {/if}
     {#if stale}
       <span class="stale-chip" role="status">Text changed · restart to apply</span>
     {/if}
     <span class="spacer"></span>
-    <span class="mock-pill" title="Requests go to the mock simulator; nothing leaves this computer">MOCK API</span>
     <button
       class="btn toggle"
       aria-pressed={simOpen}
