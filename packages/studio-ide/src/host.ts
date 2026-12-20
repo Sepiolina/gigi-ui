@@ -76,6 +76,16 @@ export type PublishResult =
     }
   | { readonly ok: false; readonly message: string };
 
+/** A new project folder (A-33): `files` go into `<parent>/<folder>/`. */
+export interface CreateProjectRequest {
+  /** Folder name (`line-7-packing`): letters, digits, `-`, `_`, `.`; no path. */
+  readonly folder: string;
+  /** Files to write; names without folders. */
+  readonly files: readonly { readonly name: string; readonly text: string }[];
+  /** The source file to open afterwards (one of `files`). */
+  readonly main: string;
+}
+
 /** Host services used by the Studio shell. */
 export interface StudioHost {
   readonly kind: "tauri" | "browser" | "memory";
@@ -83,6 +93,16 @@ export interface StudioHost {
   initialFile(): Promise<StudioFile | null>;
   /** Shows an Open dialog. `null` if cancelled. */
   openDialog(): Promise<StudioFile | null>;
+  /**
+   * Opens a file by path (Recent files). Throws if it is gone. Hosts that cannot reopen a file
+   * without a dialog leave this out; Studio then shows no recent files.
+   */
+  openPath?(path: string): Promise<StudioFile>;
+  /**
+   * Asks where to put a new project, creates `<parent>/<folder>/` with the files and returns
+   * the main file. `null` if cancelled. Throws if the folder exists and is not empty.
+   */
+  createProject?(req: CreateProjectRequest): Promise<StudioFile | null>;
   /**
    * Writes `text` to `path`. If `expectedHash` is given and the file on disk no longer has it,
    * nothing is written and the result is a conflict.
@@ -162,6 +182,25 @@ export class MemoryStudioHost implements StudioHost {
     return this.nextDialogPath === null ? null : this.file(this.nextDialogPath);
   }
 
+  async openPath(path: string): Promise<StudioFile> {
+    return this.file(path);
+  }
+
+  /** Parent folder the next New project goes into (`null` = cancel). */
+  nextProjectParent: string | null = "/projects";
+
+  async createProject(req: CreateProjectRequest): Promise<StudioFile | null> {
+    if (this.nextProjectParent === null) return null;
+    const problem = projectRequestProblem(req);
+    if (problem) throw new Error(problem);
+    const dir = joinPath(this.nextProjectParent, req.folder);
+    if ([...this.files.keys()].some((k) => k.startsWith(`${dir}/`))) {
+      throw new Error(`The folder ${req.folder} already exists and is not empty.`);
+    }
+    for (const f of req.files) this.files.set(joinPath(dir, f.name), f.text);
+    return this.file(joinPath(dir, req.main));
+  }
+
   async save(path: string, text: string, expectedHash?: string): Promise<SaveResult> {
     const disk = this.files.get(path);
     if (expectedHash !== undefined && disk !== undefined && textHash(disk) !== expectedHash) {
@@ -238,17 +277,41 @@ function joinPath(dir: string, name: string): string {
   return dir === "" ? name : `${dir}/${name}`;
 }
 
+const PLAIN_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
+
+/** Why a {@link CreateProjectRequest} cannot be written, or `null`. Hosts check it before writing. */
+export function projectRequestProblem(req: CreateProjectRequest): string | null {
+  if (!PLAIN_NAME.test(req.folder)) return `"${req.folder}" cannot be used as a folder name.`;
+  for (const f of req.files) {
+    if (!/^[A-Za-z0-9_.][A-Za-z0-9._-]*$/.test(f.name) || f.name === "." || f.name === "..") {
+      return `"${f.name}" cannot be used as a file name.`;
+    }
+  }
+  if (!req.files.some((f) => f.name === req.main)) return `${req.main} is not one of the files.`;
+  return null;
+}
+
 // --- Browser dev mode -------------------------------------------------------------------
 
 interface FsFileHandle {
+  readonly kind?: "file";
   readonly name: string;
   getFile(): Promise<{ text(): Promise<string>; lastModified: number }>;
   createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
 }
 
+interface FsDirHandle {
+  readonly kind?: "directory";
+  readonly name: string;
+  getDirectoryHandle(name: string, opts?: { create?: boolean }): Promise<FsDirHandle>;
+  getFileHandle(name: string, opts?: { create?: boolean }): Promise<FsFileHandle>;
+  keys(): AsyncIterableIterator<string>;
+}
+
 interface FsWindow {
   showOpenFilePicker?(opts: unknown): Promise<FsFileHandle[]>;
   showSaveFilePicker?(opts: unknown): Promise<FsFileHandle>;
+  showDirectoryPicker?(opts: unknown): Promise<FsDirHandle>;
 }
 
 const PICKER_TYPES = [{ description: "Gembarq source", accept: { "text/plain": [".gembarq"] } }];
@@ -262,11 +325,51 @@ export class BrowserStudioHost implements StudioHost {
   readonly kind = "browser" as const;
   private readonly handles = new Map<string, FsFileHandle>();
   private readonly lastWritten = new Map<string, string>();
+  /** Folders of projects created here, so the mocks file next to the source can be read. */
+  private readonly dirs = new Map<string, FsDirHandle>();
+
+  /** Only where the browser can write folders (Chromium's File System Access API). */
+  readonly createProject?: (req: CreateProjectRequest) => Promise<StudioFile | null>;
 
   constructor(
     private readonly win: Window & FsWindow = window as Window & FsWindow,
     private readonly pollMs = 1500,
-  ) {}
+  ) {
+    const pick = win.showDirectoryPicker?.bind(win);
+    if (pick) this.createProject = (req) => this.writeProject(pick, req);
+  }
+
+  private async writeProject(
+    pick: (opts: unknown) => Promise<FsDirHandle>,
+    req: CreateProjectRequest,
+  ): Promise<StudioFile | null> {
+    const problem = projectRequestProblem(req);
+    if (problem) throw new Error(problem);
+    let parent: FsDirHandle;
+    try {
+      parent = await pick({ mode: "readwrite", id: "gembarq-projects" });
+    } catch {
+      return null;
+    }
+    const dir = await parent.getDirectoryHandle(req.folder, { create: true });
+    for await (const _ of dir.keys()) {
+      throw new Error(`The folder ${req.folder} already exists and is not empty.`);
+    }
+    let main: FsFileHandle | null = null;
+    for (const f of req.files) {
+      const h = await dir.getFileHandle(f.name, { create: true });
+      const w = await h.createWritable();
+      await w.write(f.text);
+      await w.close();
+      if (f.name === req.main) main = h;
+    }
+    const text = req.files.find((f) => f.name === req.main)?.text ?? "";
+    // Browsers expose no real paths; the folder name keeps the title bar honest.
+    const path = `${req.folder}/${req.main}`;
+    if (main) this.handles.set(path, main);
+    this.dirs.set(path, dir);
+    return { path, name: req.main, text, hash: textHash(text) };
+  }
 
   async initialFile(): Promise<StudioFile | null> {
     return null;
@@ -351,6 +454,17 @@ export class BrowserStudioHost implements StudioHost {
       stopped = true;
       this.win.clearInterval(timer);
     };
+  }
+
+  /** Reads the mocks file of a project created in this session (other files have no folder). */
+  async readCompanion(sourcePath: string, fileName: string): Promise<string | null> {
+    const dir = this.dirs.get(sourcePath);
+    if (!dir) return null;
+    try {
+      return await (await (await dir.getFileHandle(fileName)).getFile()).text();
+    } catch {
+      return null;
+    }
   }
 
   private download(name: string, text: string): void {

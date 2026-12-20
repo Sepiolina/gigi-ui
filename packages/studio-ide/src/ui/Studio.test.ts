@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeEngine } from "../document/fake-engine.js";
 import { LocalEngineClient } from "../engine/client.js";
 import { MemoryStudioHost } from "../host.js";
-import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
+import { loadWasm, memoryStorage, readRepoFile, wasmAvailable } from "../test-utils.js";
 import type { StudioApi } from "./api.js";
 import Studio from "./Studio.svelte";
 
@@ -15,22 +15,6 @@ async function mount(host: MemoryStudioHost, engine = new LocalEngineClient(load
   return { api: api!, titles };
 }
 
-// Node 25+ defines its own `localStorage` global (undefined without --localstorage-file), which can
-// shadow the DOM environment's; each test gets a fresh in-memory one.
-function memoryStorage(): Storage {
-  const m = new Map<string, string>();
-  return {
-    get length() {
-      return m.size;
-    },
-    clear: () => m.clear(),
-    getItem: (k) => m.get(k) ?? null,
-    key: (i) => [...m.keys()][i] ?? null,
-    removeItem: (k) => void m.delete(k),
-    setItem: (k, v) => void m.set(k, String(v)),
-  };
-}
-
 beforeEach(() => {
   vi.stubGlobal("localStorage", memoryStorage());
   return () => vi.unstubAllGlobals();
@@ -40,7 +24,7 @@ describe("Studio shell", () => {
   it("starts empty and opens a file from the dialog", async () => {
     const host = new MemoryStudioHost({ "a.gembarq": "hello" });
     const { api } = await mount(host, new FakeEngine() as never);
-    expect(screen.getByText(/Open a/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Welcome to Gembarq Studio" })).toBeTruthy();
     host.nextDialogPath = "a.gembarq";
     await fireEvent.click(screen.getAllByRole("button", { name: "Open…" })[0]!);
     await waitFor(() => expect(api.store?.text).toBe("hello"));

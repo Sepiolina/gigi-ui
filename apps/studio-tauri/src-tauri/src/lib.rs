@@ -35,6 +35,7 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::signing_keys,
             commands::pick_folder,
             commands::publish,
+            commands::create_project,
         ])
         .setup(move |app, _api| {
             use tauri::Manager as _;

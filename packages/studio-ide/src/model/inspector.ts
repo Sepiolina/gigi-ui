@@ -17,6 +17,8 @@ export interface PropRow {
   readonly placeholder?: string;
   /** The prop is not in the descriptor (the checker reports it). */
   readonly unknown: boolean;
+  /** The descriptor's one-line help (A-33). */
+  readonly doc?: string;
 }
 
 function placeholder(d: PropDescriptor): string | undefined {
@@ -41,6 +43,7 @@ function rows(
       required: d?.required ?? false,
       ...(ph !== undefined ? { placeholder: ph } : {}),
       unknown: d === undefined,
+      ...(d?.doc ? { doc: d.doc } : {}),
     });
   }
   const rest = Object.entries(declared)
@@ -48,7 +51,15 @@ function rows(
     .sort(([a, da], [b, db]) => Number(db.required) - Number(da.required) || a.localeCompare(b));
   for (const [name, d] of rest) {
     const ph = placeholder(d);
-    out.push({ name, exprSrc: null, ty: d.ty, required: d.required, ...(ph !== undefined ? { placeholder: ph } : {}), unknown: false });
+    out.push({
+      name,
+      exprSrc: null,
+      ty: d.ty,
+      required: d.required,
+      ...(ph !== undefined ? { placeholder: ph } : {}),
+      unknown: false,
+      ...(d.doc ? { doc: d.doc } : {}),
+    });
   }
   return out;
 }

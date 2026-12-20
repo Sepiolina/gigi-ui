@@ -9,7 +9,9 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
-use crate::files::{self, ExternalChange, FileWatch, KnownHash, OpenedFile, SaveOutcome};
+use crate::files::{
+    self, ExternalChange, FileWatch, KnownHash, OpenedFile, ProjectFile, SaveOutcome,
+};
 use crate::publish;
 
 /// Studio state managed by the plugin.
@@ -188,6 +190,26 @@ pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>
     let Some(fp) = picked else { return Ok(None) };
     let path = fp.into_path().map_err(|e| e.to_string())?;
     Ok(Some(path.display().to_string()))
+}
+
+/// Asks for a parent folder and creates a new project folder in it (A-33). `None` if cancelled.
+#[tauri::command]
+pub async fn create_project<R: Runtime>(
+    app: AppHandle<R>,
+    folder: String,
+    files: Vec<ProjectFile>,
+    main: String,
+) -> Result<Option<OpenedFile>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Choose where to create the project folder")
+        .blocking_pick_folder();
+    let Some(fp) = picked else { return Ok(None) };
+    let parent = fp.into_path().map_err(|e| e.to_string())?;
+    let opened = files::create_project(&parent, &folder, &files, &main)?;
+    log::info!("created project {}", parent.join(&folder).display());
+    Ok(Some(opened))
 }
 
 /// Build + pack + sign → folder or LAN share (RFC-001 §8.5).

@@ -4,7 +4,16 @@
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
   import { createTextView, type TextView } from "../editor/text-view.js";
-  import type { ExternalChange, StudioFile, StudioHost } from "../host.js";
+  import { textHash, type ExternalChange, type SaveResult, type StudioFile, type StudioHost } from "../host.js";
+  import { mocksFileName } from "@gembarq/mock-sim";
+  import { newAppSource, projectSlug, scaffoldProject } from "../model/project.js";
+  import NewProjectDialog from "./NewProjectDialog.svelte";
+  import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
+  import ShortcutsDialog from "./ShortcutsDialog.svelte";
+  import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
+  import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
+  import { loadDensity, saveDensity, type Density } from "./prefs.js";
+  import { loadRecent, saveRecent, shortFolder, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
   import { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem } from "../model/outline.js";
   import EventSheet from "./EventSheet.svelte";
   import Inspector from "./Inspector.svelte";
@@ -14,13 +23,16 @@
   import PublishDialog from "./PublishDialog.svelte";
   import UnsavedDialog, { type UnsavedChoice } from "./UnsavedDialog.svelte";
   import ProjectTree from "./ProjectTree.svelte";
-  import type { StudioApi } from "./api.js";
+  import type { StudioApi, StudioExample } from "./api.js";
   import TraceViewer from "./TraceViewer.svelte";
   import Icon from "./Icon.svelte";
   import { historyKeyOf, isTextEntry } from "./keys.js";
   import { loadTheme, nextTheme, resolveTheme, saveTheme, systemTheme, type Theme, type ThemePref } from "./theme.js";
   import type { TraceRow } from "../preview/session.js";
   import { traceTarget } from "../model/trace-link.js";
+  import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
+  import { withVersion } from "../model/publish-check.js";
+  import { setProblemsCtx } from "./problems-ctx.js";
   import {
     LIMITS,
     clamp,
@@ -43,9 +55,11 @@
     onTitle?: (title: string) => void;
     /** URL of the Live Preview page (RFC-001 §8.5). */
     previewUrl?: string;
+    /** Reference apps offered on the welcome screen (A-33). */
+    examples?: readonly StudioExample[];
   }
 
-  let { host, engine, onReady, onTitle, previewUrl = "preview.html" }: Props = $props();
+  let { host, engine, onReady, onTitle, previewUrl = "preview.html", examples = [] }: Props = $props();
 
   let store = $state.raw<DocumentStore | null>(null);
   let file = $state.raw<StudioFile | null>(null);
@@ -62,6 +76,95 @@
   let unsubscribe: (() => void) | null = null;
   let unwatch: (() => void) | null = null;
   let lineStarts: number[] = [0];
+  /** Recently opened files (A-33), newest first. */
+  let recent = $state.raw<RecentFile[]>(loadRecent());
+  let newProjectOpen = $state(false);
+  /**
+   * Companion files of a document that is not saved yet (an example's mocks, scenarios saved in
+   * Preview). Save As writes them next to the new file.
+   */
+  let scratch = new Map<string, string>();
+  /** Opened from New app or an example: no file on disk yet, so Save asks where. */
+  const untitled = $derived(file !== null && file.path === "");
+  const docHost = $derived<StudioHost>(untitled ? scratchHost(host) : host);
+
+  function scratchHost(h: StudioHost): StudioHost {
+    const over: Partial<StudioHost> = {
+      readCompanion: async (_src, name) => scratch.get(name) ?? null,
+      writeCompanion: async (_src, name, text): Promise<SaveResult> => {
+        scratch.set(name, text);
+        return { ok: true, hash: textHash(text) };
+      },
+    };
+    return Object.assign(Object.create(h) as StudioHost, over);
+  }
+
+  // --- Crash recovery (A-33) ---------------------------------------------------------------
+  /** A kept draft of the open file that differs from the disk, offered for restore. */
+  let recovery = $state.raw<Draft | null>(null);
+  /** Drafts left from earlier sessions, listed on the welcome screen. */
+  const leftDrafts = listDrafts();
+
+  function keepDraft(): void {
+    const s = store;
+    const f = file;
+    if (!s || !f || !s.dirty || recovery) return;
+    saveDraft({ path: f.path, name: f.name, text: s.text, baseText: s.savedText, at: Date.now() });
+  }
+
+  // While there are unsaved changes, keep the text (debounced); once saved or clean, drop it.
+  $effect(() => {
+    const f = file;
+    const d = dirty;
+    void snapshot;
+    if (!store || !f || recovery) return;
+    if (!d) {
+      clearDraft(f);
+      return;
+    }
+    const t = setTimeout(keepDraft, 600);
+    return () => clearTimeout(t);
+  });
+
+  $effect(() => {
+    if (typeof window === "undefined") return;
+    window.addEventListener("pagehide", keepDraft);
+    return () => window.removeEventListener("pagehide", keepDraft);
+  });
+
+  async function restoreDraft(): Promise<void> {
+    const d = recovery;
+    if (!d || !store) return;
+    recovery = null;
+    await store.replaceText(d.text, "Restore unsaved changes");
+    notice = { kind: "info", text: `Restored unsaved changes to ${d.name}. Undo takes them back out.` };
+  }
+
+  function discardDraft(): void {
+    if (recovery) clearDraft(recovery);
+    recovery = null;
+  }
+
+  /** A draft from the welcome screen: the file it belongs to, or an unsaved copy. */
+  async function openDraft(d: Draft): Promise<void> {
+    if (d.path !== "" && host.openPath) {
+      try {
+        await open(await host.openPath(d.path));
+        return;
+      } catch {
+        // The file is gone; the draft still opens as an unsaved copy below.
+      }
+    }
+    await open({ path: "", name: d.name, text: d.baseText });
+    recovery = d;
+    await restoreDraft();
+  }
+
+  function remember(f: StudioFile): void {
+    if (f.path === "") return;
+    recent = withRecent(recent, f);
+    saveRecent(recent);
+  }
   /** Visual pane in the middle column; the text view sits below it unless hidden. */
   let pane = $state<"layout" | "events" | "preview">("layout");
   let publishing = $state(false);
@@ -88,6 +191,17 @@
     mq.addEventListener?.("change", on);
     return () => mq.removeEventListener?.("change", on);
   });
+  /** Display density (A-33): compact fits more on small factory monitors. */
+  let density = $state<Density>(loadDensity());
+  $effect(() => {
+    if (typeof document !== "undefined") document.documentElement.dataset["density"] = density;
+    queueMicrotask(() => textView?.view.requestMeasure());
+  });
+  function toggleDensity(): void {
+    density = density === "compact" ? "comfortable" : "compact";
+    saveDensity(density);
+  }
+
   function cycleTheme(): void {
     themePref = nextTheme(themePref);
     saveTheme(themePref);
@@ -214,6 +328,15 @@
   });
   const readOnly = $derived(snapshot ? !snapshot.parseOk : true);
   const firstError = $derived(snapshot?.diagnostics.find((d) => d.code === "syntax") ?? null);
+  /** Problems placed on the nodes the panes draw (A-33); none while the view is stale. */
+  const placed = $derived(view && snapshot && !readOnly ? placeProblems(view, snapshot.diagnostics) : NO_PROBLEMS);
+  setProblemsCtx({
+    get placed() {
+      return placed;
+    },
+    fix: (d, i) => void onFix(d, i),
+    reveal: (d) => reveal(d),
+  });
   const title = $derived(`${dirty ? "● " : ""}${file?.name ?? "Untitled"} — Gembarq Studio`);
 
   $effect(() => {
@@ -242,9 +365,11 @@
     canRedo = s.canRedo;
   }
 
-  async function open(f: StudioFile): Promise<void> {
+  async function open(f: StudioFile, companions: Readonly<Record<string, string>> = {}): Promise<void> {
     teardown();
-    const s = await DocumentStore.open(engine, `file:///${encodeURI(f.path.replace(/\\/g, "/").replace(/^\//, ""))}`, f.text);
+    scratch = new Map(Object.entries(companions));
+    const uri = f.path === "" ? `file:///untitled/${encodeURI(f.name)}` : `file:///${encodeURI(f.path.replace(/\\/g, "/").replace(/^\//, ""))}`;
+    const s = await DocumentStore.open(engine, uri, f.text);
     store = s;
     file = f;
     snapshot = s.snapshot;
@@ -261,7 +386,9 @@
       }
       refreshStatus(s);
     });
-    unwatch = host.watch(f.path, onExternalChange);
+    if (f.path !== "") unwatch = host.watch(f.path, onExternalChange);
+    remember(f);
+    recovery = draftToOffer(f);
   }
 
   function teardown(): void {
@@ -384,6 +511,54 @@
     if (f) await open(f);
   }
 
+  /** A blank one-station app, not saved yet (A-33). */
+  async function newBlank(name = "New App"): Promise<void> {
+    if (!(await confirmLeave("start a new app"))) return;
+    newProjectOpen = false;
+    await open({ path: "", name: `${projectSlug(name) || "new-app"}.gembarq`, text: newAppSource(name) });
+  }
+
+  /** New project folder (A-33). Resolves to an error message for the dialog, or `null`. */
+  async function createProject(name: string): Promise<string | null> {
+    if (!host.createProject) return "This host cannot create folders.";
+    if (!(await confirmLeave("create a project"))) return null;
+    const sc = scaffoldProject(name);
+    try {
+      const f = await host.createProject({ folder: sc.folder, files: sc.files, main: sc.main });
+      if (!f) return null;
+      newProjectOpen = false;
+      await open(f);
+      notice = { kind: "info", text: `Created the project folder ${sc.folder}. Run git init there to version it.` };
+      return null;
+    } catch (e) {
+      return e instanceof Error ? e.message : String(e);
+    }
+  }
+
+  async function openExample(ex: StudioExample): Promise<void> {
+    if (!(await confirmLeave("open an example"))) return;
+    const { source, mocks } = await ex.load();
+    const name = `${ex.id}.gembarq`;
+    await open({ path: "", name, text: source }, mocks ? { [mocksFileName(name)]: mocks } : {});
+    notice = { kind: "info", text: `${ex.title} is open as a copy. Save keeps it as your own file.` };
+  }
+
+  async function openRecent(r: RecentFile): Promise<void> {
+    if (!host.openPath) return;
+    if (!(await confirmLeave("open another file"))) return;
+    try {
+      await open(await host.openPath(r.path));
+    } catch {
+      forgetRecent(r.path);
+      notice = { kind: "error", text: `${r.name} is no longer at ${r.path}. It was removed from Recent.` };
+    }
+  }
+
+  function forgetRecent(path: string): void {
+    recent = withoutRecent(recent, path);
+    saveRecent(recent);
+  }
+
   // In a browser tab, closing or reloading with unsaved changes gets the browser's own warning.
   $effect(() => {
     if (!dirty || host.kind === "tauri" || typeof window === "undefined") return;
@@ -404,6 +579,7 @@
     const choice = await new Promise<UnsavedChoice>((resolve) => (unsavedAsk = { action, resolve }));
     if (choice === "cancel") return false;
     if (choice === "save") return save();
+    if (file) clearDraft(file);
     return true;
   }
 
@@ -415,6 +591,7 @@
 
   async function save(): Promise<boolean> {
     if (!store || !file) return false;
+    if (file.path === "") return saveAs();
     const s = store;
     await s.settled();
     const text = s.text;
@@ -435,17 +612,30 @@
     return false;
   }
 
-  async function saveAs(): Promise<void> {
-    if (!store || !file) return;
+  async function saveAs(): Promise<boolean> {
+    if (!store || !file) return false;
     await store.settled();
     const text = store.text;
+    const wasUntitled = file.path === "";
+    const before = file;
     const f = await host.saveAs(text, file.name);
-    if (!f) return;
+    if (!f) return false;
+    if (before.path !== f.path) clearDraft(before);
     store.markSaved(text);
     unwatch?.();
     file = f;
     unwatch = host.watch(f.path, onExternalChange);
+    remember(f);
+    // An example's mocks (or scenarios saved in Preview) go next to the new file.
+    if (wasUntitled && host.writeCompanion) {
+      for (const [name, body] of scratch) {
+        const target = name.endsWith(".mocks.json") ? mocksFileName(f.name) : name;
+        await host.writeCompanion(f.path, target, body);
+      }
+    }
+    scratch = new Map();
     notice = { kind: "info", text: `Saved ${f.name}` };
+    return true;
   }
 
   /** External edits (VS Code, `git pull`) go through the store as one undoable step (§8.4). */
@@ -481,6 +671,34 @@
     notice = null;
   }
 
+  let templatesOpen = $state(false);
+  let shortcutsOpen = $state(false);
+
+  /** Appends a whole working station (A-33) as one undoable step and shows it. */
+  async function addScreen(t: ScreenTemplate): Promise<void> {
+    templatesOpen = false;
+    const s = store;
+    if (!s || !view || readOnly) return;
+    await s.settled();
+    const { source, station } = instantiate(t, view);
+    await s.replaceText(appendTemplate(s.text, source), `Add ${t.title}`);
+    canvasStation = station;
+    sheetScope = `station:${station}`;
+    showPane("layout");
+    notice = { kind: "info", text: `Added the ${station} screen (${t.title}).` };
+  }
+
+  /** The checklist's Bump button: one undoable edit of the app header (A-33). */
+  async function bumpVersion(version: string): Promise<void> {
+    const s = store;
+    const app = view?.app;
+    if (!s || !app) return;
+    await s.settled();
+    const next = withVersion(s.text, app.span.from, version);
+    if (next === null) notice = { kind: "error", text: "Could not find the version in the app header." };
+    else await s.replaceText(next, `Version ${version}`);
+  }
+
   async function format(): Promise<void> {
     const res = await store?.format();
     if (res && !res.ok) notice = { kind: "error", text: res.message };
@@ -490,6 +708,11 @@
     const mod = e.ctrlKey || e.metaKey;
     if (!mod) return;
     const k = e.key.toLowerCase();
+    if (k === "/" && !e.altKey) {
+      e.preventDefault();
+      shortcutsOpen = !shortcutsOpen;
+      return;
+    }
     const history = historyKeyOf(e);
     if (history) {
       // The code editor handles these keys itself; a field being typed in keeps its own undo.
@@ -555,11 +778,13 @@
         {@const parts = splitFileName(file?.name ?? "Untitled")}
         <span class="doc-title" title={file?.path ?? file?.name}>
           <span class="doc-name">{parts.stem}</span>{#if parts.ext}<span class="doc-ext">{parts.ext}</span>{/if}
+          {#if untitled}<span class="tag not-saved" title="Not saved to disk yet. Save asks where.">not saved</span>{/if}
           {#if dirty}<span class="dirty-dot" aria-label="Unsaved changes" role="img"></span>{/if}
         </span>
       {/if}
       <span class="tb-divider" aria-hidden="true"></span>
       <div class="btn-row" role="group" aria-label="File">
+        <button class="icon-btn" aria-label="New project…" title="New project… (folder ready for Git)" onclick={() => (newProjectOpen = true)}><Icon name="plus" /></button>
         <button class="icon-btn" aria-label="Open…" title="Open… (Ctrl+O)" onclick={doOpen}><Icon name="open" /></button>
         <button class="icon-btn" aria-label="Save" title="Save (Ctrl+S)" onclick={() => save()} disabled={!store}><Icon name="save" /></button>
         <button class="icon-btn" aria-label="Save As…" title="Save As… (Ctrl+Shift+S)" onclick={saveAs} disabled={!store}><Icon name="save-as" /></button>
@@ -596,6 +821,14 @@
           {/each}
         </div>
       {/if}
+      <button
+        class="icon-btn"
+        aria-label="Compact layout"
+        aria-pressed={density === "compact"}
+        class:on={density === "compact"}
+        title={density === "compact" ? "Compact layout is on (smaller controls). Click for the roomy layout." : "Compact layout: smaller controls for small monitors"}
+        onclick={toggleDensity}><Icon name="collapse" /></button>
+      <button class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (Ctrl+/)" onclick={() => (shortcutsOpen = true)}><Icon name="keyboard" /></button>
       <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={cycleTheme}>
         <Icon name={themePref === "system" ? "sparkle" : theme === "dark" ? "moon" : "sun"} />
       </button>
@@ -611,6 +844,17 @@
       <span class="banner-text">{file?.name} changed on disk.</span>
       <button class="btn" onclick={() => conflict && reloadFrom(conflict)}>Reload (discard my changes)</button>
       <button class="btn" onclick={keepMine}>Keep mine</button>
+    </div>
+  {/if}
+  {#if recovery && store}
+    <div class="banner info recovery" role="alert">
+      <Icon name="info" />
+      <span class="banner-text">
+        Unsaved changes to <b>{recovery.name}</b> from {whenLabel(recovery.at)} were kept when Studio closed.
+        {#if file && recovery.baseText !== file.text}The file has changed on disk since then.{/if}
+      </span>
+      <button class="btn primary" onclick={restoreDraft}>Restore</button>
+      <button class="btn" onclick={discardDraft}>Discard</button>
     </div>
   {/if}
   {#if store && readOnly}
@@ -674,7 +918,7 @@
           <button class="icon-btn small" aria-label="Collapse all" title="Collapse all" onclick={() => (collapsed = new Set(outline.filter((o) => o.children.length).map((o) => o.key)))}><Icon name="collapse" size={14} /></button>
           <button class="icon-btn small" aria-label="Hide outline" title="Hide outline (Ctrl+B)" onclick={() => setLayout({ ...layout, leftOpen: false })}><Icon name="panel-left" size={14} /></button>
         </div>
-        <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} />
+        <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} />
         <!-- A focusable separator is the ARIA window-splitter pattern (drag or arrow keys). -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
         <div
@@ -713,12 +957,14 @@
                   canvasStation = n;
                   sheetScope = `station:${n}`;
                 }}
+                onAddScreen={() => (templatesOpen = true)}
               />
             {:else}
               <div class="empty-state small">
                 <span class="empty-icon" aria-hidden="true"><Icon name="station" size={28} /></span>
                 <p class="empty-title">No stations yet</p>
-                <p class="muted canvas-empty">Add one in the code view.</p>
+                <p class="muted canvas-empty">Start from a working screen, or write one in the code view.</p>
+                <button class="btn primary" disabled={readOnly} onclick={() => (templatesOpen = true)}><Icon name="plus" size={14} /> Add a screen…</button>
               </div>
             {/if}
           {:else if pane === "events"}
@@ -732,7 +978,7 @@
               <PreviewPane
                 hidden={pane !== "preview"}
                 {store}
-                {host}
+                host={docHost}
                 filePath={file?.path ?? "app.gembarq"}
                 sourceFile={file?.name ?? "app.gembarq"}
                 viewVersion={snapshot.viewVersion}
@@ -805,8 +1051,8 @@
       </div>
     </main>
     <footer class="status-bar" aria-label="Status">
-      <span class="status-item" class:dirty>
-        <span class="status-dot" aria-hidden="true"></span>{dirty ? "Unsaved changes" : "Saved"}
+      <span class="status-item" class:dirty={dirty || untitled}>
+        <span class="status-dot" aria-hidden="true"></span>{untitled ? "Not saved yet" : dirty ? "Unsaved changes" : "Saved"}
       </span>
       <button
         class="status-item status-problems"
@@ -817,7 +1063,7 @@
         onclick={() => openTab("problems", true)}><Icon name="error" size={13} /> {errorCount}<Icon name="warning" size={13} /> {warningCount}</button>
       {#if pane !== "preview" && shownStation}<span class="status-item"><Icon name="station" size={13} />{shownStation}</span>{/if}
       <span class="spacer"></span>
-      <span class="status-item muted keys"><kbd>Ctrl</kbd><kbd>B</kbd> outline <kbd>Ctrl</kbd><kbd>J</kbd> panel <kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>B</kbd> inspector</span>
+      <span class="status-item muted keys"><kbd>Ctrl</kbd><kbd>B</kbd> outline <kbd>Ctrl</kbd><kbd>J</kbd> panel <kbd>Ctrl</kbd><kbd>/</kbd> all shortcuts</span>
       <span class="status-item mode">{host.kind === "tauri" ? "Desktop" : host.kind === "browser" ? "Browser dev mode" : "Memory"}</span>
     </footer>
     {#if unsavedAsk}
@@ -833,22 +1079,99 @@
         }}
         hasErrors={snapshot.diagnostics.some((d) => d.severity === "error")}
         onClose={() => (publishing = false)}
+        {view}
+        {errorCount}
+        mocks={async () => (await docHost.readCompanion?.(file?.path ?? "", mocksFileName(file?.name ?? "app.gembarq"))) ?? null}
+        onBump={bumpVersion}
       />
     {/if}
   {:else}
     <main class="empty">
       <div class="welcome">
-        <span class="brand-mark large" aria-hidden="true">G</span>
-        <h1>Welcome to Gembarq Studio</h1>
-        <p class="muted">Open a <code>.gembarq</code> file to start designing screens, events and mock data.</p>
-        <button class="btn primary large" onclick={doOpen}><Icon name="open" /> <span>Open…</span></button>
-        <ul class="welcome-tips muted">
-          <li><Icon name="layout" size={14} /> <b>Layout</b> — drag widgets onto the screen</li>
-          <li><Icon name="events" size={14} /> <b>Events</b> — pick what happens and when</li>
-          <li><Icon name="preview" size={14} /> <b>Preview</b> — run it against mock APIs</li>
-        </ul>
-        <p class="muted shortcut"><kbd>Ctrl</kbd> <kbd>O</kbd> opens a file</p>
+        <div class="welcome-head">
+          <span class="brand-mark large" aria-hidden="true">G</span>
+          <div>
+            <h1>Welcome to Gembarq Studio</h1>
+            <p class="muted">Design station screens, events and mock data.</p>
+          </div>
+        </div>
+        <div class="welcome-cols">
+          <section class="welcome-col" aria-labelledby="welcome-start">
+            <h2 id="welcome-start" class="welcome-h">Start</h2>
+            <div class="start-list">
+              <button class="start-item featured" onclick={() => (newProjectOpen = true)}>
+                <Icon name="folder" size={18} /><span><b>New project…</b><small>An app in its own folder, ready for Git</small></span>
+              </button>
+              <button class="start-item" onclick={() => newBlank()}>
+                <Icon name="plus" size={18} /><span><b>New app</b><small>Blank and unsaved; Save asks where</small></span>
+              </button>
+              <button class="start-item" onclick={doOpen}>
+                <Icon name="open" size={18} /><span><b>Open…</b><small>A <code>.gembarq</code> file (Ctrl+O)</small></span>
+              </button>
+            </div>
+            {#if examples.length > 0}
+              <h2 id="welcome-examples" class="welcome-h">Open an example</h2>
+              <ul class="start-list" aria-labelledby="welcome-examples">
+                {#each examples as ex (ex.id)}
+                  <li>
+                    <button class="start-item" onclick={() => openExample(ex)}>
+                      <Icon name="station" size={18} /><span><b>{ex.title}</b><small>{ex.blurb}</small></span>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+          </section>
+          <section class="welcome-col" aria-labelledby="welcome-recent">
+            {#if leftDrafts.length > 0}
+              <h2 id="welcome-drafts" class="welcome-h">Unsaved work</h2>
+              <ul class="recent-list" aria-labelledby="welcome-drafts">
+                {#each leftDrafts as d (d.path + d.name)}
+                  <li>
+                    <button class="recent-item draft" title={d.path || "Never saved"} onclick={() => openDraft(d)}>
+                      <b>{d.name}</b><small class="muted">Kept {whenLabel(d.at)}{d.path ? ` · ${shortFolder(d.path)}` : " · never saved"}</small>
+                    </button>
+                  </li>
+                {/each}
+              </ul>
+            {/if}
+            <h2 id="welcome-recent" class="welcome-h">Recent</h2>
+            {#if host.openPath && recent.length > 0}
+              <ul class="recent-list">
+                {#each recent as r (r.path)}
+                  <li>
+                    <button class="recent-item" title={r.path} onclick={() => openRecent(r)}>
+                      <b>{r.name}</b><small class="muted">{shortFolder(r.path)}</small>
+                    </button>
+                    <button class="icon-btn small" aria-label="Remove {r.name} from Recent" title="Remove from Recent" onclick={() => forgetRecent(r.path)}><Icon name="close" size={12} /></button>
+                  </li>
+                {/each}
+              </ul>
+            {:else}
+              <p class="muted recent-empty">{host.openPath ? "Files you open show up here." : "Recent files need the desktop app."}</p>
+            {/if}
+            <ul class="welcome-tips muted">
+              <li><Icon name="layout" size={14} /> <b>Layout</b> — drag widgets onto the screen</li>
+              <li><Icon name="events" size={14} /> <b>Events</b> — pick what happens and when</li>
+              <li><Icon name="preview" size={14} /> <b>Preview</b> — run it against mock APIs</li>
+            </ul>
+          </section>
+        </div>
       </div>
     </main>
+  {/if}
+  {#if shortcutsOpen}
+    <ShortcutsDialog onClose={() => (shortcutsOpen = false)} />
+  {/if}
+  {#if templatesOpen}
+    <ScreenTemplatesDialog onPick={(t) => void addScreen(t)} onClose={() => (templatesOpen = false)} />
+  {/if}
+  {#if newProjectOpen}
+    <NewProjectDialog
+      canCreateFolder={typeof host.createProject === "function"}
+      onCreate={createProject}
+      onBlank={(n) => void newBlank(n)}
+      onClose={() => (newProjectOpen = false)}
+    />
   {/if}
 </div>

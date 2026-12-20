@@ -1,0 +1,169 @@
+/**
+ * Screen templates (A-33): whole working stations a new author inserts in one click. Each is
+ * plain source appended to the file (one undoable step), renamed so it never clashes with a
+ * station or type already in the app. Templates use only station-scoped behaviors, so they
+ * work in any app without changes to its header.
+ */
+import type { ViewModel } from "@gembarq/ir-types/edit";
+
+export interface ScreenTemplate {
+  readonly id: "sign_in" | "scan_confirm" | "list_detail";
+  readonly title: string;
+  readonly blurb: string;
+  /** Station name to start from (`SignIn`, then `SignIn2`, …). */
+  readonly station: string;
+  /** Record type the template declares, if any. */
+  readonly type?: string;
+  /** Source; `$S` is the station name, `$T` the type name. */
+  readonly source: string;
+}
+
+export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
+  {
+    id: "sign_in",
+    title: "Sign-in with InputFlow",
+    blurb: "Badge, then PIN, then Sign in: each field unlocks when the one before is done",
+    station: "SignIn",
+    source: `station $S {
+  title = "Sign in"
+
+  local {
+    badge: String = ""
+    pin: String = ""
+    message: String = "Scan or type your badge"
+  }
+
+  behaviors {
+    // Badge → PIN → Sign in. Each field unlocks when the one before it is done.
+    InputFlow sign_in { steps: [badge, pin, sign_in_button] }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 32) {
+      Heading(text: "Operator sign-in", span: 12)
+      TextInput#badge(label: "Badge", bind: local.badge, pattern: "[0-9]{{8}}", auto_advance: true, hint: "8 digits", span: 6)
+      TextInput#pin(label: "PIN", bind: local.pin, pattern: "[0-9]{{4}}", max_length: 4, auto_advance: true, span: 6)
+      Button#sign_in_button(text: "Sign in", variant: Variant.Primary, span: 12)
+      Text(text: local.message, muted: true, span: 12)
+    }
+  }
+
+  events {
+    on sign_in.completed {
+      set local.message = "Signed in: {local.badge}"
+    }
+  }
+}
+`,
+  },
+  {
+    id: "scan_confirm",
+    title: "Scan and confirm",
+    blurb: "A barcode scanner fills the field; Confirm records it and clears for the next part",
+    station: "Scan",
+    source: `station $S {
+  title = "Scan and confirm"
+
+  local {
+    code: String = ""
+    last: String = "Nothing confirmed yet"
+  }
+
+  behaviors {
+    // A scanner that types like a keyboard: F9 starts a scan, Enter ends it.
+    KeyInput scanner { wedge: { prefix: Key.F9, suffix: Key.Enter, min_length: 4 } }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 32) {
+      Heading(text: "Scan a part", span: 12)
+      TextInput#code(label: "Barcode", bind: local.code, hint: "Scan, or type and press Enter", span: 8)
+      Button#confirm(text: "Confirm", variant: Variant.Primary, span: 4)
+      StatusBanner(text: local.last, span: 12)
+    }
+  }
+
+  events {
+    on scanner.scan(code) {
+      set local.code = code
+    }
+
+    on confirm.click when local.code != "" {
+      set local.last = "Confirmed {local.code}"
+      reset local.code
+    }
+  }
+}
+`,
+  },
+  {
+    id: "list_detail",
+    title: "List + detail",
+    blurb: "A table of items; picking a row shows its details beside it",
+    station: "Items",
+    type: "Item",
+    source: `type $T = { id: String, name: String, qty: Int }
+
+station $S {
+  title = "List and detail"
+
+  local {
+    items: List<$T> = [
+      { id: "A-100", name: "Bracket", qty: 12 },
+      { id: "A-200", name: "Hinge", qty: 4 },
+      { id: "A-300", name: "Gasket", qty: 30 },
+    ]
+    picked_id: String = "-"
+    picked_name: String = "-"
+    picked_qty: String = "-"
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 24) {
+      Heading(text: "Items", span: 12)
+      DataTable#list(rows: local.items, row_key: "id", height: 300, span: { sm: 12, lg: 7 }) {
+        Column(title: "ID", value: row.id, width: 120)
+        Column(title: "Name", value: row.name)
+        Column(title: "Qty", value: "{row.qty}", width: 80, align: "right")
+      }
+      Panel(title: "Detail", span: { sm: 12, lg: 5 }) {
+        KeyValue(items: [
+          { label: "ID", value: local.picked_id },
+          { label: "Name", value: local.picked_name },
+          { label: "Quantity", value: local.picked_qty },
+        ])
+      }
+    }
+  }
+
+  events {
+    on list.row_selected(row) {
+      set local.picked_id = row.id
+      set local.picked_name = row.name
+      set local.picked_qty = "{row.qty}"
+    }
+  }
+}
+`,
+  },
+];
+
+/** `base`, or `base2`, `base3`, … whichever is not in `taken`. */
+export function freeName(base: string, taken: ReadonlySet<string>): string {
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
+}
+
+/** The template's source with names that are free in `view`, and the station it adds. */
+export function instantiate(t: ScreenTemplate, view: ViewModel): { source: string; station: string } {
+  const station = freeName(t.station, new Set(view.stations.map((s) => s.name)));
+  const typeNames = new Set([...view.types.map((x) => x.name), ...view.enums.map((x) => x.name)]);
+  const type = t.type ? freeName(t.type, typeNames) : "";
+  return { source: t.source.replaceAll("$S", station).replaceAll("$T", type), station };
+}
+
+/** `text` with the template appended after one blank line. */
+export function appendTemplate(text: string, source: string): string {
+  const body = text.replace(/\s*$/, "");
+  return `${body}\n\n${source}`;
+}

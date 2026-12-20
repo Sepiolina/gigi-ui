@@ -4,8 +4,8 @@
   "singleton": null,
   "scopes": ["station"],
   "props": {
-    "filters": { "ty": "List<{ name: String, extensions: List<String> }>", "required": false },
-    "multiple": { "ty": "Bool", "required": false, "default": false }
+    "filters": { "ty": "List<{ name: String, extensions: List<String> }>", "required": false, "doc": "File types the dialog offers, such as [{ name: \"CSV\", extensions: [\"csv\"] }]." },
+    "multiple": { "ty": "Bool", "required": false, "default": false, "doc": "Lets the operator pick several files." }
   },
   "triggers": {},
   "actions": {

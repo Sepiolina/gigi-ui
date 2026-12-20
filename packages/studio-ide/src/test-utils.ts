@@ -23,3 +23,21 @@ export function loadWasm(): WasmEngineModule {
 export function readRepoFile(rel: string): string {
   return fs.readFileSync(path.join(repoRoot, rel), "utf8");
 }
+
+/**
+ * A fresh in-memory `localStorage`. Node 25+ defines its own `localStorage` global (undefined
+ * without --localstorage-file), which can shadow the DOM environment's.
+ */
+export function memoryStorage(): Storage {
+  const m = new Map<string, string>();
+  return {
+    get length() {
+      return m.size;
+    },
+    clear: () => m.clear(),
+    getItem: (k) => m.get(k) ?? null,
+    key: (i) => [...m.keys()][i] ?? null,
+    removeItem: (k) => void m.delete(k),
+    setItem: (k, v) => void m.set(k, String(v)),
+  };
+}

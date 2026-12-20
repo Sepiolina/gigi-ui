@@ -1,7 +1,7 @@
 import { mount } from "svelte";
 import { Studio, type StudioApi } from "@gembarq/studio-ide/svelte";
 import "@gembarq/studio-ide/studio.css";
-import { pickHost, startEngine } from "./boot.js";
+import { EXAMPLES, pickHost, startEngine } from "./boot.js";
 import { isTauri } from "./tauri-host.js";
 
 declare global {
@@ -40,6 +40,7 @@ async function main(): Promise<void> {
       host,
       engine,
       onTitle: setTitle,
+      examples: EXAMPLES,
       onReady: (a: StudioApi) => {
         api = a;
         if (!isTauri()) window.__gembarqStudio = a;

@@ -4,7 +4,7 @@
   "singleton": "audio",
   "scopes": ["app"],
   "props": {
-    "volume": { "ty": "Float", "required": false, "default": 1.0 }
+    "volume": { "ty": "Float", "required": false, "default": 1.0, "doc": "Loudness from 0.0 (silent) to 1.0." }
   },
   "triggers": {},
   "actions": {

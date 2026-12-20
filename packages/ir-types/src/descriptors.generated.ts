@@ -10,6 +10,8 @@ export interface PropDescriptor {
   readonly required: boolean;
   readonly default: unknown;
   readonly writes: boolean;
+  /** One-line help Studio shows next to the setting (A-33). */
+  readonly doc?: string;
 }
 
 export interface ParamDescriptor {
@@ -74,7 +76,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Float",
           "required": false,
           "default": 1.0,
-          "writes": false
+          "writes": false,
+          "doc": "Loudness from 0.0 (silent) to 1.0."
         }
       },
       "triggers": {},
@@ -109,13 +112,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "List<{ name: String, extensions: List<String> }>",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "File types the dialog offers, such as [{ name: \"CSV\", extensions: [\"csv\"] }]."
         },
         "multiple": {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Lets the operator pick several files."
         }
       },
       "triggers": {},
@@ -174,25 +179,29 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Folder to watch."
         },
         "mode": {
           "ty": "String",
           "required": false,
           "default": "auto",
-          "writes": false
+          "writes": false,
+          "doc": "\"auto\" (polls network shares, else operating system events), \"native\" or \"poll\"."
         },
         "pattern": {
           "ty": "String?",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Only files whose names match, such as \"*.csv\"."
         },
         "stable_ms": {
           "ty": "Int",
           "required": false,
           "default": 250,
-          "writes": false
+          "writes": false,
+          "doc": "Waits until a file has not changed for this long before reporting it."
         }
       },
       "triggers": {
@@ -250,43 +259,50 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Auth",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "How requests sign in, such as profile(\"mes\") for credentials kept on the station."
         },
         "base_url": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Start of every request URL."
         },
         "headers": {
           "ty": "Map<String>",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Headers sent with every request."
         },
         "json_case": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Field naming of the server's JSON: \"snake\", \"camel\", \"pascal\" or \"kebab\"."
         },
         "max_response": {
           "ty": "Int",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Largest response accepted, in bytes."
         },
         "retry": {
           "ty": "{ max: Int, backoff: Duration }",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "How many times to retry a failed request, and the wait between tries."
         },
         "timeout": {
           "ty": "Duration",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Gives up on a request after this long."
         }
       },
       "triggers": {},
@@ -309,13 +325,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": true,
-          "writes": false
+          "writes": false,
+          "doc": "Reconnects by itself when the stream drops."
         },
         "source": {
           "ty": "SseEndpoint",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "The SSE endpoint to listen to."
         }
       },
       "triggers": {
@@ -376,25 +394,29 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Moves on as soon as a field's value matches its pattern, without Enter."
         },
         "back_on_empty": {
           "ty": "Bool",
           "required": false,
           "default": true,
-          "writes": false
+          "writes": false,
+          "doc": "Backspace in an empty field reopens the previous one."
         },
         "reopen_done": {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Lets the operator click a finished field to change it."
         },
         "steps": {
           "ty": "List<Widget>",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Widgets the operator fills in order; each unlocks when the one before is done."
         }
       },
       "triggers": {
@@ -456,7 +478,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "List<Key>",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Keys that fire the hotkey trigger, such as [Key.F12]."
         },
         "wedge": {
           "ty": "{ prefix: Key?, suffix: Key, min_length: Int?, max_gap: Duration? }",
@@ -508,25 +531,29 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Starts when the screen opens."
         },
         "every": {
           "ty": "Duration?",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Fires again and again at this interval."
         },
         "immediate": {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Also fires right away when started."
         },
         "once": {
           "ty": "Duration?",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Fires one time after this delay."
         }
       },
       "triggers": {
@@ -576,13 +603,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Duration",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "How long a message stays on screen."
         },
         "position": {
           "ty": "String",
           "required": false,
           "default": "top-right",
-          "writes": false
+          "writes": false,
+          "doc": "Where messages appear on the screen."
         }
       },
       "triggers": {},
@@ -649,25 +678,29 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "ty": "Bool",
       "required": false,
       "default": true,
-      "writes": false
+      "writes": false,
+      "doc": "When false the widget is greyed out and ignores input."
     },
     "span": {
       "ty": "Span",
       "required": false,
       "default": null,
-      "writes": false
+      "writes": false,
+      "doc": "Columns this widget takes in a Grid (1–12), or per screen size: { sm: 12, lg: 6 }."
     },
     "tone": {
       "ty": "Tone",
       "required": false,
       "default": null,
-      "writes": false
+      "writes": false,
+      "doc": "Colour: Tone.Neutral, Tone.Info, Tone.Success, Tone.Warn or Tone.Danger."
     },
     "visible": {
       "ty": "Bool",
       "required": false,
       "default": true,
-      "writes": false
+      "writes": false,
+      "doc": "Shows or hides the widget. Hidden widgets take no space."
     }
   },
   "widgets": {
@@ -680,7 +713,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Short label, such as a status."
         }
       },
       "triggers": {}
@@ -694,19 +728,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Shows a spinner and blocks clicks while true."
         },
         "text": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Label on the button."
         },
         "variant": {
           "ty": "Variant",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Look: Variant.Primary for the main action, Variant.Danger for risky ones, or Secondary and Ghost."
         }
       },
       "triggers": {
@@ -724,25 +761,29 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "\"left\", \"center\" or \"right\" (numbers read best right-aligned)."
         },
         "title": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Column heading."
         },
         "value": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "What the cell shows, using row: row.serial or \"{row.qty} pcs\"."
         },
         "width": {
           "ty": "Int",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Width in pixels; leave it out to share the rest."
         }
       },
       "triggers": {}
@@ -756,19 +797,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Int",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Height in pixels; longer lists scroll."
         },
         "row_key": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Field that identifies a row, so selection survives updates."
         },
         "rows": {
           "ty": "List<Row>",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "The list to show, one row per item. Columns read each item as row."
         }
       },
       "triggers": {
@@ -791,19 +835,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "List<String>",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "File types it takes, such as [\".csv\", \".xlsx\"]."
         },
         "hint": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Text shown inside the drop area."
         },
         "multiple": {
           "ty": "Bool",
           "required": false,
           "default": true,
-          "writes": false
+          "writes": false,
+          "doc": "Takes several files at once."
         }
       },
       "triggers": {
@@ -826,37 +873,43 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Cross-axis alignment, as in CSS: \"center\", \"flex-start\", \"flex-end\" or \"stretch\"."
         },
         "direction": {
           "ty": "String",
           "required": false,
           "default": "row",
-          "writes": false
+          "writes": false,
+          "doc": "\"row\" puts children side by side, \"column\" stacks them."
         },
         "gap": {
           "ty": "Int",
           "required": false,
           "default": 8,
-          "writes": false
+          "writes": false,
+          "doc": "Space between children, in pixels."
         },
         "justify": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Main-axis alignment, as in CSS: \"center\", \"flex-end\" or \"space-between\"."
         },
         "padding": {
           "ty": "Int",
           "required": false,
           "default": 0,
-          "writes": false
+          "writes": false,
+          "doc": "Space inside the edge, in pixels."
         },
         "wrap": {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Lets children wrap onto the next line."
         }
       },
       "triggers": {}
@@ -870,19 +923,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Int",
           "required": false,
           "default": 12,
-          "writes": false
+          "writes": false,
+          "doc": "Number of columns children are laid out in."
         },
         "gap": {
           "ty": "Int",
           "required": false,
           "default": 12,
-          "writes": false
+          "writes": false,
+          "doc": "Space between children, in pixels."
         },
         "padding": {
           "ty": "Int",
           "required": false,
           "default": 0,
-          "writes": false
+          "writes": false,
+          "doc": "Space inside the edge, in pixels."
         }
       },
       "triggers": {}
@@ -896,13 +952,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Int",
           "required": false,
           "default": 1,
-          "writes": false
+          "writes": false,
+          "doc": "Size: 1 is the largest."
         },
         "text": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "The heading text. Use {braces} to show values."
         }
       },
       "triggers": {}
@@ -916,19 +974,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Text read out when the picture cannot be seen."
         },
         "height": {
           "ty": "Int",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Height in pixels."
         },
         "src": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Path or URL of the picture."
         }
       },
       "triggers": {}
@@ -942,7 +1003,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "List<{ label: String, value: String }>",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Rows of { label, value } shown as a two-column list."
         }
       },
       "triggers": {}
@@ -956,37 +1018,43 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": true,
-          "writes": false
+          "writes": false,
+          "doc": "Keeps scrolled to the newest line."
         },
         "height": {
           "ty": "Int",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Height in pixels."
         },
         "level": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Level shown on each line, using row: \"{row.level}\"."
         },
         "rows": {
           "ty": "List<Row>",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "The list of log lines."
         },
         "text": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Message shown on each line, using row: row.text."
         },
         "time": {
           "ty": "Timestamp",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Time shown on each line, using row: row.ts."
         }
       },
       "triggers": {}
@@ -1000,43 +1068,50 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Float",
           "required": false,
           "default": null,
-          "writes": true
+          "writes": true,
+          "doc": "The state field the input reads and writes."
         },
         "hint": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Help text under the field."
         },
         "keep_value": {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "In an InputFlow, keeps the value when an earlier step changes."
         },
         "label": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Label above the field."
         },
         "max": {
           "ty": "Float",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Largest value allowed."
         },
         "min": {
           "ty": "Float",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Smallest value allowed."
         },
         "step": {
           "ty": "Float",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Amount the arrows add or take away."
         }
       },
       "triggers": {
@@ -1067,13 +1142,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Int",
           "required": false,
           "default": 16,
-          "writes": false
+          "writes": false,
+          "doc": "Space inside the edge, in pixels."
         },
         "title": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Heading shown at the top of the panel."
         }
       },
       "triggers": {}
@@ -1087,19 +1164,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Text shown with the bar."
         },
         "max": {
           "ty": "Float",
           "required": false,
           "default": 100.0,
-          "writes": false
+          "writes": false,
+          "doc": "The value that means done."
         },
         "value": {
           "ty": "Float",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "How far along it is."
         }
       },
       "triggers": {}
@@ -1113,31 +1193,36 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "In an InputFlow, moves on as soon as an option is picked."
         },
         "bind": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": true
+          "writes": true,
+          "doc": "The state field that holds the chosen option."
         },
         "keep_value": {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "In an InputFlow, keeps the choice when an earlier step changes."
         },
         "label": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Label above the list."
         },
         "options": {
           "ty": "List<String>",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "The choices, such as [\"L01\", \"L02\"]."
         }
       },
       "triggers": {
@@ -1160,7 +1245,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Int",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Empty space, in pixels."
         }
       },
       "triggers": {}
@@ -1174,13 +1260,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Size",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)."
         },
         "text": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "The message. Pair it with tone for colour."
         }
       },
       "triggers": {}
@@ -1194,13 +1282,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Name the Tabs active value uses for this tab."
         },
         "title": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Text on the tab."
         }
       },
       "triggers": {}
@@ -1214,7 +1304,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": true
+          "writes": true,
+          "doc": "Key of the tab that is open; bind it to switch tabs from events."
         }
       },
       "triggers": {
@@ -1237,19 +1328,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Shows the text in a softer colour."
         },
         "size": {
           "ty": "Size",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)."
         },
         "text": {
           "ty": "String",
           "required": true,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "The text. Use {braces} to show values."
         }
       },
       "triggers": {}
@@ -1263,61 +1357,71 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "In an InputFlow, moves on as soon as the value matches the pattern."
         },
         "autofocus": {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Puts the cursor here when the screen opens."
         },
         "bind": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": true
+          "writes": true,
+          "doc": "The state field the input reads and writes, such as local.badge."
         },
         "hint": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Help text under the field."
         },
         "keep_value": {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "In an InputFlow, keeps the value when an earlier step changes."
         },
         "label": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Label above the field."
         },
         "max_length": {
           "ty": "Int",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Most characters the operator can type."
         },
         "pattern": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Format the value must match (a regular expression). Write literal braces as {{ }}."
         },
         "placeholder": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Grey hint inside the empty field."
         },
         "readonly": {
           "ty": "Bool",
           "required": false,
           "default": false,
-          "writes": false
+          "writes": false,
+          "doc": "Shows the value without letting the operator change it."
         }
       },
       "triggers": {
@@ -1348,25 +1452,29 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "In an InputFlow, moves on when switched."
         },
         "bind": {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": true
+          "writes": true,
+          "doc": "The Bool state field the switch reads and writes."
         },
         "keep_value": {
           "ty": "Bool",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "In an InputFlow, keeps the value when an earlier step changes."
         },
         "label": {
           "ty": "String",
           "required": false,
           "default": null,
-          "writes": false
+          "writes": false,
+          "doc": "Label beside the switch."
         }
       },
       "triggers": {

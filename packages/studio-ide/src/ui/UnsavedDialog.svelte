@@ -39,6 +39,7 @@
   <div
     class="modal unsaved-dialog"
     role="alertdialog"
+    tabindex="-1"
     aria-modal="true"
     aria-labelledby="unsaved-title"
     aria-describedby="unsaved-text"

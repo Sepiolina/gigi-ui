@@ -11,4 +11,4 @@ export { default as SimulatorPanel } from "./SimulatorPanel.svelte";
 export { default as TraceViewer } from "./TraceViewer.svelte";
 export { default as ScenarioEditor } from "./ScenarioEditor.svelte";
 export { default as PublishDialog } from "./PublishDialog.svelte";
-export type { StudioApi } from "./api.js";
+export type { StudioApi, StudioExample } from "./api.js";

@@ -28,6 +28,22 @@ describe("TauriStudioHost", () => {
     expect(calls[1]).toEqual(["plugin:gembarq-studio|save", { path: "/w/app.gembarq", text: "z", expectedHash: "h0" }]);
   });
 
+  it("opens recent files by path and creates projects (A-33)", async () => {
+    const calls: Array<[string, unknown]> = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      return { path: "/p/line/line.gembarq", name: "line.gembarq", text: "x", hash: "h" };
+    });
+    const host = new TauriStudioHost();
+    expect((await host.openPath("/p/line/line.gembarq")).name).toBe("line.gembarq");
+    const files = [{ name: "line.gembarq", text: "x" }];
+    expect(await host.createProject({ folder: "line", files, main: "line.gembarq" })).toMatchObject({ name: "line.gembarq" });
+    expect(calls).toEqual([
+      ["plugin:gembarq-studio|open_path", { path: "/p/line/line.gembarq" }],
+      ["plugin:gembarq-studio|create_project", { folder: "line", files, main: "line.gembarq" }],
+    ]);
+  });
+
   it("reports save errors instead of throwing", async () => {
     mockIPC(() => {
       throw new Error("disk full");

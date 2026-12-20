@@ -4,13 +4,13 @@
   "singleton": null,
   "scopes": ["app"],
   "props": {
-    "base_url": { "ty": "String", "required": true },
-    "auth": { "ty": "Auth", "required": false },
-    "timeout": { "ty": "Duration", "required": false },
-    "retry": { "ty": "{ max: Int, backoff: Duration }", "required": false },
-    "headers": { "ty": "Map<String>", "required": false },
-    "max_response": { "ty": "Int", "required": false },
-    "json_case": { "ty": "String", "required": false }
+    "base_url": { "ty": "String", "required": true, "doc": "Start of every request URL." },
+    "auth": { "ty": "Auth", "required": false, "doc": "How requests sign in, such as profile(\"mes\") for credentials kept on the station." },
+    "timeout": { "ty": "Duration", "required": false, "doc": "Gives up on a request after this long." },
+    "retry": { "ty": "{ max: Int, backoff: Duration }", "required": false, "doc": "How many times to retry a failed request, and the wait between tries." },
+    "headers": { "ty": "Map<String>", "required": false, "doc": "Headers sent with every request." },
+    "max_response": { "ty": "Int", "required": false, "doc": "Largest response accepted, in bytes." },
+    "json_case": { "ty": "String", "required": false, "doc": "Field naming of the server's JSON: \"snake\", \"camel\", \"pascal\" or \"kebab\"." }
   },
   "triggers": {},
   "actions": {},

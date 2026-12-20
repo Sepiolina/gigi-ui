@@ -27,6 +27,8 @@
     ZOOM_STEPS,
   } from "../model/canvas.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
+  import ProblemDot from "./ProblemDot.svelte";
+  import { getProblemsCtx } from "./problems-ctx.js";
   import { WIDGET_GROUPS, matchesWidget, widgetInfo } from "../model/catalog.js";
   import StatePreview from "./StatePreview.svelte";
   import Icon from "./Icon.svelte";
@@ -44,9 +46,11 @@
     run: (cmd: EditCommand) => Promise<string | null>;
     onSelect: (path: string) => void;
     onStation: (name: string) => void;
+    /** Opens the screen templates (A-33). */
+    onAddScreen?: () => void;
   }
 
-  let { store, view, viewVersion, station, selected, readOnly, sourceFile, run, onSelect, onStation }: Props = $props();
+  let { store, view, viewVersion, station, selected, readOnly, sourceFile, run, onSelect, onStation, onAddScreen }: Props = $props();
 
   // ---- IR from the worker ---------------------------------------------------------------
 
@@ -206,8 +210,51 @@
     stepBadges = out;
   }
 
+  // Red dots on widgets with problems (A-33). Matched by position and kind against the last
+  // IR that built, so a widget whose prop has an error still gets its dot.
+  const problems = getProblemsCtx();
+  const looseIds = $derived.by(() => {
+    const st = ir?.stations.find((s) => s.name === station);
+    return st && stationView ? zipWidgets(st.layout, stationView.widgets) : new Map<number, WidgetView>();
+  });
+  type Dot = { path: string; what: string; left: number; top: number };
+  let dots = $state<Dot[]>([]);
+
+  /**
+   * A leaf widget's visible content: a Button fills only part of its grid cell, so the dot goes
+   * on the button, not on the cell's far corner. Containers use their own box.
+   */
+  function contentRect(el: HTMLElement, kind: string): DOMRect | Rect {
+    const kids = DROP_CONTAINERS.has(kind) ? [] : [...el.children].map((c) => c.getBoundingClientRect()).filter((r) => r.width > 0 && r.height > 0);
+    if (kids.length === 0) return el.getBoundingClientRect();
+    return {
+      left: Math.min(...kids.map((r) => r.left)),
+      top: Math.min(...kids.map((r) => r.top)),
+      right: Math.max(...kids.map((r) => r.right)),
+      bottom: Math.max(...kids.map((r) => r.bottom)),
+    };
+  }
+
+    function measureDots(): void {
+    const placed = problems?.placed.byPath;
+    const out: Dot[] = [];
+    if (placed && placed.size > 0) {
+      for (const [id, w] of looseIds) {
+        if (!placed.has(w.node.path)) continue;
+        const el = elFor(id);
+        if (!el) continue;
+        const box = rel(contentRect(el, w.kind));
+        out.push({ path: w.node.path, what: `${w.kind}${w.id ? ` #${w.id}` : ""}`, left: box.left + box.width, top: box.top });
+      }
+    }
+    dots = out;
+  }
+
   function measure(): void {
-    if (contentEl) measureSteps();
+    if (contentEl) {
+      measureSteps();
+      measureDots();
+    }
     if (!contentEl || !selectedWidget) {
       selBox = null;
       return;
@@ -217,7 +264,7 @@
   }
 
   $effect(() => {
-    void [rev, scale, bp, selectedWidget, runtime, flows];
+    void [rev, scale, bp, selectedWidget, runtime, flows, problems?.placed, looseIds];
     void tick().then(() => requestAnimationFrame(measure));
   });
 
@@ -463,6 +510,9 @@
         {#each view.stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
       </select>
     </label>
+    {#if onAddScreen}
+      <button class="icon-btn" aria-label="Add a screen…" title="Add a screen from a template" aria-haspopup="dialog" disabled={readOnly} onclick={onAddScreen}><Icon name="plus" size={15} /></button>
+    {/if}
     <div class="segmented" role="radiogroup" aria-label="Breakpoint">
       {#each BREAKPOINTS as b (b.id)}
         <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} title="Screen size {b.label}" onclick={() => (bp = b)}>{b.label}</button>
@@ -559,6 +609,11 @@
         {#if !dragging}
           {#each stepBadges as b (b.key)}
             <span class="step-badge" data-flow-index={b.flowIndex % 3} style:left="{b.left}px" style:top="{b.top}px" title={b.title} aria-label={b.title}>{b.label}</span>
+          {/each}
+        {/if}
+        {#if !dragging}
+          {#each dots as d (d.path)}
+            <span class="canvas-dot" style:left="{d.left}px" style:top="{d.top}px"><ProblemDot path={d.path} what={d.what} /></span>
           {/each}
         {/if}
         {#if selBox && !dragging}

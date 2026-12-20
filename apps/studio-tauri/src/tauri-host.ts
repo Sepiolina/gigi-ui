@@ -1,5 +1,6 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
+  CreateProjectRequest,
   ExternalChange,
   PublishRequest,
   PublishResult,
@@ -24,6 +25,18 @@ export class TauriStudioHost implements StudioHost {
 
   openDialog(): Promise<StudioFile | null> {
     return invoke<StudioFile | null>(cmd("open_dialog"));
+  }
+
+  openPath(path: string): Promise<StudioFile> {
+    return invoke<StudioFile>(cmd("open_path"), { path });
+  }
+
+  createProject(req: CreateProjectRequest): Promise<StudioFile | null> {
+    return invoke<StudioFile | null>(cmd("create_project"), {
+      folder: req.folder,
+      files: req.files,
+      main: req.main,
+    });
   }
 
   async save(path: string, text: string, expectedHash?: string): Promise<SaveResult> {

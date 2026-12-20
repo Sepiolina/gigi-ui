@@ -17,3 +17,14 @@ export interface StudioApi {
    */
   confirmClose(): Promise<boolean>;
 }
+
+/** A reference app offered on the welcome screen (A-33). It opens as an unsaved copy. */
+export interface StudioExample {
+  /** File stem (`mes_station_rest`). */
+  readonly id: string;
+  readonly title: string;
+  /** One line on what it shows. */
+  readonly blurb: string;
+  /** Source text and, if it has one, its `<id>.mocks.json`. */
+  load(): Promise<{ readonly source: string; readonly mocks?: string | undefined }>;
+}

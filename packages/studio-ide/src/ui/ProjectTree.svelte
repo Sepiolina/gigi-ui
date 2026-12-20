@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { OutlineItem } from "../model/outline.js";
+  import { countLabel, type ProblemCount } from "../model/problems.js";
   import { widgetInfo } from "../model/catalog.js";
   import Icon, { type IconName } from "./Icon.svelte";
 
@@ -10,9 +11,11 @@
     collapsed: Set<string>;
     onSelect: (item: OutlineItem) => void;
     onToggle: (key: string) => void;
+    /** Problem counts per station name (A-33). */
+    counts?: ReadonlyMap<string, ProblemCount>;
   }
 
-  let { items, selected, collapsed, onSelect, onToggle }: Props = $props();
+  let { items, selected, collapsed, onSelect, onToggle, counts }: Props = $props();
   let query = $state("");
 
   /** Rows whose label (or a descendant's) matches the filter; ancestors stay for context. */
@@ -68,6 +71,10 @@
             {/if}
             <span class="text">{item.label}</span>
             {#if item.detail}<span class="detail">{item.detail}</span>{/if}
+            {#if item.kind === "station" && counts?.get(item.label)}
+              {@const c = counts.get(item.label)!}
+              <span class="tree-badge" class:warn={c.errors === 0} role="img" aria-label={countLabel(c)} title={countLabel(c)}>{c.errors || c.warnings}</span>
+            {/if}
           </button>
         {:else}
           <span class="label heading">{item.label}<span class="count">{item.children.length}</span></span>

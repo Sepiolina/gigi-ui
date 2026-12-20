@@ -90,6 +90,8 @@ export interface PropDescriptor {
   readonly required: boolean;
   readonly default: unknown;
   readonly writes: boolean;
+  /** One-line help Studio shows next to the setting (A-33). */
+  readonly doc?: string;
 }
 
 export interface ParamDescriptor {

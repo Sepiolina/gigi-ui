@@ -1,10 +1,10 @@
 {
   "version": 1,
   "common_props": {
-    "span": { "ty": "Span", "required": false },
-    "visible": { "ty": "Bool", "required": false, "default": true },
-    "enabled": { "ty": "Bool", "required": false, "default": true },
-    "tone": { "ty": "Tone", "required": false }
+    "span": { "ty": "Span", "required": false, "doc": "Columns this widget takes in a Grid (1–12), or per screen size: { sm: 12, lg: 6 }." },
+    "visible": { "ty": "Bool", "required": false, "default": true, "doc": "Shows or hides the widget. Hidden widgets take no space." },
+    "enabled": { "ty": "Bool", "required": false, "default": true, "doc": "When false the widget is greyed out and ignores input." },
+    "tone": { "ty": "Tone", "required": false, "doc": "Colour: Tone.Neutral, Tone.Info, Tone.Success, Tone.Warn or Tone.Danger." }
   },
   "widgets": [
     {
@@ -12,9 +12,9 @@
       "container": true,
       "provides_row": false,
       "props": {
-        "cols": { "ty": "Int", "required": false, "default": 12 },
-        "gap": { "ty": "Int", "required": false, "default": 12 },
-        "padding": { "ty": "Int", "required": false, "default": 0 }
+        "cols": { "ty": "Int", "required": false, "default": 12, "doc": "Number of columns children are laid out in." },
+        "gap": { "ty": "Int", "required": false, "default": 12, "doc": "Space between children, in pixels." },
+        "padding": { "ty": "Int", "required": false, "default": 0, "doc": "Space inside the edge, in pixels." }
       },
       "triggers": {}
     },
@@ -23,12 +23,12 @@
       "container": true,
       "provides_row": false,
       "props": {
-        "direction": { "ty": "String", "required": false, "default": "row" },
-        "gap": { "ty": "Int", "required": false, "default": 8 },
-        "padding": { "ty": "Int", "required": false, "default": 0 },
-        "align": { "ty": "String", "required": false },
-        "justify": { "ty": "String", "required": false },
-        "wrap": { "ty": "Bool", "required": false, "default": false }
+        "direction": { "ty": "String", "required": false, "default": "row", "doc": "\"row\" puts children side by side, \"column\" stacks them." },
+        "gap": { "ty": "Int", "required": false, "default": 8, "doc": "Space between children, in pixels." },
+        "padding": { "ty": "Int", "required": false, "default": 0, "doc": "Space inside the edge, in pixels." },
+        "align": { "ty": "String", "required": false, "doc": "Cross-axis alignment, as in CSS: \"center\", \"flex-start\", \"flex-end\" or \"stretch\"." },
+        "justify": { "ty": "String", "required": false, "doc": "Main-axis alignment, as in CSS: \"center\", \"flex-end\" or \"space-between\"." },
+        "wrap": { "ty": "Bool", "required": false, "default": false, "doc": "Lets children wrap onto the next line." }
       },
       "triggers": {}
     },
@@ -37,8 +37,8 @@
       "container": true,
       "provides_row": false,
       "props": {
-        "title": { "ty": "String", "required": false },
-        "padding": { "ty": "Int", "required": false, "default": 16 }
+        "title": { "ty": "String", "required": false, "doc": "Heading shown at the top of the panel." },
+        "padding": { "ty": "Int", "required": false, "default": 16, "doc": "Space inside the edge, in pixels." }
       },
       "triggers": {}
     },
@@ -47,7 +47,7 @@
       "container": true,
       "provides_row": false,
       "props": {
-        "active": { "ty": "String", "required": false, "writes": true }
+        "active": { "ty": "String", "required": false, "writes": true, "doc": "Key of the tab that is open; bind it to switch tabs from events." }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] }
@@ -58,8 +58,8 @@
       "container": true,
       "provides_row": false,
       "props": {
-        "title": { "ty": "String", "required": true },
-        "key": { "ty": "String", "required": false }
+        "title": { "ty": "String", "required": true, "doc": "Text on the tab." },
+        "key": { "ty": "String", "required": false, "doc": "Name the Tabs active value uses for this tab." }
       },
       "triggers": {}
     },
@@ -68,8 +68,8 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true },
-        "level": { "ty": "Int", "required": false, "default": 1 }
+        "text": { "ty": "String", "required": true, "doc": "The heading text. Use {braces} to show values." },
+        "level": { "ty": "Int", "required": false, "default": 1, "doc": "Size: 1 is the largest." }
       },
       "triggers": {}
     },
@@ -78,9 +78,9 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true },
-        "size": { "ty": "Size", "required": false },
-        "muted": { "ty": "Bool", "required": false, "default": false }
+        "text": { "ty": "String", "required": true, "doc": "The text. Use {braces} to show values." },
+        "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." },
+        "muted": { "ty": "Bool", "required": false, "default": false, "doc": "Shows the text in a softer colour." }
       },
       "triggers": {}
     },
@@ -89,8 +89,8 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true },
-        "size": { "ty": "Size", "required": false }
+        "text": { "ty": "String", "required": true, "doc": "The message. Pair it with tone for colour." },
+        "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." }
       },
       "triggers": {}
     },
@@ -99,7 +99,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true }
+        "text": { "ty": "String", "required": true, "doc": "Short label, such as a status." }
       },
       "triggers": {}
     },
@@ -108,9 +108,9 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true },
-        "variant": { "ty": "Variant", "required": false },
-        "busy": { "ty": "Bool", "required": false, "default": false }
+        "text": { "ty": "String", "required": true, "doc": "Label on the button." },
+        "variant": { "ty": "Variant", "required": false, "doc": "Look: Variant.Primary for the main action, Variant.Danger for risky ones, or Secondary and Ghost." },
+        "busy": { "ty": "Bool", "required": false, "default": false, "doc": "Shows a spinner and blocks clicks while true." }
       },
       "triggers": {
         "click": { "binders": [] }
@@ -121,16 +121,16 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false },
-        "placeholder": { "ty": "String", "required": false },
-        "bind": { "ty": "String", "required": false, "writes": true },
-        "autofocus": { "ty": "Bool", "required": false, "default": false },
-        "readonly": { "ty": "Bool", "required": false, "default": false },
-        "pattern": { "ty": "String", "required": false },
-        "max_length": { "ty": "Int", "required": false },
-        "auto_advance": { "ty": "Bool", "required": false },
-        "hint": { "ty": "String", "required": false },
-        "keep_value": { "ty": "Bool", "required": false }
+        "label": { "ty": "String", "required": false, "doc": "Label above the field." },
+        "placeholder": { "ty": "String", "required": false, "doc": "Grey hint inside the empty field." },
+        "bind": { "ty": "String", "required": false, "writes": true, "doc": "The state field the input reads and writes, such as local.badge." },
+        "autofocus": { "ty": "Bool", "required": false, "default": false, "doc": "Puts the cursor here when the screen opens." },
+        "readonly": { "ty": "Bool", "required": false, "default": false, "doc": "Shows the value without letting the operator change it." },
+        "pattern": { "ty": "String", "required": false, "doc": "Format the value must match (a regular expression). Write literal braces as {{ }}." },
+        "max_length": { "ty": "Int", "required": false, "doc": "Most characters the operator can type." },
+        "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on as soon as the value matches the pattern." },
+        "hint": { "ty": "String", "required": false, "doc": "Help text under the field." },
+        "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the value when an earlier step changes." }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] },
@@ -142,13 +142,13 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false },
-        "bind": { "ty": "Float", "required": false, "writes": true },
-        "min": { "ty": "Float", "required": false },
-        "max": { "ty": "Float", "required": false },
-        "step": { "ty": "Float", "required": false },
-        "hint": { "ty": "String", "required": false },
-        "keep_value": { "ty": "Bool", "required": false }
+        "label": { "ty": "String", "required": false, "doc": "Label above the field." },
+        "bind": { "ty": "Float", "required": false, "writes": true, "doc": "The state field the input reads and writes." },
+        "min": { "ty": "Float", "required": false, "doc": "Smallest value allowed." },
+        "max": { "ty": "Float", "required": false, "doc": "Largest value allowed." },
+        "step": { "ty": "Float", "required": false, "doc": "Amount the arrows add or take away." },
+        "hint": { "ty": "String", "required": false, "doc": "Help text under the field." },
+        "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the value when an earlier step changes." }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "Float" }] },
@@ -160,11 +160,11 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false },
-        "bind": { "ty": "String", "required": false, "writes": true },
-        "options": { "ty": "List<String>", "required": true },
-        "auto_advance": { "ty": "Bool", "required": false },
-        "keep_value": { "ty": "Bool", "required": false }
+        "label": { "ty": "String", "required": false, "doc": "Label above the list." },
+        "bind": { "ty": "String", "required": false, "writes": true, "doc": "The state field that holds the chosen option." },
+        "options": { "ty": "List<String>", "required": true, "doc": "The choices, such as [\"L01\", \"L02\"]." },
+        "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on as soon as an option is picked." },
+        "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the choice when an earlier step changes." }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] }
@@ -175,10 +175,10 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false },
-        "bind": { "ty": "Bool", "required": false, "writes": true },
-        "auto_advance": { "ty": "Bool", "required": false },
-        "keep_value": { "ty": "Bool", "required": false }
+        "label": { "ty": "String", "required": false, "doc": "Label beside the switch." },
+        "bind": { "ty": "Bool", "required": false, "writes": true, "doc": "The Bool state field the switch reads and writes." },
+        "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on when switched." },
+        "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the value when an earlier step changes." }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "Bool" }] }
@@ -189,9 +189,9 @@
       "container": true,
       "provides_row": true,
       "props": {
-        "rows": { "ty": "List<Row>", "required": true },
-        "row_key": { "ty": "String", "required": false },
-        "height": { "ty": "Int", "required": false }
+        "rows": { "ty": "List<Row>", "required": true, "doc": "The list to show, one row per item. Columns read each item as row." },
+        "row_key": { "ty": "String", "required": false, "doc": "Field that identifies a row, so selection survives updates." },
+        "height": { "ty": "Int", "required": false, "doc": "Height in pixels; longer lists scroll." }
       },
       "triggers": {
         "row_selected": { "binders": [{ "name": "row", "ty": "Row" }] }
@@ -202,10 +202,10 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "title": { "ty": "String", "required": true },
-        "value": { "ty": "String", "required": true },
-        "width": { "ty": "Int", "required": false },
-        "align": { "ty": "String", "required": false }
+        "title": { "ty": "String", "required": true, "doc": "Column heading." },
+        "value": { "ty": "String", "required": true, "doc": "What the cell shows, using row: row.serial or \"{row.qty} pcs\"." },
+        "width": { "ty": "Int", "required": false, "doc": "Width in pixels; leave it out to share the rest." },
+        "align": { "ty": "String", "required": false, "doc": "\"left\", \"center\" or \"right\" (numbers read best right-aligned)." }
       },
       "triggers": {}
     },
@@ -214,12 +214,12 @@
       "container": false,
       "provides_row": true,
       "props": {
-        "rows": { "ty": "List<Row>", "required": true },
-        "time": { "ty": "Timestamp", "required": false },
-        "level": { "ty": "String", "required": false },
-        "text": { "ty": "String", "required": true },
-        "follow": { "ty": "Bool", "required": false, "default": true },
-        "height": { "ty": "Int", "required": false }
+        "rows": { "ty": "List<Row>", "required": true, "doc": "The list of log lines." },
+        "time": { "ty": "Timestamp", "required": false, "doc": "Time shown on each line, using row: row.ts." },
+        "level": { "ty": "String", "required": false, "doc": "Level shown on each line, using row: \"{row.level}\"." },
+        "text": { "ty": "String", "required": true, "doc": "Message shown on each line, using row: row.text." },
+        "follow": { "ty": "Bool", "required": false, "default": true, "doc": "Keeps scrolled to the newest line." },
+        "height": { "ty": "Int", "required": false, "doc": "Height in pixels." }
       },
       "triggers": {}
     },
@@ -228,9 +228,9 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "accept": { "ty": "List<String>", "required": false },
-        "hint": { "ty": "String", "required": false },
-        "multiple": { "ty": "Bool", "required": false, "default": true }
+        "accept": { "ty": "List<String>", "required": false, "doc": "File types it takes, such as [\".csv\", \".xlsx\"]." },
+        "hint": { "ty": "String", "required": false, "doc": "Text shown inside the drop area." },
+        "multiple": { "ty": "Bool", "required": false, "default": true, "doc": "Takes several files at once." }
       },
       "triggers": {
         "dropped": { "binders": [{ "name": "files", "ty": "List<File>" }] }
@@ -241,9 +241,9 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "value": { "ty": "Float", "required": true },
-        "max": { "ty": "Float", "required": false, "default": 100.0 },
-        "label": { "ty": "String", "required": false }
+        "value": { "ty": "Float", "required": true, "doc": "How far along it is." },
+        "max": { "ty": "Float", "required": false, "default": 100.0, "doc": "The value that means done." },
+        "label": { "ty": "String", "required": false, "doc": "Text shown with the bar." }
       },
       "triggers": {}
     },
@@ -252,7 +252,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "items": { "ty": "List<{ label: String, value: String }>", "required": true }
+        "items": { "ty": "List<{ label: String, value: String }>", "required": true, "doc": "Rows of { label, value } shown as a two-column list." }
       },
       "triggers": {}
     },
@@ -261,9 +261,9 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "src": { "ty": "String", "required": true },
-        "alt": { "ty": "String", "required": false },
-        "height": { "ty": "Int", "required": false }
+        "src": { "ty": "String", "required": true, "doc": "Path or URL of the picture." },
+        "alt": { "ty": "String", "required": false, "doc": "Text read out when the picture cannot be seen." },
+        "height": { "ty": "Int", "required": false, "doc": "Height in pixels." }
       },
       "triggers": {}
     },
@@ -272,7 +272,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "size": { "ty": "Int", "required": false }
+        "size": { "ty": "Int", "required": false, "doc": "Empty space, in pixels." }
       },
       "triggers": {}
     }

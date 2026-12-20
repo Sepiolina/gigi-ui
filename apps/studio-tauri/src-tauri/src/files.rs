@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, SystemTime};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A file opened in Studio (`StudioFile` in `@gembarq/studio-ide`).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -127,6 +127,67 @@ pub fn atomic_write(path: &Path, bytes: &[u8]) -> Result<(), String> {
         return Err(io_err(path, &e));
     }
     Ok(())
+}
+
+/// A file of a new project (`CreateProjectRequest.files` in `@gembarq/studio-ide`).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+pub struct ProjectFile {
+    /// File name inside the project folder.
+    pub name: String,
+    /// UTF-8 text.
+    pub text: String,
+}
+
+/// A name with no folder part that is safe on Windows and Linux.
+fn plain_name(name: &str, allow_dot: bool) -> bool {
+    let first_ok = name
+        .chars()
+        .next()
+        .is_some_and(|c| c.is_ascii_alphanumeric() || c == '_' || (allow_dot && c == '.'));
+    first_ok
+        && name != "."
+        && name != ".."
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '-'))
+}
+
+/// Creates `parent/folder/` with `files` (A-33) and returns `main` opened. Refuses a folder
+/// that already exists with files in it, names with folder parts, and a `main` not in `files`.
+pub fn create_project(
+    parent: &Path,
+    folder: &str,
+    files: &[ProjectFile],
+    main: &str,
+) -> Result<OpenedFile, String> {
+    if !plain_name(folder, false) {
+        return Err(format!("`{folder}` cannot be used as a folder name."));
+    }
+    if let Some(f) = files.iter().find(|f| !plain_name(&f.name, true)) {
+        return Err(format!("`{}` cannot be used as a file name.", f.name));
+    }
+    if !files.iter().any(|f| f.name == main) {
+        return Err(format!("{main} is not one of the files."));
+    }
+    let dir = parent.join(folder);
+    match std::fs::read_dir(&dir) {
+        Ok(mut rd) => {
+            if rd.next().is_some() {
+                return Err(format!(
+                    "The folder {folder} already exists in {} and is not empty.",
+                    parent.display()
+                ));
+            }
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            std::fs::create_dir(&dir).map_err(|e| io_err(&dir, &e))?;
+        }
+        Err(e) => return Err(io_err(&dir, &e)),
+    }
+    for f in files {
+        atomic_write(&dir.join(&f.name), f.text.as_bytes())?;
+    }
+    read(&dir.join(main))
 }
 
 /// The content hash Studio last read or wrote for the watched file. Saves update it, so the
@@ -277,6 +338,44 @@ fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
 mod tests {
     use super::*;
     use std::time::Instant;
+
+    #[test]
+    fn create_project_writes_a_fresh_folder_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let files = [
+            ProjectFile {
+                name: "line.gembarq".into(),
+                text: "app \"Line\"\n".into(),
+            },
+            ProjectFile {
+                name: ".gitignore".into(),
+                text: "*.gembarq.pkg\n".into(),
+            },
+        ];
+        let opened = create_project(dir.path(), "line", &files, "line.gembarq").unwrap();
+        assert_eq!(opened.name, "line.gembarq");
+        assert_eq!(opened.text, "app \"Line\"\n");
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("line").join(".gitignore")).unwrap(),
+            "*.gembarq.pkg\n"
+        );
+        // Not over an existing project.
+        let again = create_project(dir.path(), "line", &files, "line.gembarq").unwrap_err();
+        assert!(again.contains("not empty"), "{again}");
+        // An empty folder is fine.
+        std::fs::create_dir(dir.path().join("empty")).unwrap();
+        assert!(create_project(dir.path(), "empty", &files, "line.gembarq").is_ok());
+        // No paths, no missing main file.
+        assert!(create_project(dir.path(), "../up", &files, "line.gembarq").is_err());
+        assert!(create_project(dir.path(), ".hidden", &files, "line.gembarq").is_err());
+        let bad = [ProjectFile {
+            name: "../x.gembarq".into(),
+            text: String::new(),
+        }];
+        assert!(create_project(dir.path(), "x", &bad, "../x.gembarq").is_err());
+        assert!(create_project(dir.path(), "y", &files, "other.gembarq").is_err());
+        assert!(!dir.path().join("y").exists());
+    }
 
     #[test]
     fn save_refuses_to_overwrite_an_external_edit() {
