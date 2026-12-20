@@ -1,7 +1,7 @@
-import type { IR_VERSION } from "@gigiui/ir-types";
+import type { IR_VERSION } from "@gembarq/ir-types";
 
 /**
- * HostBridge abstraction separating `@gigiui/runtime-core` from `TauriHost`, `MockHost`, and `FakeHost`
+ * HostBridge abstraction separating `@gembarq/runtime-core` from `TauriHost`, `MockHost`, and `FakeHost`
  * (RFC-001 §10.1, §10.3, §10.4).
  */
 export interface HostBridgeInfo {

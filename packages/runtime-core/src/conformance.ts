@@ -1,9 +1,9 @@
-import { FakeHost, type HttpErrorValue } from "@gigiui/host-bridge";
-import type { IrApp, IrBehaviorScope } from "@gigiui/ir-types";
+import { FakeHost, type HttpErrorValue } from "@gembarq/host-bridge";
+import type { IrApp, IrBehaviorScope } from "@gembarq/ir-types";
 import { BehaviorRegistry, FakeKeySource } from "./behavior.js";
 import { createDefaultBehaviorRegistry } from "./behaviors/index.js";
 import { VirtualClock } from "./clock.js";
-import { GigiRuntime } from "./engine.js";
+import { GembarqRuntime } from "./engine.js";
 import type { RuntimeValue } from "./value.js";
 
 /** Single scripted timeline event executed by [`runConformanceScenario`]. */
@@ -32,7 +32,7 @@ export interface ConformanceScenario {
 
 /** Output returned after executing a [`ConformanceScenario`]. */
 export interface ConformanceResult {
-  readonly runtime: GigiRuntime;
+  readonly runtime: GembarqRuntime;
   readonly host: FakeHost;
   readonly clock: VirtualClock;
   readonly keySource: FakeKeySource;
@@ -49,7 +49,7 @@ export async function runConformanceScenario(
   const host = new FakeHost();
   const clock = new VirtualClock(0);
   const keySource = new FakeKeySource();
-  const runtime = new GigiRuntime({
+  const runtime = new GembarqRuntime({
     ir: scenario.ir,
     host,
     clock,

@@ -1,6 +1,6 @@
 /*
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
- * Generated from crates/gigiui-edit via `node scripts/codegen-ir.mjs` (RFC-001 D-25).
+ * Generated from crates/gembarq-edit via `node scripts/codegen-ir.mjs` (RFC-001 D-25).
  */
 
 /**
@@ -425,7 +425,7 @@ export interface EditContract {
  */
 export interface NodeRef {
   /**
-   * Semantic path (see `gigiui_edit::path`).
+   * Semantic path (see `gembarq_edit::path`).
    */
   path: string;
   /**

@@ -1,11 +1,11 @@
 <script lang="ts">
-  import type { IrWidget } from "@gigiui/ir-types";
-  import type { GigiRuntime } from "@gigiui/runtime-core";
+  import type { IrWidget } from "@gembarq/ir-types";
+  import type { GembarqRuntime } from "@gembarq/runtime-core";
   import { asBool, asNumber, asText } from "../widget-utils.js";
 
   interface Props {
     widget: IrWidget;
-    runtime: GigiRuntime;
+    runtime: GembarqRuntime;
     rev: number;
   }
 
@@ -42,7 +42,7 @@
 
 <div
   bind:this={containerEl}
-  class="gigi-logview"
+  class="gembarq-logview"
   style={`height:${heightPx}px;`}
   data-widget-kind="LogView"
   data-widget-name={widget.name ?? undefined}
@@ -52,10 +52,10 @@
     {@const ts = widget.props["time"] ? asText(runtime.evalExprWithRow(widget.props["time"], row)) : ""}
     {@const level = widget.props["level"] ? asText(runtime.evalExprWithRow(widget.props["level"], row)) : ""}
     {@const text = widget.props["text"] ? asText(runtime.evalExprWithRow(widget.props["text"], row)) : ""}
-    <div class="gigi-log-line">
-      {#if ts}<span class="gigi-log-ts">[{ts}]</span>{/if}
-      {#if level}<span class="gigi-log-level">[{level}]</span>{/if}
-      <span class="gigi-log-text">{text}</span>
+    <div class="gembarq-log-line">
+      {#if ts}<span class="gembarq-log-ts">[{ts}]</span>{/if}
+      {#if level}<span class="gembarq-log-level">[{level}]</span>{/if}
+      <span class="gembarq-log-text">{text}</span>
     </div>
   {/each}
 </div>

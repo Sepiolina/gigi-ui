@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { ToastMessage } from "@gigiui/runtime-core";
+  import type { ToastMessage } from "@gembarq/runtime-core";
 
   interface Props {
     toasts: readonly ToastMessage[];
@@ -26,10 +26,10 @@
 </script>
 
 {#if visibleToasts.length > 0}
-  <div class="gigi-toast-stack" role="region" aria-label="Notifications">
+  <div class="gembarq-toast-stack" role="region" aria-label="Notifications">
     {#each visibleToasts as toast (toast.id)}
       <div
-        class="gigi-toast"
+        class="gembarq-toast"
         data-severity={toast.severity}
         role={toast.severity === "error" ? "alert" : "status"}
       >
@@ -37,7 +37,7 @@
         <span>{toast.text}</span>
         <button
           type="button"
-          class="gigi-toast-dismiss"
+          class="gembarq-toast-dismiss"
           aria-label="Dismiss notification"
           onclick={() => onDismiss(toast.id)}
         >

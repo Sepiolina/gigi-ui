@@ -32,16 +32,16 @@ importers:
 
   apps/station-tauri:
     dependencies:
-      '@gigiui/host-bridge':
+      '@gembarq/host-bridge':
         specifier: workspace:*
         version: link:../../packages/host-bridge
-      '@gigiui/ir-types':
+      '@gembarq/ir-types':
         specifier: workspace:*
         version: link:../../packages/ir-types
-      '@gigiui/runtime-core':
+      '@gembarq/runtime-core':
         specifier: workspace:*
         version: link:../../packages/runtime-core
-      '@gigiui/runtime-svelte':
+      '@gembarq/runtime-svelte':
         specifier: workspace:*
         version: link:../../packages/runtime-svelte
       svelte:
@@ -66,13 +66,13 @@ importers:
 
   apps/studio-tauri:
     dependencies:
-      '@gigiui/ir-types':
+      '@gembarq/ir-types':
         specifier: workspace:*
         version: link:../../packages/ir-types
-      '@gigiui/runtime-svelte':
+      '@gembarq/runtime-svelte':
         specifier: workspace:*
         version: link:../../packages/runtime-svelte
-      '@gigiui/studio-ide':
+      '@gembarq/studio-ide':
         specifier: workspace:*
         version: link:../../packages/studio-ide
       '@tauri-apps/api':
@@ -100,7 +100,7 @@ importers:
 
   packages/host-bridge:
     dependencies:
-      '@gigiui/ir-types':
+      '@gembarq/ir-types':
         specifier: workspace:*
         version: link:../ir-types
       '@tauri-apps/api':
@@ -122,38 +122,38 @@ importers:
 
   packages/mock-sim:
     dependencies:
-      '@gigiui/host-bridge':
+      '@gembarq/host-bridge':
         specifier: workspace:*
         version: link:../host-bridge
-      '@gigiui/ir-types':
+      '@gembarq/ir-types':
         specifier: workspace:*
         version: link:../ir-types
 
   packages/runtime-core:
     dependencies:
-      '@gigiui/host-bridge':
+      '@gembarq/host-bridge':
         specifier: workspace:*
         version: link:../host-bridge
-      '@gigiui/ir-types':
+      '@gembarq/ir-types':
         specifier: workspace:*
         version: link:../ir-types
 
   packages/runtime-svelte:
     dependencies:
-      '@gigiui/host-bridge':
+      '@gembarq/host-bridge':
         specifier: workspace:*
         version: link:../host-bridge
-      '@gigiui/ir-types':
+      '@gembarq/ir-types':
         specifier: workspace:*
         version: link:../ir-types
-      '@gigiui/runtime-core':
+      '@gembarq/runtime-core':
         specifier: workspace:*
         version: link:../runtime-core
       svelte:
         specifier: ^5.61.1
         version: 5.61.1(@typescript-eslint/types@8.76.0)
     devDependencies:
-      '@gigiui/mock-sim':
+      '@gembarq/mock-sim':
         specifier: workspace:*
         version: link:../mock-sim
       '@sveltejs/vite-plugin-svelte':
@@ -186,19 +186,19 @@ importers:
       '@codemirror/view':
         specifier: ^6.44.3
         version: 6.44.3
-      '@gigiui/host-bridge':
+      '@gembarq/host-bridge':
         specifier: workspace:*
         version: link:../host-bridge
-      '@gigiui/ir-types':
+      '@gembarq/ir-types':
         specifier: workspace:*
         version: link:../ir-types
-      '@gigiui/mock-sim':
+      '@gembarq/mock-sim':
         specifier: workspace:*
         version: link:../mock-sim
-      '@gigiui/runtime-core':
+      '@gembarq/runtime-core':
         specifier: workspace:*
         version: link:../runtime-core
-      '@gigiui/runtime-svelte':
+      '@gembarq/runtime-svelte':
         specifier: workspace:*
         version: link:../runtime-svelte
       svelte:

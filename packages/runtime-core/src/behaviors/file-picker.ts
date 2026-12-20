@@ -1,4 +1,4 @@
-import type { FileFilter } from "@gigiui/host-bridge";
+import type { FileFilter } from "@gembarq/host-bridge";
 import type { BehaviorDefinition } from "../behavior.js";
 import {
   formatValue,

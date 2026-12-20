@@ -1,7 +1,8 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import type { IrApp } from "@gigiui/ir-types";
-  import { emptyScenarioFile, mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gigiui/mock-sim";
+  import Icon from "./Icon.svelte";
+  import type { IrApp } from "@gembarq/ir-types";
+  import { emptyScenarioFile, mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
   import type { DocumentStore } from "../document/store.js";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
@@ -183,14 +184,20 @@
 
 <div class="preview-pane" class:hidden>
   <div class="preview-toolbar">
-    <button class="primary" onclick={start} disabled={starting || readOnly} title="Build the current text and restart">
-      {runningVersion === null ? "▶ Run preview" : "↻ Restart"}
+    <button class="btn primary" onclick={start} disabled={starting || readOnly} title="Build the current text and restart">
+      <Icon name={runningVersion === null ? "play" : "restart"} size={15} />
+      <span>{runningVersion === null ? "Run preview" : "Restart"}</span>
     </button>
-    <button onclick={stop} disabled={runningVersion === null}>■ Stop</button>
+    <button class="btn" onclick={stop} disabled={runningVersion === null}><Icon name="stop" size={14} /><span>Stop</span></button>
+    <span class="run-state" class:running={runningVersion !== null}>
+      <span class="status-dot" aria-hidden="true"></span>{runningVersion === null ? "Not running" : "Running"}
+    </span>
     {#if status}
+      <span class="tb-divider" aria-hidden="true"></span>
+      <span class="chip-label">Station</span>
       <span class="station-chip" data-testid="preview-station">{status.station ?? "—"}</span>
       {#if status.busy}<span class="busy-chip">busy</span>{/if}
-      <span class="hint">scenario <b>{status.scenario}</b></span>
+      <span class="chip-label">Scenario</span><span class="station-chip">{status.scenario}</span>
     {/if}
     {#if stale}
       <span class="stale-chip" role="status">Text changed · restart to apply</span>
@@ -198,11 +205,11 @@
     <span class="spacer"></span>
     <span class="mock-pill" title="Requests go to the mock simulator; nothing leaves this computer">MOCK API</span>
     <button
-      class="icon"
+      class="btn toggle"
       aria-pressed={simOpen}
       aria-label={simOpen ? "Hide simulator" : "Show simulator"}
       title={simOpen ? "Hide simulator" : "Show simulator"}
-      onclick={() => (simOpen = !simOpen)}>{simOpen ? "⇥" : "⇤"} Simulator</button>
+      onclick={() => (simOpen = !simOpen)}><Icon name="panel-right" size={15} /><span>Simulator</span></button>
   </div>
   {#if problem}<p class="preview-problem" role="alert">{problem}</p>{/if}
   <div class="preview-body" class:sim-closed={!simOpen}>

@@ -1,8 +1,8 @@
 /**
- * `@gigiui/ir-types/edit` — the GIGI Studio edit-engine contract (RFC-001 §8.3).
+ * `@gembarq/ir-types/edit` — the Gembarq Studio edit-engine contract (RFC-001 §8.3).
  *
- * The data types are generated from `crates/gigiui-edit` (`edit.generated.ts`). This module adds
- * a typed facade over the `gigiui-wasm` `Engine` class, whose methods exchange JSON strings.
+ * The data types are generated from `crates/gembarq-edit` (`edit.generated.ts`). This module adds
+ * a typed facade over the `gembarq-wasm` `Engine` class, whose methods exchange JSON strings.
  * All offsets are UTF-16 code units, the same as JavaScript strings and CodeMirror.
  */
 
@@ -21,7 +21,7 @@ import type {
 
 export type * from "./edit.generated.js";
 
-/** The raw `gigiui-wasm` `Engine` instance (JSON strings in and out). */
+/** The raw `gembarq-wasm` `Engine` instance (JSON strings in and out). */
 export interface WasmEditEngine {
   open(uri: string, text: string): string;
   close(uri: string): boolean;

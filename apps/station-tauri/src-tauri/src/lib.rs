@@ -1,26 +1,26 @@
-//! GIGI Station: a thin Tauri v2 shell over `gigiui-host` (RFC-001 §10.1).
+//! Gembarq Station: a thin Tauri v2 shell over `gembarq-host` (RFC-001 §10.1).
 //!
-//! The internal `gigi-host` plugin owns the [`StationHost`], maps each IPC command onto it
-//! ([`commands`]), serves package assets on the `gigi-asset` scheme and forwards OS file drops to
+//! The internal `gembarq-host` plugin owns the [`StationHost`], maps each IPC command onto it
+//! ([`commands`]), serves package assets on the `gembarq-asset` scheme and forwards OS file drops to
 //! the webview. The webview never gets `fs`, `shell`, `http` or `dialog` permissions.
 
 pub mod commands;
 
 use std::sync::Arc;
 
-use gigiui_host::config::StationConfig;
-use gigiui_host::station::BootOptions;
-use gigiui_host::{AudioSink, NullSink, StationHost};
+use gembarq_host::config::StationConfig;
+use gembarq_host::station::BootOptions;
+use gembarq_host::{AudioSink, NullSink, StationHost};
 use tauri::http::{Response, StatusCode, header};
 use tauri::plugin::TauriPlugin;
 use tauri::{DragDropEvent, Manager, RunEvent, Runtime, WindowEvent};
 
 use crate::commands::DropChannel;
 
-/// Name of the internal plugin; commands are `plugin:gigi-host|<name>`.
-pub const PLUGIN_NAME: &str = "gigi-host";
+/// Name of the internal plugin; commands are `plugin:gembarq-host|<name>`.
+pub const PLUGIN_NAME: &str = "gembarq-host";
 
-/// The `gigi-host` plugin around `host`.
+/// The `gembarq-host` plugin around `host`.
 #[must_use]
 pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
     let kiosk_path = host.options().config_path.clone();
@@ -49,7 +49,7 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
             app.manage(DropChannel::default());
             Ok(())
         })
-        .register_asynchronous_uri_scheme_protocol("gigi-asset", |ctx, request, responder| {
+        .register_asynchronous_uri_scheme_protocol("gembarq-asset", |ctx, request, responder| {
             let host = ctx.app_handle().state::<Arc<StationHost>>();
             let asset = host.current().and_then(|st| {
                 st.asset(request.uri().path())
@@ -102,7 +102,7 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
 
 /// The real audio device, or a silent sink (and the reason) when the machine has none.
 fn audio_sink() -> (Arc<dyn AudioSink>, Option<String>) {
-    match gigiui_host::audio::RodioSink::open() {
+    match gembarq_host::audio::RodioSink::open() {
         Ok(sink) => (Arc::new(sink), None),
         Err(e) => (Arc::new(NullSink::default()), Some(e)),
     }
@@ -151,16 +151,16 @@ pub fn run() {
 /// The web view could not start (most often: WebView2 missing on Windows, D-12).
 fn fatal(message: &str) -> ! {
     let hint = if cfg!(windows) {
-        "GIGI Station needs the Microsoft Edge WebView2 Runtime (Evergreen). Ask IT to install it on this PC."
+        "Gembarq Station needs the Microsoft Edge WebView2 Runtime (Evergreen). Ask IT to install it on this PC."
     } else {
-        "GIGI Station needs WebKitGTK 4.1 (libwebkit2gtk-4.1-0)."
+        "Gembarq Station needs WebKitGTK 4.1 (libwebkit2gtk-4.1-0)."
     };
-    eprintln!("GIGI Station could not start: {message}\n{hint}");
+    eprintln!("Gembarq Station could not start: {message}\n{hint}");
     #[cfg(windows)]
     {
         let _ = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Error)
-            .set_title("GIGI Station could not start")
+            .set_title("Gembarq Station could not start")
             .set_description(format!("{hint}\n\n{message}"))
             .show();
     }

@@ -1,4 +1,4 @@
-import type { IrApp, IrExpr, IrNumericKind } from "@gigiui/ir-types";
+import type { IrApp, IrExpr, IrNumericKind } from "@gembarq/ir-types";
 import { describe, expect, it } from "vitest";
 import {
   applyJsonCase,
@@ -34,10 +34,10 @@ const EMPTY_IR: IrApp = {
   apis: [],
   app_scope: { behaviors: [], handlers: [] },
   stations: [],
-  source_map: { file: "test.gigiui" },
+  source_map: { file: "test.gembarq" },
 };
 
-describe("@gigiui/runtime-core primitives", () => {
+describe("@gembarq/runtime-core primitives", () => {
   it("wires ir-types and host-bridge", () => {
     expect(createRuntimeStatus("fake")).toEqual({
       irVersion: 1,

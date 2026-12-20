@@ -1,7 +1,7 @@
-import type { EventView, NodeRef, StationView, StmtView, ViewModel } from "@gigiui/ir-types/edit";
+import type { EventView, NodeRef, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
 
 /**
- * A run of a statement block as the Event Sheet shows it (RFC-001 §8.1). `.gigiui` keeps
+ * A run of a statement block as the Event Sheet shows it (RFC-001 §8.1). `.gembarq` keeps
  * textual order, so consecutive actions form one group and every sub-event, `match` or `for`
  * is its own row, exactly where it occurs between the groups.
  */

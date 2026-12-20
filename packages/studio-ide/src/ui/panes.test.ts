@@ -7,7 +7,7 @@ import type { StudioApi } from "./api.js";
 import Studio from "./Studio.svelte";
 
 async function mount(src: string): Promise<StudioApi> {
-  const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+  const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
   let api: StudioApi | undefined;
   render(Studio, { props: { host, engine: new LocalEngineClient(loadWasm()), onReady: (a: StudioApi) => (api = a) } });
   await waitFor(() => expect(api?.store).toBeTruthy());
@@ -29,7 +29,7 @@ async function edit(input: HTMLElement, value: string): Promise<void> {
 }
 
 describe.runIf(wasmAvailable)("Event Sheet", () => {
-  const src = readRepoFile("examples/mes_station_rest.gigiui");
+  const src = readRepoFile("examples/mes_station_rest.gembarq");
 
   it("renders events as condition/action rows and edits them with one-line diffs", async () => {
     const api = await mount(src);
@@ -97,7 +97,7 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
 });
 
 describe.runIf(wasmAvailable)("Layout Canvas", () => {
-  const src = readRepoFile("examples/mes_station_rest.gigiui");
+  const src = readRepoFile("examples/mes_station_rest.gembarq");
 
   it("renders the station in design mode, selects widgets and previews state", async () => {
     await mount(src);
@@ -118,13 +118,13 @@ describe.runIf(wasmAvailable)("Layout Canvas", () => {
     await fireEvent.click(within(canvas).getByRole("button", { name: "State preview" }));
     const preview = await within(canvas).findByRole("complementary", { name: "State preview" });
     await fireEvent.change(within(preview).getByLabelText("local.phase", { exact: true }), { target: { value: "Fail" } });
-    await waitFor(() => expect(frame.querySelector(".gigi-banner")?.getAttribute("data-tone")).toBe("danger"));
-    expect(frame.querySelector(".gigi-banner")?.textContent?.trim()).toBe("Scan a serial number");
+    await waitFor(() => expect(frame.querySelector(".gembarq-banner")?.getAttribute("data-tone")).toBe("danger"));
+    expect(frame.querySelector(".gembarq-banner")?.textContent?.trim()).toBe("Scan a serial number");
     await fireEvent.change(within(preview).getByLabelText("local.message", { exact: true }), { target: { value: "Leak test failed" } });
-    await waitFor(() => expect(frame.querySelector(".gigi-banner")?.textContent?.trim()).toBe("Leak test failed"));
+    await waitFor(() => expect(frame.querySelector(".gembarq-banner")?.textContent?.trim()).toBe("Leak test failed"));
     // Turning the preview off restores the initial state.
     await fireEvent.click(within(canvas).getByRole("button", { name: "State preview" }));
-    await waitFor(() => expect(frame.querySelector(".gigi-banner")?.getAttribute("data-tone")).toBe("neutral"));
+    await waitFor(() => expect(frame.querySelector(".gembarq-banner")?.getAttribute("data-tone")).toBe("neutral"));
   });
 
   it("steps a grid child's span for the current breakpoint", async () => {

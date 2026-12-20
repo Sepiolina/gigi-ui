@@ -145,12 +145,12 @@ test("scenario editor checks the file, applies it live and saves it next to the 
   // Editing the text marks the running preview stale until it restarts.
   await page.getByRole("tab", { name: "Layout" }).click();
   await page.evaluate(async () => {
-    const s = window.__gigiStudio!.store!;
+    const s = window.__gembarqStudio!.store!;
     await s.reload(s.text.replace('title = "Shop floor"', 'title = "Shop floor 7"'));
   });
   await page.getByRole("tab", { name: "Preview" }).click();
   await expect(page.getByText("Text changed · restart to apply")).toBeVisible();
-  await page.getByRole("button", { name: "↻ Restart" }).click();
+  await page.getByRole("button", { name: "Restart" }).click();
   await expect(page.getByText("Text changed · restart to apply")).toBeHidden();
   await expect(station(page)).toHaveText("Login");
 });
@@ -159,7 +159,7 @@ test("Publish writes a signed package to the LAN share (memory host)", async ({ 
   await page.goto("/?example=mes_station_rest");
   await expect(page.getByRole("tree")).toBeVisible();
   await page.getByRole("button", { name: "Publish…" }).click();
-  const dialog = page.getByRole("dialog", { name: "Publish mes_station_rest.gigiui" });
+  const dialog = page.getByRole("dialog", { name: "Publish mes_station_rest.gembarq" });
   await expect(dialog.getByLabel("Package name")).toHaveValue("mes_station_rest");
   await dialog.getByLabel("Package name").fill("Line 7");
   await expect(dialog.getByRole("button", { name: "Publish" })).toBeDisabled();
@@ -169,7 +169,7 @@ test("Publish writes a signed package to the LAN share (memory host)", async ({ 
   await expect(dialog.getByLabel("Signing key")).toHaveValue("dev");
   await dialog.getByRole("button", { name: "Publish" }).click();
   await expect(dialog.getByRole("status")).toContainText("Published mes-line7 0.1.0, sequence 1, signed by dev:0123456789abcdef.");
-  await expect(dialog.getByText("/lan/packages/mes-line7-1.gigiui.pkg")).toBeVisible();
+  await expect(dialog.getByText("/lan/packages/mes-line7-1.gembarq.pkg")).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/5-publish.png` });
   await dialog.getByRole("button", { name: "Publish" }).click();
   await expect(dialog.getByRole("status")).toContainText("sequence 2");

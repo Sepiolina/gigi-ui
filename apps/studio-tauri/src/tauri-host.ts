@@ -7,12 +7,12 @@ import type {
   SigningKey,
   StudioFile,
   StudioHost,
-} from "@gigiui/studio-ide";
+} from "@gembarq/studio-ide";
 
-const cmd = (name: string) => `plugin:gigi-studio|${name}`;
+const cmd = (name: string) => `plugin:gembarq-studio|${name}`;
 
 /**
- * {@link StudioHost} over the `gigi-studio` Tauri plugin (`src-tauri/src/commands.rs`): native
+ * {@link StudioHost} over the `gembarq-studio` Tauri plugin (`src-tauri/src/commands.rs`): native
  * dialogs, BLAKE3 conflict checks on save, and the external-change watcher (RFC-001 §8.4).
  */
 export class TauriStudioHost implements StudioHost {

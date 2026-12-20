@@ -1,4 +1,4 @@
-/** Svelte components of GIGI Studio. */
+/** Svelte components of Gembarq Studio. */
 export { default as Studio } from "./Studio.svelte";
 export { default as Inspector } from "./Inspector.svelte";
 export { default as ProjectTree } from "./ProjectTree.svelte";

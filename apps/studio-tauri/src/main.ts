@@ -1,13 +1,13 @@
 import { mount } from "svelte";
-import { Studio, type StudioApi } from "@gigiui/studio-ide/svelte";
-import "@gigiui/studio-ide/studio.css";
+import { Studio, type StudioApi } from "@gembarq/studio-ide/svelte";
+import "@gembarq/studio-ide/studio.css";
 import { pickHost, startEngine } from "./boot.js";
 import { isTauri } from "./tauri-host.js";
 
 declare global {
   interface Window {
     /** The mounted Studio (browser dev mode only; used by the Playwright suite). */
-    __gigiStudio?: StudioApi;
+    __gembarqStudio?: StudioApi;
   }
 }
 
@@ -41,7 +41,7 @@ async function main(): Promise<void> {
       onTitle: setTitle,
       onReady: (a: StudioApi) => {
         api = a;
-        if (!isTauri()) window.__gigiStudio = a;
+        if (!isTauri()) window.__gembarqStudio = a;
       },
     },
   });

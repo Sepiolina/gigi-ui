@@ -1,5 +1,5 @@
-import { BUILTIN_DESCRIPTORS } from "@gigiui/ir-types";
-import type { StationView, ViewModel, WidgetView } from "@gigiui/ir-types/edit";
+import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
+import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { describe, expect, it } from "vitest";
 import { actionChoices, fillTemplate, matchesWidget, quickChoices, triggerChoices, WIDGET_INFO } from "./catalog.js";
 import { splitPropRows, type PropRow } from "./inspector.js";

@@ -3,14 +3,14 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 
 // RFC-001 §13.6 (PR-15): build a minimal scan station with the visual panes only, then compare
 // the generated text with a golden file. Set UPDATE_GOLDEN=1 to rewrite the golden file.
-const golden = new URL("./golden/scan_station.gigiui", import.meta.url);
+const golden = new URL("./golden/scan_station.gembarq", import.meta.url);
 
 function docText(page: Page): Promise<string> {
-  return page.evaluate(() => window.__gigiStudio?.store?.text ?? "");
+  return page.evaluate(() => window.__gembarqStudio?.store?.text ?? "");
 }
 
 async function settled(page: Page): Promise<void> {
-  await page.evaluate(() => window.__gigiStudio?.store?.settled());
+  await page.evaluate(() => window.__gembarqStudio?.store?.settled());
 }
 
 /** Drags with real pointer moves (the canvas uses pointer events, not HTML5 drag and drop). */
@@ -185,9 +185,9 @@ test("the canvas follows breakpoints and the state preview", async ({ page }) =>
   await canvas.getByRole("button", { name: "State preview" }).click();
   const preview = canvas.getByRole("complementary", { name: "State preview" });
   await preview.getByLabel("local.phase", { exact: true }).selectOption("Fail");
-  await expect(frame.locator(".gigi-banner").first()).toHaveAttribute("data-tone", "danger");
+  await expect(frame.locator(".gembarq-banner").first()).toHaveAttribute("data-tone", "danger");
   await preview.getByLabel("local.phase", { exact: true }).selectOption("Pass");
-  await expect(frame.locator(".gigi-banner").first()).toHaveAttribute("data-tone", "success");
+  await expect(frame.locator(".gembarq-banner").first()).toHaveAttribute("data-tone", "success");
   expect(await docText(page)).toBe(before);
 
   // Canvas selection drives the Inspector and the text cursor.

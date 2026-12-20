@@ -51,7 +51,7 @@ describe("engine worker protocol", () => {
     const ch = channel();
     serveEngine(ch.worker, new LocalEngineClient(loadWasm()));
     const client = new WorkerEngineClient(ch.main, ch.close);
-    const store = await DocumentStore.open(client, "file:///b.gigiui", readRepoFile("examples/tool_batch_processor.gigiui"));
+    const store = await DocumentStore.open(client, "file:///b.gembarq", readRepoFile("examples/tool_batch_processor.gembarq"));
     expect(store.snapshot.parseOk).toBe(true);
     expect(store.legend.tokenTypes).toContain("widget");
     expect(store.snapshot.semanticTokens.length % 4).toBe(0);

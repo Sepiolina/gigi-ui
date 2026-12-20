@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { GigiApp } from "@gigiui/runtime-svelte/svelte";
+  import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
   import type { PreviewSession } from "../preview/session.js";
 
   /** Content of the preview iframe (RFC-001 §8.5): the running app with mock services. */
@@ -10,14 +10,14 @@
   let { session }: Props = $props();
 </script>
 
-<div class="gigi-preview-root">
-  <div class="gigi-preview-pill" role="status" data-testid="preview-pill">PREVIEW · MOCK API</div>
-  <GigiApp runtime={session.runtime} />
+<div class="gembarq-preview-root">
+  <div class="gembarq-preview-pill" role="status" data-testid="preview-pill">PREVIEW · MOCK API</div>
+  <GembarqApp runtime={session.runtime} />
 </div>
 
 <style>
-  .gigi-preview-root { position: relative; min-height: 100vh; }
-  .gigi-preview-pill {
+  .gembarq-preview-root { position: relative; min-height: 100vh; }
+  .gembarq-preview-pill {
     position: fixed; right: 8px; bottom: 8px; z-index: 1000; pointer-events: none;
     font: 600 11px/1.6 system-ui, sans-serif; letter-spacing: 0.05em;
     color: #0b2540; background: #8cc4ff; border-radius: 10px; padding: 0 10px; opacity: 0.9;

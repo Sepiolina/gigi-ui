@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { IrAction, IrApp, IrHandler, IrStation } from "@gigiui/ir-types";
+import type { IrAction, IrApp, IrHandler, IrStation } from "@gembarq/ir-types";
 import { describe, expect, it } from "vitest";
 import {
   isEnumValue,
@@ -57,7 +57,7 @@ function makeSyntheticIr(opts: {
       handlers: opts.appHandlers ?? [],
     },
     stations: opts.stations,
-    source_map: { file: "synthetic.gigiui" },
+    source_map: { file: "synthetic.gembarq" },
   };
 }
 

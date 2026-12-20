@@ -1,14 +1,14 @@
-//! `plugin:gigi-host|…` commands (RFC-001 §10.3). Each one forwards its wire arguments to
-//! `gigiui-host`; the only Tauri-specific parts are `Channel`s and the native dialogs.
+//! `plugin:gembarq-host|…` commands (RFC-001 §10.3). Each one forwards its wire arguments to
+//! `gembarq-host`; the only Tauri-specific parts are `Channel`s and the native dialogs.
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use gigiui_host::http::result_to_wire;
-use gigiui_host::scope::FileHandle;
-use gigiui_host::station::{DropEvent, PackageInfo, PkgUpdate, SaveOutcome, Station};
-use gigiui_host::{BootError, BootInfo, SseEvent, SseOptions, SseSpec, StationHost};
-use gigiui_host::{HttpRequestSpec, WatchEvent, WatchSpec};
+use gembarq_host::http::result_to_wire;
+use gembarq_host::scope::FileHandle;
+use gembarq_host::station::{DropEvent, PackageInfo, PkgUpdate, SaveOutcome, Station};
+use gembarq_host::{BootError, BootInfo, SseEvent, SseOptions, SseSpec, StationHost};
+use gembarq_host::{HttpRequestSpec, WatchEvent, WatchSpec};
 use serde::Deserialize;
 use serde_json::Value;
 use tauri::ipc::Channel;
@@ -27,15 +27,15 @@ fn station(host: &StationHost) -> Result<Arc<Station>, String> {
         .ok_or_else(|| "the station has not booted".to_string())
 }
 
-/// Base URL of package assets served by the `gigi-asset` scheme. Windows (WebView2) maps custom
+/// Base URL of package assets served by the `gembarq-asset` scheme. Windows (WebView2) maps custom
 /// schemes to `http://<scheme>.localhost`.
 #[must_use]
 pub fn assets_base(digest: &str) -> String {
     let hex = digest.trim_start_matches("blake3:");
     if cfg!(windows) {
-        format!("http://gigi-asset.localhost/{hex}/")
+        format!("http://gembarq-asset.localhost/{hex}/")
     } else {
-        format!("gigi-asset://localhost/{hex}/")
+        format!("gembarq-asset://localhost/{hex}/")
     }
 }
 
@@ -277,7 +277,7 @@ pub fn log(level: String, fields: serde_json::Map<String, Value>) {
         "trace" => log::Level::Trace,
         _ => log::Level::Info,
     };
-    log::log!(target: "gigi::app", level, "{}", Value::Object(fields));
+    log::log!(target: "gembarq::app", level, "{}", Value::Object(fields));
 }
 
 /// Package summary plus a channel for update notices (D-21).

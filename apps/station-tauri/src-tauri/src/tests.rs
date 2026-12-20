@@ -1,11 +1,11 @@
 //! Command tests on Tauri's mock runtime (RFC-001 §13.5): the real ACL from `capabilities/` and
-//! the real `gigi-host` plugin, driven through IPC requests.
+//! the real `gembarq-host` plugin, driven through IPC requests.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use gigiui_host::station::BootOptions;
-use gigiui_host::{HttpLimits, NullSink, StationHost};
+use gembarq_host::station::BootOptions;
+use gembarq_host::{HttpLimits, NullSink, StationHost};
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
@@ -18,7 +18,7 @@ fn app(
 ) -> (tauri::App<MockRuntime>, WebviewWindow<MockRuntime>) {
     let host = Arc::new(StationHost::new(BootOptions {
         config_path,
-        gigi_env: None,
+        gembarq_env: None,
         temp_root: temp.join("tmp"),
         audio: Arc::new(NullSink::default()),
         limits: HttpLimits::default(),
@@ -38,7 +38,7 @@ fn call(window: &WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> Result<V
     get_ipc_response(
         window,
         InvokeRequest {
-            cmd: format!("plugin:gigi-host|{cmd}"),
+            cmd: format!("plugin:gembarq-host|{cmd}"),
             callback: CallbackFn(0),
             error: CallbackFn(1),
             // The app's own origin: WebView2 serves it as `http://tauri.localhost`.
@@ -94,9 +94,9 @@ fn unknown_commands_are_rejected() {
 fn assets_base_matches_the_platform_scheme() {
     let base = crate::commands::assets_base("blake3:abcd");
     if cfg!(windows) {
-        assert_eq!(base, "http://gigi-asset.localhost/abcd/");
+        assert_eq!(base, "http://gembarq-asset.localhost/abcd/");
     } else {
-        assert_eq!(base, "gigi-asset://localhost/abcd/");
+        assert_eq!(base, "gembarq-asset://localhost/abcd/");
     }
 }
 
@@ -104,18 +104,18 @@ fn assets_base_matches_the_platform_scheme() {
 fn reference_package() -> Vec<u8> {
     let snap = include_str!("../../../../tests/fixtures/ir/mes_station_rest.snap");
     let ir_json = &snap[snap.find("\n{").expect("snapshot body") + 1..];
-    let ir: gigiui_ir::IrApp = serde_json::from_str(ir_json).expect("golden IR");
-    let canonical = gigiui_ir::to_jcs(&ir).expect("jcs");
-    let opts = gigiui_pkg::PackOptions {
+    let ir: gembarq_ir::IrApp = serde_json::from_str(ir_json).expect("golden IR");
+    let canonical = gembarq_ir::to_jcs(&ir).expect("jcs");
+    let opts = gembarq_pkg::PackOptions {
         name: "mes_station_rest".into(),
         sequence: 1,
         created_at: "2026-12-17T00:00:00Z".into(),
         expires_at: None,
-        compiler_version: gigiui_host::station::RUNTIME_VERSION.into(),
+        compiler_version: gembarq_host::station::RUNTIME_VERSION.into(),
         source: None,
         assets: [("img/logo.png".to_string(), b"png".to_vec())].into(),
     };
-    gigiui_pkg::build_package(&ir, &canonical, &opts)
+    gembarq_pkg::build_package(&ir, &canonical, &opts)
         .expect("package")
         .1
         .to_bytes()
@@ -124,9 +124,9 @@ fn reference_package() -> Vec<u8> {
 #[test]
 fn boots_reference_app_and_runs_commands() {
     let rt = tokio::runtime::Runtime::new().unwrap();
-    let server = rt.block_on(gigiui_mock_server::spawn());
+    let server = rt.block_on(gembarq_mock_server::spawn());
     let temp = tempfile::tempdir().unwrap();
-    std::fs::write(temp.path().join("app.gigiui.pkg"), reference_package()).unwrap();
+    std::fs::write(temp.path().join("app.gembarq.pkg"), reference_package()).unwrap();
     std::fs::create_dir_all(temp.path().join("inbox")).unwrap();
     std::fs::write(
         temp.path().join("station.toml"),
@@ -135,7 +135,7 @@ fn boots_reference_app_and_runs_commands() {
 
 [package]
 source = "local_file"
-path = "app.gigiui.pkg"
+path = "app.gembarq.pkg"
 cache_dir = "cache"
 
 [trust]

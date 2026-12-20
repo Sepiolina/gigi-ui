@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-sema/tests/sema_tests.rs
+source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
 error[E2028]: endpoint 'nested_result' response type cannot be 'Result'; endpoints already return Result<T, HttpError>

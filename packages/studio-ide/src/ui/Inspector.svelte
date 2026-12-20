@@ -6,7 +6,7 @@
     Scope,
     StateFieldSpec,
     ViewModel,
-  } from "@gigiui/ir-types/edit";
+  } from "@gembarq/ir-types/edit";
   import {
     behaviorKinds,
     behaviorPropRows,
@@ -19,6 +19,7 @@
   import { widgetInfo } from "../model/catalog.js";
   import FieldEditor from "./FieldEditor.svelte";
   import PropEditor from "./PropEditor.svelte";
+  import Icon from "./Icon.svelte";
 
   interface Props {
     view: ViewModel;
@@ -112,11 +113,15 @@
 
 <aside class="inspector" aria-label="Inspector">
   {#if readOnly}
-    <p class="readonly-note">Read-only: the text has errors.</p>
+    <p class="readonly-note"><Icon name="warning" size={14} /> <span>Read-only: the text has errors.</span></p>
   {/if}
 
   {#if selection === null || selection.kind === "app"}
-    <h3>App</h3>
+    <div class="insp-head">
+      <span class="insp-icon" aria-hidden="true"><Icon name="app" /></span>
+      <div class="insp-title"><h3>App</h3><p class="where">Nothing selected — showing the app</p></div>
+    </div>
+    <p class="hint empty-hint">Select a widget on the canvas or a row in the outline to edit it here.</p>
     {#if view.app}
       <dl class="facts">
         <dt>Name</dt><dd>{view.app.nameSrc}</dd>
@@ -131,11 +136,17 @@
     {@render addBehaviorForm("app", behaviorKinds("app"))}
   {:else if selection.kind === "widget"}
     {@const w = selection.widget}
-    <h3>{w.kind}{#if w.id}{" "}<span class="id">#{w.id}</span>{/if}</h3>
     {@const info = widgetInfo(w.kind)}
     {@const split = splitPropRows(widgetPropRows(w), info.mainProps ?? [])}
-    <p class="where"><span class="pi-icon" aria-hidden="true">{info.icon}</span> {info.label} in {selection.station}</p>
+    <div class="insp-head">
+      <span class="insp-icon glyph" aria-hidden="true">{info.icon}</span>
+      <div class="insp-title">
+        <h3>{w.kind}{#if w.id}{" "}<span class="id">#{w.id}</span>{/if}</h3>
+        <p class="where">{info.label} in {selection.station}</p>
+      </div>
+    </div>
     {#if info.blurb}<p class="hint">{info.blurb}.</p>{/if}
+    <h4>Properties</h4>
     <section class="props">
       {#each split.main as row (row.name)}
         <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
@@ -153,8 +164,14 @@
     {/if}
   {:else if selection.kind === "behavior"}
     {@const b = selection.behavior}
-    <h3>{b.kind} <span class="id">{b.name}</span></h3>
-    <p class="where">{selection.scope === "app" ? "app behavior" : `in ${selection.scope}`}</p>
+    <div class="insp-head">
+      <span class="insp-icon" aria-hidden="true"><Icon name="behavior" /></span>
+      <div class="insp-title">
+        <h3>{b.kind} <span class="id">{b.name}</span></h3>
+        <p class="where">{selection.scope === "app" ? "app behavior" : `in ${selection.scope}`}</p>
+      </div>
+    </div>
+    <h4>Properties</h4>
     <section class="props">
       {#each behaviorPropRows(b) as row (row.name)}
         <PropEditor {row} {readOnly} onCommit={setProp(b.node)} />
@@ -163,7 +180,13 @@
   {:else if selection.kind === "field"}
     {@const f = selection.field}
     {@const scope = selection.scope}
-    <h3>{scope === "config" ? "config" : scope === "global" ? "global" : "local"}.{f.name}</h3>
+    <div class="insp-head">
+      <span class="insp-icon" aria-hidden="true"><Icon name={scope === "config" ? "sliders" : "field"} /></span>
+      <div class="insp-title">
+        <h3>{scope === "config" ? "config" : scope === "global" ? "global" : "local"}.{f.name}</h3>
+        <p class="where">{scope === "config" ? "Config value" : scope === "global" ? "Global state — shared by all stations" : `Local state of ${scope}`}</p>
+      </div>
+    </div>
     {#if scope === "config"}
       <dl class="facts">
         <dt>Type</dt><dd>{f.typeSrc}</dd>
@@ -180,7 +203,11 @@
     {/if}
   {:else if selection.kind === "station"}
     {@const s = selection.station}
-    <h3>station {s.name}</h3>
+    <div class="insp-head">
+      <span class="insp-icon" aria-hidden="true"><Icon name="station" /></span>
+      <div class="insp-title"><h3>station {s.name}</h3><p class="where">A screen of the app</p></div>
+    </div>
+    <h4>Properties</h4>
     <section class="props">
       <PropEditor
         row={{ name: "title", exprSrc: s.titleSrc ?? null, ty: "String", required: false, unknown: false }}
@@ -195,9 +222,14 @@
     {@render addBehaviorForm({ station: s.name }, behaviorKinds("station"))}
   {:else if selection.kind === "event"}
     {@const ev = selection.event}
-    <h3>on {ev.triggerSrc}</h3>
-    {#if ev.label}<p class="where">as {ev.label}</p>{/if}
-    {#if ev.guardSrc}<p class="where">when {ev.guardSrc}</p>{/if}
+    <div class="insp-head">
+      <span class="insp-icon" aria-hidden="true"><Icon name="events" /></span>
+      <div class="insp-title">
+        <h3>on {ev.triggerSrc}</h3>
+        {#if ev.label}<p class="where">as {ev.label}</p>{/if}
+      </div>
+    </div>
+    {#if ev.guardSrc}<p class="where code-line">when {ev.guardSrc}</p>{/if}
     <label class="policy">
       <span>Policy</span>
       <select aria-label="Policy" value={ev.policy} disabled={readOnly} onchange={(e) => setPolicy(ev.node, e.currentTarget.value)}>
@@ -208,7 +240,10 @@
     </label>
     <p class="hint">{ev.body.length} action rows. Edit them in the Events tab or the text view.</p>
   {:else if selection.kind === "decl"}
-    <h3>{selection.what} {selection.name}</h3>
+    <div class="insp-head">
+      <span class="insp-icon" aria-hidden="true"><Icon name={selection.what === "api" ? "api" : "type"} /></span>
+      <div class="insp-title"><h3>{selection.what} {selection.name}</h3><p class="where">Edit the declaration in the code view.</p></div>
+    </div>
   {/if}
 
   {#if renameTarget}

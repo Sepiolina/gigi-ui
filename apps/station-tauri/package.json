@@ -1,5 +1,5 @@
 {
-  "name": "@gigiui/station-app",
+  "name": "@gembarq/station-app",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -7,10 +7,10 @@
     ".": "./src/shell.ts"
   },
   "dependencies": {
-    "@gigiui/host-bridge": "workspace:*",
-    "@gigiui/ir-types": "workspace:*",
-    "@gigiui/runtime-core": "workspace:*",
-    "@gigiui/runtime-svelte": "workspace:*",
+    "@gembarq/host-bridge": "workspace:*",
+    "@gembarq/ir-types": "workspace:*",
+    "@gembarq/runtime-core": "workspace:*",
+    "@gembarq/runtime-svelte": "workspace:*",
     "svelte": "^5.61.1"
   },
   "scripts": {

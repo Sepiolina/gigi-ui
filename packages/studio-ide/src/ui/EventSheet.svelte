@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gigiui/ir-types/edit";
+  import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
   import { joinConditions, policyLabel, sheetScopes, splitConditions, stmtMoveIndex } from "../model/sheet.js";
   import { actionChoices, triggerChoices, type PickItem } from "../model/catalog.js";

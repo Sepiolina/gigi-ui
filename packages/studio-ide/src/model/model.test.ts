@@ -38,7 +38,7 @@ describe("inspector model", () => {
 describe.runIf(wasmAvailable)("outline of Reference App 1", () => {
   it("builds the project tree and maps cursor paths to selections", async () => {
     const client = new LocalEngineClient(loadWasm());
-    const snap = await client.open("file:///a.gigiui", readRepoFile("examples/mes_station_rest.gigiui"));
+    const snap = await client.open("file:///a.gembarq", readRepoFile("examples/mes_station_rest.gembarq"));
     const outline = buildOutline(snap.view);
     expect(outline.map((i) => i.label)).toEqual(
       expect.arrayContaining(['app "MES Station (REST)"', "Global state", "Stations"]),

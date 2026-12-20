@@ -1137,7 +1137,7 @@
       ],
       "properties": {
         "path": {
-          "description": "Semantic path (see `gigiui_edit::path`).",
+          "description": "Semantic path (see `gembarq_edit::path`).",
           "type": "string"
         },
         "version": {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { OutlineItem } from "../model/outline.js";
+  import { widgetInfo } from "../model/catalog.js";
+  import Icon, { type IconName } from "./Icon.svelte";
 
   interface Props {
     items: readonly OutlineItem[];
@@ -11,30 +13,64 @@
   }
 
   let { items, selected, collapsed, onSelect, onToggle }: Props = $props();
+  let query = $state("");
+
+  /** Rows whose label (or a descendant's) matches the filter; ancestors stay for context. */
+  function filterItems(list: readonly OutlineItem[], q: string): OutlineItem[] {
+    const out: OutlineItem[] = [];
+    for (const item of list) {
+      const children = filterItems(item.children, q);
+      const hit = item.kind !== "group" && `${item.label} ${item.detail ?? ""}`.toLowerCase().includes(q);
+      if (hit) out.push(item);
+      else if (children.length) out.push({ ...item, children });
+    }
+    return out;
+  }
+
+  const q = $derived(query.trim().toLowerCase());
+  const shown = $derived(q ? filterItems(items, q) : items);
+
+  const KIND_ICON: Record<string, IconName> = {
+    app: "app",
+    station: "station",
+    config: "sliders",
+    global: "field",
+    local: "field",
+    enum: "type",
+    type: "type",
+    api: "api",
+    behavior: "behavior",
+    event: "events",
+  };
 </script>
 
 {#snippet rows(list: readonly OutlineItem[], depth: number)}
   {#each list as item (item.key)}
-    {@const open = !collapsed.has(item.key)}
+    {@const open = q !== "" || !collapsed.has(item.key)}
     <li role="treeitem" aria-selected={item.path !== undefined && item.path === selected} aria-expanded={item.children.length ? open : undefined}>
       <div
         class="row kind-{item.kind}"
         class:selected={item.path !== undefined && item.path === selected}
-        style:padding-left="{depth * 14 + 4}px"
+        style:--depth={depth}
         data-path={item.path}
       >
         {#if item.children.length}
-          <button class="twisty" aria-label={open ? "Collapse" : "Expand"} onclick={() => onToggle(item.key)}>{open ? "▾" : "▸"}</button>
+          <button class="twisty" aria-label={open ? "Collapse" : "Expand"} onclick={() => onToggle(item.key)}><Icon name={open ? "chevron-down" : "chevron-right"} size={14} /></button>
         {:else}
           <span class="twisty"></span>
         {/if}
         {#if item.path !== undefined}
           <button class="label" onclick={() => onSelect(item)} title={item.label}>
-            {item.label}
+            {#if item.kind === "widget"}
+              <span class="tree-icon glyph" aria-hidden="true">{widgetInfo(item.label.split(" ")[0] ?? "").icon}</span>
+            {:else}
+              <span class="tree-icon" aria-hidden="true"><Icon name={KIND_ICON[item.kind] ?? "widget"} size={14} /></span>
+            {/if}
+            <span class="text">{item.label}</span>
             {#if item.detail}<span class="detail">{item.detail}</span>{/if}
           </button>
         {:else}
-          <span class="label heading">{item.label}</span>
+          <span class="label heading">{item.label}<span class="count">{item.children.length}</span></span>
         {/if}
       </div>
       {#if item.children.length && open}
@@ -45,5 +81,10 @@
 {/snippet}
 
 <nav class="project-tree" aria-label="Project">
-  <ul role="tree">{@render rows(items, 0)}</ul>
+  <div class="tree-filter">
+    <span class="search-icon" aria-hidden="true"><Icon name="search" size={14} /></span>
+    <input type="search" placeholder="Filter outline…" aria-label="Filter outline" bind:value={query} spellcheck="false" />
+  </div>
+  <ul role="tree">{@render rows(shown, 0)}</ul>
+  {#if q && shown.length === 0}<p class="muted tree-empty">Nothing matches “{query}”.</p>{/if}
 </nav>

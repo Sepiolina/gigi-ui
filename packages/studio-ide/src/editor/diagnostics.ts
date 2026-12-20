@@ -1,5 +1,5 @@
 import type { Diagnostic } from "@codemirror/lint";
-import type { DiagnosticView } from "@gigiui/ir-types/edit";
+import type { DiagnosticView } from "@gembarq/ir-types/edit";
 
 /**
  * Converts snapshot diagnostics into CodeMirror lint diagnostics. Each fix-it becomes a quick

@@ -1,6 +1,6 @@
 [package]
-name = "gigi-station"
-description = "GIGI Station: Tauri v2 shell that runs verified .gigiui.pkg apps on factory PCs"
+name = "gembarq-station"
+description = "Gembarq Station: Tauri v2 shell that runs verified .gembarq.pkg apps on factory PCs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,16 +9,16 @@ repository.workspace = true
 publish = false
 
 [lib]
-name = "gigi_station"
+name = "gembarq_station"
 crate-type = ["rlib"]
 
 [features]
 default = ["dev-unsigned"]
 # Allow `trust.mode = "dev_unsigned"` (D-27). Locked-down lines build without it.
-dev-unsigned = ["gigiui-host/dev-unsigned"]
+dev-unsigned = ["gembarq-host/dev-unsigned"]
 
 [dependencies]
-gigiui-host = { path = "../../../crates/gigiui-host", version = "0.1.0", default-features = false, features = ["audio-rodio"] }
+gembarq-host = { path = "../../../crates/gembarq-host", version = "0.1.0", default-features = false, features = ["audio-rodio"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
 tauri-plugin-log = "2.10"
@@ -31,9 +31,9 @@ tokio.workspace = true
 [dev-dependencies]
 tauri = { version = "2.13", features = ["test"] }
 tempfile.workspace = true
-gigiui-pkg = { workspace = true, features = ["dev-unsigned"] }
-gigiui-ir.workspace = true
-gigiui-mock-server.workspace = true
+gembarq-pkg = { workspace = true, features = ["dev-unsigned"] }
+gembarq-ir.workspace = true
+gembarq-mock-server.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }

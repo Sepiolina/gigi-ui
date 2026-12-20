@@ -1,0 +1,41 @@
+app "TypesAndApis" version "0.1.0" start Main
+
+config {
+  base_url: String
+  retries: Int = 3
+  poll: Duration = 1m30s
+}
+
+enum Status {
+  Pending = "PENDING",
+  Done = "DONE",
+}
+
+type Payload = {
+  id as "itemId": String,
+  tags: List<String>?,
+  meta: Map<Int?>,
+}
+
+global {
+  operator: String? = none writable_by [Main, @app]
+}
+
+api Backend {
+  base_url = config.base_url
+  timeout = 5s
+  headers = { "X-Client": "gembarq-station" }
+
+  GET list(path id: String, query limit: Int, header trace: String) "/v1/{id}" -> List<Payload>
+  POST create(body payload: Payload) "/v1/items" json -> Payload {
+    timeout = 10s
+    idempotent = true
+  }
+  POST upload(part file: File, part meta: Payload) "/v1/upload" multipart -> Unit
+  PUT form_submit(body data: Payload) "/v1/form" form -> Unit
+  PATCH update(path id: String, body data: Payload) "/v1/{id}" -> Payload
+  DELETE remove(path id: String) "/v1/{id}" -> Unit
+  SSE stream(path id: String) "/v1/{id}/events" -> Payload
+}
+
+station Main {}

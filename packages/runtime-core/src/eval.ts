@@ -5,7 +5,7 @@ import type {
   IrNumericKind,
   IrPattern,
   IrScopeRef,
-} from "@gigiui/ir-types";
+} from "@gembarq/ir-types";
 import type { Clock } from "./clock.js";
 import {
   assertSafeInt,

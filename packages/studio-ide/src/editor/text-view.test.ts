@@ -72,7 +72,7 @@ describe("text view", () => {
 
   it.runIf(wasmAvailable)("shows engine diagnostics and highlights", async () => {
     const client = new LocalEngineClient(loadWasm());
-    const store = await DocumentStore.open(client, "file:///a.gigiui", readRepoFile("examples/mes_station_rest.gigiui"));
+    const store = await DocumentStore.open(client, "file:///a.gembarq", readRepoFile("examples/mes_station_rest.gembarq"));
     const parent = document.createElement("div");
     document.body.append(parent);
     const tv = createTextView({ parent, store });

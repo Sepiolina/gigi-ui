@@ -1,8 +1,8 @@
 ---
-source: crates/gigiui-ir/tests/ir_golden.rs
+source: crates/gembarq-ir/tests/ir_golden.rs
 expression: doc
 ---
-digest: blake3:c9d3addd54b56e4ce38c647af235f9b3a594d4136699ea8b68cc371efef01751
+digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
 
 {
   "ir_version": 1,
@@ -2826,6 +2826,6 @@ digest: blake3:c9d3addd54b56e4ce38c647af235f9b3a594d4136699ea8b68cc371efef01751
     }
   ],
   "source_map": {
-    "file": "examples/mes_station_rest.gigiui"
+    "file": "examples/mes_station_rest.gembarq"
   }
 }

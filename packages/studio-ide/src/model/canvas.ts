@@ -1,5 +1,5 @@
-import { BUILTIN_DESCRIPTORS, type DescriptorCatalog, type IrApp, type IrWidget } from "@gigiui/ir-types";
-import type { StationView, WidgetSpec, WidgetView } from "@gigiui/ir-types/edit";
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog, type IrApp, type IrWidget } from "@gembarq/ir-types";
+import type { StationView, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
 
 /** Canvas breakpoints (RFC-001 §8.1): the station is laid out at the real window size. */
 export interface Breakpoint {

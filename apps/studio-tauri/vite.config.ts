@@ -6,13 +6,13 @@ const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
 
 // Tauri loads `dist/` (tauri.conf.json `frontendDist`); `pnpm tauri dev` and browser dev mode
 // (D-01) use the dev server. The engine worker imports the `wasm-bindgen --target web` build of
-// `gigiui-wasm` from `target/wasm-web` (`node scripts/build-wasm.mjs`).
+// `gembarq-wasm` from `target/wasm-web` (`node scripts/build-wasm.mjs`).
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
   resolve: {
     alias: {
-      "gigiui-wasm-web": `${repoRoot}target/wasm-web/gigiui_wasm.js`,
+      "gembarq-wasm-web": `${repoRoot}target/wasm-web/gembarq_wasm.js`,
     },
   },
   server: { port: 1430, strictPort: true, fs: { allow: [repoRoot] } },

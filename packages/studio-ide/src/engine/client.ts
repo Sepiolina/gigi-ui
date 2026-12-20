@@ -12,10 +12,10 @@ import {
   type TextResult,
   type TokenLegend,
   type WasmEditEngine,
-} from "@gigiui/ir-types/edit";
+} from "@gembarq/ir-types/edit";
 
 /**
- * Asynchronous view of the `gigiui-wasm` edit engine (RFC-001 §8.1). In Studio the engine runs
+ * Asynchronous view of the `gembarq-wasm` edit engine (RFC-001 §8.1). In Studio the engine runs
  * in a Web Worker ({@link WorkerEngineClient}); tests and Node tools run it in-process
  * ({@link LocalEngineClient}). Requests are answered in the order they are sent.
  */
@@ -39,7 +39,7 @@ export interface EngineClient {
 /** Method names of {@link EngineClient} that cross the worker boundary. */
 export type EngineMethod = Exclude<keyof EngineClient, "dispose">;
 
-/** The raw WASM `Engine` plus its static legend, as exported by `gigiui-wasm`. */
+/** The raw WASM `Engine` plus its static legend, as exported by `gembarq-wasm`. */
 export interface WasmEngineModule {
   Engine: { new (): WasmEditEngine; legend(): string };
 }

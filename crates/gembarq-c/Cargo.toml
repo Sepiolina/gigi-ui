@@ -1,0 +1,29 @@
+[package]
+name = "gembarq-c"
+description = "CLI compiler, formatter, verifier, and packager for .gembarq applications"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "gembarq-c"
+path = "src/main.rs"
+
+[features]
+default = ["dev-unsigned"]
+# Forwarded to gembarq-pkg; off for locked-down release builds (D-27).
+dev-unsigned = ["gembarq-pkg/dev-unsigned"]
+
+[dependencies]
+gembarq-behaviors.workspace = true
+gembarq-edit.workspace = true
+gembarq-ir.workspace = true
+gembarq-pkg.workspace = true
+gembarq-sema.workspace = true
+gembarq-syntax.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true

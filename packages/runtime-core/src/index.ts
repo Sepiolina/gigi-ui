@@ -1,5 +1,5 @@
-import { createHostBridgeInfo, type HostBridgeInfo } from "@gigiui/host-bridge";
-import { IR_VERSION } from "@gigiui/ir-types";
+import { createHostBridgeInfo, type HostBridgeInfo } from "@gembarq/host-bridge";
+import { IR_VERSION } from "@gembarq/ir-types";
 
 export * from "./behavior.js";
 export * from "./behaviors/index.js";

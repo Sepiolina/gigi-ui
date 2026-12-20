@@ -1,6 +1,6 @@
 import type { PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
 import { PreviewSession } from "./session.js";
-import type { KeyEventSource } from "@gigiui/runtime-core";
+import type { KeyEventSource } from "@gembarq/runtime-core";
 
 /**
  * Messages between Studio and the preview iframe (RFC-001 §8.5). The preview runs in its own
@@ -8,22 +8,22 @@ import type { KeyEventSource } from "@gigiui/runtime-core";
  * `postMessage`, checked against the expected window on both sides.
  */
 export type ToFrame =
-  | { readonly gigiPreview: 1; readonly type: "load"; readonly load: PreviewLoad }
-  | { readonly gigiPreview: 1; readonly type: "command"; readonly id: number; readonly cmd: PreviewCommand }
-  | { readonly gigiPreview: 1; readonly type: "stop" };
+  | { readonly gembarqPreview: 1; readonly type: "load"; readonly load: PreviewLoad }
+  | { readonly gembarqPreview: 1; readonly type: "command"; readonly id: number; readonly cmd: PreviewCommand }
+  | { readonly gembarqPreview: 1; readonly type: "stop" };
 
 export type FromFrame =
-  | { readonly gigiPreview: 1; readonly type: "ready" }
-  | { readonly gigiPreview: 1; readonly type: "started"; readonly configErrors: readonly string[] }
-  | { readonly gigiPreview: 1; readonly type: "trace"; readonly rows: readonly TraceRow[] }
-  | { readonly gigiPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
-  | { readonly gigiPreview: 1; readonly type: "result"; readonly id: number; readonly error: string | null }
-  | { readonly gigiPreview: 1; readonly type: "fault"; readonly message: string };
+  | { readonly gembarqPreview: 1; readonly type: "ready" }
+  | { readonly gembarqPreview: 1; readonly type: "started"; readonly configErrors: readonly string[] }
+  | { readonly gembarqPreview: 1; readonly type: "trace"; readonly rows: readonly TraceRow[] }
+  | { readonly gembarqPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
+  | { readonly gembarqPreview: 1; readonly type: "result"; readonly id: number; readonly error: string | null }
+  | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
 
-type Msg<T> = T extends { type: infer K } ? Omit<Extract<T, { type: K }>, "gigiPreview"> : never;
+type Msg<T> = T extends { type: infer K } ? Omit<Extract<T, { type: K }>, "gembarqPreview"> : never;
 
-function isMsg(data: unknown): data is { gigiPreview: 1; type: string } {
-  return typeof data === "object" && data !== null && (data as { gigiPreview?: unknown }).gigiPreview === 1;
+function isMsg(data: unknown): data is { gembarqPreview: 1; type: string } {
+  return typeof data === "object" && data !== null && (data as { gembarqPreview?: unknown }).gembarqPreview === 1;
 }
 
 /** The window side of the channel (a real window, or a fake in tests). */
@@ -52,7 +52,7 @@ export function servePreview(opts: {
   let unmount: (() => void) | null = null;
   let pending: TraceRow[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
-  const post = (m: Msg<FromFrame>) => parent.postMessage({ gigiPreview: 1, ...m }, "*");
+  const post = (m: Msg<FromFrame>) => parent.postMessage({ gembarqPreview: 1, ...m }, "*");
 
   const flush = () => {
     timer = null;
@@ -184,7 +184,7 @@ export class PreviewClient {
   load(load: PreviewLoad): void {
     this.queued = this.queued.filter((q) => q.type !== "load");
     this.failWaiting();
-    const m: ToFrame = { gigiPreview: 1, type: "load", load };
+    const m: ToFrame = { gembarqPreview: 1, type: "load", load };
     this.lastLoad = m;
     this.send(m);
   }
@@ -192,7 +192,7 @@ export class PreviewClient {
   stop(): void {
     this.lastLoad = null;
     this.queued = this.queued.filter((q) => q.type !== "load");
-    this.send({ gigiPreview: 1, type: "stop" });
+    this.send({ gembarqPreview: 1, type: "stop" });
   }
 
   /** Runs a simulator command; resolves to why nothing happened, or `null`. */
@@ -200,7 +200,7 @@ export class PreviewClient {
     const id = this.nextId++;
     return new Promise((resolve) => {
       this.waiting.set(id, resolve);
-      this.send({ gigiPreview: 1, type: "command", id, cmd });
+      this.send({ gembarqPreview: 1, type: "command", id, cmd });
     });
   }
 

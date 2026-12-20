@@ -6,7 +6,7 @@ import type {
   Snapshot,
   TextEdit,
   TokenLegend,
-} from "@gigiui/ir-types/edit";
+} from "@gembarq/ir-types/edit";
 import type { EngineClient } from "../engine/client.js";
 import { applyEdits, diffText, mapEdits, mapPos } from "./edits.js";
 
@@ -61,7 +61,7 @@ export interface DocumentStoreOptions {
 }
 
 /**
- * The single source of truth for one open `.gigiui` document in Studio (RFC-001 §8.1, §8.3).
+ * The single source of truth for one open `.gembarq` document in Studio (RFC-001 §8.1, §8.3).
  *
  * - The **text** is the truth. The text view changes it directly ({@link editorChange}); the
  *   visual panes send {@link EditCommand}s ({@link command}) whose edits the engine computes.
@@ -215,7 +215,7 @@ export class DocumentStore {
     return this.command({ kind: "apply_fixit", diagnostic: diagnosticId, fixIndex });
   }
 
-  /** Formats the whole document (`gigiui-c fmt`) as one undo step. */
+  /** Formats the whole document (`gembarq-c fmt`) as one undo step. */
   format(): Promise<FormatOutcome> {
     return new Promise((done, fail) => this.enqueue({ kind: "format", done, fail }));
   }

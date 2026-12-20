@@ -39,7 +39,7 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
-      # GIGI Station (Tauri v2) is a workspace member: WebKitGTK 4.1 and friends, plus ALSA for
+      # Gembarq Station (Tauri v2) is a workspace member: WebKitGTK 4.1 and friends, plus ALSA for
       # rodio (D-11, D-13).
       - name: Install Tauri and ALSA system libraries (Linux)
         if: runner.os == 'Linux'
@@ -56,11 +56,11 @@ jobs:
       - name: Run tests
         run: cargo test --workspace
 
-      - name: Clippy gigiui-host with audio-rodio and without dev-unsigned
+      - name: Clippy gembarq-host with audio-rodio and without dev-unsigned
         shell: bash
         run: |
-          cargo clippy -p gigiui-host --all-targets --features audio-rodio -- -D warnings
-          cargo clippy -p gigiui-host --all-targets --no-default-features -- -D warnings
+          cargo clippy -p gembarq-host --all-targets --features audio-rodio -- -D warnings
+          cargo clippy -p gembarq-host --all-targets --no-default-features -- -D warnings
 
   web:
     name: Web (${{ matrix.os }})
@@ -147,24 +147,24 @@ jobs:
           node-version-file: ".node-version"
 
       - name: Check formatting of reference apps
-        run: cargo run -p gigiui-c -- fmt --check examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
+        run: cargo run -p gembarq-c -- fmt --check examples/mes_station_rest.gembarq examples/tool_batch_processor.gembarq
 
       - name: Type-check and verify reference apps (0 errors, 0 warnings)
-        run: cargo run -p gigiui-c -- check --deny-warnings examples/mes_station_rest.gigiui examples/tool_batch_processor.gigiui
+        run: cargo run -p gembarq-c -- check --deny-warnings examples/mes_station_rest.gembarq examples/tool_batch_processor.gembarq
 
       - name: Build reference apps and assert cross-OS IR digest parity
         run: node scripts/check-example-digests.mjs
 
-      - name: Pack, sign and verify reference apps (.gigiui.pkg)
+      - name: Pack, sign and verify reference apps (.gembarq.pkg)
         shell: bash
         run: |
           set -euo pipefail
           out="${RUNNER_TEMP}/pkg"
-          cargo run -q -p gigiui-c -- keygen --out-dir "$out/keys" --name ci
+          cargo run -q -p gembarq-c -- keygen --out-dir "$out/keys" --name ci
           for app in mes_station_rest tool_batch_processor; do
-            cargo run -q -p gigiui-c -- pack --deny-warnings --sequence 1 --key "$out/keys/ci.ed25519" --out "$out/$app.gigiui.pkg" "examples/$app.gigiui"
-            cargo run -q -p gigiui-c -- verify --trusted-keys "$out/keys/ci.trusted_keys.toml" "$out/$app.gigiui.pkg"
-            cargo run -q -p gigiui-c -- verify --dev-unsigned "$out/$app.gigiui.pkg"
+            cargo run -q -p gembarq-c -- pack --deny-warnings --sequence 1 --key "$out/keys/ci.ed25519" --out "$out/$app.gembarq.pkg" "examples/$app.gembarq"
+            cargo run -q -p gembarq-c -- verify --trusted-keys "$out/keys/ci.trusted_keys.toml" "$out/$app.gembarq.pkg"
+            cargo run -q -p gembarq-c -- verify --dev-unsigned "$out/$app.gembarq.pkg"
           done
 
   wasm:
@@ -204,11 +204,11 @@ jobs:
       - name: Install web dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Build gigiui-wasm (release)
-        run: cargo build -p gigiui-wasm --target wasm32-unknown-unknown --release
+      - name: Build gembarq-wasm (release)
+        run: cargo build -p gembarq-wasm --target wasm32-unknown-unknown --release
 
       - name: Run wasm-bindgen (Node target)
-        run: wasm-bindgen --target nodejs --out-dir target/wasm-pkg target/wasm32-unknown-unknown/release/gigiui_wasm.wasm
+        run: wasm-bindgen --target nodejs --out-dir target/wasm-pkg target/wasm32-unknown-unknown/release/gembarq_wasm.wasm
 
       - name: Check WASM gzipped size budget (<= 2 MiB)
         run: node scripts/check-wasm-size.mjs
@@ -216,7 +216,7 @@ jobs:
       - name: Run Vitest WASM integration tests in Node
         env:
           REQUIRE_WASM: "1"
-        run: pnpm --filter @gigiui/ir-types test
+        run: pnpm --filter @gembarq/ir-types test
 
   studio:
     name: Studio (${{ matrix.os }})
@@ -262,21 +262,21 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # target/wasm-pkg (Node tests) and target/wasm-web (Studio engine worker).
-      - name: Build gigiui-wasm for Node and the web
+      - name: Build gembarq-wasm for Node and the web
         run: node scripts/build-wasm.mjs
 
       # DocumentStore, text view, Inspector and shell tests against the real engine.
       - name: Studio Vitest with the engine
         env:
           REQUIRE_WASM: "1"
-        run: pnpm --filter @gigiui/studio-ide test
+        run: pnpm --filter @gembarq/studio-ide test
 
       - name: Install Playwright Chromium
-        run: pnpm --filter @gigiui/studio-app exec playwright install --with-deps chromium
+        run: pnpm --filter @gembarq/studio-app exec playwright install --with-deps chromium
 
       # Browser dev mode (D-01) from the production build: Inspector edit → one-line diff.
       - name: Studio Playwright (web mode)
-        run: pnpm --filter @gigiui/studio-app e2e
+        run: pnpm --filter @gembarq/studio-app e2e
 
   codegen-drift:
     name: Codegen Drift (Linux)
@@ -361,8 +361,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # NSIS + MSI on Windows (WebView2 `skip`, D-12); .deb + AppImage on Linux (D-13).
-      - name: Build GIGI Station bundles
-        run: pnpm --filter @gigiui/station-app tauri build
+      - name: Build Gembarq Station bundles
+        run: pnpm --filter @gembarq/station-app tauri build
 
       - name: Bundle size report
         run: node scripts/bundle-size-report.mjs target/release/bundle
@@ -370,7 +370,7 @@ jobs:
       - name: Upload bundles
         uses: actions/upload-artifact@v4
         with:
-          name: gigi-station-${{ runner.os }}
+          name: gembarq-station-${{ runner.os }}
           path: |
             target/release/bundle/nsis/*.exe
             target/release/bundle/msi/*.msi

@@ -1,5 +1,5 @@
-import type { HostBridge, HttpAuthSpec } from "@gigiui/host-bridge";
-import type { IrApp, IrBehaviorScope } from "@gigiui/ir-types";
+import type { HostBridge, HttpAuthSpec } from "@gembarq/host-bridge";
+import type { IrApp, IrBehaviorScope } from "@gembarq/ir-types";
 import type { Clock } from "./clock.js";
 import type { TraceLog } from "./trace.js";
 import type { RuntimeValue } from "./value.js";

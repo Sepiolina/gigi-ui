@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { StationView, WidgetView } from "@gigiui/ir-types/edit";
+import type { StationView, WidgetView } from "@gembarq/ir-types/edit";
 import { LocalEngineClient } from "../engine/client.js";
 import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
 import { DocumentStore, type StoreEvent } from "./store.js";
@@ -145,12 +145,12 @@ function findWidget(stations: StationView[], station: string, id: string): Widge
   return walk(stations.find((s) => s.name === station)?.widgets ?? []);
 }
 
-describe.runIf(wasmAvailable)("DocumentStore (gigiui-wasm engine)", () => {
-  const src = () => readRepoFile("examples/mes_station_rest.gigiui");
+describe.runIf(wasmAvailable)("DocumentStore (gembarq-wasm engine)", () => {
+  const src = () => readRepoFile("examples/mes_station_rest.gembarq");
 
   it("interleaves text edits and Inspector commands on Reference App 1", async () => {
     const client = new LocalEngineClient(loadWasm());
-    const uri = "file:///mes_station_rest.gigiui";
+    const uri = "file:///mes_station_rest.gembarq";
     const store = await DocumentStore.open(client, uri, src());
     const t = track(store);
     expect(store.snapshot.parseOk).toBe(true);
@@ -187,7 +187,7 @@ describe.runIf(wasmAvailable)("DocumentStore (gigiui-wasm engine)", () => {
 
   it("refuses commands while the text has syntax errors, and keeps the last good view", async () => {
     const client = new LocalEngineClient(loadWasm());
-    const store = await DocumentStore.open(client, "file:///a.gigiui", src());
+    const store = await DocumentStore.open(client, "file:///a.gembarq", src());
     const stations = store.snapshot.view.stations.length;
     store.editorChange([{ from: store.text.length, to: store.text.length, insert: "station {{" }]);
     await store.settled();
@@ -208,7 +208,7 @@ describe.runIf(wasmAvailable)("DocumentStore (gigiui-wasm engine)", () => {
 
   it("restores the cursor by semantic path after an external change", async () => {
     const client = new LocalEngineClient(loadWasm());
-    const store = await DocumentStore.open(client, "file:///a.gigiui", src());
+    const store = await DocumentStore.open(client, "file:///a.gembarq", src());
     const text = store.text;
     const at = text.indexOf("#sign_in") + 3;
     const external = "// pulled from git\n// another line\n" + text;
@@ -220,7 +220,7 @@ describe.runIf(wasmAvailable)("DocumentStore (gigiui-wasm engine)", () => {
   it("formats through the engine", async () => {
     const client = new LocalEngineClient(loadWasm());
     const messy = src().replace("app \"MES", "app    \"MES");
-    const store = await DocumentStore.open(client, "file:///a.gigiui", messy);
+    const store = await DocumentStore.open(client, "file:///a.gembarq", messy);
     const res = await store.format();
     expect(res).toEqual({ ok: true, changed: true });
     expect(store.text).toBe(src());

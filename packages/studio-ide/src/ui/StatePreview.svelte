@@ -1,12 +1,12 @@
 <script lang="ts">
-  import type { IrApp } from "@gigiui/ir-types";
-  import type { GigiRuntime } from "@gigiui/runtime-core";
+  import type { IrApp } from "@gembarq/ir-types";
+  import type { GembarqRuntime } from "@gembarq/runtime-core";
   import { fromWire, previewFields, toWire, type PreviewField } from "../model/state-preview.js";
 
   interface Props {
     ir: IrApp;
     station: string;
-    runtime: GigiRuntime | null;
+    runtime: GembarqRuntime | null;
     /** Wire values set by the author, by field key (`local.phase`). */
     overrides: ReadonlyMap<string, unknown>;
     onChange: (key: string, wire: unknown | undefined) => void;

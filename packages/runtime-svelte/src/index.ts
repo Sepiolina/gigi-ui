@@ -1,14 +1,14 @@
-import { createRuntimeStatus, type RuntimeStatus } from "@gigiui/runtime-core";
+import { createRuntimeStatus, type RuntimeStatus } from "@gembarq/runtime-core";
 
 export * from "./dom-key-source.js";
 export * from "./drop-hit-test.js";
 export * from "./virtualize.js";
 export * from "./widget-utils.js";
 
-/** Built-in high-contrast industrial themes supported by `@gigiui/runtime-svelte`. */
+/** Built-in high-contrast industrial themes supported by `@gembarq/runtime-svelte`. */
 export const BUILTIN_THEMES = ["industrial-dark", "industrial-light"] as const;
 
-/** Renderer metadata linked to `@gigiui/runtime-core`. */
+/** Renderer metadata linked to `@gembarq/runtime-core`. */
 export interface RendererInfo {
   readonly framework: "svelte-5";
   readonly runtime: RuntimeStatus;

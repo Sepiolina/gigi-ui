@@ -1,7 +1,7 @@
-//! GIGI Studio desktop shell (RFC-001 §8.1, D-01): a thin Tauri v2 window around
-//! `@gigiui/studio-ide`. The internal `gigi-studio` plugin gives the webview file access through
+//! Gembarq Studio desktop shell (RFC-001 §8.1, D-01): a thin Tauri v2 window around
+//! `@gembarq/studio-ide`. The internal `gembarq-studio` plugin gives the webview file access through
 //! native dialogs, conflict-checked saves and an external-change watcher ([`files`]). The
-//! compiler and edit engine run in the webview's worker (`gigiui-wasm`), so the same app also
+//! compiler and edit engine run in the webview's worker (`gembarq-wasm`), so the same app also
 //! runs in a plain browser in dev mode.
 
 pub mod commands;
@@ -15,10 +15,10 @@ use tauri::plugin::TauriPlugin;
 
 use crate::commands::StudioState;
 
-/// Name of the internal plugin; commands are `plugin:gigi-studio|<name>`.
-pub const PLUGIN_NAME: &str = "gigi-studio";
+/// Name of the internal plugin; commands are `plugin:gembarq-studio|<name>`.
+pub const PLUGIN_NAME: &str = "gembarq-studio";
 
-/// The `gigi-studio` plugin; `initial` is a file to open at start.
+/// The `gembarq-studio` plugin; `initial` is a file to open at start.
 #[must_use]
 pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
     tauri::plugin::Builder::new(PLUGIN_NAME)
@@ -44,7 +44,7 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
         .build()
 }
 
-/// The first command-line argument that is not a flag (`gigi-studio app.gigiui`).
+/// The first command-line argument that is not a flag (`gembarq-studio app.gembarq`).
 #[must_use]
 pub fn initial_path(args: impl IntoIterator<Item = String>) -> Option<PathBuf> {
     args.into_iter()
@@ -75,7 +75,7 @@ pub fn run() {
     match app {
         Ok(app) => app.run(|_, _| {}),
         Err(e) => {
-            eprintln!("GIGI Studio could not start: {e}");
+            eprintln!("Gembarq Studio could not start: {e}");
             std::process::exit(1);
         }
     }

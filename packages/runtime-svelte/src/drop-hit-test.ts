@@ -1,4 +1,4 @@
-import type { FileHandle } from "@gigiui/host-bridge";
+import type { FileHandle } from "@gembarq/host-bridge";
 
 /** Bounding rectangle used for DPI-aware `FileDropZone` hit-testing (RFC-001 §10.5). */
 export interface DropZoneRect {

@@ -1,7 +1,7 @@
-import type { BootError, OsDropEvent } from "@gigiui/host-bridge";
-import type { IrApp } from "@gigiui/ir-types";
-import type { RuntimeValue } from "@gigiui/runtime-core";
-import type { FileDropZoneRegistry } from "@gigiui/runtime-svelte";
+import type { BootError, OsDropEvent } from "@gembarq/host-bridge";
+import type { IrApp } from "@gembarq/ir-types";
+import type { RuntimeValue } from "@gembarq/runtime-core";
+import type { FileDropZoneRegistry } from "@gembarq/runtime-svelte";
 
 /** Thrown when a `station.toml` `[config]` value does not fit the app's declared type. */
 export class ConfigValueError extends Error {}
@@ -94,7 +94,7 @@ export function describeBootError(error: BootError): { title: string; hint: stri
       };
     default:
       return {
-        title: "GIGI Station could not start",
+        title: "Gembarq Station could not start",
         hint: "Restart the Station. If it keeps failing, collect the station log for IT.",
       };
   }

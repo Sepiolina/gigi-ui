@@ -1,5 +1,5 @@
-import type { IrApp, IrPlace, IrTy } from "@gigiui/ir-types";
-import { decodeWireValue, encodeWireValue, type RuntimeValue } from "@gigiui/runtime-core";
+import type { IrApp, IrPlace, IrTy } from "@gembarq/ir-types";
+import { decodeWireValue, encodeWireValue, type RuntimeValue } from "@gembarq/runtime-core";
 
 /** How the state-preview panel edits a field. */
 export type PreviewControl =

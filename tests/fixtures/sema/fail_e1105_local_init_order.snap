@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-sema/tests/sema_tests.rs
+source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
 error[E1105]: local initializer for 'a' cannot reference 'local.a' declared at or after it

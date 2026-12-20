@@ -1,8 +1,8 @@
-//! Generates the Tauri context and the ACL for the internal `gigi-studio` plugin.
+//! Generates the Tauri context and the ACL for the internal `gembarq-studio` plugin.
 
 use tauri_build::{Attributes, DefaultPermissionRule, InlinedPlugin};
 
-/// Every `plugin:gigi-studio|…` command; `gigi-studio:default` allows all of them.
+/// Every `plugin:gembarq-studio|…` command; `gembarq-studio:default` allows all of them.
 const COMMANDS: &[&str] = &[
     "initial_file",
     "open_dialog",
@@ -27,7 +27,7 @@ fn main() {
         std::fs::create_dir_all(dist).expect("create ../dist");
         std::fs::write(
             dist.join("index.html"),
-            "<!doctype html><title>GIGI Studio</title><p>Frontend not built. Run `pnpm --filter @gigiui/studio-app build`.</p>\n",
+            "<!doctype html><title>Gembarq Studio</title><p>Frontend not built. Run `pnpm --filter @gembarq/studio-app build`.</p>\n",
         )
         .expect("write ../dist/index.html");
     }
@@ -35,7 +35,7 @@ fn main() {
 
     tauri_build::try_build(
         Attributes::new().plugin(
-            "gigi-studio",
+            "gembarq-studio",
             InlinedPlugin::new()
                 .commands(COMMANDS)
                 .default_permission(DefaultPermissionRule::AllowAllCommands),

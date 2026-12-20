@@ -7,7 +7,7 @@ import type {
   Span,
   TextEdit,
   TextResult,
-} from "@gigiui/ir-types/edit";
+} from "@gembarq/ir-types/edit";
 import type { EngineClient } from "../engine/client.js";
 import { applyEdits } from "./edits.js";
 

@@ -1,0 +1,327 @@
+//! Structured compiler diagnostics (codes, severities, spans, secondary labels, notes, fix-its)
+//! and deterministic snapshot rendering (RFC-001 §6.3, §6.6).
+
+use std::fmt::{self, Write as _};
+
+use gembarq_syntax::TextRange;
+
+/// Diagnostic severity level.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum Severity {
+    /// Hard compile-time error that blocks IR generation.
+    Error,
+    /// Non-blocking warning/lint.
+    Warning,
+}
+
+/// Stable diagnostic code (`E1001`, `E1101`, `E1201`, …).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum DiagnosticCode {
+    // ---- Name resolution & declarations (E10xx) ----
+    /// Unresolved identifier, type, station, field, widget, or behavior.
+    E1001,
+    /// Duplicate declaration in the same scope.
+    E1002,
+    /// Behavior kind is not allowed in the declared scope.
+    E1003,
+    /// `writable_by` is only valid on `global` fields, not `local` fields.
+    E1004,
+    /// Implicit `row` binding used outside a row-providing widget (`DataTable`, `LogView`).
+    E1005,
+
+    // ---- Station isolation rules R1–R6 (E11xx) ----
+    /// R1: `local` referenced in app scope.
+    E1101,
+    /// R2: Name belongs to another station's private namespace.
+    E1102,
+    /// R3: Explicit cross-station reference (`OtherStation.x`).
+    E1103,
+    /// R5a: Global initializer references non-constant / non-config expression.
+    E1104,
+    /// R5b: Local initializer references itself or a later-declared local field.
+    E1105,
+    /// R6: App-scope handler subscribes to a station-scoped behavior, widget, or station lifecycle.
+    E1106,
+
+    // ---- Global write guards R7 (E12xx) ----
+    /// R7a: `set`/`reset` write to a `global` field from a disallowed station or `@app`.
+    E1201,
+    /// R7b: Two-way widget/behavior `bind:` to a restricted `global` field.
+    E1202,
+
+    // ---- Type checking & state constraints (E20xx / W20xx) ----
+    /// Type mismatch, invalid operator/call/index/field, or out-of-range 53-bit `Int` literal.
+    E2001,
+    /// `Result<T, E>` cannot be stored in `global` or `local` state.
+    E2011,
+    /// `File` values cannot be stored in `global` state (D-26).
+    E2012,
+    /// Impure built-in function (e.g. `now()`) used outside an action.
+    E2013,
+    /// Endpoint path placeholder / `path` parameter mismatch.
+    E2020,
+    /// Endpoint parameter kind inference ambiguity or conflict.
+    E2021,
+    /// Invalid endpoint body mode (`multipart`/`json`/`GET` with body).
+    E2022,
+    /// API `json_case` must be `"snake"`, `"camel"`, `"pascal"` or `"kebab"`.
+    E2023,
+    /// API `base_url` must be a string literal or `config.*`.
+    E2024,
+    /// API `auth` must be `none`, `profile("name")`, or `bearer(expr)`.
+    E2025,
+    /// Prefer `auth = profile("name")` over in-DSL `bearer(expr)` (D-17).
+    W2026,
+    /// `SSE` endpoints can only be used via `HttpStream.source`, never `await`ed directly.
+    E2027,
+    /// Invalid endpoint response type (e.g. nested `Result`).
+    E2028,
+    /// Read-only `Json` escape-hatch type used (D-22).
+    W2030,
+
+    // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
+    /// Non-exhaustive `match` expression or statement.
+    E3001,
+    /// Unreachable `match` arm.
+    W3002,
+
+    // ---- Lifecycle & concurrency checks (E40xx / W40xx) ----
+    /// `station.exit` handlers must be synchronous (no `await` or `wait`, D-05).
+    E4001,
+    /// `goto` is forbidden inside `station.exit`.
+    E4002,
+    /// `goto` target must be a declared station.
+    E4003,
+    /// Unreachable statement after `goto` or `stop`.
+    W4004,
+    /// `cancel_previous` handler contains a non-idempotent request/action (D-08).
+    W4005,
+    /// Discarded `Result` value (unhandled `await` statement).
+    W4006,
+    /// `await` used outside an action (widget prop, guard, initializer, condition, setting).
+    E4007,
+    /// Trigger binder count/type does not match descriptor.
+    E4008,
+    /// `queue` policy used on a `Timer.tick` trigger (backlog risk).
+    W4009,
+    /// Duplicate event label in the same scope.
+    E4010,
+    /// Multiple wedge-enabled `KeyInput` behaviors can be active simultaneously.
+    W4011,
+}
+
+impl DiagnosticCode {
+    /// Returns the canonical string code (e.g. `"E1101"`).
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::E1001 => "E1001",
+            Self::E1002 => "E1002",
+            Self::E1003 => "E1003",
+            Self::E1004 => "E1004",
+            Self::E1005 => "E1005",
+            Self::E1101 => "E1101",
+            Self::E1102 => "E1102",
+            Self::E1103 => "E1103",
+            Self::E1104 => "E1104",
+            Self::E1105 => "E1105",
+            Self::E1106 => "E1106",
+            Self::E1201 => "E1201",
+            Self::E1202 => "E1202",
+            Self::E2001 => "E2001",
+            Self::E2011 => "E2011",
+            Self::E2012 => "E2012",
+            Self::E2013 => "E2013",
+            Self::E2020 => "E2020",
+            Self::E2021 => "E2021",
+            Self::E2022 => "E2022",
+            Self::E2023 => "E2023",
+            Self::E2024 => "E2024",
+            Self::E2025 => "E2025",
+            Self::W2026 => "W2026",
+            Self::E2027 => "E2027",
+            Self::E2028 => "E2028",
+            Self::W2030 => "W2030",
+            Self::E3001 => "E3001",
+            Self::W3002 => "W3002",
+            Self::E4001 => "E4001",
+            Self::E4002 => "E4002",
+            Self::E4003 => "E4003",
+            Self::W4004 => "W4004",
+            Self::W4005 => "W4005",
+            Self::W4006 => "W4006",
+            Self::E4007 => "E4007",
+            Self::E4008 => "E4008",
+            Self::W4009 => "W4009",
+            Self::E4010 => "E4010",
+            Self::W4011 => "W4011",
+        }
+    }
+}
+
+impl fmt::Display for DiagnosticCode {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+/// Secondary span label attached to a [`Diagnostic`].
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Label {
+    /// Byte span in the source file.
+    pub range: TextRange,
+    /// Explanation for this span.
+    pub message: String,
+}
+
+/// Machine-applicable quick-fix suggestion.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FixIt {
+    /// Human-readable title shown in Studio quick fixes.
+    pub title: String,
+    /// Byte span to replace.
+    pub range: TextRange,
+    /// Replacement text.
+    pub replacement: String,
+}
+
+/// Semantic diagnostic produced by `gembarq-sema`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Diagnostic {
+    /// Stable diagnostic code.
+    pub code: DiagnosticCode,
+    /// Error or warning.
+    pub severity: Severity,
+    /// Primary diagnostic message.
+    pub message: String,
+    /// Primary byte span in the source text.
+    pub range: TextRange,
+    /// Optional secondary labels pointing to related declarations.
+    pub labels: Vec<Label>,
+    /// Optional trailing notes/hints.
+    pub notes: Vec<String>,
+    /// Optional machine-applicable fix-its.
+    pub fixits: Vec<FixIt>,
+}
+
+impl Diagnostic {
+    /// Creates a new error diagnostic.
+    #[must_use]
+    pub fn error(code: DiagnosticCode, range: TextRange, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            severity: Severity::Error,
+            message: message.into(),
+            range,
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fixits: Vec::new(),
+        }
+    }
+
+    /// Creates a new warning diagnostic.
+    #[must_use]
+    pub fn warning(code: DiagnosticCode, range: TextRange, message: impl Into<String>) -> Self {
+        Self {
+            code,
+            severity: Severity::Warning,
+            message: message.into(),
+            range,
+            labels: Vec::new(),
+            notes: Vec::new(),
+            fixits: Vec::new(),
+        }
+    }
+
+    /// Attaches a machine-applicable quick-fix suggestion to this diagnostic.
+    #[must_use]
+    pub fn with_fixit(
+        mut self,
+        title: impl Into<String>,
+        range: TextRange,
+        replacement: impl Into<String>,
+    ) -> Self {
+        self.fixits.push(FixIt {
+            title: title.into(),
+            range,
+            replacement: replacement.into(),
+        });
+        self
+    }
+
+    /// Attaches a secondary label to this diagnostic.
+    #[must_use]
+    pub fn with_label(mut self, range: TextRange, message: impl Into<String>) -> Self {
+        self.labels.push(Label {
+            range,
+            message: message.into(),
+        });
+        self
+    }
+
+    /// Attaches an explanatory note to this diagnostic.
+    #[must_use]
+    pub fn with_note(mut self, note: impl Into<String>) -> Self {
+        self.notes.push(note.into());
+        self
+    }
+}
+
+/// Renders diagnostics into a deterministic, human-readable string (suitable for CLI & golden snapshots).
+#[must_use]
+pub fn render_diagnostics(src: &str, diags: &[Diagnostic]) -> String {
+    if diags.is_empty() {
+        return "no diagnostics\n".to_string();
+    }
+    let line_starts = compute_line_starts(src);
+    let mut out = String::new();
+    for (idx, d) in diags.iter().enumerate() {
+        if idx > 0 {
+            out.push('\n');
+        }
+        let sev = match d.severity {
+            Severity::Error => "error",
+            Severity::Warning => "warning",
+        };
+        let (line, col) = offset_to_line_col(&line_starts, d.range.start().into());
+        let _ = writeln!(out, "{sev}[{}]: {}", d.code, d.message);
+        let _ = writeln!(out, "  --> {line}:{col}");
+        if let Some(snippet) = line_text(src, &line_starts, line) {
+            let _ = writeln!(out, "   | {snippet}");
+        }
+        for label in &d.labels {
+            let (ll, lc) = offset_to_line_col(&line_starts, label.range.start().into());
+            let _ = writeln!(out, "  label ({ll}:{lc}): {}", label.message);
+        }
+        for note in &d.notes {
+            let _ = writeln!(out, "  note: {note}");
+        }
+    }
+    out
+}
+
+fn compute_line_starts(src: &str) -> Vec<usize> {
+    let mut starts = vec![0];
+    for (i, b) in src.bytes().enumerate() {
+        if b == b'\n' {
+            starts.push(i + 1);
+        }
+    }
+    starts
+}
+
+fn offset_to_line_col(line_starts: &[usize], offset: u32) -> (usize, usize) {
+    let off = offset as usize;
+    let line_idx = match line_starts.binary_search(&off) {
+        Ok(i) => i,
+        Err(i) => i.saturating_sub(1),
+    };
+    let col = off.saturating_sub(line_starts[line_idx]) + 1;
+    (line_idx + 1, col)
+}
+
+fn line_text<'a>(src: &'a str, line_starts: &[usize], line_1based: usize) -> Option<&'a str> {
+    let start = *line_starts.get(line_1based.checked_sub(1)?)?;
+    let end = line_starts.get(line_1based).copied().unwrap_or(src.len());
+    Some(src[start..end].trim_end_matches(['\r', '\n']))
+}

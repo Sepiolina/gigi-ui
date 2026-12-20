@@ -1,5 +1,5 @@
-import { FakeHost } from "@gigiui/host-bridge";
-import type { IrApp } from "@gigiui/ir-types";
+import { FakeHost } from "@gembarq/host-bridge";
+import type { IrApp } from "@gembarq/ir-types";
 import {
   FakeKeySource,
   type BehaviorContext,
@@ -70,7 +70,7 @@ const MINIMAL_IR: IrApp = {
   ],
   app_scope: { behaviors: [], handlers: [] },
   stations: [],
-  source_map: { file: "conformance.gigiui" },
+  source_map: { file: "conformance.gembarq" },
 };
 
 /**

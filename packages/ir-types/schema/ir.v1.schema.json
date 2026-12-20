@@ -3632,7 +3632,7 @@
       "type": "object"
     }
   },
-  "description": "Complete compiled IR for a single `.gigiui` application (`ir_version: 1`).",
+  "description": "Complete compiled IR for a single `.gembarq` application (`ir_version: 1`).",
   "properties": {
     "apis": {
       "description": "Declared HTTP/SSE `api` blocks (indexed by `id`).",

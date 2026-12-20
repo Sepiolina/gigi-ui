@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds every reference app listed in `tests/fixtures/ir/digests.json` via `gigiui-c build --digest`
+ * Builds every reference app listed in `tests/fixtures/ir/digests.json` via `gembarq-c build --digest`
  * and asserts bit-identical cross-OS BLAKE3 digests (RFC-001 §13.1, §13.3).
  */
 
@@ -19,7 +19,7 @@ let failed = false;
 for (const [relPath, expectedDigest] of Object.entries(expected)) {
   const actualDigest = execFileSync(
     "cargo",
-    ["run", "-q", "-p", "gigiui-c", "--", "build", "--deny-warnings", "--digest", relPath],
+    ["run", "-q", "-p", "gembarq-c", "--", "build", "--deny-warnings", "--digest", relPath],
     { cwd: repoRoot, encoding: "utf8" },
   ).trim();
 

@@ -17,7 +17,7 @@ import type {
 } from "./types.js";
 
 /** Prefix of every Station host command (RFC-001 §10.3). */
-export const GIGI_HOST_PLUGIN = "plugin:gigi-host|";
+export const GEMBARQ_HOST_PLUGIN = "plugin:gembarq-host|";
 
 /** Trust summary returned by `boot`; `dev_unsigned` shows the persistent pill (§10.2 step 7). */
 export interface TrustInfo {
@@ -106,7 +106,7 @@ function isBootError(e: unknown): e is BootError {
 }
 
 /**
- * `HostBridge` over Tauri v2 IPC (`invoke('plugin:gigi-host|…')` plus `Channel`s), RFC-001 §10.1.
+ * `HostBridge` over Tauri v2 IPC (`invoke('plugin:gembarq-host|…')` plus `Channel`s), RFC-001 §10.1.
  *
  * Scope operations are fire-and-forget in the `HostBridge` interface, so they are queued and every
  * later command waits for the queue: a request never reaches Rust before the `scope_open` of its
@@ -125,14 +125,14 @@ export class TauriHost implements HostBridge {
   }
 
   private call<T>(cmd: string, args?: Record<string, unknown>): Promise<T> {
-    return this.ipc.invoke<T>(GIGI_HOST_PLUGIN + cmd, args);
+    return this.ipc.invoke<T>(GEMBARQ_HOST_PLUGIN + cmd, args);
   }
 
   private enqueue(cmd: string, args: Record<string, unknown>): void {
     this.queue = this.queue
       .then(() => this.call<void>(cmd, args))
       .catch((e: unknown) => {
-        console.warn(`[gigi-host] ${cmd} failed: ${errorMessage(e)}`);
+        console.warn(`[gembarq-host] ${cmd} failed: ${errorMessage(e)}`);
       });
   }
 
@@ -278,7 +278,7 @@ export class TauriHost implements HostBridge {
 
   audioPlay(cue: string): void {
     this.call<void>("audio_play", { cue }).catch((e: unknown) => {
-      console.warn(`[gigi-host] audio_play(${cue}) failed: ${errorMessage(e)}`);
+      console.warn(`[gembarq-host] audio_play(${cue}) failed: ${errorMessage(e)}`);
     });
   }
 

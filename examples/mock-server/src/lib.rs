@@ -1,7 +1,7 @@
-//! Tiny REST/SSE mock server for `gigiui-host` integration tests (RFC-001 §4.1, §13.5).
+//! Tiny REST/SSE mock server for `gembarq-host` integration tests (RFC-001 §4.1, §13.5).
 //!
 //! Every route lives under `/api` (so tests can check the allowlist's path prefix) except the
-//! package route `/pkg/app.gigiui.pkg`. State is shared so tests can assert what the server saw.
+//! package route `/pkg/app.gembarq.pkg`. State is shared so tests can assert what the server saw.
 //!
 //! | Route | Behavior |
 //! |---|---|
@@ -15,7 +15,7 @@
 //! | `GET /api/download/{name}` | `attachment` bytes |
 //! | `GET /api/big?bytes=N` | `N` bytes |
 //! | `GET /api/sse?drop_after=N` | event stream from `Last-Event-ID + 1`; closes after `N` events |
-//! | `GET /pkg/app.gigiui.pkg` | the package set with [`MockState::set_package`], with `ETag` |
+//! | `GET /pkg/app.gembarq.pkg` | the package set with [`MockState::set_package`], with `ETag` |
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -61,7 +61,7 @@ impl MockState {
         lock(&self.sse_last_ids).clone()
     }
 
-    /// Serves `bytes` at `/pkg/app.gigiui.pkg` with `etag`.
+    /// Serves `bytes` at `/pkg/app.gembarq.pkg` with `etag`.
     pub fn set_package(&self, etag: &str, bytes: Vec<u8>) {
         *lock(&self.package) = Some((etag.to_string(), bytes));
     }
@@ -122,7 +122,7 @@ pub fn router(state: Arc<MockState>) -> Router {
         .route("/api/download/{name}", get(download))
         .route("/api/big", get(big))
         .route("/api/sse", get(sse))
-        .route("/pkg/app.gigiui.pkg", get(package))
+        .route("/pkg/app.gembarq.pkg", get(package))
         .with_state(state)
 }
 

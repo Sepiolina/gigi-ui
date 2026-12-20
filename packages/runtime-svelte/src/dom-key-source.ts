@@ -1,4 +1,4 @@
-import type { KeyEventSource, KeyInputEvent } from "@gigiui/runtime-core";
+import type { KeyEventSource, KeyInputEvent } from "@gembarq/runtime-core";
 
 function isEditableElement(target: EventTarget | null): target is HTMLInputElement | HTMLTextAreaElement {
   if (!target || typeof target !== "object") return false;

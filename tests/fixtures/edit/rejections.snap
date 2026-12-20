@@ -1,5 +1,5 @@
 ---
-source: crates/gigiui-edit/tests/commands.rs
+source: crates/gembarq-edit/tests/commands.rs
 expression: body
 ---
 stale base version: StaleVersion — base version 7 is not the current version 0

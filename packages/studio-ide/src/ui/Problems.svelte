@@ -1,5 +1,6 @@
 <script lang="ts">
-  import type { DiagnosticView } from "@gigiui/ir-types/edit";
+  import Icon from "./Icon.svelte";
+  import type { DiagnosticView } from "@gembarq/ir-types/edit";
 
   interface Props {
     diagnostics: readonly DiagnosticView[];
@@ -17,22 +18,23 @@
 
 <section class="problems" aria-label="Problems">
   <header>
-    Problems <span class="count err">{errors} errors</span> <span class="count warn">{warnings} warnings</span>
+    <span class="count err"><Icon name="error" size={13} /> {errors} errors</span> <span class="count warn"><Icon name="warning" size={13} /> {warnings} warnings</span>
   </header>
   <ul>
     {#each diagnostics as d (d.id)}
       <li class="sev-{d.severity}">
         <button class="diag" onclick={() => onReveal(d)}>
+          <span class="sev-icon" aria-hidden="true"><Icon name={d.severity === "warning" ? "warning" : "error"} size={14} /></span>
           <span class="code">{d.code}</span>
           <span class="msg">{d.message}</span>
           <span class="loc">line {lineOf(d.span.from)}</span>
         </button>
         {#each d.fixits ?? [] as fix, i (i)}
-          <button class="fix" disabled={readOnly} onclick={() => onFix(d, i)}>💡 {fix}</button>
+          <button class="btn fix" disabled={readOnly} onclick={() => onFix(d, i)}><Icon name="sparkle" size={13} /> {fix}</button>
         {/each}
       </li>
     {:else}
-      <li class="none">No problems in this file.</li>
+      <li class="none"><Icon name="check" size={14} /> No problems in this file.</li>
     {/each}
   </ul>
 </section>

@@ -131,7 +131,7 @@ export function emptyScenarioFile(endpoints: readonly string[] = []): MockScenar
   };
 }
 
-/** Companion file name: `line.gigiui` → `line.mocks.json`. */
+/** Companion file name: `line.gembarq` → `line.mocks.json`. */
 export function mocksFileName(sourceName: string): string {
-  return `${sourceName.replace(/\.gigiui$/i, "")}.mocks.json`;
+  return `${sourceName.replace(/\.gembarq$/i, "")}.mocks.json`;
 }

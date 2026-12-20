@@ -1,7 +1,7 @@
 # Rust
 /target
 **/*.rs.bk
-crates/gigiui-wasm/pkg
+crates/gembarq-wasm/pkg
 
 # Node / pnpm / frontend
 node_modules
@@ -18,7 +18,7 @@ coverage
 .env.*.local
 
 # Built packages
-*.gigiui.pkg
+*.gembarq.pkg
 
 # OS & editor junk
 .DS_Store

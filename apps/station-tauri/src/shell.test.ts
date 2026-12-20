@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { IrApp } from "@gigiui/ir-types";
+import type { IrApp } from "@gembarq/ir-types";
 import {
   ConfigValueError,
   SafePointGate,

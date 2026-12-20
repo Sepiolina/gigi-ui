@@ -1,5 +1,5 @@
-import type { FileHandle, HttpErrorValue, SaveOutcome } from "@gigiui/host-bridge";
-import type { IrApp, IrTy } from "@gigiui/ir-types";
+import type { FileHandle, HttpErrorValue, SaveOutcome } from "@gembarq/host-bridge";
+import type { IrApp, IrTy } from "@gembarq/ir-types";
 
 /** 53-bit safe integer bounds (RFC-001 D-24). */
 export const MAX_SAFE_INT = 9_007_199_254_740_991;
@@ -41,7 +41,7 @@ export interface SseEndpointValue {
   readonly endpoint: number;
 }
 
-/** Canonical value domain of `@gigiui/runtime-core`. */
+/** Canonical value domain of `@gembarq/runtime-core`. */
 export type RuntimeValue =
   | null
   | boolean

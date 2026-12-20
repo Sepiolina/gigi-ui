@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Lists GIGI Station installer bundles with their sizes (RFC-001 §13.1 `bundle` job).
+// Lists Gembarq Station installer bundles with their sizes (RFC-001 §13.1 `bundle` job).
 // Usage: node scripts/bundle-size-report.mjs <bundle dir>
 // Writes a Markdown table to stdout and, in GitHub Actions, to the job summary.
 import fs from "node:fs";
@@ -29,7 +29,7 @@ if (files.length === 0) {
 }
 const mib = (n) => (n / (1024 * 1024)).toFixed(2);
 const lines = [
-  "### GIGI Station bundles",
+  "### Gembarq Station bundles",
   "",
   "| Bundle | Size (MiB) |",
   "|---|---:|",

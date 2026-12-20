@@ -38,10 +38,10 @@ beforeEach(() => {
 
 describe("Studio shell", () => {
   it("starts empty and opens a file from the dialog", async () => {
-    const host = new MemoryStudioHost({ "a.gigiui": "hello" });
+    const host = new MemoryStudioHost({ "a.gembarq": "hello" });
     const { api } = await mount(host, new FakeEngine() as never);
     expect(screen.getByText(/Open a/)).toBeTruthy();
-    host.nextDialogPath = "a.gigiui";
+    host.nextDialogPath = "a.gembarq";
     await fireEvent.click(screen.getAllByRole("button", { name: "Open…" })[0]!);
     await waitFor(() => expect(api.store?.text).toBe("hello"));
     expect(screen.getByLabelText("Text view").textContent).toContain("hello");
@@ -49,10 +49,10 @@ describe("Studio shell", () => {
 });
 
 describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
-  const src = readRepoFile("examples/mes_station_rest.gigiui");
+  const src = readRepoFile("examples/mes_station_rest.gembarq");
 
   it("edits a widget prop in the Inspector: the text diff touches one line", async () => {
-    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     const { api, titles } = await mount(host);
     await waitFor(() => expect(screen.getByRole("tree")).toBeTruthy());
     await fireEvent.click(screen.getByRole("button", { name: "Button #sign_in" }));
@@ -65,7 +65,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const after = api.store!.text.split("\n");
     expect(after).toHaveLength(before.length);
     expect(after.filter((l, i) => l !== before[i])).toHaveLength(1);
-    await waitFor(() => expect(titles.at(-1)).toBe("● mes.gigiui — GIGI Studio"));
+    await waitFor(() => expect(titles.at(-1)).toBe("● mes.gembarq — Gembarq Studio"));
 
     // Invalid expressions are refused by the engine and shown inline.
     await fireEvent.input(input, { target: { value: '"unterminated' } });
@@ -74,12 +74,12 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
 
     // Save writes the file; the title loses its dirty marker.
     expect(await api.save()).toBe(true);
-    expect(host.files.get("mes.gigiui")).toBe(api.store!.text);
-    await waitFor(() => expect(titles.at(-1)).toBe("mes.gigiui — GIGI Studio"));
+    expect(host.files.get("mes.gembarq")).toBe(api.store!.text);
+    await waitFor(() => expect(titles.at(-1)).toBe("mes.gembarq — Gembarq Studio"));
   });
 
   it("adds a global field with writable_by", async () => {
-    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     const { api } = await mount(host);
     await screen.findByRole("tree");
     await fireEvent.input(screen.getByLabelText("Field name"), { target: { value: "shift_no" } });
@@ -92,25 +92,25 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
   });
 
   it("reloads external changes when clean and asks when dirty", async () => {
-    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     const { api } = await mount(host);
     await screen.findByRole("tree");
-    host.externalWrite("mes.gigiui", "// from git\n" + src);
+    host.externalWrite("mes.gembarq", "// from git\n" + src);
     await waitFor(() => expect(api.store?.text).toBe("// from git\n" + src));
     await waitFor(() => expect(api.store?.dirty).toBe(false));
 
     api.store!.editorChange([{ from: 0, to: 0, insert: "// mine\n" }]);
-    host.externalWrite("mes.gigiui", src);
+    host.externalWrite("mes.gembarq", src);
     expect(await screen.findByText(/changed on disk\./)).toBeTruthy();
     // Saving now would overwrite the newer disk file: refused as a conflict.
     expect(await api.save()).toBe(false);
     await fireEvent.click(screen.getByRole("button", { name: "Keep mine" }));
     expect(await api.save()).toBe(true);
-    expect(host.files.get("mes.gigiui")).toBe("// mine\n// from git\n" + src);
+    expect(host.files.get("mes.gembarq")).toBe("// mine\n// from git\n" + src);
   });
 
   it("shows the read-only banner while the text has syntax errors", async () => {
-    const host = new MemoryStudioHost({ "mes.gigiui": src + "\nstation {{\n" }, "mes.gigiui");
+    const host = new MemoryStudioHost({ "mes.gembarq": src + "\nstation {{\n" }, "mes.gembarq");
     await mount(host);
     expect(await screen.findByText(/Text has errors/)).toBeTruthy();
     expect(screen.getByText("Read-only: the text has errors.")).toBeTruthy();
@@ -118,7 +118,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
   });
 
   it("hides and resizes panels from the keyboard and remembers the layout", async () => {
-    const host = new MemoryStudioHost({ "mes.gigiui": src }, "mes.gigiui");
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     await mount(host);
     const tree = await screen.findByRole("tree");
     const left = tree.closest(".side") as HTMLElement;
@@ -142,12 +142,12 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     await fireEvent.keyDown(handle, { key: "ArrowRight" });
     await waitFor(() => expect(handle.getAttribute("aria-valuenow")).toBe("256"));
 
-    const saved = JSON.parse(localStorage.getItem("gigi.studio.layout.v1") ?? "{}");
+    const saved = JSON.parse(localStorage.getItem("gembarq.studio.layout.v1") ?? "{}");
     expect(saved).toMatchObject({ leftOpen: true, rightOpen: false, bottomOpen: false, leftWidth: 256 });
   });
 
   it("shows problems in the bottom panel from the status bar", async () => {
-    const host = new MemoryStudioHost({ "mes.gigiui": src + "\nstation {{\n" }, "mes.gigiui");
+    const host = new MemoryStudioHost({ "mes.gembarq": src + "\nstation {{\n" }, "mes.gembarq");
     await mount(host);
     await screen.findByText(/Text has errors/);
     const status = screen.getByRole("button", { name: /^Problems: [1-9]\d* errors/ });

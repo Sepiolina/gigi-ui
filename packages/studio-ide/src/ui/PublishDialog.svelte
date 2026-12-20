@@ -74,7 +74,7 @@
   <div class="modal publish-dialog" role="dialog" aria-modal="true" aria-labelledby="publish-title">
     <h3 id="publish-title">Publish {sourceName}</h3>
     {#if !supported}
-      <p>Publishing signs the package with your dev key, so it needs the desktop app. In browser dev mode, use <code>gigiui-c pack</code>.</p>
+      <p>Publishing signs the package with your dev key, so it needs the desktop app. In browser dev mode, use <code>gembarq-c pack</code>.</p>
     {:else}
       {#if hasErrors}<p class="preview-problem" role="alert">Fix the errors in Problems first.</p>{/if}
       <label>Package name
@@ -86,7 +86,7 @@
         <label><input type="radio" name="target" value="lan" bind:group={targetKind} /> LAN share (stations poll it)</label>
         <label><input type="radio" name="target" value="folder" bind:group={targetKind} /> Folder</label>
         <div class="row">
-          <input class="grow" aria-label="Target folder" placeholder={targetKind === "lan" ? "\\\\server\\gigi\\line7" : "C:\\packages"} bind:value={dir} />
+          <input class="grow" aria-label="Target folder" placeholder={targetKind === "lan" ? "\\\\server\\gembarq\\line7" : "C:\\packages"} bind:value={dir} />
           {#if host.pickFolder}<button onclick={browse}>Browse…</button>{/if}
         </div>
       </fieldset>
@@ -100,7 +100,7 @@
           <option value="">Unsigned (dev stations only)</option>
         </select>
       </label>
-      {#if keys.length === 0}<p class="hint">No dev keys found. Create one with <code>gigiui-c keygen</code>.</p>{/if}
+      {#if keys.length === 0}<p class="hint">No dev keys found. Create one with <code>gembarq-c keygen</code>.</p>{/if}
       <label><input type="checkbox" bind:checked={includeSource} /> Include the source in the package</label>
       {#if result}
         {#if result.ok}

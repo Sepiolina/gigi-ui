@@ -1,4 +1,4 @@
-import type { WatchSubscription } from "@gigiui/host-bridge";
+import type { WatchSubscription } from "@gembarq/host-bridge";
 import type { BehaviorDefinition } from "../behavior.js";
 import { linkSignal } from "../signal.js";
 import { formatValue, makeFileValue, makeTagged } from "../value.js";

@@ -8,7 +8,7 @@ import type { IrApp } from "./index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
-const wasmEntry = path.join(repoRoot, "target", "wasm-pkg", "gigiui_wasm.js");
+const wasmEntry = path.join(repoRoot, "target", "wasm-pkg", "gembarq_wasm.js");
 const requireWasm = process.env["REQUIRE_WASM"] === "1";
 const hasWasmPkg = fs.existsSync(wasmEntry);
 
@@ -27,7 +27,7 @@ function loadWasm(): WasmCompilerModule {
   return req(wasmEntry) as WasmCompilerModule;
 }
 
-describe.runIf(requireWasm || hasWasmPkg)("gigiui-wasm (Node integration)", () => {
+describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm (Node integration)", () => {
   it("compiles, checks, formats, and matches golden digests for both reference apps", () => {
     expect(hasWasmPkg, `WASM package not built at ${wasmEntry}`).toBe(true);
     const wasm = loadWasm();
@@ -50,8 +50,8 @@ describe.runIf(requireWasm || hasWasmPkg)("gigiui-wasm (Node integration)", () =
     ) as Record<string, string>;
 
     for (const rel of [
-      "examples/mes_station_rest.gigiui",
-      "examples/tool_batch_processor.gigiui",
+      "examples/mes_station_rest.gembarq",
+      "examples/tool_batch_processor.gembarq",
     ]) {
       const src = fs.readFileSync(path.join(repoRoot, rel), "utf8");
 
@@ -85,7 +85,7 @@ describe.runIf(requireWasm || hasWasmPkg)("gigiui-wasm (Node integration)", () =
 
     // Verify diagnostics + FixIt are returned through WASM on invalid source.
     const invalidSrc = fs.readFileSync(
-      path.join(repoRoot, "tests", "fixtures", "sema", "fail_e3001_exhaustiveness.gigiui"),
+      path.join(repoRoot, "tests", "fixtures", "sema", "fail_e3001_exhaustiveness.gembarq"),
       "utf8",
     );
     const badCheck = JSON.parse(wasm.check_json(invalidSrc)) as {

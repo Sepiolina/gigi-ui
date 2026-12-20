@@ -1,6 +1,6 @@
 import { StateEffect, StateField, type Extension } from "@codemirror/state";
 import { Decoration, EditorView, type DecorationSet } from "@codemirror/view";
-import type { TokenLegend } from "@gigiui/ir-types/edit";
+import type { TokenLegend } from "@gembarq/ir-types/edit";
 
 /** One highlighted range: CSS classes `tok-<type>` plus `tok-mod-<modifier>`. */
 export interface TokenRange {

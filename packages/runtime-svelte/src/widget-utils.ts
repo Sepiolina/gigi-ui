@@ -1,12 +1,12 @@
-import { BUILTIN_DESCRIPTORS } from "@gigiui/ir-types";
+import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import {
   formatValue,
   isBuiltinEnumValue,
   isRecordValue,
   type RuntimeValue,
-} from "@gigiui/runtime-core";
+} from "@gembarq/runtime-core";
 
-/** Complete list of all 22 built-in v1 widget kinds rendered by `@gigiui/runtime-svelte`. */
+/** Complete list of all 22 built-in v1 widget kinds rendered by `@gembarq/runtime-svelte`. */
 export const SUPPORTED_WIDGETS = [
   "Badge",
   "Button",
@@ -56,13 +56,13 @@ export function enumVariantLower(val: RuntimeValue | undefined, fallback: string
 export function spanStyleVars(span: RuntimeValue | undefined): string {
   if (span === undefined || span === null) return "";
   if (typeof span === "number") {
-    return `--gigi-span-sm:${span};--gigi-span-md:${span};--gigi-span-lg:${span};`;
+    return `--gembarq-span-sm:${span};--gembarq-span-md:${span};--gembarq-span-lg:${span};`;
   }
   if (isRecordValue(span)) {
     const parts: string[] = [];
-    if (typeof span["sm"] === "number") parts.push(`--gigi-span-sm:${span["sm"]};`);
-    if (typeof span["md"] === "number") parts.push(`--gigi-span-md:${span["md"]};`);
-    if (typeof span["lg"] === "number") parts.push(`--gigi-span-lg:${span["lg"]};`);
+    if (typeof span["sm"] === "number") parts.push(`--gembarq-span-sm:${span["sm"]};`);
+    if (typeof span["md"] === "number") parts.push(`--gembarq-span-md:${span["md"]};`);
+    if (typeof span["lg"] === "number") parts.push(`--gembarq-span-lg:${span["lg"]};`);
     return parts.join("");
   }
   return "";

@@ -1,13 +1,13 @@
 <script lang="ts">
-  import type { IrWidget } from "@gigiui/ir-types";
-  import type { GigiRuntime, RuntimeValue } from "@gigiui/runtime-core";
-  import { isRecordValue } from "@gigiui/runtime-core";
+  import type { IrWidget } from "@gembarq/ir-types";
+  import type { GembarqRuntime, RuntimeValue } from "@gembarq/runtime-core";
+  import { isRecordValue } from "@gembarq/runtime-core";
   import { computeVirtualWindow } from "../virtualize.js";
   import { asNumber, asText, enumVariantLower } from "../widget-utils.js";
 
   interface Props {
     widget: IrWidget;
-    runtime: GigiRuntime;
+    runtime: GembarqRuntime;
     rev: number;
     designMode: boolean;
   }
@@ -62,13 +62,13 @@
 </script>
 
 <div
-  class="gigi-table-wrap"
+  class="gembarq-table-wrap"
   style={`height:${heightPx}px;`}
   data-widget-kind="DataTable"
   data-widget-name={widget.name ?? undefined}
   onscroll={handleScroll}
 >
-  <table class="gigi-table">
+  <table class="gembarq-table">
     <thead>
       <tr>
         {#each columns as col (col.id)}
@@ -96,7 +96,7 @@
             {@const cellTone = col.props["tone"] ? enumVariantLower(runtime.evalExprWithRow(col.props["tone"], row), "neutral") : "neutral"}
             {@const align = col.props["align"] ? asText(runtime.evalPureExpr(col.props["align"])) : undefined}
             <td style={align ? `text-align:${align};` : undefined}>
-              <span class="gigi-cell-tone" data-tone={cellTone}>{cellVal}</span>
+              <span class="gembarq-cell-tone" data-tone={cellTone}>{cellVal}</span>
             </td>
           {/each}
         </tr>

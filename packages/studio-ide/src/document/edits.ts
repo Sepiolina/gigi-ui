@@ -1,4 +1,4 @@
-import type { TextEdit } from "@gigiui/ir-types/edit";
+import type { TextEdit } from "@gembarq/ir-types/edit";
 
 /**
  * Text-edit helpers for the {@link DocumentStore}. A list of edits always refers to the text

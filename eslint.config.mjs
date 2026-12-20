@@ -4,7 +4,7 @@ import tseslint from "typescript-eslint";
 
 export default tseslint.config(
   {
-    ignores: ["**/dist/**", "**/node_modules/**", "**/target/**", "crates/gigiui-wasm/pkg/**"],
+    ignores: ["**/dist/**", "**/node_modules/**", "**/target/**", "crates/gembarq-wasm/pkg/**"],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,

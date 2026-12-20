@@ -1,18 +1,18 @@
-import type { FileHandle } from "@gigiui/host-bridge";
-import type { IrApp, IrBehavior, IrWidget } from "@gigiui/ir-types";
-import { MockHost, type MockActivity, type MockResponseRule, type MockScenarioFile } from "@gigiui/mock-sim";
+import type { FileHandle } from "@gembarq/host-bridge";
+import type { IrApp, IrBehavior, IrWidget } from "@gembarq/ir-types";
+import { MockHost, type MockActivity, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
 import {
-  GigiRuntime,
+  GembarqRuntime,
   decodeWireValue,
   makeFileValue,
   type Clock,
   type KeyEventSource,
   type RuntimeValue,
   type TraceEvent,
-} from "@gigiui/runtime-core";
+} from "@gembarq/runtime-core";
 
 /**
- * Live Preview session (RFC-001 §8.5): the app's IR running on `GigiRuntime` with a
+ * Live Preview session (RFC-001 §8.5): the app's IR running on `GembarqRuntime` with a
  * {@link MockHost}, plus the injection commands of the simulator panel. It runs inside the
  * preview iframe; Studio talks to it through `preview/frame.ts`. Nothing here touches the network.
  */
@@ -56,7 +56,7 @@ export interface TraceRow {
   readonly seq: number;
   /** Milliseconds since the preview started. */
   readonly t: number;
-  /** `runtime` (`GigiRuntime` trace) or `mock` (simulator activity). */
+  /** `runtime` (`GembarqRuntime` trace) or `mock` (simulator activity). */
   readonly source: "runtime" | "mock";
   readonly kind: string;
   readonly detail: string;
@@ -124,7 +124,7 @@ function walk(ws: readonly IrWidget[], out: IrWidget[] = []): IrWidget[] {
 }
 
 export class PreviewSession {
-  readonly runtime: GigiRuntime;
+  readonly runtime: GembarqRuntime;
   readonly host: MockHost;
   readonly configErrors: readonly string[];
   private readonly rows: TraceRow[] = [];
@@ -146,7 +146,7 @@ export class PreviewSession {
     });
     const { values, errors } = previewConfig(load.ir, load.mocks.config);
     this.configErrors = errors;
-    this.runtime = new GigiRuntime({
+    this.runtime = new GembarqRuntime({
       ir: load.ir,
       host: this.host,
       config: values,

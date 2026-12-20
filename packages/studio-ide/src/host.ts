@@ -38,7 +38,7 @@ export type PublishTarget =
    */
   | { readonly kind: "lan"; readonly dir: string };
 
-/** A dev signing key in the user's key folder (`gigiui-c keygen`). */
+/** A dev signing key in the user's key folder (`gembarq-c keygen`). */
 export interface SigningKey {
   /** File name without extension (`dev`, `line7`). */
   readonly name: string;
@@ -48,7 +48,7 @@ export interface SigningKey {
 
 /** Build + pack + sign. */
 export interface PublishRequest {
-  /** Current source text and its file name (`line7.gigiui`). */
+  /** Current source text and its file name (`line7.gembarq`). */
   readonly source: string;
   readonly sourceName: string;
   /** Package name (`[a-z0-9][a-z0-9._-]*`). */
@@ -65,7 +65,7 @@ export interface PublishRequest {
 export type PublishResult =
   | {
       readonly ok: true;
-      /** Full path of the written `.gigiui.pkg`. */
+      /** Full path of the written `.gembarq.pkg`. */
       readonly path: string;
       readonly sequence: number;
       readonly version: string;
@@ -110,15 +110,15 @@ export interface StudioHost {
   publish?(req: PublishRequest): Promise<PublishResult>;
 }
 
-/** Folder part of a path (`/a/b/c.gigiui` → `/a/b`, `c.gigiui` → ``). */
+/** Folder part of a path (`/a/b/c.gembarq` → `/a/b`, `c.gembarq` → ``). */
 export function dirOf(path: string): string {
   const i = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
   return i < 0 ? "" : path.slice(0, i);
 }
 
-/** Package name derived from a file name (`Line 7.gigiui` → `line-7`). */
+/** Package name derived from a file name (`Line 7.gembarq` → `line-7`). */
 export function packageNameFor(fileName: string): string {
-  const stem = fileName.replace(/\.gigiui$/i, "").toLowerCase();
+  const stem = fileName.replace(/\.gembarq$/i, "").toLowerCase();
   const name = stem.replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "");
   return name || "app";
 }
@@ -213,7 +213,7 @@ export class MemoryStudioHost implements StudioHost {
     // Auto sequence: one more than the packages of this name already published here.
     const seq =
       req.sequence ?? this.published.filter((p) => p.name === req.name && p.target.dir === req.target.dir).length;
-    const path = joinPath(req.target.dir, `${req.name}-${seq}.gigiui.pkg`);
+    const path = joinPath(req.target.dir, `${req.name}-${seq}.gembarq.pkg`);
     this.files.set(path, `(package ${req.name} sequence ${seq})`);
     const key = this.keys.find((k) => k.name === req.key);
     return {
@@ -251,7 +251,7 @@ interface FsWindow {
   showSaveFilePicker?(opts: unknown): Promise<FsFileHandle>;
 }
 
-const PICKER_TYPES = [{ description: "GIGI UI source", accept: { "text/plain": [".gigiui"] } }];
+const PICKER_TYPES = [{ description: "Gembarq source", accept: { "text/plain": [".gembarq"] } }];
 
 /**
  * Browser dev mode (D-01). Uses the File System Access API where the browser has it (Chromium):
@@ -289,7 +289,7 @@ export class BrowserStudioHost implements StudioHost {
     return new Promise((resolve) => {
       const input = this.win.document.createElement("input");
       input.type = "file";
-      input.accept = ".gigiui";
+      input.accept = ".gembarq";
       input.onchange = async () => {
         const f = input.files?.[0];
         if (!f) return resolve(null);

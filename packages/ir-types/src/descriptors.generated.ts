@@ -1,6 +1,6 @@
 /*
  * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
- * Generated from crates/gigiui-ir via `node scripts/codegen-ir.mjs` (RFC-001 D-25).
+ * Generated from crates/gembarq-ir via `node scripts/codegen-ir.mjs` (RFC-001 D-25).
  */
 
 export type BehaviorScope = "app" | "station";

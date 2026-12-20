@@ -8,9 +8,9 @@ import type { WasmEngineModule } from "./engine/client.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 /** Repository root. */
 export const repoRoot = path.resolve(here, "..", "..", "..");
-const wasmEntry = path.join(repoRoot, "target", "wasm-pkg", "gigiui_wasm.js");
+const wasmEntry = path.join(repoRoot, "target", "wasm-pkg", "gembarq_wasm.js");
 
-/** `true` if the Node build of `gigiui-wasm` exists (or CI requires it). */
+/** `true` if the Node build of `gembarq-wasm` exists (or CI requires it). */
 export const wasmAvailable = process.env["REQUIRE_WASM"] === "1" || fs.existsSync(wasmEntry);
 
 /** Loads `target/wasm-pkg` (built by `node scripts/build-wasm.mjs`). */
