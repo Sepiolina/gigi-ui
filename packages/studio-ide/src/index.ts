@@ -70,6 +70,8 @@ export {
   type PublishResult,
   type PublishTarget,
   type SigningKey,
+  type KeyTrust,
+  type TrustFileWrite,
   type ExternalChange,
   type SaveResult,
   type StudioFile,

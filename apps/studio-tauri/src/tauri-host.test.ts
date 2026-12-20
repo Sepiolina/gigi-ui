@@ -44,6 +44,25 @@ describe("TauriStudioHost", () => {
     ]);
   });
 
+  it("creates signing keys and trust files (A-34)", async () => {
+    const calls: Array<[string, unknown]> = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      return cmd.endsWith("key_folder") ? "/home/me/.config/gembarq/keys" : { name: "line7", keyId: "dev:0011223344556677" };
+    });
+    const host = new TauriStudioHost();
+    expect(await host.keyFolder()).toBe("/home/me/.config/gembarq/keys");
+    expect((await host.createSigningKey("line7")).keyId).toBe("dev:0011223344556677");
+    await host.keyTrust("line7");
+    await host.saveTrustFile("line7");
+    expect(calls.map(([c, a]) => [c.split("|")[1], a])).toEqual([
+      ["key_folder", {}],
+      ["create_signing_key", { name: "line7" }],
+      ["key_trust", { name: "line7" }],
+      ["save_trust_file", { name: "line7" }],
+    ]);
+  });
+
   it("reports save errors instead of throwing", async () => {
     mockIPC(() => {
       throw new Error("disk full");

@@ -10,6 +10,11 @@
   import NewProjectDialog from "./NewProjectDialog.svelte";
   import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
   import ShortcutsDialog from "./ShortcutsDialog.svelte";
+  import AboutDialog from "./AboutDialog.svelte";
+  import GuidePanel from "./GuidePanel.svelte";
+  import HelpMenu from "./HelpMenu.svelte";
+  import SigningDialog from "./SigningDialog.svelte";
+  import { GUIDES, guideById, type GuideAction, type GuideContext } from "../model/guides.js";
   import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
   import { loadDensity, saveDensity, type Density } from "./prefs.js";
@@ -57,9 +62,11 @@
     previewUrl?: string;
     /** Reference apps offered on the welcome screen (A-33). */
     examples?: readonly StudioExample[];
+    /** Studio version, shown in About (A-34). */
+    version?: string;
   }
 
-  let { host, engine, onReady, onTitle, previewUrl = "preview.html", examples = [] }: Props = $props();
+  let { host, engine, onReady, onTitle, previewUrl = "preview.html", examples = [], version }: Props = $props();
 
   let store = $state.raw<DocumentStore | null>(null);
   let file = $state.raw<StudioFile | null>(null);
@@ -674,6 +681,126 @@
   let templatesOpen = $state(false);
   let shortcutsOpen = $state(false);
 
+  // --- Help, guides and signing setup (A-34) ---
+  let helpOpen = $state(false);
+  let aboutOpen = $state(false);
+  let signingOpen = $state(false);
+  /** Publish was open when signing setup started from it: reopen it (with fresh keys) after. */
+  let reopenPublish = $state(false);
+  let guideId = $state<string | null>(null);
+  const guide = $derived(guideId ? (guideById(guideId) ?? null) : null);
+  let visited = $state.raw<ReadonlySet<string>>(new Set());
+  let keyCount = $state(0);
+  let trustSaved = $state(false);
+  let published = $state(false);
+  let guideMocks = $state<string | null>(null);
+
+  $effect(() => {
+    if (!store) return;
+    const seen = [pane, ...(viewMode === "design" ? [] : ["code"])].filter((x) => !visited.has(x));
+    if (seen.length > 0) visited = new Set([...visited, ...seen]);
+  });
+
+  // The mock-answer check reads the mocks file when the guide opens and whenever the pane changes
+  // (scenarios are edited in Preview).
+  $effect(() => {
+    if (!guideId || !file) return;
+    void pane;
+    const path = file.path;
+    const name = file.name;
+    void (async () => {
+      try {
+        guideMocks = (await docHost.readCompanion?.(path, mocksFileName(name))) ?? null;
+      } catch {
+        guideMocks = null;
+      }
+    })();
+  });
+
+  async function countKeys(): Promise<void> {
+    try {
+      keyCount = (await host.signingKeys?.())?.length ?? 0;
+    } catch {
+      keyCount = 0;
+    }
+  }
+  void countKeys();
+
+  const guideCtx = $derived<GuideContext>({
+    view,
+    hasDoc: store !== null,
+    saved: store !== null && !untitled && !dirty,
+    errors: errorCount,
+    visited,
+    mocks: guideMocks,
+    keys: keyCount,
+    trustSaved,
+    published,
+  });
+
+  function startGuide(id: string): void {
+    guideId = id;
+    visited = new Set(store ? [pane] : []);
+  }
+
+  function openSigning(fromPublish = false): void {
+    reopenPublish = fromPublish;
+    publishing = false;
+    signingOpen = true;
+  }
+
+  function closeSigning(): void {
+    signingOpen = false;
+    void countKeys();
+    if (reopenPublish && store) publishing = true;
+    reopenPublish = false;
+  }
+
+  function runGuideAction(a: GuideAction): void {
+    const needDoc = (): boolean => {
+      if (store) return true;
+      notice = { kind: "info", text: "Open or create an app first." };
+      return false;
+    };
+    if (a.startsWith("example:")) {
+      const ex = examples.find((x) => x.id === a.slice("example:".length));
+      if (ex) void openExample(ex);
+      else notice = { kind: "info", text: "That example is not available here." };
+      return;
+    }
+    switch (a) {
+      case "new-project":
+        newProjectOpen = true;
+        break;
+      case "add-screen":
+        if (needDoc()) {
+          if (readOnly) notice = { kind: "error", text: "Fix the errors in Problems first." };
+          else templatesOpen = true;
+        }
+        break;
+      case "show-layout":
+      case "show-events":
+      case "show-preview":
+        if (needDoc()) showPane(a.slice(5) as "layout" | "events" | "preview");
+        break;
+      case "show-code":
+        if (needDoc() && viewMode === "design") setViewMode("split");
+        break;
+      case "save":
+        if (needDoc()) void save();
+        break;
+      case "publish":
+        if (needDoc()) publishing = true;
+        break;
+      case "signing":
+        openSigning();
+        break;
+      case "shortcuts":
+        shortcutsOpen = true;
+        break;
+    }
+  }
+
   /** Appends a whole working station (A-33) as one undoable step and shows it. */
   async function addScreen(t: ScreenTemplate): Promise<void> {
     templatesOpen = false;
@@ -706,6 +833,11 @@
 
   function onKeydown(e: KeyboardEvent): void {
     const mod = e.ctrlKey || e.metaKey;
+    if (e.key === "F1" && !mod && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      helpOpen = !helpOpen;
+      return;
+    }
     if (!mod) return;
     const k = e.key.toLowerCase();
     if (k === "/" && !e.altKey) {
@@ -828,7 +960,16 @@
         class:on={density === "compact"}
         title={density === "compact" ? "Compact layout is on (smaller controls). Click for the roomy layout." : "Compact layout: smaller controls for small monitors"}
         onclick={toggleDensity}><Icon name="collapse" /></button>
-      <button class="icon-btn" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (Ctrl+/)" onclick={() => (shortcutsOpen = true)}><Icon name="keyboard" /></button>
+      <HelpMenu
+        guides={GUIDES}
+        {examples}
+        bind:open={helpOpen}
+        onGuide={startGuide}
+        onSigning={() => openSigning()}
+        onShortcuts={() => (shortcutsOpen = true)}
+        onExample={(ex) => void openExample(ex)}
+        onAbout={() => (aboutOpen = true)}
+      />
       <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={cycleTheme}>
         <Icon name={themePref === "system" ? "sparkle" : theme === "dark" ? "moon" : "sun"} />
       </button>
@@ -1063,7 +1204,7 @@
         onclick={() => openTab("problems", true)}><Icon name="error" size={13} /> {errorCount}<Icon name="warning" size={13} /> {warningCount}</button>
       {#if pane !== "preview" && shownStation}<span class="status-item"><Icon name="station" size={13} />{shownStation}</span>{/if}
       <span class="spacer"></span>
-      <span class="status-item muted keys"><kbd>Ctrl</kbd><kbd>B</kbd> outline <kbd>Ctrl</kbd><kbd>J</kbd> panel <kbd>Ctrl</kbd><kbd>/</kbd> all shortcuts</span>
+      <span class="status-item muted keys"><kbd>Ctrl</kbd><kbd>B</kbd> outline <kbd>Ctrl</kbd><kbd>J</kbd> panel <kbd>Ctrl</kbd><kbd>/</kbd> all shortcuts <kbd>F1</kbd> help</span>
       <span class="status-item mode">{host.kind === "tauri" ? "Desktop" : host.kind === "browser" ? "Browser dev mode" : "Memory"}</span>
     </footer>
     {#if unsavedAsk}
@@ -1083,6 +1224,8 @@
         {errorCount}
         mocks={async () => (await docHost.readCompanion?.(file?.path ?? "", mocksFileName(file?.name ?? "app.gembarq"))) ?? null}
         onBump={bumpVersion}
+        onSetupSigning={() => openSigning(true)}
+        onPublished={() => (published = true)}
       />
     {/if}
   {:else}
@@ -1150,6 +1293,16 @@
             {:else}
               <p class="muted recent-empty">{host.openPath ? "Files you open show up here." : "Recent files need the desktop app."}</p>
             {/if}
+            <h2 id="welcome-guides" class="welcome-h">Learn step by step</h2>
+            <ul class="recent-list guide-list" aria-labelledby="welcome-guides">
+              {#each GUIDES as g (g.id)}
+                <li>
+                  <button class="recent-item" onclick={() => startGuide(g.id)}>
+                    <b>{g.title}</b><small class="muted">{g.blurb}</small>
+                  </button>
+                </li>
+              {/each}
+            </ul>
             <ul class="welcome-tips muted">
               <li><Icon name="layout" size={14} /> <b>Layout</b> — drag widgets onto the screen</li>
               <li><Icon name="events" size={14} /> <b>Events</b> — pick what happens and when</li>
@@ -1162,6 +1315,22 @@
   {/if}
   {#if shortcutsOpen}
     <ShortcutsDialog onClose={() => (shortcutsOpen = false)} />
+  {/if}
+  {#if guide}
+    <GuidePanel {guide} ctx={guideCtx} onAction={runGuideAction} onClose={() => (guideId = null)} />
+  {/if}
+  {#if signingOpen}
+    <SigningDialog
+      {host}
+      sourceName={file?.name ?? "app.gembarq"}
+      onClose={closeSigning}
+      onPublish={store ? () => { reopenPublish = true; closeSigning(); } : undefined}
+      onKeys={(n) => (keyCount = n)}
+      onTrustSaved={() => (trustSaved = true)}
+    />
+  {/if}
+  {#if aboutOpen}
+    <AboutDialog {host} {version} onClose={() => (aboutOpen = false)} />
   {/if}
   {#if templatesOpen}
     <ScreenTemplatesDialog onPick={(t) => void addScreen(t)} onClose={() => (templatesOpen = false)} />

@@ -17,6 +17,10 @@ const COMMANDS: &[&str] = &[
     "pick_folder",
     "publish",
     "create_project",
+    "key_folder",
+    "create_signing_key",
+    "key_trust",
+    "save_trust_file",
 ];
 
 fn main() {

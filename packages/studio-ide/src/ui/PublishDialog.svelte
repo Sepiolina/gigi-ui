@@ -34,9 +34,13 @@
     mocks?: () => Promise<string | null>;
     /** Sets the app version (the Bump button). */
     onBump?: (version: string) => Promise<void>;
+    /** Opens the signing setup (A-34). */
+    onSetupSigning?: () => void;
+    /** A package was published. */
+    onPublished?: () => void;
   }
 
-  let { host, sourceName, source, hasErrors, onClose, view = null, errorCount, mocks, onBump }: Props = $props();
+  let { host, sourceName, source, hasErrors, onClose, view = null, errorCount, mocks, onBump, onSetupSigning, onPublished }: Props = $props();
 
   const supported = typeof host.publish === "function";
   let name = $state(packageNameFor(sourceName));
@@ -101,6 +105,7 @@
         key: key === "" ? null : key,
         includeSource,
       });
+      if (result.ok) onPublished?.();
       if (result.ok && view) {
         recordPublish({ name, version: result.version, sequence: result.sequence, at: Date.now(), inventory: inventoryOf(view) });
         records++;
@@ -174,7 +179,15 @@
           <option value="">Unsigned (dev stations only)</option>
         </select>
       </label>
-      {#if keys.length === 0}<p class="hint">No dev keys found. Create one with <code>gembarq-c keygen</code>.</p>{/if}
+      {#if keys.length === 0}
+        <p class="hint sign-hint">No signing key yet, so stations that check signatures will refuse this package.
+          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>Set up signing…</button>{:else}Create one with <code>gembarq-c keygen</code>.{/if}</p>
+      {:else if key === ""}
+        <p class="hint sign-hint">Unsigned packages run only on stations set to <code>dev_unsigned</code>, never in production.
+          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>How stations trust a key</button>{/if}</p>
+      {:else if onSetupSigning}
+        <p class="hint sign-hint">Stations need this key in their trusted_keys.toml. <button class="link-btn" onclick={onSetupSigning}>Set up stations…</button></p>
+      {/if}
       <label><input type="checkbox" bind:checked={includeSource} /> Include the source in the package</label>
       {#if result}
         {#if result.ok}

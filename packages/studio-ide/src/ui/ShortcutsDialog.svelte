@@ -26,6 +26,7 @@
         ["Mod+Alt+B", "Show or hide the Inspector"],
         ["Mod+J", "Show or hide the bottom panel"],
         ["Mod+/", "This list of shortcuts"],
+        ["F1", "Help menu: guides, signing setup, examples"],
       ],
     },
     {

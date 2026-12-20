@@ -12,7 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::files::{
     self, ExternalChange, FileWatch, KnownHash, OpenedFile, ProjectFile, SaveOutcome,
 };
-use crate::publish;
+use crate::{publish, signing};
 
 /// Studio state managed by the plugin.
 #[derive(Debug, Default)]
@@ -181,6 +181,48 @@ pub fn signing_keys() -> Vec<publish::SigningKey> {
     gembarq_pkg::keys::default_key_dir()
         .map(|d| publish::signing_keys(&d))
         .unwrap_or_default()
+}
+
+/// The user's dev key folder (`%APPDATA%\\gembarq\\keys`, `~/.config/gembarq/keys`), A-34.
+#[tauri::command]
+pub fn key_folder() -> Option<String> {
+    gembarq_pkg::keys::default_key_dir().map(|d| d.display().to_string())
+}
+
+fn key_dir() -> Result<PathBuf, String> {
+    gembarq_pkg::keys::default_key_dir()
+        .ok_or_else(|| "Cannot find your user profile folder.".to_string())
+}
+
+/// Creates a dev signing key in the key folder (A-34).
+#[tauri::command]
+pub fn create_signing_key(name: String) -> Result<signing::KeyTrust, String> {
+    let made = signing::create_signing_key(&key_dir()?, &name)?;
+    log::info!("created signing key {} ({})", made.name, made.key_id);
+    Ok(made)
+}
+
+/// A key's id and public half (A-34).
+#[tauri::command]
+pub fn key_trust(name: String) -> Result<signing::KeyTrust, String> {
+    signing::key_trust(&key_dir()?, &name)
+}
+
+/// Asks for a folder (a station's config folder or a USB stick) and adds key `name` to the
+/// `trusted_keys.toml` there (A-34). `None` if cancelled.
+#[tauri::command]
+pub async fn save_trust_file<R: Runtime>(
+    app: AppHandle<R>,
+    name: String,
+) -> Result<Option<signing::TrustFileWrite>, String> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("Choose the folder for trusted_keys.toml")
+        .blocking_pick_folder();
+    let Some(fp) = picked else { return Ok(None) };
+    let dest = fp.into_path().map_err(|e| e.to_string())?;
+    signing::add_to_trust_file(&key_dir()?, &name, &dest).map(Some)
 }
 
 /// Native folder picker for Publish.

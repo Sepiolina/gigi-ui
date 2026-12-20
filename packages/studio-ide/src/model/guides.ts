@@ -1,0 +1,321 @@
+/**
+ * Step-by-step guides (A-34). Each step says what to do, may offer a button that does it or
+ * takes the author there, and may tick itself off when the app shows the step is done. Authors
+ * can also tick a step by hand. Pure data and checks; `ui/GuidePanel.svelte` shows them.
+ */
+import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
+import { endpointsOf, unmockedEndpoints } from "./publish-check.js";
+
+/** Things a step's button can do; Studio carries them out. */
+export type GuideAction =
+  | "new-project"
+  | "add-screen"
+  | "show-layout"
+  | "show-events"
+  | "show-preview"
+  | "show-code"
+  | "save"
+  | "publish"
+  | "signing"
+  | "shortcuts"
+  | `example:${string}`;
+
+/** What the checks can see. */
+export interface GuideContext {
+  readonly view: ViewModel | null;
+  /** A document is open. */
+  readonly hasDoc: boolean;
+  /** The document has a file on disk and no unsaved changes. */
+  readonly saved: boolean;
+  readonly errors: number;
+  /** Panes opened since the guide started. */
+  readonly visited: ReadonlySet<string>;
+  /** Text of the app's mocks file, or `null`. */
+  readonly mocks: string | null;
+  /** Number of signing keys in the key folder. */
+  readonly keys: number;
+  /** A trust file was written in this session. */
+  readonly trustSaved: boolean;
+  /** A package was published in this session. */
+  readonly published: boolean;
+}
+
+export interface GuideStep {
+  readonly id: string;
+  readonly title: string;
+  /** Paragraphs of plain text. */
+  readonly body: readonly string[];
+  readonly action?: { readonly label: string; readonly run: GuideAction };
+  /** Ticks the step off by itself. Steps without one are ticked by hand. */
+  readonly done?: (ctx: GuideContext) => boolean;
+}
+
+export interface Guide {
+  readonly id: string;
+  readonly title: string;
+  readonly blurb: string;
+  readonly steps: readonly GuideStep[];
+}
+
+function countWidgets(ws: readonly WidgetView[]): number {
+  return ws.reduce((n, w) => n + 1 + countWidgets(w.children), 0);
+}
+
+const widgets = (v: ViewModel | null): number => (v ? v.stations.reduce((n, s) => n + countWidgets(s.widgets), 0) : 0);
+const events = (v: ViewModel | null): number => (v ? v.events.length + v.stations.reduce((n, s) => n + s.events.length, 0) : 0);
+const hasBehavior = (v: ViewModel | null, kind: string): boolean =>
+  !!v && (v.behaviors.some((b) => b.kind === kind) || v.stations.some((s) => s.behaviors.some((b) => b.kind === kind)));
+
+export const GUIDES: readonly Guide[] = [
+  {
+    id: "first_station",
+    title: "Build your first station",
+    blurb: "From an empty project to a screen that reacts, in six steps",
+    steps: [
+      {
+        id: "project",
+        title: "Start a project",
+        body: [
+          "A project is a folder with your app's source, its mock data and the files Git needs. Pick a name and where to put it.",
+          "Already have an app open? This step is done.",
+        ],
+        action: { label: "New project…", run: "new-project" },
+        done: (c) => c.hasDoc,
+      },
+      {
+        id: "screen",
+        title: "Add a working screen",
+        body: [
+          "A station is one screen the operator sees. Templates give you a complete one: sign-in, scan and confirm, or a list with details.",
+        ],
+        action: { label: "Add a screen…", run: "add-screen" },
+        done: (c) => (c.view?.stations.length ?? 0) >= 2,
+      },
+      {
+        id: "widgets",
+        title: "Arrange the widgets",
+        body: [
+          "In Layout, click a widget in the palette to add it after the selection, or drag it onto the screen. Select a widget to change its settings in the Inspector; the “?” next to each setting explains it.",
+        ],
+        action: { label: "Open Layout", run: "show-layout" },
+        done: (c) => widgets(c.view) >= 4,
+      },
+      {
+        id: "events",
+        title: "Make something happen",
+        body: [
+          "In Events, each row is “when this happens → do these actions”. Click + Event, pick a trigger such as a button click, then + Action to set a field, show a message or go to another screen.",
+        ],
+        action: { label: "Open Events", run: "show-events" },
+        done: (c) => events(c.view) >= 1,
+      },
+      {
+        id: "preview",
+        title: "Try it",
+        body: [
+          "Preview runs the app the way a station does, against mock answers instead of real systems. The Trace below it shows each event and action as it runs; click a row to jump to it.",
+        ],
+        action: { label: "Open Preview", run: "show-preview" },
+        done: (c) => c.visited.has("preview"),
+      },
+      {
+        id: "save",
+        title: "Save and commit",
+        body: [
+          "Save writes the source to the project folder. Commit it with Git so every change has a history (the project's README shows the commands).",
+        ],
+        action: { label: "Save", run: "save" },
+        done: (c) => c.saved,
+      },
+    ],
+  },
+  {
+    id: "mock_api",
+    title: "Call an API with mock answers",
+    blurb: "Declare an endpoint, call it from an event, and preview it without the real system",
+    steps: [
+      {
+        id: "example",
+        title: "Look at a working example",
+        body: [
+          "The MES station example declares an API, calls it when a badge is scanned, and comes with mock answers. Open it to follow along, or keep working on your own app.",
+        ],
+        action: { label: "Open the MES example", run: "example:mes_station_rest" },
+      },
+      {
+        id: "declare",
+        title: "Declare the API",
+        body: [
+          "APIs are written in code: an api block names the service, its base URL (usually a config field, so each station sets its own) and one line per endpoint with its method, path, request and response types.",
+        ],
+        action: { label: "Show the code", run: "show-code" },
+        done: (c) => !!c.view && endpointsOf(c.view).length > 0,
+      },
+      {
+        id: "call",
+        title: "Call it from an event",
+        body: [
+          "In Events, add an action that calls the endpoint. Use match on the result to handle success and failure; Studio offers “Add missing match arms” when a case is left out.",
+        ],
+        action: { label: "Open Events", run: "show-events" },
+      },
+      {
+        id: "mocks",
+        title: "Give every endpoint a mock answer",
+        body: [
+          "In Preview, open Scenarios and add an answer for each endpoint: a success, an error, or a delay. They are saved next to the app as <app>.mocks.json, so they go into Git with the source.",
+        ],
+        action: { label: "Open Preview", run: "show-preview" },
+        done: (c) => {
+          if (!c.view) return false;
+          const eps = endpointsOf(c.view);
+          return eps.length > 0 && unmockedEndpoints(eps, c.mocks)?.length === 0;
+        },
+      },
+      {
+        id: "run",
+        title: "Run it and read the Trace",
+        body: [
+          "Run the preview, trigger the call (for example, scan a badge from the simulator) and watch the request and the mock answer appear in the Trace.",
+        ],
+        done: (c) => c.visited.has("preview"),
+      },
+    ],
+  },
+  {
+    id: "sign_publish",
+    title: "Sign and publish a package",
+    blurb: "Create a signing key, make stations trust it, and ship a signed package",
+    steps: [
+      {
+        id: "key",
+        title: "Create a signing key",
+        body: [
+          "Stations only run packages signed by a key they trust. Studio creates the key in your user folder, never in the project, so it cannot end up in Git.",
+        ],
+        action: { label: "Set up signing…", run: "signing" },
+        done: (c) => c.keys > 0,
+      },
+      {
+        id: "trust",
+        title: "Make the stations trust it",
+        body: [
+          "Each station needs the key's public half in its trusted_keys.toml and the key id in station.toml. The signing setup writes the file for you (to a USB stick or a shared folder) and gives you the lines to paste.",
+        ],
+        action: { label: "Set up signing…", run: "signing" },
+        done: (c) => c.trustSaved,
+      },
+      {
+        id: "check",
+        title: "Clear the checklist",
+        body: [
+          "Publish checks the app first: no errors, a higher version than last time, and a mock for every endpoint. Fix what it lists; “Bump to …” raises the version for you.",
+        ],
+        action: { label: "Publish…", run: "publish" },
+        done: (c) => c.hasDoc && c.errors === 0,
+      },
+      {
+        id: "publish",
+        title: "Publish signed",
+        body: [
+          "Choose the LAN share your stations poll (or a folder), pick your key under “Sign with”, and publish. Leave the sequence number automatic: stations refuse a package older than the one they run.",
+        ],
+        action: { label: "Publish…", run: "publish" },
+        done: (c) => c.published,
+      },
+      {
+        id: "station",
+        title: "Check it on a station",
+        body: [
+          "The station picks up the package at its next poll. A signed package runs without the “UNSIGNED DEV PACKAGE” pill, and the station's log records its version, sequence and trust level. To check a package by hand, run gembarq-c verify with your trusted_keys.toml: it prints “DEV-SIGNED · key dev:…”.",
+          "If the station refuses the package, the signing setup lists the usual reasons and fixes.",
+        ],
+      },
+    ],
+  },
+  {
+    id: "input_flow",
+    title: "Lead operators through fields",
+    blurb: "Use InputFlow so fields unlock one after another as they are filled",
+    steps: [
+      {
+        id: "example",
+        title: "See it working",
+        body: [
+          "The guided entry example has a flow of fields: each one unlocks when the one before is done, and Backspace in an empty field goes back.",
+        ],
+        action: { label: "Open the example", run: "example:guided_entry" },
+      },
+      {
+        id: "template",
+        title: "Start from a template",
+        body: ["“Sign-in with InputFlow” adds a station with a badge field, a PIN field and a button already in a flow."],
+        action: { label: "Add a screen…", run: "add-screen" },
+        done: (c) => hasBehavior(c.view, "InputFlow"),
+      },
+      {
+        id: "steps",
+        title: "Choose the fields and their order",
+        body: [
+          "Select the flow in the outline. Its steps setting lists the fields in order; fields left out stay free to edit. Give a text field a pattern (Inspector → pattern presets) and turn on auto-advance to move on as soon as it matches.",
+        ],
+        action: { label: "Open Layout", run: "show-layout" },
+      },
+      {
+        id: "try",
+        title: "Try it with the keyboard",
+        body: ["In Preview, type into the first field and press Enter. Clear a field and press Backspace again to step back."],
+        action: { label: "Open Preview", run: "show-preview" },
+        done: (c) => c.visited.has("preview"),
+      },
+    ],
+  },
+];
+
+export function guideById(id: string): Guide | undefined {
+  return GUIDES.find((g) => g.id === id);
+}
+
+/** Which steps are done: ticked by hand, or shown done by the app. */
+export function stepsDone(guide: Guide, ctx: GuideContext, ticked: ReadonlySet<string>): boolean[] {
+  return guide.steps.map((s) => ticked.has(s.id) || (s.done?.(ctx) ?? false));
+}
+
+/** The first step not done, or the last step when all are. */
+export function currentStep(done: readonly boolean[]): number {
+  const i = done.indexOf(false);
+  return i === -1 ? done.length - 1 : i;
+}
+
+// --- Progress (ticked steps), per guide in localStorage ---
+
+const PROGRESS_KEY = "gembarq.studio.guide:";
+
+function storage(): Storage | null {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function loadTicked(guideId: string): Set<string> {
+  try {
+    const raw = storage()?.getItem(PROGRESS_KEY + guideId);
+    const ids: unknown = raw ? JSON.parse(raw) : [];
+    return new Set(Array.isArray(ids) ? ids.filter((x): x is string => typeof x === "string") : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function saveTicked(guideId: string, ticked: ReadonlySet<string>): void {
+  try {
+    const s = storage();
+    if (!s) return;
+    if (ticked.size === 0) s.removeItem(PROGRESS_KEY + guideId);
+    else s.setItem(PROGRESS_KEY + guideId, JSON.stringify([...ticked]));
+  } catch {
+    /* storage full or blocked: progress is a convenience */
+  }
+}

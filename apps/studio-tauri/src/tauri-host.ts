@@ -4,10 +4,12 @@ import type {
   ExternalChange,
   PublishRequest,
   PublishResult,
+  KeyTrust,
   SaveResult,
   SigningKey,
   StudioFile,
   StudioHost,
+  TrustFileWrite,
 } from "@gembarq/studio-ide";
 
 const cmd = (name: string) => `plugin:gembarq-studio|${name}`;
@@ -80,6 +82,22 @@ export class TauriStudioHost implements StudioHost {
 
   signingKeys(): Promise<SigningKey[]> {
     return invoke<SigningKey[]>(cmd("signing_keys"));
+  }
+
+  keyFolder(): Promise<string | null> {
+    return invoke<string | null>(cmd("key_folder"));
+  }
+
+  createSigningKey(name: string): Promise<KeyTrust> {
+    return invoke<KeyTrust>(cmd("create_signing_key"), { name });
+  }
+
+  keyTrust(name: string): Promise<KeyTrust> {
+    return invoke<KeyTrust>(cmd("key_trust"), { name });
+  }
+
+  saveTrustFile(name: string): Promise<TrustFileWrite | null> {
+    return invoke<TrustFileWrite | null>(cmd("save_trust_file"), { name });
   }
 
   pickFolder(): Promise<string | null> {

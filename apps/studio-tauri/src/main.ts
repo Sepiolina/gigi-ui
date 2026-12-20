@@ -5,6 +5,8 @@ import { EXAMPLES, pickHost, startEngine } from "./boot.js";
 import { isTauri } from "./tauri-host.js";
 
 declare global {
+  /** `package.json` version, set by `vite.config.ts`. */
+  const __STUDIO_VERSION__: string;
   interface Window {
     /** The mounted Studio (browser dev mode only; used by the Playwright suite). */
     __gembarqStudio?: StudioApi;
@@ -41,6 +43,7 @@ async function main(): Promise<void> {
       engine,
       onTitle: setTitle,
       examples: EXAMPLES,
+      version: __STUDIO_VERSION__,
       onReady: (a: StudioApi) => {
         api = a;
         if (!isTauri()) window.__gembarqStudio = a;

@@ -46,6 +46,25 @@ export interface SigningKey {
   readonly keyId: string;
 }
 
+/** A key and what a station needs to trust it (A-34). */
+export interface KeyTrust extends SigningKey {
+  /** The secret key file. It stays on this computer and is never committed. */
+  readonly keyFile: string;
+  /** `<name>.trusted_keys.toml` next to it: the public half, safe to copy to stations. */
+  readonly publicFile: string;
+  /** `trusted_keys.toml` text listing only this key. */
+  readonly trustedKeysToml: string;
+}
+
+/** What {@link StudioHost.saveTrustFile} wrote. */
+export interface TrustFileWrite {
+  readonly path: string;
+  /** `false` when the file already listed the key. */
+  readonly added: boolean;
+  /** Keys in the file now. */
+  readonly keys: number;
+}
+
 /** Build + pack + sign. */
 export interface PublishRequest {
   /** Current source text and its file name (`line7.gembarq`). */
@@ -124,6 +143,17 @@ export interface StudioHost {
   writeCompanion?(sourcePath: string, fileName: string, text: string): Promise<SaveResult>;
   /** Dev signing keys found in the user's key folder. Hosts that cannot publish leave it out. */
   signingKeys?(): Promise<SigningKey[]>;
+  /** The user's key folder, or `null` if there is none (A-34). */
+  keyFolder?(): Promise<string | null>;
+  /** Creates a dev signing key `name` in the key folder; rejects a taken or invalid name (A-34). */
+  createSigningKey?(name: string): Promise<KeyTrust>;
+  /** Key `name`'s id and public half (A-34). */
+  keyTrust?(name: string): Promise<KeyTrust>;
+  /**
+   * Asks for a folder and adds key `name` to the `trusted_keys.toml` there, keeping the keys it
+   * already lists (A-34). `null` if cancelled.
+   */
+  saveTrustFile?(name: string): Promise<TrustFileWrite | null>;
   /** Folder picker for Publish. `null` if cancelled. */
   pickFolder?(): Promise<string | null>;
   /** Build + pack + sign → folder or LAN share. */
@@ -241,6 +271,45 @@ export class MemoryStudioHost implements StudioHost {
 
   async signingKeys(): Promise<SigningKey[]> {
     return this.keys;
+  }
+
+  async keyFolder(): Promise<string | null> {
+    return "/home/me/.config/gembarq/keys";
+  }
+
+  async createSigningKey(name: string): Promise<KeyTrust> {
+    if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(name)) {
+      throw new Error("Use lower-case letters, digits, `.`, `_` and `-`, starting with a letter or digit.");
+    }
+    if (this.keys.some((k) => k.name === name)) throw new Error(`A key named \`${name}\` already exists. Pick another name.`);
+    const hex = textHash(name).replace(/[^0-9a-f]/g, "").padEnd(16, "0").slice(0, 16);
+    this.keys = [...this.keys, { name, keyId: `dev:${hex}` }].sort((a, b) => a.name.localeCompare(b.name));
+    return this.keyTrust(name);
+  }
+
+  async keyTrust(name: string): Promise<KeyTrust> {
+    const k = this.keys.find((x) => x.name === name);
+    if (!k) throw new Error(`No key named \`${name}\``);
+    const folder = "/home/me/.config/gembarq/keys";
+    return {
+      ...k,
+      keyFile: `${folder}/${name}.ed25519`,
+      publicFile: `${folder}/${name}.trusted_keys.toml`,
+      trustedKeysToml: `[[keys]]\nkey_id = "${k.keyId}"\nalg = "Ed25519"\npublic_key = "PUBLIC-${name}"\n`,
+    };
+  }
+
+  /** Key ids written by {@link saveTrustFile}, per folder. */
+  readonly trustFiles = new Map<string, string[]>();
+
+  async saveTrustFile(name: string): Promise<TrustFileWrite | null> {
+    const dir = this.nextFolder;
+    if (dir === null) return null;
+    const { keyId } = await this.keyTrust(name);
+    const ids = this.trustFiles.get(dir) ?? [];
+    const added = !ids.includes(keyId);
+    if (added) this.trustFiles.set(dir, [...ids, keyId]);
+    return { path: joinPath(dir, "trusted_keys.toml"), added, keys: ids.length + (added ? 1 : 0) };
   }
 
   async pickFolder(): Promise<string | null> {
