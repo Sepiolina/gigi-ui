@@ -29,6 +29,20 @@ export type Selection =
   | { readonly kind: "event"; readonly event: EventView; readonly scope: string }
   | { readonly kind: "decl"; readonly node: NodeRef; readonly span: Span; readonly name: string; readonly what: string };
 
+/**
+ * Something to add from a heading's + button (A-39): the Inspector shows the matching form.
+ * `scope` is `"global"` / `"app"` or a station name.
+ */
+export type AddTarget =
+  | { readonly what: "field"; readonly scope: string }
+  | { readonly what: "behavior"; readonly scope: string };
+
+/** The + button's words for an add target. */
+export function addLabel(t: AddTarget): string {
+  if (t.what === "field") return t.scope === "global" ? "Add a global field" : `Add a local field to ${t.scope}`;
+  return t.scope === "app" ? "Add an app behavior" : `Add a behavior to ${t.scope}`;
+}
+
 /** A row of the project tree. */
 export interface OutlineItem {
   /** Unique key: the node path, or `group:<…>` for headings. */
@@ -41,10 +55,14 @@ export interface OutlineItem {
   readonly path?: string;
   readonly span?: Span;
   readonly children: readonly OutlineItem[];
+  /** A heading's + button (A-39). */
+  readonly add?: AddTarget;
 }
 
-function group(key: string, label: string, children: OutlineItem[]): OutlineItem[] {
-  return children.length ? [{ key: `group:${key}`, label, kind: "group", children }] : [];
+/** A heading; it is left out while empty unless it offers an add button that keeps it. */
+function group(key: string, label: string, children: OutlineItem[], add?: AddTarget, keepEmpty = false): OutlineItem[] {
+  if (!children.length && !keepEmpty) return [];
+  return [{ key: `group:${key}`, label, kind: "group", children, ...(add ? { add } : {}) }];
 }
 
 function fieldItem(f: FieldView, kind: string): OutlineItem {
@@ -80,8 +98,8 @@ function widgetItem(w: WidgetView): OutlineItem {
 
 function stationItem(s: StationView): OutlineItem {
   const children = [
-    ...group(`${s.name}/local`, "Local state", s.locals.map((f) => fieldItem(f, "local"))),
-    ...group(`${s.name}/behaviors`, "Behaviors", s.behaviors.map(behaviorItem)),
+    ...group(`${s.name}/local`, "Local state", s.locals.map((f) => fieldItem(f, "local")), { what: "field", scope: s.name }),
+    ...group(`${s.name}/behaviors`, "Behaviors", s.behaviors.map(behaviorItem), { what: "behavior", scope: s.name }),
     ...group(`${s.name}/layout`, "Layout", s.widgets.map(widgetItem)),
     ...group(`${s.name}/events`, "Events", s.events.map(eventItem)),
   ];
@@ -112,10 +130,10 @@ export function buildOutline(view: ViewModel): OutlineItem[] {
   return [
     ...app,
     ...group("config", "Config", view.config.map((f) => fieldItem(f, "config"))),
-    ...group("global", "Global state", view.globals.map((f) => fieldItem(f, "global"))),
+    ...group("global", "Global state", view.globals.map((f) => fieldItem(f, "global")), { what: "field", scope: "global" }, true),
     ...group("types", "Types", [...view.enums.map(decl("enum")), ...view.types.map(decl("type"))]),
     ...group("apis", "APIs", view.apis.map(decl("api"))),
-    ...group("behaviors", "App behaviors", view.behaviors.map(behaviorItem)),
+    ...group("behaviors", "App behaviors", view.behaviors.map(behaviorItem), { what: "behavior", scope: "app" }, true),
     ...group("events", "App events", view.events.map(eventItem)),
     ...group("stations", "Stations", view.stations.map(stationItem)),
   ];

@@ -17,7 +17,7 @@
     writableByOptions,
     fieldTypeChoices,
   } from "../model/inspector.js";
-  import type { Selection } from "../model/outline.js";
+  import { addLabel, type AddTarget, type Selection } from "../model/outline.js";
   import { widgetInfo } from "../model/catalog.js";
   import FieldEditor from "./FieldEditor.svelte";
   import PropEditor from "./PropEditor.svelte";
@@ -33,9 +33,15 @@
     run: (cmd: EditCommand) => Promise<string | null>;
     /** Opens the helper on an event (A-36); absent when no model server can be reached. */
     onAskHelper?: ((ev: EventView, scope: string) => void) | undefined;
+    /** A form opened from an outline heading's + button or the buttons here (A-39). */
+    adding?: AddTarget | null;
+    /** Shows an add form. */
+    onAdd?: (target: AddTarget) => void;
+    /** Leaves the add form. */
+    onCancelAdd?: () => void;
   }
 
-  let { view, selection, readOnly, run, onAskHelper }: Props = $props();
+  let { view, selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd }: Props = $props();
 
   let newBehaviorKind = $state("");
   let newBehaviorName = $state("");
@@ -144,10 +150,19 @@
   }
 </script>
 
+{#snippet addButtons(targets: AddTarget[])}
+  {#if onAdd}
+    <div class="add-buttons">
+      {#each targets as t (t.what + t.scope)}
+        <button class="btn small" disabled={readOnly} onclick={() => onAdd(t)}><Icon name="plus" size={12} /> {addLabel(t).replace(/ to \S+$/, "")}</button>
+      {/each}
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet addBehaviorForm(scope: Scope, kinds: string[])}
   <form class="add-behavior" onsubmit={(e) => addBehavior(e, scope)}>
-    <h4>Add behavior</h4>
-    <select aria-label="Behavior kind" bind:value={newBehaviorKind} disabled={readOnly}>
+    <select aria-label="Behavior kind" value={newBehaviorKind} onchange={(e) => (newBehaviorKind = e.currentTarget.value)} disabled={readOnly}>
       <option value="">Kind…</option>
       {#each kinds as k (k)}<option value={k}>{k}</option>{/each}
     </select>
@@ -162,12 +177,33 @@
     <p class="readonly-note"><Icon name="warning" size={14} /> <span>Read-only: the text has errors.</span></p>
   {/if}
 
-  {#if selection === null || selection.kind === "app"}
+  {#if adding}
+    {@const station = adding.scope === "global" || adding.scope === "app" ? null : adding.scope}
+    <div class="insp-head">
+      <span class="insp-icon" aria-hidden="true"><Icon name={adding.what === "field" ? "field" : "behavior"} /></span>
+      <div class="insp-title">
+        <h3>{adding.what === "field" ? (station ? "New local field" : "New global field") : "New behavior"}</h3>
+        <p class="where">{station ? `In ${station}` : adding.what === "field" ? "Shared by all screens" : "Runs for the whole app"}</p>
+      </div>
+    </div>
+    {#if adding.what === "field"}
+      <FieldEditor
+        field={null}
+        writableOptions={station ? null : writableByOptions(view)}
+        typeChoices={fieldTypeChoices(view)}
+        {readOnly}
+        onSave={upsertField(station ? { station } : "global")}
+      />
+    {:else}
+      {@render addBehaviorForm(station ? { station } : "app", behaviorKinds(station ? "station" : "app"))}
+    {/if}
+    {#if onCancelAdd}<button class="btn small cancel-add" onclick={onCancelAdd}>Cancel</button>{/if}
+  {:else if selection === null || selection.kind === "app"}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name="app" /></span>
-      <div class="insp-title"><h3>App</h3><p class="where">Nothing selected — showing the app</p></div>
+      <div class="insp-title"><h3>App</h3><p class="where">{selection ? "The whole app" : "Nothing selected — showing the app"}</p></div>
     </div>
-    <p class="hint empty-hint">Select a widget on the canvas or a row in the outline to edit it here.</p>
+    {#if !selection}<p class="hint empty-hint">Pick a widget on the canvas or a row in the outline to edit it here.</p>{/if}
     {#if view.app}
       <dl class="facts">
         <dt>Name</dt><dd>{view.app.nameSrc}</dd>
@@ -175,11 +211,7 @@
         {#if view.app.start}<dt>Start</dt><dd>{view.app.start}</dd>{/if}
       </dl>
     {/if}
-    <section>
-      <h4>Add global field</h4>
-      <FieldEditor field={null} writableOptions={writableByOptions(view)} typeChoices={fieldTypeChoices(view)} {readOnly} onSave={upsertField("global")} />
-    </section>
-    {@render addBehaviorForm("app", behaviorKinds("app"))}
+    {@render addButtons([{ what: "field", scope: "global" }, { what: "behavior", scope: "app" }])}
   {:else if selection.kind === "widget"}
     {@const w = selection.widget}
     {@const info = widgetInfo(w.kind)}
@@ -262,11 +294,7 @@
         onCommit={setProp(s.node)}
       />
     </section>
-    <section>
-      <h4>Add local field</h4>
-      <FieldEditor field={null} writableOptions={null} typeChoices={fieldTypeChoices(view)} {readOnly} onSave={upsertField({ station: s.name })} />
-    </section>
-    {@render addBehaviorForm({ station: s.name }, behaviorKinds("station"))}
+    {@render addButtons([{ what: "field", scope: s.name }, { what: "behavior", scope: s.name }])}
   {:else if selection.kind === "event"}
     {@const ev = selection.event}
     {@const evScope = selection.scope}
@@ -298,7 +326,7 @@
     </div>
   {/if}
 
-  {#if docTarget}
+  {#if docTarget && !adding}
     <div class="describe">
       <label for="insp-doc"><h4>Description</h4></label>
       <textarea
@@ -315,7 +343,7 @@
     </div>
   {/if}
 
-  {#if renameTarget}
+  {#if renameTarget && !adding}
     <form class="rename" onsubmit={rename}>
       <h4>Rename</h4>
       <input aria-label="New name" bind:value={renameDraft} disabled={readOnly} spellcheck="false" />

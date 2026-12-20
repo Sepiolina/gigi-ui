@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { OutlineItem } from "../model/outline.js";
+  import { addLabel, type AddTarget, type OutlineItem } from "../model/outline.js";
   import { countLabel, type ProblemCount } from "../model/problems.js";
   import { widgetInfo } from "../model/catalog.js";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -13,9 +13,11 @@
     onToggle: (key: string) => void;
     /** Problem counts per station name (A-33). */
     counts?: ReadonlyMap<string, ProblemCount>;
+    /** A heading's + button (A-39): the Inspector shows the add form. */
+    onAdd?: (target: AddTarget) => void;
   }
 
-  let { items, selected, collapsed, onSelect, onToggle, counts }: Props = $props();
+  let { items, selected, collapsed, onSelect, onToggle, counts, onAdd }: Props = $props();
   let query = $state("");
 
   /** Rows whose label (or a descendant's) matches the filter; ancestors stay for context. */
@@ -78,6 +80,10 @@
           </button>
         {:else}
           <span class="label heading">{item.label}<span class="count">{item.children.length}</span></span>
+          {#if item.add && onAdd}
+            {@const target = item.add}
+            <button class="icon-btn small tree-add" aria-label={addLabel(target)} title={addLabel(target)} onclick={() => onAdd(target)}><Icon name="plus" size={13} /></button>
+          {/if}
         {/if}
       </div>
       {#if item.children.length && open}

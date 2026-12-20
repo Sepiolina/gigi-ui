@@ -12,8 +12,8 @@ async function settled(page: Page): Promise<void> {
 test.beforeEach(async ({ page }) => {
   await page.goto("/?example=mes_station_rest");
   await expect(page.getByRole("tree")).toBeVisible();
-  // Studio opens in Design view (A-32); these tests work with the code below the canvas.
-  await page.getByRole("radio", { name: "Split" }).click();
+  // Studio opens without the code (A-32); these tests work with the code below the canvas.
+  await page.getByRole("button", { name: "Code below" }).click();
 });
 
 test("editing a prop in the Inspector changes exactly one line of text", async ({ page }) => {
@@ -55,7 +55,7 @@ test("syntax errors make the visual panes read-only until fixed", async ({ page 
   // The status bar opens the Problems tab of the bottom panel.
   await page.getByRole("button", { name: /^Problems: [1-9]\d* errors?,/ }).click();
   await expect(page.getByRole("region", { name: "Problems", exact: true })).toContainText("syntax");
-  await page.getByRole("radio", { name: "Split" }).click();
+  await page.getByRole("button", { name: "Code below" }).click();
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect(page.getByText("Text has errors — fix to resume visual editing.")).toBeHidden();
@@ -80,11 +80,15 @@ test("panels hide with the keyboard and the layout survives a reload", async ({ 
   const code = page.getByRole("region", { name: "Text view" });
   await page.keyboard.press("ControlOrMeta+b");
   await expect(tree).toBeHidden();
+  // The Inspector starts closed until something is picked (A-39); Ctrl+Alt+B toggles it.
+  await expect(inspector).toBeHidden();
+  await page.keyboard.press("ControlOrMeta+Alt+b");
+  await expect(inspector).toBeVisible();
   await page.keyboard.press("ControlOrMeta+Alt+b");
   await expect(inspector).toBeHidden();
   await page.keyboard.press("ControlOrMeta+j");
   await expect(code).toBeHidden();
-  await expect(page.getByRole("radio", { name: "Design" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Code below" })).toHaveAttribute("aria-pressed", "false");
 
   // Wider canvas: the frame grows with the freed space.
   const canvas = page.getByRole("region", { name: "Layout Canvas" });
@@ -95,26 +99,29 @@ test("panels hide with the keyboard and the layout survives a reload", async ({ 
   await expect(tree).toBeHidden();
   await expect(inspector).toBeHidden();
 
-  // The activity bar brings the outline back; Code mode fills the centre with the text.
+  // The activity bar brings the outline back; the Code place fills the centre with the text.
   await page.getByRole("button", { name: "Outline" }).click();
   await expect(tree).toBeVisible();
-  await page.getByRole("radio", { name: "Code" }).click();
+  await page.getByRole("tablist", { name: "Places" }).getByRole("tab", { name: "Code" }).click();
   await expect(code).toBeVisible();
   await expect(canvas).toBeHidden();
 });
 
 test("click a widget in the palette to add it after the selection; pick from quick choices", async ({ page }) => {
   await page.getByRole("button", { name: "Button #sign_in" }).click();
-  const canvas = page.getByRole("region", { name: "Layout Canvas" });
-  await canvas.getByRole("searchbox", { name: "Find a widget" }).fill("title");
-  await expect(canvas.getByRole("button", { name: "Badge", exact: true })).toBeHidden();
-  await canvas.getByRole("button", { name: "Heading", exact: true }).click();
+  // The widget list takes the outline's place in the left column (A-39).
+  await page.getByRole("region", { name: "Layout Canvas" }).getByRole("button", { name: "Widgets" }).click();
+  const widgets = page.getByRole("navigation", { name: "Widgets" });
+  await widgets.getByRole("searchbox", { name: "Find a widget" }).fill("title");
+  await expect(widgets.getByRole("button", { name: "Badge", exact: true })).toBeHidden();
+  await widgets.getByRole("button", { name: "Heading", exact: true }).click();
   // The new Heading lands right after the Button and is selected.
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Heading");
   await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toMatch(/Button#sign_in\([^)]*\)\s*Heading\(text: "Heading"\)/);
 
   // Built-in enums get a dropdown next to the text field.
+  await page.getByRole("tab", { name: "Outline" }).click();
   await page.getByRole("button", { name: "Button #sign_in" }).click();
   await inspector.getByRole("combobox", { name: "Choose variant" }).selectOption("Variant.Ghost");
   await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain("variant: Variant.Ghost");

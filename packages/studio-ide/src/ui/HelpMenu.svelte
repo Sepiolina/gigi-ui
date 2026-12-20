@@ -4,7 +4,7 @@
   import type { StudioExample } from "./api.js";
   import Icon from "./Icon.svelte";
 
-  /** The top bar's Help menu (A-34): guides, signing setup, shortcuts, examples and About. F1 opens it. */
+  /** The top bar's Help menu (A-34): guides, signing setup, shortcuts, examples and About. F1 opens it. Export docs moved to the File menu (A-39). */
   interface Props {
     guides: readonly Guide[];
     examples: readonly StudioExample[];
@@ -14,11 +14,9 @@
     onShortcuts: () => void;
     onExample: (ex: StudioExample) => void;
     onAbout: () => void;
-    /** Write Markdown docs next to the open file (A-35); omitted when no file is open or the host cannot write. */
-    onDocs?: () => void;
   }
 
-  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onExample, onAbout, onDocs }: Props = $props();
+  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onExample, onAbout }: Props = $props();
   const uid = $props.id();
   let root = $state<HTMLElement | undefined>(undefined);
   let button = $state<HTMLButtonElement | undefined>(undefined);
@@ -89,9 +87,6 @@
       {/each}
       <hr />
       <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>Set up signing…</b><small>Keys and station trust files</small></span></button>
-      {#if onDocs}
-        <button role="menuitem" tabindex="-1" onclick={() => choose(onDocs)}><Icon name="diagram" size={14} /><span><b>Export docs…</b><small>Markdown pages with diagrams in docs/</small></span></button>
-      {/if}
       <button role="menuitem" tabindex="-1" onclick={() => choose(onShortcuts)}><Icon name="keyboard" size={14} /><span><b>Keyboard shortcuts</b></span><kbd>Ctrl /</kbd></button>
       {#if examples.length > 0}
         <hr />

@@ -45,35 +45,40 @@ async function commit(input: Locator, text: string): Promise<void> {
 test("build a minimal scan station visually: the text equals the golden file", async ({ page }) => {
   await page.goto("/?example=new_app");
   await expect(page.getByRole("tree")).toBeVisible();
-  await page.getByRole("radio", { name: "Split" }).click();
+  await page.getByRole("button", { name: "Code below" }).click();
   const canvas = page.getByRole("region", { name: "Layout Canvas" });
   const frame = canvas.locator(".frame");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
 
-  // State and behavior through the Inspector.
+  // State and behavior through the Inspector: picking the station opens it (A-39).
   await page.getByRole("button", { name: /^Main( \d+ warnings?)?$/ }).click();
+  await inspector.getByRole("button", { name: "Add a local field" }).click();
   await inspector.getByLabel("Field name").fill("message");
   await inspector.getByLabel("Field type").selectOption("String");
   await inspector.getByLabel("Initial value").fill('"Scan a serial number"');
   await inspector.getByRole("button", { name: "Add field" }).click();
   await expect.poll(() => docText(page)).toContain('message: String = "Scan a serial number"');
   await page.getByRole("button", { name: /^Main( \d+ warnings?)?$/ }).click();
+  await inspector.getByRole("button", { name: "Add a behavior" }).click();
   await inspector.getByLabel("Behavior kind").selectOption("KeyInput");
   await inspector.getByLabel("Behavior name").fill("scanner");
   await inspector.getByRole("button", { name: "Add", exact: true }).click();
   await expect.poll(() => docText(page)).toContain("KeyInput scanner");
 
-  // Layout: drag a Grid onto the empty station, then widgets into the Grid.
-  await expect(canvas.getByRole("button", { name: "Grid", exact: true })).toBeEnabled();
-  await pointerDrag(page, canvas.getByRole("button", { name: "Grid", exact: true }), frame, { x: 0.5, y: 0.2 });
+  // Layout: drag a Grid onto the empty station, then widgets into the Grid. The widget list
+  // takes the outline's place in the left column (A-39).
+  await canvas.getByRole("button", { name: "Widgets" }).click();
+  const widgets = page.getByRole("navigation", { name: "Widgets" });
+  await expect(widgets.getByRole("button", { name: "Grid", exact: true })).toBeEnabled();
+  await pointerDrag(page, widgets.getByRole("button", { name: "Grid", exact: true }), frame, { x: 0.5, y: 0.2 });
   const grid = frame.locator('[data-widget-id][data-widget-kind="Grid"]');
   await expect(grid).toBeVisible();
-  await pointerDrag(page, canvas.getByRole("button", { name: "StatusBanner", exact: true }), grid);
+  await pointerDrag(page, widgets.getByRole("button", { name: "StatusBanner", exact: true }), grid);
   const banner = frame.locator('[data-widget-id][data-widget-kind="StatusBanner"]');
   await expect(banner).toBeVisible();
   // A Button after the banner, then a Heading before it (left half of the banner).
-  await pointerDrag(page, canvas.getByRole("button", { name: "Button", exact: true }), banner, { x: 0.9, y: 0.5 });
-  await pointerDrag(page, canvas.getByRole("button", { name: "Heading", exact: true }), banner, { x: 0.1, y: 0.5 });
+  await pointerDrag(page, widgets.getByRole("button", { name: "Button", exact: true }), banner, { x: 0.9, y: 0.5 });
+  await pointerDrag(page, widgets.getByRole("button", { name: "Heading", exact: true }), banner, { x: 0.1, y: 0.5 });
   await expect(grid.locator("[data-widget-id]")).toHaveCount(3);
   await expect.poll(() => grid.locator("[data-widget-id]").evaluateAll((els) => els.map((e) => e.getAttribute("data-widget-kind")))).toEqual([
     "Heading",
@@ -168,7 +173,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
 test("the canvas follows breakpoints and the state preview", async ({ page }) => {
   await page.goto("/?example=mes_station_rest");
   await expect(page.getByRole("tree")).toBeVisible();
-  await page.getByRole("radio", { name: "Split" }).click();
+  await page.getByRole("button", { name: "Code below" }).click();
   const canvas = page.getByRole("region", { name: "Layout Canvas" });
   const frame = canvas.locator(".frame");
 

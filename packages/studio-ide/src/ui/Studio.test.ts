@@ -7,6 +7,18 @@ import { loadWasm, memoryStorage, readRepoFile, wasmAvailable } from "../test-ut
 import type { StudioApi } from "./api.js";
 import Studio from "./Studio.svelte";
 
+/** File → Open… (A-39: the file actions live in the File menu). */
+async function fileOpen(): Promise<void> {
+  await fireEvent.click(screen.getByRole("button", { name: "File" }));
+  await fireEvent.click(await screen.findByRole("menuitem", { name: /^Open…/ }));
+}
+
+/** The + on the outline's Global state heading (A-39). */
+async function addGlobalField(): Promise<void> {
+  await fireEvent.click(screen.getAllByRole("button", { name: "Add a global field" })[0]!);
+  await screen.findByLabelText("Field name");
+}
+
 async function mount(host: MemoryStudioHost, engine = new LocalEngineClient(loadWasm())) {
   let api: StudioApi | undefined;
   const titles: string[] = [];
@@ -26,7 +38,7 @@ describe("Studio shell", () => {
     const { api } = await mount(host, new FakeEngine() as never);
     expect(screen.getByRole("heading", { name: "Welcome to Gembarq Studio" })).toBeTruthy();
     host.nextDialogPath = "a.gembarq";
-    await fireEvent.click(screen.getAllByRole("button", { name: "Open…" })[0]!);
+    await fileOpen();
     await waitFor(() => expect(api.store?.text).toBe("hello"));
     expect(screen.getByLabelText("Text view").textContent).toContain("hello");
   });
@@ -66,6 +78,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     const { api } = await mount(host);
     await screen.findByRole("tree");
+    await addGlobalField();
     await fireEvent.input(screen.getByLabelText("Field name"), { target: { value: "shift_no" } });
     // Picking a type fills a matching starting value (A-32).
     await fireEvent.change(screen.getByLabelText("Field type"), { target: { value: "Int" } });
@@ -80,6 +93,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     const { api } = await mount(host);
     await screen.findByRole("tree");
+    await addGlobalField();
     await fireEvent.input(screen.getByLabelText("Field name"), { target: { value: "last_phase" } });
     await fireEvent.change(screen.getByLabelText("Field type"), { target: { value: "Phase" } });
     await waitFor(() => expect((screen.getByLabelText("Initial value") as HTMLInputElement).value).toMatch(/^Phase\.\w+$/));
@@ -116,7 +130,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     await waitFor(() => expect(api.store?.dirty).toBe(true));
 
     // Cancel keeps the document and its changes.
-    await fireEvent.click(screen.getByRole("button", { name: "Open…" }));
+    await fileOpen();
     const ask = await screen.findByRole("alertdialog", { name: "Save changes to mes.gembarq?" });
     await fireEvent.click(within(ask).getByRole("button", { name: "Cancel" }));
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
@@ -129,7 +143,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     expect(await closing).toBe(false);
 
     // Save writes the file, then opens the next one.
-    await fireEvent.click(screen.getByRole("button", { name: "Open…" }));
+    await fileOpen();
     await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.file?.name).toBe("other.gembarq"));
     expect(host.files.get("mes.gembarq")).toBe("// mine\n" + src);
@@ -142,8 +156,10 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const host = new MemoryStudioHost({ "mes.gembarq": src + "\nstation {{\n" }, "mes.gembarq");
     await mount(host);
     expect(await screen.findByText(/Text has errors/)).toBeTruthy();
-    expect(screen.getByText("Read-only: the text has errors.")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Add field" }) as HTMLButtonElement).disabled).toBe(true);
+    await fireEvent.keyDown(window, { key: "b", ctrlKey: true, altKey: true });
+    expect(await screen.findByText("Read-only: the text has errors.")).toBeTruthy();
+    const inspector = screen.getByRole("complementary", { name: "Inspector" });
+    expect((within(inspector).getByRole("button", { name: "Add a global field" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("hides and resizes panels from the keyboard and remembers the layout", async () => {
@@ -151,24 +167,28 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     await mount(host);
     const tree = await screen.findByRole("tree");
     const left = tree.closest(".side") as HTMLElement;
-    const inspector = screen.getByRole("complementary", { name: "Inspector" }).closest(".side") as HTMLElement;
+    const inspector = screen.getByRole("complementary", { name: "Inspector", hidden: true }).closest(".side") as HTMLElement;
     const text = screen.getByLabelText("Text view");
+    const codeBelow = screen.getByRole("button", { name: "Code below" });
     expect(left.hidden).toBe(false);
-    expect(inspector.hidden).toBe(false);
-    // First run opens in Design view: the code panel starts closed (A-32).
+    // First run: the Inspector waits until something is picked (A-39), and the code panel
+    // starts closed (A-32).
+    expect(inspector.hidden).toBe(true);
     expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(true);
-    expect(screen.getByRole("radio", { name: "Design" }).getAttribute("aria-checked")).toBe("true");
+    expect(codeBelow.getAttribute("aria-pressed")).toBe("false");
 
     await fireEvent.keyDown(window, { key: "b", ctrlKey: true });
     await waitFor(() => expect(left.hidden).toBe(true));
     await fireEvent.keyDown(window, { key: "b", ctrlKey: true, altKey: true });
+    await waitFor(() => expect(inspector.hidden).toBe(false));
+    await fireEvent.keyDown(window, { key: "b", ctrlKey: true, altKey: true });
     await waitFor(() => expect(inspector.hidden).toBe(true));
     await fireEvent.keyDown(window, { key: "j", ctrlKey: true });
     await waitFor(() => expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(false));
-    expect(screen.getByRole("radio", { name: "Split" }).getAttribute("aria-checked")).toBe("true");
+    expect(codeBelow.getAttribute("aria-pressed")).toBe("true");
     await fireEvent.keyDown(window, { key: "j", ctrlKey: true });
     await waitFor(() => expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(true));
-    expect(screen.getByRole("radio", { name: "Design" }).getAttribute("aria-checked")).toBe("true");
+    expect(codeBelow.getAttribute("aria-pressed")).toBe("false");
 
     // Arrow keys on the outline's edge resize it.
     await fireEvent.keyDown(window, { key: "b", ctrlKey: true });
@@ -176,7 +196,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     await fireEvent.keyDown(handle, { key: "ArrowRight" });
     await waitFor(() => expect(handle.getAttribute("aria-valuenow")).toBe("256"));
 
-    const saved = JSON.parse(localStorage.getItem("gembarq.studio.layout.v1") ?? "{}");
+    const saved = JSON.parse(localStorage.getItem("gembarq.studio.layout.v2") ?? "{}");
     expect(saved).toMatchObject({ leftOpen: true, rightOpen: false, bottomOpen: false, leftWidth: 256 });
   });
 
@@ -189,7 +209,64 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     await fireEvent.click(status);
     expect((await screen.findByRole("region", { name: "Problems" })).textContent).toContain("syntax");
     expect(screen.getByLabelText("Text view").hidden).toBe(true);
-    await fireEvent.click(screen.getByRole("radio", { name: "Split" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Code below" }));
     await waitFor(() => expect(screen.getByLabelText("Text view").hidden).toBe(false));
+  });
+
+  it("opens the Inspector when something is picked and keeps it until closed (A-39)", async () => {
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
+    await mount(host);
+    await screen.findByRole("tree");
+    const side = screen.getByRole("complementary", { name: "Inspector", hidden: true }).closest(".side") as HTMLElement;
+    expect(side.hidden).toBe(true);
+    await fireEvent.click(screen.getByRole("button", { name: "Button #sign_in" }));
+    await waitFor(() => expect(side.hidden).toBe(false));
+    expect(within(side).getByRole("heading", { level: 3 }).textContent).toContain("Button");
+    // It stays open while picking other things, and closes from its header.
+    await fireEvent.click(screen.getByRole("button", { name: "TextInput #badge" }));
+    expect(side.hidden).toBe(false);
+    await fireEvent.click(screen.getByRole("button", { name: "Hide inspector" }));
+    await waitFor(() => expect(side.hidden).toBe(true));
+  });
+
+  it("adds a behavior to a station from the outline's + button (A-39)", async () => {
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
+    const { api } = await mount(host);
+    await screen.findByRole("tree");
+    await fireEvent.click(screen.getByRole("button", { name: "Add a behavior to ShopFloor" }));
+    expect((await screen.findByRole("heading", { level: 3, name: "New behavior" })).textContent).toBe("New behavior");
+    const kind = screen.getByLabelText("Behavior kind") as HTMLSelectElement;
+    await fireEvent.change(kind, { target: { value: "Timer" } });
+    await fireEvent.input(screen.getByLabelText("Behavior name"), { target: { value: "blink" } });
+    await fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(api.store?.text).toMatch(/station ShopFloor[\s\S]*Timer blink/));
+  });
+
+  it("has Code as a place of its own and comes back as it was (A-39)", async () => {
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
+    await mount(host);
+    await screen.findByRole("tree");
+    const text = screen.getByLabelText("Text view");
+    const places = within(screen.getByRole("tablist", { name: "Places" }));
+    await fireEvent.click(places.getByRole("tab", { name: "Code" }));
+    await waitFor(() => expect(text.hidden).toBe(false));
+    expect(places.getByRole("tab", { name: "Code" }).getAttribute("aria-selected")).toBe("true");
+    expect(places.getByRole("tab", { name: "Layout" }).getAttribute("aria-selected")).toBe("false");
+    expect(screen.queryByRole("button", { name: "Code below" })).toBeNull();
+    // Back to Layout: the code was not showing below before, so it goes away.
+    await fireEvent.click(places.getByRole("tab", { name: "Layout" }));
+    await waitFor(() => expect((text.closest(".bottom-panel") as HTMLElement).hidden).toBe(true));
+    expect(screen.getByRole("region", { name: "Layout Canvas" })).toBeTruthy();
+  });
+
+  it("shows the widget list in the left column on Layout (A-39)", async () => {
+    const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
+    await mount(host);
+    await screen.findByRole("tree");
+    await fireEvent.click(screen.getByRole("button", { name: "Widgets" }));
+    expect(await screen.findByRole("navigation", { name: "Widgets" })).toBeTruthy();
+    expect(screen.queryByRole("tree")).toBeNull();
+    await fireEvent.click(screen.getByRole("tab", { name: "Outline" }));
+    expect(await screen.findByRole("tree")).toBeTruthy();
   });
 });
