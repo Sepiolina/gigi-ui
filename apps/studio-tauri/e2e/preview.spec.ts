@@ -146,16 +146,33 @@ test("scenario editor checks the file, applies it live and saves it next to the 
   await expect(page.locator(".busy-chip")).toBeVisible();
   await expect(station(page)).toHaveText("ShopFloor", { timeout: 8000 });
 
-  // Editing the text marks the running preview stale until it restarts.
+  // An edit reaches the running app by itself, on the same screen (A-41).
   await page.getByRole("tab", { name: "Layout" }).click();
-  await page.evaluate(async () => {
-    const s = window.__gembarqStudio!.store!;
-    await s.reload(s.text.replace('title = "Shop floor"', 'title = "Shop floor 7"'));
-  });
+  const retitle = (from: string, to: string) =>
+    page.evaluate(
+      async ([a, b]) => {
+        const s = window.__gembarqStudio!.store!;
+        await s.reload(s.text.replace(a!, b!));
+      },
+      [from, to],
+    );
+  await retitle('{ label: "Active item"', '{ label: "Item now"');
   await page.getByRole("tab", { name: "Preview" }).click();
-  await expect(page.getByText("Text changed · restart to apply")).toBeVisible();
+  await expect(station(page)).toHaveText("ShopFloor");
+  await expect(app.getByText("Item now")).toBeVisible();
+
+  // With live apply off, an edit waits for Apply edits.
+  await page.getByLabel("Apply edits live").uncheck();
+  await retitle('{ label: "Item now"', '{ label: "Item in hand"');
+  await expect(page.getByText("Text changed", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Apply edits" }).click();
+  await expect(page.getByText("Text changed", { exact: true })).toBeHidden();
+  await expect(app.getByText("Item in hand")).toBeVisible();
+  await expect(station(page)).toHaveText("ShopFloor");
+  await page.getByLabel("Apply edits live").check();
+
+  // Restart starts over from the first screen.
   await page.getByRole("button", { name: "Restart" }).click();
-  await expect(page.getByText("Text changed · restart to apply")).toBeHidden();
   await expect(station(page)).toHaveText("Login");
 });
 

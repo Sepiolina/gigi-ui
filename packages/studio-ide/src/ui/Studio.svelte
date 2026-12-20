@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import type { DiagnosticView, DiagramStyle, EditCommand, Snapshot, Span } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
@@ -552,10 +552,36 @@
     pick(path);
   }
 
+  /** The running preview, for the Event Sheet's ▶ (A-41). */
+  let previewPane = $state<{ runEvent: (scope: string | null, index: number, values: readonly string[]) => Promise<string | null> } | undefined>(undefined);
+
+  /** ▶ on an Event Sheet row: show the preview and run that event there (A-41). */
+  async function runFromSheet(scope: string | null, index: number, values: string[]): Promise<void> {
+    previewOpened = true;
+    showPane("preview");
+    await tick();
+    const pp = previewPane;
+    if (!pp) return;
+    const err = await pp.runEvent(scope, index, values);
+    if (err) notice = { kind: err.startsWith("It did not run") ? "info" : "error", text: err };
+  }
+
   /** A diagram box was clicked: select what it stands for (A-35). */
   function selectFromDiagram(path: string): void {
     const hit = selectionAt(index, path);
     if (hit) pick(hit.path);
+  }
+
+  /** Whether a path is an event or a step inside one (it has a row in the Event Sheet). */
+  function inSheet(path: string): boolean {
+    return selectionAt(index, path)?.selection.kind === "event";
+  }
+
+  /** A diagram box was opened: show its row in the Event Sheet (A-41). */
+  function openSheetFromDiagram(path: string): void {
+    if (layout.codeOnly) setLayout(withViewMode(layout, "split"));
+    showPane("events");
+    pick(path);
   }
 
   /** A diagram box was opened: show its code below the diagram. */
@@ -1283,7 +1309,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => pick(p)} onScope={(sc) => {
+            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => pick(p)} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1298,6 +1324,8 @@
               exportFile={host.exportFile?.bind(host)}
               onSelectSource={selectFromDiagram}
               onRevealSource={revealFromDiagram}
+              {inSheet}
+              onOpenSheet={openSheetFromDiagram}
               onNotice={(kind, text) => (notice = { kind, text })}
               {diagramStyle}
               onStyle={(st) => {
@@ -1309,6 +1337,7 @@
           {#if previewOpened}
             {#key store}
               <PreviewPane
+                bind:this={previewPane}
                 hidden={pane !== "preview"}
                 {store}
                 host={docHost}
@@ -1320,6 +1349,7 @@
                 bind:rows={traceRows}
                 bind:logs={logRows}
                 bind:simOpen={layout.simOpen}
+                bind:liveApply={layout.liveApply}
               />
             {/key}
           {/if}

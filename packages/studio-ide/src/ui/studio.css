@@ -570,6 +570,16 @@ input[type="search"]:not(:where(.gembarq-root, .gembarq-root *)) { font-family: 
 .sheet .row.add-row > .act-cell { flex-direction: row; flex-wrap: wrap; gap: 6px; padding: 4px 10px 10px; }
 .sheet .head { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .sheet .head .tools { margin-left: auto; display: inline-flex; gap: 4px; }
+/* ▶ runs one event in the preview (A-41). */
+.sheet .run-event { display: inline-grid; place-items: center; width: 22px; height: 22px; padding: 0; border-radius: 11px; border: 1px solid var(--st-border); background: var(--st-panel); color: var(--st-ok); cursor: pointer; }
+.sheet .run-event:hover:not(:disabled) { background: var(--st-ok-soft); border-color: var(--st-ok); }
+.sheet .run-event[aria-expanded="true"] { background: var(--st-ok-soft); border-color: var(--st-ok); }
+.sheet .run-event:disabled { opacity: .45; cursor: default; }
+.sheet .run-form { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: var(--st-r); background: var(--st-ok-soft); }
+.sheet .run-form label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+.sheet .run-form .run-name { font-family: var(--st-mono); color: var(--st-muted); }
+.sheet .run-form input { height: 24px; min-width: 120px; padding: 0 6px; border: 1px solid var(--st-border-strong); border-radius: var(--st-r-sm); background: var(--st-input); color: var(--st-fg); font: inherit; }
+
 .sheet .kw { color: var(--st-violet); font-family: var(--st-mono); font-weight: 650; font-size: 12px; }
 .sheet .label-tag { font-family: var(--st-mono); color: var(--st-muted); font-size: 11.5px; padding: 1px 6px; border-radius: 9px; background: var(--st-hover); }
 .sheet .conds { display: flex; flex-direction: column; gap: 4px; }
@@ -636,10 +646,15 @@ button.add:hover:not(:disabled) { color: var(--st-accent); border-color: var(--s
 .run-state.running { color: var(--st-ok); }
 .run-state.running .status-dot { background: var(--st-ok); box-shadow: 0 0 0 3px var(--st-ok-soft); }
 .chip-label { font-size: 11.5px; color: var(--st-subtle); }
-.station-chip, .busy-chip, .stale-chip, .mock-pill { display: inline-flex; align-items: center; font-size: 11.5px; height: 22px; border-radius: 11px; padding: 0 9px; border: 1px solid var(--st-border-strong); white-space: nowrap; }
+.station-chip, .busy-chip, .stale-chip, .applied-chip, .mock-pill { display: inline-flex; align-items: center; font-size: 11.5px; height: 22px; border-radius: 11px; padding: 0 9px; border: 1px solid var(--st-border-strong); white-space: nowrap; }
 .station-chip { font-family: var(--st-mono); background: var(--st-raised); color: var(--st-fg); }
 .busy-chip { color: var(--st-warn); border-color: transparent; background: var(--st-warn-soft); }
 .stale-chip { color: var(--st-warn); background: var(--st-warn-soft); border-color: transparent; font-weight: 550; }
+/* A-41: edits reach the running app. */
+.applied-chip { color: var(--st-ok); background: var(--st-ok-soft); border-color: transparent; font-weight: 550; animation: applied-fade 1.6s ease-out forwards; }
+@keyframes applied-fade { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+.live-apply { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--st-muted); margin-right: 8px; white-space: nowrap; cursor: pointer; }
+
 .mock-pill { color: var(--st-accent); background: var(--st-accent-soft); border-color: transparent; font-weight: 700; font-size: 10.5px; letter-spacing: 0.06em; }
 .preview-problem { margin: 0; padding: 6px 14px; background: var(--st-error-soft); color: var(--st-fg); border-bottom: 1px solid var(--st-border); }
 .preview-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; flex: 1 1 0; }
@@ -737,6 +752,7 @@ button.add:hover:not(:disabled) { color: var(--st-accent); border-color: var(--s
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
+  .applied-chip { animation: none; }
 }
 
 /* Problems shown where they are (A-33): a red dot opens the messages and their quick fixes. */

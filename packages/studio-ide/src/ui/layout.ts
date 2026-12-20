@@ -33,6 +33,8 @@ export interface StudioLayout {
   simOpen: boolean;
   /** The Timeline also shows the runtime trace and the simulator's activity (A-40). */
   engineDetails: boolean;
+  /** Edits reach the running Preview by themselves, on the same screen (A-41). */
+  liveApply: boolean;
 }
 
 /** v2 (A-39): the Inspector starts closed and the widget list moved into the left column. */
@@ -60,6 +62,7 @@ export const DEFAULT_LAYOUT: StudioLayout = {
   bottomTab: "code",
   simOpen: true,
   engineDetails: false,
+  liveApply: true,
 };
 
 export function clamp(n: number, lim: { min: number; max: number }): number {
@@ -98,6 +101,7 @@ export function parseLayout(raw: string | null | undefined): StudioLayout {
         : DEFAULT_LAYOUT.bottomTab,
     simOpen: bool("simOpen"),
     engineDetails: bool("engineDetails"),
+    liveApply: bool("liveApply"),
   };
 }
 

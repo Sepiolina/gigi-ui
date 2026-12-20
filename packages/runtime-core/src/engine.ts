@@ -49,6 +49,7 @@ import {
   makeOk,
   makeTagged,
   RuntimeFault,
+  sameShape,
   type RuntimeValue,
 } from "./value.js";
 
@@ -84,7 +85,24 @@ export interface RuntimeOptions {
   readonly trace?: TraceLog;
   /** Log levels per category (A-38); the Station sends them at boot. Default: `info`. */
   readonly logLevels?: LogLevels;
+  /**
+   * Carry on from an earlier run of the same app after an edit (A-41): the start events do not
+   * fire again, the named screen opens without its `enter` event, and kept values replace the
+   * initial ones where the field still exists with the same shape.
+   */
+  readonly resume?: RuntimeResume;
 }
+
+/** What {@link GembarqRuntime.snapshotState} keeps across an edit (A-41). */
+export interface RuntimeResume {
+  /** The screen that was open, by name. */
+  readonly station: string | null;
+  readonly globals: Readonly<Record<string, RuntimeValue>>;
+  readonly locals: Readonly<Record<string, RuntimeValue>>;
+}
+
+/** What {@link GembarqRuntime.runHandler} did (A-41). */
+export type RunHandlerResult = "started" | "conditions" | "not_here";
 
 type ScopeState = "active" | "exiting" | "disposed";
 
@@ -198,6 +216,7 @@ export class GembarqRuntime {
   private readonly triggerFifo: TriggerEvent[] = [];
   private drainingFifo = false;
   private readonly inFlightRuns = new Set<Promise<void>>();
+  private readonly resume: RuntimeResume | undefined;
 
   constructor(options: RuntimeOptions) {
     this.ir = options.ir;
@@ -206,6 +225,7 @@ export class GembarqRuntime {
     this.trace = options.trace ?? new TraceLog();
     this.behaviors = options.behaviors ?? createDefaultBehaviorRegistry();
     this.keySource = options.keySource;
+    this.resume = options.resume;
     this.logger = new RuntimeLogger(this.host, this.clock, options.logLevels ?? {}, { app: this.ir.app.name });
 
     const providedConfig = options.config ?? {};
@@ -235,6 +255,14 @@ export class GembarqRuntime {
     for (const g of this.ir.globals) {
       this.globalValues[g.slot] = deepClone(evalExpr(g.init, initEnv));
     }
+    const resume = this.resume;
+    if (resume) {
+      for (const g of this.ir.globals) {
+        if (g.name in resume.globals && sameShape(resume.globals[g.name]!, this.globalValues[g.slot]!)) {
+          this.globalValues[g.slot] = deepClone(resume.globals[g.name]!);
+        }
+      }
+    }
 
     const appScope: ScopeRuntime = {
       kind: "app",
@@ -262,6 +290,16 @@ export class GembarqRuntime {
     }
 
     this.instantiateBehaviors(appScope, this.ir.app_scope.behaviors);
+    if (resume) {
+      // An edit was applied: no start events, and the same screen stays open.
+      const at = this.ir.stations.findIndex((st) => st.name === resume.station);
+      this.trace.record(this.clock.now(), "app:resume", at >= 0 ? (resume.station ?? "") : "start station");
+      this.logger.log("screen", "info", "Edits applied", { screen: at >= 0 ? resume.station : null });
+      if (at >= 0) this.enterStation(at, resume.locals);
+      else this.enterStation(this.ir.app.start_station);
+      this.flushUi();
+      return;
+    }
     this.logger.log("screen", "info", "App started", {
       start: this.ir.stations[this.ir.app.start_station]?.name ?? null,
     });
@@ -387,6 +425,57 @@ export class GembarqRuntime {
   /** Returns the active station's IR definition, or `null` if not started / disposed. */
   getCurrentStationDef(): IrStation | null {
     return this.stationScope?.stationDef ?? null;
+  }
+
+  /** The values {@link RuntimeOptions.resume} keeps across an edit (A-41). */
+  snapshotState(): RuntimeResume {
+    const globals: Record<string, RuntimeValue> = {};
+    for (const g of this.ir.globals) globals[g.name] = deepClone(this.globalValues[g.slot] ?? null);
+    const locals: Record<string, RuntimeValue> = {};
+    const st = this.stationScope;
+    for (const l of st?.stationDef?.locals ?? []) locals[l.name] = deepClone(st!.locals[l.slot] ?? null);
+    return { station: this.currentStationName, globals, locals };
+  }
+
+  /**
+   * Runs one handler as if its trigger had fired (Studio's ▶, A-41): the guard and the policy
+   * apply as usual, and no other handler hears it. A `change` handler gets the current value as
+   * both old and new when no binders are given.
+   */
+  runHandler(
+    scope: "app" | "station",
+    handlerId: number,
+    binders: readonly RuntimeValue[] = [],
+  ): RunHandlerResult {
+    const sc = scope === "app" ? this.appScope : this.stationScope;
+    const hs = sc?.handlerStates.get(handlerId);
+    if (this.disposed || !sc || !hs || sc.state !== "active") return "not_here";
+    let args = binders;
+    const t = hs.handler.trigger;
+    if (t.kind === "change" && args.length === 0) {
+      const cur = this.readPlace(t.place, this.stationScope);
+      args = [deepClone(cur), deepClone(cur)];
+    }
+    this.trace.record(this.clock.now(), "trigger", `run ${hs.eventName}`);
+    const guardBindings = this.evaluateGuard(sc, hs.handler, args);
+    if (guardBindings === null) {
+      this.logger.log("event", "info", `Skipped, the conditions are not met: ${hs.eventName}`, {
+        event: hs.eventName,
+        ...this.screenField(sc),
+      });
+      return "conditions";
+    }
+    const draining = this.drainingFifo;
+    this.drainingFifo = true;
+    try {
+      this.applyPolicyAndStart(sc, hs, args, guardBindings, 0, false);
+    } finally {
+      this.drainingFifo = draining;
+    }
+    // Then what the run queued (changes, cascades), in order.
+    if (!draining) this.drainFifo();
+    this.flushUi();
+    return "started";
   }
 
   /** Reads the current value of any `global` or `local` [`IrPlace`]. */
@@ -755,7 +844,7 @@ export class GembarqRuntime {
     this.stationScope = null;
   }
 
-  private enterStation(stationId: number): void {
+  private enterStation(stationId: number, keep?: Readonly<Record<string, RuntimeValue>>): void {
     const app = this.appScope;
     const def = this.ir.stations[stationId];
     if (!app || !def) return;
@@ -787,6 +876,9 @@ export class GembarqRuntime {
     const initEnv = this.makePureEnv(st, new Map());
     for (const local of def.locals) {
       st.locals[local.slot] = deepClone(evalExpr(local.init, initEnv));
+      if (keep && local.name in keep && sameShape(keep[local.name]!, st.locals[local.slot]!)) {
+        st.locals[local.slot] = deepClone(keep[local.name]!);
+      }
     }
 
     for (const handler of def.handlers) {
@@ -816,6 +908,8 @@ export class GembarqRuntime {
       this.focusRequest = focusId !== undefined ? { widget: focusId, epoch } : null;
     }
     this.trace.record(this.clock.now(), "station:enter", `${def.name} epoch=${epoch}`);
+    // Kept after an edit: the screen did not open again, so no log line and no `enter` event.
+    if (keep) return;
     this.logger.log("screen", "info", `Screen opened: ${def.name}`, { screen: def.name });
 
     // Step 9: dispatch station.enter (may be async under B's cancellation token).
@@ -888,8 +982,11 @@ export class GembarqRuntime {
   private enqueueTrigger(ev: TriggerEvent): void {
     if (this.disposed) return;
     this.triggerFifo.push(ev);
-    if (this.drainingFifo) return;
+    this.drainFifo();
+  }
 
+  private drainFifo(): void {
+    if (this.drainingFifo) return;
     this.drainingFifo = true;
     try {
       while (this.triggerFifo.length > 0 && !this.disposed) {

@@ -33,6 +33,8 @@
     logs?: LogRow[];
     /** Simulator / Scenarios side panel shown (bindable). */
     simOpen?: boolean;
+    /** Edits reach the running app by themselves (bindable, A-41). */
+    liveApply?: boolean;
   }
 
   let {
@@ -47,6 +49,7 @@
     rows = $bindable([]),
     logs = $bindable([]),
     simOpen = $bindable(true),
+    liveApply = $bindable(true),
   }: Props = $props();
 
   const MAX_ROWS = 5000;
@@ -56,6 +59,12 @@
   let ir = $state.raw<IrApp | null>(null);
   let runningVersion = $state<number | null>(null);
   let starting = $state(false);
+  let applying = $state(false);
+  /** Why the newest text is not running (it does not compile), shown on the stale chip. */
+  let held = $state<string | null>(null);
+  /** Shown for a moment after an edit reached the app. */
+  let appliedFlash = $state(false);
+  let flashTimer: ReturnType<typeof setTimeout> | null = null;
   let problem = $state<string | null>(null);
   let side = $state<"simulator" | "scenarios">("simulator");
   let mocksText = $state("");
@@ -81,25 +90,100 @@
     mocksLoaded = true;
   }
 
-  async function build(): Promise<IrApp | null> {
+  /** Builds the current text: the IR, or why it does not compile. */
+  async function compile(): Promise<{ ir: IrApp } | { error: string }> {
     await store.settled();
-    if (!store.snapshot.parseOk) {
-      problem = "The text has errors. Fix them to run the preview.";
-      return null;
-    }
+    if (!store.snapshot.parseOk) return { error: "The text has errors. Fix them to run the preview." };
     const raw = await store.client.build(store.uri, sourceFile);
     const payload = raw ? (JSON.parse(raw) as { ok: boolean; ir?: IrApp | null; diagnostics?: { severity: string; message: string }[] }) : null;
     if (!payload?.ok || !payload.ir) {
       const n = payload?.diagnostics?.filter((d) => d.severity === "error").length ?? 1;
-      problem = `The app does not compile (${n} error${n === 1 ? "" : "s"} in Problems).`;
-      return null;
+      return { error: `The app does not compile (${n} error${n === 1 ? "" : "s"} in Problems).` };
     }
-    return payload.ir;
+    return { ir: payload.ir };
   }
 
+  async function build(): Promise<IrApp | null> {
+    const res = await compile();
+    if ("error" in res) {
+      problem = res.error;
+      return null;
+    }
+    return res.ir;
+  }
+
+  function currentMocks(): MockScenarioFile | null {
+    const parsed = parseScenarioFile(mocksText);
+    return parsed.ok ? parsed.file : null;
+  }
+
+  /**
+   * Sends the newest text to the running app without a restart (A-41): same screen, the values
+   * that still fit. Text that does not compile leaves the last good version running.
+   */
+  async function applyEdits(): Promise<boolean> {
+    if (applying || starting || runningVersion === null) return false;
+    applying = true;
+    try {
+      const version = viewVersion;
+      const res = await compile();
+      if (runningVersion === null) return false;
+      if ("error" in res) {
+        held = res.error;
+        return false;
+      }
+      const mocks = currentMocks();
+      if (!mocks) {
+        held = `${mocksName} has errors.`;
+        return false;
+      }
+      held = null;
+      problem = null;
+      ir = res.ir;
+      runningVersion = version;
+      client?.apply({ ir: res.ir, mocks, ...(status?.scenario ? { scenario: status.scenario } : {}) });
+      appliedFlash = true;
+      if (flashTimer) clearTimeout(flashTimer);
+      flashTimer = setTimeout(() => (appliedFlash = false), 1600);
+      return true;
+    } finally {
+      applying = false;
+    }
+  }
+
+  // Edits apply by themselves a moment after typing stops.
+  $effect(() => {
+    const v = viewVersion;
+    if (!liveApply || readOnly || runningVersion === null || v === runningVersion) return;
+    const t = setTimeout(() => void applyEdits(), 350);
+    return () => clearTimeout(t);
+  });
+
+  /**
+   * Runs one Event Sheet event in the preview (▶, A-41): starts the preview or applies the
+   * newest text first. Resolves to why it did not run, or `null`.
+   */
+  export async function runEvent(scope: string | null, index: number, binders: readonly string[]): Promise<string | null> {
+    if (readOnly) return "The preview does not run in read-only mode.";
+    if (runningVersion === null || startJob) {
+      await start();
+      if (runningVersion === null) return problem ?? "The preview did not start.";
+    } else if (runningVersion !== viewVersion) {
+      await applyEdits();
+      if (held) return held;
+    }
+    return runCmd({ kind: "run_event", scope, index, binders: [...binders] });
+  }
+
+  let startJob: Promise<void> | null = null;
+
   /** Builds the current text and (re)starts the preview with the current scenarios. */
-  async function start(): Promise<void> {
-    if (starting) return;
+  function start(): Promise<void> {
+    startJob ??= doStart().finally(() => (startJob = null));
+    return startJob;
+  }
+
+  async function doStart(): Promise<void> {
     starting = true;
     problem = null;
     try {
@@ -131,6 +215,7 @@
   function boot(next: IrApp, mocks: MockScenarioFile, version: number): void {
     rows = [];
     logs = [];
+    held = null;
     runningVersion = version;
     const scenario = status?.scenario;
     client?.load({ ir: next, mocks, ...(scenario && scenario in mocks.scenarios ? { scenario } : {}) });
@@ -142,9 +227,11 @@
     status = null;
   }
 
+  /** New scenarios reach the running app without a restart (A-41). */
   function apply(mocks: MockScenarioFile): void {
-    if (ir && runningVersion !== null) boot(ir, mocks, runningVersion);
-    else void start();
+    if (ir && runningVersion !== null) {
+      client?.apply({ ir, mocks, ...(status?.scenario ? { scenario: status.scenario } : {}) });
+    } else void start();
   }
 
   async function saveMocks(): Promise<string | null> {
@@ -184,6 +271,7 @@
   });
 
   onDestroy(() => {
+    if (flashTimer) clearTimeout(flashTimer);
     client?.stop();
     client?.dispose();
     client = null;
@@ -192,7 +280,7 @@
 
 <div class="preview-pane" class:hidden>
   <div class="preview-toolbar">
-    <button class="btn primary" onclick={start} disabled={starting || readOnly} title="Build the current text and restart">
+    <button class="btn primary" onclick={() => void start()} disabled={starting || readOnly} title="Build the current text and restart">
       <Icon name={runningVersion === null ? "play" : "restart"} size={15} />
       <span>{runningVersion === null ? "Run preview" : "Restart"}</span>
     </button>
@@ -207,10 +295,20 @@
       {#if status.busy}<span class="busy-chip">busy</span>{/if}
       {#if !simOpen}<span class="chip-label">Scenario</span><span class="station-chip">{status.scenario}</span>{/if}
     {/if}
-    {#if stale}
-      <span class="stale-chip" role="status">Text changed · restart to apply</span>
+    {#if stale && (held || !liveApply)}
+      <span class="stale-chip" role="status" title={held ?? undefined}>
+        {held ? "Has errors · running the last good version" : "Text changed"}
+      </span>
+      {#if !held}
+        <button class="btn" onclick={() => void applyEdits()} disabled={applying}>Apply edits</button>
+      {/if}
+    {:else if appliedFlash}
+      <span class="applied-chip" role="status">Edits applied</span>
     {/if}
     <span class="spacer"></span>
+    <label class="live-apply" title="Apply edits to the running app as you type. It stays on the same screen and keeps values whose type did not change.">
+      <input type="checkbox" bind:checked={liveApply} />Apply edits live
+    </label>
     <button
       class="btn toggle"
       aria-pressed={simOpen}

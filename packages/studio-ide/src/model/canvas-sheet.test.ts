@@ -1,5 +1,5 @@
-import type { IrApp } from "@gembarq/ir-types";
-import type { Snapshot, StmtView } from "@gembarq/ir-types/edit";
+import type { IrApp, IrHandler } from "@gembarq/ir-types";
+import type { EventView, Snapshot, StmtView } from "@gembarq/ir-types/edit";
 import { describe, expect, it } from "vitest";
 import { LocalEngineClient } from "../engine/client.js";
 import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
@@ -16,7 +16,7 @@ import {
   zipWidgets,
   ZOOM_STEPS,
 } from "./canvas.js";
-import { condWords, joinConditions, policyLabel, segments, splitConditions, stmtMoveIndex } from "./sheet.js";
+import { condWords, joinConditions, policyLabel, runInputs, segments, splitConditions, stmtMoveIndex } from "./sheet.js";
 import { fromWire, previewFields, toWire } from "./state-preview.js";
 
 const stmt = (kind: string, i: number): StmtView => ({
@@ -114,6 +114,18 @@ describe("event sheet model", () => {
     expect(condWords(undefined, conds, 0, "if")).toBeNull();
   });
 
+  it("asks the ▶ button for the trigger's values, prefilled from the conditions (A-41)", () => {
+    expect(runInputs({ triggerSrc: "sign_in.click" })).toEqual([]);
+    expect(runInputs({ triggerSrc: "change local.badge" })).toEqual([]);
+    expect(runInputs({ triggerSrc: "app_keys.hotkey(key)", guardSrc: "key == Key.F12" })).toEqual([
+      { name: "key", value: "F12", hint: "A key, such as F12" },
+    ]);
+    expect(runInputs({ triggerSrc: "scanner.scan(code)", guardSrc: 'local.ready, code == "SN-1"' })).toEqual([
+      { name: "code", value: "SN-1", hint: "The scanned code" },
+    ]);
+    expect(runInputs({ triggerSrc: "drop.dropped(files)" })[0]?.hint).toBe("File names, separated by commas");
+  });
+
   it("labels policies with their arguments", () => {
     const ev = {
       body: [],
@@ -185,5 +197,31 @@ describe.runIf(wasmAvailable)("event sheet words from the engine (A-40)", () => 
     const keys = snap.view.events.find((e) => e.triggerSrc.startsWith("app_keys.hotkey"))!;
     expect(keys.triggerWords).toBe("When a key is pressed");
     expect(keys.guardWords).toEqual(["the key is F12"]);
+  });
+});
+
+describe.runIf(wasmAvailable)("sheet rows line up with compiled handlers (A-41)", () => {
+  it("the ▶ button's event index is the handler's index in the IR", async () => {
+    const client = new LocalEngineClient(loadWasm());
+    for (const name of ["mes_station_rest", "tool_batch_processor", "guided_entry"]) {
+      const uri = `file:///${name}.gembarq`;
+      const snap = await client.open(uri, readRepoFile(`examples/${name}.gembarq`));
+      const raw = await client.build(uri, `${name}.gembarq`);
+      const ir = (JSON.parse(raw!) as { ir: IrApp }).ir;
+      const pairs: [EventView[], IrHandler[]][] = [
+        [snap.view.events, ir.app_scope.handlers],
+        ...snap.view.stations.map((s): [EventView[], IrHandler[]] => [s.events, ir.stations.find((x) => x.name === s.name)!.handlers]),
+      ];
+      for (const [events, handlers] of pairs) {
+        expect(handlers).toHaveLength(events.length);
+        events.forEach((ev, i) => {
+          const t = handlers[i]!.trigger;
+          const event = /\.(\w+)\s*(\(|$)/.exec(ev.triggerSrc)?.[1];
+          if ("event" in t && event) expect(t.event, `${name}: ${ev.triggerSrc}`).toBe(event);
+          const asked = runInputs(ev).map((x) => x.name);
+          if (asked.length > 0) expect(handlers[i]!.binders).toEqual(asked);
+        });
+      }
+    }
   });
 });

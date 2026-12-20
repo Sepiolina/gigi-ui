@@ -9,6 +9,8 @@ import type { KeyEventSource } from "@gembarq/runtime-core";
  */
 export type ToFrame =
   | { readonly gembarqPreview: 1; readonly type: "load"; readonly load: PreviewLoad }
+  /** An edit: the running session takes the new app on the same screen (A-41). */
+  | { readonly gembarqPreview: 1; readonly type: "apply"; readonly load: PreviewLoad }
   | { readonly gembarqPreview: 1; readonly type: "command"; readonly id: number; readonly cmd: PreviewCommand }
   | { readonly gembarqPreview: 1; readonly type: "stop" };
 
@@ -84,7 +86,15 @@ export function servePreview(opts: {
     if (ev.source !== (parent as unknown) || !isMsg(ev.data)) return;
     const m = ev.data as ToFrame;
     try {
-      if (m.type === "load") {
+      if (m.type === "apply" && session) {
+        const s = session;
+        unmount?.();
+        unmount = null;
+        s.apply(m.load);
+        unmount = mount(s);
+        post({ type: "started", configErrors: s.configErrors });
+        schedule();
+      } else if (m.type === "load" || m.type === "apply") {
         stop();
         const s = new PreviewSession(m.load, opts.keySource ? { keySource: opts.keySource() } : {});
         session = s;
@@ -151,7 +161,7 @@ export class PreviewClient {
         case "ready": {
           // First load, or the frame reloaded (dev server, crash): replay the last `load`.
           const queued = this.queued.splice(0);
-          if (this.ready || !queued.some((q) => q.type === "load")) {
+          if (this.ready || !queued.some((q) => q.type === "load" || q.type === "apply")) {
             if (this.lastLoad) queued.unshift(this.lastLoad);
           }
           this.ready = true;
@@ -195,16 +205,24 @@ export class PreviewClient {
   }
 
   load(load: PreviewLoad): void {
-    this.queued = this.queued.filter((q) => q.type !== "load");
+    this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
     this.failWaiting();
     const m: ToFrame = { gembarqPreview: 1, type: "load", load };
     this.lastLoad = m;
     this.send(m);
   }
 
+  /** Applies an edit to the running app, keeping its screen and values (A-41). */
+  apply(load: PreviewLoad): void {
+    this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
+    // A frame that reloads boots the new app from the start.
+    this.lastLoad = { gembarqPreview: 1, type: "load", load };
+    this.send({ gembarqPreview: 1, type: "apply", load });
+  }
+
   stop(): void {
     this.lastLoad = null;
-    this.queued = this.queued.filter((q) => q.type !== "load");
+    this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
     this.send({ gembarqPreview: 1, type: "stop" });
   }
 

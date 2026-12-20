@@ -123,3 +123,42 @@ export function condWords(words: readonly string[] | undefined, conds: readonly 
   if (!w) return null;
   return lead ? `${lead} ${w}` : w;
 }
+
+/** One value the ▶ button asks for before it runs an event (A-41). */
+export interface RunInput {
+  /** The binder's name in the trigger (`code`, `key`, `files`). */
+  readonly name: string;
+  /** Prefilled from a condition such as `key == Key.F12`. */
+  readonly value: string;
+  readonly hint: string;
+}
+
+/**
+ * The values an event's trigger hands to it (`on scanner.scan(code)` → `code`), for the ▶ form.
+ * A `change` event needs none: it gets the field's current value.
+ */
+export function runInputs(ev: Pick<EventView, "triggerSrc" | "guardSrc">): RunInput[] {
+  const src = ev.triggerSrc.trim();
+  if (src.startsWith("change")) return [];
+  const m = /\(([^()]*)\)\s*$/.exec(src);
+  if (!m) return [];
+  const names = m[1]!.split(",").map((n) => n.trim()).filter(Boolean);
+  const event = /\.(\w+)\s*\(/.exec(src)?.[1] ?? "";
+  const conds = splitConditions(ev.guardSrc ?? "");
+  return names.map((name) => {
+    let value = "";
+    for (const c of conds) {
+      const eq = new RegExp(`^${name}\\s*==\\s*(.+)$`).exec(c.trim());
+      if (!eq) continue;
+      const rhs = eq[1]!.trim();
+      value = /^Key\.\w+$/.test(rhs) ? rhs.slice(4) : /^".*"$/.test(rhs) ? rhs.slice(1, -1) : rhs;
+      break;
+    }
+    const hint =
+      event === "hotkey" ? "A key, such as F12" :
+      event === "scan" ? "The scanned code" :
+      event === "dropped" ? "File names, separated by commas" :
+      "Text, a number, or JSON";
+    return { name, value, hint };
+  });
+}
