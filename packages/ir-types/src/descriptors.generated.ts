@@ -518,6 +518,68 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "expressions": {},
       "host_capabilities": []
     },
+    "Log": {
+      "kind": "Log",
+      "version": 1,
+      "singleton": "log",
+      "scopes": [
+        "app"
+      ],
+      "props": {},
+      "triggers": {},
+      "actions": {
+        "debug": {
+          "args": [
+            {
+              "name": "msg",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "error": {
+          "args": [
+            {
+              "name": "msg",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "info": {
+          "args": [
+            {
+              "name": "msg",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "warn": {
+          "args": [
+            {
+              "name": "msg",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        }
+      },
+      "expressions": {},
+      "host_capabilities": []
+    },
     "Timer": {
       "kind": "Timer",
       "version": 1,
@@ -671,6 +733,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
   },
   "singletons": {
     "audio": "AudioCue",
+    "log": "Log",
     "toast": "Toast"
   },
   "common_widget_props": {

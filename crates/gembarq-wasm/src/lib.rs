@@ -513,7 +513,7 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&versions_json()).unwrap();
         assert_eq!(v["ir_version"], 1);
         assert_eq!(v["lang_version"], 1);
-        assert_eq!(v["behavior_count"], 9);
+        assert_eq!(v["behavior_count"], 10);
     }
 
     #[test]

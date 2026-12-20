@@ -7,6 +7,7 @@ import { httpClientBehavior } from "./http-client.js";
 import { httpStreamBehavior } from "./http-stream.js";
 import { inputFlowBehavior } from "./input-flow.js";
 import { keyInputBehavior } from "./key-input.js";
+import { logBehavior } from "./log.js";
 import { timerBehavior } from "./timer.js";
 import { toastBehavior } from "./toast.js";
 
@@ -17,10 +18,11 @@ export * from "./http-client.js";
 export * from "./http-stream.js";
 export * from "./input-flow.js";
 export * from "./key-input.js";
+export * from "./log.js";
 export * from "./timer.js";
 export * from "./toast.js";
 
-/** Creates a [`BehaviorRegistry`] populated with all 9 built-in v1 behaviors (RFC-001 §10.9, A-31). */
+/** Creates a [`BehaviorRegistry`] populated with all 10 built-in v1 behaviors (RFC-001 §10.9, A-31, A-38). */
 export function createDefaultBehaviorRegistry(): BehaviorRegistry {
   return new BehaviorRegistry()
     .register(audioCueBehavior)
@@ -30,6 +32,7 @@ export function createDefaultBehaviorRegistry(): BehaviorRegistry {
     .register(httpStreamBehavior)
     .register(inputFlowBehavior)
     .register(keyInputBehavior)
+    .register(logBehavior)
     .register(timerBehavior)
     .register(toastBehavior);
 }

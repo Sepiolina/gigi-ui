@@ -142,6 +142,7 @@ fn need_words(kind: &str) -> &'static str {
         "AudioCue" => "Speaker or buzzer",
         "Toast" => "On-screen messages",
         "InputFlow" => "Guided input order (no hardware)",
+        "Log" => "Log files on the station",
         _ => "",
     }
 }

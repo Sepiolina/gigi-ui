@@ -10,6 +10,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use crate::duration::parse_duration;
+use crate::logging::{LogConfig, RawLog};
 
 /// Configuration error with a message suitable for the Station boot error screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,6 +41,8 @@ pub struct StationConfig {
     pub profiles: BTreeMap<String, ProfileConfig>,
     /// Folders that `FileWatcher` may watch, by `config` key.
     pub watch: WatchConfig,
+    /// Logging (`[log]`, A-38).
+    pub log: LogConfig,
     /// Directory that relative paths in this file are resolved against.
     pub base_dir: PathBuf,
 }
@@ -139,6 +142,8 @@ struct RawConfig {
     profiles: BTreeMap<String, RawProfile>,
     #[serde(default)]
     watch: RawWatch,
+    #[serde(default)]
+    log: RawLog,
 }
 
 #[derive(Deserialize)]
@@ -320,6 +325,7 @@ impl StationConfig {
             );
         }
 
+        let log = LogConfig::from_raw(raw.log, |p| resolve(p))?;
         let watch = WatchConfig {
             allowed_dirs: raw
                 .watch
@@ -337,6 +343,7 @@ impl StationConfig {
             config: raw.config,
             profiles,
             watch,
+            log,
             base_dir: base_dir.to_path_buf(),
         })
     }

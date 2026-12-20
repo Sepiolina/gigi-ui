@@ -42,6 +42,25 @@ headers = { "X-Api-Key" = "dev" }
 
 Relative paths are resolved against the folder of `station.toml`. Without `GEMBARQ_STATION_TOML` the Station reads `%ProgramData%\Gembarq\station.toml` (Windows) or `/etc/gembarq/station.toml` (Linux).
 
+## Logs
+
+The Station writes one rotating log, `station.log`, with its own lines and the app's: the author's `log.info("…")` lines (category `app`), app start and screens (`screen`), events that ran, were ignored while busy or failed (`event`) and API calls with endpoint, status and time (`api`; never request or response bodies). Fields whose name looks secret (`password`, `token`, `api_key`, `authorization`, …) are written as `[redacted]`. Settings live in `station.toml`, all optional:
+
+```toml
+[log]
+level       = "info"         # off | error | warn | info | debug | trace (default info)
+folder      = 'D:\Gembarq\logs' # default: %LOCALAPPDATA%\com.gembarq.station\logs, ~/.local/share/com.gembarq.station/logs
+max_file_mb = 10             # rotate at this size (1–1024)
+keep_files  = 10             # rotated files kept (1–1000)
+format      = "text"         # text | json (one object per line, for log collectors)
+
+[log.categories]             # per category, overriding `level`
+api   = "debug"
+event = "warn"
+```
+
+A text line reads `2026-12-20T14:55:01.123Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes app="MES Station (REST)" endpoint=login event=login method=POST ms=42 screen=Login status=200`. The levels are sent to the app at boot, so lines a level would drop never cross the IPC boundary. A broken `[log]` section stops the boot like any other config error; logging itself falls back to the defaults so the error is logged. Studio's Preview shows the same lines in its **Log** tab.
+
 ## Build installers
 
 ```sh

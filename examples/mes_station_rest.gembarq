@@ -116,14 +116,17 @@ station Login {
             set global.operator_id = s.operator_id
             set global.operator_name = s.display_name
             set global.line_id = local.line
+            log.info("Signed in {s.operator_id} on line {local.line}")
             goto ShopFloor
           }
           Err(Status(401, _)) => {
             set local.error = "Unknown badge"
+            log.warn("Unknown badge {local.badge}")
             audio.play(Cue.Fail)
           }
           Err(e) => {
             set local.error = "Sign-in failed: {e.message}"
+            log.error("Sign-in failed: {e.message}")
             audio.play(Cue.Fail)
           }
         }

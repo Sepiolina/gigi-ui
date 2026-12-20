@@ -59,6 +59,7 @@
     download: "M12 3v12M7 10l5 5 5-5M4 19h16",
     expand: "m7 9 5 5 5-5M7 4l5 5 5-5",
     filter: "M3 5h18l-7 8v6l-4 2v-8L3 5Z",
+    log: "M6 3h9l4 4v14H6V3ZM14 3v5h5M9 12h7M9 16h7",
   } as const;
   export type IconName = keyof typeof ICONS;
 </script>

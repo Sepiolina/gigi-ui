@@ -458,6 +458,7 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 | `KeyInput` | app / station | `hotkeys: [Key…]`, `wedge: { prefix?, suffix, min_length, max_gap }` | `hotkey(key)`, `scan(code)` | `clear()` | — |
 | `audio` (singleton `AudioCue`) | app | `volume` | — | `play(Cue)` | — |
 | `toast` (singleton `Toast`) | app | `position`, `duration` | — | `info/success/warn/error(msg)` | — |
+| `log` (singleton `Log`, A-38) | app | — | — | `info/warn/error/debug(msg)`, written to the station log (§10.11) | — |
 | `InputFlow` (A-31) | station | `steps: [widget…]`, `auto_advance`, `back_on_empty`, `reopen_done` | `completed`, `step_changed(step)` | `next()`, `back()`, `restart()` | `step: Int`, `done: Bool` |
 
 **Guided-input widget props (A-31):** `TextInput` adds `pattern` (a regex the whole value must match), `max_length`, `hint` (help text under the field), `auto_advance` and `keep_value`; `NumberInput` adds `hint` and `keep_value`; `Select` and `Toggle` add `auto_advance` and `keep_value`. `pattern` and `max_length` also apply outside a flow (the browser limits the length and the field is marked invalid). `auto_advance` and `keep_value` only matter on a widget listed in an `InputFlow`'s `steps` (§9.11).
@@ -735,6 +736,7 @@ flowchart LR
   - **Problems:** each problem shows its help line ("Fix: …", backticked names as code), a **What does E2001 mean?** button that opens the explain page (WASM `explain`), and fix-its as before; problem dots show the same. The **Strict checks** toggle in the Problems header turns W50xx warnings into errors in the panel, dots and counts (`gembarq.studio.strict`; the store re-publishes its snapshot).
   - **Helper:** rewrites **one event** from a sentence. Entry points: **Ask the helper…** in the Inspector for a selected event, and **Fix with helper** on a problem dot for an error inside an event that has no fix-it (it starts as "Fix this problem: …"). The prompt is a short language sheet plus the names in scope with their types (screen locals, widgets, behaviors, globals, config, APIs with endpoint signatures, enums, types, screens for `goto`) and the event as written. The answer's first ```gembarq block replaces the event (re-indented), the whole file is compiled under a scratch URI, and syntax errors anywhere or errors inside the event go back to the model as "line N of the event: message (fix: help)"; at most three answers. A compiling answer shows as a line diff; **Apply** is one undoable edit and is refused if the file changed meanwhile. Nothing is sent until the author asks, and nothing is changed until Apply.
   - **Model server:** any OpenAI-compatible `/chat/completions` server **on this computer** (default `http://localhost:11434/v1`, Ollama; llama.cpp's `llama-server` works too), saved as `gembarq.studio.helper`. Other hosts are refused in Studio and in the desktop command `helper_chat`, which posts with redirects and proxies turned off (the Studio page itself cannot reach the network). Browser dev mode posts directly, so Ollama needs `OLLAMA_ORIGINS` set to the page's origin. The memory host answers from a scripted queue for tests.
+- **Log tab** (A-38): the bottom panel's **Log** tab shows what the Preview's app would write to the station log, with every category at debug: time since start, level, category, the line and its fields. A filter box, **Show** (lowest level shown, default info), **From** (App, Screens, Events, API), Follow, Copy and Clear; the tab's badge counts errors, or else warnings. The Event Sheet reads `log.warn(x)` as "Log a warning x", and **+ Action** offers "Log: write a line / warning / error / detail".
 - **DocumentStore** (A-17) holds one document. Text-view edits are applied locally at once and sent to the worker in order against the engine's version, so typing never waits for WASM. Command and format edits are computed on the engine's text and rebased over edits typed meanwhile, so both sides always hold the same text. The single undo stack lives in the store (CodeMirror's own history is off); an undo step is one minimal edit back to the earlier text, whatever pane made the change. The snapshot (view, diagnostics, tokens) is published when the worker has caught up.
 - **Files** (A-18) go through a `StudioHost`: the desktop shell's `gembarq-studio` plugin (native dialogs, save with a BLAKE3 expected-hash check and atomic rename, a watcher on the open file with a polling fallback), the File System Access API in browser dev mode, or memory in tests. A save over a disk version Studio has not loaded is refused as a conflict. The WASM engine is built for the web by `scripts/build-wasm.mjs` and loaded in the worker; the Studio CSP adds `'wasm-unsafe-eval'` (A-19).
 
@@ -999,7 +1001,7 @@ The renderer shows the step number in a chip before the label (a lock when locke
 
 ### 10.2 Boot sequence
 
-1. Load `station.toml` (machine-wide; §10.11). Initialize logging (rotating files).
+1. Load `station.toml` (machine-wide; §10.11). Initialize logging from its `[log]` table (rotating files, levels per category, A-38). A `[log]` table that does not parse stops the boot like any other config error; a `station.toml` that cannot be read at all leaves logging on its defaults and logs why.
 2. Build the seams from config: `PackageSource`, `TrustVerifier`, `ApiTransport` (+ credential profiles).
 3. `PackageSource.fetch` → `TrustVerifier.verify` (§11.4) → check `requires` (runtime range, behaviors, host capabilities) → resolve `config` keys (missing required key = boot error screen, not a crash).
 4. Build the **network allowlist** from the manifest's declared APIs plus the resolved `base_url`s.
@@ -1021,7 +1023,7 @@ The renderer shows the step number in a chip before the label (a lock when locke
 | `file_read_text` | `{ file: HandleId, max_bytes }` → `String` | — |
 | `watch_start` / `watch_stop` | `{ scope_id, watch_key, pattern, stable_ms, mode }` | `Channel<WatchEvent>` (`file_ready(FileHandle)`, `error`) |
 | `audio_play` | `{ cue }` → `()` | — |
-| `log` | `{ level, fields }` → `()` | — |
+| `log` | `{ level, fields }` → `()`; `fields.category` is `app`, `screen`, `event` or `api` (anything else is `app`), `fields.msg` is the line; the rest are written as key=value pairs, secrets redacted (A-38) | — |
 | `pkg_status` | `()` → `PackageInfo` | `Channel<PkgUpdate>` (`update_available` / `rejected`) |
 | `pkg_apply` | `()` → `()` (shuts the package down; the webview then calls `boot` again) | — |
 | `drop_subscribe` | `()` → `()` | `Channel<DropEvent>` (`{ x, y, files }`, physical pixels) |
@@ -1141,7 +1143,20 @@ ca_file   = ""                              # optional extra CA
 
 [watch]
 allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
+
+[log]                                       # A-38; every key is optional
+level      = "info"                         # off | error | warn | info | debug | trace
+folder     = 'D:\Gembarq\logs'              # default: the OS log folder for com.gembarq.station
+max_file_mb = 10                            # a file is rotated at this size (1 – 1024)
+keep_files = 10                             # rotated files kept (1 – 1000)
+format     = "text"                         # text | json (one object per line)
+
+[log.categories]                            # overrides per category
+api  = "debug"                              # app | screen | event | api | host
+host = "warn"
 ```
+
+**Logging (A-38).** The log has five categories: **app** (the app's own `log.info/warn/error/debug("…")` calls), **screen** (app start, screen changes, boot and package problems), **event** (each event's start and end with its outcome and time, failures, events ignored while busy, dropped from a full queue or restarted), **api** (each call's API, endpoint, method, status and time, or why it failed; request and response bodies are never logged) and **host** (the Station's own Rust side). `boot` sends `logLevels` (every category but `host`), so the runtime does not even build a line the station would drop. Unknown keys, levels and categories are config errors that list the valid choices. Fields whose names look like secrets (password, secret, token, api key, authorization, cookie, credential, private key; case, `-` and `_` ignored) are written as `[redacted]` at any depth. A text line reads `2026-12-20T08:30:00.042Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes endpoint=login event=login method=POST ms=42 screen=Login status=200`. The app's `log.*` calls also go to the trace as `log` events; the automatic lines do not, so golden traces are unchanged.
 
 ---
 
@@ -1405,6 +1420,7 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 | **PR-17** | Studio panels and plain-language pickers *(added after the plan; A-27, A-28)* | Activity bar, collapsible and resizable panels, shared bottom panel, Design / Split / Code modes, status bar, saved layout; plain-language palette, trigger and action pickers, Inspector prop ordering and enum dropdowns | Vitest for layout parsing and the catalog; shell tests; Playwright updates |
 | **PR-23** | Readable errors and the helper *(added after the plan; A-36)* | Error report format, primary syntax errors, help lines and did-you-mean fix-its, codes E2002 – E2006, explain pages, strict checks W5001 – W5005, `check --format json --strict`, `explain`, `corpus`; Studio help lines, explain dialog, strict toggle and the one-event helper | Sema snapshots and explain-page tests; corpus unit tests; Vitest for the helper loop against the real compiler; Playwright with scripted model answers |
 | **PR-24** | Official diagram style *(added after the plan; A-37)* | `DiagramStyle`, official event flowcharts with yes/no questions in plain words, Mermaid neutral/step, `docs --style`; Studio style switch, fixed-port ELK layout, classic symbols, black-and-white drawing and export | Rust tests that every official decision has exactly Yes and No and reads as a question; Vitest for port positions and No branches placed right; Playwright for the switch |
+| **PR-25** | App logging *(added after the plan; A-38)* | `Log` singleton (`log.info/warn/error/debug`), runtime logs for start, screens, events and API calls, `station.toml` `[log]` (level, folder, size, files kept, format, per-category levels) with redaction, `logLevels` in `BootInfo`; Studio Log tab, catalog and Event Sheet wording | Rust tests for config parsing, redaction and line format; Station command test; Vitest for the runtime's lines on the REST example; Playwright for the Log tab and the Event Sheet row |
 
 ```mermaid
 flowchart LR

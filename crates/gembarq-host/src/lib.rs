@@ -18,6 +18,7 @@ pub mod audio;
 pub mod config;
 pub mod duration;
 pub mod http;
+pub mod logging;
 pub mod net;
 pub mod package;
 pub mod scope;

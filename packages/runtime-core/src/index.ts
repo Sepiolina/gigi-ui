@@ -8,6 +8,7 @@ export * from "./clock.js";
 export * from "./conformance.js";
 export * from "./engine.js";
 export * from "./eval.js";
+export * from "./logger.js";
 export * from "./signal.js";
 export * from "./trace.js";
 export * from "./value.js";

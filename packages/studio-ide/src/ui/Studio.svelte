@@ -34,10 +34,11 @@
   import ProjectTree from "./ProjectTree.svelte";
   import type { StudioApi, StudioExample } from "./api.js";
   import TraceViewer from "./TraceViewer.svelte";
+  import LogViewer from "./LogViewer.svelte";
   import Icon from "./Icon.svelte";
   import { historyKeyOf, isTextEntry } from "./keys.js";
   import { loadTheme, nextTheme, resolveTheme, saveTheme, systemTheme, type Theme, type ThemePref } from "./theme.js";
-  import type { TraceRow } from "../preview/session.js";
+  import type { LogRow, TraceRow } from "../preview/session.js";
   import { traceTarget } from "../model/trace-link.js";
   import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
   import { withVersion } from "../model/publish-check.js";
@@ -188,6 +189,8 @@
   let layout = $state(loadLayout());
   $effect(() => saveLayout($state.snapshot(layout)));
   let traceRows = $state.raw<TraceRow[]>([]);
+  /** The preview's log lines (A-38). */
+  let logRows = $state.raw<LogRow[]>([]);
   /** Colour theme (light / dark / follow the OS), applied to `<html data-theme>`. */
   let themePref = $state<ThemePref>(loadTheme());
   let osTheme = $state<Theme>(systemTheme());
@@ -232,6 +235,9 @@
   const codeOnly = $derived(layout.codeOnly && !previewing);
   const viewMode = $derived<ViewMode>(viewModeOf(layout));
   const showText = $derived(layout.bottomOpen && bottomTab === "code");
+  /** Warnings and errors in the preview's log, counted on its tab. */
+  const logErrors = $derived(logRows.filter((r) => r.level === "error").length);
+  const logProblems = $derived(logErrors + logRows.filter((r) => r.level === "warn").length);
   const errorCount = $derived(snapshot?.diagnostics.filter((d) => d.severity !== "warning").length ?? 0);
   const warningCount = $derived((snapshot?.diagnostics.length ?? 0) - errorCount);
 
@@ -246,10 +252,10 @@
     const tab = layout.bottomTab;
     if (now) {
       bottomBeforePreview = layout.bottomOpen;
-      if (tab !== "trace") layout.bottomTab = "trace";
+      if (tab !== "trace" && tab !== "log") layout.bottomTab = "trace";
       if (!layout.bottomOpen) layout.bottomOpen = true;
     } else {
-      if (tab === "trace") layout.bottomTab = "code";
+      if (tab === "trace" || tab === "log") layout.bottomTab = "code";
       if (bottomBeforePreview !== null) layout.bottomOpen = bottomBeforePreview;
       bottomBeforePreview = null;
     }
@@ -1239,6 +1245,7 @@
                 {readOnly}
                 {previewUrl}
                 bind:rows={traceRows}
+                bind:logs={logRows}
                 bind:simOpen={layout.simOpen}
               />
             {/key}
@@ -1268,6 +1275,9 @@
             </button>
             {#if previewOpened}
               <button role="tab" aria-selected={bottomTab === "trace"} class:active={bottomTab === "trace"} onclick={() => openTab("trace")}><Icon name="filter" size={14} />Trace</button>
+              <button role="tab" aria-selected={bottomTab === "log"} class:active={bottomTab === "log"} onclick={() => openTab("log")}>
+                <Icon name="log" size={14} />Log{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
+              </button>
             {/if}
             <span class="spacer"></span>
             <button class="icon-btn small" aria-label="Close panel" title="Close panel (Ctrl+J)" onclick={() => setLayout(toggleBottom(layout))}><Icon name="close" size={14} /></button>
@@ -1279,6 +1289,9 @@
           {#if previewOpened}
             <div class="trace-slot" hidden={bottomTab !== "trace"}>
               <TraceViewer rows={traceRows} onClear={() => (traceRows = [])} targetOf={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)} onJump={jumpFromTrace} />
+            </div>
+            <div class="trace-slot" hidden={bottomTab !== "log"}>
+              <LogViewer rows={logRows} onClear={() => (logRows = [])} />
             </div>
           {/if}
         </section>

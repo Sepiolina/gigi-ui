@@ -110,7 +110,7 @@ mod tests {
 
     #[test]
     fn wires_syntax_and_behaviors() {
-        assert_eq!(sema_capabilities(), (1, 9));
+        assert_eq!(sema_capabilities(), (1, 10));
     }
 
     #[test]

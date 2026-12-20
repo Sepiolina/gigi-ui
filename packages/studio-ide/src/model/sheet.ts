@@ -85,6 +85,7 @@ export const ACTION_TEMPLATES: readonly { readonly label: string; readonly src: 
   { label: "stop", src: "stop" },
   { label: "sound", src: "audio.play(Cue.Pass)" },
   { label: "toast", src: 'toast.info("Done")' },
+  { label: "log", src: 'log.info("Done")' },
 ];
 
 /** Event scopes the sheet can show: the app sheet, then every station's. */

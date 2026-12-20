@@ -3,7 +3,7 @@
  * `localStorage` so Studio reopens the way it was left.
  */
 
-export type BottomTab = "code" | "problems" | "trace";
+export type BottomTab = "code" | "problems" | "trace" | "log";
 /** Design hides the code, Split shows it under the visual pane, Code shows only the code. */
 export type ViewMode = "design" | "split" | "code";
 
@@ -46,7 +46,7 @@ export function clamp(n: number, lim: { min: number; max: number }): number {
   return Math.round(Math.min(lim.max, Math.max(lim.min, n)));
 }
 
-const TABS: readonly BottomTab[] = ["code", "problems", "trace"];
+const TABS: readonly BottomTab[] = ["code", "problems", "trace", "log"];
 
 /** Reads a saved layout; anything missing or malformed falls back to the default. */
 export function parseLayout(raw: string | null | undefined): StudioLayout {

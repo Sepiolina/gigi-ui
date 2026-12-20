@@ -38,6 +38,7 @@ describe("@gembarq/ir-types", () => {
       "HttpStream",
       "InputFlow",
       "KeyInput",
+      "Log",
       "Timer",
       "Toast",
     ];

@@ -19,6 +19,7 @@ pub const BUILTIN_BEHAVIORS: &[&str] = &[
     "AudioCue",
     "Toast",
     "InputFlow",
+    "Log",
 ];
 
 const RAW_BEHAVIORS: &[&str] = &[
@@ -31,6 +32,7 @@ const RAW_BEHAVIORS: &[&str] = &[
     include_str!("../descriptors/behaviors/AudioCue.json"),
     include_str!("../descriptors/behaviors/Toast.json"),
     include_str!("../descriptors/behaviors/InputFlow.json"),
+    include_str!("../descriptors/behaviors/Log.json"),
 ];
 
 const RAW_WIDGETS: &str = include_str!("../descriptors/widgets.json");
@@ -305,6 +307,7 @@ mod tests {
         let reg = DescriptorRegistry::builtin();
         assert_eq!(reg.singleton("audio").unwrap().kind, "AudioCue");
         assert_eq!(reg.singleton("toast").unwrap().kind, "Toast");
+        assert_eq!(reg.singleton("log").unwrap().kind, "Log");
 
         let picker = reg.behavior("FilePicker").unwrap();
         assert!(!picker.allows_scope(BehaviorScope::App));

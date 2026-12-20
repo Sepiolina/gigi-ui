@@ -1,0 +1,16 @@
+{
+  "kind": "Log",
+  "version": 1,
+  "singleton": "log",
+  "scopes": ["app"],
+  "props": {},
+  "triggers": {},
+  "actions": {
+    "debug": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "info": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "warn": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "error": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true }
+  },
+  "expressions": {},
+  "host_capabilities": []
+}

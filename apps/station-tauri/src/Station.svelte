@@ -8,7 +8,7 @@
     PkgUpdate,
   } from "@gembarq/host-bridge";
   import type { IrApp } from "@gembarq/ir-types";
-  import { GembarqRuntime } from "@gembarq/runtime-core";
+  import { GembarqRuntime, parseLogLevels } from "@gembarq/runtime-core";
   import { DomKeyEventSource, FileDropZoneRegistry } from "@gembarq/runtime-svelte";
   import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
   import {
@@ -53,7 +53,7 @@
     const res = await host.boot();
     if (!res.ok) {
       view = { kind: "error", error: res.error };
-      host.log("error", { event: "boot_failed", stage: res.error.stage, message: res.error.message });
+      host.log("error", { category: "screen", msg: `Boot failed (${res.error.stage}): ${res.error.message}`, stage: res.error.stage });
       return;
     }
     const ir = res.info.ir as IrApp;
@@ -65,7 +65,13 @@
       view = { kind: "error", error: { stage: "config", message, stationId: res.info.stationId } };
       return;
     }
-    const runtime = new GembarqRuntime({ ir, host, config, keySource: new DomKeyEventSource() });
+    const runtime = new GembarqRuntime({
+      ir,
+      host,
+      config,
+      keySource: new DomKeyEventSource(),
+      logLevels: parseLogLevels(res.info.logLevels),
+    });
     runtime.start();
     view = { kind: "running", info: res.info, runtime };
     notice = res.info.package.cacheReason
@@ -83,7 +89,7 @@
             });
           }
         } else {
-          host.log("warn", { event: "package_rejected", message: u.message });
+          host.log("warn", { category: "screen", msg: `Package update rejected: ${u.message}` });
         }
       })
       .catch(() => undefined);
