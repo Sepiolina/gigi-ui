@@ -36,6 +36,7 @@ Statements, one per line:
   match value { Pattern => statement ... }   (one arm per line; a block arm is Pattern => { ... })
   for item in list { ... }
   toast.info("text")  toast.error("text")  audio.play(Cue.Pass)
+  log.info("text {local.x}")  log.warn("text")  log.error("text")  log.debug("text")   (to the station log)
 API calls take time: match await Api.endpoint(args) { Ok(r) => ...  Err(e) => ... }
 Values: local.x, global.x, config.x, "text {local.x}", 3, 2.5, true, none, Enum.Value, [a, b], { field: v }
 Optional values (T?): x ?? fallback, or match x { Some(v) => ...  None => ... }

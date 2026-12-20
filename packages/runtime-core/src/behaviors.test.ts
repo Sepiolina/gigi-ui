@@ -50,6 +50,7 @@ describe("PR-08 descriptor <-> registry parity", () => {
       "HttpStream",
       "InputFlow",
       "KeyInput",
+      "Log",
       "Timer",
       "Toast",
     ]);
@@ -58,7 +59,7 @@ describe("PR-08 descriptor <-> registry parity", () => {
   it("checkDescriptorParity flags missing or mismatched behaviors", () => {
     const partial = new BehaviorRegistry().register(timerBehavior);
     const mismatches = checkDescriptorParity(partial);
-    expect(mismatches.length).toBe(8);
+    expect(mismatches.length).toBe(9);
   });
 });
 

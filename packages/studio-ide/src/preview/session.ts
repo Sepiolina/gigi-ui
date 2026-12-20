@@ -9,6 +9,9 @@ import {
   type KeyEventSource,
   type RuntimeValue,
   type TraceEvent,
+  type LogCategory,
+  type LogEntry,
+  type LogLevel,
 } from "@gembarq/runtime-core";
 
 /**
@@ -123,12 +126,28 @@ function walk(ws: readonly IrWidget[], out: IrWidget[] = []): IrWidget[] {
   return out;
 }
 
+/** One line of the preview's log (A-38): the author's `log.*` lines and the runtime's own. */
+export interface LogRow {
+  readonly seq: number;
+  /** Milliseconds since the preview started. */
+  readonly t: number;
+  readonly level: LogLevel;
+  readonly category: LogCategory;
+  readonly msg: string;
+  readonly fields: Readonly<Record<string, unknown>>;
+}
+
+/** The preview logs every level; the Log tab filters. */
+const PREVIEW_LOG_LEVELS = { app: "debug", screen: "debug", event: "debug", api: "debug" } as const;
+
 export class PreviewSession {
   readonly runtime: GembarqRuntime;
   readonly host: MockHost;
   readonly configErrors: readonly string[];
   private readonly rows: TraceRow[] = [];
   private readonly traceListeners = new Set<(r: TraceRow) => void>();
+  private readonly logRows: LogRow[] = [];
+  private readonly logListeners = new Set<(r: LogRow) => void>();
   private readonly changeListeners = new Set<() => void>();
   private readonly unsub: Array<() => void> = [];
   private readonly t0: number;
@@ -152,10 +171,12 @@ export class PreviewSession {
       config: values,
       ...(opts.keySource ? { keySource: opts.keySource } : {}),
       ...(opts.clock ? { clock: opts.clock } : {}),
+      logLevels: PREVIEW_LOG_LEVELS,
     });
     this.t0 = this.runtime.clock.now();
     this.unsub.push(
       this.runtime.trace.onRecord((e) => this.push("runtime", e)),
+      this.runtime.logger.onEntry((e) => this.pushLog(e)),
       this.host.onActivity((a) => this.pushMock(a)),
       this.runtime.onFlush(() => this.changed()),
     );
@@ -179,6 +200,29 @@ export class PreviewSession {
   onTrace(listener: (r: TraceRow) => void): () => void {
     this.traceListeners.add(listener);
     return () => this.traceListeners.delete(listener);
+  }
+
+  /** Log rows so far. */
+  log(): readonly LogRow[] {
+    return this.logRows;
+  }
+
+  onLog(listener: (r: LogRow) => void): () => void {
+    this.logListeners.add(listener);
+    return () => this.logListeners.delete(listener);
+  }
+
+  private pushLog(e: LogEntry): void {
+    const row: LogRow = {
+      seq: this.logRows.length,
+      t: Math.max(0, e.t - this.t0),
+      level: e.level,
+      category: e.category,
+      msg: e.msg,
+      fields: e.fields,
+    };
+    this.logRows.push(row);
+    for (const l of this.logListeners) l(row);
   }
 
   /** Called when the status may have changed (coalesce before reading it). */

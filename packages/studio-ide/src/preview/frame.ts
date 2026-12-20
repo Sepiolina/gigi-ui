@@ -1,4 +1,4 @@
-import type { PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
+import type { LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
 import { PreviewSession } from "./session.js";
 import type { KeyEventSource } from "@gembarq/runtime-core";
 
@@ -16,6 +16,7 @@ export type FromFrame =
   | { readonly gembarqPreview: 1; readonly type: "ready" }
   | { readonly gembarqPreview: 1; readonly type: "started"; readonly configErrors: readonly string[] }
   | { readonly gembarqPreview: 1; readonly type: "trace"; readonly rows: readonly TraceRow[] }
+  | { readonly gembarqPreview: 1; readonly type: "log"; readonly rows: readonly LogRow[] }
   | { readonly gembarqPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
   | { readonly gembarqPreview: 1; readonly type: "result"; readonly id: number; readonly error: string | null }
   | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
@@ -51,6 +52,7 @@ export function servePreview(opts: {
   let session: PreviewSession | null = null;
   let unmount: (() => void) | null = null;
   let pending: TraceRow[] = [];
+  let pendingLog: LogRow[] = [];
   let timer: ReturnType<typeof setTimeout> | null = null;
   const post = (m: Msg<FromFrame>) => parent.postMessage({ gembarqPreview: 1, ...m }, "*");
 
@@ -58,7 +60,9 @@ export function servePreview(opts: {
     timer = null;
     if (!session) return;
     if (pending.length > 0) post({ type: "trace", rows: pending });
+    if (pendingLog.length > 0) post({ type: "log", rows: pendingLog });
     pending = [];
+    pendingLog = [];
     post({ type: "status", status: session.status() });
   };
   const schedule = () => {
@@ -69,6 +73,7 @@ export function servePreview(opts: {
     if (timer) clearTimeout(timer);
     timer = null;
     pending = [];
+    pendingLog = [];
     unmount?.();
     unmount = null;
     session?.dispose();
@@ -85,6 +90,10 @@ export function servePreview(opts: {
         session = s;
         s.onTrace((r) => {
           pending.push(r);
+          schedule();
+        });
+        s.onLog((r) => {
+          pendingLog.push(r);
           schedule();
         });
         s.onChange(schedule);
@@ -129,6 +138,7 @@ export class PreviewClient {
       readonly onReady?: () => void;
       readonly onStarted?: (configErrors: readonly string[]) => void;
       readonly onTrace?: (rows: readonly TraceRow[]) => void;
+      readonly onLog?: (rows: readonly LogRow[]) => void;
       readonly onStatus?: (s: PreviewStatus) => void;
       readonly onFault?: (message: string) => void;
     },
@@ -154,6 +164,9 @@ export class PreviewClient {
           break;
         case "trace":
           this.handlers.onTrace?.(m.rows);
+          break;
+        case "log":
+          this.handlers.onLog?.(m.rows);
           break;
         case "status":
           this.handlers.onStatus?.(m.status);

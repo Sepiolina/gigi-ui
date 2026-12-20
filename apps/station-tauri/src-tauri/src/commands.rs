@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use gembarq_host::http::result_to_wire;
+use gembarq_host::logging::{AppEntry, LogLevel};
 use gembarq_host::scope::FileHandle;
 use gembarq_host::station::{DropEvent, PackageInfo, PkgUpdate, SaveOutcome, Station};
 use gembarq_host::{BootError, BootInfo, SseEvent, SseOptions, SseSpec, StationHost};
@@ -270,14 +271,18 @@ pub fn audio_play(host: Host<'_>, cue: String) -> Result<(), String> {
 /// App log line (`log` action); written by `tauri-plugin-log` to the rotating station log.
 #[tauri::command]
 pub fn log(level: String, fields: serde_json::Map<String, Value>) {
-    let level = match level.as_str() {
-        "error" => log::Level::Error,
-        "warn" => log::Level::Warn,
-        "debug" => log::Level::Debug,
-        "trace" => log::Level::Trace,
-        _ => log::Level::Info,
+    // A-38: the entry's category picks the logger target, secret-looking fields are redacted,
+    // and the message is rendered in the file format chosen in `[log] format`.
+    let entry = AppEntry::new(&level, fields);
+    let level = match entry.level {
+        LogLevel::Error => log::Level::Error,
+        LogLevel::Warn => log::Level::Warn,
+        LogLevel::Debug => log::Level::Debug,
+        LogLevel::Trace => log::Level::Trace,
+        LogLevel::Info | LogLevel::Off => log::Level::Info,
     };
-    log::log!(target: "gembarq::app", level, "{}", Value::Object(fields));
+    let text = entry.render(crate::log_format());
+    log::log!(target: entry.target(), level, "{text}");
 }
 
 /// Package summary plus a channel for update notices (D-21).

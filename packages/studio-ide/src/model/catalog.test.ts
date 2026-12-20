@@ -126,6 +126,8 @@ describe("plain-language actions (A-32)", () => {
   it("reads common action rows in words and leaves the rest as code", async () => {
     const { describeAction, policyWords } = await import("./catalog.js");
     expect(describeAction("set local.phase = Phase.Busy")).toBe("Set phase to Phase.Busy");
+    expect(describeAction('log.warn("Unknown badge {local.badge}")')).toBe('Log a warning "Unknown badge {local.badge}"');
+    expect(describeAction('log.info("Done")')).toBe('Log "Done"');
     expect(describeAction("audio.play(if local.fail_count == 0 then Cue.Pass else Cue.Fail)")).toBe(
       "Play the Pass sound if local.fail_count is 0, otherwise the Fail sound",
     );

@@ -2,7 +2,7 @@
 source: crates/gembarq-ir/tests/ir_golden.rs
 expression: doc
 ---
-digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
+digest: blake3:88c6cf75c86e43bbb567f9e1f511b29d8e4a22a1d524659c90272391aa6bdb84
 
 {
   "ir_version": 1,
@@ -18,6 +18,7 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
       "AudioCue@1",
       "HttpClient@1",
       "KeyInput@1",
+      "Log@1",
       "Timer@1",
       "Toast@1"
     ],
@@ -1110,11 +1111,53 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                               ]
                             },
                             {
+                              "act": "call_singleton",
+                              "singleton": "log",
+                              "action": "info",
+                              "args": [
+                                {
+                                  "op": "interp",
+                                  "parts": [
+                                    {
+                                      "part": "lit",
+                                      "text": "Signed in "
+                                    },
+                                    {
+                                      "part": "expr",
+                                      "expr": {
+                                        "op": "field",
+                                        "base": {
+                                          "op": "binder",
+                                          "name": "s"
+                                        },
+                                        "field": "operator_id"
+                                      }
+                                    },
+                                    {
+                                      "part": "lit",
+                                      "text": " on line "
+                                    },
+                                    {
+                                      "part": "expr",
+                                      "expr": {
+                                        "op": "local",
+                                        "slot": 1
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "src": [
+                                3392,
+                                3450
+                              ]
+                            },
+                            {
                               "act": "goto",
                               "station": 1,
                               "src": [
-                                3392,
-                                3406
+                                3463,
+                                3477
                               ]
                             }
                           ]
@@ -1153,8 +1196,35 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 "value": "Unknown badge"
                               },
                               "src": [
-                                3466,
-                                3499
+                                3537,
+                                3570
+                              ]
+                            },
+                            {
+                              "act": "call_singleton",
+                              "singleton": "log",
+                              "action": "warn",
+                              "args": [
+                                {
+                                  "op": "interp",
+                                  "parts": [
+                                    {
+                                      "part": "lit",
+                                      "text": "Unknown badge "
+                                    },
+                                    {
+                                      "part": "expr",
+                                      "expr": {
+                                        "op": "local",
+                                        "slot": 0
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "src": [
+                                3583,
+                                3622
                               ]
                             },
                             {
@@ -1169,8 +1239,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 }
                               ],
                               "src": [
-                                3512,
-                                3532
+                                3635,
+                                3655
                               ]
                             }
                           ]
@@ -1216,8 +1286,39 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 ]
                               },
                               "src": [
-                                3579,
-                                3626
+                                3702,
+                                3749
+                              ]
+                            },
+                            {
+                              "act": "call_singleton",
+                              "singleton": "log",
+                              "action": "error",
+                              "args": [
+                                {
+                                  "op": "interp",
+                                  "parts": [
+                                    {
+                                      "part": "lit",
+                                      "text": "Sign-in failed: "
+                                    },
+                                    {
+                                      "part": "expr",
+                                      "expr": {
+                                        "op": "field",
+                                        "base": {
+                                          "op": "binder",
+                                          "name": "e"
+                                        },
+                                        "field": "message"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "src": [
+                                3762,
+                                3802
                               ]
                             },
                             {
@@ -1232,8 +1333,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 }
                               ],
                               "src": [
-                                3639,
-                                3659
+                                3815,
+                                3835
                               ]
                             }
                           ]
@@ -1241,7 +1342,7 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                       ],
                       "src": [
                         3141,
-                        3681
+                        3857
                       ]
                     }
                   ]
@@ -1249,13 +1350,13 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
               ],
               "src": [
                 2981,
-                3689
+                3865
               ]
             }
           ],
           "src": [
             2934,
-            3695
+            3871
           ]
         }
       ]
@@ -1374,8 +1475,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
             }
           },
           "src": [
-            3982,
-            4110
+            4158,
+            4286
           ]
         },
         {
@@ -1398,8 +1499,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
             }
           },
           "src": [
-            4115,
-            4194
+            4291,
+            4370
           ]
         },
         {
@@ -1413,8 +1514,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
             }
           },
           "src": [
-            4199,
-            4230
+            4375,
+            4406
           ]
         }
       ],
@@ -1518,8 +1619,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
               "binds": {},
               "children": [],
               "src": [
-                4296,
-                4596
+                4472,
+                4772
               ]
             },
             {
@@ -1623,8 +1724,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
               "binds": {},
               "children": [],
               "src": [
-                4603,
-                4903
+                4779,
+                5079
               ]
             },
             {
@@ -1681,8 +1782,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
               "binds": {},
               "children": [],
               "src": [
-                4910,
-                5091
+                5086,
+                5267
               ]
             },
             {
@@ -1733,8 +1834,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                   "binds": {},
                   "children": [],
                   "src": [
-                    5185,
-                    5239
+                    5361,
+                    5415
                   ]
                 },
                 {
@@ -1757,8 +1858,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                   "binds": {},
                   "children": [],
                   "src": [
-                    5248,
-                    5296
+                    5424,
+                    5472
                   ]
                 },
                 {
@@ -1847,8 +1948,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                   "binds": {},
                   "children": [],
                   "src": [
-                    5305,
-                    5594
+                    5481,
+                    5770
                   ]
                 },
                 {
@@ -1885,20 +1986,20 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                   "binds": {},
                   "children": [],
                   "src": [
-                    5603,
-                    5687
+                    5779,
+                    5863
                   ]
                 }
               ],
               "src": [
-                5098,
-                5695
+                5274,
+                5871
               ]
             }
           ],
           "src": [
-            4251,
-            5701
+            4427,
+            5877
           ]
         }
       ],
@@ -1978,8 +2079,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "name": "list"
                       },
                       "src": [
-                        5936,
-                        5958
+                        6112,
+                        6134
                       ]
                     },
                     {
@@ -1995,8 +2096,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "value": true
                       },
                       "src": [
-                        5969,
-                        5992
+                        6145,
+                        6168
                       ]
                     }
                   ]
@@ -2025,22 +2126,22 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "value": false
                       },
                       "src": [
-                        6021,
-                        6045
+                        6197,
+                        6221
                       ]
                     }
                   ]
                 }
               ],
               "src": [
-                5870,
-                6053
+                6046,
+                6229
               ]
             }
           ],
           "src": [
-            5799,
-            6059
+            5975,
+            6235
           ]
         },
         {
@@ -2104,8 +2205,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
               "action": "stop",
               "args": [],
               "src": [
-                6297,
-                6316
+                6473,
+                6492
               ]
             },
             {
@@ -2122,8 +2223,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                 "variant": 1
               },
               "src": [
-                6323,
-                6357
+                6499,
+                6533
               ]
             },
             {
@@ -2139,8 +2240,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                 "name": "code"
               },
               "src": [
-                6364,
-                6392
+                6540,
+                6568
               ]
             },
             {
@@ -2172,8 +2273,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                 ]
               },
               "src": [
-                6399,
-                6441
+                6575,
+                6617
               ]
             },
             {
@@ -2228,8 +2329,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "value": 1
                       },
                       "src": [
-                        6550,
-                        6577
+                        6726,
+                        6753
                       ]
                     },
                     {
@@ -2249,8 +2350,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "field": "message"
                       },
                       "src": [
-                        6588,
-                        6617
+                        6764,
+                        6793
                       ]
                     },
                     {
@@ -2295,8 +2396,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 "variant": 2
                               },
                               "src": [
-                                6678,
-                                6706
+                                6854,
+                                6882
                               ]
                             },
                             {
@@ -2311,8 +2412,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 }
                               ],
                               "src": [
-                                6719,
-                                6739
+                                6895,
+                                6915
                               ]
                             }
                           ]
@@ -2334,8 +2435,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 "variant": 3
                               },
                               "src": [
-                                6771,
-                                6799
+                                6947,
+                                6975
                               ]
                             },
                             {
@@ -2350,16 +2451,16 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                                 }
                               ],
                               "src": [
-                                6812,
-                                6832
+                                6988,
+                                7008
                               ]
                             }
                           ]
                         }
                       ],
                       "src": [
-                        6628,
-                        6844
+                        6804,
+                        7020
                       ]
                     }
                   ]
@@ -2391,8 +2492,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "variant": 3
                       },
                       "src": [
-                        6891,
-                        6919
+                        7067,
+                        7095
                       ]
                     },
                     {
@@ -2420,8 +2521,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         ]
                       },
                       "src": [
-                        6930,
-                        6981
+                        7106,
+                        7157
                       ]
                     },
                     {
@@ -2436,8 +2537,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         }
                       ],
                       "src": [
-                        6992,
-                        7012
+                        7168,
+                        7188
                       ]
                     }
                   ]
@@ -2477,8 +2578,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "variant": 3
                       },
                       "src": [
-                        7066,
-                        7094
+                        7242,
+                        7270
                       ]
                     },
                     {
@@ -2506,8 +2607,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         ]
                       },
                       "src": [
-                        7105,
-                        7155
+                        7281,
+                        7331
                       ]
                     },
                     {
@@ -2522,8 +2623,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         }
                       ],
                       "src": [
-                        7166,
-                        7186
+                        7342,
+                        7362
                       ]
                     }
                   ]
@@ -2554,8 +2655,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         "variant": 3
                       },
                       "src": [
-                        7227,
-                        7255
+                        7403,
+                        7431
                       ]
                     },
                     {
@@ -2587,8 +2688,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         ]
                       },
                       "src": [
-                        7266,
-                        7314
+                        7442,
+                        7490
                       ]
                     },
                     {
@@ -2603,16 +2704,16 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                         }
                       ],
                       "src": [
-                        7325,
-                        7345
+                        7501,
+                        7521
                       ]
                     }
                   ]
                 }
               ],
               "src": [
-                6448,
-                7363
+                6624,
+                7539
               ]
             },
             {
@@ -2622,14 +2723,14 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
               "action": "start",
               "args": [],
               "src": [
-                7370,
-                7390
+                7546,
+                7566
               ]
             }
           ],
           "src": [
-            6150,
-            7396
+            6326,
+            7572
           ]
         },
         {
@@ -2661,8 +2762,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                 "variant": 0
               },
               "src": [
-                7431,
-                7459
+                7607,
+                7635
               ]
             },
             {
@@ -2678,8 +2779,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                 "value": "Scan a serial number"
               },
               "src": [
-                7466,
-                7508
+                7642,
+                7684
               ]
             },
             {
@@ -2690,14 +2791,14 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                 "fields": []
               },
               "src": [
-                7515,
-                7538
+                7691,
+                7714
               ]
             }
           ],
           "src": [
-            7402,
-            7544
+            7578,
+            7720
           ]
         },
         {
@@ -2738,8 +2839,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                       "action": "restart",
                       "args": [],
                       "src": [
-                        7611,
-                        7628
+                        7787,
+                        7804
                       ]
                     }
                   ]
@@ -2755,8 +2856,8 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                       "act": "goto",
                       "station": 0,
                       "src": [
-                        7651,
-                        7661
+                        7827,
+                        7837
                       ]
                     }
                   ]
@@ -2769,22 +2870,22 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                     {
                       "act": "stop",
                       "src": [
-                        7675,
-                        7679
+                        7851,
+                        7855
                       ]
                     }
                   ]
                 }
               ],
               "src": [
-                7581,
-                7687
+                7757,
+                7863
               ]
             }
           ],
           "src": [
-            7550,
-            7693
+            7726,
+            7869
           ]
         },
         {
@@ -2812,14 +2913,14 @@ digest: blake3:fb2f08e4ffc6320dd2933e15606fa6c54d8f9e1e716e73bbcab09b75aaabb828
                 }
               ],
               "src": [
-                7871,
-                7903
+                8047,
+                8079
               ]
             }
           ],
           "src": [
-            7847,
-            7909
+            8023,
+            8085
           ]
         }
       ]

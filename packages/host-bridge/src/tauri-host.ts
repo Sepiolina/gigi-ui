@@ -47,6 +47,8 @@ export interface BootInfo {
   readonly stationId: string;
   readonly kiosk: boolean;
   readonly transport: string;
+  /** Log level per category from `station.toml` `[log]` (A-38); missing means `info`. */
+  readonly logLevels?: Readonly<Record<string, string>>;
 }
 
 /** Boot failure shown on the Station error screen. */

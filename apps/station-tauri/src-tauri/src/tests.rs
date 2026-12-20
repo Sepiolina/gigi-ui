@@ -149,6 +149,12 @@ headers = {{ "X-Api-Key" = "k" }}
 
 [watch]
 allowed_dirs = {{ drop_dir = "inbox" }}
+
+[log]
+level = "warn"
+
+[log.categories]
+api = "debug"
 "#,
             server.url()
         ),
@@ -160,6 +166,10 @@ allowed_dirs = {{ drop_dir = "inbox" }}
     assert_eq!(info["trust"]["level"], "dev_unsigned");
     assert_eq!(info["package"]["name"], "mes_station_rest");
     assert_eq!(info["ir"]["app"]["name"], "MES Station (REST)");
+    // A-38: the app gets the levels of its log categories.
+    assert_eq!(info["logLevels"]["app"], "warn");
+    assert_eq!(info["logLevels"]["api"], "debug");
+    assert!(info["logLevels"].get("host").is_none());
     let base = info["assetsBase"].as_str().unwrap();
     assert!(
         base.contains(
@@ -246,7 +256,7 @@ allowed_dirs = {{ drop_dir = "inbox" }}
     call(
         &window,
         "log",
-        json!({ "level": "info", "fields": { "msg": "hello" } }),
+        json!({ "level": "info", "fields": { "msg": "hello", "category": "api", "token": "t" } }),
     )
     .unwrap();
     call(&window, "scope_close", json!({ "scopeId": "app" })).unwrap();

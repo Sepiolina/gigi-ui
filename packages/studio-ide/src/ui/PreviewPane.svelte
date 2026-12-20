@@ -6,7 +6,7 @@
   import type { DocumentStore } from "../document/store.js";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
-  import type { PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
+  import type { LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
   import ScenarioEditor from "./ScenarioEditor.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
 
@@ -29,6 +29,8 @@
     hidden?: boolean;
     /** Runtime trace rows (bindable; the shell shows them in its bottom panel). */
     rows?: TraceRow[];
+    /** Log rows (bindable; the shell's Log tab, A-38). */
+    logs?: LogRow[];
     /** Simulator / Scenarios side panel shown (bindable). */
     simOpen?: boolean;
   }
@@ -43,6 +45,7 @@
     previewUrl,
     hidden = false,
     rows = $bindable([]),
+    logs = $bindable([]),
     simOpen = $bindable(true),
   }: Props = $props();
 
@@ -127,6 +130,7 @@
 
   function boot(next: IrApp, mocks: MockScenarioFile, version: number): void {
     rows = [];
+    logs = [];
     runningVersion = version;
     const scenario = status?.scenario;
     client?.load({ ir: next, mocks, ...(scenario && scenario in mocks.scenarios ? { scenario } : {}) });
@@ -166,6 +170,10 @@
       onTrace: (batch) => {
         const next = rows.concat(batch);
         rows = next.length > MAX_ROWS ? next.slice(next.length - MAX_ROWS) : next;
+      },
+      onLog: (batch) => {
+        const next = logs.concat(batch);
+        logs = next.length > MAX_ROWS ? next.slice(next.length - MAX_ROWS) : next;
       },
       onStatus: (s) => {
         if (runningVersion !== null) status = s;

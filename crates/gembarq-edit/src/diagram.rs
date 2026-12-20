@@ -1022,7 +1022,7 @@ fn call_lane(scope: Option<&FlowStation>, c: &crate::flow::FlowCall) -> String {
     let root = c.target.split('.').next().unwrap_or("");
     match c.kind.as_str() {
         "api" => format!("api:{root}"),
-        "service" if root == "toast" => "screen".into(),
+        "service" if root == "toast" || root == "log" => "screen".into(),
         "behavior" => {
             let kind = scope
                 .and_then(|s| s.behaviors.iter().find(|b| b.name == root))

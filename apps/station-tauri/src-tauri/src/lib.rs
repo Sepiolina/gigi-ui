@@ -6,9 +6,12 @@
 
 pub mod commands;
 
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use gembarq_host::config::StationConfig;
+use gembarq_host::logging::{
+    CATEGORIES, LogConfig, LogFormat, LogLevel, format_line, target_of, utc_timestamp,
+};
 use gembarq_host::station::BootOptions;
 use gembarq_host::{AudioSink, NullSink, StationHost};
 use tauri::http::{Response, StatusCode, header};
@@ -100,6 +103,75 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
         .build()
 }
 
+static LOG_FORMAT: OnceLock<LogFormat> = OnceLock::new();
+
+/// The line format chosen in `[log] format` (text until the config is read).
+pub(crate) fn log_format() -> LogFormat {
+    LOG_FORMAT.get().copied().unwrap_or_default()
+}
+
+fn level_filter(l: LogLevel) -> log::LevelFilter {
+    match l {
+        LogLevel::Off => log::LevelFilter::Off,
+        LogLevel::Error => log::LevelFilter::Error,
+        LogLevel::Warn => log::LevelFilter::Warn,
+        LogLevel::Info => log::LevelFilter::Info,
+        LogLevel::Debug => log::LevelFilter::Debug,
+        LogLevel::Trace => log::LevelFilter::Trace,
+    }
+}
+
+/// The log plugin as `[log]` describes it (A-38): rotating files in the chosen folder (or the
+/// Station's log folder), stdout, a level per category, and text or JSON lines.
+fn log_plugin<R: Runtime>(c: &LogConfig) -> TauriPlugin<R> {
+    use tauri_plugin_log::{Builder, RotationStrategy, Target, TargetKind};
+    let file = match &c.folder {
+        Some(path) => TargetKind::Folder {
+            path: path.clone(),
+            file_name: Some("station".into()),
+        },
+        None => TargetKind::LogDir {
+            file_name: Some("station".into()),
+        },
+    };
+    let format = c.format;
+    let mut b = Builder::new()
+        .clear_targets()
+        .targets([Target::new(TargetKind::Stdout), Target::new(file)])
+        .rotation_strategy(RotationStrategy::KeepSome(c.keep_files))
+        .max_file_size(u128::from(c.max_file_mb) * 1024 * 1024)
+        .level(level_filter(c.level_for("host")))
+        .format(move |out, message, record| {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_millis())
+                .unwrap_or(0);
+            let level = match record.level() {
+                log::Level::Error => LogLevel::Error,
+                log::Level::Warn => LogLevel::Warn,
+                log::Level::Info => LogLevel::Info,
+                log::Level::Debug => LogLevel::Debug,
+                log::Level::Trace => LogLevel::Trace,
+            };
+            out.finish(format_args!(
+                "{}",
+                format_line(
+                    format,
+                    &utc_timestamp(now),
+                    level,
+                    record.target(),
+                    &message.to_string()
+                )
+            ));
+        });
+    for category in CATEGORIES {
+        if category != "host" {
+            b = b.level_for(target_of(category), level_filter(c.level_for(category)));
+        }
+    }
+    b.build()
+}
+
 /// The real audio device, or a silent sink (and the reason) when the machine has none.
 fn audio_sink() -> (Arc<dyn AudioSink>, Option<String>) {
     match gembarq_host::audio::RodioSink::open() {
@@ -111,11 +183,21 @@ fn audio_sink() -> (Arc<dyn AudioSink>, Option<String>) {
 /// Builds and runs the Station.
 pub fn run() {
     let (audio, audio_error) = audio_sink();
-    let host = Arc::new(StationHost::new(BootOptions::from_env(audio)));
+    let options = BootOptions::from_env(audio);
+    // Logging starts before boot, so a broken station.toml is logged too (with the defaults).
+    let (log_config, log_error) = match StationConfig::load(&options.config_path) {
+        Ok(c) => (c.log, None),
+        Err(e) => (LogConfig::default(), Some(e.to_string())),
+    };
+    let _ = LOG_FORMAT.set(log_config.format);
+    let host = Arc::new(StationHost::new(options));
     let app = tauri::Builder::default()
         .setup(move |_| {
             if let Some(e) = audio_error {
                 log::warn!("no audio output ({e}); audio cues are muted");
+            }
+            if let Some(e) = log_error {
+                log::warn!("logging uses the defaults: {e}");
             }
             Ok(())
         })
@@ -125,20 +207,7 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }))
-        .plugin(
-            tauri_plugin_log::Builder::new()
-                .clear_targets()
-                .targets([
-                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::Stdout),
-                    tauri_plugin_log::Target::new(tauri_plugin_log::TargetKind::LogDir {
-                        file_name: Some("station".into()),
-                    }),
-                ])
-                .rotation_strategy(tauri_plugin_log::RotationStrategy::KeepSome(10))
-                .max_file_size(10 * 1024 * 1024)
-                .level(log::LevelFilter::Info)
-                .build(),
-        )
+        .plugin(log_plugin(&log_config))
         .plugin(tauri_plugin_dialog::init())
         .plugin(plugin(host))
         .build(tauri::generate_context!());

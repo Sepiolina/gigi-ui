@@ -32,7 +32,7 @@ use crate::watch::WatchService;
 pub const SUPPORTED_IR_VERSION: u32 = 1;
 
 /// Behavior contracts compiled into this Station (§10.9: static linking only).
-pub const SUPPORTED_BEHAVIORS: [&str; 9] = [
+pub const SUPPORTED_BEHAVIORS: [&str; 10] = [
     "AudioCue@1",
     "FilePicker@1",
     "FileWatcher@1",
@@ -40,6 +40,7 @@ pub const SUPPORTED_BEHAVIORS: [&str; 9] = [
     "HttpStream@1",
     "InputFlow@1",
     "KeyInput@1",
+    "Log@1",
     "Timer@1",
     "Toast@1",
 ];
@@ -139,6 +140,9 @@ pub struct BootInfo {
     pub kiosk: bool,
     /// `ApiTransport` description.
     pub transport: String,
+    /// Log level per category the app writes (`app`, `screen`, `event`, `api`; A-38), so the
+    /// webview drops entries the files would not keep.
+    pub log_levels: std::collections::BTreeMap<String, String>,
 }
 
 /// `pkg_status` events (§9.9, D-21).
@@ -361,6 +365,7 @@ impl Station {
             station_id: config.station_id.clone(),
             kiosk: config.kiosk,
             transport: transport.describe(),
+            log_levels: config.log.webview_levels(),
         };
         Ok(Self {
             config,

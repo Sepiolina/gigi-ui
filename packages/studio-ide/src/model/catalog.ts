@@ -232,6 +232,10 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
   add("Toast: show a success", 'toast.success("…")', "💬", "Feedback");
   add("Toast: show an error", 'toast.error("…")', "💬", "Feedback");
   for (const cue of BUILTIN_ENUMS["Cue"]!) add(`Play the ${cue} sound`, `audio.play(Cue.${cue})`, "♪", "Feedback");
+  add("Log: write a line", 'log.info("…")', "📝", "Log");
+  add("Log: write a warning", 'log.warn("…")', "📝", "Log");
+  add("Log: write an error", 'log.error("…")', "📝", "Log");
+  add("Log: write a detail (debug)", 'log.debug("…")', "📝", "Log");
   add("Wait…", "wait …", "⏱", "Flow");
   add("Stop here", "stop", "■", "Flow");
   const behaviors = [...(station?.behaviors ?? []), ...view.behaviors];
@@ -265,6 +269,14 @@ function placeWords(place: string): string {
   return p;
 }
 
+/** `log.<level>` in words (A-38); `flow.rs::action_words` matches. */
+const LOG_WORDS: Readonly<Record<string, string>> = {
+  info: "Log",
+  warn: "Log a warning",
+  error: "Log an error",
+  debug: "Log a detail",
+};
+
 const TOAST_WORDS: Readonly<Record<string, string>> = {
   info: "Show message",
   success: "Show success",
@@ -288,6 +300,7 @@ export function describeAction(src: string): string | null {
   if ((m = /^wait\s+(.+)$/.exec(s))) return `Wait ${m[1]!.trim()}`;
   if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return `${TOAST_WORDS[m[1]!]} ${m[2]!.trim()}`;
   if ((m = /^audio\.play\(Cue\.(\w+)\)$/.exec(s))) return `Play the ${m[1]} sound`;
+  if ((m = /^log\.(info|warn|error|debug)\(([\s\S]*)\)$/.exec(s))) return `${LOG_WORDS[m[1]!]} ${m[2]!.trim()}`;
   if ((m = /^audio\.play\(if ([\s\S]+) then Cue\.(\w+) else Cue\.(\w+)\)$/.exec(s))) {
     const cond = m[1]!.trim().replaceAll(" == ", " is ").replaceAll(" != ", " is not ");
     return `Play the ${m[2]} sound if ${cond}, otherwise the ${m[3]} sound`;

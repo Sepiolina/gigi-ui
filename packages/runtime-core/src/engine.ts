@@ -31,6 +31,7 @@ import { createDefaultBehaviorRegistry } from "./behaviors/index.js";
 import type { FlowConfirmResult, FlowStepInfo, WidgetInteraction } from "./behaviors/input-flow.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
+import { RuntimeLogger, type LogLevels } from "./logger.js";
 import { linkSignal } from "./signal.js";
 import { formatTraceValue, TraceLog } from "./trace.js";
 import {
@@ -81,6 +82,8 @@ export interface RuntimeOptions {
   readonly behaviors?: BehaviorRegistry;
   readonly keySource?: KeyEventSource;
   readonly trace?: TraceLog;
+  /** Log levels per category (A-38); the Station sends them at boot. Default: `info`. */
+  readonly logLevels?: LogLevels;
 }
 
 type ScopeState = "active" | "exiting" | "disposed";
@@ -88,6 +91,8 @@ type ScopeState = "active" | "exiting" | "disposed";
 interface HandlerRuntimeState {
   readonly scopeKind: "app" | "station";
   readonly handler: IrHandler;
+  /** The event in words for logs (`sign_in.click`, `Login.enter`). */
+  readonly eventName: string;
   activeRun: RunContext | null;
   readonly queue: QueuedTrigger[];
 }
@@ -120,6 +125,8 @@ interface RunContext {
   readonly unlinkScope: () => void;
   readonly cascadeDepth: number;
   readonly inAppError: boolean;
+  /** Clock time the run started, for the event log. */
+  readonly startedAt: number;
   segmentWrites: Map<string, SegmentWriteRecord>;
 }
 
@@ -165,6 +172,8 @@ export class GembarqRuntime {
   readonly clock: Clock;
   readonly trace: TraceLog;
   readonly behaviors: BehaviorRegistry;
+  /** Log entries of the app and the runtime (A-38). */
+  readonly logger: RuntimeLogger;
   private readonly keySource: KeyEventSource | undefined;
 
   private readonly configValues: RuntimeValue[] = [];
@@ -197,6 +206,7 @@ export class GembarqRuntime {
     this.trace = options.trace ?? new TraceLog();
     this.behaviors = options.behaviors ?? createDefaultBehaviorRegistry();
     this.keySource = options.keySource;
+    this.logger = new RuntimeLogger(this.host, this.clock, options.logLevels ?? {}, { app: this.ir.app.name });
 
     const providedConfig = options.config ?? {};
     const bootstrapEnv = this.makePureEnv(null, new Map());
@@ -245,12 +255,16 @@ export class GembarqRuntime {
       appScope.handlerStates.set(handler.id, {
         scopeKind: "app",
         handler,
+        eventName: handlerEventName(handler, this.ir, null),
         activeRun: null,
         queue: [],
       });
     }
 
     this.instantiateBehaviors(appScope, this.ir.app_scope.behaviors);
+    this.logger.log("screen", "info", "App started", {
+      start: this.ir.stations[this.ir.app.start_station]?.name ?? null,
+    });
 
     // Dispatch app.start, then enter the start station (unless app.start already transitioned).
     this.enqueueTrigger({
@@ -779,6 +793,7 @@ export class GembarqRuntime {
       st.handlerStates.set(handler.id, {
         scopeKind: "station",
         handler,
+        eventName: handlerEventName(handler, this.ir, def),
         activeRun: null,
         queue: [],
       });
@@ -801,6 +816,7 @@ export class GembarqRuntime {
       this.focusRequest = focusId !== undefined ? { widget: focusId, epoch } : null;
     }
     this.trace.record(this.clock.now(), "station:enter", `${def.name} epoch=${epoch}`);
+    this.logger.log("screen", "info", `Screen opened: ${def.name}`, { screen: def.name });
 
     // Step 9: dispatch station.enter (may be async under B's cancellation token).
     this.enqueueTrigger({
@@ -944,6 +960,7 @@ export class GembarqRuntime {
 
     switch (policy.kind) {
       case "drop_if_busy": {
+        this.logger.log("event", "info", `Ignored while still busy: ${hs.eventName}`, { event: hs.eventName, ...this.screenField(scope) });
         this.trace.record(
           this.clock.now(),
           "policy:dropped",
@@ -962,6 +979,10 @@ export class GembarqRuntime {
       }
       case "queue": {
         if (hs.queue.length >= policy.max) {
+          this.logger.log("event", "warn", `Queue full (${policy.max}), dropped the ${policy.overflow === "drop_oldest" ? "oldest" : "newest"}: ${hs.eventName}`, {
+            event: hs.eventName,
+            ...this.screenField(scope),
+          });
           if (policy.overflow === "drop_oldest") {
             hs.queue.shift();
             hs.queue.push({ binders, guardBindings, cascadeDepth });
@@ -989,6 +1010,7 @@ export class GembarqRuntime {
       }
       case "cancel_previous": {
         const prev = hs.activeRun;
+        this.logger.log("event", "debug", `Restarted: ${hs.eventName}`, { event: hs.eventName, ...this.screenField(scope) });
         this.trace.record(
           this.clock.now(),
           "policy:cancel_previous",
@@ -1041,6 +1063,7 @@ export class GembarqRuntime {
       runId: this.nextRunId++,
       scope: st,
       handlerState: hs,
+      startedAt: this.clock.now(),
       controller: runController,
       unlinkScope: () => {},
       cascadeDepth: 0,
@@ -1078,10 +1101,12 @@ export class GembarqRuntime {
       unlinkScope,
       cascadeDepth,
       inAppError,
+      startedAt: this.clock.now(),
       segmentWrites: new Map(),
     };
 
     hs.activeRun = run;
+    this.logger.log("event", "debug", `Event started: ${hs.eventName}`, this.runFields(run));
 
     const bindings = new Map<string, RuntimeValue>(guardBindings);
     for (let i = 0; i < hs.handler.binders.length; i++) {
@@ -1118,6 +1143,11 @@ export class GembarqRuntime {
 
   private finishRun(run: RunContext, outcome: StepOutcome): void {
     const hs = run.handlerState;
+    this.logger.log("event", "debug", `Event finished: ${hs.eventName}`, {
+      ...this.runFields(run),
+      outcome: outcome.kind,
+      ms: this.clock.now() - run.startedAt,
+    });
     const wasActive = hs.activeRun === run;
     if (wasActive) {
       hs.activeRun = null;
@@ -1167,6 +1197,10 @@ export class GembarqRuntime {
         ? err
         : new RuntimeFault("runtime_error", err instanceof Error ? err.message : String(err));
     this.trace.record(this.clock.now(), "fault", `${fault.kind}: ${fault.message}`);
+    this.logger.log("event", "error", `Event failed: ${run.handlerState.eventName}: ${fault.message}`, {
+      ...this.runFields(run),
+      fault: fault.kind,
+    });
     this.pushToast("error", fault.message);
 
     if (!run.inAppError && !this.disposed) {
@@ -1342,7 +1376,7 @@ export class GembarqRuntime {
 
       case "call_singleton": {
         const args = action.args.map((a) => evalExpr(a, env));
-        this.invokeSingleton(action.singleton, action.action, args);
+        this.invokeSingleton(action.singleton, action.action, args, run);
         return { kind: "continue" };
       }
 
@@ -1541,7 +1575,29 @@ export class GembarqRuntime {
       { reqId, api: api.name, endpoint: ep.name, epoch: expectedEpoch },
     );
 
+    const sentAt = this.clock.now();
+    const callName = `${api.name}.${ep.name}`;
+    const apiFields = (extra: Record<string, unknown>) => ({
+      api: api.name,
+      endpoint: ep.name,
+      method: spec.method,
+      ms: this.clock.now() - sentAt,
+      ...this.runFields(run),
+      ...extra,
+    });
     return this.host.httpRequest(spec, run.controller.signal).then((resp) => {
+      if (!resp.ok) {
+        const why = "message" in resp.error ? resp.error.message : resp.error.tag === "Timeout" ? "timed out" : resp.error.tag;
+        this.logger.log("api", "warn", `${callName} failed: ${why}`, apiFields({ error: resp.error.tag }));
+      } else {
+        const ms = this.clock.now() - sentAt;
+        this.logger.log(
+          "api",
+          resp.status >= 400 ? "warn" : "info",
+          `${callName} answered ${resp.status} in ${ms} ms`,
+          apiFields({ status: resp.status }),
+        );
+      }
       // Cooperative cancellation + epoch guard (RFC-001 §9.1, §9.2).
       if (
         run.controller.signal.aborted ||
@@ -1751,7 +1807,15 @@ export class GembarqRuntime {
     return { headers, auth };
   }
 
-  private invokeSingleton(singleton: string, action: string, args: readonly RuntimeValue[]): void {
+  private invokeSingleton(singleton: string, action: string, args: readonly RuntimeValue[], run?: RunContext): void {
+    if (singleton === "log") {
+      // A-38: the author's own log line, with the screen and event it came from.
+      const level = action === "debug" || action === "warn" || action === "error" ? action : "info";
+      const msg = formatValue(args[0] ?? "");
+      this.trace.record(this.clock.now(), "log", `${level}: ${msg}`);
+      this.logger.log("app", level, msg, run ? this.runFields(run) : {});
+      return;
+    }
     if (singleton === "audio" && action === "play") {
       const cueVal = args[0] ?? null;
       const cue = isBuiltinEnumValue(cueVal)
@@ -1767,6 +1831,16 @@ export class GembarqRuntime {
       const text = formatValue(args[0] ?? "");
       this.pushToast(sev, text);
     }
+  }
+
+  /** `screen` and `event` fields of a run, for log entries. */
+  private runFields(run: RunContext): Record<string, unknown> {
+    return { ...this.screenField(run.scope), event: run.handlerState.eventName };
+  }
+
+  private screenField(scope: ScopeRuntime): Record<string, unknown> {
+    const def = scope.stationDef ?? this.stationScope?.stationDef ?? null;
+    return def ? { screen: def.name } : {};
   }
 
   private pushToast(severity: ToastMessage["severity"], text: string): void {
@@ -2014,6 +2088,30 @@ function extractBinders(ev: TriggerEvent): readonly RuntimeValue[] {
 }
 
 /** Trace label of a trigger. Names come from the IR so the trace reads like the source (A-32). */
+/** An event handler in words for log entries: `sign_in.click`, `Login.enter`, `app.start`. */
+function handlerEventName(h: IrHandler, ir: IrApp, station: IrStation | null): string {
+  if (h.label) return h.label;
+  const t = h.trigger;
+  switch (t.kind) {
+    case "app_lifecycle":
+      return `app.${t.event}`;
+    case "station_lifecycle":
+      return `${station?.name ?? "screen"}.${t.event}`;
+    case "change":
+      return t.place.scope === "global"
+        ? `change of global.${ir.globals[t.place.slot]?.name ?? t.place.slot}`
+        : `change of local.${station?.locals[t.place.slot]?.name ?? t.place.slot}`;
+    case "app_behavior":
+      return `${ir.app_scope.behaviors[t.behavior]?.name ?? `#${t.behavior}`}.${t.event}`;
+    case "station_behavior":
+      return `${station?.behaviors[t.behavior]?.name ?? `#${t.behavior}`}.${t.event}`;
+    case "widget": {
+      const w = station ? findWidget(station.layout, (x) => x.id === t.widget) : null;
+      return `${w ? (w.name ?? `${w.kind}#${w.id}`) : `widget#${t.widget}`}.${t.event}`;
+    }
+  }
+}
+
 function describeTriggerEvent(ev: TriggerEvent, ir: IrApp, station: IrStation | null): string {
   switch (ev.kind) {
     case "app_lifecycle":

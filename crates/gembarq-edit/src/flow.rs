@@ -532,6 +532,16 @@ pub fn action_words(src: &str) -> Option<String> {
             return Some(format!("{words} {}", r.strip_suffix(')')?.trim()));
         }
     }
+    for (level, words) in [
+        ("info", "Log"),
+        ("warn", "Log a warning"),
+        ("error", "Log an error"),
+        ("debug", "Log a detail"),
+    ] {
+        if let Some(r) = s.strip_prefix(&format!("log.{level}(")) {
+            return Some(format!("{words} {}", r.strip_suffix(')')?.trim()));
+        }
+    }
     if let Some(r) = s.strip_prefix("audio.play(Cue.") {
         return Some(format!("Play the {} sound", r.strip_suffix(')')?));
     }
@@ -1133,6 +1143,10 @@ mod tests {
         assert_eq!(
             action_words("audio.play(Cue.Warn)").as_deref(),
             Some("Play the Warn sound")
+        );
+        assert_eq!(
+            action_words("log.warn(\"Unknown badge {local.badge}\")").as_deref(),
+            Some("Log a warning \"Unknown badge {local.badge}\"")
         );
         assert_eq!(
             action_words("audio.play(if local.fail_count == 0 then Cue.Pass else Cue.Fail)")
