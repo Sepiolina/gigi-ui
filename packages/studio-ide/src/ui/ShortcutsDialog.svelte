@@ -45,6 +45,16 @@
         ["Home / End", "First or last tab"],
       ],
     },
+    {
+      group: "Diagrams",
+      items: [
+        ["Mod+= / Mod+-", "Zoom in or out (also Mod+wheel)"],
+        ["Mod+0", "Fit the diagram to the window"],
+        ["Space", "Select a box (details below the diagram)"],
+        ["Enter", "Select a box; again shows it in the code"],
+        ["- / +", "Fold or unfold the steps under a box"],
+      ],
+    },
   ];
 </script>
 

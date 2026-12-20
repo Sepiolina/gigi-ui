@@ -72,6 +72,7 @@ export {
   type SigningKey,
   type KeyTrust,
   type TrustFileWrite,
+  type DocFile,
   type ExternalChange,
   type SaveResult,
   type StudioFile,

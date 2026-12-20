@@ -201,6 +201,9 @@ importers:
       '@gembarq/runtime-svelte':
         specifier: workspace:*
         version: link:../runtime-svelte
+      elkjs:
+        specifier: ^0.10.2
+        version: 0.10.2
       svelte:
         specifier: ^5.61.1
         version: 5.61.1(@typescript-eslint/types@8.76.0)
@@ -1126,6 +1129,9 @@ packages:
 
   dom-accessibility-api@0.6.3:
     resolution: {integrity: sha512-7ZgogeTnjuHbo+ct10G9Ffp0mif17idi0IyWNVA/wcwcm7NPOD/WEHVP3n7n3MhXqxoIYm8d6MuZohYWIZ4T3w==}
+
+  elkjs@0.10.2:
+    resolution: {integrity: sha512-Yx3ORtbAFrXelYkAy2g0eYyVY8QG0XEmGdQXmy0eithKKjbWRfl3Xe884lfkszfBF6UKyIy4LwfcZ3AZc8oxFw==}
 
   entities@7.0.1:
     resolution: {integrity: sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA==}
@@ -2569,6 +2575,8 @@ snapshots:
   dom-accessibility-api@0.5.16: {}
 
   dom-accessibility-api@0.6.3: {}
+
+  elkjs@0.10.2: {}
 
   entities@7.0.1: {}
 

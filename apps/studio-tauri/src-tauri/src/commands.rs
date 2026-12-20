@@ -225,6 +225,36 @@ pub async fn save_trust_file<R: Runtime>(
     signing::add_to_trust_file(&key_dir()?, &name, &dest).map(Some)
 }
 
+/// Save dialog for an exported diagram or page (A-35); writes `data` and returns the path,
+/// or `None` if cancelled.
+#[tauri::command]
+pub async fn export_file<R: Runtime>(
+    app: AppHandle<R>,
+    suggested_name: String,
+    data: Vec<u8>,
+) -> Result<Option<String>, String> {
+    let ext = Path::new(&suggested_name)
+        .extension()
+        .map(|e| e.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let mut dialog = app.dialog().file().set_file_name(&suggested_name);
+    if !ext.is_empty() {
+        dialog = dialog.add_filter(ext.to_uppercase(), &[ext.as_str()]);
+    }
+    let Some(fp) = dialog.blocking_save_file() else {
+        return Ok(None);
+    };
+    let path = fp.into_path().map_err(|e| e.to_string())?;
+    files::atomic_write(&path, &data)?;
+    Ok(Some(path.display().to_string()))
+}
+
+/// Writes generated docs into `docs/` next to the source (A-35); returns the folder.
+#[tauri::command]
+pub fn write_docs(source_path: PathBuf, files: Vec<files::ProjectFile>) -> Result<String, String> {
+    files::write_docs(&source_path, &files).map(|d| d.display().to_string())
+}
+
 /// Native folder picker for Publish.
 #[tauri::command]
 pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {

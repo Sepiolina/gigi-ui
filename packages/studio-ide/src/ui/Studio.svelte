@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import type { DiagnosticView, EditCommand, Snapshot } from "@gembarq/ir-types/edit";
+  import type { DiagnosticView, EditCommand, Snapshot, Span } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
   import { createTextView, type TextView } from "../editor/text-view.js";
@@ -20,6 +20,7 @@
   import { loadDensity, saveDensity, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, shortFolder, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
   import { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem } from "../model/outline.js";
+  import DiagramsPane from "./DiagramsPane.svelte";
   import EventSheet from "./EventSheet.svelte";
   import Inspector from "./Inspector.svelte";
   import LayoutCanvas from "./LayoutCanvas.svelte";
@@ -173,7 +174,7 @@
     saveRecent(recent);
   }
   /** Visual pane in the middle column; the text view sits below it unless hidden. */
-  let pane = $state<"layout" | "events" | "preview">("layout");
+  let pane = $state<"layout" | "events" | "diagrams" | "preview">("layout");
   let publishing = $state(false);
   /** The preview keeps running while another tab is shown, once opened. */
   let previewOpened = $state(false);
@@ -254,7 +255,7 @@
   }
 
   /** Primary navigation: in Code mode a visual tab brings the visual pane back above the code. */
-  function showPane(next: "layout" | "events" | "preview"): void {
+  function showPane(next: "layout" | "events" | "diagrams" | "preview"): void {
     pane = next;
     if (layout.codeOnly && next !== "preview") setLayout(withViewMode(layout, "split"));
   }
@@ -471,6 +472,19 @@
     select(path);
   }
 
+  /** A diagram box was clicked: select what it stands for (A-35). */
+  function selectFromDiagram(path: string): void {
+    const hit = selectionAt(index, path);
+    if (hit) select(hit.path);
+  }
+
+  /** A diagram box was opened: show its code below the diagram. */
+  function revealFromDiagram(span: Span): void {
+    if (layout.codeOnly) setLayout(withViewMode(layout, "split"));
+    if (!showText) openTab("code");
+    queueMicrotask(() => textView?.reveal(span));
+  }
+
   /** `mes_station_rest.gembarq` → stem and extension, so the stem keeps the room (A-32). */
   function splitFileName(name: string): { stem: string; ext: string } {
     const i = name.lastIndexOf(".");
@@ -617,6 +631,32 @@
       notice = { kind: "error", text: `Could not save: ${res.message}` };
     }
     return false;
+  }
+
+  /**
+   * Help → Export docs (A-35): saves the file (docs describe what is on disk, so
+   * `gembarq-c doc --check` agrees), then writes the pages `gembarq-c doc` would into `docs/`
+   * next to it. Hand-written files there are kept.
+   */
+  async function exportDocs(): Promise<void> {
+    if (!store || !file || !host.writeDocs) return;
+    if ((file.path === "" || dirty) && !(await save())) return;
+    const s = store;
+    const f = file;
+    try {
+      await s.settled();
+      const mocks = (await host.readCompanion?.(f.path, mocksFileName(f.name))) ?? undefined;
+      if (snapshot?.diagnostics.some((d) => d.code === "syntax")) {
+        notice = { kind: "error", text: "Fix the syntax errors first, then export the docs again." };
+        return;
+      }
+      const pages = await s.client.docs(s.uri, f.name, mocks);
+      if (!pages) return;
+      const dir = await host.writeDocs(f.path, pages);
+      notice = { kind: "info", text: `Wrote ${pages.length} docs pages to ${dir}. Commit them with the source.` };
+    } catch (e) {
+      notice = { kind: "error", text: `Could not write the docs: ${e instanceof Error ? e.message : String(e)}` };
+    }
   }
 
   async function saveAs(): Promise<boolean> {
@@ -781,7 +821,7 @@
       case "show-layout":
       case "show-events":
       case "show-preview":
-        if (needDoc()) showPane(a.slice(5) as "layout" | "events" | "preview");
+        if (needDoc()) showPane(a.slice(5) as "layout" | "events" | "diagrams" | "preview");
         break;
       case "show-code":
         if (needDoc() && viewMode === "design") setViewMode("split");
@@ -932,7 +972,7 @@
     {#if store}
       <div class="tb-group tb-center">
         <div class="nav-tabs" role="tablist" aria-label="Visual panes">
-          {#each [["layout", "Layout", "layout", "Arrange the screens"], ["events", "Events", "events", "What happens when"], ["preview", "Preview", "preview", "Run the app with mock data"]] as [id, label, icon, tip] (id)}
+          {#each [["layout", "Layout", "layout", "Arrange the screens"], ["events", "Events", "events", "What happens when"], ["diagrams", "Diagrams", "diagram", "See how the app flows: app map, swimlanes, flowcharts"], ["preview", "Preview", "preview", "Run the app with mock data"]] as [id, label, icon, tip] (id)}
             <button
               role="tab"
               aria-selected={pane === id && !codeOnly}
@@ -969,6 +1009,7 @@
         onShortcuts={() => (shortcutsOpen = true)}
         onExample={(ex) => void openExample(ex)}
         onAbout={() => (aboutOpen = true)}
+        onDocs={store && host.writeDocs ? () => void exportDocs() : undefined}
       />
       <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={cycleTheme}>
         <Icon name={themePref === "system" ? "sparkle" : theme === "dark" ? "moon" : "sun"} />
@@ -1113,6 +1154,19 @@
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
+          {:else if pane === "diagrams"}
+            <DiagramsPane
+              client={store.client}
+              uri={store.uri}
+              version={snapshot.version}
+              diagnostics={snapshot.diagnostics}
+              fileStem={splitFileName(file?.name ?? "app").stem}
+              station={shownStation}
+              exportFile={host.exportFile?.bind(host)}
+              onSelectSource={selectFromDiagram}
+              onRevealSource={revealFromDiagram}
+              onNotice={(kind, text) => (notice = { kind, text })}
+            />
           {/if}
           {#if previewOpened}
             {#key store}

@@ -69,6 +69,48 @@
     renameError = null;
   });
 
+  /** What the Description field describes (A-35): written as `///` lines above it. */
+  const docTarget = $derived.by((): { node: NodeRef; doc: string; what: string } | null => {
+    const sel = selection;
+    if (!sel || sel.kind === "app") return view.app ? { node: view.app.node, doc: view.app.doc ?? "", what: "app" } : null;
+    switch (sel.kind) {
+      case "behavior":
+        return { node: sel.behavior.node, doc: sel.behavior.doc ?? "", what: "behavior" };
+      case "field":
+        return { node: sel.field.node, doc: sel.field.doc ?? "", what: "field" };
+      case "station":
+        return { node: sel.station.node, doc: sel.station.doc ?? "", what: "screen" };
+      case "event":
+        return { node: sel.event.node, doc: sel.event.doc ?? "", what: "event" };
+      case "decl": {
+        const d = sel.what === "api" ? view.apis.find((a) => a.name === sel.name) : sel.what === "enum" ? view.enums.find((x) => x.name === sel.name) : view.types.find((x) => x.name === sel.name);
+        return { node: sel.node, doc: d?.doc ?? "", what: sel.what };
+      }
+      default:
+        return null;
+    }
+  });
+  let docDraft = $state("");
+  let docError = $state<string | null>(null);
+  $effect.pre(() => {
+    docDraft = docTarget?.doc ?? "";
+    docError = null;
+  });
+
+  async function saveDoc(): Promise<void> {
+    if (!docTarget || docDraft.trim() === docTarget.doc.trim()) return;
+    docError = await run({ kind: "set_doc", node: docTarget.node, text: docDraft });
+  }
+
+  function docKey(e: KeyboardEvent): void {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      void saveDoc();
+    } else if (e.key === "Escape" && docTarget) {
+      docDraft = docTarget.doc;
+    }
+  }
+
   async function rename(e: SubmitEvent): Promise<void> {
     e.preventDefault();
     if (!renameTarget || renameDraft === renameTarget.name) return;
@@ -245,6 +287,23 @@
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name={selection.what === "api" ? "api" : "type"} /></span>
       <div class="insp-title"><h3>{selection.what} {selection.name}</h3><p class="where">Edit the declaration in the code view.</p></div>
+    </div>
+  {/if}
+
+  {#if docTarget}
+    <div class="describe">
+      <label for="insp-doc"><h4>Description</h4></label>
+      <textarea
+        id="insp-doc"
+        rows="3"
+        bind:value={docDraft}
+        disabled={readOnly}
+        placeholder="What is this {docTarget.what} for? Shown in diagrams and the generated docs."
+        onblur={saveDoc}
+        onkeydown={docKey}
+      ></textarea>
+      <p class="hint">Kept in the code as <code>///</code> lines above it. Saved when you leave the box (Ctrl+Enter saves now).</p>
+      {#if docError}<p class="error" role="alert">{docError}</p>{/if}
     </div>
   {/if}
 

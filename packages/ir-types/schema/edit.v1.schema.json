@@ -6,6 +6,10 @@
   "required": [
     "command",
     "commandResult",
+    "diagram",
+    "diagramRefs",
+    "docFiles",
+    "flow",
     "legend",
     "symbolInfo",
     "textEdits",
@@ -25,6 +29,36 @@
       "allOf": [
         {
           "$ref": "#/definitions/CommandResult"
+        }
+      ]
+    },
+    "diagram": {
+      "description": "A generated diagram (A-35).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/Diagram"
+        }
+      ]
+    },
+    "diagramRefs": {
+      "description": "The diagrams a document has (A-35).",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/DiagramRef"
+      }
+    },
+    "docFiles": {
+      "description": "Generated documentation pages (A-35).",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/DocFile"
+      }
+    },
+    "flow": {
+      "description": "What the app does (A-35).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/FlowModel"
         }
       ]
     },
@@ -71,6 +105,13 @@
         "span"
       ],
       "properties": {
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "endpoints": {
           "description": "Endpoints.",
           "type": "array",
@@ -110,6 +151,13 @@
         "versionSrc"
       ],
       "properties": {
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "nameSrc": {
           "description": "App name source (quoted).",
           "type": "string"
@@ -230,6 +278,13 @@
         "span"
       ],
       "properties": {
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "kind": {
           "description": "Behavior kind.",
           "type": "string"
@@ -380,6 +435,217 @@
               "$ref": "#/definitions/Span"
             }
           ]
+        }
+      }
+    },
+    "Diagram": {
+      "description": "A generated diagram.",
+      "type": "object",
+      "required": [
+        "direction",
+        "edges",
+        "id",
+        "kind",
+        "nodes",
+        "title"
+      ],
+      "properties": {
+        "direction": {
+          "description": "`TB` (top to bottom) or `LR` (left to right).",
+          "type": "string"
+        },
+        "edges": {
+          "description": "Arrows.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DiagramEdge"
+          }
+        },
+        "id": {
+          "description": "`map`, `event:<path>`, `lanes:<station|@app>`, `state:<path>`, `input:<path>`.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "`map`, `event`, `lanes`, `state`, `input`.",
+          "type": "string"
+        },
+        "lanes": {
+          "description": "Swimlanes, in order (empty for other kinds).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DiagramLane"
+          }
+        },
+        "nodes": {
+          "description": "Boxes.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/DiagramNode"
+          }
+        },
+        "title": {
+          "description": "Title.",
+          "type": "string"
+        }
+      }
+    },
+    "DiagramEdge": {
+      "description": "An arrow.",
+      "type": "object",
+      "required": [
+        "from",
+        "style",
+        "to"
+      ],
+      "properties": {
+        "from": {
+          "description": "Source node id.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text shown.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "style": {
+          "description": "`solid` or `dashed` (answers, going back, optional paths).",
+          "type": "string"
+        },
+        "to": {
+          "description": "Target node id.",
+          "type": "string"
+        }
+      }
+    },
+    "DiagramLane": {
+      "description": "A swimlane.",
+      "type": "object",
+      "required": [
+        "id",
+        "label"
+      ],
+      "properties": {
+        "id": {
+          "description": "Identifier.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text shown.",
+          "type": "string"
+        }
+      }
+    },
+    "DiagramNode": {
+      "description": "A box.",
+      "type": "object",
+      "required": [
+        "id",
+        "label",
+        "shape"
+      ],
+      "properties": {
+        "detail": {
+          "description": "Source or extra text for a tooltip.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "group": {
+          "description": "The node that contains this one (collapsing it hides this one).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "description": "Identifier.",
+          "type": "string"
+        },
+        "label": {
+          "description": "Text shown.",
+          "type": "string"
+        },
+        "lane": {
+          "description": "Swimlane id.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "The source it stands for (click to reveal).",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "shape": {
+          "description": "`start`, `screen`, `event`, `action`, `call`, `decision`, `loop`, `goto`, `end`, `state`, `field`, `note`.",
+          "type": "string"
+        },
+        "span": {
+          "description": "Where that source is in the text (problem markers).",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Span"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "DiagramRef": {
+      "description": "One entry of [`index`]: a diagram that can be made for this app.",
+      "type": "object",
+      "required": [
+        "group",
+        "id",
+        "kind",
+        "title"
+      ],
+      "properties": {
+        "group": {
+          "description": "`App` or the station it belongs to.",
+          "type": "string"
+        },
+        "id": {
+          "description": "Identifier.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Kind.",
+          "type": "string"
+        },
+        "title": {
+          "description": "Title.",
+          "type": "string"
+        }
+      }
+    },
+    "DocFile": {
+      "description": "A generated page: a file name inside `docs/` and its Markdown.",
+      "type": "object",
+      "required": [
+        "name",
+        "text"
+      ],
+      "properties": {
+        "name": {
+          "description": "File name (no folders), e.g. `README.md`, `screen-login.md`.",
+          "type": "string"
+        },
+        "text": {
+          "description": "Markdown text.",
+          "type": "string"
         }
       }
     },
@@ -851,6 +1117,35 @@
           }
         },
         {
+          "description": "Set the `///` description above an item (A-35); empty text removes it.",
+          "type": "object",
+          "required": [
+            "kind",
+            "node",
+            "text"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "set_doc"
+              ]
+            },
+            "node": {
+              "description": "The app, a station, event, field, behavior, API or endpoint.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "text": {
+              "description": "Plain text; one `///` line per line.",
+              "type": "string"
+            }
+          }
+        },
+        {
           "description": "Apply a diagnostic's fix-it.",
           "type": "object",
           "required": [
@@ -889,6 +1184,13 @@
         "variants"
       ],
       "properties": {
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "description": "Name.",
           "type": "string"
@@ -984,6 +1286,13 @@
             "$ref": "#/definitions/StmtView"
           }
         },
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "guardSrc": {
           "description": "`when` guard source.",
           "type": [
@@ -1049,6 +1358,13 @@
         "typeSrc"
       ],
       "properties": {
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "initSrc": {
           "description": "Initializer / default source.",
           "type": [
@@ -1092,6 +1408,783 @@
         }
       }
     },
+    "FlowApi": {
+      "description": "An API.",
+      "type": "object",
+      "required": [
+        "endpoints",
+        "name",
+        "node",
+        "span"
+      ],
+      "properties": {
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endpoints": {
+          "description": "Endpoints.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowEndpoint"
+          }
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "FlowBehavior": {
+      "description": "A behavior instance (`KeyInput scanner`).",
+      "type": "object",
+      "required": [
+        "kind",
+        "name",
+        "node",
+        "span"
+      ],
+      "properties": {
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "Kind.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "FlowBranch": {
+      "description": "A branch or arm.",
+      "type": "object",
+      "required": [
+        "label",
+        "node",
+        "span",
+        "steps"
+      ],
+      "properties": {
+        "label": {
+          "description": "Condition, pattern, `else` or the `for` header, as written.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "steps": {
+          "description": "Steps in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowStep"
+          }
+        }
+      }
+    },
+    "FlowCall": {
+      "description": "A call to an endpoint, a behavior action or a built-in service.",
+      "type": "object",
+      "required": [
+        "awaited",
+        "kind",
+        "target"
+      ],
+      "properties": {
+        "awaited": {
+          "description": "The result is awaited.",
+          "type": "boolean"
+        },
+        "kind": {
+          "description": "`api`, `behavior` or `service`.",
+          "type": "string"
+        },
+        "target": {
+          "description": "`Mes.login`, `scanner.stop`, `audio.play`.",
+          "type": "string"
+        }
+      }
+    },
+    "FlowEndpoint": {
+      "description": "`POST login(req: LoginRequest) \"/auth/operator\" -> Session`.",
+      "type": "object",
+      "required": [
+        "method",
+        "name",
+        "node",
+        "params",
+        "path",
+        "returns",
+        "span"
+      ],
+      "properties": {
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "HTTP method.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "params": {
+          "description": "Parameter list as written (`req: LoginRequest`).",
+          "type": "string"
+        },
+        "path": {
+          "description": "URL path.",
+          "type": "string"
+        },
+        "returns": {
+          "description": "Result type as written.",
+          "type": "string"
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
+    "FlowEnum": {
+      "description": "An enum.",
+      "type": "object",
+      "required": [
+        "name",
+        "variants"
+      ],
+      "properties": {
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "variants": {
+          "description": "Variant names.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "FlowEvent": {
+      "description": "An `on …` event.",
+      "type": "object",
+      "required": [
+        "node",
+        "policy",
+        "span",
+        "steps",
+        "summary",
+        "trigger"
+      ],
+      "properties": {
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "guard": {
+          "description": "`when` guard source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "Text shown.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "policy": {
+          "description": "Concurrency policy.",
+          "type": "string"
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "steps": {
+          "description": "Steps in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowStep"
+          }
+        },
+        "summary": {
+          "description": "The trigger and guard in words (`When sign_in is pressed`).",
+          "type": "string"
+        },
+        "trigger": {
+          "description": "What starts it.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/FlowTrigger"
+            }
+          ]
+        }
+      }
+    },
+    "FlowField": {
+      "description": "A `config`, `global` or `local` field.",
+      "type": "object",
+      "required": [
+        "name",
+        "node",
+        "place",
+        "span",
+        "type"
+      ],
+      "properties": {
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "init": {
+          "description": "Init.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "place": {
+          "description": "`config.x`, `global.x` or `local.x`.",
+          "type": "string"
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "type": {
+          "description": "Ty.",
+          "type": "string"
+        }
+      }
+    },
+    "FlowInput": {
+      "description": "An `InputFlow`.",
+      "type": "object",
+      "required": [
+        "auto",
+        "backOnEmpty",
+        "name",
+        "node",
+        "span",
+        "steps"
+      ],
+      "properties": {
+        "auto": {
+          "description": "Steps that move on by themselves when their value is complete.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "backOnEmpty": {
+          "description": "Backspace in an empty field goes back a step (`back_on_empty`, on unless `false`).",
+          "type": "boolean"
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "steps": {
+          "description": "Widget ids in order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "FlowModel": {
+      "description": "The app as a set of screens, events and calls.",
+      "type": "object",
+      "required": [
+        "apis",
+        "behaviors",
+        "config",
+        "enums",
+        "events",
+        "globals",
+        "name",
+        "stations",
+        "version"
+      ],
+      "properties": {
+        "apis": {
+          "description": "APIs and their endpoints.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowApi"
+          }
+        },
+        "behaviors": {
+          "description": "App-scoped behaviors.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowBehavior"
+          }
+        },
+        "config": {
+          "description": "`config` fields (set per station in `station.toml`).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowField"
+          }
+        },
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "enums": {
+          "description": "Enums and their variants.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowEnum"
+          }
+        },
+        "events": {
+          "description": "App-scoped events (run on every screen).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowEvent"
+          }
+        },
+        "globals": {
+          "description": "`global` fields.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowField"
+          }
+        },
+        "name": {
+          "description": "App name (unquoted), version and start station.",
+          "type": "string"
+        },
+        "start": {
+          "description": "Start.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "stations": {
+          "description": "Stations in file order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowStation"
+          }
+        },
+        "version": {
+          "description": "Version (unquoted).",
+          "type": "string"
+        }
+      }
+    },
+    "FlowSet": {
+      "description": "`set place = value` (or `+=` / `-=`).",
+      "type": "object",
+      "required": [
+        "op",
+        "place",
+        "value"
+      ],
+      "properties": {
+        "op": {
+          "description": "`=`, `+=` or `-=`.",
+          "type": "string"
+        },
+        "place": {
+          "description": "Assigned place.",
+          "type": "string"
+        },
+        "value": {
+          "description": "Value source.",
+          "type": "string"
+        }
+      }
+    },
+    "FlowStation": {
+      "description": "A station (screen).",
+      "type": "object",
+      "required": [
+        "behaviors",
+        "events",
+        "goesTo",
+        "inputFlows",
+        "locals",
+        "name",
+        "node",
+        "span",
+        "widgets"
+      ],
+      "properties": {
+        "behaviors": {
+          "description": "Behaviors.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowBehavior"
+          }
+        },
+        "doc": {
+          "description": "Description.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "events": {
+          "description": "Events.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowEvent"
+          }
+        },
+        "goesTo": {
+          "description": "Stations this one can go to, in first-seen order.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inputFlows": {
+          "description": "`InputFlow` behaviors and their steps.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowInput"
+          }
+        },
+        "locals": {
+          "description": "`local` fields.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowField"
+          }
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "title": {
+          "description": "`title = …` text when it is a plain string, else the source.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "widgets": {
+          "description": "Widgets with an `#id`, in layout order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowWidget"
+          }
+        }
+      }
+    },
+    "FlowStep": {
+      "description": "One step of an event, in source order.",
+      "type": "object",
+      "required": [
+        "kind",
+        "node",
+        "span",
+        "src",
+        "text"
+      ],
+      "properties": {
+        "branches": {
+          "description": "Branches of `when` / arms of `match`, or the body of `for` as one branch.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowBranch"
+          }
+        },
+        "calls": {
+          "description": "Calls made by this step itself (not by its branches).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/FlowCall"
+          }
+        },
+        "goto": {
+          "description": "`goto` target.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "description": "`action`, `when` (a sub-event with branches), `match`, `for`.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "set": {
+          "description": "`set place = value`.",
+          "anyOf": [
+            {
+              "$ref": "#/definitions/FlowSet"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "src": {
+          "description": "Source (leaf steps) or header (`match await Mes.login(…)`).",
+          "type": "string"
+        },
+        "stop": {
+          "description": "`true` for `stop`.",
+          "type": "boolean"
+        },
+        "text": {
+          "description": "The step in words.",
+          "type": "string"
+        }
+      }
+    },
+    "FlowTrigger": {
+      "description": "What starts an event.",
+      "type": "object",
+      "required": [
+        "kind",
+        "member",
+        "source",
+        "src"
+      ],
+      "properties": {
+        "kind": {
+          "description": "`widget`, `behavior`, `station`, `change` or `other`.",
+          "type": "string"
+        },
+        "member": {
+          "description": "The trigger member (`click`, `scan`, `enter`); empty for a change.",
+          "type": "string"
+        },
+        "source": {
+          "description": "The widget id, behavior name, `station`, or the changed place.",
+          "type": "string"
+        },
+        "sourceKind": {
+          "description": "The behavior's kind (`KeyInput`) or the widget's kind (`Button`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "src": {
+          "description": "Source as written (`badge_scanner.scan(code)`).",
+          "type": "string"
+        }
+      }
+    },
+    "FlowWidget": {
+      "description": "A widget with an `#id`.",
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "node",
+        "span"
+      ],
+      "properties": {
+        "id": {
+          "description": "Identifier.",
+          "type": "string"
+        },
+        "kind": {
+          "description": "Kind.",
+          "type": "string"
+        },
+        "label": {
+          "description": "`label:` or `text:` when it is a plain string.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "node": {
+          "description": "Source node.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "span": {
+          "description": "Where it is in the text.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        }
+      }
+    },
     "NamedView": {
       "description": "A named declaration with only a source body.",
       "type": "object",
@@ -1102,6 +2195,13 @@
         "src"
       ],
       "properties": {
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "description": "Name.",
           "type": "string"
@@ -1488,6 +2588,13 @@
           "items": {
             "$ref": "#/definitions/BehaviorView"
           }
+        },
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
         },
         "events": {
           "description": "Station events.",

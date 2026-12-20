@@ -1,6 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   CreateProjectRequest,
+  DocFile,
   ExternalChange,
   PublishRequest,
   PublishResult,
@@ -98,6 +99,15 @@ export class TauriStudioHost implements StudioHost {
 
   saveTrustFile(name: string): Promise<TrustFileWrite | null> {
     return invoke<TrustFileWrite | null>(cmd("save_trust_file"), { name });
+  }
+
+  exportFile(suggestedName: string, data: string | Uint8Array): Promise<string | null> {
+    const bytes = typeof data === "string" ? new TextEncoder().encode(data) : data;
+    return invoke<string | null>(cmd("export_file"), { suggestedName, data: Array.from(bytes) });
+  }
+
+  writeDocs(sourcePath: string, files: readonly DocFile[]): Promise<string> {
+    return invoke<string>(cmd("write_docs"), { sourcePath, files });
   }
 
   pickFolder(): Promise<string | null> {

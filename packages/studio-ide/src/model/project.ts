@@ -82,6 +82,7 @@ A Gembarq station app.
 | \`${mocks}\` | Mock API answers for Live Preview. |
 | \`.gitignore\` | Keeps built packages and signing keys out of the repository. |
 | \`.gitattributes\` | Keeps line endings the same on every computer. |
+| \`docs/\` | Generated documentation with diagrams ([start here](docs/README.md)). |
 
 ## Put it under version control
 
@@ -97,6 +98,18 @@ git commit -m "Start ${app}"
 gembarq-c check ${main}
 gembarq-c build ${main}
 \`\`\`
+
+## Documentation
+
+The pages in \`docs/\` are generated from the code: screens, diagrams, APIs and what each
+station needs. Write descriptions as \`///\` lines above items (or in Studio's Inspector), then
+regenerate with Help → Export docs… or:
+
+\`\`\`bash
+gembarq-c doc ${main}
+\`\`\`
+
+Add \`gembarq-c doc --check ${main}\` to CI to fail when the docs are out of date.
 
 Publish signed packages from Studio (Publish…) or from CI. Packages (\`*.gembarq.pkg\`) are
 build output and are not committed.

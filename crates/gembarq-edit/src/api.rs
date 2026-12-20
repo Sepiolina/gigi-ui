@@ -309,6 +309,14 @@ pub enum EditCommand {
         /// New identifier.
         new_name: String,
     },
+    /// Set the `///` description above an item (A-35); empty text removes it.
+    #[serde(rename_all = "camelCase")]
+    SetDoc {
+        /// The app, a station, event, field, behavior, API or endpoint.
+        node: NodeRef,
+        /// Plain text; one `///` line per line.
+        text: String,
+    },
     /// Apply a diagnostic's fix-it.
     #[serde(rename_all = "camelCase")]
     ApplyFixit {
@@ -343,6 +351,13 @@ impl EditCommand {
             Self::AddBranch { .. } => "Add branch".into(),
             Self::SetPolicy { policy, .. } => format!("Set policy {}", policy.kind.as_str()),
             Self::RenameSymbol { new_name, .. } => format!("Rename to {new_name}"),
+            Self::SetDoc { text, .. } => {
+                if text.trim().is_empty() {
+                    "Remove description".into()
+                } else {
+                    "Set description".into()
+                }
+            }
             Self::ApplyFixit { .. } => "Apply fix".into(),
         }
     }
@@ -554,6 +569,14 @@ pub struct EditContract {
     pub legend: TokenLegend,
     /// Symbol info.
     pub symbol_info: SymbolInfo,
+    /// What the app does (A-35).
+    pub flow: crate::flow::FlowModel,
+    /// A generated diagram (A-35).
+    pub diagram: crate::diagram::Diagram,
+    /// The diagrams a document has (A-35).
+    pub diagram_refs: Vec<crate::diagram::DiagramRef>,
+    /// Generated documentation pages (A-35).
+    pub doc_files: Vec<crate::docs::DocFile>,
 }
 
 /// JSON Schema (draft-07) of the edit contract, pretty-printed.

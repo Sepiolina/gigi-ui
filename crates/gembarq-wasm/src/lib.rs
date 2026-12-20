@@ -397,10 +397,64 @@ impl Engine {
             .map(|s| serde_json::to_string(&s).expect("symbol info serializes"))
     }
 
+    /// `FlowModel` JSON of the current text (A-35), or `undefined`.
+    #[must_use]
+    pub fn flow(&self, uri: &str) -> Option<String> {
+        self.inner
+            .flow(uri)
+            .map(|m| serde_json::to_string(&m).expect("flow model serializes"))
+    }
+
+    /// `DiagramRef[]` JSON: the diagrams the current text has, or `undefined`.
+    #[must_use]
+    pub fn diagram_index(&self, uri: &str) -> Option<String> {
+        self.inner
+            .diagram_index(uri)
+            .map(|r| serde_json::to_string(&r).expect("diagram refs serialize"))
+    }
+
+    /// `Diagram` JSON for an id, with the groups named in `collapsed_json` (a JSON string
+    /// array) folded, or `undefined` when the id is unknown.
+    #[must_use]
+    pub fn diagram(&self, uri: &str, id: &str, collapsed_json: &str) -> Option<String> {
+        self.folded(uri, id, collapsed_json)
+            .map(|d| serde_json::to_string(&d).expect("diagram serializes"))
+    }
+
+    /// Mermaid flowchart text for a diagram (same folding as `diagram`), or `undefined`.
+    #[must_use]
+    pub fn diagram_mermaid(&self, uri: &str, id: &str, collapsed_json: &str) -> Option<String> {
+        self.folded(uri, id, collapsed_json)
+            .map(|d| gembarq_edit::diagram::mermaid(&d))
+    }
+
+    /// `DocFile[]` JSON: the Markdown pages `gembarq-c doc` would write for this document.
+    /// `mocks` is the mocks JSON text, or empty for none.
+    #[must_use]
+    pub fn docs(&self, uri: &str, file: &str, mocks: &str) -> Option<String> {
+        let mocks = (!mocks.trim().is_empty()).then_some(mocks);
+        self.inner
+            .docs(uri, file, mocks)
+            .map(|d| serde_json::to_string(&d).expect("doc files serialize"))
+    }
+
     /// Semantic token legend (`TokenLegend` JSON).
     #[must_use]
     pub fn legend() -> String {
         serde_json::to_string(&gembarq_edit::Engine::legend()).expect("legend serializes")
+    }
+}
+
+impl Engine {
+    fn folded(&self, uri: &str, id: &str, collapsed_json: &str) -> Option<gembarq_edit::Diagram> {
+        let d = self.inner.diagram(uri, id)?;
+        let collapsed: std::collections::BTreeSet<String> =
+            serde_json::from_str(collapsed_json).unwrap_or_default();
+        Some(if collapsed.is_empty() {
+            d
+        } else {
+            gembarq_edit::diagram::collapse(&d, &collapsed)
+        })
     }
 }
 
@@ -477,5 +531,29 @@ mod tests {
             serde_json::from_str(&e.build("a", "a.gembarq").unwrap()).unwrap();
         assert_eq!(built["ok"], true);
         assert!(edit_schema_json().contains("EditCommand"));
+    }
+
+    #[test]
+    fn engine_serves_diagrams() {
+        let mut e = Engine::new();
+        let src = "app \"D\" version \"0.1.0\" start Main\nstation Main {\n  events {\n    on go.click { goto Main }\n  }\n  view {\n    Button #go \"Go\"\n  }\n}\n";
+        e.open("d", src);
+        let refs: serde_json::Value = serde_json::from_str(&e.diagram_index("d").unwrap()).unwrap();
+        assert_eq!(refs[0]["id"], "map");
+        let map: serde_json::Value =
+            serde_json::from_str(&e.diagram("d", "map", "[]").unwrap()).unwrap();
+        assert_eq!(map["kind"], "map");
+        assert!(
+            e.diagram_mermaid("d", "map", "[]")
+                .unwrap()
+                .starts_with("flowchart LR")
+        );
+        assert!(e.diagram("d", "nope", "[]").is_none());
+        let flow: serde_json::Value = serde_json::from_str(&e.flow("d").unwrap()).unwrap();
+        assert_eq!(flow["start"], "Main");
+        let docs: serde_json::Value =
+            serde_json::from_str(&e.docs("d", "app.gembarq", "").unwrap()).unwrap();
+        assert_eq!(docs[0]["name"], "README.md");
+        assert!(docs[0]["text"].as_str().unwrap().contains("app.gembarq"));
     }
 }

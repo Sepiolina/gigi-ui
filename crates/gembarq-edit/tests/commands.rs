@@ -896,3 +896,82 @@ fn fill_empty_body_under_wrapped_guard() {
         "{after}"
     );
 }
+
+/// A-35: `SetDoc` writes, replaces and removes `///` lines, keeping the item's indent.
+#[test]
+fn set_doc_writes_replaces_and_removes_descriptions() {
+    use gembarq_edit::EditCommand::SetDoc;
+    let mut e = engine_with(&base());
+    let doc = |e: &Engine, path: &str| {
+        let m = gembarq_edit::flow_model(e.text(URI).unwrap());
+        match path {
+            "app" => m.doc,
+            "station" => m
+                .stations
+                .iter()
+                .find(|s| s.name == "Main")
+                .and_then(|s| s.doc.clone()),
+            "event" => m.stations.iter().find(|s| s.name == "Main").and_then(|s| {
+                s.events
+                    .iter()
+                    .find(|x| x.label.as_deref() == Some("go"))
+                    .and_then(|x| x.doc.clone())
+            }),
+            "field" => m
+                .globals
+                .iter()
+                .find(|f| f.name == "count")
+                .and_then(|f| f.doc.clone()),
+            _ => None,
+        }
+    };
+    let set = |e: &mut Engine, path: &str, text: &str| {
+        run(
+            e,
+            SetDoc {
+                node: r(path, e.version(URI).unwrap()),
+                text: text.into(),
+            },
+        )
+    };
+
+    // New description on an indented event.
+    let out = set(
+        &mut e,
+        "station:Main/events/go",
+        "Counts a run.\n\nOne line per press.",
+    );
+    assert!(
+        out.contains("+    /// Counts a run.\n+    ///\n+    /// One line per press.\n"),
+        "{out}"
+    );
+    assert_eq!(
+        doc(&e, "event").as_deref(),
+        Some("Counts a run.\n\nOne line per press.")
+    );
+    // Replacing keeps one block; removing takes it out and leaves the event as it was.
+    set(&mut e, "station:Main/events/go", "Counts a run.");
+    assert_eq!(doc(&e, "event").as_deref(), Some("Counts a run."));
+    set(&mut e, "station:Main/events/go", "  ");
+    assert_eq!(doc(&e, "event"), None);
+    assert_eq!(e.text(URI).unwrap(), base());
+
+    // The app header already has one: it is replaced.
+    set(&mut e, "app", "Edit fixture.");
+    assert_eq!(doc(&e, "app").as_deref(), Some("Edit fixture."));
+    assert!(
+        e.text(URI)
+            .unwrap()
+            .starts_with("/// Edit fixture.\napp \"Edit Base\"")
+    );
+    // A station and a global field.
+    set(&mut e, "station:Main", "The main screen.");
+    assert_eq!(doc(&e, "station").as_deref(), Some("The main screen."));
+    set(&mut e, "global/count", "Runs today.");
+    assert_eq!(doc(&e, "field").as_deref(), Some("Runs today."));
+    assert!(
+        e.text(URI)
+            .unwrap()
+            .contains("global {\n  /// Runs today.\n  count: Int")
+    );
+}

@@ -9,7 +9,7 @@ import { unquote } from "./outline.js";
 export type CheckState = "ok" | "warn" | "fail";
 
 export interface CheckItem {
-  readonly id: "errors" | "version" | "mocks";
+  readonly id: "errors" | "version" | "mocks" | "docs";
   readonly state: CheckState;
   readonly label: string;
   readonly detail?: string;
@@ -150,6 +150,13 @@ export interface CheckInput {
   readonly endpoints: readonly string[];
   /** Text of `<app>.mocks.json`, or `null` if there is none. */
   readonly mocks: string | null;
+  /** The app and screens with no description (A-35); see {@link undescribed}. */
+  readonly undescribed?: readonly string[];
+}
+
+/** The app and the screens that have no `///` description (A-35). */
+export function undescribed(view: ViewModel): string[] {
+  return [...(view.app && !view.app.doc?.trim() ? ["the app"] : []), ...view.stations.filter((s) => !s.doc?.trim()).map((s) => s.name)];
 }
 
 export function publishChecks(c: CheckInput): CheckItem[] {
@@ -187,6 +194,15 @@ export function publishChecks(c: CheckInput): CheckItem[] {
     } else {
       items.push({ id: "mocks", state: "ok", label: `Every API endpoint has a mock (${c.endpoints.length})` });
     }
+  }
+
+  if (c.undescribed !== undefined) {
+    const n = c.undescribed.length;
+    items.push(
+      n === 0
+        ? { id: "docs", state: "ok", label: "The app and every screen have a description" }
+        : { id: "docs", state: "warn", label: `${n} without a description`, detail: `${c.undescribed.join(", ")}. Descriptions appear in the diagrams and the generated docs; add them in the Inspector.` },
+    );
   }
   return items;
 }

@@ -30,6 +30,10 @@ const METHODS: ReadonlySet<string> = new Set<EngineMethod>([
   "nodeAt",
   "symbolAt",
   "build",
+  "diagramIndex",
+  "diagram",
+  "diagramMermaid",
+  "docs",
 ]);
 
 /**
@@ -118,6 +122,12 @@ export class WorkerEngineClient implements EngineClient {
   nodeAt: EngineClient["nodeAt"] = (uri, at) => this.call("nodeAt", uri, at);
   symbolAt: EngineClient["symbolAt"] = (uri, at) => this.call("symbolAt", uri, at);
   build: EngineClient["build"] = (uri, file) => this.call("build", uri, file);
+  diagramIndex: EngineClient["diagramIndex"] = (uri) => this.call("diagramIndex", uri);
+  diagram: EngineClient["diagram"] = (uri, id, collapsed = []) =>
+    this.call("diagram", uri, id, collapsed);
+  diagramMermaid: EngineClient["diagramMermaid"] = (uri, id, collapsed = []) =>
+    this.call("diagramMermaid", uri, id, collapsed);
+  docs: EngineClient["docs"] = (uri, file, mocks) => this.call("docs", uri, file, mocks);
 
   dispose(): void {
     this.port.removeEventListener?.("message", this.onMessage);

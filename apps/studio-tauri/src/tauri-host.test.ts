@@ -55,11 +55,15 @@ describe("TauriStudioHost", () => {
     expect((await host.createSigningKey("line7")).keyId).toBe("dev:0011223344556677");
     await host.keyTrust("line7");
     await host.saveTrustFile("line7");
+    await host.exportFile("map.mmd", "flowchart LR");
+    await host.writeDocs("/p/app.gembarq", [{ name: "README.md", text: "# App" }]);
     expect(calls.map(([c, a]) => [c.split("|")[1], a])).toEqual([
       ["key_folder", {}],
       ["create_signing_key", { name: "line7" }],
       ["key_trust", { name: "line7" }],
       ["save_trust_file", { name: "line7" }],
+      ["export_file", { suggestedName: "map.mmd", data: Array.from(new TextEncoder().encode("flowchart LR")) }],
+      ["write_docs", { sourcePath: "/p/app.gembarq", files: [{ name: "README.md", text: "# App" }] }],
     ]);
   });
 

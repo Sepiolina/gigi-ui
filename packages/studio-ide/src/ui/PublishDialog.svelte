@@ -11,6 +11,7 @@
     lastPublish,
     nextPatch,
     publishChecks,
+    undescribed,
     recordPublish,
   } from "../model/publish-check.js";
   import Icon from "./Icon.svelte";
@@ -65,7 +66,7 @@
   const version = $derived(view ? appVersion(view) : "");
   const checks = $derived(
     view
-      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText })
+      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText, undescribed: undescribed(view) })
       : [],
   );
   const changes = $derived(view && last ? changesSince(last.inventory, inventoryOf(view)) : []);

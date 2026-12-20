@@ -41,6 +41,8 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::create_signing_key,
             commands::key_trust,
             commands::save_trust_file,
+            commands::export_file,
+            commands::write_docs,
         ])
         .setup(move |app, _api| {
             use tauri::Manager as _;

@@ -181,6 +181,17 @@ export type EditCommand =
       symbol: SymbolRef;
     }
   | {
+      kind: "set_doc";
+      /**
+       * The app, a station, event, field, behavior, API or endpoint.
+       */
+      node: NodeRef;
+      /**
+       * Plain text; one `///` line per line.
+       */
+      text: string;
+    }
+  | {
       /**
        * Diagnostic id from the snapshot.
        */
@@ -398,6 +409,22 @@ export interface EditContract {
    * Command result.
    */
   commandResult: CommandResult;
+  /**
+   * A generated diagram (A-35).
+   */
+  diagram: Diagram;
+  /**
+   * The diagrams a document has (A-35).
+   */
+  diagramRefs: DiagramRef[];
+  /**
+   * Generated documentation pages (A-35).
+   */
+  docFiles: DocFile[];
+  /**
+   * What the app does (A-35).
+   */
+  flow: FlowModel;
   /**
    * Token legend.
    */
@@ -747,6 +774,10 @@ export interface ViewModel {
  */
 export interface ApiView {
   /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
+  /**
    * Endpoints.
    */
   endpoints: NamedView[];
@@ -771,6 +802,10 @@ export interface ApiView {
  */
 export interface NamedView {
   /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
+  /**
    * Name.
    */
   name: string;
@@ -794,6 +829,10 @@ export interface NamedView {
  * via the `definition` "AppView".
  */
 export interface AppView {
+  /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
   /**
    * App name source (quoted).
    */
@@ -822,6 +861,10 @@ export interface AppView {
  * via the `definition` "BehaviorView".
  */
 export interface BehaviorView {
+  /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
   /**
    * Behavior kind.
    */
@@ -871,6 +914,10 @@ export interface PropView {
  */
 export interface FieldView {
   /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
+  /**
    * Initializer / default source.
    */
   initSrc?: string | null;
@@ -903,6 +950,10 @@ export interface FieldView {
  */
 export interface EnumView {
   /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
+  /**
    * Name.
    */
   name: string;
@@ -930,6 +981,10 @@ export interface EventView {
    * Body rows.
    */
   body: StmtView[];
+  /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
   /**
    * `when` guard source.
    */
@@ -1043,6 +1098,10 @@ export interface StationView {
    */
   behaviors: BehaviorView[];
   /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
+  /**
    * Station events.
    */
   events: EventView[];
@@ -1126,6 +1185,662 @@ export interface Rejected {
    * Reason code.
    */
   reason: RejectReason;
+}
+/**
+ * A generated diagram.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "Diagram".
+ */
+export interface Diagram {
+  /**
+   * `TB` (top to bottom) or `LR` (left to right).
+   */
+  direction: string;
+  /**
+   * Arrows.
+   */
+  edges: DiagramEdge[];
+  /**
+   * `map`, `event:<path>`, `lanes:<station|@app>`, `state:<path>`, `input:<path>`.
+   */
+  id: string;
+  /**
+   * `map`, `event`, `lanes`, `state`, `input`.
+   */
+  kind: string;
+  /**
+   * Swimlanes, in order (empty for other kinds).
+   */
+  lanes?: DiagramLane[];
+  /**
+   * Boxes.
+   */
+  nodes: DiagramNode[];
+  /**
+   * Title.
+   */
+  title: string;
+}
+/**
+ * An arrow.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "DiagramEdge".
+ */
+export interface DiagramEdge {
+  /**
+   * Source node id.
+   */
+  from: string;
+  /**
+   * Text shown.
+   */
+  label?: string | null;
+  /**
+   * `solid` or `dashed` (answers, going back, optional paths).
+   */
+  style: string;
+  /**
+   * Target node id.
+   */
+  to: string;
+}
+/**
+ * A swimlane.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "DiagramLane".
+ */
+export interface DiagramLane {
+  /**
+   * Identifier.
+   */
+  id: string;
+  /**
+   * Text shown.
+   */
+  label: string;
+}
+/**
+ * A box.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "DiagramNode".
+ */
+export interface DiagramNode {
+  /**
+   * Source or extra text for a tooltip.
+   */
+  detail?: string | null;
+  /**
+   * The node that contains this one (collapsing it hides this one).
+   */
+  group?: string | null;
+  /**
+   * Identifier.
+   */
+  id: string;
+  /**
+   * Text shown.
+   */
+  label: string;
+  /**
+   * Swimlane id.
+   */
+  lane?: string | null;
+  /**
+   * The source it stands for (click to reveal).
+   */
+  node?: NodeRef | null;
+  /**
+   * `start`, `screen`, `event`, `action`, `call`, `decision`, `loop`, `goto`, `end`, `state`, `field`, `note`.
+   */
+  shape: string;
+  /**
+   * Where that source is in the text (problem markers).
+   */
+  span?: Span | null;
+}
+/**
+ * One entry of [`index`]: a diagram that can be made for this app.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "DiagramRef".
+ */
+export interface DiagramRef {
+  /**
+   * `App` or the station it belongs to.
+   */
+  group: string;
+  /**
+   * Identifier.
+   */
+  id: string;
+  /**
+   * Kind.
+   */
+  kind: string;
+  /**
+   * Title.
+   */
+  title: string;
+}
+/**
+ * A generated page: a file name inside `docs/` and its Markdown.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "DocFile".
+ */
+export interface DocFile {
+  /**
+   * File name (no folders), e.g. `README.md`, `screen-login.md`.
+   */
+  name: string;
+  /**
+   * Markdown text.
+   */
+  text: string;
+}
+/**
+ * The app as a set of screens, events and calls.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowModel".
+ */
+export interface FlowModel {
+  /**
+   * APIs and their endpoints.
+   */
+  apis: FlowApi[];
+  /**
+   * App-scoped behaviors.
+   */
+  behaviors: FlowBehavior[];
+  /**
+   * `config` fields (set per station in `station.toml`).
+   */
+  config: FlowField[];
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * Enums and their variants.
+   */
+  enums: FlowEnum[];
+  /**
+   * App-scoped events (run on every screen).
+   */
+  events: FlowEvent[];
+  /**
+   * `global` fields.
+   */
+  globals: FlowField[];
+  /**
+   * App name (unquoted), version and start station.
+   */
+  name: string;
+  /**
+   * Start.
+   */
+  start?: string | null;
+  /**
+   * Stations in file order.
+   */
+  stations: FlowStation[];
+  /**
+   * Version (unquoted).
+   */
+  version: string;
+}
+/**
+ * An API.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowApi".
+ */
+export interface FlowApi {
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * Endpoints.
+   */
+  endpoints: FlowEndpoint[];
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+}
+/**
+ * `POST login(req: LoginRequest) "/auth/operator" -> Session`.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowEndpoint".
+ */
+export interface FlowEndpoint {
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * HTTP method.
+   */
+  method: string;
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Parameter list as written (`req: LoginRequest`).
+   */
+  params: string;
+  /**
+   * URL path.
+   */
+  path: string;
+  /**
+   * Result type as written.
+   */
+  returns: string;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+}
+/**
+ * A behavior instance (`KeyInput scanner`).
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowBehavior".
+ */
+export interface FlowBehavior {
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * Kind.
+   */
+  kind: string;
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+}
+/**
+ * A `config`, `global` or `local` field.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowField".
+ */
+export interface FlowField {
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * Init.
+   */
+  init?: string | null;
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * `config.x`, `global.x` or `local.x`.
+   */
+  place: string;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+  /**
+   * Ty.
+   */
+  type: string;
+}
+/**
+ * An enum.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowEnum".
+ */
+export interface FlowEnum {
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Variant names.
+   */
+  variants: string[];
+}
+/**
+ * An `on …` event.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowEvent".
+ */
+export interface FlowEvent {
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * `when` guard source.
+   */
+  guard?: string | null;
+  /**
+   * Text shown.
+   */
+  label?: string | null;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Concurrency policy.
+   */
+  policy: string;
+  /**
+   * Span.
+   */
+  span: Span;
+  /**
+   * Steps in order.
+   */
+  steps: FlowStep[];
+  /**
+   * The trigger and guard in words (`When sign_in is pressed`).
+   */
+  summary: string;
+  /**
+   * What starts it.
+   */
+  trigger: FlowTrigger;
+}
+/**
+ * One step of an event, in source order.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowStep".
+ */
+export interface FlowStep {
+  /**
+   * Branches of `when` / arms of `match`, or the body of `for` as one branch.
+   */
+  branches?: FlowBranch[];
+  /**
+   * Calls made by this step itself (not by its branches).
+   */
+  calls?: FlowCall[];
+  /**
+   * `goto` target.
+   */
+  goto?: string | null;
+  /**
+   * `action`, `when` (a sub-event with branches), `match`, `for`.
+   */
+  kind: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * `set place = value`.
+   */
+  set?: FlowSet | null;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+  /**
+   * Source (leaf steps) or header (`match await Mes.login(…)`).
+   */
+  src: string;
+  /**
+   * `true` for `stop`.
+   */
+  stop?: boolean;
+  /**
+   * The step in words.
+   */
+  text: string;
+}
+/**
+ * A branch or arm.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowBranch".
+ */
+export interface FlowBranch {
+  /**
+   * Condition, pattern, `else` or the `for` header, as written.
+   */
+  label: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+  /**
+   * Steps in order.
+   */
+  steps: FlowStep[];
+}
+/**
+ * A call to an endpoint, a behavior action or a built-in service.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowCall".
+ */
+export interface FlowCall {
+  /**
+   * The result is awaited.
+   */
+  awaited: boolean;
+  /**
+   * `api`, `behavior` or `service`.
+   */
+  kind: string;
+  /**
+   * `Mes.login`, `scanner.stop`, `audio.play`.
+   */
+  target: string;
+}
+/**
+ * `set place = value` (or `+=` / `-=`).
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowSet".
+ */
+export interface FlowSet {
+  /**
+   * `=`, `+=` or `-=`.
+   */
+  op: string;
+  /**
+   * Assigned place.
+   */
+  place: string;
+  /**
+   * Value source.
+   */
+  value: string;
+}
+/**
+ * What starts an event.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowTrigger".
+ */
+export interface FlowTrigger {
+  /**
+   * `widget`, `behavior`, `station`, `change` or `other`.
+   */
+  kind: string;
+  /**
+   * The trigger member (`click`, `scan`, `enter`); empty for a change.
+   */
+  member: string;
+  /**
+   * The widget id, behavior name, `station`, or the changed place.
+   */
+  source: string;
+  /**
+   * The behavior's kind (`KeyInput`) or the widget's kind (`Button`).
+   */
+  sourceKind?: string | null;
+  /**
+   * Source as written (`badge_scanner.scan(code)`).
+   */
+  src: string;
+}
+/**
+ * A station (screen).
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowStation".
+ */
+export interface FlowStation {
+  /**
+   * Behaviors.
+   */
+  behaviors: FlowBehavior[];
+  /**
+   * Description.
+   */
+  doc?: string | null;
+  /**
+   * Events.
+   */
+  events: FlowEvent[];
+  /**
+   * Stations this one can go to, in first-seen order.
+   */
+  goesTo: string[];
+  /**
+   * `InputFlow` behaviors and their steps.
+   */
+  inputFlows: FlowInput[];
+  /**
+   * `local` fields.
+   */
+  locals: FlowField[];
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+  /**
+   * `title = …` text when it is a plain string, else the source.
+   */
+  title?: string | null;
+  /**
+   * Widgets with an `#id`, in layout order.
+   */
+  widgets: FlowWidget[];
+}
+/**
+ * An `InputFlow`.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowInput".
+ */
+export interface FlowInput {
+  /**
+   * Steps that move on by themselves when their value is complete.
+   */
+  auto: string[];
+  /**
+   * Backspace in an empty field goes back a step (`back_on_empty`, on unless `false`).
+   */
+  backOnEmpty: boolean;
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
+  /**
+   * Widget ids in order.
+   */
+  steps: string[];
+}
+/**
+ * A widget with an `#id`.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "FlowWidget".
+ */
+export interface FlowWidget {
+  /**
+   * Identifier.
+   */
+  id: string;
+  /**
+   * Kind.
+   */
+  kind: string;
+  /**
+   * `label:` or `text:` when it is a plain string.
+   */
+  label?: string | null;
+  /**
+   * Source node.
+   */
+  node: NodeRef;
+  /**
+   * Where it is in the text.
+   */
+  span: Span;
 }
 /**
  * Token legend for [`Snapshot::semantic_tokens`].

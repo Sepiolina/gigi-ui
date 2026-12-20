@@ -2,6 +2,9 @@ import {
   EditEngine,
   parseLegend,
   type CommandResult,
+  type Diagram,
+  type DiagramRef,
+  type DocFile,
   type EditCommand,
   type FormatResult,
   type NodeRef,
@@ -32,6 +35,14 @@ export interface EngineClient {
   symbolAt(uri: string, at: number): Promise<SymbolInfo | undefined>;
   /** `build_json` payload (IR + digest) of the current text, used by Preview (PR-16). */
   build(uri: string, sourceFile: string): Promise<string | undefined>;
+  /** The diagrams the current text has (A-35). */
+  diagramIndex(uri: string): Promise<DiagramRef[] | undefined>;
+  /** One diagram, with the named groups folded. */
+  diagram(uri: string, id: string, collapsed?: string[]): Promise<Diagram | undefined>;
+  /** Mermaid text of one diagram, with the named groups folded. */
+  diagramMermaid(uri: string, id: string, collapsed?: string[]): Promise<string | undefined>;
+  /** Markdown documentation pages for the document (A-35). */
+  docs(uri: string, file: string, mocks?: string): Promise<DocFile[] | undefined>;
   /** Stops the worker, if any. */
   dispose(): void;
 }
@@ -90,6 +101,19 @@ export class LocalEngineClient implements EngineClient {
   }
   build(uri: string, sourceFile: string): Promise<string | undefined> {
     return run(() => this.raw.build(uri, sourceFile));
+  }
+  diagramIndex(uri: string): Promise<DiagramRef[] | undefined> {
+    return run(() => this.engine.diagramIndex(uri));
+  }
+  diagram(uri: string, id: string, collapsed: string[] = []): Promise<Diagram | undefined> {
+    return run(() => this.engine.diagram(uri, id, collapsed));
+  }
+  diagramMermaid(uri: string, id: string, collapsed: string[] = []): Promise<string | undefined> {
+    return run(() => this.engine.diagramMermaid(uri, id, collapsed));
+  }
+
+  docs(uri: string, file: string, mocks?: string): Promise<DocFile[] | undefined> {
+    return run(() => this.engine.docs(uri, file, mocks));
   }
   dispose(): void {}
 }

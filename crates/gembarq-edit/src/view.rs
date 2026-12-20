@@ -42,6 +42,9 @@ pub struct ViewModel {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct AppView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -58,6 +61,9 @@ pub struct AppView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct NamedView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -72,6 +78,9 @@ pub struct NamedView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EnumView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -86,6 +95,9 @@ pub struct EnumView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -106,6 +118,9 @@ pub struct FieldView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct ApiView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -132,6 +147,9 @@ pub struct PropView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct BehaviorView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -148,6 +166,9 @@ pub struct BehaviorView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct StationView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -193,6 +214,9 @@ pub struct WidgetView {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "camelCase")]
 pub struct EventView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
     /// Node reference.
     pub node: NodeRef,
     /// Span.
@@ -259,6 +283,48 @@ pub struct BranchView {
     pub body: Vec<StmtView>,
 }
 
+/// The `///` lines that describe `n`: the ones it starts with, or else the ones directly before
+/// it (endpoints and enum variants keep theirs outside the node). Markers and one following
+/// space are removed; `None` when there are none.
+#[must_use]
+pub fn doc_of(n: &SyntaxNode) -> Option<String> {
+    let strip = |t: &str| -> String {
+        let body = t.strip_prefix("///").unwrap_or(t);
+        body.strip_prefix(' ')
+            .unwrap_or(body)
+            .trim_end()
+            .to_string()
+    };
+    let mut lines: Vec<String> = Vec::new();
+    for el in n.children_with_tokens() {
+        match el {
+            NodeOrToken::Token(t) if t.kind() == SyntaxKind::DOC_COMMENT => {
+                lines.push(strip(t.text()))
+            }
+            NodeOrToken::Token(t)
+                if matches!(t.kind(), SyntaxKind::WHITESPACE | SyntaxKind::NEWLINE) => {}
+            _ => break,
+        }
+    }
+    if lines.is_empty() {
+        let mut prev = n.prev_sibling_or_token();
+        while let Some(el) = prev {
+            match &el {
+                NodeOrToken::Token(t) if t.kind() == SyntaxKind::DOC_COMMENT => {
+                    lines.push(strip(t.text()))
+                }
+                NodeOrToken::Token(t)
+                    if matches!(t.kind(), SyntaxKind::WHITESPACE | SyntaxKind::NEWLINE) => {}
+                _ => break,
+            }
+            prev = el.prev_sibling_or_token();
+        }
+        lines.reverse();
+    }
+    let text = lines.join("\n").trim().to_string();
+    (!text.is_empty()).then_some(text)
+}
+
 pub(crate) struct ViewBuilder<'a> {
     pub text: &'a str,
     pub map: &'a OffsetMap,
@@ -266,7 +332,7 @@ pub(crate) struct ViewBuilder<'a> {
 }
 
 impl ViewBuilder<'_> {
-    fn span(&self, n: &SyntaxNode) -> Span {
+    pub(crate) fn span(&self, n: &SyntaxNode) -> Span {
         let r = n.text_range();
         Span {
             from: self.map.to_public(r.start().into()),
@@ -274,14 +340,14 @@ impl ViewBuilder<'_> {
         }
     }
 
-    fn nref(&self, n: &SyntaxNode) -> NodeRef {
+    pub(crate) fn nref(&self, n: &SyntaxNode) -> NodeRef {
         NodeRef {
             path: path_of(n).unwrap_or_default(),
             version: self.version,
         }
     }
 
-    fn src(&self, n: &SyntaxNode) -> String {
+    pub(crate) fn src(&self, n: &SyntaxNode) -> String {
         let r = n.text_range();
         self.text[off(r.start())..off(r.end())].to_string()
     }
@@ -307,6 +373,7 @@ impl ViewBuilder<'_> {
         vm.enums = children(root, SyntaxKind::ENUM_DECL)
             .iter()
             .map(|e| EnumView {
+                doc: doc_of(e),
                 node: self.nref(e),
                 span: self.span(e),
                 name: decl_name(e).unwrap_or_default(),
@@ -323,6 +390,7 @@ impl ViewBuilder<'_> {
         vm.apis = children(root, SyntaxKind::API_DECL)
             .iter()
             .map(|a| ApiView {
+                doc: doc_of(a),
                 node: self.nref(a),
                 span: self.span(a),
                 name: decl_name(a).unwrap_or_default(),
@@ -344,6 +412,7 @@ impl ViewBuilder<'_> {
     fn app(&self, h: &SyntaxNode) -> AppView {
         let strings = children(h, SyntaxKind::STRING_LIT);
         AppView {
+            doc: doc_of(h),
             node: self.nref(h),
             span: self.span(h),
             name_src: strings.first().map(|s| self.src(s)).unwrap_or_default(),
@@ -361,6 +430,7 @@ impl ViewBuilder<'_> {
 
     fn named(&self, n: &SyntaxNode) -> NamedView {
         NamedView {
+            doc: doc_of(n),
             node: self.nref(n),
             span: self.span(n),
             name: decl_name(n).unwrap_or_default(),
@@ -392,6 +462,7 @@ impl ViewBuilder<'_> {
                 .collect()
         });
         FieldView {
+            doc: doc_of(f),
             node: self.nref(f),
             span: self.span(f),
             name: decl_name(f).unwrap_or_default(),
@@ -431,6 +502,7 @@ impl ViewBuilder<'_> {
         )
         .iter()
         .map(|b| BehaviorView {
+            doc: doc_of(b),
             node: self.nref(b),
             span: self.span(b),
             kind: crate::cst::first_ident(b)
@@ -452,6 +524,7 @@ impl ViewBuilder<'_> {
     fn event(&self, e: &SyntaxNode) -> EventView {
         let policy = child(e, SyntaxKind::POLICY);
         EventView {
+            doc: doc_of(e),
             node: self.nref(e),
             span: self.span(e),
             trigger_src: event_trigger(e).map(|t| self.src(&t)).unwrap_or_default(),
@@ -550,6 +623,7 @@ impl ViewBuilder<'_> {
 
     fn station(&self, s: &SyntaxNode) -> StationView {
         StationView {
+            doc: doc_of(s),
             node: self.nref(s),
             span: self.span(s),
             name: decl_name(s).unwrap_or_default(),

@@ -80,4 +80,13 @@ describe.runIf(wasmAvailable)("inventory of a real app", () => {
     expect(inv.events.some((e) => e.startsWith("Login: on sign_in.click"))).toBe(true);
     expect(endpointsOf(snap.view)).toEqual(["Mes.login", "Mes.items", "Mes.scan"]);
   });
+
+  it("notes screens without a description (A-35)", () => {
+    const base = { errors: 0, version: "1.0.0", last: null, endpoints: [], mocks: null };
+    expect(publishChecks(base).some((i) => i.id === "docs")).toBe(false);
+    expect(publishChecks({ ...base, undescribed: [] }).find((i) => i.id === "docs")?.state).toBe("ok");
+    const docs = publishChecks({ ...base, undescribed: ["the app", "Login"] }).find((i) => i.id === "docs");
+    expect(docs).toMatchObject({ state: "warn", label: "2 without a description" });
+    expect(docs?.detail).toContain("the app, Login");
+  });
 });

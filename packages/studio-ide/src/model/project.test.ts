@@ -36,6 +36,8 @@ describe("new project scaffold (A-33)", () => {
     expect(byName[".gitignore"]).toContain("*.ed25519");
     expect(byName[".gitattributes"]).toContain("eol=lf");
     expect(byName["README.md"]).toContain("git init");
+    expect(byName["README.md"]).toContain("docs/README.md");
+    expect(byName["README.md"]).toContain("gembarq-c doc --check");
     expect(projectRequestProblem({ folder: sc.folder, files: sc.files, main: sc.main })).toBeNull();
   });
 
