@@ -2,58 +2,86 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
-error[E4010]: duplicate event label 'dup' in station 'Main'
-  --> 49:25
-   |     on station.enter as dup when await Demo.ping() == Ok("hi") {
-
-error[E4003]: unknown station 'MissingStation' in 'goto'
-  --> 50:12
-   |       goto MissingStation
-
 warning[W4011]: more than one wedge-enabled 'KeyInput' can be active simultaneously in station 'Main'
   --> 17:5
-   |     KeyInput station_wedge { wedge: { suffix: Key.Enter } }
+   |
+17 |     KeyInput station_wedge { wedge: { suffix: Key.Enter } }
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E4007]: 'await' is only allowed inside event actions
   --> 23:18
-   |     Text(text: "{await Demo.ping()}")
+   |
+23 |     Text(text: "{await Demo.ping()}")
+   |                  ^^^^^^^^^^^^^^^^^
 
 error[E4008]: trigger provides at most 0 binder(s), but 1 were specified
   --> 27:8
-   |     on poll.tick(extra_binder) queue(16) {
+   |
+27 |     on poll.tick(extra_binder) queue(16) {
+   |        ^^^^^^^^^^^^^^^^^^^^^^^
 
 warning[W4009]: 'queue' policy on 'Timer.tick' risks unbounded backlog; prefer 'drop_if_busy'
   --> 27:32
-   |     on poll.tick(extra_binder) queue(16) {
+   |
+27 |     on poll.tick(extra_binder) queue(16) {
+   |                                ^^^^^^^^^
 
 warning[W4006]: unused 'Result' value; handle Ok/Err with 'match'
   --> 28:7
-   |       await Demo.ping()
+   |
+28 |       await Demo.ping()
+   |       ^^^^^^^^^^^^^^^^^
 
 warning[W4005]: 'cancel_previous' handler calls non-idempotent endpoint 'Demo.submit' (POST); cancelling the client will not undo server side effects
   --> 32:13
-   |       match await Demo.submit({ x: 1 }) {
+   |
+32 |       match await Demo.submit({ x: 1 }) {
+   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
 warning[W4005]: 'cancel_previous' handler calls non-idempotent action 'FilePicker.save_as'
   --> 39:19
-   |             match await picker.save_as(f, "out.txt") {
+   |
+39 |             match await picker.save_as(f, "out.txt") {
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E4010]: duplicate event label 'dup' in station 'Main'
+  --> 49:25
+   |
+49 |     on station.enter as dup when await Demo.ping() == Ok("hi") {
+   |                         ^^^
 
 error[E4007]: 'await' is only allowed inside event actions
   --> 49:34
-   |     on station.enter as dup when await Demo.ping() == Ok("hi") {
+   |
+49 |     on station.enter as dup when await Demo.ping() == Ok("hi") {
+   |                                  ^^^^^^^^^^^^^^^^^
+
+error[E4003]: unknown station 'MissingStation' in 'goto'
+  --> 50:12
+   |
+50 |       goto MissingStation
+   |            ^^^^^^^^^^^^^^
 
 warning[W4004]: unreachable statement after 'goto' or 'stop'
   --> 51:7
-   |       toast.info("unreachable")
+   |
+51 |       toast.info("unreachable")
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^
 
 error[E4001]: 'wait' is forbidden in 'station.exit' (exit handlers must be synchronous)
   --> 55:7
-   |       wait 100ms
+   |
+55 |       wait 100ms
+   |       ^^^^^^^^^^
 
 error[E4001]: 'await' is forbidden in 'station.exit' (exit handlers must be synchronous)
   --> 56:13
-   |       match await Demo.ping() {
+   |
+56 |       match await Demo.ping() {
+   |             ^^^^^^^^^^^^^^^^^
 
 error[E4002]: 'goto' is forbidden inside 'station.exit'
   --> 60:7
-   |       goto Main
+   |
+60 |       goto Main
+   |       ^^^^^^^^^

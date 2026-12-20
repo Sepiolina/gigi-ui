@@ -6,6 +6,7 @@
 
 pub mod commands;
 pub mod files;
+pub mod helper;
 pub mod publish;
 pub mod signing;
 
@@ -43,6 +44,7 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::save_trust_file,
             commands::export_file,
             commands::write_docs,
+            commands::helper_chat,
         ])
         .setup(move |app, _api| {
             use tauri::Manager as _;

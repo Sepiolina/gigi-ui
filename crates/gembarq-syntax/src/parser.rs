@@ -328,6 +328,14 @@ impl<'a> Parser<'a> {
 
     pub(crate) fn error(&mut self, message: impl Into<String>) {
         let range = self.current_range();
+        let mut message = message.into();
+        // A keyword where a name is expected (`on start.click`): say so (A-36).
+        let wants_name = ["identifier", "name", "target", "binder"]
+            .iter()
+            .any(|w| message.contains(w));
+        if wants_name && message.starts_with("expected") && self.current().is_keyword() {
+            message = format!("{message}, found the keyword '{}'", self.current_text());
+        }
         self.error_at(message, range);
     }
 

@@ -3,11 +3,22 @@ source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
 error[E1105]: local initializer for 'a' cannot reference 'local.a' declared at or after it
-  --> 5:17
-   |     a: String = local.a
-  label (5:5): 'local.a' declared here
+ --> 5:17
+  |
+5 |     a: String = local.a
+  |                 ^^^^^^^
+  = see 5:5: 'local.a' declared here
+
+warning[W5001]: local field 'b' is never read
+ --> 6:5
+  |
+6 |     b: String = local.c
+  |     ^^^^^^^^^^^^^^^^^^^
+  = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
 
 error[E1105]: local initializer for 'b' cannot reference 'local.c' declared at or after it
-  --> 6:17
-   |     b: String = local.c
-  label (7:5): 'local.c' declared here
+ --> 6:17
+  |
+6 |     b: String = local.c
+  |                 ^^^^^^^
+  = see 7:5: 'local.c' declared here

@@ -1,0 +1,34 @@
+app "Strict" version "0.1.0" start Main
+
+global {
+  unused_total: Int = 0
+}
+
+station Main {
+  local {
+    count: Int = 0
+    note: String = ""
+  }
+
+  layout {
+    Text(text: "{local.count}")
+    Button#go(text: "Go")
+    Button#idle(text: "Idle")
+  }
+
+  events {
+    on go.click {
+      let x = 0
+      set local.count = 1
+      set local.count = 2
+      let x = 3
+      when true {
+        set local.count = x + 1
+      }
+      when 1 == 2 {
+        stop
+      }
+    }
+    on idle.click {}
+  }
+}

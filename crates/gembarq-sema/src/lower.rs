@@ -283,6 +283,121 @@ impl Lowerer {
         for work in station_work {
             self.lower_station_body(work);
         }
+
+        // 3. "Did you mean …?" on unknown names (A-36).
+        self.suggest_names(&file.syntax().to_string());
+    }
+
+    /// Adds a "did you mean" help line, and a quick fix when the error points at the name, to
+    /// unknown-name errors. Candidates come from the symbol tables, chosen by the message.
+    fn suggest_names(&mut self, src: &str) {
+        let quoted = |m: &str| -> Vec<String> {
+            m.split('\'')
+                .skip(1)
+                .step_by(2)
+                .map(str::to_string)
+                .collect()
+        };
+
+        let mut diags = std::mem::take(&mut self.diagnostics);
+        for d in &mut diags {
+            if !matches!(d.code, DiagnosticCode::E1001 | DiagnosticCode::E4003) || d.help.is_some()
+            {
+                continue;
+            }
+            let q = quoted(&d.message);
+            let Some(name) = q.first().cloned() else {
+                continue;
+            };
+            let m = d.message.as_str();
+            let station = |n: Option<&String>| {
+                n.and_then(|n| self.stations.get(n))
+                    .and_then(|id| self.station_indices.get(id))
+            };
+            let candidates: Vec<String> = if m.starts_with("unknown start station")
+                || m.starts_with("unknown station")
+            {
+                names_of(&self.stations)
+            } else if m.starts_with("unknown global field") {
+                names_of(&self.globals)
+            } else if m.starts_with("unknown config field") {
+                names_of(&self.configs)
+            } else if m.starts_with("unknown local field") {
+                station(q.get(1))
+                    .map(|i| names_of(&i.locals))
+                    .unwrap_or_default()
+            } else if m.starts_with("unknown type") {
+                let mut v = names_of(&self.types);
+                v.extend(names_of(&self.enums));
+                v.extend(
+                    builtins::BUILTIN_TYPES
+                        .iter()
+                        .chain(builtins::BUILTIN_ENUMS)
+                        .map(|s| (*s).to_string()),
+                );
+                v
+            } else if m.starts_with("unknown behavior kind") {
+                self.registry.behaviors().map(|b| b.kind.clone()).collect()
+            } else if m.starts_with("unknown widget kind") {
+                self.registry.widgets().map(|w| w.kind.clone()).collect()
+            } else if m.starts_with("unknown variant") {
+                let e = q.get(1).and_then(|e| self.enums.get(e));
+                e.map(|&id| {
+                    self.hir.enums[id]
+                        .variants
+                        .iter()
+                        .map(|v| v.0.clone())
+                        .collect()
+                })
+                .unwrap_or_default()
+            } else if m.starts_with("unknown endpoint") {
+                let api = q.get(1).and_then(|a| self.apis.get(a)).copied();
+                self.api_endpoints
+                    .keys()
+                    .filter(|(a, _)| Some(*a) == api)
+                    .map(|(_, n)| n.clone())
+                    .collect()
+            } else if m.starts_with("unknown enum") || m.starts_with("unknown pattern constructor")
+            {
+                let mut v = names_of(&self.enums);
+                v.extend(builtins::BUILTIN_ENUMS.iter().map(|s| (*s).to_string()));
+                v
+            } else if m.starts_with("unresolved identifier")
+                || m.starts_with("unknown trigger target")
+            {
+                let mut v: Vec<String> = ["local", "global", "config", "station"]
+                    .iter()
+                    .map(|s| (*s).to_string())
+                    .collect();
+                v.extend(names_of(&self.enums));
+                v.extend(names_of(&self.apis));
+                v.extend(names_of(&self.app_behaviors));
+                for i in self.station_indices.values() {
+                    v.extend(names_of(&i.behaviors));
+                    v.extend(names_of(&i.widgets));
+                    v.extend(names_of(&i.labels));
+                }
+                v.extend(builtins::BUILTIN_FUNCTIONS.iter().map(|s| (*s).to_string()));
+                v
+            } else {
+                continue;
+            };
+            if let Some(best) =
+                crate::diag::did_you_mean(&name, candidates.iter().map(String::as_str))
+            {
+                let best = best.to_string();
+                d.help = Some(format!("Did you mean `{best}`?"));
+                let at = usize::from(d.range.start())..usize::from(d.range.end());
+                if src.get(at) == Some(name.as_str()) {
+                    d.fixits.push(crate::diag::FixIt {
+                        title: format!("Change to '{best}'"),
+                        range: d.range,
+                        replacement: best,
+                    });
+                }
+            }
+        }
+        self.diagnostics = diags;
     }
 
     // ---- Pass 1 helpers ----
@@ -2278,4 +2393,8 @@ fn unescape_string_segment(raw: &str) -> String {
         }
     }
     out
+}
+
+fn names_of<V>(m: &HashMap<String, V>) -> Vec<String> {
+    m.keys().cloned().collect()
 }

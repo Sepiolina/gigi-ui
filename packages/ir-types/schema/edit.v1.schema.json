@@ -408,6 +408,13 @@
             "type": "string"
           }
         },
+        "help": {
+          "description": "What to do about it, in plain words (A-36).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "id": {
           "description": "Id for `apply_fixit` (`<code>@<from>-<to>#<n>`), unique within the snapshot.",
           "type": "string"

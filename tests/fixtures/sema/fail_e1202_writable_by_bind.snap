@@ -4,10 +4,14 @@ expression: rendered
 ---
 error[E1202]: two-way bind to 'global.line_id' is not allowed in station 'ShopFloor'; writable only by [Login]
   --> 19:22
-   |       TextInput#bad1(bind: global.line_id)
-  label (6:3): 'global.line_id' declared here
+   |
+19 |       TextInput#bad1(bind: global.line_id)
+   |                      ^^^^^^^^^^^^^^^^^^^^
+   = see 6:3: 'global.line_id' declared here
 
 error[E1202]: two-way bind to 'global.ctx' is not allowed in station 'ShopFloor'; writable only by [Login]
   --> 20:19
-   |       Select#bad2(bind: global.ctx.line, options: ["L01", "L02"])
-  label (7:3): 'global.ctx' declared here
+   |
+20 |       Select#bad2(bind: global.ctx.line, options: ["L01", "L02"])
+   |                   ^^^^^^^^^^^^^^^^^^^^^
+   = see 7:3: 'global.ctx' declared here

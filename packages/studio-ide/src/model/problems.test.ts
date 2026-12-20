@@ -12,7 +12,7 @@ describe.runIf(wasmAvailable)("problems shown where they are (A-33)", () => {
     expect(codes("station:Main/layout/#msg")).toEqual(["unresolved identifier 'nope'"]);
     expect(codes("station:Main/events/0/body/0")[0]).toMatch(/missing/);
     expect(codes("station:Main/events/0")[0]).toMatch(/no trigger 'clicked'/);
-    expect(p.byStation.get("Main")).toEqual({ errors: 3, warnings: 0 });
+    expect(p.byStation.get("Main")).toEqual({ errors: 3, warnings: 1 }); // W5001: `n` is written, never read
     expect(p.byStation.has("Other")).toBe(false);
   });
 

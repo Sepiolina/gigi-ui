@@ -148,6 +148,65 @@ fn fixture_fail_e10xx_resolution() {
 }
 
 #[test]
+fn fixture_fail_e1001_did_you_mean() {
+    run_sema_fixture(
+        "fail_e1001_did_you_mean",
+        &[DiagnosticCode::E1001, DiagnosticCode::E4003],
+    );
+    // Each unknown name gets a suggestion and a quick fix (A-36).
+    let src = fs::read_to_string(sema_fixtures_dir().join("fail_e1001_did_you_mean.gembarq"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let res = analyze(&parse(&src));
+    let helps: Vec<&str> = res
+        .diagnostics
+        .iter()
+        .filter_map(|d| d.help.as_deref())
+        .collect();
+    for want in [
+        "`Login`",
+        "`Idle`",
+        "`Button`",
+        "`badge`",
+        "`operator`",
+        "`ShopFloor`",
+    ] {
+        assert!(
+            helps.iter().any(|h| h.contains(want)),
+            "no suggestion {want}: {helps:?}"
+        );
+    }
+    let fixed = res
+        .diagnostics
+        .iter()
+        .filter(|d| d.fixits.iter().any(|f| f.title.starts_with("Change to")))
+        .count();
+    assert!(fixed >= 5, "{fixed} quick fixes");
+}
+
+#[test]
+fn fixture_warn_w50xx_strict() {
+    run_sema_fixture(
+        "warn_w50xx_strict",
+        &[
+            DiagnosticCode::W5001,
+            DiagnosticCode::W5002,
+            DiagnosticCode::W5003,
+            DiagnosticCode::W5004,
+            DiagnosticCode::W5005,
+        ],
+    );
+    // Strict checks are warnings; `apply_strict` makes them errors (A-36).
+    let src = fs::read_to_string(sema_fixtures_dir().join("warn_w50xx_strict.gembarq"))
+        .unwrap()
+        .replace("\r\n", "\n");
+    let mut res = analyze(&parse(&src));
+    assert!(res.is_ok(), "strict checks must not be errors by default");
+    gembarq_sema::lint::apply_strict(&mut res.diagnostics);
+    assert!(!res.is_ok());
+}
+
+#[test]
 fn fixture_fail_e2001_types() {
     run_sema_fixture(
         "fail_e2001_types",

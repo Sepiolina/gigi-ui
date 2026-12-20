@@ -438,6 +438,14 @@ impl Engine {
             .map(|d| serde_json::to_string(&d).expect("doc files serialize"))
     }
 
+    /// The `gembarq-c explain` page (Markdown) for a diagnostic code, or `undefined` (A-36).
+    #[must_use]
+    pub fn explain(&self, code: &str) -> Option<String> {
+        gembarq_sema::DiagnosticCode::parse(code)
+            .and_then(gembarq_sema::explain::explain)
+            .map(str::to_string)
+    }
+
     /// Semantic token legend (`TokenLegend` JSON).
     #[must_use]
     pub fn legend() -> String {

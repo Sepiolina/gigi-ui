@@ -1,0 +1,52 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+warning[W5001]: global field 'unused_total' is never read
+  --> 4:3
+   |
+ 4 |   unused_total: Int = 0
+   |   ^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: local field 'note' is never read
+  --> 10:5
+   |
+10 |     note: String = ""
+   |     ^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5002]: this value is replaced by the next line before anything reads it
+  --> 22:7
+   |
+22 |       set local.count = 1
+   |       ^^^^^^^^^^^^^^^^^^^
+   = help: Remove this `set`, or keep only the one you mean.
+
+warning[W5004]: 'x' hides another 'x' in this event
+  --> 24:7
+   |
+24 |       let x = 3
+   |       ^^^^^^^^^
+   = help: Give it a different name, so each name means one thing.
+
+warning[W5005]: this condition is always true
+  --> 25:12
+   |
+25 |       when true {
+   |            ^^^^
+   = help: Remove the condition and keep its code, or compare against the value you meant.
+
+warning[W5005]: this condition is always false
+  --> 28:12
+   |
+28 |       when 1 == 2 {
+   |            ^^^^^^
+   = help: This code never runs. Remove it, or compare against the value you meant.
+
+warning[W5003]: this event does nothing
+  --> 32:8
+   |
+32 |     on idle.click {}
+   |        ^^^^^^^^^^
+   = help: Add what should happen, or remove the event.

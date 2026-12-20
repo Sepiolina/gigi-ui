@@ -255,6 +255,13 @@ pub fn write_docs(source_path: PathBuf, files: Vec<files::ProjectFile>) -> Resul
     files::write_docs(&source_path, &files).map(|d| d.display().to_string())
 }
 
+/// Sends one chat request to a model server on this computer (A-36 helper); returns the
+/// response body. Other computers are refused.
+#[tauri::command]
+pub async fn helper_chat(url: String, body: String) -> Result<String, String> {
+    crate::helper::chat(&url, body).await
+}
+
 /// Native folder picker for Publish.
 #[tauri::command]
 pub async fn pick_folder<R: Runtime>(app: AppHandle<R>) -> Result<Option<String>, String> {

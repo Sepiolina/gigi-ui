@@ -4,6 +4,8 @@
  * input and a download); tests and Playwright use {@link MemoryStudioHost}.
  */
 
+import { chatBody, replyText, type ChatMessage } from "./model/helper.js";
+
 /** A file opened in Studio. `hash` identifies the bytes on disk the text came from. */
 export interface StudioFile {
   /** Absolute path (desktop), handle name (browser) or key (memory). */
@@ -174,6 +176,44 @@ export interface StudioHost {
   writeDocs?(sourcePath: string, files: readonly DocFile[]): Promise<string>;
   /** Build + pack + sign → folder or LAN share. */
   publish?(req: PublishRequest): Promise<PublishResult>;
+  /**
+   * Sends one chat request to a model server on this machine (A-36 helper) and resolves to the
+   * reply text. Hosts refuse servers that are not on this computer.
+   */
+  chat?(req: ChatRequest): Promise<string>;
+}
+
+/** One request to an OpenAI-compatible chat server (A-36). */
+export interface ChatRequest {
+  /** Base URL such as `http://localhost:11434/v1`; `/chat/completions` is added. */
+  readonly url: string;
+  readonly model: string;
+  readonly messages: readonly ChatMessage[];
+}
+
+/** `true` for an http(s) URL whose host is this computer: the helper never sends code elsewhere. */
+export function isLoopbackUrl(url: string): boolean {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== "http:" && u.protocol !== "https:") return false;
+  const h = u.hostname.toLowerCase();
+  return h === "localhost" || h === "[::1]" || h === "::1" || /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(h);
+}
+
+/** The `/chat/completions` address for a base URL (a trailing slash is fine). */
+export function chatEndpoint(url: string): string {
+  return url.replace(/\/+$/, "") + "/chat/completions";
+}
+
+/** Refuses a server that is not on this computer, in words the author can act on. */
+export function assertLoopback(url: string): void {
+  if (!isLoopbackUrl(url)) {
+    throw new Error("The helper only talks to a model server on this computer (localhost or 127.0.0.1).");
+  }
 }
 
 /** Folder part of a path (`/a/b/c.gembarq` → `/a/b`, `c.gembarq` → ``). */
@@ -206,6 +246,10 @@ export class MemoryStudioHost implements StudioHost {
   private readonly watchers = new Map<string, Set<(c: ExternalChange) => void>>();
   /** Answer of the next Open / Save As dialog (`null` = cancel). */
   nextDialogPath: string | null = null;
+  /** Scripted helper replies, taken in order (A-36); an empty queue makes `chat` fail. */
+  readonly chatReplies: string[] = [];
+  /** Every helper request made, for tests. */
+  readonly chatRequests: ChatRequest[] = [];
 
   constructor(
     files: Readonly<Record<string, string>> = {},
@@ -222,6 +266,14 @@ export class MemoryStudioHost implements StudioHost {
 
   async initialFile(): Promise<StudioFile | null> {
     return this.initial === null ? null : this.file(this.initial);
+  }
+
+  async chat(req: ChatRequest): Promise<string> {
+    assertLoopback(req.url);
+    this.chatRequests.push(req);
+    const next = this.chatReplies.shift();
+    if (next === undefined) throw new Error("No model server is answering at " + req.url + ".");
+    return next;
   }
 
   async openDialog(): Promise<StudioFile | null> {
@@ -445,6 +497,26 @@ export class BrowserStudioHost implements StudioHost {
   ) {
     const pick = win.showDirectoryPicker?.bind(win);
     if (pick) this.createProject = (req) => this.writeProject(pick, req);
+  }
+
+  /**
+   * Browser dev mode talks to the model server directly. Ollama only answers pages it trusts:
+   * start it with `OLLAMA_ORIGINS` set to this page's origin.
+   */
+  async chat(req: ChatRequest): Promise<string> {
+    assertLoopback(req.url);
+    let res: Response;
+    try {
+      res = await this.win.fetch(chatEndpoint(req.url), {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: chatBody(req, req.messages),
+      });
+    } catch {
+      throw new Error(`No model server is answering at ${req.url}. Is it running?`);
+    }
+    if (!res.ok) throw new Error(`The model server answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    return replyText(await res.json());
   }
 
   private async writeProject(

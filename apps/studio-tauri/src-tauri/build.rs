@@ -23,6 +23,7 @@ const COMMANDS: &[&str] = &[
     "save_trust_file",
     "export_file",
     "write_docs",
+    "helper_chat",
 ];
 
 fn main() {

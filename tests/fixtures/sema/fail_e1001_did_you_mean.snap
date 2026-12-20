@@ -1,0 +1,80 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E1001]: unknown start station 'Loign'
+  --> 1:35
+   |
+ 1 | app "Typos" version "0.1.0" start Loign
+   |                                   ^^^^^
+   = help: Did you mean `Login`?
+
+warning[W5001]: global field 'operator' is never read
+  --> 6:3
+   |
+ 6 |   operator: String = ""
+   |   ^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: local field 'badge' is never read
+  --> 11:5
+   |
+11 |     badge: String = ""
+   |     ^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: local field 'phase' is never read
+  --> 12:5
+   |
+12 |     phase: Phase = Phase.Idel
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
+error[E1001]: unknown variant 'Idel' on enum 'Phase'
+  --> 12:26
+   |
+12 |     phase: Phase = Phase.Idel
+   |                          ^^^^
+   = help: Did you mean `Idle`?
+
+warning[W5001]: local field 'count' is never read
+  --> 13:5
+   |
+13 |     count: Int = 0
+   |     ^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
+error[E1001]: unknown widget kind 'Buton'
+  --> 17:5
+   |
+17 |     Buton#save(text: "Save")
+   |     ^^^^^
+   = help: Did you mean `Button`?
+
+error[E1001]: unknown local field 'bagde' in station 'Login'
+  --> 22:17
+   |
+22 |       set local.bagde = global.operater
+   |                 ^^^^^
+   = help: Did you mean `badge`?
+
+error[E1001]: unknown global field 'operater'
+  --> 22:32
+   |
+22 |       set local.bagde = global.operater
+   |                                ^^^^^^^^
+   = help: Did you mean `operator`?
+
+error[E2001]: type mismatch: expected 'Int' (a whole number), found 'String' (text)
+  --> 23:25
+   |
+23 |       set local.count = "3"
+   |                         ^^^
+   = help: Text and numbers don't mix. If this is a number, remove the quotes.
+
+error[E4003]: unknown station 'ShopFlor' in 'goto'
+  --> 24:12
+   |
+24 |       goto ShopFlor
+   |            ^^^^^^^^
+   = help: Did you mean `ShopFloor`?

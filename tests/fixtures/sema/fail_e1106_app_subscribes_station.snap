@@ -4,18 +4,26 @@ expression: rendered
 ---
 error[E1106]: app-scope handler cannot subscribe to station lifecycle trigger 'station.enter'
   --> 4:6
-   |   on station.enter {
+   |
+ 4 |   on station.enter {
+   |      ^^^^^^^^^^^^^
 
 error[E1106]: app-scope handler cannot subscribe to station-scoped behavior 'scanner' (from station 'ShopFloor')
   --> 8:6
-   |   on scanner.scan(code) {
-  label (19:5): declared here in station 'ShopFloor'
+   |
+ 8 |   on scanner.scan(code) {
+   |      ^^^^^^^
+   = see 19:5: declared here in station 'ShopFloor'
 
 error[E1106]: app-scope handler cannot subscribe to station-scoped widget 'submit_btn' (from station 'ShopFloor')
   --> 12:6
-   |   on submit_btn.click {
-  label (23:12): declared here in station 'ShopFloor'
+   |
+12 |   on submit_btn.click {
+   |      ^^^^^^^^^^
+   = see 23:12: declared here in station 'ShopFloor'
 
 error[E1106]: station handler cannot subscribe to app lifecycle trigger 'app.start'
   --> 27:8
-   |     on app.start {
+   |
+27 |     on app.start {
+   |        ^^^^^^^^^

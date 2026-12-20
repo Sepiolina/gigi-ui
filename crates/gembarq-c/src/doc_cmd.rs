@@ -85,10 +85,7 @@ pub(crate) fn cmd_doc(args: &[String]) -> ExitCode {
         }
     };
     if let Err(errors) = gembarq_syntax::format_source(&src) {
-        for err in errors {
-            let start: u32 = err.range.start().into();
-            eprintln!("{input}:{start}: error: {}", err.message);
-        }
+        crate::report(input, &src, &errors, &[]);
         eprintln!("gembarq-c doc: fix the syntax errors first");
         return ExitCode::from(1);
     }

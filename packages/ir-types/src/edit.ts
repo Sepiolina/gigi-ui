@@ -43,6 +43,7 @@ export interface WasmEditEngine {
   diagram(uri: string, id: string, collapsedJson: string): string | undefined;
   diagram_mermaid(uri: string, id: string, collapsedJson: string): string | undefined;
   docs(uri: string, file: string, mocks: string): string | undefined;
+  explain(code: string): string | undefined;
 }
 
 /** Result of {@link EditEngine.format}. */
@@ -129,6 +130,11 @@ export class EditEngine {
   /** Mermaid flowchart text of a diagram, with the named groups folded. */
   diagramMermaid(uri: string, id: string, collapsed: readonly string[] = []): string | undefined {
     return this.raw.diagram_mermaid(uri, id, JSON.stringify(collapsed));
+  }
+
+  /** The `gembarq-c explain` page (Markdown) for a diagnostic code (A-36). */
+  explain(code: string): string | undefined {
+    return this.raw.explain(code);
   }
 
   /** Markdown documentation pages (what `gembarq-c doc` writes), or `undefined` if not open. */

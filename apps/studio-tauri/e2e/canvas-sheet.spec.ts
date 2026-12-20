@@ -51,13 +51,13 @@ test("build a minimal scan station visually: the text equals the golden file", a
   const inspector = page.getByRole("complementary", { name: "Inspector" });
 
   // State and behavior through the Inspector.
-  await page.getByRole("button", { name: "Main", exact: true }).click();
+  await page.getByRole("button", { name: /^Main( \d+ warnings?)?$/ }).click();
   await inspector.getByLabel("Field name").fill("message");
   await inspector.getByLabel("Field type").selectOption("String");
   await inspector.getByLabel("Initial value").fill('"Scan a serial number"');
   await inspector.getByRole("button", { name: "Add field" }).click();
   await expect.poll(() => docText(page)).toContain('message: String = "Scan a serial number"');
-  await page.getByRole("button", { name: "Main", exact: true }).click();
+  await page.getByRole("button", { name: /^Main( \d+ warnings?)?$/ }).click();
   await inspector.getByLabel("Behavior kind").selectOption("KeyInput");
   await inspector.getByLabel("Behavior name").fill("scanner");
   await inspector.getByRole("button", { name: "Add", exact: true }).click();

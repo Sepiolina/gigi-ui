@@ -686,6 +686,10 @@ export interface DiagnosticView {
    */
   fixits?: string[];
   /**
+   * What to do about it, in plain words (A-36).
+   */
+  help?: string | null;
+  /**
    * Id for `apply_fixit` (`<code>@<from>-<to>#<n>`), unique within the snapshot.
    */
   id: string;

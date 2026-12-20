@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memoryStorage } from "../test-utils.js";
-import { loadDensity, loadRecent, RECENT_KEY, RECENT_MAX, saveDensity, saveRecent, shortFolder, withoutRecent, withRecent } from "./prefs.js";
+import { DEFAULT_HELPER } from "../model/helper.js";
+import { loadDensity, loadHelper, loadRecent, saveHelper, RECENT_KEY, RECENT_MAX, saveDensity, saveRecent, shortFolder, withoutRecent, withRecent } from "./prefs.js";
 
 describe("recent files (A-33)", () => {
   it("keeps the newest first, without duplicates or unsaved files", () => {
@@ -37,5 +38,18 @@ describe("density", () => {
     expect(loadDensity(s)).toBe("comfortable");
     saveDensity("compact", s);
     expect(loadDensity(s)).toBe("compact");
+  });
+});
+
+describe("helper settings (A-36)", () => {
+  it("keeps a local server and refuses others", () => {
+    const s = memoryStorage();
+    expect(loadHelper(s)).toEqual(DEFAULT_HELPER);
+    saveHelper({ url: "http://127.0.0.1:8080/v1", model: "tiny" }, s);
+    expect(loadHelper(s)).toEqual({ url: "http://127.0.0.1:8080/v1", model: "tiny" });
+    saveHelper({ url: "http://example.com/v1", model: "tiny" }, s);
+    expect(loadHelper(s)).toEqual(DEFAULT_HELPER);
+    s.setItem("gembarq.studio.helper", "{junk");
+    expect(loadHelper(s)).toEqual(DEFAULT_HELPER);
   });
 });

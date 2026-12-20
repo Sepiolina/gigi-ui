@@ -12,12 +12,15 @@
   import ShortcutsDialog from "./ShortcutsDialog.svelte";
   import AboutDialog from "./AboutDialog.svelte";
   import GuidePanel from "./GuidePanel.svelte";
+  import ExplainDialog from "./ExplainDialog.svelte";
+  import HelperDialog from "./HelperDialog.svelte";
+  import { eventAt, type HelperSettings } from "../model/helper.js";
   import HelpMenu from "./HelpMenu.svelte";
   import SigningDialog from "./SigningDialog.svelte";
   import { GUIDES, guideById, type GuideAction, type GuideContext } from "../model/guides.js";
   import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
-  import { loadDensity, saveDensity, type Density } from "./prefs.js";
+  import { loadDensity, loadHelper, loadStrict, saveDensity, saveHelper, saveStrict, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, shortFolder, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
   import { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
@@ -201,6 +204,14 @@
   });
   /** Display density (A-33): compact fits more on small factory monitors. */
   let density = $state<Density>(loadDensity());
+  /** Strict checks count as errors (A-36). */
+  let strict = $state(loadStrict());
+
+  function setStrict(on: boolean): void {
+    strict = on;
+    saveStrict(on);
+    store?.setStrict(on);
+  }
   $effect(() => {
     if (typeof document !== "undefined") document.documentElement.dataset["density"] = density;
     queueMicrotask(() => textView?.view.requestMeasure());
@@ -344,6 +355,14 @@
     },
     fix: (d, i) => void onFix(d, i),
     reveal: (d) => reveal(d),
+    explain: (d) => (explainCode = d.code),
+    get canAskHelper() {
+      return helperReady ? (d: DiagnosticView) => d.code !== "syntax" && !d.fixits?.length && view !== null && eventAt(view, d.span.from) !== null : undefined;
+    },
+    askHelper: (d) => {
+      const at = view ? eventAt(view, d.span.from) : null;
+      if (at) openHelper(at.event.span, at.station, `on ${at.event.triggerSrc}`, `Fix this problem: ${d.message}`);
+    },
   });
   const title = $derived(`${dirty ? "● " : ""}${file?.name ?? "Untitled"} — Gembarq Studio`);
 
@@ -377,7 +396,7 @@
     teardown();
     scratch = new Map(Object.entries(companions));
     const uri = f.path === "" ? `file:///untitled/${encodeURI(f.name)}` : `file:///${encodeURI(f.path.replace(/\\/g, "/").replace(/^\//, ""))}`;
-    const s = await DocumentStore.open(engine, uri, f.text);
+    const s = await DocumentStore.open(engine, uri, f.text, { strict });
     store = s;
     file = f;
     snapshot = s.snapshot;
@@ -724,6 +743,39 @@
   // --- Help, guides and signing setup (A-34) ---
   let helpOpen = $state(false);
   let aboutOpen = $state(false);
+  /** Code shown in the explain dialog (A-36). */
+  let explainCode = $state<string | null>(null);
+
+  // --- Helper (A-36) ---
+  interface HelperTarget {
+    readonly text: string;
+    readonly span: Span;
+    readonly station: string | null;
+    readonly label: string;
+    readonly request: string;
+  }
+  let helper = $state.raw<HelperTarget | null>(null);
+  let helperSettings = $state<HelperSettings>(loadHelper());
+  /** The helper needs a host that can reach a model server and a file that parses. */
+  const helperReady = $derived(typeof host.chat === "function" && store !== null && !readOnly);
+
+  function openHelper(span: Span, station: string | null, label: string, request = ""): void {
+    if (!store || !helperReady) return;
+    helper = { text: store.text, span, station, label, request };
+  }
+
+  async function checkCandidate(text: string): Promise<readonly DiagnosticView[]> {
+    const s = await engine.open("helper:check", text);
+    await engine.close("helper:check").catch(() => false);
+    return s.diagnostics;
+  }
+
+  async function applyHelper(text: string): Promise<string | null> {
+    if (!store || !helper) return "The file is closed.";
+    if (store.text !== helper.text) return "The file changed while the helper worked. Ask again.";
+    await store.replaceText(text, "Helper");
+    return null;
+  }
   let signingOpen = $state(false);
   /** Publish was open when signing setup started from it: reopen it (with fresh keys) after. */
   let reopenPublish = $state(false);
@@ -1215,7 +1267,7 @@
           </div>
           <section class="text-pane" hidden={bottomTab !== "code"} bind:this={editorHost} aria-label="Text view"></section>
           {#if bottomTab === "problems"}
-            <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} />
+            <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} {strict} onStrict={setStrict} onExplain={(d) => (explainCode = d.code)} />
           {/if}
           {#if previewOpened}
             <div class="trace-slot" hidden={bottomTab !== "trace"}>
@@ -1242,7 +1294,13 @@
           <h2 class="panel-title">Inspector</h2>
           <button class="icon-btn small" aria-label="Hide inspector" title="Hide inspector (Ctrl+Alt+B)" onclick={() => setLayout({ ...layout, rightOpen: false })}><Icon name="panel-right" size={14} /></button>
         </div>
-        {#if !previewing}<Inspector {view} {selection} {readOnly} {run} />{/if}
+        {#if !previewing}<Inspector
+            {view}
+            {selection}
+            {readOnly}
+            {run}
+            onAskHelper={helperReady ? (ev, scope) => openHelper(ev.span, scope === "app" ? null : scope, `on ${ev.triggerSrc}`) : undefined}
+          />{/if}
       </div>
     </main>
     <footer class="status-bar" aria-label="Status">
@@ -1253,7 +1311,7 @@
         class="status-item status-problems"
         class:err={errorCount > 0}
         class:warn={errorCount === 0 && warningCount > 0}
-        aria-label="Problems: {errorCount} errors, {warningCount} warnings"
+        aria-label="Problems: {errorCount} {errorCount === 1 ? "error" : "errors"}, {warningCount} {warningCount === 1 ? "warning" : "warnings"}"
         title="Show problems"
         onclick={() => openTab("problems", true)}><Icon name="error" size={13} /> {errorCount}<Icon name="warning" size={13} /> {warningCount}</button>
       {#if pane !== "preview" && shownStation}<span class="status-item"><Icon name="station" size={13} />{shownStation}</span>{/if}
@@ -1382,6 +1440,28 @@
       onKeys={(n) => (keyCount = n)}
       onTrustSaved={() => (trustSaved = true)}
     />
+  {/if}
+  {#if helper && view}
+    <HelperDialog
+      text={helper.text}
+      {view}
+      span={helper.span}
+      station={helper.station}
+      label={helper.label}
+      initialRequest={helper.request}
+      settings={helperSettings}
+      onSettings={(s) => {
+        helperSettings = s;
+        saveHelper(s);
+      }}
+      chat={(s, messages) => host.chat!({ url: s.url, model: s.model, messages })}
+      check={checkCandidate}
+      onApply={applyHelper}
+      onClose={() => (helper = null)}
+    />
+  {/if}
+  {#if explainCode}
+    <ExplainDialog code={explainCode} load={(c) => engine.explain(c)} onClose={() => (explainCode = null)} />
   {/if}
   {#if aboutOpen}
     <AboutDialog {host} {version} onClose={() => (aboutOpen = false)} />

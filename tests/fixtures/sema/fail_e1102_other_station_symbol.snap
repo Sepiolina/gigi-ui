@@ -4,15 +4,21 @@ expression: rendered
 ---
 error[E1102]: event label 'login_flow' belongs to station 'Login'; share data through a 'global' field
   --> 21:39
-   |     Button#other(text: "Other", busy: login_flow.busy)
-  label (13:25): declared here in station 'Login'
+   |
+21 |     Button#other(text: "Other", busy: login_flow.busy)
+   |                                       ^^^^^^^^^^
+   = see 13:25: declared here in station 'Login'
 
 error[E1102]: behavior 'badge_scanner' belongs to station 'Login'; share data through a 'global' field
   --> 25:8
-   |     on badge_scanner.scan(code) {
-  label (5:5): declared here in station 'Login'
+   |
+25 |     on badge_scanner.scan(code) {
+   |        ^^^^^^^^^^^^^
+   = see 5:5: declared here in station 'Login'
 
 error[E1102]: widget 'sign_in' belongs to station 'Login'; share data through a 'global' field
   --> 29:8
-   |     on sign_in.click {
-  label (9:12): declared here in station 'Login'
+   |
+29 |     on sign_in.click {
+   |        ^^^^^^^
+   = see 9:12: declared here in station 'Login'

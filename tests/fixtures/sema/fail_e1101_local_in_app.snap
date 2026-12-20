@@ -2,22 +2,53 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
+warning[W5001]: global field 'bad_global' is never read
+  --> 8:3
+   |
+ 8 |   bad_global: String = local.secret
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
 error[E1101]: 'local' is not available in app scope
   --> 8:24
-   |   bad_global: String = local.secret
+   |
+ 8 |   bad_global: String = local.secret
+   |                        ^^^^^
 
 error[E1101]: 'local' is not available in app scope
   --> 13:24
-   |   headers = { "X-Bad": local.secret }
+   |
+13 |   headers = { "X-Bad": local.secret }
+   |                        ^^^^^
 
 error[E1101]: 'local' is not available in app scope
   --> 17:24
-   |   Timer app_t { every: local.interval }
+   |
+17 |   Timer app_t { every: local.interval }
+   |                        ^^^^^
 
 error[E1101]: 'local' is not available in app scope
   --> 21:13
-   |   on change local.secret(old, new) {
+   |
+21 |   on change local.secret(old, new) {
+   |             ^^^^^
 
 error[E1101]: 'local' is not available in app scope
   --> 22:9
-   |     set local.secret = new
+   |
+22 |     set local.secret = new
+   |         ^^^^^
+
+warning[W5001]: local field 'secret' is never read
+  --> 28:5
+   |
+28 |     secret: String = ""
+   |     ^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: local field 'interval' is never read
+  --> 29:5
+   |
+29 |     interval: Duration = 5s
+   |     ^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.

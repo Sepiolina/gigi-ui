@@ -1,5 +1,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { chatBody, replyText } from "@gembarq/studio-ide";
 import type {
+  ChatRequest,
   CreateProjectRequest,
   DocFile,
   ExternalChange,
@@ -21,6 +23,12 @@ const cmd = (name: string) => `plugin:gembarq-studio|${name}`;
  */
 export class TauriStudioHost implements StudioHost {
   readonly kind = "tauri" as const;
+
+  /** Through the `helper_chat` command, which only reaches servers on this computer (A-36). */
+  async chat(req: ChatRequest): Promise<string> {
+    const body = await invoke<string>(cmd("helper_chat"), { url: req.url, body: chatBody(req, req.messages) });
+    return replyText(JSON.parse(body));
+  }
 
   initialFile(): Promise<StudioFile | null> {
     return invoke<StudioFile | null>(cmd("initial_file"));

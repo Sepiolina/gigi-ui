@@ -1670,6 +1670,7 @@ dependencies = [
  "gembarq-sema",
  "log",
  "notify",
+ "reqwest",
  "serde",
  "serde_json",
  "tauri",
@@ -1677,6 +1678,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-log",
  "tempfile",
+ "url",
 ]
 
 [[package]]

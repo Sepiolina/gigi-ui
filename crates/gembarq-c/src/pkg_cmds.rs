@@ -239,16 +239,7 @@ pub fn cmd_pack(raw: &[String]) -> ExitCode {
         Err(e) => return fail("pack", format!("cannot read `{input}`: {e}")),
     };
     let res = gembarq_ir::compile(&src, &input);
-    for err in &res.syntax_errors {
-        let start: u32 = err.range.start().into();
-        eprintln!("{input}:{start}: error: {}", err.message);
-    }
-    if !res.diagnostics.is_empty() {
-        eprintln!(
-            "=== {input} ===\n{}",
-            gembarq_sema::render_diagnostics(&src, &res.diagnostics)
-        );
-    }
+    crate::report(&input, &src, &res.syntax_errors, &res.diagnostics);
     let has_warnings = res
         .diagnostics
         .iter()

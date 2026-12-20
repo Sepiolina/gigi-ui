@@ -184,7 +184,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const host = new MemoryStudioHost({ "mes.gembarq": src + "\nstation {{\n" }, "mes.gembarq");
     await mount(host);
     await screen.findByText(/Text has errors/);
-    const status = screen.getByRole("button", { name: /^Problems: [1-9]\d* errors/ });
+    const status = screen.getByRole("button", { name: /^Problems: [1-9]\d* errors?,/ });
     expect(screen.queryByRole("region", { name: "Problems" })).toBeNull();
     await fireEvent.click(status);
     expect((await screen.findByRole("region", { name: "Problems" })).textContent).toContain("syntax");

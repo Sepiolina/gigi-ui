@@ -9,6 +9,12 @@ export interface ProblemsCtx {
   fix(d: DiagnosticView, index: number): void;
   /** Shows `d` in the code view. */
   reveal(d: DiagnosticView): void;
+  /** Opens the explanation of `d`'s code (A-36). */
+  explain?(d: DiagnosticView): void;
+  /** Whether the helper can try to fix `d` (A-36); absent when the helper is not available. */
+  readonly canAskHelper?: ((d: DiagnosticView) => boolean) | undefined;
+  /** Opens the helper on the event that holds `d` (A-36). */
+  askHelper?(d: DiagnosticView): void;
 }
 
 const KEY = Symbol("gembarq.problems");

@@ -14,13 +14,14 @@ export function toLintDiagnostics(
   return diagnostics.map((d) => {
     const from = Math.min(d.span.from, docLength);
     const to = Math.min(Math.max(d.span.to, from), docLength);
+    const help = d.help ? `\nFix: ${d.help}` : "";
     const notes = d.notes?.length ? `\n${d.notes.join("\n")}` : "";
     return {
       from,
       to,
       severity: d.severity === "warning" ? "warning" : "error",
       source: d.code,
-      message: d.message + notes,
+      message: d.message + help + notes,
       actions: (d.fixits ?? []).map((name, i) => ({
         name,
         apply: () => applyFix(d.id, i),

@@ -34,6 +34,7 @@ const METHODS: ReadonlySet<string> = new Set<EngineMethod>([
   "diagram",
   "diagramMermaid",
   "docs",
+  "explain",
 ]);
 
 /**
@@ -128,6 +129,7 @@ export class WorkerEngineClient implements EngineClient {
   diagramMermaid: EngineClient["diagramMermaid"] = (uri, id, collapsed = []) =>
     this.call("diagramMermaid", uri, id, collapsed);
   docs: EngineClient["docs"] = (uri, file, mocks) => this.call("docs", uri, file, mocks);
+  explain: EngineClient["explain"] = (code) => this.call("explain", code);
 
   dispose(): void {
     this.port.removeEventListener?.("message", this.onMessage);

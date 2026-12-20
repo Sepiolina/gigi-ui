@@ -74,7 +74,8 @@ impl Document {
             *n += 1;
             format!("{key}#{}", *n - 1)
         };
-        for e in parse.errors() {
+        // One error per mistake, with a help line (A-36).
+        for e in gembarq_syntax::primary_errors(&text, parse.errors()) {
             let s = span(e.range);
             diagnostics.push(DiagnosticView {
                 id: make_id("syntax", s),
@@ -82,6 +83,7 @@ impl Document {
                 severity: "error".into(),
                 span: s,
                 message: e.message.clone(),
+                help: gembarq_syntax::syntax_help(&e.message).map(str::to_string),
                 notes: Vec::new(),
                 fixits: Vec::new(),
             });
@@ -103,6 +105,7 @@ impl Document {
                     .into(),
                     span: s,
                     message: d.message.clone(),
+                    help: d.help.clone(),
                     notes: d.notes.clone(),
                     fixits: d.fixits.iter().map(|f| f.title.clone()).collect(),
                 });

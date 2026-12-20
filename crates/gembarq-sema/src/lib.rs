@@ -11,8 +11,10 @@ pub mod arena;
 pub mod builtins;
 pub mod diag;
 mod exhaustiveness;
+pub mod explain;
 pub mod hir;
 pub mod input_flow;
+pub mod lint;
 mod lower;
 mod typeck;
 pub mod types;
@@ -20,7 +22,9 @@ pub mod types;
 use gembarq_behaviors::DescriptorRegistry;
 use gembarq_syntax::Parse;
 
-pub use crate::diag::{Diagnostic, DiagnosticCode, FixIt, Label, Severity, render_diagnostics};
+pub use crate::diag::{
+    Diagnostic, DiagnosticCode, FixIt, Label, Severity, dedupe, render_diagnostics, render_report,
+};
 pub use crate::hir::HirApp;
 pub use crate::typeck::TypeTable;
 pub use crate::types::{BuiltinEnumKind, MAX_SAFE_INT, MIN_SAFE_INT, Ty};
@@ -80,6 +84,10 @@ pub fn analyze_with_registry(parsed: &Parse, registry: &'static DescriptorRegist
     lowerer.lower_file(&file);
     let mut diagnostics = lowerer.diagnostics;
     let types = typeck::check(&lowerer.hir, registry, &mut diagnostics);
+    lint::check(&lowerer.hir, &mut diagnostics);
+    // Source order, then one error per spot (A-36).
+    diagnostics.sort_by_key(|d| d.range.start());
+    let diagnostics = diag::dedupe(diagnostics);
     SemaResult {
         hir: lowerer.hir,
         types,

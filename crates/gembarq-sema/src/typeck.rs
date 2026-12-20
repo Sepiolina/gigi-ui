@@ -993,7 +993,7 @@ impl<'a> TypeChecker<'a> {
                         ) || matches!((&place_ty, &val_ty), (Ty::List(_), Ty::List(_)) if is_assignable(&val_ty, &place_ty));
                         if !valid {
                             self.diagnostics.push(Diagnostic::error(
-                                DiagnosticCode::E2001,
+                                DiagnosticCode::E2004,
                                 stmt.range,
                                 format!(
                                     "operator '+=' cannot be applied to '{}' and '{}'",
@@ -1015,7 +1015,7 @@ impl<'a> TypeChecker<'a> {
                         );
                         if !valid {
                             self.diagnostics.push(Diagnostic::error(
-                                DiagnosticCode::E2001,
+                                DiagnosticCode::E2004,
                                 stmt.range,
                                 format!(
                                     "operator '-=' cannot be applied to '{}' and '{}'",
@@ -1193,7 +1193,7 @@ impl<'a> TypeChecker<'a> {
                     if let Some(val) = parse_int_literal(s) {
                         if !(MIN_SAFE_INT..=MAX_SAFE_INT).contains(&val) {
                             self.diagnostics.push(Diagnostic::error(
-                                DiagnosticCode::E2001,
+                                DiagnosticCode::E2006,
                                 range,
                                 format!(
                                     "integer literal '{s}' exceeds 53-bit safe integer range (±(2^53 - 1))"
@@ -1202,7 +1202,7 @@ impl<'a> TypeChecker<'a> {
                         }
                     } else {
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E2001,
+                            DiagnosticCode::E2006,
                             range,
                             format!("integer literal '{s}' exceeds 53-bit safe integer range"),
                         ));
@@ -1261,7 +1261,7 @@ impl<'a> TypeChecker<'a> {
                         let inner_ty = self.check_expr(*inner, None, ctx);
                         if !matches!(inner_ty, Ty::Error) {
                             self.diagnostics.push(Diagnostic::error(
-                                DiagnosticCode::E2001,
+                                DiagnosticCode::E2005,
                                 range,
                                 "'await' requires an async endpoint or behavior action call",
                             ));
@@ -1300,7 +1300,7 @@ impl<'a> TypeChecker<'a> {
                     other => {
                         self.check_expr(*index, None, ctx);
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E2001,
+                            DiagnosticCode::E2004,
                             range,
                             format!("cannot index into type '{}'", other.display(self.hir)),
                         ));
@@ -1322,7 +1322,7 @@ impl<'a> TypeChecker<'a> {
                         Ty::Error => Ty::Error,
                         other => {
                             self.diagnostics.push(Diagnostic::error(
-                                DiagnosticCode::E2001,
+                                DiagnosticCode::E2004,
                                 range,
                                 format!(
                                     "unary '-' cannot be applied to '{}'",
@@ -1477,11 +1477,18 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Symbol(ResolvedSymbol::BuiltinEnum(ename)) => {
                 if let Some(kind) = BuiltinEnumKind::from_name(ename) {
                     if !kind.has_variant(field) {
-                        self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E2001,
+                        let mut d = Diagnostic::error(
+                            DiagnosticCode::E2002,
                             range,
                             format!("unknown variant '{field}' on built-in enum '{ename}'"),
-                        ));
+                        );
+                        let names = kind.variants();
+                        if let Some(best) =
+                            crate::diag::did_you_mean(field, names.iter().map(|(n, _)| *n))
+                        {
+                            d = d.with_help(format!("Did you mean `{ename}.{best}`?"));
+                        }
+                        self.diagnostics.push(d);
                     }
                     return Ty::BuiltinEnum(kind);
                 }
@@ -1500,7 +1507,7 @@ impl<'a> TypeChecker<'a> {
                     return Ty::Bool;
                 }
                 self.diagnostics.push(Diagnostic::error(
-                    DiagnosticCode::E2001,
+                    DiagnosticCode::E2002,
                     range,
                     format!("event label only exposes '.busy', not '.{field}'"),
                 ));
@@ -1523,11 +1530,20 @@ impl<'a> TypeChecker<'a> {
                 if let Some(fty) = fields.get(field) {
                     fty.clone()
                 } else {
-                    self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                    let mut d = Diagnostic::error(
+                        DiagnosticCode::E2002,
                         range,
                         format!("record has no field '{field}'"),
-                    ));
+                    );
+                    if let Some(best) =
+                        crate::diag::did_you_mean(field, fields.keys().map(String::as_str))
+                    {
+                        d = d.with_help(format!("Did you mean `.{best}`?"));
+                    } else {
+                        let known: Vec<&str> = fields.keys().map(String::as_str).collect();
+                        d = d.with_help(format!("Its fields are: {}.", known.join(", ")));
+                    }
+                    self.diagnostics.push(d);
                     Ty::Error
                 }
             }
@@ -1538,7 +1554,7 @@ impl<'a> TypeChecker<'a> {
                 "mime" => Ty::Opt(Box::new(Ty::String)),
                 _ => {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2002,
                         range,
                         format!("'File' has no field '{field}'"),
                     ));
@@ -1548,7 +1564,7 @@ impl<'a> TypeChecker<'a> {
             Ty::Error => Ty::Error,
             other => {
                 self.diagnostics.push(Diagnostic::error(
-                    DiagnosticCode::E2001,
+                    DiagnosticCode::E2002,
                     range,
                     format!("type '{}' has no field '{field}'", other.display(self.hir)),
                 ));
@@ -1563,7 +1579,7 @@ impl<'a> TypeChecker<'a> {
                 return parse_descriptor_ty(&expr_desc.ty);
             }
             self.diagnostics.push(Diagnostic::error(
-                DiagnosticCode::E2001,
+                DiagnosticCode::E2002,
                 range,
                 format!("behavior '{kind}' has no readable property '{field}'"),
             ));
@@ -1584,7 +1600,7 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Symbol(ResolvedSymbol::BuiltinFunction(fname)) => {
                 if is_awaited {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2005,
                         range,
                         format!("built-in function '{fname}' is synchronous and cannot be awaited"),
                     ));
@@ -1595,7 +1611,7 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Symbol(ResolvedSymbol::BuiltinConstructor(cname)) => {
                 if is_awaited {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2005,
                         range,
                         format!("constructor '{cname}' cannot be awaited"),
                     ));
@@ -1648,7 +1664,7 @@ impl<'a> TypeChecker<'a> {
                         }
                         if !is_awaited {
                             self.diagnostics.push(Diagnostic::error(
-                                DiagnosticCode::E2001,
+                                DiagnosticCode::E2005,
                                 range,
                                 format!(
                                     "HTTP endpoint '{}.{}' is async and must be called with 'await'",
@@ -1672,7 +1688,7 @@ impl<'a> TypeChecker<'a> {
                         let ptys = self.table.endpoint_param_tys[ep_id.as_usize()].clone();
                         if args.len() != ptys.len() {
                             self.diagnostics.push(Diagnostic::error(
-                                DiagnosticCode::E2001,
+                                DiagnosticCode::E2003,
                                 range,
                                 format!(
                                     "endpoint '{}.{}' expects {} argument(s), got {}",
@@ -1745,7 +1761,7 @@ impl<'a> TypeChecker<'a> {
                             }
                             if !matches!(base_ty, Ty::Error) {
                                 self.diagnostics.push(Diagnostic::error(
-                                    DiagnosticCode::E2001,
+                                    DiagnosticCode::E2002,
                                     range,
                                     format!(
                                         "type '{}' has no method '{method_name}'",
@@ -1785,7 +1801,7 @@ impl<'a> TypeChecker<'a> {
         };
         let Some(act) = desc.actions.get(action_name) else {
             self.diagnostics.push(Diagnostic::error(
-                DiagnosticCode::E2001,
+                DiagnosticCode::E2002,
                 range,
                 format!("behavior '{kind}' has no action '{action_name}'"),
             ));
@@ -1797,13 +1813,13 @@ impl<'a> TypeChecker<'a> {
 
         if act.is_async && !is_awaited {
             self.diagnostics.push(Diagnostic::error(
-                DiagnosticCode::E2001,
+                DiagnosticCode::E2005,
                 range,
                 format!("action '{kind}.{action_name}' is async and must be called with 'await'"),
             ));
         } else if !act.is_async && is_awaited {
             self.diagnostics.push(Diagnostic::error(
-                DiagnosticCode::E2001,
+                DiagnosticCode::E2005,
                 range,
                 format!("action '{kind}.{action_name}' is synchronous and cannot be awaited"),
             ));
@@ -1821,7 +1837,7 @@ impl<'a> TypeChecker<'a> {
 
         if !act.variadic && args.len() != act.args.len() {
             self.diagnostics.push(Diagnostic::error(
-                DiagnosticCode::E2001,
+                DiagnosticCode::E2003,
                 range,
                 format!(
                     "action '{kind}.{action_name}' expects {} argument(s), got {}",
@@ -1860,7 +1876,7 @@ impl<'a> TypeChecker<'a> {
                 }
                 if !args.is_empty() {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         "'now()' takes 0 arguments",
                     ));
@@ -1870,7 +1886,7 @@ impl<'a> TypeChecker<'a> {
             "len" => {
                 if args.len() != 1 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         "'len' expects 1 argument",
                     ));
@@ -1879,7 +1895,7 @@ impl<'a> TypeChecker<'a> {
                 let aty = self.check_expr(args[0], None, ctx);
                 if !matches!(aty, Ty::List(_) | Ty::Map(_) | Ty::String | Ty::Error) {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         self.hir.exprs[args[0]].range,
                         format!(
                             "'len' expects List, Map, or String, found '{}'",
@@ -1892,7 +1908,7 @@ impl<'a> TypeChecker<'a> {
             "trim" | "lower" | "upper" => {
                 if args.len() != 1 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         format!("'{fname}' expects 1 String argument"),
                     ));
@@ -1905,7 +1921,7 @@ impl<'a> TypeChecker<'a> {
             "contains" | "starts_with" | "ends_with" => {
                 if args.len() != 2 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         format!("'{fname}' expects 2 String arguments"),
                     ));
@@ -1920,7 +1936,7 @@ impl<'a> TypeChecker<'a> {
             "format_time" => {
                 if args.len() != 2 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         "'format_time' expects (Timestamp, String)",
                     ));
@@ -1935,7 +1951,7 @@ impl<'a> TypeChecker<'a> {
             "round" | "trunc" => {
                 if args.len() != 1 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         format!("'{fname}' expects 1 Float argument"),
                     ));
@@ -1948,7 +1964,7 @@ impl<'a> TypeChecker<'a> {
             "abs" => {
                 if args.len() != 1 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         "'abs' expects 1 numeric argument",
                     ));
@@ -1961,7 +1977,7 @@ impl<'a> TypeChecker<'a> {
                     Ty::Error => Ty::Error,
                     other => {
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E2001,
+                            DiagnosticCode::E2003,
                             self.hir.exprs[args[0]].range,
                             format!(
                                 "'abs' expects Int or Float, found '{}'",
@@ -1975,7 +1991,7 @@ impl<'a> TypeChecker<'a> {
             "min" | "max" => {
                 if args.len() != 2 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         format!("'{fname}' expects 2 numeric arguments"),
                     ));
@@ -1989,7 +2005,7 @@ impl<'a> TypeChecker<'a> {
                     (Ty::Error, _) | (_, Ty::Error) => Ty::Error,
                     _ => {
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E2001,
+                            DiagnosticCode::E2003,
                             range,
                             format!("'{fname}' expects numeric arguments"),
                         ));
@@ -2023,7 +2039,7 @@ impl<'a> TypeChecker<'a> {
             "get" => {
                 if args.len() != 1 {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2003,
                         range,
                         "'Json.get' expects 1 String key argument",
                     ));
@@ -2039,7 +2055,7 @@ impl<'a> TypeChecker<'a> {
             "as_bool" => Ty::Opt(Box::new(Ty::Bool)),
             _ => {
                 self.diagnostics.push(Diagnostic::error(
-                    DiagnosticCode::E2001,
+                    DiagnosticCode::E2002,
                     range,
                     format!("'Json' has no method '{method}'"),
                 ));
@@ -2069,7 +2085,7 @@ impl<'a> TypeChecker<'a> {
                 let r = self.check_expr(rhs_id, Some(&l), ctx);
                 if unify_types(&l, &r).is_none() {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2004,
                         range,
                         format!(
                             "cannot compare '{}' and '{}' with '{op}'",
@@ -2094,7 +2110,7 @@ impl<'a> TypeChecker<'a> {
                 );
                 if !ok {
                     self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2001,
+                        DiagnosticCode::E2004,
                         range,
                         format!(
                             "cannot order '{}' and '{}' with '{op}'",
@@ -2130,7 +2146,7 @@ impl<'a> TypeChecker<'a> {
                     other => {
                         self.check_expr(rhs_id, None, ctx);
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E2001,
+                            DiagnosticCode::E2004,
                             self.hir.exprs[lhs_id].range,
                             format!(
                                 "'??' requires an optional left operand, found '{}'",
@@ -2152,7 +2168,7 @@ impl<'a> TypeChecker<'a> {
                     (Ty::String, Ty::String) if op == "+" => Ty::String,
                     _ => {
                         self.diagnostics.push(Diagnostic::error(
-                            DiagnosticCode::E2001,
+                            DiagnosticCode::E2004,
                             range,
                             format!(
                                 "operator '{op}' cannot be applied to '{}' and '{}'",
@@ -2227,15 +2243,19 @@ impl<'a> TypeChecker<'a> {
 
     fn expect_assignable(&mut self, actual: &Ty, expected: &Ty, range: TextRange) {
         if !is_assignable(actual, expected) {
-            self.diagnostics.push(Diagnostic::error(
+            let mut d = Diagnostic::error(
                 DiagnosticCode::E2001,
                 range,
                 format!(
-                    "type mismatch: expected '{}', found '{}'",
-                    expected.display(self.hir),
-                    actual.display(self.hir)
+                    "type mismatch: expected {}, found {}",
+                    plain_ty(expected, self.hir),
+                    plain_ty(actual, self.hir)
                 ),
-            ));
+            );
+            if let Some(help) = mismatch_help(actual, expected, self.hir) {
+                d = d.with_help(help);
+            }
+            self.diagnostics.push(d);
         }
     }
 
@@ -2305,4 +2325,54 @@ fn extract_path_placeholders(path: &str) -> Vec<String> {
         }
     }
     out
+}
+
+/// A type name with a plain gloss for the basic types: `'Int' (a whole number)` (A-36).
+fn plain_ty(t: &Ty, hir: &HirApp) -> String {
+    let gloss = match t {
+        Ty::Int => Some("a whole number"),
+        Ty::Float => Some("a number"),
+        Ty::String => Some("text"),
+        Ty::Bool => Some("true or false"),
+        Ty::Duration => Some("a length of time"),
+        Ty::Timestamp => Some("a point in time"),
+        Ty::Opt(_) => Some("can be empty"),
+        Ty::NoneLit => Some("empty"),
+        Ty::List(_) => Some("a list"),
+        Ty::Result { .. } => Some("the result of a call that can fail"),
+        _ => None,
+    };
+    let name = if matches!(t, Ty::NoneLit) {
+        "none".to_string()
+    } else {
+        t.display(hir)
+    };
+    match gloss {
+        Some(g) => format!("'{name}' ({g})"),
+        None => format!("'{name}'"),
+    }
+}
+
+/// What to do about a type mismatch, for the common cases (A-36).
+fn mismatch_help(actual: &Ty, expected: &Ty, hir: &HirApp) -> Option<String> {
+    let number = |t: &Ty| matches!(t, Ty::Int | Ty::Float);
+    Some(match (actual, expected) {
+        (Ty::NoneLit, _) => format!(
+            "`none` only fits values that can be empty. Use a real value, or change the type to `{}?`.",
+            expected.display(hir)
+        ),
+        (Ty::Opt(inner), e) if is_assignable(inner, e) => "This value can be empty (`none`). Give a fallback with `value ?? default`, or `match` on `Some(x)` and `none`.".to_string(),
+        (Ty::Result { .. }, _) => "This call can fail. Handle both outcomes: `match await Api.call(…) { Ok(v) => …, Err(e) => … }`.".to_string(),
+        (Ty::String, e) if number(e) => "Text and numbers don't mix. If this is a number, remove the quotes.".to_string(),
+        (a, Ty::String) if number(a) || matches!(a, Ty::Bool | Ty::Timestamp | Ty::Duration | Ty::Enum(_)) => {
+            "Turn the value into text with interpolation, for example `\"{local.count}\"`.".to_string()
+        }
+        (Ty::Float, Ty::Int) => "Use `round(x)` or `trunc(x)` to get a whole number.".to_string(),
+        (_, Ty::Bool) => "A condition needs true or false. Compare the value, for example `local.count > 0` or `local.code != \"\"`.".to_string(),
+        (Ty::String, Ty::Enum(_)) => format!(
+            "Use one of the enum's values, for example `{}.<Value>`, not text.",
+            expected.display(hir)
+        ),
+        _ => return None,
+    })
 }

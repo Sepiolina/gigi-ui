@@ -3,6 +3,9 @@
  * Every reader falls back to a default when storage is missing, full or holds junk.
  */
 
+import { isLoopbackUrl } from "../host.js";
+import { DEFAULT_HELPER, HELPER_KEY, type HelperSettings } from "../model/helper.js";
+
 type Read = Pick<Storage, "getItem"> | undefined;
 type Write = Pick<Storage, "setItem"> | undefined;
 
@@ -74,6 +77,42 @@ export function shortFolder(path: string): string {
   parts.pop();
   if (parts.length === 0) return "";
   return parts.length <= 2 ? parts.join("/") : `…/${parts.slice(-2).join("/")}`;
+}
+
+// --- Strict checks (A-36) -------------------------------------------------------------------
+
+export const STRICT_KEY = "gembarq.studio.strict";
+
+/** Whether the strict checks (`W50xx`) count as errors. Off by default. */
+export function loadStrict(storage: Read = store()): boolean {
+  try {
+    return storage?.getItem(STRICT_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveStrict(on: boolean, storage: Write = store()): void {
+  try {
+    storage?.setItem(STRICT_KEY, on ? "1" : "0");
+  } catch {
+    // Applies to this window only.
+  }
+}
+
+// --- Helper (A-36) -------------------------------------------------------------------------
+
+/** Where the helper's model server is. Junk or a non-local address falls back to the default. */
+export function loadHelper(storage: Read = store()): HelperSettings {
+  const v = readJson(HELPER_KEY, storage) as Partial<HelperSettings> | undefined;
+  if (!v || typeof v.url !== "string" || typeof v.model !== "string" || !isLoopbackUrl(v.url) || !v.model.trim()) {
+    return DEFAULT_HELPER;
+  }
+  return { url: v.url, model: v.model };
+}
+
+export function saveHelper(settings: HelperSettings, storage: Write = store()): void {
+  writeJson(HELPER_KEY, settings, storage);
 }
 
 // --- Density --------------------------------------------------------------------------------

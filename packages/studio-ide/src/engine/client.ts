@@ -41,6 +41,8 @@ export interface EngineClient {
   diagram(uri: string, id: string, collapsed?: string[]): Promise<Diagram | undefined>;
   /** Mermaid text of one diagram, with the named groups folded. */
   diagramMermaid(uri: string, id: string, collapsed?: string[]): Promise<string | undefined>;
+  /** What a diagnostic code means, with an example and the fix (Markdown, A-36). */
+  explain(code: string): Promise<string | undefined>;
   /** Markdown documentation pages for the document (A-35). */
   docs(uri: string, file: string, mocks?: string): Promise<DocFile[] | undefined>;
   /** Stops the worker, if any. */
@@ -110,6 +112,10 @@ export class LocalEngineClient implements EngineClient {
   }
   diagramMermaid(uri: string, id: string, collapsed: string[] = []): Promise<string | undefined> {
     return run(() => this.engine.diagramMermaid(uri, id, collapsed));
+  }
+
+  explain(code: string): Promise<string | undefined> {
+    return run(() => this.engine.explain(code));
   }
 
   docs(uri: string, file: string, mocks?: string): Promise<DocFile[] | undefined> {

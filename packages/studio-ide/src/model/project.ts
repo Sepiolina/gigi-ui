@@ -99,6 +99,10 @@ gembarq-c check ${main}
 gembarq-c build ${main}
 \`\`\`
 
+Every problem has a code; \`gembarq-c explain E2001\` shows what it means, an example and the fix.
+\`gembarq-c check --strict ${main}\` also fails on unused fields, empty handlers and other
+strict checks (warnings otherwise).
+
 ## Documentation
 
 The pages in \`docs/\` are generated from the code: screens, diagrams, APIs and what each

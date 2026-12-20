@@ -2,4 +2,23 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
-no diagnostics
+warning[W5001]: global field 'operator' is never read
+  --> 13:3
+   |
+13 |   operator: String? = none writable_by [Login, @app]
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: global field 'phase' is never read
+  --> 15:3
+   |
+15 |   phase: Phase = Phase.Idle writable_by [Work]
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.
+
+warning[W5001]: global field 'shared_note' is never read
+  --> 16:3
+   |
+16 |   shared_note: String = ""
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Show it on a screen or use it in an event; if nothing needs it, remove it.

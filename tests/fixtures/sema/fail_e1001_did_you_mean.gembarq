@@ -1,0 +1,29 @@
+app "Typos" version "0.1.0" start Loign
+
+enum Phase { Idle, Running }
+
+global {
+  operator: String = ""
+}
+
+station Login {
+  local {
+    badge: String = ""
+    phase: Phase = Phase.Idel
+    count: Int = 0
+  }
+
+  layout {
+    Buton#save(text: "Save")
+  }
+
+  events {
+    on save.click {
+      set local.bagde = global.operater
+      set local.count = "3"
+      goto ShopFlor
+    }
+  }
+}
+
+station ShopFloor {}

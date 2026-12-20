@@ -61,6 +61,10 @@ export { PreviewClient, servePreview, type FromFrame, type ToFrame } from "./pre
 export {
   BrowserStudioHost,
   MemoryStudioHost,
+  assertLoopback,
+  chatEndpoint,
+  isLoopbackUrl,
+  type ChatRequest,
   dirOf,
   packageNameFor,
   projectRequestProblem,
@@ -78,6 +82,19 @@ export {
   type StudioFile,
   type StudioHost,
 } from "./host.js";
+export {
+  DEFAULT_HELPER,
+  chatBody,
+  eventAt,
+  extractCode,
+  replyText,
+  runHelper,
+  scopeHeader,
+  type ChatMessage,
+  type HelperAttempt,
+  type HelperResult,
+  type HelperSettings,
+} from "./model/helper.js";
 export type { StudioApi, StudioExample } from "./ui/api.js";
 export {
   cleanAppName,
