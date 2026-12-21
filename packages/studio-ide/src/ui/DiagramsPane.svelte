@@ -24,13 +24,17 @@
     exportFile?: ((name: string, data: string | Uint8Array) => Promise<string | null>) | undefined;
     onSelectSource: (path: string) => void;
     onRevealSource: (span: Span) => void;
+    /** Whether a box's source is an event or a step of one (it then opens in the Event Sheet). */
+    inSheet?: (path: string) => boolean;
+    /** Opens the Event Sheet on that row (A-41). */
+    onOpenSheet?: (path: string) => void;
     onNotice: (kind: "info" | "error", text: string) => void;
     /** `modern` or `official` (A-37). */
     diagramStyle?: DiagramStyle;
     onStyle?: (style: DiagramStyle) => void;
   }
 
-  let { client, uri, version, diagnostics, fileStem, station = null, exportFile, onSelectSource, onRevealSource, onNotice, diagramStyle = "modern", onStyle }: Props = $props();
+  let { client, uri, version, diagnostics, fileStem, station = null, exportFile, onSelectSource, onRevealSource, inSheet, onOpenSheet, onNotice, diagramStyle = "modern", onStyle }: Props = $props();
 
   let refs = $state.raw<DiagramRef[]>([]);
   let current = $state("map");
@@ -48,6 +52,8 @@
   /** Folded groups per diagram, kept for the session. */
   let foldedBy = $state.raw(new Map<string, ReadonlySet<string>>());
   let fitNext = true;
+  /** The diagram fits the window until the user zooms; resizing the window fits it again. */
+  let autoFit = true;
   let token = 0;
 
   const folded = $derived(foldedBy.get(current) ?? new Set<string>());
@@ -113,6 +119,7 @@
     if (selected && !placed.nodes.some((n) => n.id === selected)) selected = null;
     if (fitNext) {
       fitNext = false;
+      autoFit = true;
       await tick();
       fit(true);
     }
@@ -143,6 +150,7 @@
 
   const clamp = (z: number) => Math.min(2.5, Math.max(0.2, z));
   function setZoom(z: number, at?: { x: number; y: number }): void {
+    autoFit = false;
     const next = clamp(z);
     const v = viewport;
     if (!v) {
@@ -159,20 +167,39 @@
       v.scrollTop = cy * next - py;
     });
   }
+  /** Below this the box text is too small to read; a bigger diagram scrolls instead. */
+  const READABLE = 0.55;
+
   /**
-   * Fits the diagram in the window. On opening (`readable`) it does not shrink below a size
-   * whose text can be read: a wide swimlane then scrolls sideways instead.
+   * Fits the whole diagram in the window (A-41). On opening (`readable`) it does not shrink below
+   * a size whose text can be read: a very wide swimlane then scrolls sideways instead.
    */
   function fit(readable = false): void {
     if (!layout || !viewport) return;
-    const w = viewport.clientWidth - 8;
-    const h = viewport.clientHeight - 8;
+    const w = viewport.clientWidth - 16;
+    const h = viewport.clientHeight - 16;
     if (w <= 0 || h <= 0) return;
     const all = Math.min(w / layout.width, h / layout.height, 1.25);
-    zoom = clamp(readable ? Math.max(all, Math.min(0.8, h / layout.height)) : all);
+    zoom = clamp(readable ? Math.max(all, Math.min(READABLE, h / layout.height)) : all);
+    if (!readable) autoFit = true;
     viewport.scrollLeft = 0;
     viewport.scrollTop = 0;
   }
+
+  // Window or panel resized: fit again, unless the user chose a zoom.
+  $effect(() => {
+    const v = viewport;
+    if (!v || typeof ResizeObserver === "undefined") return;
+    let last = `${v.clientWidth}x${v.clientHeight}`;
+    const ro = new ResizeObserver(() => {
+      const now = `${v.clientWidth}x${v.clientHeight}`;
+      if (now === last) return;
+      last = now;
+      if (autoFit) fit(true);
+    });
+    ro.observe(v);
+    return () => ro.disconnect();
+  });
 
   // --- Source -------------------------------------------------------------------------------
 
@@ -180,9 +207,18 @@
     selected = n.id;
     if (n.node) onSelectSource(n.node.path);
   }
+  /** Whether a box opens in the Event Sheet (else it opens in the code). */
+  function sheetPath(n: PlacedNode | null): string | null {
+    const p = n?.node?.path;
+    return p && onOpenSheet && inSheet?.(p) ? p : null;
+  }
+
+  /** Double-click or Enter: an event's box opens its Event Sheet row, others their code (A-41). */
   function openNode(n: PlacedNode): void {
     selected = n.id;
-    if (n.span) onRevealSource(n.span);
+    const p = sheetPath(n);
+    if (p) onOpenSheet?.(p);
+    else if (n.span) onRevealSource(n.span);
   }
 
   // --- Export -------------------------------------------------------------------------------
@@ -383,6 +419,9 @@
     <footer class="dg-status" aria-live="polite">
       {#if selectedNode}
         <span class="dg-sel"><b>{selectedNode.label}</b>{#if selectedNode.detail}<code>{selectedNode.detail}</code>{/if}</span>
+        {#if sheetPath(selectedNode)}
+          <button class="btn primary" onclick={() => { const p = sheetPath(selectedNode); if (p) onOpenSheet?.(p); }}><Icon name="events" size={14} /> Open in Event Sheet</button>
+        {/if}
         {#if selectedNode.span}
           <button class="btn" onclick={() => selectedNode?.span && onRevealSource(selectedNode.span)}><Icon name="code" size={14} /> Show in code</button>
         {/if}
@@ -399,7 +438,7 @@
           <span><i class="sw shape-call"></i>API call</span>
           <span><i class="sw shape-goto"></i>Go to screen</span>
           {/if}
-          <span class="muted">Click a box to select it; double-click to see its code. Ctrl + scroll zooms.</span>
+          <span class="muted">Click a box to select it; double-click opens its row in the Event Sheet, or its code. Ctrl + scroll zooms.</span>
         </span>
       {/if}
     </footer>

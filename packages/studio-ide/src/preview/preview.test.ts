@@ -144,6 +144,58 @@ describe("PreviewSession (RFC-001 §8.5)", () => {
   });
 });
 
+describe("edits and single events (A-41)", () => {
+  it("applies an edit on the same screen with the values kept; trace rows keep counting", async () => {
+    const s = new PreviewSession({ ir: ir("mes_station_rest"), mocks: mocks("mes_station_rest") });
+    s.start();
+    s.run({ kind: "scan", code: "OP-17" });
+    await vi.advanceTimersByTimeAsync(0);
+    s.runtime.emitWidgetEvent("sign_in", "click");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(s.status().station).toBe("ShopFloor");
+    s.run({ kind: "latency", ms: 40 });
+    s.run({ kind: "scenario", name: s.status().scenarios.at(-1)! });
+    const scenario = s.status().scenario;
+    const operator = s.runtime.getGlobal("operator_id");
+    const before = s.trace().length;
+    const old = s.runtime;
+
+    s.apply({ ir: ir("mes_station_rest"), mocks: mocks("mes_station_rest") });
+    expect(s.runtime).not.toBe(old);
+    expect(s.status()).toMatchObject({ station: "ShopFloor", scenario, latencyMs: 40 });
+    expect(s.runtime.getGlobal("operator_id")).toEqual(operator);
+    const after = s.trace().slice(before);
+    expect(after[0]!.seq).toBe(before);
+    expect(after.map((r) => r.kind)).toContain("app:resume");
+    expect(after.some((r) => r.kind === "trigger" && r.detail === "app.start")).toBe(false);
+    expect(s.log().map((r) => r.msg)).toContain("Edits applied");
+    s.dispose();
+  });
+
+  it("runs one event by sheet index, with typed values and its conditions", async () => {
+    const app = ir("mes_station_rest");
+    const s = new PreviewSession({ ir: app, mocks: mocks("mes_station_rest") });
+    s.start();
+    const scan = app.stations.find((st) => st.name === "Login")!.handlers.findIndex((h) => h.trigger.kind === "station_behavior");
+    expect(s.run({ kind: "run_event", scope: "Login", index: scan, binders: ["OP-9"] })).toBeNull();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.runtime.getLocal("badge")).toBe("OP-9");
+    expect(kinds(s)).toContain("trigger run badge_scanner.scan");
+
+    // The app's F12 event: a different key does not meet its condition.
+    expect(s.run({ kind: "run_event", scope: null, index: 0, binders: ["F1"] })).toBe(
+      "It did not run: its conditions are not met.",
+    );
+    expect(s.run({ kind: "run_event", scope: "ShopFloor", index: 0, binders: [] })).toBe(
+      "The preview shows Login. Open ShopFloor there first, then run this event.",
+    );
+    expect(s.run({ kind: "run_event", scope: "Login", index: 42, binders: [] })).toBe(
+      "This event is not in the running app. Apply your edits first.",
+    );
+    s.dispose();
+  });
+});
+
 describe("preview frame channel", () => {
   /** Two fake windows wired back to back, like Studio and its iframe. */
   function pair() {
@@ -193,6 +245,12 @@ describe("preview frame channel", () => {
     expect(rows.some((r) => r.kind === "station:enter")).toBe(true);
     expect(await client.run({ kind: "hotkey", key: "F5" })).toBe("Nothing listens for F5 here.");
     expect(await client.run({ kind: "scan", code: "OP-1" })).toBeNull();
+    // An edit: the frame swaps the app in place and renders it again.
+    const before = status!;
+    client.apply({ ir: ir("mes_station_rest"), mocks: mocks("mes_station_rest") });
+    await vi.waitFor(() => expect(rows.some((r) => r.kind === "app:resume")).toBe(true));
+    expect(mounted).toBe(1);
+    expect(status!.station).toBe(before.station);
     client.stop();
     await vi.waitFor(() => expect(mounted).toBe(0));
     expect(await client.run({ kind: "scan", code: "x" })).toBe("The preview is not running.");

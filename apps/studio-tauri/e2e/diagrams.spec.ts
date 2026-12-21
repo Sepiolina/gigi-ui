@@ -58,8 +58,9 @@ test("app map and event flowchart follow the code", async ({ page }) => {
   await pane.getByRole("button", { name: "Unfold all" }).click();
   await expect(box(pane, "Go to screen: Go to ShopFloor")).toBeVisible();
 
-  // Double-click opens the code at that step.
-  await box(pane, "Go to screen: Go to ShopFloor").dblclick();
+  // The details bar opens the code at that step.
+  await box(pane, "Go to screen: Go to ShopFloor").click();
+  await pane.getByRole("button", { name: "Show in code" }).click();
   await expect(page.getByRole("region", { name: "Text view" })).toBeVisible();
   await expect(page.locator(".cm-content")).toContainText("goto ShopFloor");
 
@@ -67,6 +68,11 @@ test("app map and event flowchart follow the code", async ({ page }) => {
   await pane.getByRole("button", { name: "Export" }).click();
   await page.getByRole("menuitem", { name: /Mermaid text/ }).first().click();
   await expect(page.getByText(/Saved \/exports\/mes_station_rest-event-.*\.mmd/)).toBeVisible();
+
+  // Double-click opens the step's event in the Event Sheet (A-41).
+  await box(pane, "Go to screen: Go to ShopFloor").dblclick();
+  await expect(page.getByRole("tab", { name: "Events" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("region", { name: "Event Sheet" }).getByRole("listitem", { name: /on sign_in\.click/ })).toHaveClass(/selected/);
 });
 
 test("swimlane, state diagram and field order", async ({ page }) => {

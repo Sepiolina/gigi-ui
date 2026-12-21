@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
-  import { condWords, joinConditions, policyLabel, sheetScopes, splitConditions, stmtMoveIndex } from "../model/sheet.js";
+  import { condWords, joinConditions, policyLabel, runInputs, sheetScopes, splitConditions, stmtMoveIndex, type RunInput } from "../model/sheet.js";
   import { actionChoices, policyWords, triggerChoices, type PickItem } from "../model/catalog.js";
+  import Icon from "./Icon.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
@@ -17,9 +18,47 @@
     run: (cmd: EditCommand) => Promise<string | null>;
     onSelect: (path: string) => void;
     onScope: (scope: string) => void;
+    /**
+     * Runs event `index` of the app (`scope` `null`) or of a screen in the preview (▶, A-41),
+     * with typed values for the trigger's binders.
+     */
+    onRunEvent?: (scope: string | null, index: number, values: string[]) => void;
   }
 
-  let { view, scope, selected, readOnly, run, onSelect, onScope }: Props = $props();
+  let { view, scope, selected, readOnly, run, onSelect, onScope, onRunEvent }: Props = $props();
+
+  let sheetEl = $state<HTMLElement | undefined>(undefined);
+
+  // A row picked elsewhere (a diagram box, a Timeline line) scrolls into view (A-41).
+  $effect(() => {
+    const sel = selected;
+    const el = sheetEl;
+    if (!sel || !el) return;
+    queueMicrotask(() => {
+      const row = el.querySelector<HTMLElement>(".event.selected");
+      if (row && !row.contains(document.activeElement)) row.scrollIntoView?.({ block: "nearest" });
+    });
+  });
+
+  /** The ▶ form of the event that needs values first. */
+  let runForm = $state<{ path: string; index: number; inputs: RunInput[]; values: string[] } | null>(null);
+
+  function startRun(ev: EventView, index: number): void {
+    const inputs = runInputs(ev);
+    if (inputs.length === 0) {
+      runForm = null;
+      onRunEvent?.(current.station?.name ?? null, index, []);
+      return;
+    }
+    runForm = runForm?.path === ev.node.path ? null : { path: ev.node.path, index, inputs, values: inputs.map((x) => x.value) };
+  }
+
+  function submitRun(): void {
+    const f = runForm;
+    if (!f) return;
+    runForm = null;
+    onRunEvent?.(current.station?.name ?? null, f.index, [...f.values]);
+  }
 
   const scopes = $derived(sheetScopes(view));
   const current = $derived(scopes.find((s) => s.id === scope) ?? scopes[0]!);
@@ -124,7 +163,7 @@
   </header>
   {#if error}<p class="notice error" role="alert">{error} <button class="link" aria-label="Dismiss" onclick={() => (error = null)}>×</button></p>{/if}
 
-  <div class="sheet" class:dragging={ctx.drag !== null} role="list" aria-label="Events">
+  <div class="sheet" class:dragging={ctx.drag !== null} role="list" aria-label="Events" bind:this={sheetEl}>
     {#each current.events as ev, i (ev.node.path)}
       {#snippet eventHead()}
         <div class="head">
@@ -139,9 +178,34 @@
           />
           {#if ev.label}<span class="label-tag" title="Label">as {ev.label}</span>{/if}
           <span class="tools">
+            {#if onRunEvent}
+              <button
+                class="run-event"
+                aria-label="Run this event in the preview"
+                title="Run in the preview: as if its trigger happened now"
+                aria-expanded={runInputs(ev).length > 0 ? runForm?.path === ev.node.path : undefined}
+                disabled={readOnly}
+                onclick={() => startRun(ev, i)}><Icon name="play" size={12} /></button>
+            {/if}
             <button class="del" aria-label="Delete event" disabled={readOnly} onclick={() => exec({ kind: "delete_node", node: ev.node })}>×</button>
           </span>
         </div>
+        {#if runForm && runForm.path === ev.node.path}
+          <form
+            class="run-form"
+            aria-label="Run this event"
+            onsubmit={(e) => {
+              e.preventDefault();
+              submitRun();
+            }}
+          >
+            {#each runForm.inputs as inp, k (inp.name)}
+              <label><span class="run-name">{inp.name}</span><input bind:value={runForm.values[k]} placeholder={inp.hint} title={inp.hint} /></label>
+            {/each}
+            <button class="btn primary small" type="submit"><Icon name="play" size={12} />Run</button>
+            <button class="btn small" type="button" onclick={() => (runForm = null)}>Cancel</button>
+          </form>
+        {/if}
         <div class="head">
           <select
             class="chip policy"

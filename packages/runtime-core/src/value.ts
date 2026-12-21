@@ -202,6 +202,32 @@ export function deepEqual(a: RuntimeValue, b: RuntimeValue): boolean {
 }
 
 /** Deep-clones a [`RuntimeValue`] to preserve value semantics across mutations and snapshots. */
+/**
+ * Whether a kept value still fits a field after an edit (A-41): same primitive type, same enum,
+ * same record keys. `null` fits anything (an empty optional on either side).
+ */
+export function sameShape(a: RuntimeValue, b: RuntimeValue): boolean {
+  if (a === null || b === null) return true;
+  if (typeof a !== typeof b) return false;
+  if (typeof a !== "object") return true;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return false;
+    return a.length === 0 || b.length === 0 || sameShape(a[0]!, b[0]!);
+  }
+  const kindOf = (v: object): unknown => ("$kind" in v ? v.$kind : null);
+  const ka = kindOf(a);
+  const kb = kindOf(b as object);
+  if (ka !== kb) return false;
+  if (isEnumValue(a)) return a.enumId === (b as EnumValue).enumId;
+  if (isBuiltinEnumValue(a)) return a.enumName === (b as BuiltinEnumValue).enumName;
+  if (ka !== null) return true;
+  const ra = a as Record<string, RuntimeValue>;
+  const rb = b as Record<string, RuntimeValue>;
+  const keys = Object.keys(ra);
+  if (keys.length !== Object.keys(rb).length) return false;
+  return keys.every((k) => k in rb && sameShape(ra[k]!, rb[k]!));
+}
+
 export function deepClone(v: RuntimeValue): RuntimeValue {
   if (v === null || typeof v !== "object") return v;
   if (Array.isArray(v)) {

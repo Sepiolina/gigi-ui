@@ -1,5 +1,6 @@
 import type { FileHandle } from "@gembarq/host-bridge";
-import type { IrApp, IrBehavior, IrWidget } from "@gembarq/ir-types";
+import type { IrApp, IrBehavior, IrHandler, IrWidget } from "@gembarq/ir-types";
+import type { RuntimeResume } from "@gembarq/runtime-core";
 import { MockHost, type MockActivity, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
 import {
   GembarqRuntime,
@@ -12,6 +13,7 @@ import {
   type LogCategory,
   type LogEntry,
   type LogLevel,
+  type RunHandlerResult,
 } from "@gembarq/runtime-core";
 
 /**
@@ -52,7 +54,17 @@ export type PreviewCommand =
   | { readonly kind: "latency"; readonly ms: number }
   | { readonly kind: "scenario"; readonly name: string }
   /** Adds a mock file (files pick and drop by name; the first with a name wins). */
-  | { readonly kind: "add_file"; readonly name: string; readonly text: string };
+  | { readonly kind: "add_file"; readonly name: string; readonly text: string }
+  /**
+   * Runs one event of the sheet (Studio's ▶, A-41): handler `index` of the app (`scope` `null`)
+   * or of the named screen. `binders` are typed text, one per binder of the trigger.
+   */
+  | {
+      readonly kind: "run_event";
+      readonly scope: string | null;
+      readonly index: number;
+      readonly binders: readonly string[];
+    };
 
 /** One row of the runtime trace (the Timeline's engine details, A-40). */
 export interface TraceRow {
@@ -141,45 +153,64 @@ export interface LogRow {
 const PREVIEW_LOG_LEVELS = { app: "debug", screen: "debug", event: "debug", api: "debug" } as const;
 
 export class PreviewSession {
-  readonly runtime: GembarqRuntime;
+  /** Replaced by {@link apply}: render it again after an edit. */
+  runtime: GembarqRuntime;
   readonly host: MockHost;
-  readonly configErrors: readonly string[];
+  configErrors: readonly string[];
+  /** The app and mocks running now ({@link apply} replaces them). */
+  load: PreviewLoad;
   private readonly rows: TraceRow[] = [];
   private readonly traceListeners = new Set<(r: TraceRow) => void>();
   private readonly logRows: LogRow[] = [];
   private readonly logListeners = new Set<(r: LogRow) => void>();
   private readonly changeListeners = new Set<() => void>();
   private readonly unsub: Array<() => void> = [];
+  /** Listeners on the current runtime (replaced with it). */
+  private runtimeUnsub: Array<() => void> = [];
   private readonly t0: number;
   private latencyMs = 0;
+  private readonly keySource: KeyEventSource | undefined;
 
   constructor(
-    readonly load: PreviewLoad,
+    load: PreviewLoad,
     opts: { readonly keySource?: KeyEventSource; readonly clock?: Clock } = {},
   ) {
+    this.load = load;
+    this.keySource = opts.keySource;
     this.host = new MockHost({
       scenarioFile: load.mocks,
       ...(load.scenario !== undefined && load.scenario in load.mocks.scenarios
         ? { initialScenario: load.scenario }
         : {}),
     });
+    const made = this.makeRuntime(load, opts.clock);
+    this.runtime = made.runtime;
+    this.configErrors = made.errors;
+    this.t0 = this.runtime.clock.now();
+    this.unsub.push(this.host.onActivity((a) => this.pushMock(a)));
+  }
+
+  private makeRuntime(
+    load: PreviewLoad,
+    clock: Clock | undefined,
+    resume?: RuntimeResume,
+  ): { runtime: GembarqRuntime; errors: string[] } {
     const { values, errors } = previewConfig(load.ir, load.mocks.config);
-    this.configErrors = errors;
-    this.runtime = new GembarqRuntime({
+    const runtime = new GembarqRuntime({
       ir: load.ir,
       host: this.host,
       config: values,
-      ...(opts.keySource ? { keySource: opts.keySource } : {}),
-      ...(opts.clock ? { clock: opts.clock } : {}),
+      ...(this.keySource ? { keySource: this.keySource } : {}),
+      ...(clock ? { clock } : {}),
+      ...(resume ? { resume } : {}),
       logLevels: PREVIEW_LOG_LEVELS,
     });
-    this.t0 = this.runtime.clock.now();
-    this.unsub.push(
-      this.runtime.trace.onRecord((e) => this.push("runtime", e)),
-      this.runtime.logger.onEntry((e) => this.pushLog(e)),
-      this.host.onActivity((a) => this.pushMock(a)),
-      this.runtime.onFlush(() => this.changed()),
-    );
+    this.runtimeUnsub = [
+      runtime.trace.onRecord((e) => this.push("runtime", e)),
+      runtime.logger.onEntry((e) => this.pushLog(e)),
+      runtime.onFlush(() => this.changed()),
+    ];
+    return { runtime, errors };
   }
 
   start(): void {
@@ -187,8 +218,35 @@ export class PreviewSession {
     this.changed();
   }
 
+  /**
+   * Applies an edit without a restart (A-41): the new app takes over on the same screen with the
+   * values that still fit. Running events stop; the mock host (files, scenario, latency) stays.
+   * Rows keep counting, so the Timeline reads on.
+   */
+  apply(load: PreviewLoad): void {
+    const keep = this.runtime.snapshotState();
+    const scenario = this.host.currentScenario;
+    for (const u of this.runtimeUnsub.splice(0)) u();
+    this.runtime.dispose();
+    this.host.loadScenarioFile(
+      load.mocks,
+      scenario in load.mocks.scenarios ? scenario : undefined,
+    );
+    const known = new Set(this.host.listFiles().map((f) => f.name));
+    for (const [name, text] of Object.entries(load.mocks.files ?? {})) {
+      if (!known.has(name)) this.host.registerVirtualFile(name, text);
+    }
+    this.load = load;
+    const made = this.makeRuntime(load, this.runtime.clock, keep);
+    this.runtime = made.runtime;
+    this.configErrors = made.errors;
+    this.runtime.start();
+    this.changed();
+  }
+
   dispose(): void {
     for (const u of this.unsub.splice(0)) u();
+    for (const u of this.runtimeUnsub.splice(0)) u();
     this.runtime.dispose();
   }
 
@@ -320,6 +378,43 @@ export class PreviewSession {
     };
   }
 
+  /** Typed text → the value a trigger's binder gets. */
+  private binderValue(trigger: IrHandler["trigger"], i: number, text: string): RuntimeValue {
+    if (trigger.kind === "app_behavior" || trigger.kind === "station_behavior") {
+      const defs = trigger.kind === "app_behavior" ? this.load.ir.app_scope.behaviors : (this.station()?.behaviors ?? []);
+      const b = defs[trigger.behavior];
+      if (b?.kind === "KeyInput" && trigger.event === "hotkey" && i === 0) return keyValue(text.trim());
+      if (b?.kind === "KeyInput" || b?.kind === "Timer") return text;
+    }
+    if (trigger.kind === "widget" && trigger.event === "dropped" && i === 0) {
+      const names = text.split(",").map((n) => n.trim()).filter(Boolean);
+      return names.map((n) => makeFileValue(this.file(n))) as unknown as RuntimeValue;
+    }
+    const t = text.trim();
+    if (t === "") return null;
+    try {
+      return JSON.parse(t) as RuntimeValue;
+    } catch {
+      return text;
+    }
+  }
+
+  private runEvent(scope: string | null, index: number, binders: readonly string[]): string | null {
+    const here = this.runtime.currentStationName;
+    if (scope !== null && scope !== here) {
+      return `The preview shows ${here ?? "no screen"}. Open ${scope} there first, then run this event.`;
+    }
+    const handlers = scope === null ? this.load.ir.app_scope.handlers : (this.station()?.handlers ?? []);
+    const h = handlers[index];
+    if (!h) return "This event is not in the running app. Apply your edits first.";
+    const values = h.binders.map((_, i) => this.binderValue(h.trigger, i, binders[i] ?? ""));
+    this.push("mock", { kind: "inject", detail: `run event ${h.label ?? `#${index}`} of ${scope ?? "the app"}` });
+    const res: RunHandlerResult = this.runtime.runHandler(scope === null ? "app" : "station", h.id, values);
+    if (res === "conditions") return "It did not run: its conditions are not met.";
+    if (res === "not_here") return "This event is not running right now.";
+    return null;
+  }
+
   private file(name: string): FileHandle {
     return this.host.listFiles().find((f) => f.name === name) ?? this.host.registerVirtualFile(name, "");
   }
@@ -402,6 +497,8 @@ export class PreviewSession {
         note(`file ${cmd.name} (${cmd.text.length} bytes)`);
         return null;
       }
+      case "run_event":
+        return this.runEvent(cmd.scope, cmd.index, cmd.binders);
     }
   }
 }
