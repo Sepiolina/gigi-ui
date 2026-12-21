@@ -100,6 +100,9 @@ pub enum DiagnosticCode {
     E2044,
     /// Auto-advancing step's pattern can match values of different lengths (A-31).
     W2045,
+    /// `RecordStore` is set up wrong: `file` is not a plain name, `rows` is not a state list of
+    /// records, or two stores share a file with different fields (A-44).
+    E2050,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -187,6 +190,7 @@ impl DiagnosticCode {
             Self::E2043 => "E2043",
             Self::E2044 => "E2044",
             Self::W2045 => "W2045",
+            Self::E2050 => "E2050",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",
@@ -250,6 +254,7 @@ impl DiagnosticCode {
         Self::E2043,
         Self::E2044,
         Self::W2045,
+        Self::E2050,
         Self::E3001,
         Self::W3002,
         Self::E4001,

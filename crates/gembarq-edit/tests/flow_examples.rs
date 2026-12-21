@@ -27,7 +27,12 @@ fn edges(d: &Diagram) -> Vec<String> {
 
 #[test]
 fn every_example_builds_every_diagram() {
-    for name in ["mes_station_rest", "tool_batch_processor", "guided_entry"] {
+    for name in [
+        "mes_station_rest",
+        "tool_batch_processor",
+        "guided_entry",
+        "torque_log",
+    ] {
         let m = flow_model(&example(name));
         let refs = index(&m);
         assert!(refs.iter().any(|r| r.id == "map"), "{name}: no app map");
@@ -299,7 +304,12 @@ fn docs_cover_the_reference_app() {
 #[test]
 fn official_flowcharts_ask_only_yes_no_questions() {
     use gembarq_edit::diagram::{DiagramStyle, diagram_in};
-    for name in ["mes_station_rest", "tool_batch_processor", "guided_entry"] {
+    for name in [
+        "mes_station_rest",
+        "tool_batch_processor",
+        "guided_entry",
+        "torque_log",
+    ] {
         let m = flow_model(&example(name));
         for r in index(&m) {
             let d = diagram_in(&m, &r.id, DiagramStyle::Official).unwrap();

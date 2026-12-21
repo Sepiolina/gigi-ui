@@ -10,6 +10,7 @@ Statements, one per line:
   toast.info("text")  toast.error("text")  audio.play(Cue.Pass)
   log.info("text {local.x}")  log.warn("text")  log.error("text")  log.debug("text")   (to the station log)
 API calls take time: match await Api.endpoint(args) { Ok(r) => ...  Err(e) => ... }
+Saved records (RecordStore): match await records.add({ field: v, ... }) { Ok(_) => ...  Err(e) => ... }
 Values: local.x, global.x, config.x, "text {local.x}", 3, 2.5, true, none, Enum.Value, [a, b], { field: v }
 Optional values (T?): x ?? fallback, or match x { Some(v) => ...  None => ... }
 Operators: + - * / == != < <= > >= and or not. Keywords such as start, title, type cannot be names.

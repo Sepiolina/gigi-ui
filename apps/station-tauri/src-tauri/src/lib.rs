@@ -46,6 +46,10 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
             commands::pkg_status,
             commands::pkg_apply,
             commands::drop_subscribe,
+            commands::records_load,
+            commands::records_append,
+            commands::records_read_all,
+            commands::file_create_text,
         ])
         .setup(move |app, _api| {
             app.manage(host);

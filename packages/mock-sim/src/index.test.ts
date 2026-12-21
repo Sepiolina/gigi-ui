@@ -115,8 +115,12 @@ describe("@gembarq/mock-sim", () => {
     expect(upload.ok && (upload.body as { id: string }).id).toBe("JOB-101");
   });
 
-  it("validates both reference scenario files and reports precise errors", () => {
-    for (const f of ["mes_station_rest.mocks.json", "tool_batch_processor.mocks.json"]) {
+  it("validates the reference scenario files and reports precise errors", () => {
+    for (const f of [
+      "mes_station_rest.mocks.json",
+      "tool_batch_processor.mocks.json",
+      "torque_log.mocks.json",
+    ]) {
       const res = parseScenarioFile(fs.readFileSync(path.join(repoRoot, "examples", f), "utf8"));
       expect(res.ok ? [] : res.errors).toEqual([]);
     }
@@ -141,6 +145,10 @@ describe("@gembarq/mock-sim", () => {
       'scenarios.a["Mes.scan"][0].fault: must be "timeout", "network" or "denied"',
       'scenarios.a["not a key"]: key must be "Api.endpoint", "Api.*" or "*"',
       'scenarios.a["Tools.log"][0].events[0].delay_ms: must be a whole number of milliseconds',
+    ]);
+    const badRecords = parseScenarioFile(JSON.stringify({ scenarios: { a: {} }, records: { checks: { serial: "A1" } } }));
+    expect(badRecords.ok ? [] : badRecords.errors).toEqual([
+      '"records" must map record file names to lists of rows',
     ]);
     expect(mocksFileName("line_7.gembarq")).toBe("line_7.mocks.json");
   });

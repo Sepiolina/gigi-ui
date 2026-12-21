@@ -1,0 +1,1372 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+assertion_line: 214
+expression: doc
+---
+digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Torque Log",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": "industrial-light",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "AudioCue@1",
+      "RecordStore@1",
+      "Toast@1"
+    ],
+    "host_capabilities": [
+      "audio",
+      "dialog",
+      "records"
+    ]
+  },
+  "config": [],
+  "types": [
+    {
+      "id": 0,
+      "name": "TorqueCheck",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "operator",
+            "wire": "Operator",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "tool",
+            "wire": "Tool",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "serial",
+            "wire": "Serial",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "torque",
+            "wire": "Torque (Nm)",
+            "ty": {
+              "k": "float"
+            }
+          },
+          {
+            "name": "verdict",
+            "wire": "Result",
+            "ty": {
+              "k": "enum",
+              "id": 0
+            }
+          },
+          {
+            "name": "checked_at",
+            "wire": "Checked at",
+            "ty": {
+              "k": "timestamp"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "enums": [
+    {
+      "id": 0,
+      "name": "Verdict",
+      "variants": [
+        {
+          "name": "Pass",
+          "wire": "Pass"
+        },
+        {
+          "name": "Fail",
+          "wire": "Fail"
+        }
+      ]
+    }
+  ],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Check",
+      "title": {
+        "op": "string",
+        "value": "Torque check"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "operator",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 1,
+          "name": "tool",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 2,
+          "name": "setup_done",
+          "ty": {
+            "k": "bool"
+          },
+          "init": {
+            "op": "bool",
+            "value": false
+          }
+        },
+        {
+          "slot": 3,
+          "name": "serial",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 4,
+          "name": "torque",
+          "ty": {
+            "k": "float"
+          },
+          "init": {
+            "op": "float",
+            "value": 0.0
+          }
+        },
+        {
+          "slot": 5,
+          "name": "low",
+          "ty": {
+            "k": "float"
+          },
+          "init": {
+            "op": "float",
+            "value": 4.5
+          }
+        },
+        {
+          "slot": 6,
+          "name": "high",
+          "ty": {
+            "k": "float"
+          },
+          "init": {
+            "op": "float",
+            "value": 5.5
+          }
+        },
+        {
+          "slot": 7,
+          "name": "records",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "type_ref",
+              "id": 0
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": []
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "RecordStore",
+          "name": "checks",
+          "props": {
+            "file": {
+              "op": "string",
+              "value": "torque_checks"
+            },
+            "show": {
+              "op": "int",
+              "value": 50
+            }
+          },
+          "binds": {
+            "rows": {
+              "scope": "local",
+              "slot": 7,
+              "fields": []
+            }
+          },
+          "src": [
+            946,
+            1021
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 12
+            },
+            "padding": {
+              "op": "int",
+              "value": 16
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "Setup"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 2,
+                  "kind": "TextInput",
+                  "name": "operator_in",
+                  "props": {
+                    "label": {
+                      "op": "string",
+                      "value": "Operator ID"
+                    },
+                    "readonly": {
+                      "op": "local",
+                      "slot": 2
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 0,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1144,
+                    1278
+                  ]
+                },
+                {
+                  "id": 3,
+                  "kind": "TextInput",
+                  "name": "tool_in",
+                  "props": {
+                    "label": {
+                      "op": "string",
+                      "value": "Torque tool"
+                    },
+                    "readonly": {
+                      "op": "local",
+                      "slot": 2
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 1,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1287,
+                    1372
+                  ]
+                },
+                {
+                  "id": 4,
+                  "kind": "Button",
+                  "name": "setup",
+                  "props": {
+                    "enabled": {
+                      "op": "bin_op",
+                      "operator": "and",
+                      "lhs": {
+                        "op": "bin_op",
+                        "operator": "!=",
+                        "lhs": {
+                          "op": "call_builtin",
+                          "name": "trim",
+                          "args": [
+                            {
+                              "op": "local",
+                              "slot": 0
+                            }
+                          ]
+                        },
+                        "rhs": {
+                          "op": "string",
+                          "value": ""
+                        },
+                        "numeric": null
+                      },
+                      "rhs": {
+                        "op": "bin_op",
+                        "operator": "!=",
+                        "lhs": {
+                          "op": "call_builtin",
+                          "name": "trim",
+                          "args": [
+                            {
+                              "op": "local",
+                              "slot": 1
+                            }
+                          ]
+                        },
+                        "rhs": {
+                          "op": "string",
+                          "value": ""
+                        },
+                        "numeric": null
+                      },
+                      "numeric": null
+                    },
+                    "text": {
+                      "op": "if",
+                      "cond": {
+                        "op": "local",
+                        "slot": 2
+                      },
+                      "then_expr": {
+                        "op": "string",
+                        "value": "Change"
+                      },
+                      "else_expr": {
+                        "op": "string",
+                        "value": "Start"
+                      }
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1381,
+                    1542
+                  ]
+                }
+              ],
+              "src": [
+                1087,
+                1550
+              ]
+            },
+            {
+              "id": 5,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 8
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "Check"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 6,
+                  "kind": "TextInput",
+                  "name": "serial_in",
+                  "props": {
+                    "enabled": {
+                      "op": "local",
+                      "slot": 2
+                    },
+                    "label": {
+                      "op": "string",
+                      "value": "Serial"
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 3,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1614,
+                    1697
+                  ]
+                },
+                {
+                  "id": 7,
+                  "kind": "NumberInput",
+                  "name": "torque_in",
+                  "props": {
+                    "enabled": {
+                      "op": "local",
+                      "slot": 2
+                    },
+                    "label": {
+                      "op": "string",
+                      "value": "Torque (Nm)"
+                    },
+                    "step": {
+                      "op": "float",
+                      "value": 0.1
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 4,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1706,
+                    1858
+                  ]
+                },
+                {
+                  "id": 8,
+                  "kind": "Flex",
+                  "name": null,
+                  "props": {
+                    "gap": {
+                      "op": "int",
+                      "value": 8
+                    }
+                  },
+                  "binds": {},
+                  "children": [
+                    {
+                      "id": 9,
+                      "kind": "Button",
+                      "name": "save",
+                      "props": {
+                        "busy": {
+                          "op": "label_busy",
+                          "scope": {
+                            "scope": "station",
+                            "station": 0
+                          },
+                          "handler": 1
+                        },
+                        "enabled": {
+                          "op": "bin_op",
+                          "operator": "and",
+                          "lhs": {
+                            "op": "local",
+                            "slot": 2
+                          },
+                          "rhs": {
+                            "op": "bin_op",
+                            "operator": "!=",
+                            "lhs": {
+                              "op": "call_builtin",
+                              "name": "trim",
+                              "args": [
+                                {
+                                  "op": "local",
+                                  "slot": 3
+                                }
+                              ]
+                            },
+                            "rhs": {
+                              "op": "string",
+                              "value": ""
+                            },
+                            "numeric": null
+                          },
+                          "numeric": null
+                        },
+                        "text": {
+                          "op": "string",
+                          "value": "Save check"
+                        },
+                        "variant": {
+                          "op": "builtin_variant",
+                          "enum_name": "Variant",
+                          "variant": "Primary"
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        1892,
+                        2085
+                      ]
+                    },
+                    {
+                      "id": 10,
+                      "kind": "Button",
+                      "name": "export",
+                      "props": {
+                        "enabled": {
+                          "op": "bin_op",
+                          "operator": ">",
+                          "lhs": {
+                            "op": "behavior_expr",
+                            "scope": "station",
+                            "behavior": 0,
+                            "prop": "count"
+                          },
+                          "rhs": {
+                            "op": "int",
+                            "value": 0
+                          },
+                          "numeric": null
+                        },
+                        "text": {
+                          "op": "string",
+                          "value": "Export to CSV…"
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2096,
+                        2162
+                      ]
+                    }
+                  ],
+                  "src": [
+                    1867,
+                    2172
+                  ]
+                },
+                {
+                  "id": 11,
+                  "kind": "Text",
+                  "name": null,
+                  "props": {
+                    "muted": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "text": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "behavior_expr",
+                            "scope": "station",
+                            "behavior": 0,
+                            "prop": "count"
+                          }
+                        },
+                        {
+                          "part": "lit",
+                          "text": " checks saved on this PC"
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2181,
+                    2246
+                  ]
+                }
+              ],
+              "src": [
+                1557,
+                2254
+              ]
+            },
+            {
+              "id": 12,
+              "kind": "DataTable",
+              "name": "history",
+              "props": {
+                "height": {
+                  "op": "int",
+                  "value": 320
+                },
+                "row_key": {
+                  "op": "string",
+                  "value": "serial"
+                },
+                "rows": {
+                  "op": "local",
+                  "slot": 7
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 13,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Checked at"
+                    },
+                    "value": {
+                      "op": "call_builtin",
+                      "name": "format_time",
+                      "args": [
+                        {
+                          "op": "field",
+                          "base": {
+                            "op": "row"
+                          },
+                          "field": "checked_at"
+                        },
+                        {
+                          "op": "string",
+                          "value": "YYYY-MM-DD HH:mm"
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2352,
+                    2435
+                  ]
+                },
+                {
+                  "id": 14,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Serial"
+                    },
+                    "value": {
+                      "op": "field",
+                      "base": {
+                        "op": "row"
+                      },
+                      "field": "serial"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2444,
+                    2486
+                  ]
+                },
+                {
+                  "id": 15,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "align": {
+                      "op": "string",
+                      "value": "right"
+                    },
+                    "title": {
+                      "op": "string",
+                      "value": "Torque (Nm)"
+                    },
+                    "value": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "field",
+                            "base": {
+                              "op": "row"
+                            },
+                            "field": "torque"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2495,
+                    2562
+                  ]
+                },
+                {
+                  "id": 16,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Result"
+                    },
+                    "tone": {
+                      "op": "if",
+                      "cond": {
+                        "op": "bin_op",
+                        "operator": "==",
+                        "lhs": {
+                          "op": "field",
+                          "base": {
+                            "op": "row"
+                          },
+                          "field": "verdict"
+                        },
+                        "rhs": {
+                          "op": "variant",
+                          "enum_id": 0,
+                          "variant": 0
+                        },
+                        "numeric": null
+                      },
+                      "then_expr": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Success"
+                      },
+                      "else_expr": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Danger"
+                      }
+                    },
+                    "value": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "field",
+                            "base": {
+                              "op": "row"
+                            },
+                            "field": "verdict"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2571,
+                    2732
+                  ]
+                },
+                {
+                  "id": 17,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Operator"
+                    },
+                    "value": {
+                      "op": "field",
+                      "base": {
+                        "op": "row"
+                      },
+                      "field": "operator"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2741,
+                    2787
+                  ]
+                }
+              ],
+              "src": [
+                2261,
+                2795
+              ]
+            }
+          ],
+          "src": [
+            1042,
+            2801
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 4,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 2,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "un_op",
+                "operator": "not",
+                "expr": {
+                  "op": "local",
+                  "slot": 2
+                }
+              },
+              "src": [
+                2845,
+                2888
+              ]
+            }
+          ],
+          "src": [
+            2822,
+            2894
+          ]
+        },
+        {
+          "id": 1,
+          "label": "record",
+          "trigger": {
+            "kind": "widget",
+            "widget": 9,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "let",
+              "name": "verdict",
+              "value": {
+                "op": "if",
+                "cond": {
+                  "op": "bin_op",
+                  "operator": "and",
+                  "lhs": {
+                    "op": "bin_op",
+                    "operator": ">=",
+                    "lhs": {
+                      "op": "local",
+                      "slot": 4
+                    },
+                    "rhs": {
+                      "op": "local",
+                      "slot": 5
+                    },
+                    "numeric": null
+                  },
+                  "rhs": {
+                    "op": "bin_op",
+                    "operator": "<=",
+                    "lhs": {
+                      "op": "local",
+                      "slot": 4
+                    },
+                    "rhs": {
+                      "op": "local",
+                      "slot": 6
+                    },
+                    "numeric": null
+                  },
+                  "numeric": null
+                },
+                "then_expr": {
+                  "op": "variant",
+                  "enum_id": 0,
+                  "variant": 0
+                },
+                "else_expr": {
+                  "op": "variant",
+                  "enum_id": 0,
+                  "variant": 1
+                }
+              },
+              "src": [
+                2945,
+                3054
+              ]
+            },
+            {
+              "act": "let",
+              "name": "check",
+              "value": {
+                "op": "record",
+                "fields": {
+                  "checked_at": {
+                    "op": "call_builtin",
+                    "name": "now",
+                    "args": []
+                  },
+                  "operator": {
+                    "op": "call_builtin",
+                    "name": "trim",
+                    "args": [
+                      {
+                        "op": "local",
+                        "slot": 0
+                      }
+                    ]
+                  },
+                  "serial": {
+                    "op": "call_builtin",
+                    "name": "trim",
+                    "args": [
+                      {
+                        "op": "local",
+                        "slot": 3
+                      }
+                    ]
+                  },
+                  "tool": {
+                    "op": "call_builtin",
+                    "name": "trim",
+                    "args": [
+                      {
+                        "op": "local",
+                        "slot": 1
+                      }
+                    ]
+                  },
+                  "torque": {
+                    "op": "local",
+                    "slot": 4
+                  },
+                  "verdict": {
+                    "op": "binder",
+                    "name": "verdict"
+                  }
+                }
+              },
+              "src": [
+                3061,
+                3273
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "add",
+                "args": [
+                  {
+                    "op": "binder",
+                    "name": "check"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "wildcard"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "string",
+                        "value": ""
+                      },
+                      "src": [
+                        3341,
+                        3362
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "success",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Saved "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "check"
+                                },
+                                "field": "serial"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": ": "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "verdict"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3373,
+                        3421
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "audio",
+                      "action": "play",
+                      "args": [
+                        {
+                          "op": "if",
+                          "cond": {
+                            "op": "bin_op",
+                            "operator": "==",
+                            "lhs": {
+                              "op": "binder",
+                              "name": "verdict"
+                            },
+                            "rhs": {
+                              "op": "variant",
+                              "enum_id": 0,
+                              "variant": 0
+                            },
+                            "numeric": null
+                          },
+                          "then_expr": {
+                            "op": "builtin_variant",
+                            "enum_name": "Cue",
+                            "variant": "Pass"
+                          },
+                          "else_expr": {
+                            "op": "builtin_variant",
+                            "enum_name": "Cue",
+                            "variant": "Fail"
+                          }
+                        }
+                      ],
+                      "src": [
+                        3432,
+                        3498
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "error",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "The check was not saved: "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "e"
+                                },
+                                "field": "message"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3527,
+                        3578
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                3280,
+                3586
+              ]
+            }
+          ],
+          "src": [
+            2900,
+            3592
+          ]
+        },
+        {
+          "id": 2,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 10,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "export",
+                "args": [
+                  {
+                    "op": "string",
+                    "value": "torque_checks.csv"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "construct",
+                        "ctor": "Saved",
+                        "args": [
+                          {
+                            "pat": "bind",
+                            "name": "name"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "success",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Exported to "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "name"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3711,
+                        3746
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "construct",
+                        "ctor": "Cancelled",
+                        "args": []
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "stop",
+                      "src": [
+                        3772,
+                        3776
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "error",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Export failed: "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "e"
+                                },
+                                "field": "message"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3795,
+                        3836
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                3635,
+                3844
+              ]
+            }
+          ],
+          "src": [
+            3598,
+            3850
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/torque_log.gembarq"
+  }
+}

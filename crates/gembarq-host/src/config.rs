@@ -43,6 +43,8 @@ pub struct StationConfig {
     pub watch: WatchConfig,
     /// Logging (`[log]`, A-38).
     pub log: LogConfig,
+    /// Where `RecordStore` keeps its files (`[records] dir`, A-44).
+    pub records_dir: PathBuf,
     /// Directory that relative paths in this file are resolved against.
     pub base_dir: PathBuf,
 }
@@ -144,6 +146,14 @@ struct RawConfig {
     watch: RawWatch,
     #[serde(default)]
     log: RawLog,
+    #[serde(default)]
+    records: RawRecords,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RawRecords {
+    dir: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -213,6 +223,18 @@ impl StationConfig {
             Path::new(&base).join("Gembarq").join("cache")
         } else {
             PathBuf::from("/var/lib/gembarq/cache")
+        }
+    }
+
+    /// Default folder for `RecordStore` files (A-44), used when `[records] dir` is not set:
+    /// `%ProgramData%\Gembarq\records` on Windows, `/var/lib/gembarq/records` elsewhere.
+    #[must_use]
+    pub fn default_records_dir() -> PathBuf {
+        if cfg!(windows) {
+            let base = std::env::var_os("ProgramData").unwrap_or_else(|| "C:\\ProgramData".into());
+            Path::new(&base).join("Gembarq").join("records")
+        } else {
+            PathBuf::from("/var/lib/gembarq/records")
         }
     }
 
@@ -344,6 +366,9 @@ impl StationConfig {
             profiles,
             watch,
             log,
+            records_dir: non_empty(raw.records.dir)
+                .map(|p| resolve(&p))
+                .unwrap_or_else(Self::default_records_dir),
             base_dir: base_dir.to_path_buf(),
         })
     }

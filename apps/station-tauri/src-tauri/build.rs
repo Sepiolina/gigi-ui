@@ -22,6 +22,10 @@ const COMMANDS: &[&str] = &[
     "pkg_status",
     "pkg_apply",
     "drop_subscribe",
+    "records_load",
+    "records_append",
+    "records_read_all",
+    "file_create_text",
 ];
 
 fn main() {

@@ -1,5 +1,5 @@
 import { FakeHost } from "@gembarq/host-bridge";
-import type { IrApp } from "@gembarq/ir-types";
+import type { IrApp, IrTy } from "@gembarq/ir-types";
 import {
   FakeKeySource,
   type BehaviorContext,
@@ -27,6 +27,8 @@ export interface BehaviorConformanceHarness {
 export interface BehaviorConformanceOptions {
   readonly ir?: IrApp;
   readonly props?: Readonly<Record<string, RuntimeValue>>;
+  /** Bound state fields of `writes` props (`RecordStore.rows`, A-44); `writeBind` updates `value`. */
+  readonly binds?: Readonly<Record<string, { readonly ty: IrTy; value: RuntimeValue }>>;
   /** Hook executed while scope is active (e.g. start timer, open stream, press prefix). */
   readonly activate?: (h: BehaviorConformanceHarness) => void | Promise<void>;
   /** Hook executed AFTER `controller.abort()` + `dispose()` to prove nothing fires post-abort. */
@@ -112,6 +114,12 @@ export async function runBehaviorConformance(
     resolveApiRequestMeta: () => ({ headers: {}, auth: { kind: "none" } }),
     emitToast: (severity, text) => {
       toasts.push({ severity, text });
+    },
+    bindType: (prop) => options.binds?.[prop]?.ty ?? null,
+    readBind: (prop) => options.binds?.[prop]?.value ?? null,
+    writeBind: (prop, value) => {
+      const slot = options.binds?.[prop];
+      if (slot && !aborted) slot.value = value;
     },
     emit: (event, binders = []) => {
       if (aborted) {

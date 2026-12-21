@@ -65,7 +65,7 @@ export const filePickerBehavior: BehaviorDefinition = {
           const fileArg = args[0] ?? null;
           const suggestedName = formatValue(args[1] ?? "download");
           if (!isFileValue(fileArg)) {
-            return makeErr(makeTagged("IoError", ["save_as requires a valid File handle"]));
+            return makeErr(makeTagged("Io", ["save_as requires a valid File handle"]));
           }
           try {
             const outcome = await ctx.host.dialogSaveAs(
@@ -81,14 +81,14 @@ export const filePickerBehavior: BehaviorDefinition = {
             return makeOk(saveOutcomeToValue(outcome));
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
-            return makeErr(makeTagged("IoError", [msg]));
+            return makeErr(makeTagged("Io", [msg]));
           }
         }
 
         if (action === "read_text") {
           const fileArg = args[0] ?? null;
           if (!isFileValue(fileArg)) {
-            return makeErr(makeTagged("IoError", ["read_text requires a valid File handle"]));
+            return makeErr(makeTagged("Io", ["read_text requires a valid File handle"]));
           }
           try {
             const text = await ctx.host.fileReadText(
@@ -99,7 +99,7 @@ export const filePickerBehavior: BehaviorDefinition = {
             return makeOk(text);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
-            return makeErr(makeTagged("IoError", [msg]));
+            return makeErr(makeTagged("Io", [msg]));
           }
         }
 

@@ -283,8 +283,9 @@ export function readTaggedField(v: TaggedValue, field: string): RuntimeValue {
       case "Decode":
       case "Denied":
       case "NotFound":
-      case "PermissionDenied":
-      case "IoError":
+      case "Permission":
+      case "Io":
+      case "TooLarge":
         return typeof v.args[0] === "string" ? v.args[0] : v.ctor;
       default:
         return v.ctor;

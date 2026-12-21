@@ -157,6 +157,35 @@ export interface WatchSubscription {
   stop(): void;
 }
 
+/** Newest records of one `RecordStore` file (A-44). */
+export interface RecordsPage {
+  /** Up to `limit` stored rows, newest first, as the JSON they were saved as. */
+  readonly rows: readonly unknown[];
+  /** How many rows the file holds in all. */
+  readonly count: number;
+}
+
+/**
+ * Asks for the newest rows of a `RecordStore` file (A-44). `file` is a plain name (letters,
+ * digits, `-`, `_`), checked by the compiler and again by the host.
+ */
+export interface RecordsLoadSpec {
+  readonly scopeId: string;
+  readonly epoch: number;
+  readonly file: string;
+  readonly limit: number;
+}
+
+/** A text file the host keeps for a later `dialogSaveAs` (record exports, A-44). */
+export interface TextFileSpec {
+  readonly scopeId: string;
+  readonly epoch: number;
+  /** File name shown to the operator, such as `torque_checks.csv`. */
+  readonly name: string;
+  readonly text: string;
+  readonly mime?: string;
+}
+
 /** Host capability seam implemented by `TauriHost`, `MockHost`, and `FakeHost`. */
 export interface HostBridge {
   readonly kind: "tauri" | "mock" | "fake";
@@ -174,4 +203,12 @@ export interface HostBridge {
   ): WatchSubscription;
   audioPlay(cue: string): void;
   log(level: string, fields: Readonly<Record<string, unknown>>): void;
+  /** Newest rows of a record file; an empty page when the file does not exist yet (A-44). */
+  recordsLoad(spec: RecordsLoadSpec, signal: AbortSignal): Promise<RecordsPage>;
+  /** Appends one row to a record file and returns the new row count (A-44). */
+  recordsAppend(file: string, row: unknown, signal: AbortSignal): Promise<number>;
+  /** Every row of a record file, oldest first (A-44). */
+  recordsReadAll(file: string, signal: AbortSignal): Promise<readonly unknown[]>;
+  /** Keeps `text` as a host-managed file of the scope and returns its handle (A-44). */
+  fileCreateText(spec: TextFileSpec, signal: AbortSignal): Promise<FileHandle>;
 }

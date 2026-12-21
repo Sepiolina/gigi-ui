@@ -562,14 +562,25 @@ impl<'a> LowerCtx<'a> {
     fn lower_behavior(&mut self, id: u32, bdef: &BehaviorDef) -> IrBehavior {
         self.record_behavior_requirement(&bdef.kind);
         let mut props = BTreeMap::new();
+        let mut binds = BTreeMap::new();
         for (k, eid, _) in &bdef.props {
-            props.insert(k.clone(), self.lower_expr(*eid));
+            let writes = self
+                .registry
+                .behavior(&bdef.kind)
+                .and_then(|d| d.props.get(k))
+                .is_some_and(|p| p.writes);
+            if writes && let Some(place) = self.expr_to_place(*eid) {
+                binds.insert(k.clone(), place);
+            } else {
+                props.insert(k.clone(), self.lower_expr(*eid));
+            }
         }
         IrBehavior {
             id,
             kind: bdef.kind.clone(),
             name: bdef.name.clone(),
             props,
+            binds,
             src: span(bdef.range),
         }
     }

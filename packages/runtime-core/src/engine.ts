@@ -10,6 +10,7 @@ import type {
   IrPlace,
   IrScopeRef,
   IrStation,
+  IrTy,
   IrWidget,
 } from "@gembarq/ir-types";
 import {
@@ -884,6 +885,22 @@ export class GembarqRuntime {
         ...(scope.kind === "station" ? { widgets: this.makeWidgetAccess(scope) } : {}),
         resolveApiRequestMeta: (apiId) => apiRequestMeta(this.ir.apis[apiId], this.makePureEnv(this.stationScope, new Map())),
         emitToast: (severity, text) => this.pushToast(severity, text),
+        bindType: (prop) => {
+          const place = bdef.binds?.[prop];
+          return place ? this.placeType(place, scope) : null;
+        },
+        readBind: (prop) => {
+          const place = bdef.binds?.[prop];
+          if (!place || !this.isScopeLive(scope)) return null;
+          return deepClone(this.readPlace(place, scope.kind === "station" ? scope : null));
+        },
+        writeBind: (prop, value) => {
+          const place = bdef.binds?.[prop];
+          if (!place || !this.isScopeLive(scope)) return;
+          // A local can only be written while its station is the open one.
+          if (place.scope === "local" && this.stationScope !== scope) return;
+          this.writeTwoWayBind(place, value);
+        },
         emit: (event, binders = []) => {
           if (scope.controller.signal.aborted || scope.state !== "active") return;
           if (scope.kind === "app") {
@@ -1809,6 +1826,22 @@ export class GembarqRuntime {
     } else if (station) {
       station.locals[place.slot] = root;
     }
+  }
+
+  /** Declared type of a state place, following record fields and type aliases (A-44). */
+  private placeType(place: IrPlace, scope: ScopeRuntime): IrTy | null {
+    let ty: IrTy | null =
+      place.scope === "global"
+        ? (this.ir.globals[place.slot]?.ty ?? null)
+        : (scope.stationDef?.locals[place.slot]?.ty ?? null);
+    for (const field of place.fields) {
+      while (ty && (ty.k === "type_ref" || ty.k === "opt")) {
+        ty = ty.k === "type_ref" ? (this.ir.types[ty.id]?.ty ?? null) : ty.of;
+      }
+      if (!ty || ty.k !== "record") return null;
+      ty = ty.fields.find((f) => f.name === field)?.ty ?? null;
+    }
+    return ty;
   }
 
   private formatPlaceName(place: IrPlace): string {

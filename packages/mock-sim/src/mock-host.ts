@@ -1,3 +1,4 @@
+import { MemoryRecords } from "@gembarq/host-bridge";
 import type {
   DialogOpenSpec,
   DialogSaveAsSpec,
@@ -5,10 +6,13 @@ import type {
   HostBridge,
   HttpRequestSpec,
   HttpResponse,
+  RecordsLoadSpec,
+  RecordsPage,
   SaveOutcome,
   SseEvent,
   SseSpec,
   SseSubscription,
+  TextFileSpec,
   WatchEvent,
   WatchSpec,
   WatchSubscription,
@@ -128,6 +132,8 @@ export class MockHost implements HostBridge {
   readonly audioCues: string[] = [];
   readonly requestHistory: HttpRequestSpec[] = [];
   readonly openScopes = new Set<string>();
+  /** Record files of this Preview session (`RecordStore`, A-44); kept across hot applies. */
+  readonly records = new MemoryRecords();
 
   private scenarioFile: MockScenarioFile;
   private activeScenario: string;
@@ -151,6 +157,7 @@ export class MockHost implements HostBridge {
     this.defaultDialogFiles = options.defaultDialogFiles ?? [];
     this.defaultSaveOutcome = options.defaultSaveOutcome ?? { tag: "Saved", name: "export.xlsx" };
 
+    this.seedRecords();
     if (this.scenarioFile.files) {
       let idx = 1;
       for (const [name, content] of Object.entries(this.scenarioFile.files)) {
@@ -161,6 +168,18 @@ export class MockHost implements HostBridge {
         });
       }
     }
+  }
+
+  /** Starts each record file of the scenario file that has no rows yet with its `records` rows. */
+  private seedRecords(): void {
+    for (const [file, rows] of Object.entries(this.scenarioFile.records ?? {})) {
+      if (this.records.rows(file).length === 0) this.records.seed(file, rows);
+    }
+  }
+
+  /** Text of a file made by `fileCreateText` (a record export), for a download in Preview. */
+  textFile(fileId: string): { readonly name: string; readonly text: string } | undefined {
+    return this.records.text(fileId);
   }
 
   /** Calls `listener` for every response, fault, stream event and dialog answer. */
@@ -218,6 +237,7 @@ export class MockHost implements HostBridge {
   /** Replaces the entire scenario file (e.g. when user edits `<app>.mocks.json` in Studio). */
   loadScenarioFile(file: MockScenarioFile, scenarioName?: string): void {
     this.scenarioFile = file;
+    this.seedRecords();
     const names = Object.keys(file.scenarios);
     this.activeScenario = scenarioName ?? names[0] ?? "default";
   }
@@ -450,6 +470,26 @@ export class MockHost implements HostBridge {
   fileReadText(fileId: string, maxBytes: number, _signal: AbortSignal): Promise<string> {
     const entry = this.fileStore.get(fileId);
     return Promise.resolve(entry ? entry.content.slice(0, maxBytes) : "");
+  }
+
+  async recordsLoad(spec: RecordsLoadSpec, _signal: AbortSignal): Promise<RecordsPage> {
+    const page = await this.records.load(spec);
+    this.emit({ kind: "records", detail: `${spec.file}: ${page.count} saved` });
+    return page;
+  }
+
+  async recordsAppend(file: string, row: unknown, _signal: AbortSignal): Promise<number> {
+    const count = await this.records.append(file, row);
+    this.emit({ kind: "records", detail: `${file}: saved row ${count}` });
+    return count;
+  }
+
+  recordsReadAll(file: string, _signal: AbortSignal): Promise<readonly unknown[]> {
+    return this.records.readAll(file);
+  }
+
+  fileCreateText(spec: TextFileSpec, _signal: AbortSignal): Promise<FileHandle> {
+    return this.records.createText(spec);
   }
 
   watchStart(

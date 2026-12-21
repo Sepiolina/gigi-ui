@@ -1,0 +1,33 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2050]: 'file' must be a plain name of letters, digits, '-' and '_', such as "torque_checks"
+  --> 14:26
+   |
+14 |     RecordStore spaced { file: "torque checks", rows: local.records }
+   |                          ^^^^^^^^^^^^^^^^^^^^^
+
+error[E2050]: 'file' must be fixed text without '{…}', so the records always go to the same file
+  --> 15:27
+   |
+15 |     RecordStore dynamic { file: "{local.file_name}", rows: local.records }
+   |                           ^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E2050]: 'rows' must hold a list of records (List<{ ... }>), found 'List<String>'
+  --> 16:40
+   |
+16 |     RecordStore plain { file: "names", rows: local.names }
+   |                                        ^^^^^^^^^^^^^^^^^
+
+error[E2050]: 'rows' must be a 'local' or 'global' field that holds a list of records, such as local.records
+  --> 17:44
+   |
+17 |     RecordStore literal { file: "literal", rows: [] }
+   |                                            ^^^^^^^^
+
+error[E2050]: another record store already keeps "shared" with different fields; use another 'file' name or the same record type
+  --> 19:5
+   |
+19 |     RecordStore second { file: "shared", rows: local.others }
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

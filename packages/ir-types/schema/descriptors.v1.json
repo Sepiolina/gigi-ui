@@ -519,6 +519,82 @@
       "expressions": {},
       "host_capabilities": []
     },
+    "RecordStore": {
+      "kind": "RecordStore",
+      "version": 1,
+      "singleton": null,
+      "scopes": [
+        "app",
+        "station"
+      ],
+      "props": {
+        "file": {
+          "ty": "String",
+          "required": true,
+          "default": null,
+          "writes": false,
+          "doc": "Name of the file on the station PC that keeps the records, such as \"torque_checks\". Letters, digits, - and _ only."
+        },
+        "rows": {
+          "ty": "List<Row>",
+          "required": true,
+          "default": null,
+          "writes": true,
+          "doc": "The list that shows the newest records, such as local.records. Its type sets the record's fields."
+        },
+        "show": {
+          "ty": "Int",
+          "required": false,
+          "default": 100,
+          "writes": false,
+          "doc": "How many of the newest records the list holds (the file keeps all of them)."
+        }
+      },
+      "triggers": {},
+      "actions": {
+        "add": {
+          "args": [
+            {
+              "name": "row",
+              "ty": "Row"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<Unit, FileError>",
+          "async": true,
+          "idempotent": false
+        },
+        "export": {
+          "args": [
+            {
+              "name": "suggested_name",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<SaveOutcome, FileError>",
+          "async": true,
+          "idempotent": true
+        }
+      },
+      "expressions": {
+        "count": {
+          "ty": "Int"
+        }
+      },
+      "host_capabilities": [
+        "records",
+        "dialog"
+      ],
+      "noun": {
+        "word": "records",
+        "also": [
+          "log",
+          "store",
+          "history"
+        ]
+      }
+    },
     "Timer": {
       "kind": "Timer",
       "version": 1,
