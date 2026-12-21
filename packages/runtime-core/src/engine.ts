@@ -1,33 +1,42 @@
-import type {
-  HostBridge,
-  HttpAuthSpec,
-  HttpBodySpec,
-  HttpRequestSpec,
-  HttpResponseKind,
-} from "@gembarq/host-bridge";
+import type { HostBridge } from "@gembarq/host-bridge";
 import type {
   IrAction,
-  IrApi,
   IrApp,
   IrBehavior,
   IrBehaviorScope,
   IrCondition,
-  IrEndpoint,
   IrExpr,
   IrHandler,
   IrPlace,
   IrScopeRef,
   IrStation,
-  IrTrigger,
   IrWidget,
 } from "@gembarq/ir-types";
 import {
   BehaviorRegistry,
-  type BehaviorInstance,
   type KeyEventSource,
   type WidgetAccess,
 } from "./behavior.js";
 import { createDefaultBehaviorRegistry } from "./behaviors/index.js";
+import { apiRequestMeta, buildHttpRequestSpec } from "./engine-http.js";
+import type {
+  HandlerRuntimeState,
+  RunContext,
+  ScopeRuntime,
+  StepOutcome,
+  TriggerEvent,
+} from "./engine-state.js";
+import {
+  describeTriggerEvent,
+  extractBinders,
+  findWidget,
+  findWidgetIdByName,
+  findWidgetPath,
+  handlerEventName,
+  isPromise,
+  matchesTrigger,
+  placeKey,
+} from "./engine-triggers.js";
 import type { FlowConfirmResult, FlowStepInfo, WidgetInteraction } from "./behaviors/input-flow.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
@@ -39,11 +48,9 @@ import {
   decodeWireValue,
   deepClone,
   deepEqual,
-  encodeWireValue,
   formatValue,
   httpErrorToValue,
   isBuiltinEnumValue,
-  isFileValue,
   isRecordValue,
   makeErr,
   makeOk,
@@ -103,79 +110,6 @@ export interface RuntimeResume {
 
 /** What {@link GembarqRuntime.runHandler} did (A-41). */
 export type RunHandlerResult = "started" | "conditions" | "not_here";
-
-type ScopeState = "active" | "exiting" | "disposed";
-
-interface HandlerRuntimeState {
-  readonly scopeKind: "app" | "station";
-  readonly handler: IrHandler;
-  /** The event in words for logs (`sign_in.click`, `Login.enter`). */
-  readonly eventName: string;
-  activeRun: RunContext | null;
-  readonly queue: QueuedTrigger[];
-}
-
-interface QueuedTrigger {
-  readonly binders: readonly RuntimeValue[];
-  readonly guardBindings: ReadonlyMap<string, RuntimeValue>;
-  readonly cascadeDepth: number;
-}
-
-interface ScopeRuntime {
-  readonly kind: "app" | "station";
-  readonly scopeId: string;
-  readonly epoch: number;
-  readonly stationId: number | null;
-  readonly stationDef: IrStation | null;
-  readonly controller: AbortController;
-  readonly unlinkParent: () => void;
-  state: ScopeState;
-  locals: RuntimeValue[];
-  readonly behaviors: Map<number, BehaviorInstance>;
-  readonly handlerStates: Map<number, HandlerRuntimeState>;
-}
-
-interface RunContext {
-  readonly runId: number;
-  readonly scope: ScopeRuntime;
-  readonly handlerState: HandlerRuntimeState;
-  readonly controller: AbortController;
-  readonly unlinkScope: () => void;
-  readonly cascadeDepth: number;
-  readonly inAppError: boolean;
-  /** Clock time the run started, for the event log. */
-  readonly startedAt: number;
-  segmentWrites: Map<string, SegmentWriteRecord>;
-}
-
-interface SegmentWriteRecord {
-  readonly place: IrPlace;
-  readonly epoch: number;
-  readonly oldValue: RuntimeValue;
-}
-
-type TriggerEvent =
-  | { readonly kind: "app_lifecycle"; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
-  | { readonly kind: "station_lifecycle"; readonly stationId: number; readonly epoch: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
-  | { readonly kind: "change"; readonly place: IrPlace; readonly epoch: number; readonly oldValue: RuntimeValue; readonly newValue: RuntimeValue; readonly cascadeDepth: number }
-  | { readonly kind: "app_behavior"; readonly behavior: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
-  | { readonly kind: "station_behavior"; readonly stationId: number; readonly epoch: number; readonly behavior: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
-  | { readonly kind: "widget"; readonly stationId: number; readonly epoch: number; readonly widget: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number };
-
-type StepOutcome =
-  | { readonly kind: "continue" }
-  | { readonly kind: "stop" }
-  | { readonly kind: "goto"; readonly stationId: number }
-  | { readonly kind: "aborted" };
-
-function isPromise<T>(val: T | Promise<T>): val is Promise<T> {
-  return typeof val === "object" && val !== null && typeof (val as Promise<T>).then === "function";
-}
-
-function placeKey(place: IrPlace, epoch: number): string {
-  const prefix = place.scope === "global" ? `g:${place.slot}` : `l:${epoch}:${place.slot}`;
-  return place.fields.length > 0 ? `${prefix}.${place.fields.join(".")}` : prefix;
-}
 
 /**
  * Core framework-agnostic event-sheet runtime engine (RFC-001 §9).
@@ -948,7 +882,7 @@ export class GembarqRuntime {
         trace: this.trace,
         ...(this.keySource !== undefined ? { keySource: this.keySource } : {}),
         ...(scope.kind === "station" ? { widgets: this.makeWidgetAccess(scope) } : {}),
-        resolveApiRequestMeta: (apiId) => this.resolveApiRequestMeta(apiId),
+        resolveApiRequestMeta: (apiId) => apiRequestMeta(this.ir.apis[apiId], this.makePureEnv(this.stationScope, new Map())),
         emitToast: (severity, text) => this.pushToast(severity, text),
         emit: (event, binders = []) => {
           if (scope.controller.signal.aborted || scope.state !== "active") return;
@@ -1663,7 +1597,8 @@ export class GembarqRuntime {
 
     const reqId = this.nextReqId++;
     const expectedEpoch = run.scope.epoch;
-    const spec = this.buildHttpRequestSpec(reqId, run, api, ep, args);
+    const env = this.makePureEnv(run.scope.kind === "station" ? run.scope : this.stationScope, new Map());
+    const spec = buildHttpRequestSpec(this.ir, env, reqId, run, api, ep, args);
 
     this.trace.record(
       this.clock.now(),
@@ -1748,160 +1683,6 @@ export class GembarqRuntime {
       }
       return val;
     });
-  }
-
-  private buildHttpRequestSpec(
-    reqId: number,
-    run: RunContext,
-    api: IrApi,
-    ep: IrEndpoint,
-    args: readonly RuntimeValue[],
-  ): HttpRequestSpec {
-    const env = this.makePureEnv(run.scope.kind === "station" ? run.scope : this.stationScope, new Map());
-
-    const paramByName = new Map<string, RuntimeValue>();
-    const query: Record<string, string> = {};
-    const headers: Record<string, string> = {};
-
-    for (const [hk, hv] of Object.entries(api.headers)) {
-      headers[hk] = formatValue(evalExpr(hv, env));
-    }
-
-    let body: HttpBodySpec = { kind: "none" };
-    const multipartParts: Array<
-      | { readonly kind: "json"; readonly name: string; readonly value: unknown }
-      | { readonly kind: "file"; readonly name: string; readonly fileId: string }
-      | { readonly kind: "files"; readonly name: string; readonly fileIds: readonly string[] }
-    > = [];
-    const formFields: Record<string, string> = {};
-
-    for (let i = 0; i < ep.params.length; i++) {
-      const param = ep.params[i]!;
-      const argVal = args[i] ?? null;
-      paramByName.set(param.name, argVal);
-
-      switch (param.kind) {
-        case "path":
-          break;
-        case "query":
-          if (argVal !== null) {
-            query[param.name] = formatValue(argVal);
-          }
-          break;
-        case "header":
-          if (argVal !== null) {
-            headers[param.name] = formatValue(argVal);
-          }
-          break;
-        case "body":
-          if (ep.body_mode === "form") {
-            formFields[param.name] = formatValue(argVal);
-            body = { kind: "form", fields: formFields };
-          } else {
-            body = {
-              kind: "json",
-              value: encodeWireValue(argVal, param.ty, this.ir, api.json_case),
-            };
-          }
-          break;
-        case "part":
-          if (isFileValue(argVal)) {
-            multipartParts.push({ kind: "file", name: param.name, fileId: argVal.handle.id });
-          } else if (Array.isArray(argVal) && argVal.every((x) => isFileValue(x))) {
-            multipartParts.push({
-              kind: "files",
-              name: param.name,
-              fileIds: argVal.map((f) => f.handle.id),
-            });
-          } else {
-            multipartParts.push({
-              kind: "json",
-              name: param.name,
-              value: encodeWireValue(argVal, param.ty, this.ir, api.json_case),
-            });
-          }
-          break;
-      }
-    }
-
-    if (ep.body_mode === "multipart") {
-      body = { kind: "multipart", parts: multipartParts };
-    }
-
-    let path = "";
-    for (const seg of ep.path) {
-      if (seg.seg === "lit") {
-        path += seg.text;
-      } else {
-        const pv = paramByName.get(seg.name);
-        path += encodeURIComponent(formatValue(pv ?? ""));
-      }
-    }
-
-    let auth: HttpAuthSpec;
-    if (api.auth.kind === "profile") {
-      auth = { kind: "profile", name: api.auth.name };
-    } else if (api.auth.kind === "bearer") {
-      auth = { kind: "bearer", token: formatValue(evalExpr(api.auth.expr, env)) };
-    } else {
-      auth = { kind: "none" };
-    }
-
-    const responseKind: HttpResponseKind =
-      ep.response.k === "unit"
-        ? "unit"
-        : ep.response.k === "bytes"
-          ? "bytes"
-          : ep.response.k === "file"
-            ? "file"
-            : "json";
-
-    const retryCfg = ep.retry ?? api.retry;
-    const baseSpec: HttpRequestSpec = {
-      reqId,
-      scopeId: run.scope.scopeId,
-      epoch: run.scope.epoch,
-      runId: run.runId,
-      api: api.name,
-      endpoint: ep.name,
-      method: ep.method,
-      path,
-      query,
-      headers,
-      body,
-      responseKind,
-      timeoutMs: ep.timeout_ms ?? api.timeout_ms,
-      idempotent: ep.idempotent,
-      auth,
-    };
-
-    return retryCfg
-      ? { ...baseSpec, retry: { max: retryCfg.max, backoffMs: retryCfg.backoff_ms } }
-      : baseSpec;
-  }
-
-  private resolveApiRequestMeta(apiId: number): {
-    readonly headers: Readonly<Record<string, string>>;
-    readonly auth: HttpAuthSpec;
-  } {
-    const api = this.ir.apis[apiId];
-    if (!api) {
-      return { headers: {}, auth: { kind: "none" } };
-    }
-    const env = this.makePureEnv(this.stationScope, new Map());
-    const headers: Record<string, string> = {};
-    for (const [hk, hv] of Object.entries(api.headers)) {
-      headers[hk] = formatValue(evalExpr(hv, env));
-    }
-    let auth: HttpAuthSpec;
-    if (api.auth.kind === "profile") {
-      auth = { kind: "profile", name: api.auth.name };
-    } else if (api.auth.kind === "bearer") {
-      auth = { kind: "bearer", token: formatValue(evalExpr(api.auth.expr, env)) };
-    } else {
-      auth = { kind: "none" };
-    }
-    return { headers, auth };
   }
 
   private invokeSingleton(singleton: string, action: string, args: readonly RuntimeValue[], run?: RunContext): void {
@@ -2094,147 +1875,5 @@ export class GembarqRuntime {
       readLabelBusy: (scope, handlerId) => this.isLabelBusy(scope, handlerId),
     };
     return bindings.size > 0 ? extendEvalEnv(base, bindings) : base;
-  }
-}
-
-function findWidget(
-  widgets: readonly IrWidget[],
-  pred: (w: IrWidget) => boolean,
-): IrWidget | null {
-  for (const w of widgets) {
-    if (pred(w)) return w;
-    const found = findWidget(w.children, pred);
-    if (found) return found;
-  }
-  return null;
-}
-
-/** Root-to-widget path of the widget with station-local `id`, or `null`. */
-function findWidgetPath(widgets: readonly IrWidget[], id: number): IrWidget[] | null {
-  for (const w of widgets) {
-    if (w.id === id) return [w];
-    const rest = findWidgetPath(w.children, id);
-    if (rest) return [w, ...rest];
-  }
-  return null;
-}
-
-function findWidgetIdByName(widgets: readonly IrWidget[], name: string): number | null {
-  for (const w of widgets) {
-    if (w.name === name) return w.id;
-    const found = findWidgetIdByName(w.children, name);
-    if (found !== null) return found;
-  }
-  return null;
-}
-
-function matchesTrigger(trigger: IrTrigger, ev: TriggerEvent, scope: ScopeRuntime): boolean {
-  switch (ev.kind) {
-    case "app_lifecycle":
-      return trigger.kind === "app_lifecycle" && trigger.event === ev.event;
-    case "station_lifecycle":
-      return (
-        scope.kind === "station" &&
-        scope.stationId === ev.stationId &&
-        scope.epoch === ev.epoch &&
-        trigger.kind === "station_lifecycle" &&
-        trigger.event === ev.event
-      );
-    case "change":
-      if (trigger.kind !== "change") return false;
-      if (trigger.place.scope !== ev.place.scope) return false;
-      if (trigger.place.slot !== ev.place.slot) return false;
-      if (trigger.place.scope === "local" && scope.epoch !== ev.epoch) return false;
-      if (trigger.place.fields.length !== ev.place.fields.length) return false;
-      for (let i = 0; i < trigger.place.fields.length; i++) {
-        if (trigger.place.fields[i] !== ev.place.fields[i]) return false;
-      }
-      return true;
-    case "app_behavior":
-      return (
-        trigger.kind === "app_behavior" &&
-        trigger.behavior === ev.behavior &&
-        trigger.event === ev.event
-      );
-    case "station_behavior":
-      return (
-        scope.kind === "station" &&
-        scope.stationId === ev.stationId &&
-        scope.epoch === ev.epoch &&
-        trigger.kind === "station_behavior" &&
-        trigger.behavior === ev.behavior &&
-        trigger.event === ev.event
-      );
-    case "widget":
-      return (
-        scope.kind === "station" &&
-        scope.stationId === ev.stationId &&
-        scope.epoch === ev.epoch &&
-        trigger.kind === "widget" &&
-        trigger.widget === ev.widget &&
-        trigger.event === ev.event
-      );
-  }
-}
-
-function extractBinders(ev: TriggerEvent): readonly RuntimeValue[] {
-  if (ev.kind === "change") {
-    return [ev.oldValue, ev.newValue];
-  }
-  return ev.binders;
-}
-
-/** Trace label of a trigger. Names come from the IR so the trace reads like the source (A-32). */
-/** An event handler in words for log entries: `sign_in.click`, `Login.enter`, `app.start`. */
-function handlerEventName(h: IrHandler, ir: IrApp, station: IrStation | null): string {
-  if (h.label) return h.label;
-  const t = h.trigger;
-  switch (t.kind) {
-    case "app_lifecycle":
-      return `app.${t.event}`;
-    case "station_lifecycle":
-      return `${station?.name ?? "screen"}.${t.event}`;
-    case "change":
-      return t.place.scope === "global"
-        ? `change of global.${ir.globals[t.place.slot]?.name ?? t.place.slot}`
-        : `change of local.${station?.locals[t.place.slot]?.name ?? t.place.slot}`;
-    case "app_behavior":
-      return `${ir.app_scope.behaviors[t.behavior]?.name ?? `#${t.behavior}`}.${t.event}`;
-    case "station_behavior":
-      return `${station?.behaviors[t.behavior]?.name ?? `#${t.behavior}`}.${t.event}`;
-    case "widget": {
-      const w = station ? findWidget(station.layout, (x) => x.id === t.widget) : null;
-      return `${w ? (w.name ?? `${w.kind}#${w.id}`) : `widget#${t.widget}`}.${t.event}`;
-    }
-  }
-}
-
-function describeTriggerEvent(ev: TriggerEvent, ir: IrApp, station: IrStation | null): string {
-  switch (ev.kind) {
-    case "app_lifecycle":
-      return `app.${ev.event}`;
-    case "station_lifecycle":
-      return `station(${ir.stations[ev.stationId]?.name ?? ev.stationId}).${ev.event}`;
-    case "change": {
-      const target =
-        ev.place.scope === "global"
-          ? `global.${ir.globals[ev.place.slot]?.name ?? ev.place.slot}`
-          : `local.${station?.locals[ev.place.slot]?.name ?? ev.place.slot}`;
-      return `change ${target}`;
-    }
-    case "app_behavior": {
-      const b = ir.app_scope.behaviors[ev.behavior]?.name ?? `#${ev.behavior}`;
-      return `app:${b}.${ev.event}`;
-    }
-    case "station_behavior": {
-      const b = ir.stations[ev.stationId]?.behaviors[ev.behavior]?.name ?? `#${ev.behavior}`;
-      return `${b}.${ev.event}`;
-    }
-    case "widget": {
-      const layout = ir.stations[ev.stationId]?.layout;
-      const w = layout ? findWidget(layout, (x) => x.id === ev.widget) : null;
-      const label = w ? (w.name ?? `${w.kind}#${w.id}`) : `widget#${ev.widget}`;
-      return `${label}.${ev.event}`;
-    }
   }
 }

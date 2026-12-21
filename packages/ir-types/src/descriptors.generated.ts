@@ -35,6 +35,13 @@ export interface ExprDescriptor {
   readonly ty: string;
 }
 
+/** How authors name things of a kind in plain words: `Select` → "list" (A-42). */
+export interface NounDescriptor {
+  readonly word: string;
+  /** Last words of a name that already say it, so none is added. */
+  readonly also?: readonly string[];
+}
+
 export interface BehaviorDescriptor {
   readonly kind: string;
   readonly version: number;
@@ -45,6 +52,7 @@ export interface BehaviorDescriptor {
   readonly actions: Readonly<Record<string, ActionDescriptor>>;
   readonly expressions: Readonly<Record<string, ExprDescriptor>>;
   readonly host_capabilities: readonly string[];
+  readonly noun?: NounDescriptor;
 }
 
 export interface WidgetDescriptor {
@@ -53,6 +61,7 @@ export interface WidgetDescriptor {
   readonly provides_row: boolean;
   readonly props: Readonly<Record<string, PropDescriptor>>;
   readonly triggers: Readonly<Record<string, TriggerDescriptor>>;
+  readonly noun?: NounDescriptor;
 }
 
 export interface DescriptorCatalog {
@@ -60,6 +69,8 @@ export interface DescriptorCatalog {
   readonly singletons: Readonly<Record<string, string>>;
   readonly common_widget_props: Readonly<Record<string, PropDescriptor>>;
   readonly widgets: Readonly<Record<string, WidgetDescriptor>>;
+  /** A trigger in plain words, `{name}` standing for the thing's noun (A-42). */
+  readonly trigger_words: Readonly<Record<string, string>>;
 }
 
 export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
@@ -463,7 +474,10 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Int"
         }
       },
-      "host_capabilities": []
+      "host_capabilities": [],
+      "noun": {
+        "word": "flow"
+      }
     },
     "KeyInput": {
       "kind": "KeyInput",
@@ -651,7 +665,10 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "ty": "Bool"
         }
       },
-      "host_capabilities": []
+      "host_capabilities": [],
+      "noun": {
+        "word": "timer"
+      }
     },
     "Toast": {
       "kind": "Toast",
@@ -813,6 +830,9 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "click": {
           "binders": []
         }
+      },
+      "noun": {
+        "word": "button"
       }
     },
     "Column": {
@@ -887,6 +907,9 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             }
           ]
         }
+      },
+      "noun": {
+        "word": "table"
       }
     },
     "FileDropZone": {
@@ -925,6 +948,9 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             }
           ]
         }
+      },
+      "noun": {
+        "word": "drop zone"
       }
     },
     "Flex": {
@@ -1194,6 +1220,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             }
           ]
         }
+      },
+      "noun": {
+        "word": "field",
+        "also": [
+          "input",
+          "box"
+        ]
       }
     },
     "Panel": {
@@ -1297,6 +1330,14 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             }
           ]
         }
+      },
+      "noun": {
+        "word": "list",
+        "also": [
+          "select",
+          "choice",
+          "picker"
+        ]
       }
     },
     "Spacer": {
@@ -1504,6 +1545,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             }
           ]
         }
+      },
+      "noun": {
+        "word": "field",
+        "also": [
+          "input",
+          "box"
+        ]
       }
     },
     "Toggle": {
@@ -1549,7 +1597,26 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             }
           ]
         }
+      },
+      "noun": {
+        "word": "switch"
       }
     }
+  },
+  "trigger_words": {
+    "changed": "When {name} changes",
+    "click": "When {name} is pressed",
+    "closed": "When {name} closes",
+    "completed": "When {name} is finished",
+    "dropped": "When files are dropped on {name}",
+    "error": "When {name} fails",
+    "file_ready": "When {name} sees a new file",
+    "hotkey": "When a key is pressed",
+    "message": "When {name} gets a message",
+    "row_selected": "When a row of {name} is picked",
+    "scan": "When {name} reads a code",
+    "step_changed": "When {name} moves to another step",
+    "submit": "When Enter is pressed in {name}",
+    "tick": "Every time {name} ticks"
   }
 };

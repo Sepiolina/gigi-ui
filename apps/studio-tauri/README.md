@@ -13,12 +13,15 @@ The same frontend also runs in a plain browser (dev mode, D-01).
 - `src-tauri/src/publish.rs` — Publish: build + pack + sign → folder or LAN share.
 - `e2e/` — Playwright suite in browser dev mode. `canvas-sheet.spec.ts` builds a scan station
   with the Layout Canvas, Inspector and Event Sheet only and compares the text with
-  `e2e/golden/scan_station.gembarq` (`UPDATE_GOLDEN=1` rewrites it).
+  `e2e/golden/scan_station.gembarq` (`UPDATE_GOLDEN=1`, or `pnpm goldens --e2e` from the root, rewrites it).
 
 ## Running
 
+From the repository root, `pnpm dev` does the first two steps below and rebuilds the engine
+when the Rust code changes; `pnpm e2e` runs the Playwright suite.
+
 ```text
-node scripts/build-wasm.mjs                       # once, and after compiler changes
+node scripts/build-wasm.mjs                       # once, and after compiler changes (pnpm wasm)
 pnpm --filter @gembarq/studio-app dev              # browser dev mode on http://localhost:1430
                                                   #   ?example=mes_station_rest opens a reference app in memory
                                                   #   ?example=new_app opens a one-station template

@@ -26,6 +26,16 @@ const descriptorsTsPath = path.join(srcDir, "descriptors.generated.ts");
 const editSchemaPath = path.join(schemaDir, "edit.v1.schema.json");
 const editTsPath = path.join(srcDir, "edit.generated.ts");
 
+const languageSheetPath = path.join(repoRoot, "crates", "gembarq-c", "src", "language-sheet.txt");
+const languageSheetTsPath = path.join(
+  repoRoot,
+  "packages",
+  "studio-ide",
+  "src",
+  "model",
+  "language-sheet.generated.ts",
+);
+
 const skipRust = process.argv.includes("--skip-rust");
 
 if (!skipRust) {
@@ -115,6 +125,13 @@ export interface ExprDescriptor {
   readonly ty: string;
 }
 
+/** How authors name things of a kind in plain words: \`Select\` → "list" (A-42). */
+export interface NounDescriptor {
+  readonly word: string;
+  /** Last words of a name that already say it, so none is added. */
+  readonly also?: readonly string[];
+}
+
 export interface BehaviorDescriptor {
   readonly kind: string;
   readonly version: number;
@@ -125,6 +142,7 @@ export interface BehaviorDescriptor {
   readonly actions: Readonly<Record<string, ActionDescriptor>>;
   readonly expressions: Readonly<Record<string, ExprDescriptor>>;
   readonly host_capabilities: readonly string[];
+  readonly noun?: NounDescriptor;
 }
 
 export interface WidgetDescriptor {
@@ -133,6 +151,7 @@ export interface WidgetDescriptor {
   readonly provides_row: boolean;
   readonly props: Readonly<Record<string, PropDescriptor>>;
   readonly triggers: Readonly<Record<string, TriggerDescriptor>>;
+  readonly noun?: NounDescriptor;
 }
 
 export interface DescriptorCatalog {
@@ -140,12 +159,31 @@ export interface DescriptorCatalog {
   readonly singletons: Readonly<Record<string, string>>;
   readonly common_widget_props: Readonly<Record<string, PropDescriptor>>;
   readonly widgets: Readonly<Record<string, WidgetDescriptor>>;
+  /** A trigger in plain words, \`{name}\` standing for the thing's noun (A-42). */
+  readonly trigger_words: Readonly<Record<string, string>>;
 }
 
 export const BUILTIN_DESCRIPTORS: DescriptorCatalog = ${descriptorsRaw};
 `;
 
 fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8");
+
+// The helper's language sheet (A-36): one text file, read by `gembarq-c corpus` and by Studio.
+const languageSheet = fs.readFileSync(languageSheetPath, "utf8").replace(/\r\n/g, "\n").trimEnd();
+fs.writeFileSync(
+  languageSheetTsPath,
+  [
+    "/*",
+    " * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.",
+    " * Generated from crates/gembarq-c/src/language-sheet.txt via `node scripts/codegen-ir.mjs`.",
+    " */",
+    "",
+    "/** What a small model needs to write one event; `gembarq-c corpus` uses the same text. */",
+    `export const LANGUAGE_SHEET = ${JSON.stringify(languageSheet)};`,
+    "",
+  ].join("\n"),
+  "utf8",
+);
 
 // Edit-engine contract (RFC-001 §8.3): EditCommand, Snapshot, results, view model.
 const editSchema = JSON.parse(fs.readFileSync(editSchemaPath, "utf8"));

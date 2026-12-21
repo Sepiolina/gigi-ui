@@ -204,11 +204,9 @@ jobs:
       - name: Install web dependencies
         run: pnpm install --frozen-lockfile
 
+      # target/wasm-pkg and target/wasm-web, stamped with the hash of their Rust sources.
       - name: Build gembarq-wasm (release)
-        run: cargo build -p gembarq-wasm --target wasm32-unknown-unknown --release
-
-      - name: Run wasm-bindgen (Node target)
-        run: wasm-bindgen --target nodejs --out-dir target/wasm-pkg target/wasm32-unknown-unknown/release/gembarq_wasm.wasm
+        run: node scripts/build-wasm.mjs
 
       - name: Check WASM gzipped size budget (<= 2 MiB)
         run: node scripts/check-wasm-size.mjs
@@ -314,7 +312,7 @@ jobs:
         run: node scripts/codegen-ir.mjs
 
       - name: Fail if generated artifacts drifted
-        run: git diff --exit-code packages/ir-types/
+        run: git diff --exit-code packages/ir-types/ packages/studio-ide/src/model/language-sheet.generated.ts
 
   bundle:
     name: Station bundle (${{ matrix.os }})

@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FakeHost } from "@gembarq/host-bridge";
-import type { IrApp } from "@gembarq/ir-types";
+import { BUILTIN_DESCRIPTORS, type IrApp } from "@gembarq/ir-types";
 import { describe, expect, it } from "vitest";
 import {
   audioCueBehavior,
@@ -42,28 +42,17 @@ describe("PR-08 descriptor <-> registry parity", () => {
     const registry = createDefaultBehaviorRegistry();
     const mismatches = checkDescriptorParity(registry);
     expect(mismatches).toEqual([]);
-    expect(registry.kinds()).toEqual([
-      "AudioCue",
-      "FilePicker",
-      "FileWatcher",
-      "HttpClient",
-      "HttpStream",
-      "InputFlow",
-      "KeyInput",
-      "Log",
-      "Timer",
-      "Toast",
-    ]);
+    expect(registry.kinds()).toEqual(Object.keys(BUILTIN_DESCRIPTORS.behaviors).sort());
   });
 
   it("checkDescriptorParity flags missing or mismatched behaviors", () => {
     const partial = new BehaviorRegistry().register(timerBehavior);
     const mismatches = checkDescriptorParity(partial);
-    expect(mismatches.length).toBe(9);
+    expect(mismatches.length).toBe(Object.keys(BUILTIN_DESCRIPTORS.behaviors).length - 1);
   });
 });
 
-describe("PR-08 behaviorConformance ('nothing fires after abort' for all 8 behaviors)", () => {
+describe("PR-08 behaviorConformance ('nothing fires after abort' for every behavior)", () => {
   it("Timer: stops interval/oneshot on abort and never fires again", async () => {
     const h = await runBehaviorConformance(timerBehavior, {
       props: { every: 100, autostart: true, immediate: true },

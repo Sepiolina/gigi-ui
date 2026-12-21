@@ -8,34 +8,13 @@ use std::sync::OnceLock;
 
 use serde::{Deserialize, Serialize};
 
-/// Built-in v1 behavior kinds defined by RFC-001.
-pub const BUILTIN_BEHAVIORS: &[&str] = &[
-    "HttpClient",
-    "HttpStream",
-    "Timer",
-    "FilePicker",
-    "FileWatcher",
-    "KeyInput",
-    "AudioCue",
-    "Toast",
-    "InputFlow",
-    "Log",
-];
-
-const RAW_BEHAVIORS: &[&str] = &[
-    include_str!("../descriptors/behaviors/HttpClient.json"),
-    include_str!("../descriptors/behaviors/HttpStream.json"),
-    include_str!("../descriptors/behaviors/Timer.json"),
-    include_str!("../descriptors/behaviors/FilePicker.json"),
-    include_str!("../descriptors/behaviors/FileWatcher.json"),
-    include_str!("../descriptors/behaviors/KeyInput.json"),
-    include_str!("../descriptors/behaviors/AudioCue.json"),
-    include_str!("../descriptors/behaviors/Toast.json"),
-    include_str!("../descriptors/behaviors/InputFlow.json"),
-    include_str!("../descriptors/behaviors/Log.json"),
-];
+// `BUILTIN_BEHAVIORS` and the embedded descriptors, generated from
+// `descriptors/behaviors/*.json` by `build.rs`.
+include!(concat!(env!("OUT_DIR"), "/behaviors.rs"));
 
 const RAW_WIDGETS: &str = include_str!("../descriptors/widgets.json");
+
+const RAW_TRIGGER_WORDS: &str = include_str!("../descriptors/trigger-words.json");
 
 /// Scope in which a behavior may be instantiated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -113,6 +92,17 @@ pub struct ExprDescriptor {
     pub ty: String,
 }
 
+/// How authors name things of a kind in plain words (A-42): `Select` is a `list`, so
+/// `shift` becomes `the shift list` in the Event Sheet and in compiler messages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct NounDescriptor {
+    /// The word added after the name (`button`, `field`, `drop zone`).
+    pub word: String,
+    /// Last words of a name that already say it, so none is added (`input` for `field`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<String>,
+}
+
 /// Full compiler/runtime contract for a single behavior kind.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BehaviorDescriptor {
@@ -140,6 +130,9 @@ pub struct BehaviorDescriptor {
     /// Required host capabilities (`http`, `dialog`, `watch`, `audio`).
     #[serde(default)]
     pub host_capabilities: Vec<String>,
+    /// Plain-word noun for things of this kind (A-42). Not used by the compiler's checks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noun: Option<NounDescriptor>,
 }
 
 impl BehaviorDescriptor {
@@ -167,6 +160,9 @@ pub struct WidgetDescriptor {
     /// Emitted widget triggers (`click`, `submit`, `changed`, `row_selected`, `dropped`).
     #[serde(default)]
     pub triggers: BTreeMap<String, TriggerDescriptor>,
+    /// Plain-word noun for widgets of this kind (A-42).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noun: Option<NounDescriptor>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -188,6 +184,9 @@ pub struct DescriptorCatalog {
     pub common_widget_props: BTreeMap<String, PropDescriptor>,
     /// Widget descriptors keyed by widget kind name.
     pub widgets: BTreeMap<String, WidgetDescriptor>,
+    /// A widget or behavior trigger in plain words, keyed by trigger name (A-42):
+    /// `click` → `When {name} is pressed`, where `{name}` is the thing's noun.
+    pub trigger_words: BTreeMap<String, String>,
 }
 
 /// Immutable registry of all built-in behaviors, singletons, and widgets.
@@ -197,6 +196,7 @@ pub struct DescriptorRegistry {
     singletons: BTreeMap<String, String>,
     widgets: BTreeMap<String, WidgetDescriptor>,
     common_widget_props: BTreeMap<String, PropDescriptor>,
+    trigger_words: BTreeMap<String, String>,
 }
 
 impl DescriptorRegistry {
@@ -233,6 +233,8 @@ impl DescriptorRegistry {
             singletons,
             widgets,
             common_widget_props: catalog.common_props,
+            trigger_words: serde_json::from_str(RAW_TRIGGER_WORDS)
+                .expect("valid embedded trigger-words.json"),
         }
     }
 
@@ -269,6 +271,15 @@ impl DescriptorRegistry {
             .or_else(|| self.common_widget_props.get(prop_name))
     }
 
+    /// The plain-word noun for a widget or behavior kind (`Select` → `list`), if it has one.
+    #[must_use]
+    pub fn noun(&self, kind: &str) -> Option<&NounDescriptor> {
+        self.widgets
+            .get(kind)
+            .and_then(|w| w.noun.as_ref())
+            .or_else(|| self.behaviors.get(kind).and_then(|b| b.noun.as_ref()))
+    }
+
     /// Iterates over all registered widgets.
     pub fn widgets(&self) -> impl Iterator<Item = &WidgetDescriptor> {
         self.widgets.values()
@@ -282,7 +293,15 @@ impl DescriptorRegistry {
             singletons: self.singletons.clone(),
             common_widget_props: self.common_widget_props.clone(),
             widgets: self.widgets.clone(),
+            trigger_words: self.trigger_words.clone(),
         }
+    }
+
+    /// How a trigger reads in words, with `{name}` where the thing's noun goes:
+    /// `click` → `When {name} is pressed`.
+    #[must_use]
+    pub fn trigger_words(&self, trigger: &str) -> Option<&str> {
+        self.trigger_words.get(trigger).map(String::as_str)
     }
 }
 
@@ -300,6 +319,26 @@ mod tests {
             );
         }
         assert_eq!(reg.behaviors().count(), BUILTIN_BEHAVIORS.len());
+        // The file name is the kind: `Timer.json` describes `Timer`.
+        let kinds: Vec<&str> = reg.behaviors().map(|b| b.kind.as_str()).collect();
+        let mut listed = BUILTIN_BEHAVIORS.to_vec();
+        listed.sort_unstable();
+        let mut found = kinds.clone();
+        found.sort_unstable();
+        assert_eq!(found, listed);
+    }
+
+    #[test]
+    fn every_trigger_has_words() {
+        let reg = DescriptorRegistry::builtin();
+        let behaviors = reg.behaviors().flat_map(|b| b.triggers.keys());
+        let widgets = reg.widgets().flat_map(|w| w.triggers.keys());
+        for trigger in behaviors.chain(widgets) {
+            assert!(
+                reg.trigger_words(trigger).is_some(),
+                "add `{trigger}` to descriptors/trigger-words.json"
+            );
+        }
     }
 
     #[test]

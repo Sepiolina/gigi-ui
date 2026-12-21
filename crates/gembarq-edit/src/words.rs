@@ -9,6 +9,7 @@
 //!   → "When F12 is pressed".
 
 use crate::flow::FlowTrigger;
+use gembarq_behaviors::DescriptorRegistry;
 
 /// `badge_scanner` → `badge scanner`, `badgeScanner` → `badge scanner`.
 #[must_use]
@@ -34,26 +35,14 @@ pub fn name_words(name: &str) -> String {
     out.trim().to_string()
 }
 
-/// What a widget or behavior of `kind` is called after its name ("the sign in button").
-fn kind_noun(kind: &str) -> &'static str {
-    match kind {
-        "Button" => "button",
-        "TextInput" | "NumberInput" => "field",
-        "Select" => "list",
-        "Toggle" => "switch",
-        "DataTable" => "table",
-        "FileDropZone" => "drop zone",
-        "Timer" => "timer",
-        "InputFlow" => "flow",
-        _ => "",
-    }
-}
-
 /// A widget or behavior as an author says it: `the sign in button`, `the badge scanner`.
+/// The noun for each kind lives in its descriptor (`"noun"` in `gembarq-behaviors`), which
+/// Studio reads too.
 #[must_use]
 pub fn noun(name: &str, kind: Option<&str>) -> String {
     let w = name_words(name);
-    let suffix = kind.map_or("", kind_noun);
+    let desc = kind.and_then(|k| DescriptorRegistry::builtin().noun(k));
+    let suffix = desc.map_or("", |n| n.word.as_str());
     let last = w.rsplit(' ').next().unwrap_or("");
     // `drop` + `drop zone` → `the drop zone`.
     if let Some(rest) = suffix.strip_prefix(last)
@@ -63,8 +52,7 @@ pub fn noun(name: &str, kind: Option<&str>) -> String {
     }
     let has = suffix.is_empty()
         || w.ends_with(suffix)
-        || (suffix == "field" && matches!(last, "input" | "box" | "field"))
-        || (suffix == "list" && matches!(last, "select" | "choice" | "picker"));
+        || desc.is_some_and(|n| n.also.iter().any(|a| a == last));
     if has {
         format!("the {w}")
     } else {
@@ -284,7 +272,8 @@ fn place_noun(place: &str) -> String {
     subject_words(place)
 }
 
-/// A trigger in words. Studio's trigger picker (`model/catalog.ts`) words new events the same.
+/// A trigger in words. The wording of widget and behavior triggers is in
+/// `gembarq-behaviors/descriptors/trigger-words.json`, which Studio's trigger picker reads too.
 #[must_use]
 pub fn trigger_words(t: &FlowTrigger) -> String {
     let n = noun(&t.source, t.source_kind.as_deref());
@@ -294,20 +283,9 @@ pub fn trigger_words(t: &FlowTrigger) -> String {
         ("station", "exit") => "When the screen closes".to_string(),
         ("app", "start") => "When the app starts".to_string(),
         ("app", "error") => "When something goes wrong".to_string(),
-        (_, "click") => format!("When {n} is pressed"),
-        (_, "submit") => format!("When Enter is pressed in {n}"),
-        (_, "changed") => format!("When {n} changes"),
-        (_, "row_selected") => format!("When a row of {n} is picked"),
-        (_, "dropped") => format!("When files are dropped on {n}"),
-        (_, "scan") => format!("When {n} reads a code"),
-        (_, "hotkey") => "When a key is pressed".to_string(),
-        (_, "tick") => format!("Every time {n} ticks"),
-        (_, "message") => format!("When {n} gets a message"),
-        (_, "closed") => format!("When {n} closes"),
-        (_, "error") => format!("When {n} fails"),
-        (_, "file_ready") => format!("When {n} sees a new file"),
-        (_, "completed") => format!("When {n} is finished"),
-        (_, "step_changed") => format!("When {n} moves to another step"),
+        (_, m) if let Some(w) = DescriptorRegistry::builtin().trigger_words(m) => {
+            w.replace("{name}", &n)
+        }
         (_, m) if !m.is_empty() => format!("When {}.{m} happens", t.source),
         _ => format!("When {} happens", t.src),
     }

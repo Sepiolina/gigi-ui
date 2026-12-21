@@ -399,7 +399,10 @@
           "ty": "Int"
         }
       },
-      "host_capabilities": []
+      "host_capabilities": [],
+      "noun": {
+        "word": "flow"
+      }
     },
     "KeyInput": {
       "kind": "KeyInput",
@@ -587,7 +590,10 @@
           "ty": "Bool"
         }
       },
-      "host_capabilities": []
+      "host_capabilities": [],
+      "noun": {
+        "word": "timer"
+      }
     },
     "Toast": {
       "kind": "Toast",
@@ -749,6 +755,9 @@
         "click": {
           "binders": []
         }
+      },
+      "noun": {
+        "word": "button"
       }
     },
     "Column": {
@@ -823,6 +832,9 @@
             }
           ]
         }
+      },
+      "noun": {
+        "word": "table"
       }
     },
     "FileDropZone": {
@@ -861,6 +873,9 @@
             }
           ]
         }
+      },
+      "noun": {
+        "word": "drop zone"
       }
     },
     "Flex": {
@@ -1130,6 +1145,13 @@
             }
           ]
         }
+      },
+      "noun": {
+        "word": "field",
+        "also": [
+          "input",
+          "box"
+        ]
       }
     },
     "Panel": {
@@ -1233,6 +1255,14 @@
             }
           ]
         }
+      },
+      "noun": {
+        "word": "list",
+        "also": [
+          "select",
+          "choice",
+          "picker"
+        ]
       }
     },
     "Spacer": {
@@ -1440,6 +1470,13 @@
             }
           ]
         }
+      },
+      "noun": {
+        "word": "field",
+        "also": [
+          "input",
+          "box"
+        ]
       }
     },
     "Toggle": {
@@ -1485,7 +1522,26 @@
             }
           ]
         }
+      },
+      "noun": {
+        "word": "switch"
       }
     }
+  },
+  "trigger_words": {
+    "changed": "When {name} changes",
+    "click": "When {name} is pressed",
+    "closed": "When {name} closes",
+    "completed": "When {name} is finished",
+    "dropped": "When files are dropped on {name}",
+    "error": "When {name} fails",
+    "file_ready": "When {name} sees a new file",
+    "hotkey": "When a key is pressed",
+    "message": "When {name} gets a message",
+    "row_selected": "When a row of {name} is picked",
+    "scan": "When {name} reads a code",
+    "step_changed": "When {name} moves to another step",
+    "submit": "When Enter is pressed in {name}",
+    "tick": "Every time {name} ticks"
   }
 }

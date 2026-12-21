@@ -1,4 +1,5 @@
 import type { DiagnosticView, EventView, Span, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
+import { LANGUAGE_SHEET } from "./language-sheet.generated.js";
 
 /**
  * The small-scope helper (A-36): a local language model rewrites **one event** at a time from a
@@ -25,27 +26,8 @@ export interface ChatMessage {
   readonly content: string;
 }
 
-/**
- * A short language sheet: what a small model needs to write one event. `gembarq-c corpus` uses
- * the same text (`crates/gembarq-c/src/corpus_cmd.rs`); a test keeps them equal.
- */
-export const LANGUAGE_SHEET = `You edit one event of a Gembarq station app. Gembarq is a small language for factory screens.
-Event: on <trigger> [as label] [drop_if_busy|cancel_previous|queue] [when <condition>] { statements }
-Triggers: station.enter, station.exit, <widget>.click, <widget>.changed(v), <behavior>.<event>(args), change local.x
-Statements, one per line:
-  set local.x = value   set local.n += 1   reset local.x   let name = value
-  goto Station   stop   wait 2s
-  when cond { ... } else when cond { ... } else { ... }
-  match value { Pattern => statement ... }   (one arm per line; a block arm is Pattern => { ... })
-  for item in list { ... }
-  toast.info("text")  toast.error("text")  audio.play(Cue.Pass)
-  log.info("text {local.x}")  log.warn("text")  log.error("text")  log.debug("text")   (to the station log)
-API calls take time: match await Api.endpoint(args) { Ok(r) => ...  Err(e) => ... }
-Values: local.x, global.x, config.x, "text {local.x}", 3, 2.5, true, none, Enum.Value, [a, b], { field: v }
-Optional values (T?): x ?? fallback, or match x { Some(v) => ...  None => ... }
-Operators: + - * / == != < <= > >= and or not. Keywords such as start, title, type cannot be names.
-Only use names listed under "Names in scope".
-Reply with the whole new event in one \`\`\`gembarq block and nothing else.`;
+/** A short language sheet, generated from `crates/gembarq-c/src/language-sheet.txt`. */
+export { LANGUAGE_SHEET };
 
 /** The names an event can use, with their types: the station's and the app's. */
 export function scopeHeader(view: ViewModel, station: string | null): string {

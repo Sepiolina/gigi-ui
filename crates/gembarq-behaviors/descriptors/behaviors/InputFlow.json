@@ -1,5 +1,6 @@
 {
   "kind": "InputFlow",
+  "noun": { "word": "flow" },
   "version": 1,
   "singleton": null,
   "scopes": ["station"],

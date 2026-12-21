@@ -1,0 +1,72 @@
+/**
+ * The engine's own bookkeeping: scopes, handlers, runs and the trigger events it dispatches
+ * (RFC-001 §9). Internal to the runtime; not exported from the package.
+ */
+
+import type { IrHandler, IrPlace, IrStation } from "@gembarq/ir-types";
+import type { BehaviorInstance } from "./behavior.js";
+import type { RuntimeValue } from "./value.js";
+
+export type ScopeState = "active" | "exiting" | "disposed";
+
+export interface HandlerRuntimeState {
+  readonly scopeKind: "app" | "station";
+  readonly handler: IrHandler;
+  /** The event in words for logs (`sign_in.click`, `Login.enter`). */
+  readonly eventName: string;
+  activeRun: RunContext | null;
+  readonly queue: QueuedTrigger[];
+}
+
+export interface QueuedTrigger {
+  readonly binders: readonly RuntimeValue[];
+  readonly guardBindings: ReadonlyMap<string, RuntimeValue>;
+  readonly cascadeDepth: number;
+}
+
+export interface ScopeRuntime {
+  readonly kind: "app" | "station";
+  readonly scopeId: string;
+  readonly epoch: number;
+  readonly stationId: number | null;
+  readonly stationDef: IrStation | null;
+  readonly controller: AbortController;
+  readonly unlinkParent: () => void;
+  state: ScopeState;
+  locals: RuntimeValue[];
+  readonly behaviors: Map<number, BehaviorInstance>;
+  readonly handlerStates: Map<number, HandlerRuntimeState>;
+}
+
+export interface RunContext {
+  readonly runId: number;
+  readonly scope: ScopeRuntime;
+  readonly handlerState: HandlerRuntimeState;
+  readonly controller: AbortController;
+  readonly unlinkScope: () => void;
+  readonly cascadeDepth: number;
+  readonly inAppError: boolean;
+  /** Clock time the run started, for the event log. */
+  readonly startedAt: number;
+  segmentWrites: Map<string, SegmentWriteRecord>;
+}
+
+export interface SegmentWriteRecord {
+  readonly place: IrPlace;
+  readonly epoch: number;
+  readonly oldValue: RuntimeValue;
+}
+
+export type TriggerEvent =
+  | { readonly kind: "app_lifecycle"; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
+  | { readonly kind: "station_lifecycle"; readonly stationId: number; readonly epoch: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
+  | { readonly kind: "change"; readonly place: IrPlace; readonly epoch: number; readonly oldValue: RuntimeValue; readonly newValue: RuntimeValue; readonly cascadeDepth: number }
+  | { readonly kind: "app_behavior"; readonly behavior: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
+  | { readonly kind: "station_behavior"; readonly stationId: number; readonly epoch: number; readonly behavior: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number }
+  | { readonly kind: "widget"; readonly stationId: number; readonly epoch: number; readonly widget: number; readonly event: string; readonly binders: readonly RuntimeValue[]; readonly cascadeDepth: number };
+
+export type StepOutcome =
+  | { readonly kind: "continue" }
+  | { readonly kind: "stop" }
+  | { readonly kind: "goto"; readonly stationId: number }
+  | { readonly kind: "aborted" };

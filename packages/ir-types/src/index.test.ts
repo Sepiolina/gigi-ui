@@ -30,20 +30,21 @@ describe("@gembarq/ir-types", () => {
   });
 
   it("exports built-in v1 behavior and widget descriptors", () => {
-    const expectedBehaviors = [
-      "AudioCue",
-      "FilePicker",
-      "FileWatcher",
-      "HttpClient",
-      "HttpStream",
-      "InputFlow",
-      "KeyInput",
-      "Log",
-      "Timer",
-      "Toast",
-    ];
+    // The descriptor files are the source of truth: one JSON file per behavior.
+    const descriptorsDir = path.join(repoRoot, "crates", "gembarq-behaviors", "descriptors");
+    const expectedBehaviors = fs
+      .readdirSync(path.join(descriptorsDir, "behaviors"))
+      .filter((f) => f.endsWith(".json"))
+      .map((f) => f.slice(0, -".json".length))
+      .sort();
+    const widgetsFile = JSON.parse(
+      fs.readFileSync(path.join(descriptorsDir, "widgets.json"), "utf8"),
+    ) as { widgets: Array<{ kind: string }> };
+    expect(expectedBehaviors).toContain("Timer");
     expect(Object.keys(BUILTIN_DESCRIPTORS.behaviors).sort()).toEqual(expectedBehaviors);
-    expect(Object.keys(BUILTIN_DESCRIPTORS.widgets).length).toBe(22);
+    expect(Object.keys(BUILTIN_DESCRIPTORS.widgets).sort()).toEqual(
+      widgetsFile.widgets.map((w) => w.kind).sort(),
+    );
     expect(BUILTIN_DESCRIPTORS.singletons["audio"]).toBe("AudioCue");
     expect(BUILTIN_DESCRIPTORS.singletons["toast"]).toBe("Toast");
   });

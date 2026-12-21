@@ -15,13 +15,12 @@
   import ExplainDialog from "./ExplainDialog.svelte";
   import HelperDialog from "./HelperDialog.svelte";
   import { eventAt, type HelperSettings } from "../model/helper.js";
-  import HelpMenu from "./HelpMenu.svelte";
   import SigningDialog from "./SigningDialog.svelte";
   import { GUIDES, guideById, type GuideAction, type GuideContext } from "../model/guides.js";
   import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
   import { loadDensity, loadDiagramStyle, loadHelper, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveStrict, type Density } from "./prefs.js";
-  import { loadRecent, saveRecent, shortFolder, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
+  import { loadRecent, saveRecent, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
   import { ancestorKeys, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
   import EventSheet from "./EventSheet.svelte";
@@ -33,7 +32,9 @@
   import UnsavedDialog, { type UnsavedChoice } from "./UnsavedDialog.svelte";
   import ProjectTree from "./ProjectTree.svelte";
   import WidgetPalette, { type PaletteHandlers } from "./WidgetPalette.svelte";
-  import FileMenu from "./FileMenu.svelte";
+  import TopBar from "./TopBar.svelte";
+  import WelcomeScreen from "./WelcomeScreen.svelte";
+  import { splitFileName } from "./files.js";
   import type { StudioApi, StudioExample } from "./api.js";
   import Timeline from "./Timeline.svelte";
   import Icon from "./Icon.svelte";
@@ -591,12 +592,6 @@
     queueMicrotask(() => textView?.reveal(span));
   }
 
-  /** `mes_station_rest.gembarq` → stem and extension, so the stem keeps the room (A-32). */
-  function splitFileName(name: string): { stem: string; ext: string } {
-    const i = name.lastIndexOf(".");
-    return i > 0 ? { stem: name.slice(0, i), ext: name.slice(i) } : { stem: name, ext: "" };
-  }
-
   function onSelectItem(item: OutlineItem): void {
     if (item.path) pick(item.path);
   }
@@ -1081,94 +1076,51 @@
 <svelte:window onkeydown={onKeydown} />
 
 <div class="studio" class:has-doc={store !== null}>
-  <header class="topbar">
-    <div class="tb-group tb-start">
-      <span class="brand" title="Gembarq Studio">
-        <span class="brand-mark" aria-hidden="true">G</span>
-        <span class="brand-name">Gembarq Studio</span>
-      </span>
-      {#if store}
-        {@const parts = splitFileName(file?.name ?? "Untitled")}
-        <span class="doc-title" title={file?.path ?? file?.name}>
-          <span class="doc-name">{parts.stem}</span>{#if parts.ext}<span class="doc-ext">{parts.ext}</span>{/if}
-          {#if untitled}<span class="tag not-saved" title="Not saved to disk yet. Save asks where.">not saved</span>{/if}
-          {#if dirty}<span class="dirty-dot" aria-label="Unsaved changes" role="img"></span>{/if}
-        </span>
-      {/if}
-      <span class="tb-divider" aria-hidden="true"></span>
-      <div class="btn-row" role="group" aria-label="File">
-        <FileMenu
-          hasDoc={store !== null}
-          canFormat={store !== null && !readOnly}
-          recent={host.openPath ? recent.filter((r) => r.path !== file?.path) : []}
-          onNewProject={() => (newProjectOpen = true)}
-          onNewApp={() => void newBlank()}
-          onOpen={() => void doOpen()}
-          onOpenRecent={(r) => void openRecent(r)}
-          onSave={() => void save()}
-          onSaveAs={() => void saveAs()}
-          onDocs={store && host.writeDocs ? () => void exportDocs() : undefined}
-          onFormat={() => void format()}
-        />
-        <button class="icon-btn" aria-label="Save" title="Save (Ctrl+S)" onclick={() => save()} disabled={!store}><Icon name="save" /></button>
-      </div>
-      <span class="tb-divider" aria-hidden="true"></span>
-      <div class="btn-row" role="group" aria-label="Edit">
-        <button class="icon-btn" aria-label="Undo" onclick={() => store?.undo()} disabled={!canUndo} title={store?.undoTitle ? `Undo ${store.undoTitle} (Ctrl+Z)` : "Undo (Ctrl+Z)"}><Icon name="undo" /></button>
-        <button class="icon-btn" aria-label="Redo" onclick={() => store?.redo()} disabled={!canRedo} title={store?.redoTitle ? `Redo ${store.redoTitle} (Ctrl+Y or Ctrl+Shift+Z)` : "Redo (Ctrl+Y or Ctrl+Shift+Z)"}><Icon name="redo" /></button>
-      </div>
-    </div>
-
-    {#if store}
-      <div class="tb-group tb-center">
-        <div class="nav-tabs" role="tablist" aria-label="Places">
-          {#each [["layout", "Layout", "layout", "Arrange the screens"], ["events", "Events", "events", "What happens when"], ["diagrams", "Diagrams", "diagram", "See how the app flows: app map, swimlanes, flowcharts"], ["preview", "Preview", "preview", "Run the app with mock data"]] as [id, label, icon, tip] (id)}
-            <button
-              role="tab"
-              aria-selected={pane === id && !codeOnly}
-              class:active={pane === id && !codeOnly}
-              title={tip}
-              onclick={() => showPane(id as typeof pane)}
-            ><Icon name={icon as "layout"} size={15} /><span>{label}</span></button>
-          {/each}
-          <button role="tab" aria-selected={codeOnly} class:active={codeOnly} title="The whole file as text" onclick={showCode}><Icon name="code" size={15} /><span>Code</span></button>
-        </div>
-      </div>
-    {/if}
-
-    <div class="tb-group tb-end">
-      {#if store && !codeOnly && !previewing}
-        <button
-          class="btn toggle code-below"
-          aria-pressed={viewMode === "split"}
-          title={viewMode === "split" ? "Hide the code under the editor" : "Show the code under the editor, kept in step with it"}
-          onclick={() => setViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span>Code below</span></button>
-      {/if}
-      <button
-        class="icon-btn"
-        aria-label="Compact layout"
-        aria-pressed={density === "compact"}
-        class:on={density === "compact"}
-        title={density === "compact" ? "Compact layout is on (smaller controls). Click for the roomy layout." : "Compact layout: smaller controls for small monitors"}
-        onclick={toggleDensity}><Icon name="collapse" /></button>
-      <HelpMenu
-        guides={GUIDES}
-        {examples}
-        bind:open={helpOpen}
-        onGuide={startGuide}
-        onSigning={() => openSigning()}
-        onShortcuts={() => (shortcutsOpen = true)}
-        onExample={(ex) => void openExample(ex)}
-        onAbout={() => (aboutOpen = true)}
-      />
-      <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={cycleTheme}>
-        <Icon name={themePref === "system" ? "sparkle" : theme === "dark" ? "moon" : "sun"} />
-      </button>
-      {#if store}
-        <button class="btn primary" onclick={() => (publishing = true)} title="Build, sign and publish a package"><Icon name="publish" size={15} /><span>Publish…</span></button>
-      {/if}
-    </div>
-  </header>
+  <TopBar
+    hasDoc={store !== null}
+    fileName={file?.name}
+    filePath={file?.path}
+    {untitled}
+    {dirty}
+    canFormat={store !== null && !readOnly}
+    recent={host.openPath ? recent.filter((r) => r.path !== file?.path) : []}
+    {canUndo}
+    {canRedo}
+    undoTitle={store?.undoTitle}
+    redoTitle={store?.redoTitle}
+    {pane}
+    {codeOnly}
+    {previewing}
+    {viewMode}
+    {density}
+    {themePref}
+    {theme}
+    {themeLabel}
+    guides={GUIDES}
+    {examples}
+    bind:helpOpen
+    onNewProject={() => (newProjectOpen = true)}
+    onNewApp={() => void newBlank()}
+    onOpen={() => void doOpen()}
+    onOpenRecent={(r) => void openRecent(r)}
+    onSave={() => void save()}
+    onSaveAs={() => void saveAs()}
+    onDocs={store && host.writeDocs ? () => void exportDocs() : undefined}
+    onFormat={() => void format()}
+    onUndo={() => store?.undo()}
+    onRedo={() => store?.redo()}
+    onPane={showPane}
+    onCode={showCode}
+    onViewMode={setViewMode}
+    onDensity={toggleDensity}
+    onTheme={cycleTheme}
+    onGuide={startGuide}
+    onSigning={() => openSigning()}
+    onShortcuts={() => (shortcutsOpen = true)}
+    onExample={(ex) => void openExample(ex)}
+    onAbout={() => (aboutOpen = true)}
+    onPublish={() => (publishing = true)}
+  />
 
   {#if conflict}
     <div class="banner warn" role="alert">
@@ -1495,89 +1447,21 @@
       />
     {/if}
   {:else}
-    <main class="empty">
-      <div class="welcome">
-        <div class="welcome-head">
-          <span class="brand-mark large" aria-hidden="true">G</span>
-          <div>
-            <h1>Welcome to Gembarq Studio</h1>
-            <p class="muted">Design station screens, events and mock data.</p>
-          </div>
-        </div>
-        <div class="welcome-cols">
-          <section class="welcome-col" aria-labelledby="welcome-start">
-            <h2 id="welcome-start" class="welcome-h">Start</h2>
-            <div class="start-list">
-              <button class="start-item featured" onclick={() => (newProjectOpen = true)}>
-                <Icon name="folder" size={18} /><span><b>New project…</b><small>An app in its own folder, ready for Git</small></span>
-              </button>
-              <button class="start-item" onclick={() => newBlank()}>
-                <Icon name="plus" size={18} /><span><b>New app</b><small>Blank and unsaved; Save asks where</small></span>
-              </button>
-              <button class="start-item" onclick={doOpen}>
-                <Icon name="open" size={18} /><span><b>Open…</b><small>A <code>.gembarq</code> file (Ctrl+O)</small></span>
-              </button>
-            </div>
-            {#if examples.length > 0}
-              <h2 id="welcome-examples" class="welcome-h">Open an example</h2>
-              <ul class="start-list" aria-labelledby="welcome-examples">
-                {#each examples as ex (ex.id)}
-                  <li>
-                    <button class="start-item" onclick={() => openExample(ex)}>
-                      <Icon name="station" size={18} /><span><b>{ex.title}</b><small>{ex.blurb}</small></span>
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-          </section>
-          <section class="welcome-col" aria-labelledby="welcome-recent">
-            {#if leftDrafts.length > 0}
-              <h2 id="welcome-drafts" class="welcome-h">Unsaved work</h2>
-              <ul class="recent-list" aria-labelledby="welcome-drafts">
-                {#each leftDrafts as d (d.path + d.name)}
-                  <li>
-                    <button class="recent-item draft" title={d.path || "Never saved"} onclick={() => openDraft(d)}>
-                      <b>{d.name}</b><small class="muted">Kept {whenLabel(d.at)}{d.path ? ` · ${shortFolder(d.path)}` : " · never saved"}</small>
-                    </button>
-                  </li>
-                {/each}
-              </ul>
-            {/if}
-            <h2 id="welcome-recent" class="welcome-h">Recent</h2>
-            {#if host.openPath && recent.length > 0}
-              <ul class="recent-list">
-                {#each recent as r (r.path)}
-                  <li>
-                    <button class="recent-item" title={r.path} onclick={() => openRecent(r)}>
-                      <b>{r.name}</b><small class="muted">{shortFolder(r.path)}</small>
-                    </button>
-                    <button class="icon-btn small" aria-label="Remove {r.name} from Recent" title="Remove from Recent" onclick={() => forgetRecent(r.path)}><Icon name="close" size={12} /></button>
-                  </li>
-                {/each}
-              </ul>
-            {:else}
-              <p class="muted recent-empty">{host.openPath ? "Files you open show up here." : "Recent files need the desktop app."}</p>
-            {/if}
-            <h2 id="welcome-guides" class="welcome-h">Learn step by step</h2>
-            <ul class="recent-list guide-list" aria-labelledby="welcome-guides">
-              {#each GUIDES as g (g.id)}
-                <li>
-                  <button class="recent-item" onclick={() => startGuide(g.id)}>
-                    <b>{g.title}</b><small class="muted">{g.blurb}</small>
-                  </button>
-                </li>
-              {/each}
-            </ul>
-            <ul class="welcome-tips muted">
-              <li><Icon name="layout" size={14} /> <b>Layout</b> — drag widgets onto the screen</li>
-              <li><Icon name="events" size={14} /> <b>Events</b> — pick what happens and when</li>
-              <li><Icon name="preview" size={14} /> <b>Preview</b> — run it against mock APIs</li>
-            </ul>
-          </section>
-        </div>
-      </div>
-    </main>
+    <WelcomeScreen
+      {examples}
+      drafts={leftDrafts}
+      {recent}
+      canOpenPath={Boolean(host.openPath)}
+      guides={GUIDES}
+      onNewProject={() => (newProjectOpen = true)}
+      onNewApp={() => void newBlank()}
+      onOpen={() => void doOpen()}
+      onExample={(ex) => void openExample(ex)}
+      onDraft={(d) => void openDraft(d)}
+      onRecent={(r) => void openRecent(r)}
+      onForgetRecent={forgetRecent}
+      onGuide={startGuide}
+    />
   {/if}
   {#if shortcutsOpen}
     <ShortcutsDialog onClose={() => (shortcutsOpen = false)} />
