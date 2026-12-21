@@ -753,6 +753,11 @@ export function insideBlock(text: string, span: { readonly from: number; readonl
   return { before: `${text.slice(0, span.from)}${armPattern ?? ""} => {\n` };
 }
 
+/** The blocks `place` is inside (`station Login`, `events`, `on sign_in.click`, …), to tell whether it is still the same place after an edit. */
+export function blocksAt(place: FieldPlace): string {
+  return (frames(place.before, place.before.length, () => "") ?? []).map((f) => f.head).join("\n");
+}
+
 /** Suggestions for a value of type `ty` at `place`, for a form's blank holding `draft`. */
 export function suggestValue(view: ViewModel, place: FieldPlace, ty: string, draft: string, at: number): SuggestResult | null {
   const plain = suggestIn(view, { before: `${place.before}when ` }, draft, at);

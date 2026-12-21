@@ -12,6 +12,8 @@ export interface SheetCtx {
   readonly text: string;
   /** The screen of this sheet, or `null` on the app's sheet. */
   readonly station: StationView | null;
+  /** Resolves when `view` shows every edit made so far (edits run one after another). */
+  settled(): Promise<void>;
   /** Sends a command; resolves to an error message or `null`. */
   run(cmd: EditCommand): Promise<string | null>;
   /** Deletes a node and offers to bring it back (`what` names it: "the action"). */

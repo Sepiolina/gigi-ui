@@ -1265,7 +1265,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onScope={(sc) => {
+            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />

@@ -25,6 +25,8 @@
     selected: string | null;
     readOnly: boolean;
     run: (cmd: EditCommand) => Promise<string | null>;
+    /** Resolves when `view` shows every edit made so far. */
+    settled?: (() => Promise<void>) | undefined;
     onSelect: (path: string) => void;
     onScope: (scope: string) => void;
     onUndo?: () => void;
@@ -35,7 +37,7 @@
     onRunEvent?: ((scope: string | null, index: number, values: string[]) => void) | undefined;
   }
 
-  let { view, text, scope, selected, readOnly, run, onSelect, onScope, onUndo, onRunEvent }: Props = $props();
+  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent }: Props = $props();
 
   let sheetEl = $state<HTMLElement | undefined>(undefined);
 
@@ -104,6 +106,7 @@
     get view() { return view; },
     get text() { return text; },
     get station() { return station; },
+    settled: () => settled?.() ?? Promise.resolve(),
     run: (cmd: EditCommand) => exec(cmd),
     remove: async (node, what) => {
       if (!(await exec({ kind: "delete_node", node }))) toast = { text: `Deleted the ${what}.`, key: Date.now() };

@@ -138,6 +138,8 @@ test("build a minimal scan station visually: the text equals the golden file", a
   await actions.getByRole("button", { name: "Write it as code" }).click();
   await commit(sheet.getByRole("textbox", { name: "New action" }), 'set local.message = "Empty scan"');
   await event.getByRole("button", { name: "+ Otherwise" }).click();
+  // Three blocks once it is drawn: if, otherwise, and the event's own.
+  await expect(event.getByRole("group", { name: "Add to block" })).toHaveCount(3);
   // The sub-event's blocks come first; the event's own block is last.
   await event.getByRole("group", { name: "Add to block" }).nth(1).getByRole("button", { name: "+ Action" }).click();
   await actions.getByRole("option", { name: "Play the Pass sound" }).click();

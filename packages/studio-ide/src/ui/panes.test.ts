@@ -12,10 +12,10 @@ beforeEach(() => {
   return () => vi.unstubAllGlobals();
 });
 
-async function mount(src: string): Promise<StudioApi> {
+async function mount(src: string, engine = new LocalEngineClient(loadWasm())): Promise<StudioApi> {
   const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
   let api: StudioApi | undefined;
-  render(Studio, { props: { host, engine: new LocalEngineClient(loadWasm()), onReady: (a: StudioApi) => (api = a) } });
+  render(Studio, { props: { host, engine, onReady: (a: StudioApi) => (api = a) } });
   await waitFor(() => expect(api?.store).toBeTruthy());
   await waitFor(() => expect(screen.getByRole("tree")).toBeTruthy());
   return api!;
@@ -130,6 +130,32 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     await waitFor(() => expect(within(sheet).queryByRole("listitem", { name: /^Event 4/ })).toBeNull());
     await fireEvent.click(within(within(sheet).getByRole("status")).getByRole("button", { name: "Undo" }));
     expect(await within(sheet).findByRole("listitem", { name: /^Event 4/ })).toBeTruthy();
+  });
+
+  it("keeps a change made while the edit before it is still under way", async () => {
+    // An engine that answers late, as on a slow PC.
+    const engine = new LocalEngineClient(loadWasm());
+    const apply = engine.applyCommand.bind(engine);
+    engine.applyCommand = async (...a) => {
+      await new Promise((r) => setTimeout(r, 60));
+      return apply(...a);
+    };
+    const api = await mount(src, engine);
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const sheet = screen.getByRole("region", { name: "Event Sheet" });
+    await fireEvent.click(within(sheet).getByRole("tab", { name: /^Login/ }));
+    const change = async (action: string, to: string) => {
+      await fireEvent.click(within(sheet).getByRole("button", { name: `Action: ${action}` }));
+      const panel = within(sheet).getAllByRole("dialog", { name: "Change this action" }).at(-1)!;
+      await fireEvent.click(within(panel).getByRole("button", { name: "Write it as code" }));
+      await edit(within(panel).getByRole("textbox", { name: "Action" }), to);
+    };
+    await change("set local.badge = code", 'set local.badge = "{code}!"');
+    await change('set local.error = "Unknown badge"', 'set local.error = "Who is this?"');
+    expect(api.store!.text).not.toContain("Who is this?");
+    await waitFor(() => expect(api.store!.text).toContain('set local.error = "Who is this?"'));
+    expect(api.store!.text).toContain('set local.badge = "{code}!"');
+    await waitFor(() => expect(within(sheet).queryByRole("dialog")).toBeNull());
   });
 
   it("asks a server in a form, with known values filled in", async () => {

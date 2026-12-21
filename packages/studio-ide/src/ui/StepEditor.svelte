@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount, tick } from "svelte";
   import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, triggerChoices, type PickItem } from "../model/catalog.js";
-  import { scopeAt, suggestIn, usedBefore, type FieldPlace } from "../model/complete.js";
+  import { blocksAt, scopeAt, suggestIn, usedBefore, type FieldPlace } from "../model/complete.js";
   import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt } from "../model/forms.js";
   import { actionLook, triggerLook, type Look } from "../model/look.js";
   import FillForm from "./FillForm.svelte";
@@ -45,6 +45,8 @@
   // svelte-ignore state_referenced_locally
   const at: FieldPlace = place?.() ?? { before: station ? `station ${station.name} {\n  events {\n    on ` : "events {\n  on " };
   const scope = scopeAt(view, at);
+  // svelte-ignore state_referenced_locally
+  const opened = { src, blocks: blocksAt(at) };
   // svelte-ignore state_referenced_locally
   const kind = what;
   // svelte-ignore state_referenced_locally
@@ -135,7 +137,13 @@
       return;
     }
     busy = true;
-    error = await onCommit(next);
+    // Steps are found by their place in the file. An edit still under way may move them, and the
+    // engine refuses a place from before it: let it finish, then make sure this is the same step.
+    await ctx.settled();
+    const same = src === opened.src && (!place || blocksAt(place()) === opened.blocks);
+    error = same ? await onCommit(next) : "This part of the sheet changed meanwhile. Check it, then save again.";
+    if (!same) opened.blocks = place ? blocksAt(place()) : "";
+    opened.src = src;
     busy = false;
     if (!error) onClose();
   }
