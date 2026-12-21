@@ -75,7 +75,7 @@ describe("@gembarq/mock-sim", () => {
     // Force one-shot 409 status
     host.forceNextResponse("Mes.scan", { status: 409, body: "Duplicate" });
     const dupRes = await host.httpRequest(makeSpec(), ac.signal);
-    expect(dupRes.ok && dupRes.status).toBe(409);
+    expect(dupRes).toEqual({ ok: false, error: { tag: "Status", code: 409, body: "Duplicate" } });
 
     // Next call reverts to happy_path
     const nextRes = await host.httpRequest(makeSpec(), ac.signal);
@@ -88,6 +88,55 @@ describe("@gembarq/mock-sim", () => {
     if (!downRes.ok) {
       expect(downRes.error.tag).toBe("Timeout");
     }
+  });
+
+  it("answers like the Instancer: timeout, retries and refusals (A-48)", async () => {
+    const waits: number[] = [];
+    const host = new MockHost({
+      scenarioFile: { scenarios: { a: { "Mes.items": [{ status: 503, body: { why: "restart" } }], "Mes.scan": [{ status: 503 }] } } },
+      schedule: (fn, ms) => {
+        waits.push(ms);
+        fn();
+      },
+      sample: (_api, endpoint) => (endpoint === "fresh" ? { status: 200, body: "made up" } : undefined),
+    });
+    const activity: MockActivity[] = [];
+    host.onActivity((a) => activity.push(a));
+    const signal = new AbortController().signal;
+    const retry = { max: 2, backoffMs: 250 };
+    const get = makeSpec({ endpoint: "items", method: "GET", retry });
+
+    // Safe to repeat: three tries, the wait doubles, and the refusal carries its body as text.
+    expect(await host.httpRequest(get, signal)).toEqual({ ok: false, error: { tag: "Status", code: 503, body: '{"why":"restart"}' } });
+    expect(waits).toEqual([250, 500]);
+    expect(activity.map((a) => a.kind === "response" && a.attempt?.n)).toEqual([1, 2, 3]);
+
+    // A POST is sent once, unless the app says it is idempotent.
+    activity.length = 0;
+    await host.httpRequest(makeSpec({ retry }), signal);
+    expect(activity).toHaveLength(1);
+    await host.httpRequest(makeSpec({ retry, idempotent: true }), signal);
+    expect(activity).toHaveLength(4);
+
+    // One forced answer covers every try, so the app sees it.
+    host.forceNextResponse("Mes.items", { fault: "network" });
+    expect(await host.httpRequest(get, signal)).toMatchObject({ ok: false, error: { tag: "Network" } });
+    // 404 and 409 are answers, not outages.
+    activity.length = 0;
+    host.forceNextResponse("Mes.items", { status: 404 });
+    expect(await host.httpRequest(get, signal)).toEqual({ ok: false, error: { tag: "Status", code: 404, body: "" } });
+    expect(activity).toHaveLength(1);
+
+    // Slower than the timeout is a timeout, after the timeout.
+    waits.length = 0;
+    host.forceNextResponse("Mes.scan", { status: 200, latency_ms: 9000 });
+    expect(await host.httpRequest(makeSpec(), signal)).toEqual({ ok: false, error: { tag: "Timeout" } });
+    expect(waits).toEqual([5000]);
+
+    // Made-up answers only where nobody wrote one.
+    expect(await host.httpRequest(makeSpec({ endpoint: "fresh" }), signal)).toMatchObject({ ok: true, body: "made up" });
+    expect(activity.at(-1)).toMatchObject({ sample: true });
+    expect(await host.httpRequest(makeSpec({ endpoint: "other" }), signal)).toMatchObject({ ok: false, error: { tag: "Network" } });
   });
 
   it("loads tool_batch_processor.mocks.json and serves virtual files", async () => {

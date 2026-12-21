@@ -15,6 +15,7 @@ import {
   type LogLevel,
   type RunHandlerResult,
 } from "@gembarq/runtime-core";
+import { sampleAnswer } from "./sample-mocks.js";
 
 /**
  * Live Preview session (RFC-001 §8.5): the app's IR running on `GembarqRuntime` with a
@@ -182,6 +183,7 @@ export class PreviewSession {
       ...(load.scenario !== undefined && load.scenario in load.mocks.scenarios
         ? { initialScenario: load.scenario }
         : {}),
+      sample: (api, endpoint) => sampleAnswer(this.load.ir, api, endpoint),
     });
     const made = this.makeRuntime(load, opts.clock);
     this.runtime = made.runtime;
@@ -311,7 +313,7 @@ export class PreviewSession {
       case "response":
         this.push("mock", {
           kind: "mock:response",
-          detail: `${a.api}.${a.endpoint} → ${a.outcome}${a.latencyMs ? ` after ${a.latencyMs} ms` : ""}${a.forced ? " (forced)" : ""}`,
+          detail: `${a.api}.${a.endpoint} → ${a.outcome}${a.latencyMs ? ` after ${a.latencyMs} ms` : ""}${a.attempt ? `, try ${a.attempt.n} of ${a.attempt.of}` : ""}${a.forced ? " (forced)" : ""}${a.sample ? " (sample answer: no scenario mentions this call)" : ""}`,
         });
         break;
       case "aborted":

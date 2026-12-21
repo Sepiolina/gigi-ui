@@ -80,6 +80,21 @@ function defaultSchedule(fn: () => void, ms: number, signal: AbortSignal): void 
   signal.addEventListener("abort", onAbort, { once: true });
 }
 
+/** Limits of the Instancer's HTTP engine (`gembarq-host` `HttpLimits`). */
+const DEFAULT_TIMEOUT_MS = 30_000;
+const MAX_RETRIES = 10;
+const MAX_BACKOFF_MS = 30_000;
+
+/** Only calls that are safe to repeat are tried again (RFC-001 §10.4). */
+function canRetry(spec: HttpRequestSpec): boolean {
+  return spec.idempotent || ["GET", "HEAD", "PUT", "DELETE", "OPTIONS"].includes(spec.method.toUpperCase());
+}
+
+function isRetryable(r: HttpResponse): boolean {
+  if (r.ok) return false;
+  return r.error.tag === "Timeout" || r.error.tag === "Network" || (r.error.tag === "Status" && r.error.code >= 502 && r.error.code <= 504);
+}
+
 interface ActiveSse {
   readonly spec: SseSpec;
   readonly onEvent: (ev: SseEvent) => void;
@@ -146,6 +161,7 @@ export class MockHost implements HostBridge {
   private readonly listeners = new Set<(a: MockActivity) => void>();
   private nextDialogFiles: readonly FileHandle[] | null | undefined;
   private nextSaveOutcome: SaveOutcome | undefined;
+  private readonly sample: MockHostOptions["sample"];
   private readonly defaultDialogFiles: readonly FileHandle[];
   private readonly defaultSaveOutcome: SaveOutcome;
 
@@ -154,6 +170,7 @@ export class MockHost implements HostBridge {
     const scenarioNames = Object.keys(this.scenarioFile.scenarios);
     this.activeScenario = options.initialScenario ?? scenarioNames[0] ?? "default";
     this.scheduleFn = options.schedule ?? defaultSchedule;
+    this.sample = options.sample;
     this.defaultDialogFiles = options.defaultDialogFiles ?? [];
     this.defaultSaveOutcome = options.defaultSaveOutcome ?? { tag: "Saved", name: "export.xlsx" };
 
@@ -326,42 +343,58 @@ export class MockHost implements HostBridge {
     }
   }
 
-  httpRequest(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
+  /**
+   * Answers a call the way Gembarq Instancer would (A-48): an answer slower than the endpoint's
+   * `timeout` is a `Timeout`, calls that are safe to repeat are tried again after a timeout, a
+   * network fault or a 502–504, and any status outside 200–299 is a `Status` error. One rule
+   * answers every try, so a forced or scripted failure is what the app sees. A `timeout` fault
+   * comes at once (or after the rule's `latency_ms`), to keep testing quick.
+   */
+  async httpRequest(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
     this.requestHistory.push(spec);
-    const { rule, forced } = this.selectRule(spec);
-    const response = this.ruleToResponse(rule, spec);
+    const { rule, forced, sample } = this.selectRule(spec);
+    const answer = this.ruleToResponse(rule, spec);
     const delayMs = (rule?.latency_ms ?? 0) + this.extraLatencyMs;
-    const outcome: Extract<MockActivity, { kind: "response" }>["outcome"] = !rule
-      ? "no rule"
-      : (rule.fault ?? rule.status ?? 200);
-    const answered = (): HttpResponse => {
-      this.emit({
-        kind: "response",
-        api: spec.api,
-        endpoint: spec.endpoint,
-        outcome,
-        latencyMs: delayMs,
-        forced,
-      });
-      return response;
-    };
+    const limitMs = spec.timeoutMs > 0 ? spec.timeoutMs : DEFAULT_TIMEOUT_MS;
+    const late = delayMs > limitMs;
+    const response: HttpResponse = late ? { ok: false, error: { tag: "Timeout" } } : answer;
+    const tries = rule && canRetry(spec) && isRetryable(response) ? 1 + Math.min(spec.retry?.max ?? 0, MAX_RETRIES) : 1;
     const aborted = (): HttpResponse => {
       this.emit({ kind: "aborted", api: spec.api, endpoint: spec.endpoint });
       return { ok: false, error: { tag: "Network", message: "aborted" } };
     };
 
-    if (signal.aborted) return Promise.resolve(aborted());
-    if (delayMs <= 0) return Promise.resolve(answered());
+    for (let n = 1; ; n++) {
+      if (await this.pause(Math.min(delayMs, limitMs), signal)) return aborted();
+      this.emit({
+        kind: "response",
+        api: spec.api,
+        endpoint: spec.endpoint,
+        outcome: !rule ? "no rule" : late ? "timeout" : (rule.fault ?? rule.status ?? 200),
+        latencyMs: Math.min(delayMs, limitMs),
+        forced,
+        ...(sample ? { sample } : {}),
+        ...(tries > 1 ? { attempt: { n, of: tries } } : {}),
+      });
+      if (n >= tries) return response;
+      const backoff = Math.min((spec.retry?.backoffMs ?? 0) * 2 ** (n - 1), MAX_BACKOFF_MS);
+      if (await this.pause(backoff, signal)) return aborted();
+    }
+  }
 
-    return new Promise<HttpResponse>((resolve) => {
-      const onAbort = () => resolve(aborted());
+  /** Waits `ms`; resolves `true` at once when `signal` aborts. */
+  private pause(ms: number, signal: AbortSignal): Promise<boolean> {
+    if (signal.aborted) return Promise.resolve(true);
+    if (ms <= 0) return Promise.resolve(false);
+    return new Promise((resolve) => {
+      const onAbort = () => resolve(true);
       signal.addEventListener("abort", onAbort, { once: true });
       this.scheduleFn(
         () => {
           signal.removeEventListener("abort", onAbort);
-          resolve(answered());
+          resolve(false);
         },
-        delayMs,
+        ms,
         signal,
       );
     });
@@ -516,7 +549,7 @@ export class MockHost implements HostBridge {
     // No-op in mock simulator; traces are recorded by GembarqRuntime.
   }
 
-  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean } {
+  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean; sample?: boolean } {
     const exactKey = `${spec.api}.${spec.endpoint}`;
     const apiWild = `${spec.api}.*`;
 
@@ -539,6 +572,12 @@ export class MockHost implements HostBridge {
         if (found) return { rule: found, forced: false };
       }
     }
+
+    // 3. Nobody has written an answer for this endpoint yet: one made from its type. A rule in
+    // any scenario means the author decides, so a missing match stays an error.
+    const mentioned = Object.values(this.scenarioFile.scenarios).some((sc) => [exactKey, apiWild, "*"].some((k) => k in sc));
+    const made = mentioned ? undefined : this.sample?.(spec.api, spec.endpoint);
+    if (made) return { rule: made, forced: false, sample: true };
     return { rule: undefined, forced: false };
   }
 
@@ -567,9 +606,14 @@ export class MockHost implements HostBridge {
         error: { tag: "Denied", message: rule.fault_message ?? "Simulated allowlist denial" },
       };
     }
+    const status = rule.status ?? 200;
+    if (status < 200 || status > 299) {
+      const body = rule.body ?? "";
+      return { ok: false, error: { tag: "Status", code: status, body: typeof body === "string" ? body : JSON.stringify(body) } };
+    }
     return {
       ok: true,
-      status: rule.status ?? 200,
+      status,
       headers: rule.headers ?? {},
       body: rule.body ?? null,
     };

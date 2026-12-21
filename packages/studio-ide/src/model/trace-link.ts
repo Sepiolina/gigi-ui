@@ -110,6 +110,12 @@ export function logTarget(view: ViewModel, fields: Readonly<Record<string, unkno
   const event = text("event");
   if (event) {
     const scopes: (readonly EventView[])[] = [...(st ? [st.events] : []), view.events, ...view.stations.filter((s) => s !== st).map((s) => s.events)];
+    // A skipped event says which row it is; several may share a trigger.
+    const row = typeof fields["row"] === "number" ? fields["row"] - 1 : -1;
+    for (const events of scopes) {
+      const own = events[row];
+      if (own && (own.label === event || handler([own], eventTrigger(event, screen)))) return own.node.path;
+    }
     for (const events of scopes) {
       const ev = events.find((e) => e.label === event) ?? handler(events, eventTrigger(event, screen));
       if (ev) return ev.node.path;
@@ -122,6 +128,29 @@ export function logTarget(view: ViewModel, fields: Readonly<Record<string, unkno
     if (hit) return hit.node.path;
   }
   return st?.node.path ?? null;
+}
+
+/** A log line as the Timeline shows it: a skipped event says which condition stopped it (A-48). */
+export function logText(view: ViewModel, line: { readonly msg: string; readonly fields: Readonly<Record<string, unknown>> }): string {
+  const why = skipReason(view, line.fields);
+  return why ? `${line.msg}. Not true: “${why}”` : line.msg;
+}
+
+/**
+ * Why an event was skipped, in the words of the Event Sheet (A-48): `the line id is set` for a
+ * line whose `row` and `condition` (from 1) name an event's condition. `null` when the sheet has
+ * changed since and that place is another event.
+ */
+export function skipReason(view: ViewModel, fields: Readonly<Record<string, unknown>>): string | null {
+  const { event, screen, row, condition } = fields;
+  if (typeof event !== "string" || typeof row !== "number" || typeof condition !== "number") return null;
+  const st = view.stations.find((s) => s.name === screen);
+  const trigger = eventTrigger(event, typeof screen === "string" ? screen : null);
+  for (const events of [st?.events ?? [], view.events]) {
+    const ev = events[row - 1];
+    if (ev && (ev.label === event || handler([ev], trigger))) return ev.guardWords?.[condition - 1] ?? null;
+  }
+  return null;
 }
 
 /** The trigger an event name stands for (`runtime-core` `handlerEventName`): `Login.enter` → `station.enter`. */

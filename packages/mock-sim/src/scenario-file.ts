@@ -127,13 +127,9 @@ export function parseScenarioFile(text: string): ParsedScenarioFile {
   return errors.length > 0 ? { ok: false, errors } : { ok: true, file: json as MockScenarioFile };
 }
 
-/** A starting `<app>.mocks.json` for an app with no scenarios yet. */
-export function emptyScenarioFile(endpoints: readonly string[] = []): MockScenarioFile {
-  return {
-    scenarios: {
-      happy_path: Object.fromEntries(endpoints.map((e) => [e, [{ status: 200, body: null }]])),
-    },
-  };
+/** A starting `<app>.mocks.json`: one `happy_path` scenario with a rule per `Api.endpoint`. */
+export function emptyScenarioFile(rules: Readonly<Record<string, MockResponseRule>> = {}): MockScenarioFile {
+  return { scenarios: { happy_path: Object.fromEntries(Object.entries(rules).map(([k, r]) => [k, [r]])) } };
 }
 
 /** Companion file name: `line.gembarq` → `line.mocks.json`. */

@@ -67,6 +67,10 @@ export type MockActivity =
       readonly latencyMs: number;
       /** `true` when the rule came from a forced one-shot response. */
       readonly forced: boolean;
+      /** `true` when no scenario mentions the endpoint and the answer was made from its type. */
+      readonly sample?: boolean;
+      /** Which try this was, when the endpoint retries: `{ n: 1, of: 3 }`. */
+      readonly attempt?: { readonly n: number; readonly of: number };
     }
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
@@ -79,6 +83,11 @@ export interface MockHostOptions {
   readonly initialScenario?: string;
   /** Optional virtual timer function for deterministic latency tests; defaults to `globalThis.setTimeout`. */
   readonly schedule?: (fn: () => void, ms: number, signal: AbortSignal) => void;
+  /**
+   * The answer to an endpoint that no scenario in the file mentions yet (A-48). Without it such a
+   * call fails with "No mock rule".
+   */
+  readonly sample?: (api: string, endpoint: string) => MockResponseRule | undefined;
   /** Default files returned when `dialogOpen` is called without an override. */
   readonly defaultDialogFiles?: readonly FileHandle[];
   /** Default outcome returned when `dialogSaveAs` is called without an override. */

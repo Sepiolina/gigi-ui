@@ -2,11 +2,12 @@
   import { onDestroy, onMount } from "svelte";
   import Icon from "./Icon.svelte";
   import type { IrApp } from "@gembarq/ir-types";
-  import { emptyScenarioFile, mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
+  import { mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
   import type { DocumentStore } from "../document/store.js";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
   import type { LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
+  import { starterScenarios } from "../preview/sample-mocks.js";
   import ScenarioEditor from "./ScenarioEditor.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
 
@@ -193,11 +194,7 @@
       if (!next) return;
       ir = next;
       if (mocksText.trim() === "") {
-        mocksText = JSON.stringify(
-          emptyScenarioFile(next.apis.flatMap((a) => a.endpoints.map((e) => `${a.name}.${e.name}`))),
-          null,
-          2,
-        );
+        mocksText = JSON.stringify(starterScenarios(next), null, 2);
       }
       const parsed = parseScenarioFile(mocksText);
       if (!parsed.ok) {

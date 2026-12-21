@@ -41,7 +41,7 @@
   import { historyKeyOf, isTextEntry } from "./keys.js";
   import { loadTheme, nextTheme, resolveTheme, saveTheme, systemTheme, type Theme, type ThemePref } from "./theme.js";
   import type { LogRow, TraceRow } from "../preview/session.js";
-  import { logTarget, traceTarget } from "../model/trace-link.js";
+  import { logTarget, logText, traceTarget } from "../model/trace-link.js";
   import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
   import { withVersion } from "../model/publish-check.js";
   import { setProblemsCtx } from "./problems-ctx.js";
@@ -1323,7 +1323,7 @@
               </button>
             </div>
             <button class="strip-last lvl-{last?.level ?? 'none'}" title="Open the timeline" onclick={() => openTab("timeline")}>
-              {#if last}<b>{last.level}</b> {last.msg}{:else}<span class="muted">The app's log lines show here.</span>{/if}
+              {#if last}<b>{last.level}</b> {view ? logText(view, last) : last.msg}{:else}<span class="muted">The app's log lines show here.</span>{/if}
             </button>
             <button class="icon-btn small" aria-label="Open panel" title="Open the panel (Ctrl+J)" onclick={() => openTab(bottomTab)}><Icon name="chevron-up" size={14} /></button>
           </div>
@@ -1374,6 +1374,7 @@
                 }}
                 traceTarget={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)}
                 logTarget={(r) => (view ? logTarget(view, r.fields) : null)}
+                logText={(r) => (view ? logText(view, r) : r.msg)}
                 onJump={jumpFromTrace}
               />
             </div>

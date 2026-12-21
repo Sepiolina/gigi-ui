@@ -34,6 +34,14 @@ export function apiRequestMeta(
   return { headers: apiHeaders(api, env), auth: apiAuth(api, env) };
 }
 
+/**
+ * A decode message for the log: where and what was expected, without the value that came
+ * (answers are never logged, A-38).
+ */
+export function withoutValues(message: string): string {
+  return message.replace(/, got .*$/s, "").replace(/invalid variant .* for enum (\w+)$/s, "not a value of enum $1");
+}
+
 /** The request for one endpoint call of `run`. */
 export function buildHttpRequestSpec(
   ir: IrApp,

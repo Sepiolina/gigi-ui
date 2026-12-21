@@ -267,20 +267,71 @@ export function formatValue(v: RuntimeValue): string {
   return JSON.stringify(v);
 }
 
-/** Returns the human-readable `.message` property on built-in `HttpError` / `FileError` values. */
+/** What the common HTTP statuses mean, in plain words. */
+export const HTTP_STATUS_WORDS: Readonly<Record<number, string>> = {
+  400: "the request was not accepted",
+  401: "not signed in",
+  403: "not allowed",
+  404: "not found",
+  409: "already there",
+  429: "too many requests",
+  500: "server problem",
+  502: "server not available",
+  503: "server busy",
+  504: "server not available",
+};
+
+/** Longest server text shown to an operator as it is. */
+const MAX_SERVER_TEXT = 200;
+
+/**
+ * The sentence in a refusal's body that is fit to show an operator: a short plain text, or the
+ * message of a JSON error object. `null` for anything else, such as an HTML error page.
+ */
+function serverSentence(body: string): string | null {
+  const text = body.trim();
+  let found: unknown = text;
+  if (/^[[{"]/.test(text)) {
+    try {
+      found = JSON.parse(text);
+    } catch {
+      return null;
+    }
+    if (typeof found === "object" && found !== null) {
+      const obj = found as Record<string, unknown>;
+      const inner = typeof obj["error"] === "object" && obj["error"] !== null ? (obj["error"] as Record<string, unknown>) : {};
+      found = [obj["message"], obj["detail"], inner["message"], obj["error_description"], obj["title"], obj["error"]].find(
+        (v) => typeof v === "string" && v.trim() !== "",
+      );
+    }
+  }
+  if (typeof found !== "string") return null;
+  const s = found.trim();
+  return s === "" || s === "null" || s.startsWith("<") || s.includes("\n") || s.length > MAX_SERVER_TEXT ? null : s;
+}
+
+/**
+ * The `.message` of a built-in `HttpError` / `FileError` value: one short sentence an operator can
+ * read (A-48). The details stay in the value (`Status(code, body)`, `Network(msg)`, `Decode(msg)`)
+ * and, for network and decode problems, in the log.
+ */
 export function readTaggedField(v: TaggedValue, field: string): RuntimeValue {
   if (field === "message") {
     switch (v.ctor) {
       case "Status": {
         const code = v.args[0];
         const body = v.args[1];
-        if (typeof body === "string" && body.length > 0) return body;
-        return `HTTP ${String(code ?? "")}`;
+        const said = typeof body === "string" ? serverSentence(body) : null;
+        if (said !== null) return said;
+        const words = HTTP_STATUS_WORDS[Number(code)];
+        return `The server answered ${String(code ?? "")}${words ? ` (${words})` : ""}`;
       }
       case "Timeout":
-        return "Request timed out";
+        return "The server took too long to answer";
       case "Network":
+        return "No connection to the server";
       case "Decode":
+        return "The server's answer could not be read";
       case "Denied":
       case "NotFound":
       case "Permission":
