@@ -14,6 +14,16 @@ A smaller example of **InputFlow** (Amendment A-31). It is not one of the two re
 
 Backspace in an empty field reopens the previous step.
 
+## `torque_log.gembarq`
+
+A small example of **RecordStore** (Amendment A-44): records kept on the station PC, with no server.
+
+- **Setup:** operator ID and torque tool are entered once and stay until **Change** is pressed.
+- **Check:** each saved check (serial, torque, Pass/Fail against the limits, time) goes into the `torque_checks` file and to the top of the table, which shows the newest 50.
+- **Export to CSV…** writes every saved check through the Save dialog; the `as "…"` names of the record type are the column titles.
+
+`torque_log.mocks.json` starts the record file with two checks in Preview.
+
 ## `mock-server/`
 
 `gembarq-mock-server` is a small axum server used by the `gembarq-host` integration tests (PR-11). It serves JSON echo, multipart, flaky/slow/status routes, downloads, an SSE stream that honors `Last-Event-ID`, and a package route with `ETag`. Run it by hand with `cargo run -p gembarq-mock-server -- 8080`.

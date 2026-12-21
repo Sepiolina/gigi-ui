@@ -24,6 +24,7 @@ use crate::package::{
     LoadOrigin, PackageCache, PackageSource, SharedVerifier, source_from_config,
     verifier_from_config,
 };
+use crate::records::RecordFiles;
 use crate::scope::{FileHandle, ScopeError, ScopeRegistry};
 use crate::transport::{DirectHttp, SharedTransport};
 use crate::watch::WatchService;
@@ -32,7 +33,7 @@ use crate::watch::WatchService;
 pub const SUPPORTED_IR_VERSION: u32 = 1;
 
 /// Behavior contracts compiled into this Station (§10.9: static linking only).
-pub const SUPPORTED_BEHAVIORS: [&str; 10] = [
+pub const SUPPORTED_BEHAVIORS: [&str; 11] = [
     "AudioCue@1",
     "FilePicker@1",
     "FileWatcher@1",
@@ -41,12 +42,13 @@ pub const SUPPORTED_BEHAVIORS: [&str; 10] = [
     "InputFlow@1",
     "KeyInput@1",
     "Log@1",
+    "RecordStore@1",
     "Timer@1",
     "Toast@1",
 ];
 
 /// Host capabilities this Station provides.
-pub const SUPPORTED_CAPABILITIES: [&str; 4] = ["audio", "dialog", "http", "watch"];
+pub const SUPPORTED_CAPABILITIES: [&str; 5] = ["audio", "dialog", "http", "records", "watch"];
 
 /// Runtime version checked against the manifest's `requires.runtime` range.
 pub const RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -247,6 +249,8 @@ pub struct Station {
     pub watch: WatchService,
     /// Audio cues.
     pub audio: AudioService,
+    /// `RecordStore` files of the running app (A-44).
+    pub records: RecordFiles,
     info: BootInfo,
     payload: BTreeMap<String, Vec<u8>>,
     source: Box<dyn PackageSource>,
@@ -332,6 +336,12 @@ impl Station {
             opts.watch_poll,
         );
         let audio = AudioService::new(Arc::clone(&opts.audio)).with_package_assets(&payload);
+        let app_name = ir
+            .pointer("/app/name")
+            .and_then(Value::as_str)
+            .unwrap_or(&pkg.manifest.name)
+            .to_string();
+        let records = RecordFiles::new(&config.records_dir, &app_name);
         let (origin, cache_reason) = match loaded.origin {
             LoadOrigin::Source(o) => (o, None),
             LoadOrigin::Cache { reason } => {
@@ -373,6 +383,7 @@ impl Station {
             http,
             watch,
             audio,
+            records,
             info,
             payload,
             source,
@@ -445,6 +456,32 @@ impl Station {
             return Err(ScopeError::UnknownScope(scope_id.to_string()));
         }
         Ok(self.scopes.file_path(file_id)?.1.name)
+    }
+
+    /// Writes `text` into the scope's temp folder and registers it as a file handle, so a
+    /// `dialog_save_as` can save it (record exports, A-44). Only the file name part of `name` is
+    /// used; the file is deleted when the scope closes.
+    pub fn create_text_file(
+        &self,
+        scope_id: &str,
+        name: &str,
+        text: &str,
+    ) -> Result<FileHandle, ScopeError> {
+        if !self.scopes.is_open(scope_id) {
+            return Err(ScopeError::UnknownScope(scope_id.to_string()));
+        }
+        let display = Path::new(name)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .filter(|n| !n.is_empty())
+            .unwrap_or_else(|| "export.csv".to_string());
+        let dir = self.scopes.temp_dir(scope_id)?;
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let path = dir.join(format!("export-{n}-{}", sanitize_id(&display)));
+        std::fs::write(&path, text.as_bytes())
+            .map_err(|e| ScopeError::Io(format!("cannot write `{display}`: {e}")))?;
+        self.scopes.register_file(scope_id, &path, Some(&display))
     }
 
     /// Copies the handle's file to `dest` (chosen in the native Save dialog).

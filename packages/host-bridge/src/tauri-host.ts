@@ -7,10 +7,13 @@ import type {
   HttpErrorValue,
   HttpRequestSpec,
   HttpResponse,
+  RecordsLoadSpec,
+  RecordsPage,
   SaveOutcome,
   SseEvent,
   SseSpec,
   SseSubscription,
+  TextFileSpec,
   WatchEvent,
   WatchSpec,
   WatchSubscription,
@@ -286,5 +289,36 @@ export class TauriHost implements HostBridge {
 
   log(level: string, fields: Readonly<Record<string, unknown>>): void {
     this.call<void>("log", { level, fields }).catch(() => undefined);
+  }
+
+  /** Runs a records command; host errors (plain strings over IPC) become `Error`s. */
+  private async records<T>(
+    cmd: string,
+    args: Record<string, unknown>,
+    signal: AbortSignal,
+  ): Promise<T> {
+    await this.queue;
+    if (signal.aborted) throw new Error("cancelled");
+    try {
+      return await this.call<T>(cmd, args);
+    } catch (e) {
+      throw new Error(errorMessage(e));
+    }
+  }
+
+  recordsLoad(spec: RecordsLoadSpec, signal: AbortSignal): Promise<RecordsPage> {
+    return this.records<RecordsPage>("records_load", { spec }, signal);
+  }
+
+  recordsAppend(file: string, row: unknown, signal: AbortSignal): Promise<number> {
+    return this.records<number>("records_append", { file, row }, signal);
+  }
+
+  recordsReadAll(file: string, signal: AbortSignal): Promise<readonly unknown[]> {
+    return this.records<unknown[]>("records_read_all", { file }, signal);
+  }
+
+  fileCreateText(spec: TextFileSpec, signal: AbortSignal): Promise<FileHandle> {
+    return this.records<FileHandle>("file_create_text", { spec }, signal);
   }
 }

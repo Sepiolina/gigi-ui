@@ -153,8 +153,63 @@ Declare behaviors in `behaviors { Kind name { settings } }`, at app level or in 
 | `HttpStream` | server-sent events from an `SSE` endpoint (`source: Api.endpoint`) | `message(v)`, `error(e)`, `closed` | `open(args)`, `close()` |
 | `FilePicker` | open and save files (station only) | | `open()`, `save_as(file, name)`, `read_text(file)` |
 | `FileWatcher` | new files in a folder (`dir: config.x`, `pattern`) | `file_ready(file)`, `error(e)` | `start()`, `stop()` |
+| `RecordStore` | records kept on the station PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `export(name)`; `count` |
 
 `toast`, `audio` and `log` are always available; don't declare them.
+
+### Saving records on the station PC
+
+`RecordStore` keeps every record in a file on the station PC, so an app works without a
+server. `rows` names a `local` (or `global`) list of a record type: the list shows the newest
+`show` records, and the record type sets the fields that are saved and the columns of the CSV
+export. `file` is a plain name (letters, digits, `-`, `_`); two stores with the same `file` must
+use the same record type (E2050).
+
+```gembarq
+type Check = {
+  serial as "Serial": String,
+  torque as "Torque (Nm)": Float,
+  checked_at as "Checked at": Timestamp,
+}
+
+station Check {
+  local {
+    records: List<Check> = []
+  }
+  behaviors {
+    RecordStore checks { file: "torque_checks", rows: local.records, show: 50 }
+  }
+  layout {
+    DataTable(rows: local.records, row_key: "serial") {
+      Column(title: "Serial", value: row.serial)
+    }
+  }
+  events {
+    on save.click as record drop_if_busy {
+      match await checks.add({ serial: local.serial, torque: local.torque, checked_at: now() }) {
+        Ok(_) => toast.success("Saved")
+        Err(e) => toast.error("Not saved: {e.message}")
+      }
+    }
+    on export.click drop_if_busy {
+      match await checks.export("torque_checks.csv") {
+        Ok(Saved(name)) => toast.success("Exported to {name}")
+        Ok(Cancelled) => stop
+        Err(e) => toast.error(e.message)
+      }
+    }
+  }
+}
+```
+
+- `add` saves first, then puts the record at the top of `rows`. Don't also `set local.records`.
+- `checks.count` is how many records the file holds (all of them, not only the shown ones).
+- The text in `as "…"` becomes the CSV column title. Timestamps are written as local time
+  (`2026-12-01 15:15:00`), and the CSV opens in Excel with Thai and other scripts intact.
+- On the station the files are in `[records] dir` of `station.toml` (default
+  `%ProgramData%\Gembarq\records\<app>\`). In Preview they live in memory; start them with a
+  `"records": { "torque_checks": [ … ] }` entry in the mocks file.
+- Adding a field later is safe: older records show the field as empty (`""`, `0`, `false`).
 
 ## APIs and mock answers
 

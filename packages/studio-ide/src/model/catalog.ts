@@ -242,6 +242,8 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   close: "Close",
   next: "Confirm the current step of",
   back: "Go back one step in",
+  add: "Save a record in",
+  export: "Export to CSV:",
 };
 
 /** Actions a new row can do, in the app scope or a station. */

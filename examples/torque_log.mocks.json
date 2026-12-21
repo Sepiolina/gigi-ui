@@ -1,0 +1,25 @@
+{
+  "scenarios": {
+    "default": {}
+  },
+  "records": {
+    "torque_checks": [
+      {
+        "Operator": "1042",
+        "Tool": "TW-07",
+        "Serial": "SN-0001",
+        "Torque (Nm)": 5.1,
+        "Result": "Pass",
+        "Checked at": "2026-12-01T08:15:00Z"
+      },
+      {
+        "Operator": "1042",
+        "Tool": "TW-07",
+        "Serial": "SN-0002",
+        "Torque (Nm)": 5.8,
+        "Result": "Fail",
+        "Checked at": "2026-12-01T08:21:00Z"
+      }
+    ]
+  }
+}

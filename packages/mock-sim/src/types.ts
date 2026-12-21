@@ -49,6 +49,11 @@ export interface MockScenarioFile {
   readonly files?: Readonly<Record<string, string>>;
   /** Optional `config` values for the preview (keys of the app's `config` block). */
   readonly config?: Readonly<Record<string, unknown>>;
+  /**
+   * Optional rows a `RecordStore` file starts with in Preview, oldest first:
+   * `{ "torque_checks": [{ "serial": "A1", "torque": 1.2 }] }` (A-44).
+   */
+  readonly records?: Readonly<Record<string, readonly unknown[]>>;
 }
 
 /** Something the simulator did, for Studio's trace viewer (RFC-001 §8.5). */
@@ -65,7 +70,8 @@ export type MockActivity =
     }
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
-  | { readonly kind: "dialog"; readonly detail: string };
+  | { readonly kind: "dialog"; readonly detail: string }
+  | { readonly kind: "records"; readonly detail: string };
 
 /** Options for constructing [`MockHost`]. */
 export interface MockHostOptions {

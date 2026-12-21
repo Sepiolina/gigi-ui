@@ -323,6 +323,9 @@ export class PreviewSession {
       case "dialog":
         this.push("mock", { kind: "mock:dialog", detail: a.detail });
         break;
+      case "records":
+        this.push("mock", { kind: "mock:records", detail: a.detail });
+        break;
     }
   }
 

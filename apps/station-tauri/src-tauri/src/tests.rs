@@ -150,6 +150,9 @@ headers = {{ "X-Api-Key" = "k" }}
 [watch]
 allowed_dirs = {{ drop_dir = "inbox" }}
 
+[records]
+dir = "records"
+
 [log]
 level = "warn"
 
@@ -259,6 +262,57 @@ api = "debug"
         json!({ "level": "info", "fields": { "msg": "hello", "category": "api", "token": "t" } }),
     )
     .unwrap();
+
+    // Records (A-44): saved under `[records] dir`, read back newest first, exported as a file.
+    let count = call(
+        &window,
+        "records_append",
+        json!({ "file": "checks", "row": { "serial": "SN-1" } }),
+    )
+    .unwrap();
+    assert_eq!(count, 1);
+    call(
+        &window,
+        "records_append",
+        json!({ "file": "checks", "row": { "serial": "SN-2" } }),
+    )
+    .unwrap();
+    let page = call(
+        &window,
+        "records_load",
+        json!({ "spec": { "scopeId": "app", "epoch": 0, "file": "checks", "limit": 1 } }),
+    )
+    .unwrap();
+    assert_eq!(page["count"], 2);
+    assert_eq!(page["rows"], json!([{ "serial": "SN-2" }]));
+    let all = call(&window, "records_read_all", json!({ "file": "checks" })).unwrap();
+    assert_eq!(all, json!([{ "serial": "SN-1" }, { "serial": "SN-2" }]));
+    assert!(
+        call(
+            &window,
+            "records_append",
+            json!({ "file": "../escape", "row": {} })
+        )
+        .is_err()
+    );
+    let records_dir = temp.path().join("records");
+    let app_dirs: Vec<_> = std::fs::read_dir(&records_dir).unwrap().flatten().collect();
+    assert_eq!(app_dirs.len(), 1, "one folder per app");
+    assert!(app_dirs[0].path().join("checks.jsonl").is_file());
+    let handle = call(
+        &window,
+        "file_create_text",
+        json!({ "spec": { "scopeId": "app", "epoch": 0, "name": "../checks.csv", "text": "a,b\r\n" } }),
+    )
+    .unwrap();
+    assert_eq!(handle["name"], "checks.csv");
+    let text = call(
+        &window,
+        "file_read_text",
+        json!({ "fileId": handle["id"], "maxBytes": 100 }),
+    )
+    .unwrap();
+    assert_eq!(text, "a,b\r\n");
     call(&window, "scope_close", json!({ "scopeId": "app" })).unwrap();
 
     // Reload, then boot again.

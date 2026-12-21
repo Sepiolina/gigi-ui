@@ -53,6 +53,7 @@ describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm (Node integration)", () 
       "examples/mes_station_rest.gembarq",
       "examples/tool_batch_processor.gembarq",
       "examples/guided_entry.gembarq",
+      "examples/torque_log.gembarq",
     ]) {
       const src = fs.readFileSync(path.join(repoRoot, rel), "utf8");
 

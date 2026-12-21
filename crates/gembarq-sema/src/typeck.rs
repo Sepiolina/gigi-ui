@@ -79,6 +79,8 @@ pub(crate) fn check(
         diagnostics,
         table: TypeTable::default(),
         stream_item_tys: HashMap::new(),
+        store_row_tys: HashMap::new(),
+        store_files: HashMap::new(),
         widget_row_tys: HashMap::new(),
         locals_env: Vec::new(),
     };
@@ -93,6 +95,10 @@ struct TypeChecker<'a> {
     table: TypeTable,
     /// `HttpStream` behavior instance → SSE endpoint's item type.
     stream_item_tys: HashMap<(WriterScope, BehaviorId), Ty>,
+    /// `RecordStore` instance → record type of its `rows` list (A-44).
+    store_row_tys: HashMap<(WriterScope, BehaviorId), Ty>,
+    /// `RecordStore.file` name → first record type seen for it (A-44).
+    store_files: HashMap<String, Ty>,
     /// Row-providing widget (`DataTable`, `LogView`) → inferred row element type.
     widget_row_tys: HashMap<WidgetId, Ty>,
     /// Active lexical variable type bindings (`let`, `for`, binders, pattern bindings).
@@ -608,6 +614,11 @@ impl<'a> TypeChecker<'a> {
         let ctx = CheckCtx::pure_reactive();
         let desc = self.registry.behavior(&bdef.kind);
 
+        if bdef.kind == "RecordStore" {
+            self.check_record_store(owner, bid, bdef);
+            return;
+        }
+
         for (pname, eid, prange) in &bdef.props {
             // Special handling for HttpStream.source (must reference an SSE endpoint)
             if bdef.kind == "HttpStream" && pname == "source" {
@@ -651,6 +662,121 @@ impl<'a> TypeChecker<'a> {
             let actual = self.check_expr(*eid, expected.as_ref(), &ctx);
             if let Some(exp) = expected {
                 self.expect_assignable(&actual, &exp, self.hir.exprs[*eid].range);
+            }
+        }
+    }
+
+    /// `RecordStore` (A-44): `file` is a plain name, `rows` is a state list of records whose
+    /// element type becomes the store's `Row`, and stores sharing a file keep the same fields.
+    fn check_record_store(&mut self, owner: WriterScope, bid: BehaviorId, bdef: &BehaviorDef) {
+        let ctx = CheckCtx::pure_reactive();
+        let mut file_name: Option<String> = None;
+        let mut row_ty: Option<Ty> = None;
+        for (pname, eid, prange) in &bdef.props {
+            match pname.as_str() {
+                "file" => {
+                    let ty = self.check_expr(*eid, Some(&Ty::String), &ctx);
+                    self.expect_assignable(&ty, &Ty::String, self.hir.exprs[*eid].range);
+                    match &self.hir.exprs[*eid].kind {
+                        ExprKind::StringLit { raw, interps, .. }
+                            if interps.is_empty() && is_plain_store_name(raw) =>
+                        {
+                            file_name = Some(raw.clone());
+                        }
+                        ExprKind::StringLit { interps, .. } if !interps.is_empty() => {
+                            self.diagnostics.push(Diagnostic::error(
+                                DiagnosticCode::E2050,
+                                *prange,
+                                "'file' must be fixed text without '{…}', so the records always go to the same file",
+                            ));
+                        }
+                        ExprKind::StringLit { .. } => {
+                            self.diagnostics.push(Diagnostic::error(
+                                DiagnosticCode::E2050,
+                                *prange,
+                                "'file' must be a plain name of letters, digits, '-' and '_', such as \"torque_checks\"",
+                            ));
+                        }
+                        _ => {
+                            self.diagnostics.push(Diagnostic::error(
+                                DiagnosticCode::E2050,
+                                *prange,
+                                "'file' must be a name in quotes, such as \"torque_checks\"",
+                            ));
+                        }
+                    }
+                }
+                "rows" => {
+                    let ty = self.check_expr(*eid, None, &ctx);
+                    let is_place = self.is_state_place(*eid);
+                    let elem = match &ty {
+                        Ty::List(elem) if matches!(**elem, Ty::Record(_)) => Some((**elem).clone()),
+                        Ty::Error => Some(Ty::Error),
+                        _ => None,
+                    };
+                    match (is_place, elem) {
+                        (true, Some(elem)) => row_ty = Some(elem),
+                        (false, _) => {
+                            self.diagnostics.push(Diagnostic::error(
+                                DiagnosticCode::E2050,
+                                *prange,
+                                "'rows' must be a 'local' or 'global' field that holds a list of records, such as local.records",
+                            ));
+                        }
+                        (true, None) => {
+                            self.diagnostics.push(Diagnostic::error(
+                                DiagnosticCode::E2050,
+                                *prange,
+                                format!(
+                                    "'rows' must hold a list of records (List<{{ ... }}>), found '{}'",
+                                    ty.display(self.hir)
+                                ),
+                            ));
+                        }
+                    }
+                }
+                "show" => {
+                    let ty = self.check_expr(*eid, Some(&Ty::Int), &ctx);
+                    self.expect_assignable(&ty, &Ty::Int, self.hir.exprs[*eid].range);
+                }
+                _ => {
+                    self.check_expr(*eid, None, &ctx);
+                }
+            }
+        }
+        let Some(row) = row_ty else {
+            return;
+        };
+        if let Some(file) = file_name
+            && !matches!(row, Ty::Error)
+        {
+            match self.store_files.get(&file) {
+                Some(first) if first != &row => {
+                    self.diagnostics.push(Diagnostic::error(
+                        DiagnosticCode::E2050,
+                        bdef.range,
+                        format!(
+                            "another record store already keeps \"{file}\" with different fields; use another 'file' name or the same record type"
+                        ),
+                    ));
+                }
+                Some(_) => {}
+                None => {
+                    self.store_files.insert(file, row.clone());
+                }
+            }
+        }
+        self.store_row_tys.insert((owner, bid), row);
+    }
+
+    /// Whether `eid` is a writable state place (`local.x`, `global.x`, or a field path under one).
+    fn is_state_place(&self, eid: ExprId) -> bool {
+        let mut cur = eid;
+        loop {
+            match &self.hir.exprs[cur].kind {
+                ExprKind::LocalField(_) | ExprKind::GlobalField(_) => return true,
+                ExprKind::Field { base, .. } => cur = *base,
+                _ => return false,
             }
         }
     }
@@ -1715,8 +1841,12 @@ impl<'a> TypeChecker<'a> {
                     // App / station / singleton behavior actions
                     ExprKind::Symbol(ResolvedSymbol::AppBehavior(bid)) => {
                         let kind = self.hir.app_behaviors[*bid].kind.clone();
+                        let row = self.store_row_tys.get(&(WriterScope::App, *bid)).cloned();
                         self.check_behavior_action(
-                            &kind,
+                            ActionOwner {
+                                kind: &kind,
+                                row_ty: row.as_ref(),
+                            },
                             &method_name,
                             args,
                             range,
@@ -1726,8 +1856,13 @@ impl<'a> TypeChecker<'a> {
                     }
                     ExprKind::Symbol(ResolvedSymbol::StationBehavior(bid)) => {
                         let kind = self.hir.station_behaviors[*bid].kind.clone();
+                        let owner = self.hir.station_behaviors[*bid].owner;
+                        let row = self.store_row_tys.get(&(owner, *bid)).cloned();
                         self.check_behavior_action(
-                            &kind,
+                            ActionOwner {
+                                kind: &kind,
+                                row_ty: row.as_ref(),
+                            },
                             &method_name,
                             args,
                             range,
@@ -1742,7 +1877,10 @@ impl<'a> TypeChecker<'a> {
                             .map(|d| d.kind.clone())
                             .unwrap_or_default();
                         self.check_behavior_action(
-                            &kind,
+                            ActionOwner {
+                                kind: &kind,
+                                row_ty: None,
+                            },
                             &method_name,
                             args,
                             range,
@@ -1786,13 +1924,14 @@ impl<'a> TypeChecker<'a> {
 
     fn check_behavior_action(
         &mut self,
-        kind: &str,
+        owner: ActionOwner<'_>,
         action_name: &str,
         args: &[ExprId],
         range: TextRange,
         is_awaited: bool,
         ctx: &CheckCtx,
     ) -> Ty {
+        let ActionOwner { kind, row_ty } = owner;
         let Some(desc) = self.registry.behavior(kind) else {
             for &a in args {
                 self.check_expr(a, None, ctx);
@@ -1847,15 +1986,20 @@ impl<'a> TypeChecker<'a> {
             ));
         }
 
+        // `Row` in a descriptor is the record type of this instance's `rows` (A-44).
+        let resolve = |raw: &str| match (raw.trim(), row_ty) {
+            ("Row", Some(row)) => row.clone(),
+            _ => parse_descriptor_ty(raw),
+        };
         for (i, &a) in args.iter().enumerate() {
-            let exp = act.args.get(i).map(|p| parse_descriptor_ty(&p.ty));
+            let exp = act.args.get(i).map(|p| resolve(&p.ty));
             let aty = self.check_expr(a, exp.as_ref(), ctx);
             if let Some(e) = exp {
                 self.expect_assignable(&aty, &e, self.hir.exprs[a].range);
             }
         }
 
-        parse_descriptor_ty(&act.return_ty)
+        resolve(&act.return_ty)
     }
 
     fn check_builtin_call(
@@ -2375,4 +2519,22 @@ fn mismatch_help(actual: &Ty, expected: &Ty, hir: &HirApp) -> Option<String> {
         ),
         _ => return None,
     })
+}
+
+/// The behavior an action is called on: its kind and, for a `RecordStore`, the row type that
+/// stands in for `Row` in the action's signature.
+#[derive(Clone, Copy)]
+struct ActionOwner<'a> {
+    kind: &'a str,
+    row_ty: Option<&'a Ty>,
+}
+
+/// `RecordStore.file` names: 1–64 letters, digits, `-` and `_` (A-44). The station uses the
+/// name as a file name, so nothing that could leave the records folder is allowed.
+fn is_plain_store_name(name: &str) -> bool {
+    !name.is_empty()
+        && name.len() <= 64
+        && name
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }

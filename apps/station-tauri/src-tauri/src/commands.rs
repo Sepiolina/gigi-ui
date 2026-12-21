@@ -6,6 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use gembarq_host::http::result_to_wire;
 use gembarq_host::logging::{AppEntry, LogLevel};
+use gembarq_host::records::{RecordsLoadSpec, RecordsPage};
 use gembarq_host::scope::FileHandle;
 use gembarq_host::station::{DropEvent, PackageInfo, PkgUpdate, SaveOutcome, Station};
 use gembarq_host::{BootError, BootInfo, SseEvent, SseOptions, SseSpec, StationHost};
@@ -305,6 +306,56 @@ pub async fn pkg_apply(host: Host<'_>) -> Result<(), String> {
     log::info!("reloading package");
     host.reload().await;
     Ok(())
+}
+
+/// Newest rows of a `RecordStore` file (A-44).
+#[tauri::command]
+pub async fn records_load(host: Host<'_>, spec: RecordsLoadSpec) -> Result<RecordsPage, String> {
+    let st = station(&host)?;
+    if !st.scopes.is_open(&spec.scope_id) {
+        return Err(format!("scope `{}` is not open", spec.scope_id));
+    }
+    tokio::task::spawn_blocking(move || st.records.load(&spec.file, spec.limit))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Appends one row to a `RecordStore` file and returns the new row count (A-44).
+#[tauri::command]
+pub async fn records_append(host: Host<'_>, file: String, row: Value) -> Result<u64, String> {
+    let st = station(&host)?;
+    tokio::task::spawn_blocking(move || st.records.append(&file, &row))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Every row of a `RecordStore` file, oldest first (A-44).
+#[tauri::command]
+pub async fn records_read_all(host: Host<'_>, file: String) -> Result<Vec<Value>, String> {
+    let st = station(&host)?;
+    tokio::task::spawn_blocking(move || st.records.read_all(&file))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// `fileCreateText` arguments.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TextFileSpec {
+    scope_id: String,
+    name: String,
+    text: String,
+}
+
+/// Keeps `text` as a file of the scope for a later `dialog_save_as` (record exports, A-44).
+#[tauri::command]
+pub fn file_create_text(host: Host<'_>, spec: TextFileSpec) -> Result<FileHandle, String> {
+    station(&host)?
+        .create_text_file(&spec.scope_id, &spec.name, &spec.text)
+        .map_err(|e| e.to_string())
 }
 
 /// Registers the channel that receives OS file drops.

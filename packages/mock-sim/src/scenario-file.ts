@@ -82,7 +82,7 @@ export function validateScenarioFile(json: unknown): string[] {
   const errors: string[] = [];
   if (!isObject(json)) return ["the file must be a JSON object"];
   for (const k of Object.keys(json)) {
-    if (!["scenarios", "files", "config"].includes(k)) errors.push(`unknown top-level field "${k}"`);
+    if (!["scenarios", "files", "config", "records"].includes(k)) errors.push(`unknown top-level field "${k}"`);
   }
   if (!isObject(json.scenarios)) {
     errors.push(`"scenarios" must be an object of named scenarios`);
@@ -107,6 +107,11 @@ export function validateScenarioFile(json: unknown): string[] {
     }
   }
   if (json.config !== undefined && !isObject(json.config)) errors.push(`"config" must be an object`);
+  if (json.records !== undefined) {
+    if (!isObject(json.records) || Object.values(json.records).some((v) => !Array.isArray(v))) {
+      errors.push(`"records" must map record file names to lists of rows`);
+    }
+  }
   return errors;
 }
 

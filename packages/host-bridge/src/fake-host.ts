@@ -1,3 +1,4 @@
+import { MemoryRecords } from "./memory-records.js";
 import type {
   DialogOpenSpec,
   DialogSaveAsSpec,
@@ -6,10 +7,13 @@ import type {
   HttpErrorValue,
   HttpRequestSpec,
   HttpResponse,
+  RecordsLoadSpec,
+  RecordsPage,
   SaveOutcome,
   SseEvent,
   SseSpec,
   SseSubscription,
+  TextFileSpec,
   WatchEvent,
   WatchSpec,
   WatchSubscription,
@@ -28,7 +32,11 @@ export type FakeHostLogEntry =
   | { readonly op: "watch_start"; readonly spec: WatchSpec }
   | { readonly op: "watch_stop"; readonly watchId: number }
   | { readonly op: "audio_play"; readonly cue: string }
-  | { readonly op: "log"; readonly level: string; readonly fields: Readonly<Record<string, unknown>> };
+  | { readonly op: "log"; readonly level: string; readonly fields: Readonly<Record<string, unknown>> }
+  | { readonly op: "records_load"; readonly spec: RecordsLoadSpec }
+  | { readonly op: "records_append"; readonly file: string; readonly row: unknown }
+  | { readonly op: "records_read_all"; readonly file: string }
+  | { readonly op: "file_create_text"; readonly spec: TextFileSpec };
 
 /** Pending in-flight HTTP request tracked by [`FakeHost`]. */
 export interface PendingHttpRequest {
@@ -78,6 +86,8 @@ export class FakeHost implements HostBridge {
   readonly openScopes = new Set<string>();
   readonly closedScopes = new Set<string>();
   readonly audioCues: string[] = [];
+  /** Record files kept in memory (`RecordStore`, A-44). */
+  readonly records = new MemoryRecords();
 
   private readonly pendingHttp = new Map<number, PendingHttpRequest>();
   private readonly queuedHttp = new Map<string, HttpResponse[]>();
@@ -379,5 +389,28 @@ export class FakeHost implements HostBridge {
 
   log(level: string, fields: Readonly<Record<string, unknown>>): void {
     this.logEntries.push({ op: "log", level, fields });
+  }
+
+  recordsLoad(spec: RecordsLoadSpec, _signal: AbortSignal): Promise<RecordsPage> {
+    this.logEntries.push({ op: "records_load", spec });
+    return this.records.load(spec);
+  }
+
+  recordsAppend(file: string, row: unknown, _signal: AbortSignal): Promise<number> {
+    this.logEntries.push({ op: "records_append", file, row });
+    return this.records.append(file, row);
+  }
+
+  recordsReadAll(file: string, _signal: AbortSignal): Promise<readonly unknown[]> {
+    this.logEntries.push({ op: "records_read_all", file });
+    return this.records.readAll(file);
+  }
+
+  fileCreateText(spec: TextFileSpec, _signal: AbortSignal): Promise<FileHandle> {
+    this.logEntries.push({ op: "file_create_text", spec });
+    return this.records.createText(spec).then((handle) => {
+      this.fileContents.set(handle.id, spec.text);
+      return handle;
+    });
   }
 }

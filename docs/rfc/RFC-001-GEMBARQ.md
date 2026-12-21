@@ -460,6 +460,7 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 | `toast` (singleton `Toast`) | app | `position`, `duration` | — | `info/success/warn/error(msg)` | — |
 | `log` (singleton `Log`, A-38) | app | — | — | `info/warn/error/debug(msg)`, written to the station log (§10.11) | — |
 | `InputFlow` (A-31) | station | `steps: [widget…]`, `auto_advance`, `back_on_empty`, `reopen_done` | `completed`, `step_changed(step)` | `next()`, `back()`, `restart()` | `step: Int`, `done: Bool` |
+| `RecordStore` (A-44) | app / station | `file: "plain_name"`, `rows: local.records` (a `List` of a record type), `show` | — | *`add(row)` → `Result<Unit, FileError>`*, *`export(name)` → `Result<SaveOutcome, FileError>`* | `count: Int` |
 
 **Guided-input widget props (A-31):** `TextInput` adds `pattern` (a regex the whole value must match), `max_length`, `hint` (help text under the field), `auto_advance` and `keep_value`; `NumberInput` adds `hint` and `keep_value`; `Select` and `Toggle` add `auto_advance` and `keep_value`. `pattern` and `max_length` also apply outside a flow (the browser limits the length and the field is marked invalid). `auto_advance` and `keep_value` only matter on a widget listed in an `InputFlow`'s `steps` (§9.11).
 
@@ -566,6 +567,7 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 | E2043 | `pattern` is not a string literal, uses `{…}` interpolation, or is not in the portable regex subset: literals, `.`, `\d \D \w \W \s \S \n \r \t`, escaped syntax characters, `[…]` classes and ranges, `(…)` and `(?:…)`, `\|`, and the quantifiers `* + ? {n} {n,} {n,m}` (lazy forms allowed). Inline flags, named groups, look-around, back-references, `\p{…}` and `\A`-style escapes are refused, so the pattern means the same in Rust and JavaScript. The pattern always matches the whole value (`^` and `$` are accepted but not needed). Literal braces in a DSL string are written doubled: `"[0-9]{{8}}"`. |
 | E2044 | A `TextInput` that auto-advances has neither `pattern` nor `max_length`, so it would never be known to be complete. |
 | W2045 | An auto-advancing `pattern` can match values of different lengths (e.g. `[A-Z]+`): the step moves on as soon as the shortest match is typed. Use a fixed length, add `max_length`, or confirm with Enter. |
+| E2050 | A `RecordStore` is set up wrong: `file` is not a plain name of letters, digits, `-` and `_`, or uses `{…}`; `rows` is not a `local`/`global` field holding a `List` of a record type; or two record stores keep the same file with different fields (A-44). |
 
 Every diagnostic carries a code, severity, primary span, secondary labels, notes, an optional help line and optional fix-its. Diagnostics are snapshot-tested (`tests/fixtures/sema/*.gembarq` + `.snap`).
 
@@ -1045,6 +1047,10 @@ The renderer shows the step number in a chip before the label (a lock when locke
 | `pkg_status` | `()` → `PackageInfo` | `Channel<PkgUpdate>` (`update_available` / `rejected`) |
 | `pkg_apply` | `()` → `()` (shuts the package down; the webview then calls `boot` again) | — |
 | `drop_subscribe` | `()` → `()` | `Channel<DropEvent>` (`{ x, y, files }`, physical pixels) |
+| `records_load` | `{ scope_id, file, limit }` → `{ rows, count }` (newest rows first; A-44) | — |
+| `records_append` | `{ file, row }` → row count (A-44) | — |
+| `records_read_all` | `{ file }` → rows, oldest first (A-44) | — |
+| `file_create_text` | `{ scope_id, name, text }` → `FileHandle` in the scope temp dir, for `dialog_save_as` (A-44) | — |
 
 **ScopeRegistry (Rust):** `HashMap<ScopeId, ScopeEntry { cancel: CancellationToken, children: Vec<ScopeId>, resources: Vec<ResourceId>, temp_dir: PathBuf }>`. Every request, stream, watcher and file handle is registered under the scope id that created it. `scope_close` cancels the token (all in-flight futures `select!` on it), closes streams, stops watchers and deletes the scope temp dir. Closing the app scope closes everything.
 
@@ -1077,6 +1083,13 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 - **Handles, not paths.** Dialogs run in Rust (`tauri-plugin-dialog` is used from Rust and **not exposed** to the webview). Selected files become `FileHandle { id, name, size, mime? }` registered under the calling scope. The webview never gets raw path access, and there is no `fs` plugin.
 - `save_as(file, name)` opens the native Save dialog and copies or moves the scope temp file to the chosen path. It returns `Saved(name)` or `Cancelled`.
 - **OS drag-and-drop:** Tauri v2 intercepts file drops at the window level and delivers paths plus a position. The host registers handles under the most recently opened scope that is still open (the current station scope) and sends `{ x, y, files }` on the channel registered with `drop_subscribe` (A-9). `runtime-svelte` hit-tests the position against `FileDropZone` bounds (DPI-scaled) to fire `<zone>.dropped(files)`. In Studio preview, HTML5 drop is used instead, through `MockHost`.
+
+### 10.5a RecordStore: records on the station PC (A-44)
+
+- `RecordStore` (app or station scope) keeps records in a JSON Lines file, `<[records] dir>/<app folder>/<file>.jsonl`. The app folder is the app's name in lower case with other characters turned into `_`. `file` is a plain name (1–64 letters, digits, `-`, `_`), checked by the compiler (E2050) and again by the host, so the webview never names a path.
+- `rows: local.records` binds a `local` or `global` `List` of a record type. That type sets the saved fields (by wire name, so `as "Column"` names a field) and the CSV columns. When the scope opens, the newest `show` rows (default 100) fill the list, newest first; `count` is how many the file holds.
+- `add(row)` appends one line and syncs it to disk before it returns `Ok(())`, then puts the row at the top of the list. A half-written last line (power loss) is skipped and closed off by the next append. `export(name)` reads every row, builds a CSV in the runtime (UTF-8 with BOM, CRLF, timestamps as local `YYYY-MM-DD HH:mm:ss`, values that start with `=`, `+`, `-` or `@` prefixed with `'`), keeps it as a scope file (`file_create_text`) and opens the Save dialog.
+- Rows saved before a field was added decode with that field's starting value (`""`, `0`, `false`, first enum variant). In Studio's Preview, `MockHost` keeps record files in memory for the session; `"records"` in the mocks file starts them.
 
 ### 10.6 FileWatcher
 
@@ -1161,6 +1174,9 @@ ca_file   = ""                              # optional extra CA
 
 [watch]
 allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
+
+[records]                                   # A-44; optional
+dir = 'D:\Gembarq\records'                 # default: %ProgramData%\Gembarq\records, /var/lib/gembarq/records
 
 [log]                                       # A-38; every key is optional
 level      = "info"                         # off | error | warn | info | debug | trace

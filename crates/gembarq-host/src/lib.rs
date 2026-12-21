@@ -21,6 +21,7 @@ pub mod http;
 pub mod logging;
 pub mod net;
 pub mod package;
+pub mod records;
 pub mod scope;
 pub mod sse;
 pub mod station;

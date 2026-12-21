@@ -1,5 +1,5 @@
 import type { HostBridge, HttpAuthSpec } from "@gembarq/host-bridge";
-import type { IrApp, IrBehaviorScope } from "@gembarq/ir-types";
+import type { IrApp, IrBehaviorScope, IrTy } from "@gembarq/ir-types";
 import type { Clock } from "./clock.js";
 import type { TraceLog } from "./trace.js";
 import type { RuntimeValue } from "./value.js";
@@ -140,6 +140,18 @@ export interface BehaviorContext {
   };
   /** Emits a toast notification through the runtime. */
   emitToast(severity: "info" | "success" | "warn" | "error", text: string): void;
+  /**
+   * Declared type of the state field a `writes` prop is bound to (`RecordStore.rows`, A-44), or
+   * `null` when the prop is not bound.
+   */
+  bindType(prop: string): IrTy | null;
+  /** Current value of the state field bound to `prop` (`null` when unbound). */
+  readBind(prop: string): RuntimeValue;
+  /**
+   * Writes the state field bound to `prop`, as a two-way widget binding does: renderers update
+   * and `change` events fire. Ignored once the behavior's scope has closed.
+   */
+  writeBind(prop: string, value: RuntimeValue): void;
   /** Emits a behavior trigger into the runtime dispatcher FIFO. */
   emit(event: string, binders?: readonly RuntimeValue[]): void;
 }

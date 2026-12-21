@@ -1,0 +1,34 @@
+app "Torque" version "0.1.0" start Main
+
+type Check = { serial: String, torque: Float, at: Timestamp }
+
+station Main {
+  local {
+    serial: String = ""
+    records: List<Check> = []
+  }
+  behaviors {
+    RecordStore checks { file: "torque_checks", rows: local.records, show: 20 }
+  }
+  layout {
+    TextInput#serial_in(label: "Serial", bind: local.serial)
+    Button#save(text: "Save")
+    Button#export(text: "Export")
+    Text(text: "{checks.count} saved")
+  }
+  events {
+    on save.click {
+      match await checks.add({ serial: local.serial, torque: 1.5, at: now() }) {
+        Ok(_) => toast.success("Saved")
+        Err(e) => toast.error("Not saved: {e.message}")
+      }
+    }
+    on export.click {
+      match await checks.export("torque.csv") {
+        Ok(Saved(name)) => toast.success("Saved {name}")
+        Ok(Cancelled) => stop
+        Err(e) => toast.error(e.message)
+      }
+    }
+  }
+}

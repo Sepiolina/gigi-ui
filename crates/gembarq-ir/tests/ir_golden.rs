@@ -179,3 +179,38 @@ fn input_flow_steps_lower_to_widget_refs() {
         insta::assert_snapshot!("input_flow", doc);
     });
 }
+
+#[test]
+fn record_store_rows_lower_to_a_bind() {
+    let (ir, _canonical, digest) = compile_example("examples/torque_log.gembarq");
+    let st = &ir.stations[0];
+    let store = st
+        .behaviors
+        .iter()
+        .find(|b| b.kind == "RecordStore")
+        .expect("record store");
+    let slot = st
+        .locals
+        .iter()
+        .position(|l| l.name == "records")
+        .expect("records local") as u32;
+    assert_eq!(
+        store.binds.get("rows"),
+        Some(&gembarq_ir::IrPlace::Local {
+            slot,
+            fields: Vec::new()
+        })
+    );
+    assert!(
+        !store.props.contains_key("rows"),
+        "a bound prop is not also a value"
+    );
+    assert!(ir.requires.host_capabilities.iter().any(|c| c == "records"));
+
+    // Golden IR consumed by the TypeScript runtime tests (`record-store.test.ts`).
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("record_store", doc);
+    });
+}

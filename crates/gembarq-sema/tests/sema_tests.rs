@@ -63,10 +63,11 @@ fn run_sema_fixture(name: &str, expected_codes: &[DiagnosticCode]) {
 
 #[test]
 fn reference_apps_resolve_with_zero_diagnostics() {
-    for rel in [
-        "examples/mes_station_rest.gembarq",
-        "examples/tool_batch_processor.gembarq",
-        "examples/guided_entry.gembarq",
+    for (rel, stations) in [
+        ("examples/mes_station_rest.gembarq", 2),
+        ("examples/tool_batch_processor.gembarq", 2),
+        ("examples/guided_entry.gembarq", 2),
+        ("examples/torque_log.gembarq", 1),
     ] {
         let src = fs::read_to_string(repo_root().join(rel))
             .expect("read reference app")
@@ -80,7 +81,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
             render_diagnostics(&src, &res.diagnostics)
         );
         assert!(res.hir.start_station.is_some());
-        assert_eq!(res.hir.stations.len(), 2);
+        assert_eq!(res.hir.stations.len(), stations, "{rel} station count");
     }
 }
 
@@ -283,6 +284,16 @@ fn fixture_fail_e204x_input_flow() {
             DiagnosticCode::W2045,
         ],
     );
+}
+
+#[test]
+fn fixture_pass_record_store() {
+    run_sema_fixture("pass_record_store", &[]);
+}
+
+#[test]
+fn fixture_fail_e2050_record_store() {
+    run_sema_fixture("fail_e2050_record_store", &[DiagnosticCode::E2050]);
 }
 
 #[test]

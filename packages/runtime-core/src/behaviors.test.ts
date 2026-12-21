@@ -214,6 +214,9 @@ describe("PR-08 KeyInput USB-wedge & Thai-layout decoding (RFC-001 §10.7, D-09)
       keySource,
       resolveApiRequestMeta: () => ({ headers: {}, auth: { kind: "none" } }),
       emitToast: () => {},
+      bindType: () => null,
+      readBind: () => null,
+      writeBind: () => {},
       emit: (ev, binders = []) => {
         if (ev === "scan") scans.push(String(binders[0]));
         if (ev === "hotkey") {
@@ -294,6 +297,9 @@ describe("PR-08 KeyInput USB-wedge & Thai-layout decoding (RFC-001 §10.7, D-09)
       keySource,
       resolveApiRequestMeta: () => ({ headers: {}, auth: { kind: "none" } }),
       emitToast: () => {},
+      bindType: () => null,
+      readBind: () => null,
+      writeBind: () => {},
       emit: (ev, binders = []) => {
         if (ev === "scan") scans.push(String(binders[0]));
       },

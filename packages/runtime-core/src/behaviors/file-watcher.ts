@@ -74,7 +74,7 @@ export const fileWatcherBehavior: BehaviorDefinition = {
           if (ev.kind === "file_ready") {
             ctx.emit("file_ready", [makeFileValue(ev.file)]);
           } else {
-            ctx.emit("error", [makeTagged("IoError", [ev.message])]);
+            ctx.emit("error", [makeTagged("Io", [ev.message])]);
           }
         },
         controller.signal,

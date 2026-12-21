@@ -651,6 +651,35 @@ export type IrPathSegment =
       seg: "param";
     };
 /**
+ * Assignable state place (`global.x.y` or `local.z`).
+ *
+ * This interface was referenced by `IrApp`'s JSON-Schema
+ * via the `definition` "IrPlace".
+ */
+export type IrPlace =
+  | {
+      /**
+       * Optional nested field names.
+       */
+      fields: string[];
+      scope: "global";
+      /**
+       * Global slot index.
+       */
+      slot: number;
+    }
+  | {
+      /**
+       * Optional nested field names.
+       */
+      fields: string[];
+      scope: "local";
+      /**
+       * Station-local slot index.
+       */
+      slot: number;
+    };
+/**
  * Executable statement/action in an event handler body (RFC-001 §7.1, §9.5).
  *
  * This interface was referenced by `IrApp`'s JSON-Schema
@@ -934,35 +963,6 @@ export type IrAction =
        * @maxItems 2
        */
       src: [number, number];
-    };
-/**
- * Assignable state place (`global.x.y` or `local.z`).
- *
- * This interface was referenced by `IrApp`'s JSON-Schema
- * via the `definition` "IrPlace".
- */
-export type IrPlace =
-  | {
-      /**
-       * Optional nested field names.
-       */
-      fields: string[];
-      scope: "global";
-      /**
-       * Global slot index.
-       */
-      slot: number;
-    }
-  | {
-      /**
-       * Optional nested field names.
-       */
-      fields: string[];
-      scope: "local";
-      /**
-       * Station-local slot index.
-       */
-      slot: number;
     };
 /**
  * Per-handler concurrency policy (RFC-001 §9.4).
@@ -1324,6 +1324,12 @@ export interface IrAppScope {
  * via the `definition` "IrBehavior".
  */
 export interface IrBehavior {
+  /**
+   * State places the behavior writes (`RecordStore { rows: local.records }`, A-44). Left out of the JSON when empty, so apps without one keep their digests.
+   */
+  binds?: {
+    [k: string]: IrPlace;
+  };
   /**
    * Zero-based ID within its owning scope (`app_scope` or `station`).
    */

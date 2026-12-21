@@ -917,6 +917,13 @@
     "IrBehavior": {
       "description": "Behavior instance declaration (`Timer refresh { ... }`).",
       "properties": {
+        "binds": {
+          "additionalProperties": {
+            "$ref": "#/definitions/IrPlace"
+          },
+          "description": "State places the behavior writes (`RecordStore { rows: local.records }`, A-44). Left out of the JSON when empty, so apps without one keep their digests.",
+          "type": "object"
+        },
         "id": {
           "description": "Zero-based ID within its owning scope (`app_scope` or `station`).",
           "format": "uint32",

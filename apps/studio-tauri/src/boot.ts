@@ -28,6 +28,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       mes_station_rest: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
       tool_batch_processor: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
       guided_entry: (await import("../../../examples/guided_entry.gembarq?raw")).default,
+      torque_log: (await import("../../../examples/torque_log.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
     const files: Record<string, string> = Object.fromEntries(
@@ -36,13 +37,14 @@ export async function pickHost(search: string): Promise<StudioHost> {
     // Scenarios for Live Preview (RFC-001 §8.5) sit next to the source.
     files["mes_station_rest.mocks.json"] = (await import("../../../examples/mes_station_rest.mocks.json?raw")).default;
     files["tool_batch_processor.mocks.json"] = (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default;
+    files["torque_log.mocks.json"] = (await import("../../../examples/torque_log.mocks.json?raw")).default;
     const name = `${example}.gembarq`;
     return new MemoryStudioHost(files, name in files ? name : null);
   }
   return new BrowserStudioHost();
 }
 
-/** The three reference apps, offered on the welcome screen as unsaved copies (A-33). */
+/** The reference apps, offered on the welcome screen as unsaved copies (A-33). */
 export const EXAMPLES: readonly StudioExample[] = [
   {
     id: "mes_station_rest",
@@ -67,5 +69,14 @@ export const EXAMPLES: readonly StudioExample[] = [
     title: "Guided entry (InputFlow)",
     blurb: "Fields that unlock one after another as the operator fills them",
     load: async () => ({ source: (await import("../../../examples/guided_entry.gembarq?raw")).default }),
+  },
+  {
+    id: "torque_log",
+    title: "Torque log (records on the PC)",
+    blurb: "Checks saved on the station PC without a server, shown in a table and exported to CSV",
+    load: async () => ({
+      source: (await import("../../../examples/torque_log.gembarq?raw")).default,
+      mocks: (await import("../../../examples/torque_log.mocks.json?raw")).default,
+    }),
   },
 ];

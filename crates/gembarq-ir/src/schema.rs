@@ -434,6 +434,10 @@ pub struct IrBehavior {
     pub name: String,
     /// Evaluated configuration properties.
     pub props: BTreeMap<String, IrExpr>,
+    /// State places the behavior writes (`RecordStore { rows: local.records }`, A-44). Left out
+    /// of the JSON when empty, so apps without one keep their digests.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub binds: BTreeMap<String, IrPlace>,
     /// Original source byte span.
     pub src: SrcSpan,
 }
