@@ -1,0 +1,16 @@
+{
+  "click": "When {name} is pressed",
+  "submit": "When Enter is pressed in {name}",
+  "changed": "When {name} changes",
+  "row_selected": "When a row of {name} is picked",
+  "dropped": "When files are dropped on {name}",
+  "scan": "When {name} reads a code",
+  "hotkey": "When a key is pressed",
+  "tick": "Every time {name} ticks",
+  "message": "When {name} gets a message",
+  "closed": "When {name} closes",
+  "error": "When {name} fails",
+  "file_ready": "When {name} sees a new file",
+  "completed": "When {name} is finished",
+  "step_changed": "When {name} moves to another step"
+}

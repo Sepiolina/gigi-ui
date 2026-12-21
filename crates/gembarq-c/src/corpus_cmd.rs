@@ -24,25 +24,10 @@ use gembarq_edit::{Engine, OffsetEncoding, ViewModel, flow_model};
 use gembarq_sema::DiagnosticCode;
 use serde_json::{Value, json};
 
-/// The helper's system message. Studio's copy (`packages/studio-ide/src/model/helper.ts`) is
-/// checked against this one by a test, so training and use see the same words.
-pub const LANGUAGE_SHEET: &str = r#"You edit one event of a Gembarq station app. Gembarq is a small language for factory screens.
-Event: on <trigger> [as label] [drop_if_busy|cancel_previous|queue] [when <condition>] { statements }
-Triggers: station.enter, station.exit, <widget>.click, <widget>.changed(v), <behavior>.<event>(args), change local.x
-Statements, one per line:
-  set local.x = value   set local.n += 1   reset local.x   let name = value
-  goto Station   stop   wait 2s
-  when cond { ... } else when cond { ... } else { ... }
-  match value { Pattern => statement ... }   (one arm per line; a block arm is Pattern => { ... })
-  for item in list { ... }
-  toast.info("text")  toast.error("text")  audio.play(Cue.Pass)
-  log.info("text {local.x}")  log.warn("text")  log.error("text")  log.debug("text")   (to the station log)
-API calls take time: match await Api.endpoint(args) { Ok(r) => ...  Err(e) => ... }
-Values: local.x, global.x, config.x, "text {local.x}", 3, 2.5, true, none, Enum.Value, [a, b], { field: v }
-Optional values (T?): x ?? fallback, or match x { Some(v) => ...  None => ... }
-Operators: + - * / == != < <= > >= and or not. Keywords such as start, title, type cannot be names.
-Only use names listed under "Names in scope".
-Reply with the whole new event in one ```gembarq block and nothing else."#;
+/// The helper's system message, from `language-sheet.txt`. `node scripts/codegen-ir.mjs` copies
+/// the same file into Studio (`packages/studio-ide/src/model/language-sheet.generated.ts`), so
+/// training and use see the same words.
+pub const LANGUAGE_SHEET: &str = include_str!("language-sheet.txt").trim_ascii_end();
 
 /// `gembarq-c corpus [--out <file.jsonl>] [--eval-every <n>] <file-or-dir...>`
 pub fn cmd_corpus(args: &[String]) -> ExitCode {

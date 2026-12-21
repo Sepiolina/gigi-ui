@@ -1,5 +1,6 @@
 {
   "kind": "Timer",
+  "noun": { "word": "timer" },
   "version": 1,
   "singleton": null,
   "scopes": ["app", "station"],

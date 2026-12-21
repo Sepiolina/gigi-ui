@@ -16,11 +16,11 @@ See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[
   - `gembarq-edit` — lossless visual-to-text CST edit engine
   - `gembarq-pkg` — `.gembarq.pkg` envelope (`gembarq-pkg-v1`), JCS, `blake3`, Ed25519, `TrustVerifier`
   - `gembarq-host` — Tauri-agnostic host services (`ApiTransport`, `PackageSource`, HTTP, files, watcher, audio, `ScopeRegistry`)
-  - `gembarq-c` — CLI binary (`check`, `fmt`, `build`, `pack`, `sign`, `verify`, `keygen`, `inspect`)
+  - `gembarq-c` — CLI binary (`check`, `fmt`, `build`, `explain`, `doc`, `corpus`, `schema`, `pack`, `sign`, `verify`, `keygen`, `inspect`)
   - `gembarq-wasm` — WASM facade for Gembarq Studio
 - `packages/` — TypeScript & Svelte 5 packages (`@gembarq/ir-types`, `@gembarq/host-bridge`, `@gembarq/runtime-core`, `@gembarq/runtime-svelte`, `@gembarq/mock-sim`, `@gembarq/studio-ide`)
 - `apps/` — Desktop shells (`station-tauri`, `studio-tauri`; Rust `src-tauri` added in PR-12 / PR-14)
-- `examples/` — Reference `.gembarq` applications ([MES station](examples/mes_station_rest.gembarq), [Batch processor](examples/tool_batch_processor.gembarq))
+- `examples/` — Reference `.gembarq` applications ([MES station](examples/mes_station_rest.gembarq), [Batch processor](examples/tool_batch_processor.gembarq), [Guided entry](examples/guided_entry.gembarq) with `InputFlow`)
 - `tests/` — Shared parser/formatter/sema/IR golden fixtures and runtime conformance scenarios
 
 ## Local Prerequisites
@@ -34,15 +34,41 @@ See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[
 
 ## Common Commands
 
+Run these from the repository root after `pnpm install`.
+
+| Command | What it does |
+| --- | --- |
+| `pnpm dev` | Builds the WASM engine if the Rust sources changed, starts Studio at http://localhost:1430, and rebuilds the engine whenever you change a compiler crate. `--no-watch` turns the rebuilding off. |
+| `pnpm wasm` | Builds the WASM engine (`target/wasm-pkg` for Node tests, `target/wasm-web` for Studio) and records the hash of the Rust sources it was built from. |
+| `pnpm e2e` | Rebuilds the engine if needed and runs Studio's Playwright suite. |
+| `pnpm goldens` | Rewrites every golden file from the current code: generated TypeScript, compiler snapshots and the reference-app digests. Add `--pkg` for the package vectors and `--e2e` for the Playwright golden. It ends with the list of files that changed, for you to review. |
+| `pnpm run ci` | Runs what CI runs, read from `.github/workflows/ci.yml`. Pick jobs with `pnpm run ci -- rust web`, and see them with `pnpm run ci -- --list`. (Plain `pnpm ci` is a pnpm command of its own, so `run` is needed.) |
+| `pnpm test`, `pnpm lint`, `pnpm typecheck` | The TypeScript checks for every package. |
+| `pnpm codegen:ir` | Regenerates the IR schema, descriptors, edit types and the helper's language sheet for TypeScript. |
+
+When a test says *"The WASM build in target/wasm-pkg is older than crates/…; run `pnpm wasm`"*, the Rust code changed after the last engine build.
+
+Rust only:
+
 ```sh
-# Rust checks
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
-
-# Frontend / TS checks
-pnpm install
-pnpm -r typecheck
-pnpm -r lint
-pnpm -r test
 ```
+
+## The `gembarq-c` compiler
+
+```sh
+cargo run -p gembarq-c -- check examples/guided_entry.gembarq        # errors and warnings; --strict makes warnings errors
+cargo run -p gembarq-c -- explain E2001                              # what a diagnostic means and how to fix it
+cargo run -p gembarq-c -- doc --out docs-out examples/mes_station_rest.gembarq   # app documentation with diagrams
+cargo run -p gembarq-c -- corpus --out corpus.jsonl examples/                     # training data for the small helper model
+cargo run -p gembarq-c -- build --pretty examples/guided_entry.gembarq            # the IR Studio and Station run
+```
+
+`gembarq-c --help` lists every command and option.
+
+## One place for each fact
+
+- **Built-in behaviors and widgets:** one JSON file per behavior in `crates/gembarq-behaviors/descriptors/behaviors/`, plus `widgets.json`. Adding a behavior is adding a file; the compiler, the tests and Studio follow. Each kind's plain-word noun (`Select` → "list") is in its descriptor, and the wording of each trigger is in `trigger-words.json`.
+- **The helper's language sheet:** `crates/gembarq-c/src/language-sheet.txt`, used by `gembarq-c corpus` and copied into Studio by `pnpm codegen:ir`. The `codegen-drift` CI job fails if the copy is out of date.

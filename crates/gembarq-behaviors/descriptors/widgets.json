@@ -105,6 +105,7 @@
     },
     {
       "kind": "Button",
+      "noun": { "word": "button" },
       "container": false,
       "provides_row": false,
       "props": {
@@ -118,6 +119,7 @@
     },
     {
       "kind": "TextInput",
+      "noun": { "word": "field", "also": ["input", "box"] },
       "container": false,
       "provides_row": false,
       "props": {
@@ -139,6 +141,7 @@
     },
     {
       "kind": "NumberInput",
+      "noun": { "word": "field", "also": ["input", "box"] },
       "container": false,
       "provides_row": false,
       "props": {
@@ -157,6 +160,7 @@
     },
     {
       "kind": "Select",
+      "noun": { "word": "list", "also": ["select", "choice", "picker"] },
       "container": false,
       "provides_row": false,
       "props": {
@@ -172,6 +176,7 @@
     },
     {
       "kind": "Toggle",
+      "noun": { "word": "switch" },
       "container": false,
       "provides_row": false,
       "props": {
@@ -186,6 +191,7 @@
     },
     {
       "kind": "DataTable",
+      "noun": { "word": "table" },
       "container": true,
       "provides_row": true,
       "props": {
@@ -225,6 +231,7 @@
     },
     {
       "kind": "FileDropZone",
+      "noun": { "word": "drop zone" },
       "container": false,
       "provides_row": false,
       "props": {

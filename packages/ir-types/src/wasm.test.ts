@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Ajv } from "ajv";
 import { describe, expect, it } from "vitest";
-import type { IrApp } from "./index.js";
+import { BUILTIN_DESCRIPTORS, type IrApp } from "./index.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
@@ -39,7 +39,7 @@ describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm (Node integration)", () 
     };
     expect(versions.lang_version).toBe(1);
     expect(versions.ir_version).toBe(1);
-    expect(versions.behavior_count).toBe(10);
+    expect(versions.behavior_count).toBe(Object.keys(BUILTIN_DESCRIPTORS.behaviors).length);
 
     const schema = JSON.parse(wasm.ir_schema_json()) as Record<string, unknown>;
     const ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false });
@@ -102,7 +102,11 @@ describe.runIf(requireWasm || hasWasmPkg)("gembarq-wasm (Node integration)", () 
       behaviors: Record<string, unknown>;
       widgets: Record<string, unknown>;
     };
-    expect(Object.keys(desc.behaviors)).toHaveLength(10);
-    expect(Object.keys(desc.widgets)).toHaveLength(22);
+    expect(Object.keys(desc.behaviors).sort()).toEqual(
+      Object.keys(BUILTIN_DESCRIPTORS.behaviors).sort(),
+    );
+    expect(Object.keys(desc.widgets).sort()).toEqual(
+      Object.keys(BUILTIN_DESCRIPTORS.widgets).sort(),
+    );
   });
 });

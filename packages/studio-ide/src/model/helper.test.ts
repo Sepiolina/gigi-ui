@@ -79,9 +79,8 @@ describe("helper text handling", () => {
     const text = "s {\n    /// Doc.\n    on a.click {\n      stop\n    }\n}";
     const from = text.indexOf("///");
     expect(eventSource(text, { from, to: text.lastIndexOf("}") - 1 })).toBe("/// Doc.\non a.click {\n  stop\n}");
-    const rust = readRepoFile("crates/gembarq-c/src/corpus_cmd.rs");
-    const m = /pub const LANGUAGE_SHEET: &str = r#"([\s\S]*?)"#;/.exec(rust);
-    expect(m?.[1]).toBe(LANGUAGE_SHEET);
+    // Generated from the file `gembarq-c corpus` reads; run `pnpm codegen:ir` after editing it.
+    expect(LANGUAGE_SHEET).toBe(readRepoFile("crates/gembarq-c/src/language-sheet.txt").trimEnd());
   });
 
   it("diffs lines", () => {

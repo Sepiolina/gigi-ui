@@ -22,7 +22,7 @@ export * from "./log.js";
 export * from "./timer.js";
 export * from "./toast.js";
 
-/** Creates a [`BehaviorRegistry`] populated with all 10 built-in v1 behaviors (RFC-001 §10.9, A-31, A-38). */
+/** Creates a [`BehaviorRegistry`] populated with every built-in v1 behavior (RFC-001 §10.9, A-31, A-38). */
 export function createDefaultBehaviorRegistry(): BehaviorRegistry {
   return new BehaviorRegistry()
     .register(audioCueBehavior)
