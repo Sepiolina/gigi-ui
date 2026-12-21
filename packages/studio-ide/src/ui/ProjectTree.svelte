@@ -25,7 +25,7 @@
     const out: OutlineItem[] = [];
     for (const item of list) {
       const children = filterItems(item.children, q);
-      const hit = item.kind !== "group" && `${item.label} ${item.detail ?? ""}`.toLowerCase().includes(q);
+      const hit = item.kind !== "group" && `${item.label} ${item.detail ?? ""} ${item.hint ?? ""}`.toLowerCase().includes(q);
       if (hit) out.push(item);
       else if (children.length) out.push({ ...item, children });
     }
@@ -65,7 +65,7 @@
           <span class="twisty"></span>
         {/if}
         {#if item.path !== undefined}
-          <button class="label" onclick={() => onSelect(item)} title={item.label}>
+          <button class="label" onclick={() => onSelect(item)} title={item.hint ? `${item.label} (${item.hint})` : item.label}>
             {#if item.kind === "widget"}
               <span class="tree-icon glyph" aria-hidden="true">{widgetInfo(item.label.split(" ")[0] ?? "").icon}</span>
             {:else}

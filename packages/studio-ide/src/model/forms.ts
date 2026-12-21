@@ -1,0 +1,340 @@
+/**
+ * Fill-in-the-blank forms for the Event Sheet (A-47): a simple action or condition as a sentence
+ * with a control for each blank, so adding or changing one needs no code. The source text stays
+ * the one truth: a form is read from it ({@link formFor}) and writes it back ({@link Form.with}).
+ * Anything a form cannot show in full stays code. Pure: no DOM.
+ */
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
+import type { ViewModel } from "@gembarq/ir-types/edit";
+import { BUILTIN_ENUMS, condSubjects, enumVariants, nameWords, nounWords, type CondSubject, type PickItem } from "./catalog.js";
+import type { PlaceScope } from "./complete.js";
+
+/** An empty blank in a source. */
+export const BLANK = "…";
+
+export interface FormOption {
+  readonly src: string;
+  readonly label: string;
+  readonly group?: string;
+}
+
+export type FormPart =
+  | { readonly kind: "text"; readonly text: string }
+  | { readonly kind: "choice"; readonly id: string; readonly label: string; readonly options: readonly FormOption[]; readonly src: string }
+  | { readonly kind: "value"; readonly id: string; readonly label: string; readonly ty: string; readonly src: string };
+
+export interface Form {
+  readonly parts: readonly FormPart[];
+  /** The source with one blank changed (others are cleared when they no longer fit). */
+  with(id: string, src: string): string;
+}
+
+const text = (t: string): FormPart => ({ kind: "text", text: t });
+const choice = (id: string, label: string, options: readonly FormOption[], src: string): FormPart => ({ kind: "choice", id, label, options, src });
+const value = (id: string, label: string, ty: string, src: string): FormPart => ({ kind: "value", id, label, ty, src });
+
+/** Splits call arguments on top-level commas, keeping empty blanks. */
+export function splitArgs(src: string): string[] {
+  const out: string[] = [];
+  let depth = 0;
+  let from = 0;
+  let quote = false;
+  for (let i = 0; i < src.length; i++) {
+    const c = src[i]!;
+    if (quote) {
+      if (c === "\\") i++;
+      else if (c === '"') quote = false;
+    } else if (c === '"') quote = true;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === "," && depth === 0) {
+      out.push(src.slice(from, i).trim());
+      from = i + 1;
+    }
+  }
+  const last = src.slice(from).trim();
+  if (last || out.length) out.push(last);
+  return out;
+}
+
+/** `and`, `or` or a comma outside quotes and brackets: more than one condition. */
+function compound(src: string): boolean {
+  const bare = src.replace(/"(?:[^"\\]|\\.)*"/g, '""').replace(/\([^()]*\)/g, "()");
+  return /\b(and|or|is)\b|,/.test(bare);
+}
+
+function placeLabel(src: string): string {
+  const [scope, name] = src.split(".") as [string, string];
+  return scope === "global" ? `${nameWords(name)} (whole app)` : nameWords(name);
+}
+
+const TOAST: readonly FormOption[] = [
+  { src: "info", label: "a message" }, { src: "success", label: "good news" }, { src: "warn", label: "a warning" }, { src: "error", label: "a problem" },
+];
+const LOG: readonly FormOption[] = [
+  { src: "info", label: "a line" }, { src: "warn", label: "a warning" }, { src: "error", label: "an error" }, { src: "debug", label: "a detail" },
+];
+const SET_OPS: readonly FormOption[] = [{ src: "=", label: "to" }, { src: "+=", label: "up by" }, { src: "-=", label: "down by" }];
+
+function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog): Form | null {
+  const s = src.trim();
+  let m: RegExpExecArray | null;
+  if ((m = /^set\s+([\w.]+)\s*(=|\+=|-=)\s*([\s\S]+)$/.exec(s))) {
+    const [, place, op, v] = m as unknown as [string, string, string, string];
+    const all = scope.places();
+    const ty = all.find((p) => p.src === place)?.ty;
+    if (ty === undefined) return null;
+    const num = ty === "Int" || ty === "Float";
+    if (op !== "=" && !num) return null;
+    return {
+      parts: [
+        text("Set"),
+        choice("place", "What to set", all.map((p) => ({ src: p.src, label: placeLabel(p.src), group: p.src.startsWith("local.") ? "This screen" : "Whole app" })), place),
+        num ? choice("op", "How", SET_OPS, op) : text("to"),
+        value("value", "New value", ty, v),
+      ],
+      with: (id, x) => {
+        if (id === "place") {
+          const same = all.find((p) => p.src === x)?.ty === ty;
+          return `set ${x} ${same ? op : "="} ${same ? v : BLANK}`;
+        }
+        return id === "op" ? `set ${place} ${x} ${v}` : `set ${place} ${op} ${x}`;
+      },
+    };
+  }
+  if ((m = /^reset\s+([\w.]+)$/.exec(s))) {
+    const place = m[1]!;
+    const all = scope.places();
+    if (!all.some((p) => p.src === place)) return null;
+    return { parts: [text("Put"), choice("place", "What to reset", all.map((p) => ({ src: p.src, label: placeLabel(p.src) })), place), text("back to how it started")], with: (_, x) => `reset ${x}` };
+  }
+  if ((m = /^goto\s+(\w+)$/.exec(s))) {
+    const to = m[1]!;
+    if (!view.stations.some((x) => x.name === to)) return null;
+    return { parts: [text("Go to the screen"), choice("screen", "Screen", view.stations.map((x) => ({ src: x.name, label: x.name })), to)], with: (_, x) => `goto ${x}` };
+  }
+  if ((m = /^wait\s+(\S+)$/.exec(s))) return { parts: [text("Wait"), value("time", "How long", "Duration", m[1]!)], with: (_, x) => `wait ${x}` };
+  if ((m = /^(toast|log)\.(info|success|warn|error|debug)\(([\s\S]*)\)$/.exec(s))) {
+    const [, obj, level, arg] = m as unknown as [string, string, string, string];
+    if (splitArgs(arg).length !== 1) return null;
+    const v = arg.trim() === `"${BLANK}"` ? BLANK : arg.trim();
+    return {
+      parts: [text(obj === "toast" ? "Show" : "Write"), choice("level", "Kind", obj === "toast" ? TOAST : LOG, level), text(obj === "toast" ? "that says" : "in the log:"), value("text", "Words", "String", v)],
+      with: (id, x) => (id === "level" ? `${obj}.${x}(${v})` : `${obj}.${level}(${x})`),
+    };
+  }
+  if ((m = /^audio\.play\((Cue\.\w+)\)$/.exec(s))) {
+    return { parts: [text("Play the sound"), choice("cue", "Sound", BUILTIN_ENUMS["Cue"]!.map((c) => ({ src: `Cue.${c}`, label: c })), m[1]!)], with: (_, x) => `audio.play(${x})` };
+  }
+  if ((m = /^match\s+await\s+(\w+)\.(\w+)\(([\s\S]*?)\)\s*(\{\n[\s\S]*)$/.exec(s))) {
+    // The answer rows after the call are kept as they are.
+    const [, obj, name, argSrc, rest] = m as unknown as [string, string, string, string, string];
+    const api = scope.endpoint(obj, name);
+    const params = api?.params ?? behaviorArgs(view, scope, obj, name, catalog);
+    if (!params) return null;
+    const args = splitArgs(argSrc);
+    const parts: FormPart[] = [text(api ? `Ask ${obj} for “${nameWords(name)}”` : `${name === "add" ? "Save in" : nameWords(name)} ${name === "add" ? nameWords(obj) : `(${nameWords(obj)})`}`)];
+    const cells: { id: string; arg: number; key?: string; src: string }[] = [];
+    params.forEach((p, i) => {
+      const rec = scope.record(p.ty);
+      const cur = args[i] ?? BLANK;
+      const open = /^\{([\s\S]*)\}$/.exec(cur);
+      if (rec.length && (open || cur === BLANK)) {
+        const written = new Map(splitArgs(open?.[1] ?? "").filter(Boolean).map((x) => [x.slice(0, x.indexOf(":")).trim(), x.slice(x.indexOf(":") + 1).trim()]));
+        for (const f of rec) {
+          const id = `${i}.${f.name}`;
+          const v = written.get(f.name) ?? BLANK;
+          cells.push({ id, arg: i, key: f.name, src: v });
+          parts.push(value(id, nameWords(f.name), f.ty, v));
+        }
+      } else {
+        cells.push({ id: `${i}`, arg: i, src: cur });
+        parts.push(value(`${i}`, nameWords(p.name), p.ty, cur));
+      }
+    });
+    return {
+      parts,
+      with: (id, x) => {
+        const now = cells.map((c) => (c.id === id ? { ...c, src: x } : c));
+        const out = params.map((_, i) => {
+          const own = now.filter((c) => c.arg === i);
+          return own[0]?.key ? `{ ${own.map((c) => `${c.key}: ${c.src}`).join(", ")} }` : (own[0]?.src ?? BLANK);
+        });
+        return `match await ${obj}.${name}(${out.join(", ")}) ${rest}`;
+      },
+    };
+  }
+  return null;
+}
+
+function behaviorArgs(view: ViewModel, scope: PlaceScope, name: string, action: string, catalog: DescriptorCatalog): readonly { name: string; ty: string }[] | null {
+  const b = [...(scope.station?.behaviors ?? []), ...view.behaviors].find((x) => x.name === name);
+  const args = b && catalog.behaviors[b.kind]?.actions[action]?.args;
+  if (!args) return null;
+  // `RecordStore.add(row)` takes the record type of its `rows`.
+  const rows = b.props.find((p) => p.name === "rows")?.exprSrc;
+  const row = rows ? /^List<([\s\S]+)>$/.exec(scope.typeOf(rows))?.[1] : undefined;
+  return args.map((a) => ({ name: a.name, ty: a.ty === "Row" && row ? row : a.ty }));
+}
+
+/** One way to test a value: how it reads and how it is written. */
+interface Op {
+  readonly id: string;
+  readonly label: string;
+  readonly write: (x: string, v: string) => string;
+  /** The type of the value compared with, or `null` when there is none. */
+  readonly arg: string | null;
+}
+
+function ops(view: ViewModel, s: CondSubject): Op[] {
+  const ty = s.ty.trim();
+  const cmp = (o: string, label: string): Op => ({ id: o, label, arg: ty.replace(/\?$/, ""), write: (x, v) => `${x} ${o} ${v}` });
+  const fn = (name: string, label: string): Op => ({ id: name, label, arg: "String", write: (x, v) => `${name}(${x}, ${v})` });
+  if (ty.endsWith("?")) return [
+    { id: "set", label: "has a value", arg: null, write: (x) => `${x} != none` },
+    { id: "unset", label: "has no value", arg: null, write: (x) => `${x} == none` },
+    cmp("==", "is"),
+  ];
+  if (ty === "Bool") return [
+    { id: "on", label: s.state ? `is ${s.state}` : "is on", arg: null, write: (x) => x },
+    { id: "off", label: s.state ? `is not ${s.state}` : "is off", arg: null, write: (x) => `not ${x}` },
+  ];
+  if (ty === "String") return [
+    { id: "empty", label: "is empty", arg: null, write: (x) => `${x} == ""` },
+    { id: "filled", label: "is not empty", arg: null, write: (x) => `${x} != ""` },
+    cmp("==", "is exactly"), cmp("!=", "is not"),
+    fn("contains", "contains"), fn("starts_with", "starts with"), fn("ends_with", "ends with"),
+  ];
+  if (ty === "Int" || ty === "Float" || ty === "Duration") return [
+    cmp("==", "is"), cmp("!=", "is not"), cmp(">", "is more than"), cmp("<", "is less than"), cmp(">=", "is at least"), cmp("<=", "is at most"),
+  ];
+  if (ty.startsWith("List<")) return [
+    { id: "empty", label: "is empty", arg: null, write: (x) => `len(${x}) == 0` },
+    { id: "filled", label: "has items", arg: null, write: (x) => `len(${x}) > 0` },
+  ];
+  if (ty === "Key" || enumVariants(view, ty)) return [cmp("==", "is"), cmp("!=", "is not")];
+  return [];
+}
+
+/** The values of this event, with an answer's own fields (`r` → `r.verdict`, `r.message`). */
+export function givenValues(scope: PlaceScope): { name: string; ty: string }[] {
+  return [...scope.vars].reverse().flatMap((v) => {
+    const rec = scope.record(v.ty);
+    return rec.length ? rec.map((f) => ({ name: `${v.name}.${f.name}`, ty: f.ty })) : [{ name: v.name, ty: v.ty }];
+  });
+}
+
+/** What a condition can test at this place. */
+export function subjectsAt(view: ViewModel, scope: PlaceScope, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): CondSubject[] {
+  return condSubjects(view, scope.station, givenValues(scope), catalog).filter((s) => ops(view, s).length > 0);
+}
+
+function conditionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog): Form | null {
+  const s = src.trim();
+  if (compound(s)) return null;
+  let m: RegExpExecArray | null;
+  let x: string;
+  let opId: string;
+  let v = "";
+  if ((m = /^len\(([\w.]+)\)\s*(==|>)\s*0$/.exec(s))) [x, opId] = [m[1]!, m[2] === "==" ? "empty" : "filled"];
+  else if ((m = /^(contains|starts_with|ends_with)\(([\w.]+),\s*([\s\S]+)\)$/.exec(s))) [x, opId, v] = [m[2]!, m[1]!, m[3]!];
+  else if ((m = /^not\s+([\w.]+)$/.exec(s))) [x, opId] = [m[1]!, "off"];
+  else if (/^[\w.]+$/.test(s)) [x, opId] = [s, "on"];
+  else if ((m = /^([\w.]+)\s*(==|!=|>=|<=|>|<)\s*([\s\S]+)$/.exec(s))) {
+    [x, opId, v] = [m[1]!, m[2]!, m[3]!.trim()];
+    if (v === "none") opId = opId === "==" ? "unset" : "set";
+    else if (v === '""') opId = opId === "==" ? "empty" : "filled";
+    else if (v === `Key.${BLANK}` || new RegExp(`^\\w+\\.${BLANK}$`).test(v) || v === `"${BLANK}"`) v = BLANK;
+  } else return null;
+  if (v === `"${BLANK}"`) v = BLANK;
+  const all = subjectsAt(view, scope, catalog);
+  const subject = all.find((t) => t.src === x);
+  if (!subject) return null;
+  const list = ops(view, subject);
+  const op = list.find((o) => o.id === opId);
+  if (!op) return null;
+  const parts: FormPart[] = [
+    text("If"),
+    choice("subject", "What to check", all.map((t) => ({ src: t.src, label: t.words, group: t.group })), x),
+    choice("op", "How", list.map((o) => ({ src: o.id, label: o.label })), opId),
+  ];
+  if (op.arg !== null) parts.push(value("value", "Compared with", op.arg, v || BLANK));
+  return {
+    parts,
+    with: (id, next) => {
+      if (id === "value") return op.write(x, next);
+      if (id === "op") {
+        const o = list.find((k) => k.id === next)!;
+        return o.write(x, o.arg !== null && o.arg === op.arg ? v || BLANK : BLANK);
+      }
+      const t = all.find((k) => k.src === next)!;
+      const o = ops(view, t);
+      const keep = o.find((k) => k.id === opId) ?? o[0]!;
+      return keep.write(next, t.ty === subject.ty && v ? v : BLANK);
+    },
+  };
+}
+
+/** The form for `src`, or `null` when it is best edited as code. */
+export function formFor(what: "action" | "condition", view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): Form | null {
+  return what === "action" ? actionForm(view, scope, src, catalog) : conditionForm(view, scope, src, catalog);
+}
+
+/** `true` when nothing is left to fill in. A `…` inside a longer text is just part of the text. */
+export function isComplete(src: string): boolean {
+  return !src.replace(/"(?!…")(?:[^"\\]|\\.)*"/g, '""').includes(BLANK);
+}
+
+// ---- values -------------------------------------------------------------------------------
+
+/** `"Hello {code}"` → `Hello {code}`; `null` if the source is not one plain text. */
+export function textOf(src: string): string | null {
+  const m = /^"((?:[^"\\\n]|\\.)*)"$/.exec(src.trim());
+  return m ? m[1]!.replace(/\\(["\\])/g, "$1") : null;
+}
+
+export function textSource(plain: string): string {
+  return `"${plain.replace(/\\(?![nt])/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+export type TimeUnit = "ms" | "s" | "m" | "h";
+
+/** `250ms` → `{ n: "250", unit: "ms" }`; `null` for anything else (`1m30s`, `config.wait`). */
+export function durationOf(src: string): { n: string; unit: TimeUnit } | null {
+  const m = /^(\d+)(ms|s|m|h)$/.exec(src.trim());
+  return m ? { n: m[1]!, unit: m[2] as TimeUnit } : null;
+}
+
+/** The choices of a type that has a fixed set: yes / no, an enum, a key. */
+export function choicesOf(view: ViewModel, ty: string): readonly FormOption[] | null {
+  const t = ty.trim();
+  if (t === "Bool") return [{ src: "true", label: "Yes" }, { src: "false", label: "No" }];
+  if (t === "Key") return ["Enter", "Escape", "Tab", "Space", "Backspace", "Up", "Down", "Left", "Right", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)].map((k) => ({ src: `Key.${k}`, label: k }));
+  return enumVariants(view, t)?.map((v) => ({ src: `${t}.${v}`, label: v })) ?? null;
+}
+
+/**
+ * Actions that wait for an answer: asking a server, saving a record. Each comes with a row for
+ * "it worked" and one for "something went wrong", so the author fills in what happens next.
+ */
+export function askChoices(view: ViewModel, scope: PlaceScope, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PickItem[] {
+  const out: PickItem[] = [];
+  const add = (label: string, call: string, params: readonly unknown[], group: string): void => {
+    const args = params.map(() => BLANK).join(", ");
+    out.push({ label, src: `match await ${call}(${args}) {\n  Ok(answer) => {}\n  Err(_) => toast.error("That did not work. Try again.")\n}`, group, needsInput: params.length > 0 });
+  };
+  for (const api of view.apis) {
+    for (const e of api.endpoints) {
+      const params = scope.endpoint(api.name, e.name)?.params;
+      if (params) add(`Ask ${api.name} for “${nameWords(e.name)}”`, `${api.name}.${e.name}`, params, "Ask a server");
+    }
+  }
+  for (const b of [...(scope.station?.behaviors ?? []), ...view.behaviors]) {
+    for (const [a, d] of Object.entries(catalog.behaviors[b.kind]?.actions ?? {})) {
+      if (!d.async || !d.return_ty.startsWith("Result")) continue;
+      const noun = nounWords(b.name, b.kind, catalog);
+      add(a === "add" ? `Save a record in ${noun}` : a === "export" ? `Export ${noun} to a file` : `${nameWords(a)} with ${noun}`, `${b.name}.${a}`, d.args, "Devices and timers");
+    }
+  }
+  return out;
+}

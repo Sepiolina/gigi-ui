@@ -78,6 +78,8 @@
   let store = $state.raw<DocumentStore | null>(null);
   let file = $state.raw<StudioFile | null>(null);
   let snapshot = $state.raw<Snapshot | null>(null);
+  /** The text the view in `snapshot` was read from: a view keeps standing while the text has errors. */
+  let viewText = $state.raw("");
   let dirty = $state(false);
   let canUndo = $state(false);
   let canRedo = $state(false);
@@ -461,12 +463,14 @@
     store = s;
     file = f;
     snapshot = s.snapshot;
+    viewText = s.text;
     selectedPath = null;
     conflict = null;
     computeLines(s.text);
     refreshStatus(s);
     unsubscribe = s.subscribe((e) => {
       if (e.type === "snapshot") {
+        if (e.snapshot.parseOk) viewText = s.text;
         snapshot = e.snapshot;
         computeLines(s.text);
       } else if (e.type === "text" && e.change.select) {
@@ -1261,7 +1265,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={(p) => pick(p)} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onScope={(sc) => {
+            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1395,6 +1399,7 @@
           <button class="icon-btn small" aria-label="Hide inspector" title="Hide the Inspector (Ctrl+Alt+B). It opens again when you pick something." onclick={() => showInspector(false)}><Icon name="panel-right" size={14} /></button>
         </div>
         {#if !previewing}<Inspector
+            text={viewText}
             {view}
             {selection}
             {readOnly}

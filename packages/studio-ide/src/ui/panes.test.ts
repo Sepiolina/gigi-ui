@@ -39,19 +39,21 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
 
     // Rows: trigger, label, policy chip, sub-event branches and match arms in text order.
     const login = await within(sheet).findByRole("listitem", { name: /on sign_in\.click/ });
-    expect(within(login).getByText("as login")).toBeTruthy();
-    expect(within(login).getAllByText(/^when$|^else$/).map((e) => e.textContent)).toEqual(["when", "else"]);
-    expect(within(login).getByText("match await Mes.login({ badge: local.badge, line_id: local.line })")).toBeTruthy();
+    // All in words (A-47).
+    expect(within(login).getByText("login", { selector: ".label-tag" })).toBeTruthy();
+    expect(within(login).getByRole("button", { name: 'Condition: local.badge == ""' }).textContent).toBe("If the badge is empty");
+    expect(within(login).getByText("Otherwise")).toBeTruthy();
+    expect(within(login).getByRole("button", { name: /^Question: match await Mes\.login/ }).textContent).toBe("Ask Mes for “login”");
     expect(within(login).getAllByRole("button", { name: /^Pattern:/ }).map((b) => b.textContent?.trim())).toEqual([
-      "Ok(s)",
-      "Err(Status(401, _))",
-      "Err(e)",
+      "If it worked (“s” is the answer)",
+      "If the server says 401 (not signed in)",
+      "If anything else goes wrong",
     ]);
 
-    // Edit an action in place.
+    // Change an action in its sentence: the text box needs no quotes.
     await fireEvent.click(within(login).getByRole("button", { name: 'Action: set local.error = "Scan or type your badge"' }));
     let before = api.store!.text;
-    await edit(within(login).getByRole("textbox", { name: "Action" }), 'set local.error = "Badge?"');
+    await edit(within(login).getByRole("textbox", { name: "New value" }), "Badge?");
     await waitFor(() => expect(api.store!.text).toContain('"Badge?"'));
     expect(changedLines(before, api.store!.text)).toEqual(['        set local.error = "Badge?"']);
 
@@ -59,6 +61,7 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     await api.store!.settled();
     before = api.store!.text;
     await fireEvent.click(within(login).getByRole("button", { name: "Trigger: sign_in.click" }));
+    await fireEvent.click(within(login).getByRole("button", { name: "Write it as code" }));
     await edit(within(login).getByRole("textbox", { name: "Trigger" }), "badge.submit(value)");
     await waitFor(() => expect(api.store!.text).toContain("on badge.submit(value) as login drop_if_busy {"));
     expect(changedLines(before, api.store!.text)).toHaveLength(1);
@@ -67,18 +70,20 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     // "+ condition" opens ready-made conditions in words, including the trigger's own value (A-45).
     await fireEvent.click(within(ev).getAllByRole("button", { name: "+ condition" })[0]!);
     const conds = within(ev).getByRole("dialog", { name: "Add a condition" });
-    expect(within(conds).getByText(/decides whether this row's actions run/)).toBeTruthy();
+    expect(within(conds).getByText("The actions run only when this is true.")).toBeTruthy();
     await fireEvent.click(within(conds).getByRole("option", { name: /If the value is not empty/ }));
     await waitFor(() => expect(api.store!.text).toContain('on badge.submit(value) as login drop_if_busy when value != "" {'));
     await api.store!.settled();
-    await fireEvent.change(within(ev).getByLabelText("Policy"), { target: { value: "queue" } });
+    await fireEvent.click(within(ev).getByRole("button", { name: "More for this event" }));
+    await fireEvent.click(within(ev).getByRole("radio", { name: "Wait in line" }));
     await waitFor(() => expect(api.store!.text).toContain('as login queue when value != ""'));
 
     // Branches: add `else when` before the trailing else, then delete it.
     await api.store!.settled();
     before = api.store!.text;
-    await fireEvent.click(within(ev).getByRole("button", { name: "Add else when" }));
-    await waitFor(() => expect(api.store!.text).toContain("} else when true {} else {"));
+    await fireEvent.click(within(ev).getByRole("button", { name: "+ Or if…" }));
+    await fireEvent.click(within(within(ev).getByRole("dialog", { name: "Or if…" })).getByRole("option", { name: "If the badge is not empty" }));
+    await waitFor(() => expect(api.store!.text).toContain('} else when local.badge != "" {} else {'));
     await api.store!.settled();
     const del = within(await within(sheet).findByRole("listitem", { name: /on badge\.submit/ })).getAllByRole("button", { name: "Delete branch" });
     await fireEvent.click(del[0]!);
@@ -87,7 +92,84 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     // One undo stack: undo reverts the sheet edits in order.
     await api.store!.settled();
     api.store!.undo();
-    await waitFor(() => expect(api.store!.text).toContain("} else when true {} else {"));
+    await waitFor(() => expect(api.store!.text).toContain('} else when local.badge != "" {} else {'));
+  });
+
+  it("adds an event, then its action, without any code (A-47)", async () => {
+    const api = await mount(src);
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const sheet = screen.getByRole("region", { name: "Event Sheet" });
+    await fireEvent.click(within(sheet).getByRole("tab", { name: /^Login/ }));
+    await fireEvent.click(within(sheet).getByRole("button", { name: "+ Event" }));
+    const search = within(sheet).getByRole("searchbox", { name: "Search when should this happen?" });
+    await fireEvent.input(search, { target: { value: "screen opens" } });
+    await fireEvent.keyDown(search, { key: "Enter" });
+    // The new event asks right away what should happen.
+    const actions = await within(sheet).findByRole("dialog", { name: "Add an action" });
+    await fireEvent.click(within(actions).getByRole("option", { name: "Show a message" }));
+    const add = within(actions).getByRole("button", { name: "Add" }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+    const words = within(actions).getByRole("textbox", { name: "Words" });
+    await fireEvent.input(words, { target: { value: 'Say "hi"' } });
+    await fireEvent.keyDown(words, { key: "Enter" });
+    await waitFor(() => expect(api.store!.text).toMatch(/on station\.enter \{\s+toast\.info\("Say \\"hi\\""\)\s+\}/));
+
+    // A copy lands below, and deleting it can be undone from the message.
+    const ev = await within(sheet).findByRole("listitem", { name: /^Event 3: on station\.enter/ });
+    ev.focus();
+    await fireEvent.keyDown(ev, { key: "d", ctrlKey: true });
+    const copy = await within(sheet).findByRole("listitem", { name: /^Event 4: on station\.enter/ });
+    await api.store!.settled();
+    await fireEvent.keyDown(copy, { key: "Delete" });
+    await waitFor(() => expect(within(sheet).queryByRole("listitem", { name: /^Event 4/ })).toBeNull());
+    await fireEvent.click(within(within(sheet).getByRole("status")).getByRole("button", { name: "Undo" }));
+    expect(await within(sheet).findByRole("listitem", { name: /^Event 4/ })).toBeTruthy();
+  });
+
+  it("asks a server in a form, with known values filled in", async () => {
+    const api = await mount(src);
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const sheet = screen.getByRole("region", { name: "Event Sheet" });
+    await fireEvent.click(within(sheet).getByRole("tab", { name: /^Login/ }));
+    const scan = await within(sheet).findByRole("listitem", { name: /on badge_scanner\.scan/ });
+    await fireEvent.click(within(scan).getByRole("button", { name: "+ Action" }));
+    const dialog = within(scan).getByRole("dialog", { name: "Add an action" });
+    await fireEvent.click(within(dialog).getByRole("option", { name: "Ask Mes for “login”" }));
+    // `badge` came from `local.badge`; the line is still open and takes a suggestion.
+    const line = within(dialog).getByRole("textbox", { name: "line id" });
+    await fireEvent.input(line, { target: { value: "L1" } });
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
+    await waitFor(() => expect(api.store!.text).toContain('match await Mes.login({ badge: local.badge, line_id: "L1" }) {'));
+    expect(api.store!.snapshot.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("finds and folds events, and moves between them with the arrow keys", async () => {
+    await mount(src);
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const sheet = screen.getByRole("region", { name: "Event Sheet" });
+    await fireEvent.click(within(sheet).getByRole("tab", { name: /^ShopFloor/ }));
+    const events = () => within(sheet).getAllByRole("listitem", { name: /^Event \d/ });
+    const all = (await waitFor(() => events())).length;
+    events()[0]!.focus();
+    await fireEvent.keyDown(events()[0]!, { key: "ArrowDown" });
+    await waitFor(() => expect(document.activeElement).toBe(events()[1]));
+    await fireEvent.keyDown(events()[1]!, { key: "ArrowLeft" });
+    expect(within(events()[1]!).getByText(/actions$/)).toBeTruthy();
+    await fireEvent.input(within(sheet).getByRole("searchbox", { name: "Find an event" }), { target: { value: "timer ticks" } });
+    expect(events().length).toBeLessThan(all);
+    await fireEvent.input(within(sheet).getByRole("searchbox", { name: "Find an event" }), { target: { value: "zebra" } });
+    expect(within(sheet).getByText(/No event has/)).toBeTruthy();
+  });
+
+  it("hides help lines for good and brings them back", async () => {
+    await mount(src);
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const sheet = screen.getByRole("region", { name: "Event Sheet" });
+    await fireEvent.click(within(sheet).getByRole("button", { name: "Hide" }));
+    expect(within(sheet).queryByText(/Read each event like a sentence/)).toBeNull();
+    expect(localStorage.getItem("gembarq.studio.sheet")).toContain('"sheet"');
+    await fireEvent.click(within(sheet).getByRole("button", { name: "Show help" }));
+    expect(within(sheet).getByText(/Read each event like a sentence/)).toBeTruthy();
   });
 
   it("is read-only while the text has syntax errors", async () => {
@@ -95,7 +177,7 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
     const sheet = screen.getByRole("region", { name: "Event Sheet" });
     expect((within(sheet).getByRole("button", { name: "+ Event" }) as HTMLButtonElement).disabled).toBe(true);
-    expect(within(sheet).getAllByRole("button", { name: "Delete event" }).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
+    expect(within(sheet).getAllByRole("button", { name: "More for this event" }).every((b) => (b as HTMLButtonElement).disabled)).toBe(true);
   });
 });
 

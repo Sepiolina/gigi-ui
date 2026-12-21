@@ -13,6 +13,7 @@ import {
 import type { Span, Symbol as GembarqSymbol, TextEdit } from "@gembarq/ir-types/edit";
 import type { DocumentStore } from "../document/store.js";
 import { toLintDiagnostics } from "./diagnostics.js";
+import { ideExtensions } from "./ide.js";
 import { semanticHighlighting, setSemanticTokens, tokenRanges } from "./semantic.js";
 
 /** Marks transactions that apply store changes (they must not be sent back to the store). */
@@ -122,6 +123,7 @@ export function createTextView(opts: TextViewOptions): TextView {
         semanticHighlighting,
         hover,
         studioKeys,
+        ideExtensions(store),
         keymap.of([...defaultKeymap, indentWithTab]),
         syncToStore,
         EditorView.contentAttributes.of({ "aria-label": "Gembarq source", spellcheck: "false" }),

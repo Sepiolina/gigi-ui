@@ -1,5 +1,4 @@
-import type { EditCommand, NodeRef } from "@gembarq/ir-types/edit";
-import type { PickItem } from "../model/catalog.js";
+import type { EditCommand, NodeRef, StationView, ViewModel } from "@gembarq/ir-types/edit";
 import type { StmtSlot } from "../model/sheet.js";
 
 /** What every Event Sheet row needs (one object per sheet, shared down the row tree). */
@@ -8,16 +7,31 @@ export interface SheetCtx {
   readonly readOnly: boolean;
   /** Path of the selected node (tree, Inspector and text view follow it). */
   readonly selected: string | null;
+  readonly view: ViewModel;
+  /** The text `view` was read from: its spans point into it. */
+  readonly text: string;
+  /** The screen of this sheet, or `null` on the app's sheet. */
+  readonly station: StationView | null;
   /** Sends a command; resolves to an error message or `null`. */
   run(cmd: EditCommand): Promise<string | null>;
+  /** Deletes a node and offers to bring it back (`what` names it: "the action"). */
+  remove(node: NodeRef, what: string): Promise<void>;
   select(path: string): void;
-  /** Actions the "+ Action" picker offers in this sheet's scope. */
-  actions: readonly PickItem[];
-  /** Conditions the "+ condition" picker offers under an event with this trigger (A-45). */
-  conditions(triggerSrc: string | null): readonly PickItem[];
+  /** Block whose "+ Action" list opens by itself: a new event or sub-event (A-47). */
+  openIn: string | null;
+  /** A step's panel is open: rows can't be dragged, so text in it can be selected. */
+  editing: boolean;
   /** Statement being dragged, and where it would land. */
   drag: { readonly node: NodeRef; readonly from: StmtSlot } | null;
   dropAt: StmtSlot | null;
   /** Drops the dragged statement at `dropAt`. */
   drop(): Promise<void>;
 }
+
+/** The one line of help in each step panel (A-47). */
+export const STEP_HELP = {
+  trigger: "An event waits for something to happen, then does its actions.",
+  condition: "The actions run only when this is true.",
+  action: "What should happen? Actions run one after another, top to bottom.",
+  sub: "A smaller event inside this one: its actions run only when this is true.",
+} as const;

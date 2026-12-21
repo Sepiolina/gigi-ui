@@ -1,5 +1,7 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import type { SuggestResult } from "../model/complete.js";
+  import SuggestInput from "./SuggestInput.svelte";
 
   interface Props {
     /** Current source text. */
@@ -17,14 +19,13 @@
     onCommit: (text: string) => Promise<string | null>;
     /** Called when editing ends without a change (Escape, or blur on an unchanged value). */
     onCancel?: () => void;
-    /** Text a new row starts with (a picked template), and where the cursor goes in it. */
-    initial?: string;
-    cursor?: number;
     /** Plain-language text shown instead of the source when not editing (A-32). */
     display?: string | null;
+    /** Suggestions while typing (A-47). */
+    suggest?: (draft: string, at: number) => SuggestResult | null;
   }
 
-  let { value, label, placeholder = "", readOnly = false, editing = $bindable(false), chip = "", onCommit, onCancel, initial, cursor, display = null }: Props = $props();
+  let { value, label, placeholder = "", readOnly = false, editing = $bindable(false), chip = "", onCommit, onCancel, display = null, suggest }: Props = $props();
 
   let draft = $state("");
   let error = $state<string | null>(null);
@@ -43,13 +44,8 @@
 
   $effect(() => {
     if (editing && input && document.activeElement !== input && !busy) {
-      if (!draft) draft = initial ?? value;
+      if (!draft) draft = value;
       input.focus();
-      if (initial !== undefined) {
-        const at = Math.min(cursor ?? draft.length, draft.length);
-        const el = input;
-        void tick().then(() => el.setSelectionRange(at, at));
-      }
     }
   });
 
@@ -70,30 +66,22 @@
     error = null;
     onCancel?.();
   }
-
-  function onKeydown(e: KeyboardEvent): void {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      void commit();
-    } else if (e.key === "Escape") {
-      e.preventDefault();
-      cancel();
-    }
-  }
 </script>
 
 {#if editing}
   <span class="inline-edit">
-    <input
-      bind:this={input}
+    <SuggestInput
+      bind:el={input}
       bind:value={draft}
-      aria-label={label}
-      aria-invalid={error ? "true" : undefined}
+      {label}
+      invalid={error !== null}
       {placeholder}
-      spellcheck="false"
       disabled={busy}
-      onkeydown={onKeydown}
-      onblur={() => {
+      openOnFocus={value === ""}
+      {suggest}
+      onEnter={() => void commit()}
+      onEscape={cancel}
+      onBlur={() => {
         if (!error && draft.trim() === value.trim()) cancel();
       }}
     />

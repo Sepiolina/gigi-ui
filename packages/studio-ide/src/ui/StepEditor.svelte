@@ -1,0 +1,199 @@
+<script lang="ts">
+  import { onMount, tick } from "svelte";
+  import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, triggerChoices, type PickItem } from "../model/catalog.js";
+  import { scopeAt, suggestIn, usedBefore, type FieldPlace } from "../model/complete.js";
+  import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt } from "../model/forms.js";
+  import { actionLook, triggerLook, type Look } from "../model/look.js";
+  import FillForm from "./FillForm.svelte";
+  import { floating } from "./floating.js";
+  import HelpNote from "./HelpNote.svelte";
+  import HelpToggle from "./HelpToggle.svelte";
+  import Icon from "./Icon.svelte";
+  import Picker from "./Picker.svelte";
+  import type { SheetCtx } from "./sheet-ctx.js";
+  import { setShowCode, sheetPrefs } from "./sheet-prefs.svelte.js";
+  import SuggestInput from "./SuggestInput.svelte";
+
+  /**
+   * The panel that adds or changes one trigger, condition or action (A-47). It floats over the
+   * sheet and has three faces: a list in plain words, a sentence with blanks to fill in, and the
+   * code with suggestions. A new step starts in the list, an existing one in the sentence.
+   */
+  export type StepKind = "trigger" | "condition" | "action";
+
+  interface Props {
+    ctx: SheetCtx;
+    what: StepKind;
+    /** Source being changed; empty for a new step. */
+    src?: string;
+    title: string;
+    /** One line of help and the topic it is hidden under. */
+    help: string;
+    topic: string;
+    /** Where the step stands in the file (not needed for triggers). */
+    place?: (() => FieldPlace) | undefined;
+    anchor: () => HTMLElement | null | undefined;
+    onCommit: (src: string) => Promise<string | null>;
+    onClose: () => void;
+  }
+
+  let { ctx, what, src = "", title, help, topic, place, anchor, onCommit, onClose }: Props = $props();
+
+  // The panel keeps the view it opened with: its text and names belong together.
+  // svelte-ignore state_referenced_locally
+  const { view, station } = ctx;
+  // svelte-ignore state_referenced_locally
+  const at: FieldPlace = place?.() ?? { before: station ? `station ${station.name} {\n  events {\n    on ` : "events {\n  on " };
+  const scope = scopeAt(view, at);
+  // svelte-ignore state_referenced_locally
+  const kind = what;
+  // svelte-ignore state_referenced_locally
+  const isNew = src === "";
+
+  const kindOf = (name: string): string | undefined => [...(station?.behaviors ?? []), ...view.behaviors].find((b) => b.name === name)?.kind;
+
+  function choices(): PickItem[] {
+    if (kind === "trigger") return triggerChoices(view, station);
+    const given = givenValues(scope);
+    const used = usedBefore(view, station, kind, [...scope.vars.map((v) => v.name)])
+      .slice(0, 6)
+      .map((u) => ({ src: u.src, label: kind === "condition" ? `If ${u.words ?? u.src}` : (describeAction(u.src, kindOf) ?? u.src), group: "Used before", needsInput: false }));
+    return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [...used, ...askChoices(view, scope), ...actionChoices(view, station)];
+  }
+  const items = choices();
+
+  const subjects = new Map(kind === "condition" ? subjectsAt(view, scope).map((s) => [s.src, s.group] as const) : []);
+  function lookOf(item: PickItem): Look {
+    if (kind === "trigger") return triggerLook(item.src, view, station);
+    if (kind === "action") return actionLook(item.src);
+    const group = [...subjects].find(([s]) => item.src.includes(s))?.[1];
+    return { icon: "question", tone: group === "Devices and timers" ? "device" : group === "From this event" ? "press" : "value" };
+  }
+
+  const toForm = (s: string) => (kind === "trigger" || !s ? null : formFor(kind, view, scope, s));
+
+  // svelte-ignore state_referenced_locally
+  let draft = $state(src);
+  // svelte-ignore state_referenced_locally
+  let mode = $state<"pick" | "fill" | "code">(isNew || kind === "trigger" ? "pick" : toForm(src) ? "fill" : "code");
+  const form = $derived(mode === "fill" ? toForm(draft) : null);
+  const oneLine = $derived(!draft.includes("\n"));
+  const ready = $derived(draft.trim() !== "" && isComplete(draft));
+  let error = $state<string | null>(null);
+  let busy = $state(false);
+  let codeEl = $state<HTMLInputElement | undefined>(undefined);
+
+  const codeLabel = $derived(`${isNew ? "New " : ""}${isNew ? kind : kind[0]!.toUpperCase() + kind.slice(1)}`);
+  const EXAMPLE = { trigger: "scanner.scan(code)", condition: "local.count > 3", action: 'set local.message = "Ready"' } as const;
+
+  async function toCode(cursor?: number): Promise<void> {
+    mode = "code";
+    error = null;
+    await tick();
+    codeEl?.focus();
+    if (cursor !== undefined) codeEl?.setSelectionRange(cursor, cursor);
+    else codeEl?.select();
+  }
+
+  /** A question's blanks start with the values of the same name (`badge` ← `local.badge`). */
+  function withKnown(s: string): string {
+    if (!s.startsWith("match await")) return s;
+    const known = [...scope.vars.map((v) => ({ src: v.name, ty: v.ty })), ...scope.places()];
+    for (const p of toForm(s)?.parts ?? []) {
+      if (p.kind !== "value" || p.src !== BLANK) continue;
+      const k = known.find((x) => nameWords(x.src.split(".").at(-1)!) === p.label && x.ty === p.ty);
+      if (k) s = toForm(s)!.with(p.id, k.src);
+    }
+    return s;
+  }
+
+  function pick(item: PickItem): void {
+    error = null;
+    if (!item.needsInput) {
+      void commit(item.src);
+      return;
+    }
+    draft = kind === "action" ? withKnown(item.src) : item.src;
+    if (toForm(item.src)) {
+      mode = "fill";
+      return;
+    }
+    const t = fillTemplate(item.src);
+    draft = t.text;
+    void toCode(t.cursor);
+  }
+
+  async function commit(source = draft): Promise<void> {
+    const next = source.trim();
+    if (busy) return;
+    if (next === src.trim()) {
+      onClose();
+      return;
+    }
+    if (!isComplete(next)) {
+      error = "Fill in the empty blank first.";
+      return;
+    }
+    busy = true;
+    error = await onCommit(next);
+    busy = false;
+    if (!error) onClose();
+  }
+
+  /** A press outside keeps finished work and drops the rest. */
+  function away(): void {
+    if (mode !== "pick" && ready && draft.trim() !== src.trim() && !error) void commit();
+    else onClose();
+  }
+
+  function onKeydown(e: KeyboardEvent): void {
+    e.stopPropagation();
+    if (e.key === "Escape") {
+      e.preventDefault();
+      onClose();
+    }
+  }
+
+  onMount(() => {
+    if (mode === "code") void toCode();
+  });
+
+  const suggest = (d: string, cur: number) => suggestIn(view, kind === "condition" ? { before: `${at.before}when ` } : at, d, cur);
+</script>
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<div class="floating picker step-panel mode-{mode}" role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: away }} onkeydown={onKeydown}>
+  <header>
+    {#if mode !== "pick" && items.length}
+      <button type="button" class="icon back" aria-label="Back to the list" title="Back to the list" onclick={() => { mode = "pick"; error = null; }}><Icon name="arrow-left" size={15} /></button>
+    {/if}
+    <strong>{title}</strong>
+    <HelpToggle {topic} />
+    <button type="button" class="icon" aria-label="Close" title="Close (Esc)" onclick={onClose}><Icon name="close" size={14} /></button>
+  </header>
+  <HelpNote {topic} text={help} />
+
+  {#if mode === "pick"}
+    <Picker {title} {items} {lookOf} onPick={pick} empty={kind === "condition" ? "This screen has no values to check yet. Add a state field first." : undefined} />
+  {:else if form}
+    <FillForm {form} {view} place={at} {scope} onChange={(s) => { draft = s; error = null; }} onEnter={() => void commit()} onEscape={onClose} />
+    {#if sheetPrefs.showCode}<code class="step-src">{draft.split("\n")[0]}</code>{/if}
+  {:else if !oneLine}
+    <p class="muted">This has several lines. Change it in the Code view.</p>
+  {:else}
+    <SuggestInput bind:value={draft} bind:el={codeEl} label={codeLabel} placeholder={EXAMPLE[kind]} invalid={error !== null} disabled={busy} openOnFocus={isNew} {suggest} onEnter={() => void commit()} onEscape={onClose} />
+  {/if}
+  {#if error}<p class="error" role="alert">{error}</p>{/if}
+
+  <footer>
+    {#if mode !== "code" && (oneLine || mode === "pick")}
+      <button type="button" class="link" onclick={() => { if (mode === "pick") draft = src.includes("\n") ? "" : src; else draft = fillTemplate(draft).text; void toCode(); }}>Write it as code</button>
+    {/if}
+    {#if mode !== "code"}
+      <label class="show-code"><input type="checkbox" checked={sheetPrefs.showCode} onchange={(e) => setShowCode(e.currentTarget.checked)} /> Show code</label>
+    {/if}
+    {#if mode !== "pick"}
+      <button type="button" class="btn primary" disabled={busy || !ready} onclick={() => void commit()}><Icon name="check" size={14} /> {isNew ? "Add" : "Done"}</button>
+    {/if}
+  </footer>
+</div>

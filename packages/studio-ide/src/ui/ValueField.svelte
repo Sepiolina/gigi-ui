@@ -1,0 +1,139 @@
+<script lang="ts">
+  import { tick } from "svelte";
+  import type { ViewModel } from "@gembarq/ir-types/edit";
+  import { nameWords } from "../model/catalog.js";
+  import { suggestValue, type FieldPlace, type PlaceScope } from "../model/complete.js";
+  import { BLANK, choicesOf, durationOf, givenValues, textOf, textSource, type TimeUnit } from "../model/forms.js";
+  import SuggestInput from "./SuggestInput.svelte";
+
+  /**
+   * One blank of a fill-in form (A-47): buttons for a fixed set, a text box that needs no
+   * quotes, a number, or a time with its unit. "Pick a value" switches to a suggesting field for
+   * anything else the language can write there.
+   */
+  interface Props {
+    label: string;
+    ty: string;
+    src: string;
+    view: ViewModel;
+    place: FieldPlace;
+    scope: PlaceScope;
+    onChange: (src: string) => void;
+    onEnter: () => void;
+    onEscape: () => void;
+  }
+
+  let { label, ty, src, view, place, scope, onChange, onEnter, onEscape }: Props = $props();
+
+  const bare = $derived(ty.trim().replace(/\?$/, ""));
+  const choices = $derived(choicesOf(view, bare));
+  const blank = $derived(src === BLANK);
+  const NUMBER = /^-?\d*(\.\d*)?$/;
+
+  /** Whether the typed control can show `s`. */
+  function simple(s: string): boolean {
+    if (s === BLANK) return choices !== null || ["String", "Int", "Float", "Duration"].includes(bare);
+    if (choices) return choices.some((c) => c.src === s);
+    if (bare === "String") return textOf(s) !== null;
+    if (bare === "Int" || bare === "Float") return NUMBER.test(s);
+    return bare === "Duration" && durationOf(s) !== null;
+  }
+
+  const canSimple = $derived(simple(BLANK));
+  // svelte-ignore state_referenced_locally
+  let asCode = $state(!simple(src));
+  // svelte-ignore state_referenced_locally
+  let draft = $state(blank ? "" : src);
+  let unit = $state<TimeUnit>("s");
+  const time = $derived(durationOf(src));
+  const text = $derived(blank ? "" : (textOf(src) ?? ""));
+
+  /** Values that can stand inside a text, as `{code}`. */
+  const inserts = $derived([
+    ...givenValues(scope).map((v) => ({ src: v.name, label: nameWords(v.name.replace(".", " ")) })),
+    ...scope.places().map((p) => ({ src: p.src, label: nameWords(p.src.split(".")[1]!) })),
+  ]);
+  let textEl = $state<HTMLInputElement | undefined>(undefined);
+
+  function insertValue(name: string): void {
+    const at = textEl?.selectionStart ?? text.length;
+    onChange(textSource(`${text.slice(0, at)}{${name}}${text.slice(at)}`));
+    queueMicrotask(() => {
+      textEl?.focus();
+      const c = at + name.length + 2;
+      textEl?.setSelectionRange(c, c);
+    });
+  }
+
+  function onKey(e: KeyboardEvent): void {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      onEnter();
+    }
+  }
+
+  let root = $state<HTMLElement | undefined>(undefined);
+  function toggle(): void {
+    asCode = !asCode;
+    if (asCode) draft = blank ? "" : src;
+    else if (!simple(src)) onChange(BLANK);
+    // Straight on to the new field, so its list opens or the words can be typed.
+    void tick().then(() => root?.querySelector<HTMLElement>("input, select, [role=radio]")?.focus());
+  }
+</script>
+
+<span class="value-field" class:blank bind:this={root}>
+  {#if asCode}
+    <SuggestInput
+      bind:value={() => draft, (v) => { draft = v; onChange(v.trim() || BLANK); }}
+      {label}
+      placeholder="Pick or type a value"
+      openOnFocus
+      suggest={(d, at) => suggestValue(view, place, bare, d, at)}
+      {onEnter}
+      {onEscape}
+    />
+  {:else if choices && choices.length <= 6}
+    <span class="chips" role="radiogroup" aria-label={label}>
+      {#each choices as c (c.src)}
+        <button type="button" role="radio" aria-checked={src === c.src} class:on={src === c.src} onclick={() => onChange(c.src)}>{c.label}</button>
+      {/each}
+    </span>
+  {:else if choices}
+    <select aria-label={label} value={blank ? "" : src} onchange={(e) => onChange(e.currentTarget.value)}>
+      <option value="" disabled>Choose…</option>
+      {#each choices as c (c.src)}<option value={c.src}>{c.label}</option>{/each}
+    </select>
+  {:else if bare === "String"}
+    <input class="text" type="text" bind:this={textEl} aria-label={label} placeholder="Type the words" value={text} oninput={(e) => onChange(textSource(e.currentTarget.value))} onkeydown={onKey} />
+  {:else if bare === "Duration"}
+    <input class="num" type="text" inputmode="numeric" aria-label={label} placeholder="2" value={time?.n ?? ""} oninput={(e) => {
+      const n = e.currentTarget.value.replace(/\D/g, "");
+      e.currentTarget.value = n;
+      onChange(n ? `${n}${time?.unit ?? unit}` : BLANK);
+    }} onkeydown={onKey} />
+    <select aria-label="Unit" value={time?.unit ?? unit} onchange={(e) => {
+      unit = e.currentTarget.value as TimeUnit;
+      if (time) onChange(`${time.n}${unit}`);
+    }}>
+      <option value="ms">milliseconds</option><option value="s">seconds</option><option value="m">minutes</option><option value="h">hours</option>
+    </select>
+  {:else}
+    <input class="num" type="text" inputmode="decimal" aria-label={label} placeholder="0" value={blank ? "" : src} oninput={(e) => {
+      const el = e.currentTarget;
+      if (!NUMBER.test(el.value)) el.value = blank ? "" : src;
+      else onChange(/\d$/.test(el.value) ? el.value : BLANK);
+    }} onkeydown={onKey} />
+  {/if}
+  {#if canSimple}
+    <span class="value-tools">
+      {#if !asCode && bare === "String" && inserts.length}
+        <select class="insert" aria-label="Put a value into the words" value="" onchange={(e) => { insertValue(e.currentTarget.value); e.currentTarget.value = ""; }}>
+          <option value="">+ Add a value…</option>
+          {#each inserts as v (v.src)}<option value={v.src}>{v.label}</option>{/each}
+        </select>
+      {/if}
+      <button type="button" class="link" onclick={toggle}>{asCode ? (choices ? "Choose from the list" : "Type it myself") : "Pick a value"}</button>
+    </span>
+  {/if}
+</span>

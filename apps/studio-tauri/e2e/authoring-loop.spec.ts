@@ -29,6 +29,7 @@ test("an edit in the sheet reaches the running app, and ▶ runs one event there
   await sheet.getByRole("tablist", { name: "Event scope" }).getByRole("tab", { name: /^ShopFloor/ }).click();
   const scan = sheet.getByRole("listitem", { name: /on scanner\.scan\(code\)/ });
   await scan.getByRole("button", { name: "Action: set local.message = r.message" }).click();
+  await scan.getByRole("button", { name: "Write it as code" }).click();
   await scan.getByRole("textbox", { name: "Action" }).fill('set local.message = "Checked: {r.message}"');
   await page.keyboard.press("Enter");
   await expect(scan.getByRole("button", { name: 'Action: set local.message = "Checked: {r.message}"' })).toBeVisible();

@@ -13,7 +13,7 @@ rejected InvalidTarget: `station:Main/events/1` is not a statement
 rejected WouldNotParse: `on x.click { stop } on y.click {}` is not a single event
 
 ### condition that closes the block
-rejected WouldNotParse: statement `when true {} on x.y {}` does not parse: expected statement
+rejected WouldNotParse: `when true {} on x.y {}` is not finished or has a typo (expected statement)
 
 ### remove the first branch's condition
 rejected InvalidTarget: a sub-event's first branch needs a condition
