@@ -9,7 +9,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::api::{NodeRef, Span};
-use crate::cst::{child, children, idents, off, token};
+use crate::cst::{child, children, idents, is_expr, off, token};
 use crate::path::{body_stmts, decl_name, event_trigger, path_of, scope_items, widget_children};
 use crate::text::OffsetMap;
 
@@ -127,8 +127,53 @@ pub struct ApiView {
     pub span: Span,
     /// Name.
     pub name: String,
+    /// Settings (`base_url`, `timeout`, …) in file order (A-49).
+    pub settings: Vec<PropView>,
     /// Endpoints.
-    pub endpoints: Vec<NamedView>,
+    pub endpoints: Vec<EndpointView>,
+}
+
+/// A request of an api.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EndpointView {
+    /// `///` description written above it, without the markers (A-35).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub doc: Option<String>,
+    /// Node reference.
+    pub node: NodeRef,
+    /// Span.
+    pub span: Span,
+    /// Name.
+    pub name: String,
+    /// Full source.
+    pub src: String,
+    /// `GET`, `POST`, … or `SSE`.
+    pub method: String,
+    /// Path below the api's address, without quotes.
+    pub path: String,
+    /// Parameters in order.
+    pub params: Vec<ParamView>,
+    /// Explicit body mode (`json`, `multipart`, `form`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_mode: Option<String>,
+    /// Type source of the answer.
+    pub response_src: String,
+    /// Settings that differ from the api's.
+    pub settings: Vec<PropView>,
+}
+
+/// A parameter of a request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ParamView {
+    /// Explicit kind (`path`, `query`, `header`, `body`, `part`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Name.
+    pub name: String,
+    /// Type source.
+    pub type_src: String,
 }
 
 /// A `name: expr` prop.
@@ -403,9 +448,10 @@ impl ViewBuilder<'_> {
                 node: self.nref(a),
                 span: self.span(a),
                 name: decl_name(a).unwrap_or_default(),
+                settings: self.settings(a),
                 endpoints: children(a, SyntaxKind::ENDPOINT_DECL)
                     .iter()
-                    .map(|e| self.named(e))
+                    .map(|e| self.endpoint(e))
                     .collect(),
             })
             .collect();
@@ -446,6 +492,68 @@ impl ViewBuilder<'_> {
             name: decl_name(n).unwrap_or_default(),
             src: self.src(n),
         }
+    }
+
+    /// `name = expr` settings of an api or an endpoint's settings block.
+    fn settings(&self, holder: &SyntaxNode) -> Vec<PropView> {
+        children(holder, SyntaxKind::API_SETTING)
+            .iter()
+            .map(|s| PropView {
+                name: ident_likes(s).into_iter().next().unwrap_or_default(),
+                expr_src: s
+                    .children()
+                    .find(|c| is_expr(c.kind()))
+                    .map(|e| self.src(&e))
+                    .unwrap_or_default(),
+                span: self.span(s),
+            })
+            .collect()
+    }
+
+    fn endpoint(&self, e: &SyntaxNode) -> EndpointView {
+        let named = self.named(e);
+        let words = ident_likes(e);
+        EndpointView {
+            doc: named.doc,
+            node: named.node,
+            span: named.span,
+            name: named.name,
+            src: named.src,
+            method: words.first().cloned().unwrap_or_default(),
+            path: child(e, SyntaxKind::STRING_LIT)
+                .map(|s| self.src(&s).trim_matches('"').to_string())
+                .unwrap_or_default(),
+            params: child(e, SyntaxKind::PARAM_LIST)
+                .map(|l| children(&l, SyntaxKind::PARAM))
+                .unwrap_or_default()
+                .iter()
+                .map(|p| {
+                    let w = ident_likes(p);
+                    ParamView {
+                        kind: (w.len() > 1).then(|| w[0].clone()),
+                        name: w.last().cloned().unwrap_or_default(),
+                        type_src: self.type_src(p),
+                    }
+                })
+                .collect(),
+            body_mode: words.get(2).cloned(),
+            response_src: self.type_src(e),
+            settings: child(e, SyntaxKind::ENDPOINT_SETTINGS)
+                .map(|s| self.settings(&s))
+                .unwrap_or_default(),
+        }
+    }
+
+    fn type_src(&self, n: &SyntaxNode) -> String {
+        n.children()
+            .find(|c| {
+                matches!(
+                    c.kind(),
+                    SyntaxKind::TYPE_REF | SyntaxKind::RECORD_TYPE | SyntaxKind::OPT_TYPE
+                )
+            })
+            .map(|t| self.src(&t))
+            .unwrap_or_default()
     }
 
     fn field(&self, f: &SyntaxNode) -> FieldView {
@@ -731,5 +839,14 @@ fn cond_words(src: Option<&str>) -> Vec<String> {
         .unwrap_or_default()
         .iter()
         .map(|c| crate::words::statement(c))
+        .collect()
+}
+
+/// The names written directly in `n` (keywords used as names included), in order.
+fn ident_likes(n: &SyntaxNode) -> Vec<String> {
+    n.children_with_tokens()
+        .filter_map(NodeOrToken::into_token)
+        .filter(|t| t.kind().is_ident_like())
+        .map(|t| t.text().to_string())
         .collect()
 }

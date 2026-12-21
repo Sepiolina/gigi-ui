@@ -8,6 +8,7 @@ import type {
   ViewModel,
   WidgetView,
 } from "@gembarq/ir-types/edit";
+import { nameWords } from "./catalog.js";
 
 /** What an Inspector shows for a selected node. */
 export type Selection =
@@ -35,10 +36,13 @@ export type Selection =
  */
 export type AddTarget =
   | { readonly what: "field"; readonly scope: string }
-  | { readonly what: "behavior"; readonly scope: string };
+  | { readonly what: "behavior"; readonly scope: string }
+  /** A server connection: Studio opens its form (A-49). */
+  | { readonly what: "server"; readonly scope: "app" };
 
 /** The + button's words for an add target. */
 export function addLabel(t: AddTarget): string {
+  if (t.what === "server") return "Connect to a server";
   if (t.what === "field") return t.scope === "global" ? "Add a global field" : `Add a local field to ${t.scope}`;
   return t.scope === "app" ? "Add an app behavior" : `Add a behavior to ${t.scope}`;
 }
@@ -134,7 +138,16 @@ export function buildOutline(view: ViewModel): OutlineItem[] {
     ...group("config", "Config", view.config.map((f) => fieldItem(f, "config"))),
     ...group("global", "Global state", view.globals.map((f) => fieldItem(f, "global")), { what: "field", scope: "global" }, true),
     ...group("types", "Types", [...view.enums.map(decl("enum")), ...view.types.map(decl("type"))]),
-    ...group("apis", "APIs", view.apis.map(decl("api"))),
+    ...group(
+      "apis",
+      "Servers",
+      view.apis.map((a) => ({
+        ...decl("api")(a),
+        children: a.endpoints.map((e) => ({ ...decl("request")(e), label: nameWords(e.name), detail: e.method, hint: `${a.name}.${e.name} ${e.path}` })),
+      })),
+      { what: "server", scope: "app" },
+      true,
+    ),
     ...group("behaviors", "App behaviors", view.behaviors.map(behaviorItem), { what: "behavior", scope: "app" }, true),
     ...group("events", "App events", view.events.map(eventItem)),
     ...group("stations", "Stations", view.stations.map(stationItem)),
@@ -149,7 +162,10 @@ export function indexView(view: ViewModel): Map<string, Selection> {
   for (const f of view.globals) map.set(f.node.path, { kind: "field", field: f, scope: "global" });
   for (const e of view.enums) map.set(e.node.path, { kind: "decl", node: e.node, span: e.span, name: e.name, what: "enum" });
   for (const t of view.types) map.set(t.node.path, { kind: "decl", node: t.node, span: t.span, name: t.name, what: "type" });
-  for (const a of view.apis) map.set(a.node.path, { kind: "decl", node: a.node, span: a.span, name: a.name, what: "api" });
+  for (const a of view.apis) {
+    map.set(a.node.path, { kind: "decl", node: a.node, span: a.span, name: a.name, what: "api" });
+    for (const e of a.endpoints) map.set(e.node.path, { kind: "decl", node: e.node, span: e.span, name: e.name, what: "request" });
+  }
   for (const b of view.behaviors) map.set(b.node.path, { kind: "behavior", behavior: b, scope: "app" });
   for (const e of view.events) map.set(e.node.path, { kind: "event", event: e, scope: "app" });
   for (const s of view.stations) {

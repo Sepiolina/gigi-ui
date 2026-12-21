@@ -35,9 +35,11 @@
      * with typed values for the trigger's binders.
      */
     onRunEvent?: ((scope: string | null, index: number, values: string[]) => void) | undefined;
+    /** Opens the connection forms from an action list (A-49). */
+    onConnect?: SheetCtx["connect"];
   }
 
-  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent }: Props = $props();
+  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect }: Props = $props();
 
   let sheetEl = $state<HTMLElement | undefined>(undefined);
 
@@ -112,6 +114,7 @@
       if (!(await exec({ kind: "delete_node", node }))) toast = { text: `Deleted the ${what}.`, key: Date.now() };
     },
     select: (p: string) => onSelect(p),
+    get connect() { return onConnect; },
     get openIn() { return openIn; },
     set openIn(v) { openIn = v; },
     get editing() { return editing; },

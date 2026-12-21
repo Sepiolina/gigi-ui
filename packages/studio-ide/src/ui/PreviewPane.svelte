@@ -3,6 +3,7 @@
   import Icon from "./Icon.svelte";
   import type { IrApp } from "@gembarq/ir-types";
   import { mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
+  import { withMockAnswer } from "../model/connections.js";
   import type { DocumentStore } from "../document/store.js";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
@@ -239,6 +240,18 @@
       return null;
     }
     return res.conflict ? `${mocksName} changed on disk.` : res.message;
+  }
+
+  /**
+   * Gives a pasted answer to the scenarios being edited (A-49). `saved` is the mocks file with
+   * the answer in it as just written, or `null` if it could not be written.
+   */
+  export function mockAnswered(key: string, value: unknown, saved: string | null): void {
+    if (!mocksLoaded) return;
+    const unchanged = mocksText === (savedMocksText ?? "");
+    const next = unchanged && saved !== null ? saved : withMockAnswer(mocksText, key, value);
+    if (next !== null) mocksText = next;
+    if (saved !== null) savedMocksText = saved;
   }
 
   function runCmd(cmd: PreviewCommand): Promise<string | null> {

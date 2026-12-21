@@ -89,6 +89,15 @@ pub(crate) fn container_items(c: &SyntaxNode) -> Vec<SyntaxNode> {
         SyntaxKind::GLOBAL_BLOCK | SyntaxKind::LOCAL_BLOCK => children(c, SyntaxKind::STATE_FIELD),
         SyntaxKind::CONFIG_BLOCK => children(c, SyntaxKind::CONFIG_FIELD),
         SyntaxKind::BEHAVIORS_BLOCK => children(c, SyntaxKind::BEHAVIOR_INST),
+        SyntaxKind::API_DECL => c
+            .children()
+            .filter(|n| {
+                matches!(
+                    n.kind(),
+                    SyntaxKind::API_SETTING | SyntaxKind::ENDPOINT_DECL
+                )
+            })
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -101,6 +110,7 @@ fn container_item_kind(c: SyntaxKind) -> Option<SyntaxKind> {
         SyntaxKind::EVENTS_BLOCK => SyntaxKind::EVENT,
         SyntaxKind::GLOBAL_BLOCK | SyntaxKind::LOCAL_BLOCK => SyntaxKind::STATE_FIELD,
         SyntaxKind::BEHAVIORS_BLOCK => SyntaxKind::BEHAVIOR_INST,
+        SyntaxKind::API_DECL => SyntaxKind::ENDPOINT_DECL,
         _ => return None,
     })
 }

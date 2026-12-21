@@ -47,6 +47,51 @@ describe("Studio shell", () => {
 describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
   const src = readRepoFile("examples/mes_station_rest.gembarq");
 
+  it("keeps a file that is opened again while it is open", async () => {
+    const { api } = await mount(new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq"));
+    await waitFor(() => expect(api.store).toBeTruthy());
+    await api.open({ path: "mes.gembarq", name: "mes.gembarq", text: src });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await api.store!.client.build(api.store!.uri, "mes.gembarq")).toBeDefined();
+  });
+
+  it("connects a server from the outline and changes a request in the Inspector", async () => {
+    const host = new MemoryStudioHost({ "mes.gembarq": src, "mes.mocks.json": readRepoFile("examples/mes_station_rest.mocks.json") }, "mes.gembarq");
+    const { api } = await mount(host);
+    await waitFor(() => expect(screen.getByRole("tree")).toBeTruthy());
+
+    // Cancel adds nothing; a name in use is refused.
+    await fireEvent.click(screen.getAllByRole("button", { name: "Connect to a server" })[0]!);
+    let form = await screen.findByRole("dialog", { name: "Connect to a server" });
+    await fireEvent.input(within(form).getByLabelText("Name in this app"), { target: { value: "Mes" } });
+    await fireEvent.click(within(form).getByRole("button", { name: "Next: a request" }));
+    expect(within(form).getByRole("alert").textContent).toContain("already used");
+    await fireEvent.keyDown(form, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(api.store!.text).toBe(src);
+
+    // A request that sends a body, from the Inspector's page of the server.
+    await fireEvent.click(within(screen.getByRole("tree")).getByRole("button", { name: /^Mes/ }));
+    await fireEvent.click(await screen.findByRole("button", { name: "Add a request" }));
+    form = await screen.findByRole("dialog", { name: "Describe a request" });
+    await fireEvent.change(within(form).getByLabelText("What it does"), { target: { value: "POST" } });
+    await fireEvent.input(within(form).getByLabelText("Path"), { target: { value: "/labels" } });
+    await fireEvent.input(within(form).getByLabelText("Example of what is sent (JSON)"), { target: { value: '{ "copies": 1 }' } });
+    await fireEvent.input(within(form).getByLabelText("Example answer (JSON)"), { target: { value: '{ "zplText": "^XA" }' } });
+    await fireEvent.click(within(form).getByRole("button", { name: "Add request" }));
+    await waitFor(() => expect(api.store!.text).toContain('POST send_label(data: SendLabelRequest) "/labels" -> SendLabelAnswer'));
+    await waitFor(() => expect(host.files.get("mes.mocks.json")).toContain('"zplText": "^XA"'));
+
+    // Changing its name keeps the rest.
+    await fireEvent.click(await screen.findByRole("button", { name: "Change request…" }));
+    form = await screen.findByRole("dialog", { name: /Change the request/ });
+    await fireEvent.input(within(form).getByLabelText("Name in this app"), { target: { value: "print" } });
+    await fireEvent.change(within(form).getByLabelText("What the server answers"), { target: { value: "none" } });
+    await fireEvent.click(within(form).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(api.store!.text).toContain('POST print(data: SendLabelRequest) "/labels" -> Unit'));
+    expect(api.store!.snapshot.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
   it("edits a widget prop in the Inspector: the text diff touches one line", async () => {
     const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     const { api, titles } = await mount(host);

@@ -1,0 +1,106 @@
+---
+source: crates/gembarq-edit/tests/commands.rs
+expression: body
+---
+### a first connection and the address each PC sets
+@@ line 4
++config {
++  erp_url: String
++}
++
+@@ line 10
++api Erp {
++  base_url = config.erp_url
++  auth = profile("erp")
++  timeout = 5s
++}
++
+select: api:Erp
+
+### a second connection goes after the first
+@@ line 53
++api Erp {
++  base_url = "http://erp.local"
++}
++
+select: api:Erp
+
+### change, add and remove settings
+@@ line 43
+-  timeout = 5s
++  timeout = 10s
+@@ line 44
+-  retry = { max: 2, backoff: 250ms } // idempotent endpoints only
+-  headers = { "X-Line-Id": global.line_id ?? "" }
++  headers = { "X-Line-Id": global.line_id ?? "" }
+@@ line 46
+-  json_case = "camel"
++  json_case = "camel"
++  max_response = 1000000
+select: api:Mes
+
+### a new default address for a config value
+@@ line 10
+-  mes_base_url: String
++  mes_base_url: String = "http://mes.local"
+select: api:Mes
+
+### a new setting keeps the comment on the line before it
+@@ line 5
+-  base_url = "http://erp.local" // plain http
++  base_url = "http://erp.local" // plain http
++  timeout = 5s
+select: api:Erp
+
+### a new setting in a one-line connection
+@@ line 3
+-api Erp { base_url = "http://erp.local" }
++api Erp {
++  base_url = "http://erp.local"
++  timeout = 5s
++}
+select: api:Erp
+
+### the first request of a connection, with its types
+@@ line 3
++type Part = { no: String, qty: Int }
++type Item = { serial: String, parts: List<Part> }
++
+@@ line 3
+-api Erp { base_url = "http://erp.local" }
++api Erp {
++  base_url = "http://erp.local"
++  GET item(serial: String) "/items/{serial}" -> Item
++}
+select: api:Erp/item
+
+### the first request with a setting of the connection
+@@ line 3
++type Item = { serial_no: String }
++
+@@ line 4
+-  base_url = "http://erp.local"
++  base_url = "http://erp.local"
++  json_case = "camel"
+@@ line 5
++
++  GET item() "/items" -> Item
+select: api:Erp/item
+
+### another request; its type follows the others
+@@ line 31
+-type ScanResult = { serial: String, verdict: ItemStatus, message: String }
++type ScanResult = { serial: String, verdict: ItemStatus, message: String }
++type Label = { zpl: String }
+@@ line 51
++  POST label(req: ScanRequest) "/labels" -> Label {
++    timeout = 20s
++    idempotent = true
++  }
+select: api:Mes/label
+
+### replace a request and keep its description
+@@ line 8
+-  GET item(id: Int) "/items/{id}" -> String
++  GET item(id: Int, header x_line: String?) "/v2/items/{id}" -> String
+select: api:Erp/item

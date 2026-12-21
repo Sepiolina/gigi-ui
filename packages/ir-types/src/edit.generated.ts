@@ -86,6 +86,36 @@ export type EditCommand =
     }
   | {
       /**
+       * The api and the settings to write or remove.
+       */
+      api: ApiSpec;
+      /**
+       * A config value to declare or replace in the same step; an empty `initSrc` = no default.
+       */
+      config?: StateFieldSpec | null;
+      kind: "upsert_api";
+    }
+  | {
+      /**
+       * The api.
+       */
+      api: NodeRef;
+      /**
+       * Settings of the api to write or remove with it (how its server spells names).
+       */
+      apiSettings?: SettingSpec[];
+      /**
+       * New `type` and `enum` declarations, one source string each.
+       */
+      decls?: string[];
+      /**
+       * The request.
+       */
+      endpoint: EndpointSpec;
+      kind: "upsert_endpoint";
+    }
+  | {
+      /**
        * The event.
        */
       event: EventSpec;
@@ -545,6 +575,94 @@ export interface BehaviorSpec {
   props?: PropSpec[];
 }
 /**
+ * A server connection (`api`) to create, or whose settings to change (matched by name).
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "ApiSpec".
+ */
+export interface ApiSpec {
+  /**
+   * Api name.
+   */
+  name: string;
+  /**
+   * Settings to write or remove; an existing api keeps every other setting.
+   */
+  settings?: SettingSpec[];
+}
+/**
+ * A setting of a server connection (`timeout = 5s`) to write, or to remove with `exprSrc: null`.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "SettingSpec".
+ */
+export interface SettingSpec {
+  /**
+   * Expression source, or `null` to remove the setting.
+   */
+  exprSrc?: string | null;
+  /**
+   * Setting name (`base_url`, `auth`, `timeout`, `retry`, …).
+   */
+  name: string;
+}
+/**
+ * A request (endpoint) of an api to create or replace (matched by name).
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "EndpointSpec".
+ */
+export interface EndpointSpec {
+  /**
+   * Explicit body mode (`json`, `multipart`, `form`).
+   */
+  bodyMode?: string | null;
+  /**
+   * `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `SSE`.
+   */
+  method: string;
+  /**
+   * Endpoint name.
+   */
+  name: string;
+  /**
+   * Parameters in order.
+   */
+  params?: ParamSpec[];
+  /**
+   * Path below the api's address (`/items/{serial}`).
+   */
+  path: string;
+  /**
+   * Type source of the answer.
+   */
+  responseSrc: string;
+  /**
+   * All settings of the endpoint.
+   */
+  settings?: PropSpec[];
+}
+/**
+ * A parameter of a request.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "ParamSpec".
+ */
+export interface ParamSpec {
+  /**
+   * Explicit kind (`path`, `query`, `header`, `body`, `part`); `None` = the usual one.
+   */
+  kind?: string | null;
+  /**
+   * Parameter name.
+   */
+  name: string;
+  /**
+   * Type source.
+   */
+  typeSrc: string;
+}
+/**
  * An event to insert.
  *
  * This interface was referenced by `EditContract`'s JSON-Schema
@@ -784,7 +902,7 @@ export interface ApiView {
   /**
    * Endpoints.
    */
-  endpoints: NamedView[];
+  endpoints: EndpointView[];
   /**
    * Name.
    */
@@ -793,22 +911,34 @@ export interface ApiView {
    * Node reference.
    */
   node: NodeRef;
+  /**
+   * Settings (`base_url`, `timeout`, …) in file order (A-49).
+   */
+  settings: PropView[];
   /**
    * Span.
    */
   span: Span;
 }
 /**
- * A named declaration with only a source body.
+ * A request of an api.
  *
  * This interface was referenced by `EditContract`'s JSON-Schema
- * via the `definition` "NamedView".
+ * via the `definition` "EndpointView".
  */
-export interface NamedView {
+export interface EndpointView {
+  /**
+   * Explicit body mode (`json`, `multipart`, `form`).
+   */
+  bodyMode?: string | null;
   /**
    * `///` description written above it, without the markers (A-35).
    */
   doc?: string | null;
+  /**
+   * `GET`, `POST`, … or `SSE`.
+   */
+  method: string;
   /**
    * Name.
    */
@@ -817,6 +947,22 @@ export interface NamedView {
    * Node reference.
    */
   node: NodeRef;
+  /**
+   * Parameters in order.
+   */
+  params: ParamView[];
+  /**
+   * Path below the api's address, without quotes.
+   */
+  path: string;
+  /**
+   * Type source of the answer.
+   */
+  responseSrc: string;
+  /**
+   * Settings that differ from the api's.
+   */
+  settings: PropView[];
   /**
    * Span.
    */
@@ -825,6 +971,46 @@ export interface NamedView {
    * Full source.
    */
   src: string;
+}
+/**
+ * A parameter of a request.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "ParamView".
+ */
+export interface ParamView {
+  /**
+   * Explicit kind (`path`, `query`, `header`, `body`, `part`).
+   */
+  kind?: string | null;
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Type source.
+   */
+  typeSrc: string;
+}
+/**
+ * A `name: expr` prop.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "PropView".
+ */
+export interface PropView {
+  /**
+   * Expression source.
+   */
+  exprSrc: string;
+  /**
+   * Prop name (empty for positional policy arguments).
+   */
+  name: string;
+  /**
+   * Span of the whole `name: expr`.
+   */
+  span: Span;
 }
 /**
  * `app "Name" version "x" start S`.
@@ -887,26 +1073,6 @@ export interface BehaviorView {
   props: PropView[];
   /**
    * Span.
-   */
-  span: Span;
-}
-/**
- * A `name: expr` prop.
- *
- * This interface was referenced by `EditContract`'s JSON-Schema
- * via the `definition` "PropView".
- */
-export interface PropView {
-  /**
-   * Expression source.
-   */
-  exprSrc: string;
-  /**
-   * Prop name (empty for positional policy arguments).
-   */
-  name: string;
-  /**
-   * Span of the whole `name: expr`.
    */
   span: Span;
 }
@@ -1181,6 +1347,34 @@ export interface WidgetView {
    * Span.
    */
   span: Span;
+}
+/**
+ * A named declaration with only a source body.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "NamedView".
+ */
+export interface NamedView {
+  /**
+   * `///` description written above it, without the markers (A-35).
+   */
+  doc?: string | null;
+  /**
+   * Name.
+   */
+  name: string;
+  /**
+   * Node reference.
+   */
+  node: NodeRef;
+  /**
+   * Span.
+   */
+  span: Span;
+  /**
+   * Full source.
+   */
+  src: string;
 }
 /**
  * A refused change.
