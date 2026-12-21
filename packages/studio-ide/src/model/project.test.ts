@@ -1,7 +1,7 @@
 import { parseScenarioFile } from "@gembarq/mock-sim";
 import { describe, expect, it } from "vitest";
 import { MemoryStudioHost, projectRequestProblem } from "../host.js";
-import { cleanAppName, newAppSource, projectNameProblem, projectSlug, scaffoldProject } from "./project.js";
+import { cleanAppName, newAppSource, projectFileAbout, projectNameProblem, projectSlug, scaffoldProject } from "./project.js";
 
 describe("new project scaffold (A-33)", () => {
   it("derives folder names from app names", () => {
@@ -29,6 +29,9 @@ describe("new project scaffold (A-33)", () => {
       ".gitignore",
       ".gitattributes",
       "README.md",
+      "AGENTS.md",
+      "CLAUDE.md",
+      "GEMINI.md",
     ]);
     expect(byName["line-7-packing.gembarq"]).toContain('app "Line 7 Packing"');
     expect(parseScenarioFile(byName["line-7-packing.mocks.json"]!).ok).toBe(true);
@@ -39,6 +42,25 @@ describe("new project scaffold (A-33)", () => {
     expect(byName["README.md"]).toContain("docs/README.md");
     expect(byName["README.md"]).toContain("gembarq-c doc --check");
     expect(projectRequestProblem({ folder: sc.folder, files: sc.files, main: sc.main })).toBeNull();
+  });
+
+  it("gives AI assistants a guide with this app's names (A-43)", () => {
+    const sc = scaffoldProject("Line 7 Packing");
+    const byName = Object.fromEntries(sc.files.map((f) => [f.name, f.text]));
+    const guide = byName["AGENTS.md"]!;
+    expect(guide).toMatch(/^# Line 7 Packing: guide for AI coding assistants/);
+    expect(guide).toContain("gembarq-c check line-7-packing.gembarq");
+    expect(guide).toContain("`line-7-packing.mocks.json`");
+    expect(guide).not.toMatch(/\{\{(app|main|mocks)\}\}/);
+    for (const pointer of ["CLAUDE.md", "GEMINI.md"]) expect(byName[pointer]).toContain("@AGENTS.md");
+    expect(byName["README.md"]).toContain("AGENTS.md");
+    // The New project dialog says what every file is for.
+    for (const f of sc.files) expect(projectFileAbout(f.name, sc.main)).not.toBe("");
+    expect(projectFileAbout("AGENTS.md", sc.main)).toMatch(/AI/);
+    // The mock file shown in the guide is one Studio accepts.
+    const mock = /```json\n([\s\S]*?)\n```/.exec(guide)?.[1];
+    expect(mock).toBeDefined();
+    expect(parseScenarioFile(mock!).ok).toBe(true);
   });
 
   it("refuses paths and folders that are already used", async () => {

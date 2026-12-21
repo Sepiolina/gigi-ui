@@ -1,12 +1,20 @@
 # Working on Gembarq with an AI coding assistant
 
-This file is for AI coding assistants (Claude Code, Codex, Copilot, Cursor and the like) and for
-the developers who use them. It says how the repository is laid out, which commands prove a change
-works, and the rules a change must keep. `CLAUDE.md` points here. People should read it too: it is
-the shortest route into the project.
+This file is for AI coding assistants (Codex, Antigravity, Claude Code, Cursor, Copilot, Windsurf,
+Gemini CLI and the like) and for the developers who use them. It says how the repository is laid
+out, which commands prove a change works, and the rules a change must keep. People should read it
+too: it is the shortest route into the project.
 
-To use the **AI helper inside Gembarq Studio** (the small local model that rewrites one event),
-see [docs/ai-helper.md](docs/ai-helper.md).
+| You want to | Read |
+| --- | --- |
+| Change Gembarq itself (compiler, runtime, Studio, Station) | this file |
+| Write a Gembarq **app** (a `.gembarq` file) with an AI assistant | [templates/project/AGENTS.md](templates/project/AGENTS.md). Studio's New project copies it into every app folder; copy it into an existing app folder yourself. |
+| Use the **AI helper inside Studio** (a small local model that rewrites one event) | [docs/ai-helper.md](docs/ai-helper.md) |
+
+Which file each tool reads: Codex, Cursor, Windsurf, Copilot's coding agent and Antigravity read
+`AGENTS.md`. Claude Code reads `CLAUDE.md`, Gemini CLI (and older Antigravity) reads `GEMINI.md`,
+and Copilot Chat reads `.github/copilot-instructions.md`. Those three files point back here, so
+keep the content in this file.
 
 ## What this project is
 
@@ -130,6 +138,11 @@ help), then do step 3 above.
 
 **Add a Studio guide.** Add an entry to `packages/studio-ide/src/model/guides.ts`. It shows up in
 the Help menu and on the welcome screen.
+
+**Change the app-writing guide** (`templates/project/AGENTS.md`). Run `pnpm codegen:ir` so Studio's
+New project writes the new text. `{{app}}`, `{{main}}` and `{{mocks}}` are filled in per project.
+`cargo test -p gembarq-c --test cli_check` compiles every complete example app in it with
+`--strict`. Update the guide when a language rule, widget or command that app authors use changes.
 
 **Change the helper's prompt.** Edit `crates/gembarq-c/src/language-sheet.txt` and run
 `pnpm codegen:ir`. Training data (`gembarq-c corpus`) and Studio then use the same words.

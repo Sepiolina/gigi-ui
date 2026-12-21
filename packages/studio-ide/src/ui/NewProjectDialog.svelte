@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import { projectNameProblem, scaffoldProject } from "../model/project.js";
+  import { projectFileAbout, projectNameProblem, scaffoldProject } from "../model/project.js";
 
   interface Props {
     /** The host can write a project folder; otherwise only "without a folder" is offered. */
@@ -70,7 +70,7 @@
           <p class="muted">You pick where; Studio creates the folder <b class="mono">{scaffold.folder}/</b> with:</p>
           <ul class="file-list">
             {#each scaffold.files as f (f.name)}
-              <li><span class="mono">{f.name}</span><span class="muted">{f.name === scaffold.main ? "the app" : f.name.endsWith(".mocks.json") ? "mock data for Preview" : f.name === "README.md" ? "how to build and commit" : f.name === ".gitignore" ? "keeps packages and keys out of Git" : "same line endings everywhere"}</span></li>
+              <li><span class="mono">{f.name}</span><span class="muted">{projectFileAbout(f.name, scaffold.main)}</span></li>
             {/each}
           </ul>
           <p class="muted small">Ready for Git: run <code>git init</code> in the folder (the README shows how).</p>

@@ -1,0 +1,356 @@
+# {{app}}: guide for AI coding assistants
+
+This folder holds a **Gembarq** station app: a screen app for the factory floor, written in the
+`.gembarq` language and run by Gembarq Station. AI assistants (Codex, Antigravity, Claude Code,
+Cursor, Copilot, Gemini CLI and others) read this file to learn how to work on it. People can read
+it too.
+
+| File | What it is |
+| --- | --- |
+| `{{main}}` | The whole app: types, state, APIs, screens ("stations"), layouts and events. |
+| `{{mocks}}` | Mock API answers for Studio's Live Preview. Never shipped in packages. |
+| `docs/` | Documentation generated from the code (`gembarq-c doc`). Don't edit generated pages by hand. |
+
+## Work in this loop
+
+1. Change `{{main}}`.
+2. Format it: `gembarq-c fmt {{main}}`.
+3. Check it: `gembarq-c check {{main}}`. Use `--format json` for machine-readable problems, and
+   `--strict` to also fail on unused fields, empty events and similar.
+4. For each problem code, run `gembarq-c explain <CODE>` (for example `gembarq-c explain E2001`).
+   It says what the problem means, shows an example and gives the fix. Fix the cause; don't work
+   around the check.
+5. Repeat until it reports **0 errors and 0 warnings**. Never call a change done while the check
+   fails.
+6. Try it in Gembarq Studio's **Preview** with the scenarios in `{{mocks}}`, and add a mock answer
+   for every endpoint you add.
+7. If you changed what the app does, regenerate the docs: `gembarq-c doc {{main}}`.
+
+If `gembarq-c` is not on the PATH, ask the user where it is. It ships with Gembarq Studio.
+Don't guess whether code compiles: run the check.
+
+## Shape of an app
+
+One file is one app. The top level is declarative; events inside stations run in order.
+
+```text
+app "Name" version "0.1.0" start FirstStation   // header: name, version, first screen
+config { … }        // settings each station PC provides (URLs, timings)
+enum / type …       // your own types
+global { … }        // state shared by all stations
+api Name { … }      // REST endpoints
+behaviors { … }     // app-wide devices and timers
+events { … }        // app-wide events
+station Name {      // one screen
+  title = "…"
+  local { … }       // this screen's state, fresh each time it opens
+  behaviors { … }   // this screen's devices and timers
+  layout { … }      // widgets
+  events { … }      // what happens when
+}
+```
+
+## Rules that trip models up
+
+- **State always has its scope:** `global.x`, `local.x` or `config.x`, never a bare `x`. `local`
+  exists only inside a station (E1101).
+- **Stations are sealed.** A station can't see another station's widgets, behaviors or locals
+  (E1102, E1103). Pass data through a `global` field, then `goto Other`. `goto` takes no
+  arguments.
+- **`writable_by [Station, @app]`** on a global limits who may change it (E1201). Respect it, or
+  change the declaration on purpose.
+- **Keywords can't be names.** For example, `start`, `title`, `type`, `station`, `app`, `config`,
+  `version`, `match`, `in`, `queue`, `change`, `stop`, `wait`, `set` and `reset` can't name a
+  widget, field or behavior: use `start_btn` or `shift_start`. All reserved words: `app version
+  start type enum config global local api behaviors events station layout title on as when else
+  is set reset let goto wait stop for in match if then and or not await true false none change
+  writable_by drop_if_busy cancel_previous queue`.
+- **No user functions, no lambdas, no loops except `for item in list { … }`.** Expressions have
+  no side effects. Built-in functions: `len trim lower upper contains starts_with ends_with
+  format_time round trunc abs min max now` (`now()` only inside events), plus `profile(…)` and
+  `bearer(…)` for API sign-in.
+- **Branching inside an event is `when … { } else when … { } else { }`.** There is no `if`
+  statement; `if a then b else c` is an expression for values. A comma in a condition means
+  "and" (`when a, b`); `or` works inside an expression.
+- **Optional values (`T?`) are never unwrapped silently.** Use `x ?? fallback`,
+  `when global.op is Some(op) { … }`, or `match x { Some(v) => …, None => … }`.
+- **API calls return `Result`.** Handle them where you call them, with
+  `match await Api.endpoint(args) { Ok(v) => …  Err(e) => … }`. A `Result` can't be stored in
+  state (E2011). Use `Err(Status(409, _))`, `Err(Timeout)`, `Err(Network(msg))`, or `Err(e)` with
+  `e.message`.
+- **`await` only inside events** (E4007), and only on API calls and async behavior actions
+  (`FilePicker.open()`, …).
+- **`match` must cover every case** (E3001). Add `_ => …` when in doubt.
+- **`station.exit` must finish at once:** no `await`, `wait` or `goto` there (E4001, E4002).
+- **Enum values are written qualified:** `Phase.Idle`, `Tone.Success`, `Key.F12`, `Cue.Pass`.
+- **Lists grow with `+=`** (`set local.items += [item]`). There is no `list + list`.
+  `list[i]` gives `T?`.
+- **One statement per line.** An operator must stay on the line of its left operand, except
+  inside `( )`, `[ ]` or `{ }`.
+- **Strings** interpolate with `{…}` (`"Hello {global.name}"`). Write a literal brace as `{{` or
+  `}}`, so regex patterns double them: `pattern: "[0-9]{{8}}"`, and a backslash is `\\`.
+- **Durations** are literals: `250ms`, `5s`, `1m30s`.
+- `Int` widens to `Float` by itself; `Float` to `Int` needs `round()` or `trunc()`.
+
+## Events
+
+```text
+on <trigger> [as label] [drop_if_busy | cancel_previous | queue] [when <conditions>] { … }
+```
+
+- **Triggers:**
+  - `app.start`, `app.error(err)` (app scope only);
+  - `station.enter`, `station.exit`;
+  - `change local.x(old, new)`, or the same for a global;
+  - widget events: `<id>.click`, `.submit(value)`, `.changed(value)`, `.row_selected(row)`,
+    `.dropped(files)`;
+  - behavior events: `scanner.scan(code)`, `keys.hotkey(key)`, `timer.tick`, `stream.message(v)`,
+    `watcher.file_ready(file)`, `flow.completed`.
+- **Policies** decide what happens when the event fires again while still running:
+  - `drop_if_busy` ignores the new trigger. Use it for buttons and polling, and add
+    `drop_if_busy(feedback: Cue.Warn)` to beep.
+  - `cancel_previous` restarts the event.
+  - `queue` runs the triggers one after another.
+- **`as label`** names the event so a widget can show it is running: `busy: submit.busy` on a
+  Button.
+- **Actions:**
+  - state: `set place = value`, `set place += n`, `reset place` (back to its initial value),
+    `let name = value`;
+  - flow: `goto Station`, `stop`, `wait 2s`;
+  - calls: `toast.info("…")` (also `success`, `warn`, `error`), `audio.play(Cue.Pass)`,
+    `log.info("…")` (also `warn`, `error`, `debug`; it writes to the station log), and behavior
+    actions like `refresh.restart()`.
+
+## Layout
+
+Widgets nest inside `layout { … }`. Give a widget an id with `#id` when events or other widgets
+refer to it. Arguments are `name: value`.
+
+- **Containers:** `Grid(cols: 12, gap, padding)`, `Flex(direction: "row" | "column", gap, wrap)`,
+  `Panel(title)`, `Tabs { Tab(title, key) }`.
+- **Show:** `Heading`, `Text`, `StatusBanner(text, tone, size)`, `Badge`, `KeyValue(items: [{ label,
+  value }])`, `ProgressBar`, `Image`, `Spacer`, `LogView`.
+- **Input:** `TextInput`, `NumberInput`, `Select(options: [...])` and `Toggle`, each with
+  `bind: local.x` for two-way binding. `Button(text, variant: Variant.Primary, busy)`,
+  `FileDropZone`.
+- **Tables:** `DataTable(rows: local.items, row_key: "id") { Column(title, value: row.field) }`.
+  `row` is the current item inside the table.
+- **Every widget** has `span` (1–12, or `{ sm: 12, lg: 6 }`), `visible`, `enabled` and `tone`
+  (`Tone.Neutral`, `Info`, `Success`, `Warn`, `Danger`).
+
+Run `gembarq-c schema --descriptors-out catalog.json` to get every widget and behavior with each
+setting's type and a one-line description. It is the exact list the compiler checks against.
+
+## Behaviors (devices and timers)
+
+Declare behaviors in `behaviors { Kind name { settings } }`, at app level or in a station.
+
+| Kind | Use it for | Events | Actions |
+| --- | --- | --- | --- |
+| `KeyInput` | barcode scanners (`wedge: { prefix, suffix: Key.Enter, min_length }`) and hotkeys (`hotkeys: [Key.F5]`) | `scan(code)`, `hotkey(key)` | `clear()` |
+| `Timer` | polling and delays (`every: 5s` or `once: 3s`, `autostart`, `immediate`) | `tick` | `start()`, `stop()`, `restart()` |
+| `InputFlow` | guided entry: inputs one after another (`steps: [badge, line, pin, start_btn]`) | `completed`, `step_changed(step)` | `next()`, `back()`, `restart()` |
+| `HttpStream` | server-sent events from an `SSE` endpoint (`source: Api.endpoint`) | `message(v)`, `error(e)`, `closed` | `open(args)`, `close()` |
+| `FilePicker` | open and save files (station only) | | `open()`, `save_as(file, name)`, `read_text(file)` |
+| `FileWatcher` | new files in a folder (`dir: config.x`, `pattern`) | `file_ready(file)`, `error(e)` | `start()`, `stop()` |
+
+`toast`, `audio` and `log` are always available; don't declare them.
+
+## APIs and mock answers
+
+```text
+api Mes {
+  base_url = config.mes_url          // from config, never hard-coded per site
+  auth = profile("mes")              // credentials stay on the station PC
+  timeout = 5s
+  json_case = "camel"                // server field names: camel, snake (default), pascal, kebab
+
+  GET items(line: String, limit: Int) "/lines/{line}/items" -> List<WorkItem>
+  POST scan(req: ScanRequest) "/scans" -> ScanResult { timeout = 8s }
+}
+```
+
+A `{name}` in the path takes that parameter. On `GET` and `DELETE` the other parameters go in the
+query string. On `POST`, `PUT` and `PATCH` the one other parameter is the JSON body. Anything else
+needs its kind written before the name: `query limit: Int`, `header`, `body`, or `part` (with
+`multipart`). Never put tokens or passwords in the app (W2026): use `auth = profile("name")`.
+
+For each endpoint, add answers to `{{mocks}}`. The first rule whose `match` fits is used:
+
+```json
+{
+  "scenarios": {
+    "happy_path": {
+      "Mes.scan": [
+        { "match": { "body.serial": "SN-FAIL*" }, "status": 200, "body": { "verdict": "FAILED" } },
+        { "status": 200, "latency_ms": 300, "body": { "verdict": "PASSED" } }
+      ]
+    },
+    "mes_down": { "Mes.*": [{ "fault": "timeout" }] }
+  },
+  "config": { "mes_url": "http://mes.local" }
+}
+```
+
+## A complete example
+
+This app compiles with `gembarq-c check --strict` and no warnings. Copy its patterns: a sign-in
+station that sets a global, polling with `drop_if_busy`, a scan that fills a field, a button event
+with a label for `busy`, and an API result handled on the spot.
+
+```gembarq
+/// Rework log: an operator signs in, then records rework on serial numbers.
+app "Rework Log" version "0.1.0" start SignIn
+
+config {
+  mes_url: String
+  refresh_every: Duration = 10s
+}
+
+enum Reason { Solder, Missing, Damaged }
+
+type ReworkEntry = { serial: String, reason: Reason, operator: String, at: Timestamp }
+type NewRework = { serial: String, reason: Reason, operator: String }
+
+global {
+  operator: String? = none writable_by [SignIn, @app]
+}
+
+api Mes {
+  base_url = config.mes_url
+  timeout = 5s
+
+  GET recent(limit: Int) "/rework" -> List<ReworkEntry>
+  POST record(req: NewRework) "/rework" -> ReworkEntry
+}
+
+behaviors {
+  KeyInput app_keys { hotkeys: [Key.F12] }
+}
+
+events {
+  // F12 anywhere signs the operator out.
+  on app_keys.hotkey(key) when key == Key.F12 {
+    reset global.operator
+    goto SignIn
+  }
+}
+
+station SignIn {
+  title = "Sign in"
+
+  local {
+    badge: String = ""
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 32) {
+      Heading(text: "Sign in", span: 12)
+      TextInput#badge(label: "Badge", bind: local.badge, autofocus: true, span: 12)
+      Button#start_shift(text: "Start", variant: Variant.Primary, span: 12)
+    }
+  }
+
+  events {
+    on start_shift.click {
+      when trim(local.badge) == "" {
+        toast.warn("Scan or type your badge")
+        stop
+      }
+      set global.operator = trim(local.badge)
+      goto Rework
+    }
+  }
+}
+
+station Rework {
+  title = "Rework"
+
+  local {
+    serial: String = ""
+    reason: String = "Solder"
+    entries: List<ReworkEntry> = []
+    message: String = "Scan a serial number"
+    failed: Bool = false
+  }
+
+  behaviors {
+    KeyInput scanner { wedge: { suffix: Key.Enter, min_length: 6 } }
+    Timer refresh { every: config.refresh_every, autostart: true, immediate: true }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 16) {
+      StatusBanner(
+        text: local.message,
+        tone: if local.failed then Tone.Danger else Tone.Neutral,
+        span: 12,
+      )
+      TextInput#serial_box(label: "Serial", bind: local.serial, span: { sm: 12, lg: 6 })
+      Select#reason_list(
+        label: "Reason",
+        bind: local.reason,
+        options: ["Solder", "Missing", "Damaged"],
+        span: { sm: 12, lg: 6 },
+      )
+      Button#save(text: "Record rework", variant: Variant.Primary, busy: record.busy, span: 12)
+      DataTable#history(rows: local.entries, row_key: "serial", span: 12) {
+        Column(title: "Serial", value: row.serial)
+        Column(title: "Reason", value: "{row.reason}")
+        Column(title: "By", value: row.operator)
+        Column(title: "When", value: format_time(row.at, "HH:mm"))
+      }
+    }
+  }
+
+  events {
+    on scanner.scan(code) {
+      set local.serial = code
+    }
+
+    on refresh.tick drop_if_busy {
+      match await Mes.recent(20) {
+        Ok(list) => set local.entries = list
+        Err(e) => log.warn("Could not load rework list: {e.message}")
+      }
+    }
+
+    on save.click as record drop_if_busy when global.operator is Some(op) {
+      when local.serial == "" {
+        set local.failed = true
+        set local.message = "Scan a serial number first"
+        stop
+      }
+      let reason = match local.reason {
+        "Missing" => Reason.Missing,
+        "Damaged" => Reason.Damaged,
+        _ => Reason.Solder,
+      }
+      match await Mes.record({ serial: local.serial, reason: reason, operator: op }) {
+        Ok(entry) => {
+          set local.entries += [entry]
+          set local.failed = false
+          set local.message = "Recorded {entry.serial}"
+          reset local.serial
+          audio.play(Cue.Pass)
+        }
+        Err(e) => {
+          set local.failed = true
+          set local.message = "Not recorded: {e.message}"
+          audio.play(Cue.Fail)
+        }
+      }
+    }
+  }
+}
+```
+
+## Style
+
+- Stations, types and enums in `PascalCase`; fields, widgets, behaviors and labels in `snake_case`.
+- Text on screen is for operators: short and concrete ("Scan a serial number", "Not recorded:
+  MES timeout"), never code or internal names.
+- Put a `///` line above stations, events and fields to describe them. Studio shows it, and
+  `gembarq-c doc` uses it.
+- Keep `gembarq-c fmt` formatting. Diffs stay small and reviews easy.
+- Don't commit `*.gembarq.pkg` or signing keys (`.gitignore` already leaves them out).

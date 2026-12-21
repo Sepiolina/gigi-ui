@@ -4,6 +4,7 @@
  * repository and line endings stable across Windows and Linux (D-02).
  */
 import { emptyScenarioFile, mocksFileName } from "@gembarq/mock-sim";
+import { PROJECT_GUIDE_TEMPLATE } from "./project-guide.generated.js";
 
 /** A file written into a new project folder. */
 export interface ProjectFile {
@@ -71,6 +72,25 @@ export const GITATTRIBUTES = `# Same bytes on Windows and Linux, so hashes and d
 *.gembarq.pkg binary
 `;
 
+/**
+ * The guide AI coding assistants read in a project folder (A-43): how to check, fix and preview
+ * the app, the language rules models get wrong, and a complete example. Codex, Cursor, Copilot's
+ * agent, Windsurf and Antigravity read `AGENTS.md`; `CLAUDE.md` and `GEMINI.md` point to it.
+ */
+export function projectGuide(app: string, main: string, mocks: string): string {
+  return PROJECT_GUIDE_TEMPLATE.replaceAll("{{app}}", app).replaceAll("{{main}}", main).replaceAll("{{mocks}}", mocks);
+}
+
+/** `CLAUDE.md` / `GEMINI.md`: the tools that look for their own file load `AGENTS.md` from it. */
+export function guidePointer(tool: string): string {
+  return `# Notes for ${tool}
+
+The guide for AI assistants in this folder is AGENTS.md. Read it before changing the app.
+
+@AGENTS.md
+`;
+}
+
 function readme(app: string, main: string, mocks: string): string {
   return `# ${app}
 
@@ -83,6 +103,7 @@ A Gembarq station app.
 | \`.gitignore\` | Keeps built packages and signing keys out of the repository. |
 | \`.gitattributes\` | Keeps line endings the same on every computer. |
 | \`docs/\` | Generated documentation with diagrams ([start here](docs/README.md)). |
+| \`AGENTS.md\` | How AI coding assistants (Codex, Antigravity, Claude Code, Cursor, Copilot, …) should work on this app. \`CLAUDE.md\` and \`GEMINI.md\` point to it. |
 
 ## Put it under version control
 
@@ -120,6 +141,28 @@ build output and are not committed.
 `;
 }
 
+/** What a file of a new project is for, as the New project dialog lists it. */
+export function projectFileAbout(name: string, main: string): string {
+  if (name === main) return "the app";
+  if (name.endsWith(".mocks.json")) return "mock data for Preview";
+  switch (name) {
+    case "README.md":
+      return "how to build and commit";
+    case ".gitignore":
+      return "keeps packages and keys out of Git";
+    case ".gitattributes":
+      return "same line endings everywhere";
+    case "AGENTS.md":
+      return "guide for AI coding assistants";
+    case "CLAUDE.md":
+      return "sends Claude Code to AGENTS.md";
+    case "GEMINI.md":
+      return "sends Gemini and Antigravity to AGENTS.md";
+    default:
+      return "";
+  }
+}
+
 /** Files of a new project for an app called `appName`. */
 export function scaffoldProject(appName: string): ProjectScaffold {
   const app = cleanAppName(appName) || "New App";
@@ -135,6 +178,9 @@ export function scaffoldProject(appName: string): ProjectScaffold {
       { name: ".gitignore", text: GITIGNORE },
       { name: ".gitattributes", text: GITATTRIBUTES },
       { name: "README.md", text: readme(app, main, mocks) },
+      { name: "AGENTS.md", text: projectGuide(app, main, mocks) },
+      { name: "CLAUDE.md", text: guidePointer("Claude Code") },
+      { name: "GEMINI.md", text: guidePointer("Gemini CLI and Antigravity") },
     ],
   };
 }
