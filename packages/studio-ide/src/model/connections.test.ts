@@ -4,7 +4,7 @@ import type { EditCommand } from "@gembarq/ir-types/edit";
 import { parseScenarioFile } from "@gembarq/mock-sim";
 import { decodeWireValue } from "@gembarq/runtime-core";
 import { LocalEngineClient } from "../engine/client.js";
-import { loadWasm, readRepoFile } from "../test-utils.js";
+import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
 import {
   addressProblem, formWait, longestWait, nameFromPath, newRequest, newServer, pcSetup, planRequest, requestForm, requestProblems,
   serverCommand, serverForm, serverProblems, waitOf, waitWords, withMockAnswer, type RequestForm,
@@ -80,7 +80,7 @@ describe("sample answer → types", () => {
 });
 
 describe("waiting", () => {
-  it("adds every try and the pauses between them", async () => {
+  it.runIf(wasmAvailable)("adds every try and the pauses between them", async () => {
     expect(longestWait(5000, { max: 2, backoffMs: 250 })).toBe(15_750);
     expect(waitWords(15_750)).toBe("15.8 seconds");
     expect(waitWords(300_000)).toBe("5 minutes");
@@ -92,7 +92,7 @@ describe("waiting", () => {
 });
 
 describe("connection form", () => {
-  it("writes a new server that compiles, with an address each PC can change", async () => {
+  it.runIf(wasmAvailable)("writes a new server that compiles, with an address each PC can change", async () => {
     const d = await open(EMPTY);
     const f = { ...newServer(d.view), name: "Erp", address: "http://erp.local:8080/", profile: "erp" };
     expect(serverProblems(f, d.view)).toEqual({});
@@ -105,7 +105,7 @@ describe("connection form", () => {
     expect(pcSetup(d.view, d.api)).toBe('[config]\nerp_url = "http://erp.local:8080"\n\n[profiles.erp]\nheaders = { "X-Api-Key" = "env:GEMBARQ_ERP_KEY" }');
   });
 
-  it("changes only what the author changed", async () => {
+  it.runIf(wasmAvailable)("changes only what the author changed", async () => {
     const d = await open(exampleSource("mes_station_rest"));
     const f = serverForm(d.view, d.api);
     expect(serverCommand(f, d.view, d.api)).toBeNull();
@@ -117,7 +117,7 @@ describe("connection form", () => {
     expect(fixed).toContain('  base_url = "http://mes.local"');
   });
 
-  it("explains what to fix", async () => {
+  it.runIf(wasmAvailable)("explains what to fix", async () => {
     const { view } = await open(exampleSource("mes_station_rest"));
     expect(serverProblems({ ...newServer(view), name: "Mes", timeout: "0", retries: "99" }, view)).toEqual({
       name: "“Mes” is already used in this app. Pick another name.",
@@ -134,7 +134,7 @@ describe("request form", () => {
   const sample = { serialNo: "SN1", parts: [{ partNo: "A" }], check: { okAt: null } };
   const form = (over: Partial<RequestForm>): RequestForm => ({ ...newRequest(), name: "get_item", path: "/items/{serial}", answer: { kind: "sample", text: JSON.stringify(sample) }, ...over });
 
-  it("writes a request, its types and the spelling, and the sample decodes", async () => {
+  it.runIf(wasmAvailable)("writes a request, its types and the spelling, and the sample decodes", async () => {
     const d = await open(EMPTY);
     await d.run(serverCommand({ ...newServer(d.view), name: "Erp", address: "http://erp.local" }, d.view));
     const f = form({ query: [{ name: "limit", type: "Int", optional: true }] });
@@ -149,7 +149,7 @@ describe("request form", () => {
     expect(decodeWireValue(sample, ep.response, ir, ir.apis[0]!.json_case)).toMatchObject({ ok: true, value: { serial_no: "SN1" } });
   });
 
-  it("writes the body it sends and names the types apart from the app's own", async () => {
+  it.runIf(wasmAvailable)("writes the body it sends and names the types apart from the app's own", async () => {
     const d = await open(exampleSource("mes_station_rest"));
     const f = form({ name: "print_label", method: "POST", path: "/labels", twice: true, body: { kind: "sample", text: '{ "copies": 1, "line_id": "L1" }' }, answer: { kind: "none" } });
     const text = await d.run(planRequest(f, d.view, d.api).command);
@@ -159,7 +159,7 @@ describe("request form", () => {
     expect(d.problems).toEqual([]);
   });
 
-  it("changes a request without touching the rest", async () => {
+  it.runIf(wasmAvailable)("changes a request without touching the rest", async () => {
     const d = await open(exampleSource("mes_station_rest"));
     for (const ep of d.api.endpoints) {
       const f = requestForm(ep)!;
@@ -173,7 +173,7 @@ describe("request form", () => {
     expect(text).toContain('POST scan(req: ScanRequest) "/v2/scans" -> ScanResult { timeout = 8s }');
   });
 
-  it("explains what to fix", async () => {
+  it.runIf(wasmAvailable)("explains what to fix", async () => {
     const { api } = await open(exampleSource("mes_station_rest"));
     expect(requestProblems(form({ name: "login", path: "items?x=1", answer: { kind: "sample", text: "" } }), api)).toEqual({
       name: "“login” is already used in this connection. Pick another name.",
@@ -201,7 +201,7 @@ describe("mock answer from the sample", () => {
     expect(withMockAnswer("{ nope", "Erp.item", 1)).toBeNull();
   });
 
-  it("finds the app's own types", async () => {
+  it.runIf(wasmAvailable)("finds the app's own types", async () => {
     const { view } = await open(exampleSource("mes_station_rest"));
     expect(knownTypes(view).get("ScanRequest")).toEqual([{ name: "serial", ty: "String" }, { name: "operator_id", ty: "String" }, { name: "line_id", ty: "String" }]);
     expect(takenNames(view).has("Login")).toBe(true);
