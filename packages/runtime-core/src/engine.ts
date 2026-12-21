@@ -19,7 +19,7 @@ import {
   type WidgetAccess,
 } from "./behavior.js";
 import { createDefaultBehaviorRegistry } from "./behaviors/index.js";
-import { apiRequestMeta, buildHttpRequestSpec } from "./engine-http.js";
+import { apiRequestMeta, buildHttpRequestSpec, withoutValues } from "./engine-http.js";
 import type {
   HandlerRuntimeState,
   RunContext,
@@ -392,18 +392,15 @@ export class GembarqRuntime {
       args = [deepClone(cur), deepClone(cur)];
     }
     this.trace.record(this.clock.now(), "trigger", `run ${hs.eventName}`);
-    const guardBindings = this.evaluateGuard(sc, hs.handler, args);
-    if (guardBindings === null) {
-      this.logger.log("event", "info", `Skipped, the conditions are not met: ${hs.eventName}`, {
-        event: hs.eventName,
-        ...this.screenField(sc),
-      });
+    const guard = this.evaluateGuard(sc, hs.handler, args);
+    if (!guard.ok) {
+      this.logSkipped(sc, hs, guard.failed, "info");
       return "conditions";
     }
     const draining = this.drainingFifo;
     this.drainingFifo = true;
     try {
-      this.applyPolicyAndStart(sc, hs, args, guardBindings, 0, false);
+      this.applyPolicyAndStart(sc, hs, args, guard.bindings, 0, false);
     } finally {
       this.drainingFifo = draining;
     }
@@ -975,6 +972,8 @@ export class GembarqRuntime {
 
     const binders = extractBinders(ev);
     const inAppError = ev.kind === "app_lifecycle" && ev.event === "error";
+    let ran = false;
+    const skipped: Array<{ scope: ScopeRuntime; state: HandlerRuntimeState; failed: number }> = [];
 
     for (const { scope, state } of candidates) {
       // Re-check scope liveness before every handler invocation (RFC-001 §9.3 step 3).
@@ -983,13 +982,45 @@ export class GembarqRuntime {
       }
 
       // Evaluate dispatch-time guard (`when ...`). False guard ignores trigger without touching busy/queue.
-      const guardBindings = this.evaluateGuard(scope, state.handler, binders);
-      if (guardBindings === null) {
+      const guard = this.evaluateGuard(scope, state.handler, binders);
+      if (!guard.ok) {
+        skipped.push({ scope, state, failed: guard.failed });
         continue;
       }
 
-      this.applyPolicyAndStart(scope, state, binders, guardBindings, ev.cascadeDepth, inAppError);
+      ran = true;
+      this.applyPolicyAndStart(scope, state, binders, guard.bindings, ev.cascadeDepth, inAppError);
     }
+
+    // Someone pressed or scanned and nothing happened: say why. Anything else (timers, changes,
+    // another event that did run) is a detail.
+    const level = !ran && this.isOperatorInput(ev) ? "info" : "debug";
+    for (const s of skipped) this.logSkipped(s.scope, s.state, s.failed, level);
+  }
+
+  /** Whether a person or a scanner caused this trigger. */
+  private isOperatorInput(ev: TriggerEvent): boolean {
+    if (ev.kind === "widget") return true;
+    const kind =
+      ev.kind === "station_behavior"
+        ? this.ir.stations[ev.stationId]?.behaviors[ev.behavior]?.kind
+        : ev.kind === "app_behavior"
+          ? this.ir.app_scope.behaviors[ev.behavior]?.kind
+          : undefined;
+    return kind === "KeyInput";
+  }
+
+  /**
+   * Logs that an event did not run because of a condition (A-48). `row` is its place in the event
+   * sheet and `condition` the first condition that was not met, both counted from 1.
+   */
+  private logSkipped(scope: ScopeRuntime, hs: HandlerRuntimeState, failed: number, level: "info" | "debug"): void {
+    this.logger.log("event", level, `Skipped, the conditions are not met: ${hs.eventName}`, {
+      ...this.screenField(scope),
+      event: hs.eventName,
+      row: hs.handler.id + 1,
+      condition: failed + 1,
+    });
   }
 
   private applyPolicyAndStart(
@@ -1033,7 +1064,7 @@ export class GembarqRuntime {
           });
           if (policy.overflow === "drop_oldest") {
             hs.queue.shift();
-            hs.queue.push({ binders, guardBindings, cascadeDepth });
+            hs.queue.push({ binders, cascadeDepth });
             this.trace.record(
               this.clock.now(),
               "policy:queue_overflow",
@@ -1048,7 +1079,7 @@ export class GembarqRuntime {
           }
           return;
         }
-        hs.queue.push({ binders, guardBindings, cascadeDepth });
+        hs.queue.push({ binders, cascadeDepth });
         this.trace.record(
           this.clock.now(),
           "policy:queued",
@@ -1072,25 +1103,23 @@ export class GembarqRuntime {
     }
   }
 
+  /** Tests the `when` conditions in order; `failed` is the index of the first one not met. */
   private evaluateGuard(
     scope: ScopeRuntime,
     handler: IrHandler,
     binders: readonly RuntimeValue[],
-  ): Map<string, RuntimeValue> | null {
+  ): { readonly ok: true; readonly bindings: Map<string, RuntimeValue> } | { readonly ok: false; readonly failed: number } {
     const bindings = new Map<string, RuntimeValue>();
     for (let i = 0; i < handler.binders.length; i++) {
       bindings.set(handler.binders[i]!, binders[i] ?? null);
     }
-    if (handler.guard.length === 0) {
-      return bindings;
-    }
-    for (const cond of handler.guard) {
+    for (const [i, cond] of handler.guard.entries()) {
       const env = this.makePureEnv(scope.kind === "station" ? scope : null, bindings);
       if (!this.evalCondition(cond, env, bindings)) {
-        return null;
+        return { ok: false, failed: i };
       }
     }
-    return bindings;
+    return { ok: true, bindings };
   }
 
   private evalCondition(
@@ -1207,51 +1236,57 @@ export class GembarqRuntime {
       this.commitSegment(run, true);
       this.transitionTo(outcome.stationId);
       // If an app-scope handler transitioned stations and has queued items, drain next.
-      if (wasActive && run.scope.kind === "app" && this.isScopeLive(run.scope) && hs.queue.length > 0) {
-        const next = hs.queue.shift()!;
-        this.startRun(
-          run.scope,
-          hs,
-          next.binders,
-          next.guardBindings,
-          next.cascadeDepth,
-          false,
-        );
-      }
+      if (wasActive && run.scope.kind === "app") this.startNextQueued(run.scope, hs);
       return;
     }
 
     this.commitSegment(run, false);
 
     // Dequeue next queued trigger if this handler is still idle and its scope is still live.
-    if (wasActive && hs.activeRun === null && this.isScopeLive(run.scope) && hs.queue.length > 0) {
+    if (wasActive) this.startNextQueued(run.scope, hs);
+  }
+
+  /**
+   * Starts the next waiting trigger whose conditions still hold (A-48). They were met when it was
+   * queued, but the run before it may have changed that, so they are tested again with the values
+   * of now; a trigger that no longer fits is skipped and logged.
+   */
+  private startNextQueued(scope: ScopeRuntime, hs: HandlerRuntimeState): void {
+    while (hs.activeRun === null && hs.queue.length > 0 && this.isScopeLive(scope)) {
       const next = hs.queue.shift()!;
-      this.startRun(
-        run.scope,
-        hs,
-        next.binders,
-        next.guardBindings,
-        next.cascadeDepth,
-        false,
-      );
+      let guard: ReturnType<typeof this.evaluateGuard>;
+      try {
+        guard = this.evaluateGuard(scope, hs.handler, next.binders);
+      } catch (err) {
+        this.reportFault(scope, hs, err, false);
+        continue;
+      }
+      if (guard.ok) this.startRun(scope, hs, next.binders, guard.bindings, next.cascadeDepth, false);
+      else this.logSkipped(scope, hs, guard.failed, "info");
     }
   }
 
   private handleRunFault(run: RunContext, err: unknown): void {
     // D-06: no partial rollback of already-committed writes.
     this.commitSegment(run, false);
+    this.reportFault(run.scope, run.handlerState, err, run.inAppError);
+  }
+
+  /** Traces, logs and shows a fault of an event, then raises `app.error`. */
+  private reportFault(scope: ScopeRuntime, hs: HandlerRuntimeState, err: unknown, inAppError: boolean): void {
     const fault =
       err instanceof RuntimeFault
         ? err
         : new RuntimeFault("runtime_error", err instanceof Error ? err.message : String(err));
     this.trace.record(this.clock.now(), "fault", `${fault.kind}: ${fault.message}`);
-    this.logger.log("event", "error", `Event failed: ${run.handlerState.eventName}: ${fault.message}`, {
-      ...this.runFields(run),
+    this.logger.log("event", "error", `Event failed: ${hs.eventName}: ${fault.message}`, {
+      ...this.screenField(scope),
+      event: hs.eventName,
       fault: fault.kind,
     });
     this.pushToast("error", fault.message);
 
-    if (!run.inAppError && !this.disposed) {
+    if (!inAppError && !this.disposed) {
       this.enqueueTrigger({
         kind: "app_lifecycle",
         event: "error",
@@ -1635,17 +1670,30 @@ export class GembarqRuntime {
       ...extra,
     });
     return this.host.httpRequest(spec, run.controller.signal).then((resp) => {
-      if (!resp.ok) {
+      const ms = this.clock.now() - sentAt;
+      // A refusal comes as an error from Gembarq Instancer and as a status from a test host.
+      const refused =
+        !resp.ok && resp.error.tag === "Status"
+          ? { code: resp.error.code, body: resp.error.body }
+          : resp.ok && resp.status >= 400
+            ? { code: resp.status, body: typeof resp.body === "string" ? resp.body : JSON.stringify(resp.body ?? "") }
+            : null;
+      const decoded = resp.ok && !refused ? decodeWireValue(resp.body, ep.response, this.ir, api.json_case) : null;
+
+      if (refused) {
+        this.logger.log("api", "warn", `${callName} answered ${refused.code} in ${ms} ms`, apiFields({ status: refused.code }));
+      } else if (!resp.ok) {
         const why = "message" in resp.error ? resp.error.message : resp.error.tag === "Timeout" ? "timed out" : resp.error.tag;
         this.logger.log("api", "warn", `${callName} failed: ${why}`, apiFields({ error: resp.error.tag }));
-      } else {
-        const ms = this.clock.now() - sentAt;
+      } else if (decoded && !decoded.ok) {
         this.logger.log(
           "api",
-          resp.status >= 400 ? "warn" : "info",
-          `${callName} answered ${resp.status} in ${ms} ms`,
-          apiFields({ status: resp.status }),
+          "warn",
+          `${callName} answered ${resp.status}, but the answer does not fit its type: ${withoutValues(decoded.message)}`,
+          apiFields({ status: resp.status, error: "Decode" }),
         );
+      } else {
+        this.logger.log("api", "info", `${callName} answered ${resp.status} in ${ms} ms`, apiFields({ status: resp.status }));
       }
       // Cooperative cancellation + epoch guard (RFC-001 §9.1, §9.2).
       if (
@@ -1657,20 +1705,10 @@ export class GembarqRuntime {
         return null;
       }
 
-      if (!resp.ok) {
-        return makeErr(httpErrorToValue(resp.error));
-      }
-      if (resp.status >= 400) {
-        const bodyText =
-          typeof resp.body === "string" ? resp.body : JSON.stringify(resp.body ?? "");
-        return makeErr(makeTagged("Status", [resp.status, bodyText]));
-      }
-
-      const decoded = decodeWireValue(resp.body, ep.response, this.ir, api.json_case);
-      if (!decoded.ok) {
-        return makeErr(makeTagged("Decode", [decoded.message]));
-      }
-      return makeOk(decoded.value);
+      if (refused) return makeErr(makeTagged("Status", [refused.code, refused.body]));
+      if (!resp.ok) return makeErr(httpErrorToValue(resp.error));
+      if (!decoded!.ok) return makeErr(makeTagged("Decode", [decoded!.message]));
+      return makeOk(decoded!.value);
     });
   }
 

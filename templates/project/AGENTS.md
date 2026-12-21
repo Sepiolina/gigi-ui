@@ -77,7 +77,7 @@ station Name {      // one screen
 - **API calls return `Result`.** Handle them where you call them, with
   `match await Api.endpoint(args) { Ok(v) => …  Err(e) => … }`. A `Result` can't be stored in
   state (E2011). Use `Err(Status(409, _))`, `Err(Timeout)`, `Err(Network(msg))`, or `Err(e)` with
-  `e.message`.
+  `e.message`, a short sentence that is fit to show the operator.
 - **`await` only inside events** (E4007), and only on API calls and async behavior actions
   (`FilePicker.open()`, …).
 - **`match` must cover every case** (E3001). Add `_ => …` when in doubt.

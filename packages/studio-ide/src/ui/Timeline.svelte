@@ -18,13 +18,15 @@
     traceTarget?: (row: TraceRow) => string | null;
     /** Source node a log line points at, or `null`. */
     logTarget?: (row: LogRow) => string | null;
+    /** The line's text in words (a skipped event with its reason); the plain message without it. */
+    logText?: (row: LogRow) => string;
     /** Select the node a row points at. */
     onJump?: (path: string) => void;
     /** Show the trace rows too (kept by Studio across previews). */
     engine?: boolean;
   }
 
-  let { logs, trace, onClear, traceTarget, logTarget, onJump, engine = $bindable(false) }: Props = $props();
+  let { logs, trace, onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, engine = $bindable(false) }: Props = $props();
   let filter = $state("");
   let floor = $state<LogFloor>("info");
   let category = $state<"all" | LogRow["category"]>("all");
@@ -39,7 +41,7 @@
       (r) =>
         logLevelShown(r.level, floor) &&
         (category === "all" || r.category === category) &&
-        (f === "" || r.msg.toLowerCase().includes(f) || logFieldsText(r.fields).toLowerCase().includes(f)),
+        (f === "" || logText(r).toLowerCase().includes(f) || logFieldsText(r.fields).toLowerCase().includes(f)),
     );
     const traceShown = engine ? trace.filter((r) => f === "" || r.kind.toLowerCase().includes(f) || r.detail.toLowerCase().includes(f)) : [];
     return mergeTimeline(logShown, traceShown);
@@ -71,7 +73,7 @@
     if (item.type === "trace") return `${t} ms  ${item.row.kind}  ${item.row.detail}`;
     const r = item.row;
     const fields = Object.keys(r.fields).length ? `  ${logFieldsText(r.fields)}` : "";
-    return `${t} ms  ${r.level.toUpperCase().padEnd(5)}  [${r.category}] ${r.msg}${fields}`;
+    return `${t} ms  ${r.level.toUpperCase().padEnd(5)}  [${r.category}] ${logText(r)}${fields}`;
   }
 
   function copy(): void {
@@ -119,9 +121,9 @@
           <span class="lvl">{r.level}</span>
           <span class="cat">{CATEGORY_WORDS[r.category]}</span>
           {#if target && onJump}
-            <button class="detail link" title="Show in the editor" onclick={() => onJump(target)}>{r.msg}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
+            <button class="detail link" title="Show in the editor" onclick={() => onJump(target)}>{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
           {:else}
-            <span class="detail">{r.msg}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</span>
+            <span class="detail">{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</span>
           {/if}
         </li>
       {:else}

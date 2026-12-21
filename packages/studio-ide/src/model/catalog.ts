@@ -5,6 +5,7 @@
  */
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
+import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
 
 export type WidgetGroup = "show" | "ask" | "arrange";
 
@@ -547,7 +548,7 @@ export function describePattern(pattern: string, afterErr = false): string | nul
   if (/^Err\(\s*Network\(.*\)\s*\)$/.test(p)) return "If there is no connection";
   if (/^Err\(\s*Denied\(.*\)\s*\)$/.test(p)) return "If it is not allowed";
   if (/^Err\(\s*Decode\(.*\)\s*\)$/.test(p)) return "If the answer makes no sense";
-  if ((m = /^Err\(\s*Status\(\s*(\d+)\s*,.*\)\s*\)$/.exec(p))) return `If the server says ${m[1]}${HTTP_WORDS[m[1]!] ?? ""}`;
+  if ((m = /^Err\(\s*Status\(\s*(\d+)\s*,.*\)\s*\)$/.exec(p))) return `If the server says ${m[1]}${HTTP_STATUS_WORDS[Number(m[1])] ? ` (${HTTP_STATUS_WORDS[Number(m[1])]})` : ""}`;
   if (/^Err\(\s*Status\(.*\)\s*\)$/.test(p)) return "If the server says no";
   if (/^Err(?:\(\s*\w*\s*\))?$/.test(p)) return afterErr ? "If anything else goes wrong" : "If something goes wrong";
   if ((m = /^Some\(\s*(\w+)\s*\)$/.exec(p))) return `If there is one${m[1]!.startsWith("_") ? "" : ` (called “${m[1]}”)`}`;
@@ -559,8 +560,6 @@ export function describePattern(pattern: string, afterErr = false): string | nul
   if (/^(".*"|-?\d+(\.\d+)?)$/.test(p)) return `If it is ${p}`;
   return null;
 }
-
-const HTTP_WORDS: Readonly<Record<string, string>> = { "401": " (not signed in)", "403": " (not allowed)", "404": " (not found)", "409": " (already there)", "500": " (server problem)", "503": " (server busy)" };
 
 const POLICY_WORDS: Readonly<Record<string, { label: string; choice: string; tip: string }>> = {
   drop_if_busy: { label: "If busy: ignore", choice: "Ignore it", tip: "While this event is still running, new triggers are ignored (drop_if_busy)" },

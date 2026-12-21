@@ -18,9 +18,9 @@ export interface HandlerRuntimeState {
   readonly queue: QueuedTrigger[];
 }
 
+/** A trigger waiting in line. Its conditions are tested again when its turn comes (A-48). */
 export interface QueuedTrigger {
   readonly binders: readonly RuntimeValue[];
-  readonly guardBindings: ReadonlyMap<string, RuntimeValue>;
   readonly cascadeDepth: number;
 }
 
