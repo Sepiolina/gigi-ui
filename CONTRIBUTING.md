@@ -14,7 +14,7 @@ This repository is built incrementally following [RFC-001](docs/rfc/RFC-001-GEMB
 
 ## PR Definition of Done
 
-Before opening or merging a PR:
+Before opening or merging a PR (`pnpm run ci` runs the checks below that CI runs; see [AGENTS.md](AGENTS.md) for the workflow, also when working with an AI assistant):
 
 - [ ] `cargo fmt --all -- --check`
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`

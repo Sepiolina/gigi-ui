@@ -6,6 +6,8 @@ A Construct-3-inspired visual IDE (**Gembarq Studio**), typed `.gembarq` DSL com
 
 See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[PROGRESS.md](docs/rfc/PROGRESS.md)** for the milestone & PR tracker.
 
+Working with an AI coding assistant? Start with **[AGENTS.md](AGENTS.md)** (Claude Code reads it through `CLAUDE.md`). To use the AI helper inside Studio, or to train a small model for it, see **[docs/ai-helper.md](docs/ai-helper.md)**.
+
 ## Monorepo Layout
 
 - `crates/` — Rust workspace:
