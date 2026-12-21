@@ -1,0 +1,180 @@
+name: Release
+
+# Builds Gembarq Studio, Gembarq Station and the gembarq-c compiler for Windows and Linux, and
+# publishes them as a GitHub Release.
+#
+# - Push a tag `v*` (for example `v0.1.0-preview.1`): the release is made from that commit.
+# - Or run it by hand (Actions → Release → Run workflow) with a tag name: the tag is created on
+#   the commit the run is for.
+# A tag with a `-` (v0.1.0-preview.1, v0.2.0-rc.1) makes a pre-release.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag for the release, such as v0.1.0-preview.2"
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, windows-2022]
+    steps:
+      # actions/checkout cannot fetch from SHA-256 repositories, so clone manually.
+      - name: Checkout (SHA-256 repository)
+        shell: bash
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Install Rust toolchain (from rust-toolchain.toml)
+        shell: bash
+        run: rustup toolchain install
+
+      - name: Rust cache
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: release
+
+      - name: Install wasm-bindgen-cli
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen-cli@0.2.130
+
+      - name: Install Tauri and ALSA system libraries (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev libasound2-dev patchelf
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: ".node-version"
+          cache: "pnpm"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Studio runs the compiler as WASM in a worker (target/wasm-web).
+      - name: Build the WASM engine
+        run: node scripts/build-wasm.mjs
+
+      - name: Build Gembarq Studio
+        run: pnpm --filter @gembarq/studio-app tauri build
+
+      - name: Collect the Studio files
+        shell: bash
+        run: |
+          mkdir -p out
+          shopt -s nullglob
+          for f in target/release/bundle/nsis/*.exe target/release/bundle/msi/*.msi \
+                   target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage; do
+            name="$(basename "$f")"
+            cp "$f" "out/${name// /-}"
+          done
+          ls -la out
+
+      - name: Build Gembarq Station
+        run: pnpm --filter @gembarq/station-app tauri build
+
+      - name: Build gembarq-c
+        run: cargo build --release -p gembarq-c
+
+      # Bundles are collected after each app's build, with spaces in names replaced by '-'.
+      - name: Collect the Station files
+        shell: bash
+        run: |
+          mkdir -p out
+          shopt -s nullglob
+          for f in target/release/bundle/nsis/*.exe target/release/bundle/msi/*.msi \
+                   target/release/bundle/deb/*.deb target/release/bundle/appimage/*.AppImage; do
+            name="$(basename "$f")"
+            cp "$f" "out/${name// /-}"
+          done
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            cp target/release/gembarq-c.exe out/gembarq-c-windows-x64.exe
+          else
+            tar -czf out/gembarq-c-linux-x64.tar.gz -C target/release gembarq-c
+          fi
+          ls -la out
+
+      - name: Upload files
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ runner.os }}
+          path: out/*
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Publish the release
+    needs: build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download files
+        uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+
+      - name: Write checksums and notes
+        shell: bash
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          cd files
+          sha256sum * > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          cd ..
+          cat > notes.md <<EOF
+          Gembarq ${TAG}, built from \`${GITHUB_SHA}\`.
+
+          | File | What it is |
+          | --- | --- |
+          | \`Gembarq-Studio_*_x64-setup.exe\` / \`.msi\` | Gembarq Studio for Windows (the IDE) |
+          | \`Gembarq-Station_*_x64-setup.exe\` / \`.msi\` | Gembarq Station for Windows (runs packages on a station PC) |
+          | \`*.deb\` / \`*.AppImage\` | The same two apps for Linux (Ubuntu 22.04+, Debian 12+) |
+          | \`gembarq-c-windows-x64.exe\` / \`gembarq-c-linux-x64.tar.gz\` | The command-line compiler (\`check\`, \`fmt\`, \`build\`, \`pack\`, \`sign\`, …) |
+          | \`SHA256SUMS.txt\` | Checksums of every file |
+
+          **Not code-signed.** Windows SmartScreen may say "Windows protected your PC": choose *More info → Run anyway*.
+          Studio installs WebView2 if it is missing. Station does not (station PCs get WebView2 from IT); Windows 10 and 11 normally have it.
+
+          **To try Studio:** install it, then open an example from the welcome screen (Torque log shows records kept on the PC), or open a \`.gembarq\` file and use **Preview**.
+          EOF
+
+      - name: Create the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          args=(--repo "$GITHUB_REPOSITORY" --title "Gembarq $TAG" --notes-file notes.md)
+          case "$TAG" in *-*) args+=(--prerelease) ;; esac
+          # A manual run creates the tag on the commit it ran for.
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then args+=(--target "$GITHUB_SHA"); fi
+          gh release create "$TAG" "${args[@]}" files/*
