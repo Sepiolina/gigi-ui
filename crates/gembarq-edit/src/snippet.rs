@@ -140,6 +140,36 @@ pub(crate) fn behavior(src: &str) -> Result<Snippet, String> {
     })
 }
 
+/// One config value.
+pub(crate) fn config_field(src: &str) -> Result<Snippet, String> {
+    wrap("config {\n", src, "\n}\n", "config value", |r| {
+        let fs = children(
+            &child(r, SyntaxKind::CONFIG_BLOCK)?,
+            SyntaxKind::CONFIG_FIELD,
+        );
+        (fs.len() == 1).then(|| fs[0].clone())
+    })
+}
+
+/// One top-level declaration of one of `kinds`.
+pub(crate) fn decl(src: &str, kinds: &[SyntaxKind], what: &str) -> Result<Snippet, String> {
+    wrap("", src, "\n", what, |r| {
+        let items: Vec<_> = r
+            .children()
+            .filter(|n| n.kind() != SyntaxKind::APP_HEADER)
+            .collect();
+        (items.len() == 1 && kinds.contains(&items[0].kind())).then(|| items[0].clone())
+    })
+}
+
+/// One endpoint of an api.
+pub(crate) fn endpoint(src: &str) -> Result<Snippet, String> {
+    wrap("api _A {\n", src, "\n}\n", "request", |r| {
+        let items: Vec<_> = child(r, SyntaxKind::API_DECL)?.children().collect();
+        (items.len() == 1 && items[0].kind() == SyntaxKind::ENDPOINT_DECL).then(|| items[0].clone())
+    })
+}
+
 /// One station item (`title = …`, `local {…}`, …) — used to create blocks.
 pub(crate) fn station_item(src: &str) -> Result<Snippet, String> {
     wrap("station _S {\n", src, "\n}\n", "station item", |r| {

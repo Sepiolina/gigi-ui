@@ -44,6 +44,8 @@
   import { logTarget, logText, traceTarget } from "../model/trace-link.js";
   import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
   import { withVersion } from "../model/publish-check.js";
+  import { withMockAnswer } from "../model/connections.js";
+  import ConnectDialog, { type Connected, type ConnectTarget } from "./ConnectDialog.svelte";
   import { setProblemsCtx } from "./problems-ctx.js";
   import {
     LIMITS,
@@ -319,7 +321,52 @@
     showInspector(true);
   }
 
+  // --- Server connections (A-49) ----------------------------------------------------------------
+  /** The connection forms on screen; `resolve` when an action list waits for the request. */
+  let connecting = $state.raw<{ target: ConnectTarget; resolve?: (made: Connected | null) => void } | null>(null);
+
+  function connectFromSheet(): Promise<{ api: string; endpoint: string } | null> {
+    return new Promise((resolve) => {
+      connecting = {
+        target: view?.apis.length ? { kind: "request" } : { kind: "server" },
+        resolve: (made) => resolve(made?.endpoint ? { api: made.api, endpoint: made.endpoint } : null),
+      };
+    });
+  }
+
+  function connected(made: Connected | null): void {
+    const c = connecting;
+    connecting = null;
+    if (c?.resolve) c.resolve(made);
+    else if (made) pick(`api:${made.api}${made.endpoint ? `/${made.endpoint}` : ""}`);
+  }
+
+  /** The answer pasted into the request form becomes the preview's answer (A-49). */
+  async function useSample(key: string, value: unknown): Promise<void> {
+    if (!file) return;
+    const name = mocksFileName(file.name);
+    let saved: string | null = null;
+    let why = "";
+    try {
+      const next = withMockAnswer((await docHost.readCompanion?.(file.path, name)) ?? null, key, value);
+      if (next === null) why = `${name} has errors. Fix them in Preview`;
+      else {
+        const res = docHost.writeCompanion ? await docHost.writeCompanion(file.path, name, next) : null;
+        if (res?.ok) saved = next;
+        else why = "Studio can't write files next to this one here";
+      }
+    } catch (e) {
+      why = e instanceof Error ? e.message : String(e);
+    }
+    previewPane?.mockAnswered(key, value, saved);
+    if (saved === null) notice = { kind: "info", text: `Your example was read, but not kept as Preview's answer: ${why}. Preview makes up an answer instead.` };
+  }
+
   function startAdd(t: AddTarget): void {
+    if (t.what === "server") {
+      connecting = { target: { kind: "server" } };
+      return;
+    }
     adding = t;
     showInspector(true);
   }
@@ -456,7 +503,9 @@
   }
 
   async function open(f: StudioFile, companions: Readonly<Record<string, string>> = {}): Promise<void> {
-    teardown();
+    // The engine knows a document by its address: opening the same file again must wait until the
+    // old copy is closed, or that would close the new one.
+    await teardown();
     scratch = new Map(Object.entries(companions));
     const uri = f.path === "" ? `file:///untitled/${encodeURI(f.name)}` : `file:///${encodeURI(f.path.replace(/\\/g, "/").replace(/^\//, ""))}`;
     const s = await DocumentStore.open(engine, uri, f.text, { strict });
@@ -484,15 +533,15 @@
     recovery = draftToOffer(f);
   }
 
-  function teardown(): void {
+  async function teardown(): Promise<void> {
     unwatch?.();
     unwatch = null;
     unsubscribe?.();
     unsubscribe = null;
-    if (store) void store.close();
+    await store?.close().catch(() => undefined);
   }
 
-  onDestroy(teardown);
+  onDestroy(() => void teardown());
 
   // Mount the text view whenever a document is open.
   $effect(() => {
@@ -558,7 +607,10 @@
   }
 
   /** The running preview, for the Event Sheet's ▶ (A-41). */
-  let previewPane = $state<{ runEvent: (scope: string | null, index: number, values: readonly string[]) => Promise<string | null> } | undefined>(undefined);
+  let previewPane = $state<{
+    runEvent: (scope: string | null, index: number, values: readonly string[]) => Promise<string | null>;
+    mockAnswered: (key: string, value: unknown, saved: string | null) => void;
+  } | undefined>(undefined);
 
   /** ▶ on an Event Sheet row: show the preview and run that event there (A-41). */
   async function runFromSheet(scope: string | null, index: number, values: string[]): Promise<void> {
@@ -963,6 +1015,12 @@
       case "show-preview":
         if (needDoc()) showPane(a.slice(5) as "layout" | "events" | "diagrams" | "preview");
         break;
+      case "connect-server":
+        if (needDoc()) {
+          if (readOnly) notice = { kind: "error", text: "Fix the errors in Problems first." };
+          else connecting = { target: { kind: "server" } };
+        }
+        break;
       case "show-code":
         if (needDoc() && viewMode === "design") setViewMode("split");
         break;
@@ -1265,7 +1323,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onScope={(sc) => {
+            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={connectFromSheet} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1409,6 +1467,8 @@
             {adding}
             onAdd={startAdd}
             onCancelAdd={() => (adding = null)}
+            onConnect={(target) => (connecting = { target })}
+            onSelect={pick}
           />{/if}
       </div>
     </main>
@@ -1502,6 +1562,20 @@
       check={checkCandidate}
       onApply={applyHelper}
       onClose={() => (helper = null)}
+    />
+  {/if}
+  {#if connecting && view}
+    <ConnectDialog
+      {view}
+      target={connecting.target}
+      run={async (cmd) => {
+        const err = await run(cmd);
+        await store?.settled();
+        return err;
+      }}
+      onSample={useSample}
+      finish={connecting.resolve ? "Add to the event" : "Add request"}
+      onDone={connected}
     />
   {/if}
   {#if explainCode}

@@ -95,6 +95,27 @@
     }
   },
   "definitions": {
+    "ApiSpec": {
+      "description": "A server connection (`api`) to create, or whose settings to change (matched by name).",
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "name": {
+          "description": "Api name.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "Settings to write or remove; an existing api keeps every other setting.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/SettingSpec"
+          }
+        }
+      }
+    },
     "ApiView": {
       "description": "Api with endpoints.",
       "type": "object",
@@ -102,6 +123,7 @@
         "endpoints",
         "name",
         "node",
+        "settings",
         "span"
       ],
       "properties": {
@@ -116,7 +138,7 @@
           "description": "Endpoints.",
           "type": "array",
           "items": {
-            "$ref": "#/definitions/NamedView"
+            "$ref": "#/definitions/EndpointView"
           }
         },
         "name": {
@@ -130,6 +152,13 @@
               "$ref": "#/definitions/NodeRef"
             }
           ]
+        },
+        "settings": {
+          "description": "Settings (`base_url`, `timeout`, …) in file order (A-49).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropView"
+          }
         },
         "span": {
           "description": "Span.",
@@ -878,6 +907,90 @@
           }
         },
         {
+          "description": "Create a server connection, or change settings of an existing one (A-49). `config` is a config value to declare in the same step (the address each PC sets).",
+          "type": "object",
+          "required": [
+            "api",
+            "kind"
+          ],
+          "properties": {
+            "api": {
+              "description": "The api and the settings to write or remove.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/ApiSpec"
+                }
+              ]
+            },
+            "config": {
+              "description": "A config value to declare or replace in the same step; an empty `initSrc` = no default.",
+              "anyOf": [
+                {
+                  "$ref": "#/definitions/StateFieldSpec"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "upsert_api"
+              ]
+            }
+          }
+        },
+        {
+          "description": "Create or replace a request of a server connection by name (A-49), and declare the types it needs in the same step.",
+          "type": "object",
+          "required": [
+            "api",
+            "endpoint",
+            "kind"
+          ],
+          "properties": {
+            "api": {
+              "description": "The api.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/NodeRef"
+                }
+              ]
+            },
+            "apiSettings": {
+              "description": "Settings of the api to write or remove with it (how its server spells names).",
+              "default": [],
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/SettingSpec"
+              }
+            },
+            "decls": {
+              "description": "New `type` and `enum` declarations, one source string each.",
+              "default": [],
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "endpoint": {
+              "description": "The request.",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/EndpointSpec"
+                }
+              ]
+            },
+            "kind": {
+              "type": "string",
+              "enum": [
+                "upsert_endpoint"
+              ]
+            }
+          }
+        },
+        {
           "description": "Insert an event into a scope's event sheet.",
           "type": "object",
           "required": [
@@ -1192,6 +1305,138 @@
           }
         }
       ]
+    },
+    "EndpointSpec": {
+      "description": "A request (endpoint) of an api to create or replace (matched by name).",
+      "type": "object",
+      "required": [
+        "method",
+        "name",
+        "path",
+        "responseSrc"
+      ],
+      "properties": {
+        "bodyMode": {
+          "description": "Explicit body mode (`json`, `multipart`, `form`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "`GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `SSE`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Endpoint name.",
+          "type": "string"
+        },
+        "params": {
+          "description": "Parameters in order.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ParamSpec"
+          }
+        },
+        "path": {
+          "description": "Path below the api's address (`/items/{serial}`).",
+          "type": "string"
+        },
+        "responseSrc": {
+          "description": "Type source of the answer.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "All settings of the endpoint.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropSpec"
+          }
+        }
+      }
+    },
+    "EndpointView": {
+      "description": "A request of an api.",
+      "type": "object",
+      "required": [
+        "method",
+        "name",
+        "node",
+        "params",
+        "path",
+        "responseSrc",
+        "settings",
+        "span",
+        "src"
+      ],
+      "properties": {
+        "bodyMode": {
+          "description": "Explicit body mode (`json`, `multipart`, `form`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "doc": {
+          "description": "`///` description written above it, without the markers (A-35).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "method": {
+          "description": "`GET`, `POST`, … or `SSE`.",
+          "type": "string"
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "node": {
+          "description": "Node reference.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/NodeRef"
+            }
+          ]
+        },
+        "params": {
+          "description": "Parameters in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/ParamView"
+          }
+        },
+        "path": {
+          "description": "Path below the api's address, without quotes.",
+          "type": "string"
+        },
+        "responseSrc": {
+          "description": "Type source of the answer.",
+          "type": "string"
+        },
+        "settings": {
+          "description": "Settings that differ from the api's.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PropView"
+          }
+        },
+        "span": {
+          "description": "Span.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Span"
+            }
+          ]
+        },
+        "src": {
+          "description": "Full source.",
+          "type": "string"
+        }
+      }
     },
     "EnumView": {
       "description": "Enum with variants.",
@@ -2280,6 +2525,56 @@
         }
       }
     },
+    "ParamSpec": {
+      "description": "A parameter of a request.",
+      "type": "object",
+      "required": [
+        "name",
+        "typeSrc"
+      ],
+      "properties": {
+        "kind": {
+          "description": "Explicit kind (`path`, `query`, `header`, `body`, `part`); `None` = the usual one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Parameter name.",
+          "type": "string"
+        },
+        "typeSrc": {
+          "description": "Type source.",
+          "type": "string"
+        }
+      }
+    },
+    "ParamView": {
+      "description": "A parameter of a request.",
+      "type": "object",
+      "required": [
+        "name",
+        "typeSrc"
+      ],
+      "properties": {
+        "kind": {
+          "description": "Explicit kind (`path`, `query`, `header`, `body`, `part`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Name.",
+          "type": "string"
+        },
+        "typeSrc": {
+          "description": "Type source.",
+          "type": "string"
+        }
+      }
+    },
     "PolicyKind": {
       "description": "Concurrency policy keyword.",
       "oneOf": [
@@ -2491,6 +2786,26 @@
           ]
         }
       ]
+    },
+    "SettingSpec": {
+      "description": "A setting of a server connection (`timeout = 5s`) to write, or to remove with `exprSrc: null`.",
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "properties": {
+        "exprSrc": {
+          "description": "Expression source, or `null` to remove the setting.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "Setting name (`base_url`, `auth`, `timeout`, `retry`, …).",
+          "type": "string"
+        }
+      }
     },
     "Snapshot": {
       "description": "Editor state after open/applyText/applyCommand (RFC-001 §8.3).",

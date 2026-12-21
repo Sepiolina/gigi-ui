@@ -19,6 +19,11 @@ export interface SheetCtx {
   /** Deletes a node and offers to bring it back (`what` names it: "the action"). */
   remove(node: NodeRef, what: string): Promise<void>;
   select(path: string): void;
+  /**
+   * Opens the form that connects a server or describes a request (A-49), and resolves to the
+   * request to ask, or `null`. Missing where no form can be shown.
+   */
+  readonly connect: (() => Promise<{ readonly api: string; readonly endpoint: string } | null>) | undefined;
   /** Block whose "+ Action" list opens by itself: a new event or sub-event (A-47). */
   openIn: string | null;
   /** A step's panel is open: rows can't be dragged, so text in it can be selected. */

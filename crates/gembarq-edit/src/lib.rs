@@ -29,10 +29,10 @@ pub mod view;
 pub mod words;
 
 pub use crate::api::{
-    Applied, BehaviorSpec, CommandResult, DiagnosticView, EditCommand, EventSpec, NodeRef,
-    PolicyKind, PolicySpec, PropSpec, RejectReason, Rejected, Scope, ScopeKeyword, Snapshot, Span,
-    StateFieldSpec, SymbolInfo, SymbolRef, TextApplied, TextResult, TokenLegend, WidgetSpec,
-    edit_json_schema_pretty,
+    ApiSpec, Applied, BehaviorSpec, CommandResult, DiagnosticView, EditCommand, EndpointSpec,
+    EventSpec, NodeRef, ParamSpec, PolicyKind, PolicySpec, PropSpec, RejectReason, Rejected, Scope,
+    ScopeKeyword, SettingSpec, Snapshot, Span, StateFieldSpec, SymbolInfo, SymbolRef, TextApplied,
+    TextResult, TokenLegend, WidgetSpec, edit_json_schema_pretty,
 };
 pub use crate::diagram::{Diagram, DiagramRef};
 pub use crate::engine::Engine;

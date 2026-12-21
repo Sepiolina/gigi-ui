@@ -44,6 +44,7 @@
     enum: "type",
     type: "type",
     api: "api",
+    request: "arrow-right",
     behavior: "behavior",
     event: "events",
   };

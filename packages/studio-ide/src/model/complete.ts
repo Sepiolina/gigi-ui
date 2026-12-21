@@ -163,13 +163,20 @@ function splitTop(src: string): string[] {
   return out.map((s) => s.trim()).filter(Boolean);
 }
 
-/** The fields of `{ a: T, b as "B": U }`. */
-function recordFields(src: string): Var[] {
+/** A field of a record type; `wire` is its name in JSON when written as `name as "wire"`. */
+export interface RecordField extends Var {
+  readonly wire?: string;
+}
+
+/** The fields of `type X = { … }` or `{ … }`; empty for anything else. */
+export function recordFieldsOf(src: string): RecordField[] {
   const m = /\{([\s\S]*)\}/.exec(src);
   if (!m) return [];
   return splitTop(m[1]!.replace(/\/\/[^\n]*/g, "")).flatMap((f) => {
-    const x = /^(\w+)\s*(?:as\s+"[^"]*"\s*)?:\s*([\s\S]+)$/.exec(f);
-    return x ? [{ name: x[1]!, ty: x[2]!.trim() }] : [];
+    const x = /^(\w+)\s*(?:as\s+"((?:[^"\\]|\\.)*)"\s*)?:\s*([\s\S]+)$/.exec(f);
+    if (!x) return [];
+    const wire = x[2]?.replace(/\\(.)/g, "$1").replace(/\{\{|\}\}/g, (b) => b[0]!);
+    return [{ name: x[1]!, ty: x[3]!.trim(), ...(wire === undefined ? {} : { wire }) }];
   });
 }
 
@@ -238,10 +245,10 @@ class Scope {
 
   record(ty: string): Var[] {
     const t = ty.trim().replace(/\?$/, "");
-    if (t.startsWith("{")) return recordFields(t);
+    if (t.startsWith("{")) return recordFieldsOf(t);
     if (t === "HttpError" || t === "FileError") return [{ name: "message", ty: "String" }];
     const decl = this.view.types.find((x) => x.name === t);
-    return decl ? recordFields(decl.src) : [];
+    return decl ? recordFieldsOf(decl.src) : [];
   }
 
   behavior(name: string): string | undefined {
@@ -257,7 +264,7 @@ class Scope {
     if (!e) return null;
     const src = e.src.replace(/\/\/[^\n]*/g, "");
     const open = src.indexOf("(");
-    const params = recordFields(`{${src.slice(open + 1, src.indexOf(")", open)).replace(/\b(query|header|body|part)\s+(?=\w+\s*:)/g, "")}}`);
+    const params = recordFieldsOf(`{${src.slice(open + 1, src.indexOf(")", open)).replace(/\b(query|header|body|part)\s+(?=\w+\s*:)/g, "")}}`);
     const ret = /->\s*([\w<>?]+)/.exec(src)?.[1] ?? "Unit";
     return { params, ret };
   }

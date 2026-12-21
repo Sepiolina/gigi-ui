@@ -4,16 +4,17 @@ use gembarq_sema::FixIt;
 use gembarq_syntax::{SyntaxKind, SyntaxNode, TextRange, TextSize, format_node_at};
 
 use crate::api::{
-    BehaviorSpec, EditCommand, EventSpec, NodeRef, PolicySpec, PropSpec, Scope, ScopeKeyword,
-    StateFieldSpec, SymbolRef, WidgetSpec,
+    ApiSpec, BehaviorSpec, EditCommand, EndpointSpec, EventSpec, NodeRef, PolicySpec, PropSpec,
+    Scope, ScopeKeyword, SettingSpec, StateFieldSpec, SymbolRef, WidgetSpec,
 };
 use crate::cst::{
     attached_start, child, children, column, enclosing, first_ident, idents, indent, is_stmt,
-    line_level, off, token,
+    line_end, line_level, off, only_ws_before, token, trailing_end,
 };
 use crate::ops::{
     Container, OpError, Plan, Select, container_items, delete_edit, delete_range,
-    has_multiline_string, plan_insert, reindent, splice_and_format, stmt_container, with_kind,
+    has_multiline_string, plan_insert, rank, reindent, splice_and_format, stmt_container,
+    with_kind,
 };
 use crate::path::{is_stable, path_of, resolve, scope_items};
 use crate::snippet;
@@ -111,6 +112,13 @@ impl Ctx<'_> {
             EditCommand::UpsertBehavior { scope, behavior } => {
                 self.upsert_behavior(scope, behavior)?
             }
+            EditCommand::UpsertApi { api, config } => self.upsert_api(api, config.as_ref())?,
+            EditCommand::UpsertEndpoint {
+                api,
+                endpoint,
+                decls,
+                api_settings,
+            } => self.upsert_endpoint(api, endpoint, decls, api_settings)?,
             EditCommand::InsertEvent {
                 scope,
                 index,
@@ -672,6 +680,229 @@ impl Ctx<'_> {
         Ok(plan)
     }
 
+    // ---- server connections ----
+
+    /// Edits that declare or replace a config value.
+    fn declare_config(&self, f: &StateFieldSpec) -> Result<Vec<TextEdit>, CmdError> {
+        snippet::check_ident(&f.name, "config value").map_err(CmdError::Invalid)?;
+        let mut src = format!("{}: {}", f.name, f.type_src.trim());
+        if !f.init_src.trim().is_empty() {
+            src.push_str(&format!(" = {}", f.init_src.trim()));
+        }
+        let snip = snippet::config_field(&src).map_err(bad_src)?;
+        if let Some(old) = resolve(&self.root, &format!("config/{}", f.name)) {
+            // From the name to the value: a comment above or behind it stays.
+            let from =
+                first_ident(&old).map_or(old.text_range().start(), |t| t.text_range().start());
+            let to = old
+                .children()
+                .last()
+                .map_or(old.text_range().end(), |c| c.text_range().end());
+            let text = Self::fmt(&snip.node, 1, 0);
+            return Ok(vec![TextEdit::new(from.into(), to.into(), text)]);
+        }
+        let container = Self::block_container(&self.root, SyntaxKind::CONFIG_BLOCK);
+        let make = |level: usize, col: usize| Ok((Self::fmt(&snip.node, level, col), 0));
+        Ok(plan_insert(self.text, &container, usize::MAX, &make)?.edits)
+    }
+
+    fn check_setting(s: &SettingSpec) -> Result<Option<String>, CmdError> {
+        snippet::check_ident(&s.name, "setting").map_err(CmdError::Invalid)?;
+        match &s.expr_src {
+            None => Ok(None),
+            Some(src) => {
+                let snip = snippet::expr(src).map_err(bad_src)?;
+                Ok(Some(format!(
+                    "{} = {}",
+                    s.name,
+                    Self::fmt(&snip.node, 1, 0)
+                )))
+            }
+        }
+    }
+
+    fn upsert_api(&self, api: &ApiSpec, config: Option<&StateFieldSpec>) -> Result<Plan, CmdError> {
+        snippet::check_ident(&api.name, "connection").map_err(CmdError::Invalid)?;
+        let mut edits = match config {
+            Some(f) => self.declare_config(f)?,
+            None => Vec::new(),
+        };
+        let select = Select::Path(format!("api:{}", api.name));
+        if let Some(old) = resolve(&self.root, &select_path(&select)) {
+            for s in &api.settings {
+                edits.extend(self.set_api_setting(&old, s)?);
+            }
+            return Ok(Plan { edits, select });
+        }
+        let mut lines = Vec::new();
+        for s in &api.settings {
+            lines.extend(Self::check_setting(s)?);
+        }
+        let src = format!("api {} {{\n{}\n}}", api.name, lines.join("\n"));
+        let snip = snippet::decl(&src, &[SyntaxKind::API_DECL], "connection").map_err(bad_src)?;
+        edits.extend(self.insert_top_level(&snip.node)?);
+        Ok(Plan { edits, select })
+    }
+
+    /// Inserts a formatted top-level item where its kind usually goes.
+    fn insert_top_level(&self, node: &SyntaxNode) -> Result<Vec<TextEdit>, CmdError> {
+        let r = rank(node.kind(), false);
+        let at = container_items(&self.root)
+            .iter()
+            .position(|i| rank(i.kind(), false) > r)
+            .unwrap_or(usize::MAX);
+        let make = |level: usize, col: usize| Ok((Self::fmt(node, level, col), 0));
+        let container = Container::Existing(self.root.clone());
+        Ok(plan_insert(self.text, &container, at, &make)?.edits)
+    }
+
+    fn set_api_setting(
+        &self,
+        api: &SyntaxNode,
+        s: &SettingSpec,
+    ) -> Result<Vec<TextEdit>, CmdError> {
+        let line = Self::check_setting(s)?;
+        let settings = children(api, SyntaxKind::API_SETTING);
+        let old = settings
+            .iter()
+            .find(|x| first_ident(x).is_some_and(|t| t.text() == s.name));
+        match (old, line) {
+            (None, None) => Ok(Vec::new()),
+            (Some(old), None) => Ok(vec![delete_edit(self.text, old)]),
+            (Some(old), Some(line)) => {
+                // The value only: the name may have a comment in front of it.
+                let value = old
+                    .children()
+                    .find(|c| crate::cst::is_expr(c.kind()))
+                    .ok_or_else(|| CmdError::Invalid(format!("`{}` has no value", s.name)))?;
+                let text = &line[s.name.len() + " = ".len()..];
+                let r = value.text_range();
+                Ok(vec![TextEdit::new(r.start().into(), r.end().into(), text)])
+            }
+            (None, Some(line)) => {
+                let open = token(api, SyntaxKind::L_BRACE)
+                    .map(|t| off(t.text_range().end()))
+                    .ok_or_else(|| CmdError::Invalid("the connection has no `{`".into()))?;
+                let (at, own_line) = match settings.last() {
+                    Some(last) => (
+                        trailing_end(last),
+                        only_ws_before(self.text, off(last.text_range().start())),
+                    ),
+                    None => (open, true),
+                };
+                let rest = &self.text[at..line_end(self.text, at)];
+                if own_line && rest.trim().is_empty() {
+                    let end = line_end(self.text, at);
+                    let gap =
+                        if settings.is_empty() && child(api, SyntaxKind::ENDPOINT_DECL).is_some() {
+                            "\n"
+                        } else {
+                            ""
+                        };
+                    let ins = format!("\n{}{line}{gap}", indent(1));
+                    return Ok(vec![TextEdit::insert(end as u32, ins)]);
+                }
+                let raw = TextEdit::insert(at as u32, format!("\n{line}\n"));
+                let start = off(api.text_range().start());
+                Ok(vec![splice_and_format(
+                    self.text,
+                    &raw,
+                    start,
+                    SyntaxKind::API_DECL,
+                )?])
+            }
+        }
+    }
+
+    fn upsert_endpoint(
+        &self,
+        api: &NodeRef,
+        ep: &EndpointSpec,
+        decls: &[String],
+        api_settings: &[SettingSpec],
+    ) -> Result<Plan, CmdError> {
+        let api_node = self.node(api)?;
+        if api_node.kind() != SyntaxKind::API_DECL {
+            return invalid(format!("`{}` is not a server connection", api.path));
+        }
+        let snip = snippet::endpoint(&endpoint_src(ep)?).map_err(bad_src)?;
+        let mut edits = self.declare_types(decls)?;
+        for s in api_settings {
+            edits.extend(self.set_api_setting(&api_node, s)?);
+        }
+        let path = format!("{}/{}", path_of(&api_node).unwrap_or_default(), ep.name);
+        if let Some(old) = resolve(&self.root, &path) {
+            // From the method on: a description above it stays.
+            let from =
+                first_ident(&old).map_or(old.text_range().start(), |t| t.text_range().start());
+            let at = off(from);
+            let text = Self::fmt(&snip.node, line_level(self.text, at), column(self.text, at));
+            edits.push(TextEdit::new(
+                from.into(),
+                old.text_range().end().into(),
+                text,
+            ));
+        } else {
+            let make = |level: usize, col: usize| Ok((Self::fmt(&snip.node, level, col), 0));
+            let first = child(&api_node, SyntaxKind::ENDPOINT_DECL).is_none()
+                && child(&api_node, SyntaxKind::API_SETTING).is_some();
+            let mut plan =
+                plan_insert(self.text, &Container::Existing(api_node), usize::MAX, &make)?;
+            // Settings and requests are kept apart by a blank line.
+            if first && plan.edits[0].from == plan.edits[0].to {
+                plan.edits[0].insert.insert(0, '\n');
+            }
+            edits.extend(plan.edits);
+        }
+        Ok(Plan {
+            edits,
+            select: Select::Path(path),
+        })
+    }
+
+    /// One edit that declares new types after the ones the file has.
+    fn declare_types(&self, decls: &[String]) -> Result<Vec<TextEdit>, CmdError> {
+        const KINDS: [SyntaxKind; 2] = [SyntaxKind::TYPE_DECL, SyntaxKind::ENUM_DECL];
+        let snips = decls
+            .iter()
+            .map(|d| snippet::decl(d, &KINDS, "type").map_err(bad_src))
+            .collect::<Result<Vec<_>, _>>()?;
+        let Some(first) = snips.first() else {
+            return Ok(Vec::new());
+        };
+        let mut taken: Vec<String> = container_items(&self.root)
+            .iter()
+            .filter(|n| KINDS.contains(&n.kind()))
+            .filter_map(crate::path::decl_name)
+            .collect();
+        for s in &snips {
+            let name = crate::path::decl_name(&s.node).unwrap_or_default();
+            if taken.contains(&name) {
+                return invalid(format!("there is already a type `{name}`"));
+            }
+            taken.push(name);
+        }
+        let text = snips
+            .iter()
+            .map(|s| Self::fmt(&s.node, 0, 0))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let last = container_items(&self.root)
+            .into_iter()
+            .rfind(|n| KINDS.contains(&n.kind()));
+        if let Some(last) = last {
+            let at = trailing_end(&last);
+            if self.text[at..line_end(self.text, at)].trim().is_empty() {
+                let end = line_end(self.text, at);
+                return Ok(vec![TextEdit::insert(end as u32, format!("\n{text}"))]);
+            }
+        }
+        let mut edits = self.insert_top_level(&first.node)?;
+        let one = Self::fmt(&first.node, 0, 0);
+        edits[0].insert = edits[0].insert.replacen(&one, &text, 1);
+        Ok(edits)
+    }
+
     // ---- events & statements ----
 
     fn insert_event(&self, scope: &Scope, index: usize, ev: &EventSpec) -> Result<Plan, CmdError> {
@@ -1189,6 +1420,56 @@ fn props_src(props: &[PropSpec]) -> Result<String, CmdError> {
         parts.push(format!("{}: {}", p.name, p.expr_src.trim()));
     }
     Ok(parts.join(", "))
+}
+
+fn select_path(s: &Select) -> String {
+    match s {
+        Select::Path(p) => p.clone(),
+        _ => String::new(),
+    }
+}
+
+fn endpoint_src(ep: &EndpointSpec) -> Result<String, CmdError> {
+    snippet::check_ident(&ep.name, "request").map_err(CmdError::Invalid)?;
+    if !["GET", "POST", "PUT", "PATCH", "DELETE", "SSE"].contains(&ep.method.as_str()) {
+        return invalid(format!("`{}` is not a request method", ep.method));
+    }
+    if ep.path.contains(['"', '\\', '\n', '\r']) {
+        return invalid("a path cannot contain quotes, backslashes or line breaks");
+    }
+    let mut params = Vec::new();
+    for p in &ep.params {
+        snippet::check_ident(&p.name, "parameter").map_err(CmdError::Invalid)?;
+        let kind = match p.kind.as_deref() {
+            None => String::new(),
+            Some(k @ ("path" | "query" | "header" | "body" | "part")) => format!("{k} "),
+            Some(k) => return invalid(format!("`{k}` is not a kind of parameter")),
+        };
+        params.push(format!("{kind}{}: {}", p.name, p.type_src.trim()));
+    }
+    let mode = match ep.body_mode.as_deref() {
+        None => String::new(),
+        Some(m @ ("json" | "multipart" | "form")) => format!(" {m}"),
+        Some(m) => return invalid(format!("`{m}` is not a body mode")),
+    };
+    let mut src = format!(
+        "{} {}({}) \"{}\"{mode} -> {}",
+        ep.method,
+        ep.name,
+        params.join(", "),
+        ep.path,
+        ep.response_src.trim()
+    );
+    if !ep.settings.is_empty() {
+        let mut lines = Vec::new();
+        for s in &ep.settings {
+            snippet::check_ident(&s.name, "setting").map_err(CmdError::Invalid)?;
+            snippet::expr(&s.expr_src).map_err(bad_src)?;
+            lines.push(format!("{} = {}", s.name, s.expr_src.trim()));
+        }
+        src.push_str(&format!(" {{\n{}\n}}", lines.join("\n")));
+    }
+    Ok(src)
 }
 
 fn policy_src(p: &PolicySpec) -> Result<String, CmdError> {

@@ -14,6 +14,7 @@ export type GuideAction =
   | "show-events"
   | "show-preview"
   | "show-code"
+  | "connect-server"
   | "save"
   | "publish"
   | "signing"
@@ -132,7 +133,7 @@ export const GUIDES: readonly Guide[] = [
   {
     id: "mock_api",
     title: "Call an API with mock answers",
-    blurb: "Declare an endpoint, call it from an event, and preview it without the real system",
+    blurb: "Connect a server, ask it from an event, and preview it without the real system",
     steps: [
       {
         id: "example",
@@ -144,18 +145,19 @@ export const GUIDES: readonly Guide[] = [
       },
       {
         id: "declare",
-        title: "Declare the API",
+        title: "Connect to the server",
         body: [
-          "APIs are written in code: an api block names the service, its base URL (usually a config field, so each PC sets its own) and one line per endpoint with its method, path, request and response types.",
+          "Type the server's address, whether it asks for a key, and how long to wait. Then describe one request: its path, and one real answer to paste. Studio reads the fields from the answer and writes the types for you.",
+          "Change it later under Servers in the outline.",
         ],
-        action: { label: "Show the code", run: "show-code" },
+        action: { label: "Connect to a server…", run: "connect-server" },
         done: (c) => !!c.view && endpointsOf(c.view).length > 0,
       },
       {
         id: "call",
         title: "Call it from an event",
         body: [
-          "In Events, add an action that calls the endpoint. Use match on the result to handle success and failure; Studio offers “Add missing match arms” when a case is left out.",
+          "In Events, add an action and pick your request under Ask a server. It comes with one place for what happens when it worked and one for when it did not.",
         ],
         action: { label: "Open Events", run: "show-events" },
       },
@@ -163,7 +165,7 @@ export const GUIDES: readonly Guide[] = [
         id: "mocks",
         title: "Give every endpoint a mock answer",
         body: [
-          "In Preview, open Scenarios and add an answer for each endpoint: a success, an error, or a delay. They are saved next to the app as <app>.mocks.json, so they go into Git with the source.",
+          "The answer you pasted is already Preview's answer. In Preview, open Scenarios to add more: an error, a delay, or an answer for another request. They are saved next to the app as <app>.mocks.json, so they go into Git with the source.",
         ],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => {

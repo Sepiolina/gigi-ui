@@ -21,6 +21,8 @@
   import { policyWords, widgetInfo } from "../model/catalog.js";
   import { suggestIn } from "../model/complete.js";
   import { triggerLook } from "../model/look.js";
+  import type { ConnectTarget } from "./ConnectDialog.svelte";
+  import ConnectionPanel from "./ConnectionPanel.svelte";
   import FieldEditor from "./FieldEditor.svelte";
   import HelpTip from "./HelpTip.svelte";
   import LookIcon from "./LookIcon.svelte";
@@ -45,9 +47,12 @@
     onAdd?: (target: AddTarget) => void;
     /** Leaves the add form. */
     onCancelAdd?: () => void;
+    /** Opens the forms for a server connection and its requests (A-49). */
+    onConnect?: ((t: ConnectTarget) => void) | undefined;
+    onSelect?: ((path: string) => void) | undefined;
   }
 
-  let { view, text = "", selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd }: Props = $props();
+  let { view, text = "", selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd, onConnect, onSelect }: Props = $props();
 
   let newBehaviorKind = $state("");
   let newBehaviorName = $state("");
@@ -83,6 +88,14 @@
     }
   });
 
+  /** The server a selected connection or request belongs to (A-49). */
+  const connection = $derived.by(() => {
+    if (selection?.kind !== "decl" || (selection.what !== "api" && selection.what !== "request")) return null;
+    const path = selection.node.path;
+    const api = view.apis.find((a) => a.node.path === path || a.endpoints.some((e) => e.node.path === path));
+    return api ? { api, endpoint: api.endpoints.find((e) => e.node.path === path) } : null;
+  });
+
   $effect.pre(() => {
     renameDraft = renameTarget?.name ?? "";
     renameError = null;
@@ -102,8 +115,8 @@
       case "event":
         return { node: sel.event.node, doc: sel.event.doc ?? "", what: "event" };
       case "decl": {
-        const d = sel.what === "api" ? view.apis.find((a) => a.name === sel.name) : sel.what === "enum" ? view.enums.find((x) => x.name === sel.name) : view.types.find((x) => x.name === sel.name);
-        return { node: sel.node, doc: d?.doc ?? "", what: sel.what };
+        const d = sel.what === "request" ? view.apis.flatMap((a) => a.endpoints).find((x) => x.node.path === sel.node.path) : sel.what === "api" ? view.apis.find((a) => a.name === sel.name) : sel.what === "enum" ? view.enums.find((x) => x.name === sel.name) : view.types.find((x) => x.name === sel.name);
+        return { node: sel.node, doc: d?.doc ?? "", what: sel.what === "api" ? "server" : sel.what };
       }
       default:
         return null;
@@ -221,7 +234,7 @@
         {#if view.app.start}<dt>Start</dt><dd>{view.app.start}</dd>{/if}
       </dl>
     {/if}
-    {@render addButtons([{ what: "field", scope: "global" }, { what: "behavior", scope: "app" }])}
+    {@render addButtons([{ what: "field", scope: "global" }, { what: "behavior", scope: "app" }, { what: "server", scope: "app" }])}
   {:else if selection.kind === "widget"}
     {@const w = selection.widget}
     {@const info = widgetInfo(w.kind)}
@@ -327,9 +340,11 @@
       <button class="btn small helper-btn" onclick={() => onAskHelper(ev, evScope)}><Icon name="sparkle" size={12} /> Ask the helper…</button>
       <HelpTip topic="the helper" text="Describe a change in a sentence; a model on this computer rewrites this event and the compiler checks it." />
     {/if}
+  {:else if selection.kind === "decl" && connection}
+    <ConnectionPanel {view} api={connection.api} endpoint={connection.endpoint} {readOnly} {run} {onConnect} {onSelect} />
   {:else if selection.kind === "decl"}
     <div class="insp-head">
-      <span class="insp-icon" aria-hidden="true"><Icon name={selection.what === "api" ? "api" : "type"} /></span>
+      <span class="insp-icon" aria-hidden="true"><Icon name="type" /></span>
       <div class="insp-title"><h3>{selection.what} {selection.name}</h3><p class="where">Edit the declaration in the code view.</p></div>
     </div>
   {/if}

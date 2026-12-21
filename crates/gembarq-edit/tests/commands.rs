@@ -5,9 +5,9 @@ mod common;
 
 use common::{URI, base, engine_with, r, run};
 use gembarq_edit::{
-    BehaviorSpec, CommandResult, EditCommand, Engine, EventSpec, OffsetEncoding, PolicyKind,
-    PolicySpec, PropSpec, RejectReason, Scope, ScopeKeyword, Span, StateFieldSpec, SymbolRef,
-    TextEdit, TextResult, WidgetSpec,
+    ApiSpec, BehaviorSpec, CommandResult, EditCommand, EndpointSpec, Engine, EventSpec,
+    OffsetEncoding, ParamSpec, PolicyKind, PolicySpec, PropSpec, RejectReason, Scope, ScopeKeyword,
+    SettingSpec, Span, StateFieldSpec, SymbolRef, TextEdit, TextResult, WidgetSpec,
 };
 
 fn snapshot(name: &str, body: &str) {
@@ -974,4 +974,312 @@ fn set_doc_writes_replaces_and_removes_descriptions() {
             .unwrap()
             .contains("global {\n  /// Runs today.\n  count: Int")
     );
+}
+
+// ---- server connections (A-49) ----
+
+fn setting(name: &str, src: Option<&str>) -> SettingSpec {
+    SettingSpec {
+        name: name.into(),
+        expr_src: src.map(Into::into),
+    }
+}
+
+fn upsert_api(name: &str, settings: Vec<SettingSpec>, config: Option<&str>) -> EditCommand {
+    EditCommand::UpsertApi {
+        api: ApiSpec {
+            name: name.into(),
+            settings,
+        },
+        config: config.map(|c| StateFieldSpec {
+            name: c.into(),
+            type_src: "String".into(),
+            init_src: String::new(),
+            writable_by: None,
+        }),
+    }
+}
+
+fn request(
+    name: &str,
+    method: &str,
+    path: &str,
+    params: &[(&str, &str)],
+    ret: &str,
+) -> EndpointSpec {
+    EndpointSpec {
+        name: name.into(),
+        method: method.into(),
+        path: path.into(),
+        params: params
+            .iter()
+            .map(|(n, t)| ParamSpec {
+                kind: None,
+                name: (*n).into(),
+                type_src: (*t).into(),
+            })
+            .collect(),
+        body_mode: None,
+        response_src: ret.into(),
+        settings: vec![],
+    }
+}
+
+fn upsert_endpoint(api: &str, endpoint: EndpointSpec, decls: &[&str]) -> EditCommand {
+    EditCommand::UpsertEndpoint {
+        api: r(&format!("api:{api}"), 0),
+        endpoint,
+        decls: decls.iter().map(|d| (*d).to_string()).collect(),
+        api_settings: vec![],
+    }
+}
+
+const NO_REQUESTS: &str = "app \"A\" version \"0.1.0\" start Main\n\napi Erp {\n  base_url = \"http://erp.local\"\n}\n\nstation Main {\n  layout {}\n}\n";
+const ONE_LINE: &str = "app \"A\" version \"0.1.0\" start Main\n\napi Erp { base_url = \"http://erp.local\" }\n\nstation Main {\n  layout {}\n}\n";
+const TRAILING: &str = "app \"A\" version \"0.1.0\" start Main\n\napi Erp {\n  // The test server\n  base_url = \"http://erp.local\" // plain http\n\n  /// Reads one item.\n  GET item(id: Int) \"/items/{id}\" -> String\n}\n\nstation Main {\n  layout {}\n}\n";
+
+#[test]
+fn connection_command_snapshots() {
+    let base = base();
+    let mes = common::example("mes_station_rest");
+    let cases: Vec<(&str, &str, EditCommand)> = vec![
+        (
+            "a first connection and the address each PC sets",
+            &base,
+            upsert_api(
+                "Erp",
+                vec![
+                    setting("base_url", Some("config.erp_url")),
+                    setting("auth", Some("profile(\"erp\")")),
+                    setting("timeout", Some("5s")),
+                ],
+                Some("erp_url"),
+            ),
+        ),
+        (
+            "a second connection goes after the first",
+            &mes,
+            upsert_api(
+                "Erp",
+                vec![setting("base_url", Some("\"http://erp.local\""))],
+                None,
+            ),
+        ),
+        (
+            "change, add and remove settings",
+            &mes,
+            upsert_api(
+                "Mes",
+                vec![
+                    setting("timeout", Some("10s")),
+                    setting("max_response", Some("1000000")),
+                    setting("retry", None),
+                ],
+                Some("mes_base_url"),
+            ),
+        ),
+        (
+            "a new default address for a config value",
+            &mes,
+            EditCommand::UpsertApi {
+                api: ApiSpec {
+                    name: "Mes".into(),
+                    settings: vec![],
+                },
+                config: Some(StateFieldSpec {
+                    name: "mes_base_url".into(),
+                    type_src: "String".into(),
+                    init_src: "\"http://mes.local\"".into(),
+                    writable_by: None,
+                }),
+            },
+        ),
+        (
+            "a new setting keeps the comment on the line before it",
+            TRAILING,
+            upsert_api("Erp", vec![setting("timeout", Some("5s"))], None),
+        ),
+        (
+            "a new setting in a one-line connection",
+            ONE_LINE,
+            upsert_api("Erp", vec![setting("timeout", Some("5s"))], None),
+        ),
+        (
+            "the first request of a connection, with its types",
+            ONE_LINE,
+            upsert_endpoint(
+                "Erp",
+                request(
+                    "item",
+                    "GET",
+                    "/items/{serial}",
+                    &[("serial", "String")],
+                    "Item",
+                ),
+                &[
+                    "type Part = { no: String, qty: Int }",
+                    "type Item = { serial: String, parts: List<Part> }",
+                ],
+            ),
+        ),
+        (
+            "the first request with a setting of the connection",
+            NO_REQUESTS,
+            EditCommand::UpsertEndpoint {
+                api: r("api:Erp", 0),
+                endpoint: request("item", "GET", "/items", &[], "Item"),
+                decls: vec!["type Item = { serial_no: String }".into()],
+                api_settings: vec![setting("json_case", Some("\"camel\""))],
+            },
+        ),
+        (
+            "another request; its type follows the others",
+            &mes,
+            upsert_endpoint(
+                "Mes",
+                EndpointSpec {
+                    settings: vec![prop("timeout", "20s"), prop("idempotent", "true")],
+                    ..request(
+                        "label",
+                        "POST",
+                        "/labels",
+                        &[("req", "ScanRequest")],
+                        "Label",
+                    )
+                },
+                &["type Label = { zpl: String }"],
+            ),
+        ),
+        (
+            "replace a request and keep its description",
+            TRAILING,
+            upsert_endpoint(
+                "Erp",
+                EndpointSpec {
+                    params: vec![
+                        ParamSpec {
+                            kind: None,
+                            name: "id".into(),
+                            type_src: "Int".into(),
+                        },
+                        ParamSpec {
+                            kind: Some("header".into()),
+                            name: "x_line".into(),
+                            type_src: "String?".into(),
+                        },
+                    ],
+                    ..request("item", "GET", "/v2/items/{id}", &[], "String")
+                },
+                &[],
+            ),
+        ),
+    ];
+    let mut out = String::new();
+    for (name, src, cmd) in cases {
+        let mut e = engine_with(src);
+        out.push_str(&format!("### {name}\n{}\n", run(&mut e, cmd)));
+        // What a command writes is already formatted.
+        if src != ONE_LINE {
+            let text = e.text(URI).unwrap().to_string();
+            assert_eq!(
+                gembarq_syntax::format_source(&text).unwrap(),
+                text,
+                "{name}"
+            );
+        }
+        assert!(e.snapshot(URI).unwrap().parse_ok, "{name}");
+    }
+    snapshot("connections", &out);
+}
+
+#[test]
+fn connection_rejections() {
+    let mes = common::example("mes_station_rest");
+    let bad = |f: &dyn Fn(&mut EndpointSpec)| {
+        let mut ep = request("x", "GET", "/x", &[], "String");
+        f(&mut ep);
+        upsert_endpoint("Mes", ep, &[])
+    };
+    let cases = vec![
+        ("name with a space", upsert_api("My Erp", vec![], None)),
+        (
+            "a setting that closes the block",
+            upsert_api(
+                "Mes",
+                vec![setting("timeout", Some("5s }\nstation Evil {"))],
+                None,
+            ),
+        ),
+        ("not a method", bad(&|e| e.method = "FETCH".into())),
+        (
+            "a quote in the path",
+            bad(&|e| e.path = "/x\" -> String\nGET y() \"/y".into()),
+        ),
+        (
+            "an unfinished type",
+            bad(&|e| e.response_src = "List<".into()),
+        ),
+        (
+            "two answers",
+            bad(&|e| e.response_src = "String\nGET y() \"/y\" -> String".into()),
+        ),
+        (
+            "a parameter kind that does not exist",
+            bad(&|e| {
+                e.params = vec![ParamSpec {
+                    kind: Some("cookie".into()),
+                    name: "a".into(),
+                    type_src: "String".into(),
+                }];
+            }),
+        ),
+        (
+            "a type that exists",
+            upsert_endpoint(
+                "Mes",
+                request("x", "GET", "/x", &[], "Session"),
+                &["type Session = { a: Int }"],
+            ),
+        ),
+        (
+            "something other than a type",
+            upsert_endpoint(
+                "Mes",
+                request("x", "GET", "/x", &[], "String"),
+                &["station Evil {}"],
+            ),
+        ),
+        (
+            "no such connection",
+            upsert_endpoint("Erp", request("x", "GET", "/x", &[], "String"), &[]),
+        ),
+    ];
+    let mut out = String::new();
+    for (name, cmd) in cases {
+        let mut e = engine_with(&mes);
+        let CommandResult::Rejected(rej) = e.apply_command(URI, 0, &cmd) else {
+            panic!("{name}: expected a rejection");
+        };
+        assert_eq!(e.text(URI).unwrap(), mes, "{name}");
+        out.push_str(&format!("{name}: {:?} — {}\n", rej.reason, rej.message));
+    }
+    snapshot("connection_rejections", &out);
+}
+
+#[test]
+fn view_reads_a_request() {
+    let e = engine_with(&common::example("mes_station_rest"));
+    let snap = e.snapshot(URI).unwrap();
+    let mes = &snap.view.apis[0];
+    assert_eq!(mes.settings[0].name, "base_url");
+    assert_eq!(mes.settings[0].expr_src, "config.mes_base_url");
+    let items = mes.endpoints.iter().find(|x| x.name == "items").unwrap();
+    assert_eq!(
+        (items.method.as_str(), items.path.as_str()),
+        ("GET", "/lines/{line}/items")
+    );
+    assert_eq!(items.params[1].type_src, "Int");
+    assert_eq!(items.response_src, "List<WorkItem>");
+    let scan = mes.endpoints.iter().find(|x| x.name == "scan").unwrap();
+    assert_eq!(scan.settings[0].expr_src, "8s");
 }

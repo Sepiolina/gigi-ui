@@ -87,6 +87,62 @@ pub struct BehaviorSpec {
     pub props: Vec<PropSpec>,
 }
 
+/// A setting of a server connection (`timeout = 5s`) to write, or to remove with `exprSrc: null`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct SettingSpec {
+    /// Setting name (`base_url`, `auth`, `timeout`, `retry`, …).
+    pub name: String,
+    /// Expression source, or `null` to remove the setting.
+    pub expr_src: Option<String>,
+}
+
+/// A server connection (`api`) to create, or whose settings to change (matched by name).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct ApiSpec {
+    /// Api name.
+    pub name: String,
+    /// Settings to write or remove; an existing api keeps every other setting.
+    #[serde(default)]
+    pub settings: Vec<SettingSpec>,
+}
+
+/// A parameter of a request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct ParamSpec {
+    /// Explicit kind (`path`, `query`, `header`, `body`, `part`); `None` = the usual one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub kind: Option<String>,
+    /// Parameter name.
+    pub name: String,
+    /// Type source.
+    pub type_src: String,
+}
+
+/// A request (endpoint) of an api to create or replace (matched by name).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "camelCase")]
+pub struct EndpointSpec {
+    /// Endpoint name.
+    pub name: String,
+    /// `GET`, `POST`, `PUT`, `PATCH`, `DELETE` or `SSE`.
+    pub method: String,
+    /// Path below the api's address (`/items/{serial}`).
+    pub path: String,
+    /// Parameters in order.
+    #[serde(default)]
+    pub params: Vec<ParamSpec>,
+    /// Explicit body mode (`json`, `multipart`, `form`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub body_mode: Option<String>,
+    /// Type source of the answer.
+    pub response_src: String,
+    /// All settings of the endpoint.
+    #[serde(default)]
+    pub settings: Vec<PropSpec>,
+}
+
 /// Concurrency policy of an event.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PolicySpec {
@@ -237,6 +293,31 @@ pub enum EditCommand {
         /// The behavior.
         behavior: BehaviorSpec,
     },
+    /// Create a server connection, or change settings of an existing one (A-49). `config` is a
+    /// config value to declare in the same step (the address each PC sets).
+    #[serde(rename_all = "camelCase")]
+    UpsertApi {
+        /// The api and the settings to write or remove.
+        api: ApiSpec,
+        /// A config value to declare or replace in the same step; an empty `initSrc` = no default.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        config: Option<StateFieldSpec>,
+    },
+    /// Create or replace a request of a server connection by name (A-49), and declare the types
+    /// it needs in the same step.
+    #[serde(rename_all = "camelCase")]
+    UpsertEndpoint {
+        /// The api.
+        api: NodeRef,
+        /// The request.
+        endpoint: EndpointSpec,
+        /// New `type` and `enum` declarations, one source string each.
+        #[serde(default)]
+        decls: Vec<String>,
+        /// Settings of the api to write or remove with it (how its server spells names).
+        #[serde(default)]
+        api_settings: Vec<SettingSpec>,
+    },
     /// Insert an event into a scope's event sheet.
     #[serde(rename_all = "camelCase")]
     InsertEvent {
@@ -341,6 +422,8 @@ impl EditCommand {
             Self::SetProp { prop, .. } => format!("Set {prop}"),
             Self::UpsertStateField { field, .. } => format!("Edit field {}", field.name),
             Self::UpsertBehavior { behavior, .. } => format!("Edit behavior {}", behavior.name),
+            Self::UpsertApi { api, .. } => format!("Edit connection {}", api.name),
+            Self::UpsertEndpoint { endpoint, .. } => format!("Edit request {}", endpoint.name),
             Self::InsertEvent { event, .. } => format!("Insert event {}", event.trigger_src),
             Self::InsertStmt { .. } => "Insert action".into(),
             Self::ReplaceStmt { .. } => "Edit action".into(),

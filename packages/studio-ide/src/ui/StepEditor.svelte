@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, triggerChoices, type PickItem } from "../model/catalog.js";
   import { blocksAt, scopeAt, suggestIn, usedBefore, type FieldPlace } from "../model/complete.js";
   import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt } from "../model/forms.js";
@@ -39,14 +39,19 @@
 
   let { ctx, what, src = "", title, help, topic, place, anchor, onCommit, onClose }: Props = $props();
 
-  // The panel keeps the view it opened with: its text and names belong together.
+  // The panel keeps the view it opened with: its text and names belong together. Only the
+  // connection form, which adds a server and its types, makes it read the app again (A-49).
+  const read = () => {
+    const at: FieldPlace = place?.() ?? { before: ctx.station ? `station ${ctx.station.name} {\n  events {\n    on ` : "events {\n  on " };
+    return { view: ctx.view, station: ctx.station, at, scope: scopeAt(ctx.view, at) };
+  };
+  let known = $state.raw(untrack(read));
+  const view = $derived(known.view);
+  const station = $derived(known.station);
+  const at = $derived(known.at);
+  const scope = $derived(known.scope);
   // svelte-ignore state_referenced_locally
-  const { view, station } = ctx;
-  // svelte-ignore state_referenced_locally
-  const at: FieldPlace = place?.() ?? { before: station ? `station ${station.name} {\n  events {\n    on ` : "events {\n  on " };
-  const scope = scopeAt(view, at);
-  // svelte-ignore state_referenced_locally
-  const opened = { src, blocks: blocksAt(at) };
+  const opened = { src, blocks: untrack(() => blocksAt(at)) };
   // svelte-ignore state_referenced_locally
   const kind = what;
   // svelte-ignore state_referenced_locally
@@ -60,13 +65,21 @@
     const used = usedBefore(view, station, kind, [...scope.vars.map((v) => v.name)])
       .slice(0, 6)
       .map((u) => ({ src: u.src, label: kind === "condition" ? `If ${u.words ?? u.src}` : (describeAction(u.src, kindOf) ?? u.src), group: "Used before", needsInput: false }));
-    return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [...used, ...askChoices(view, scope), ...actionChoices(view, station)];
+    return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [...used, ...askChoices(view, scope), ...connectChoice(), ...actionChoices(view, station)];
   }
-  const items = choices();
 
-  const subjects = new Map(kind === "condition" ? subjectsAt(view, scope).map((s) => [s.src, s.group] as const) : []);
+  /** Stands for "open the connection form" in the list; never written to the file. */
+  const CONNECT = "connect";
+  function connectChoice(): PickItem[] {
+    if (!ctx.connect || !isNew) return [];
+    return [{ src: CONNECT, label: view.apis.length ? "Ask a server for something new…" : "Connect to a server…", group: "Ask a server", needsInput: true }];
+  }
+  const items = $derived(choices());
+
+  const subjects = $derived(new Map(kind === "condition" ? subjectsAt(view, scope).map((s) => [s.src, s.group] as const) : []));
   function lookOf(item: PickItem): Look {
     if (kind === "trigger") return triggerLook(item.src, view, station);
+    if (item.src === CONNECT) return { icon: "server", tone: "server" };
     if (kind === "action") return actionLook(item.src);
     const group = [...subjects].find(([s]) => item.src.includes(s))?.[1];
     return { icon: "question", tone: group === "Devices and timers" ? "device" : group === "From this event" ? "press" : "value" };
@@ -100,17 +113,39 @@
   /** A question's blanks start with the values of the same name (`badge` ← `local.badge`). */
   function withKnown(s: string): string {
     if (!s.startsWith("match await")) return s;
-    const known = [...scope.vars.map((v) => ({ src: v.name, ty: v.ty })), ...scope.places()];
+    const values = [...scope.vars.map((v) => ({ src: v.name, ty: v.ty })), ...scope.places()];
     for (const p of toForm(s)?.parts ?? []) {
       if (p.kind !== "value" || p.src !== BLANK) continue;
-      const k = known.find((x) => nameWords(x.src.split(".").at(-1)!) === p.label && x.ty === p.ty);
+      const k = values.find((x) => nameWords(x.src.split(".").at(-1)!) === p.label && x.ty === p.ty);
       if (k) s = toForm(s)!.with(p.id, k.src);
     }
     return s;
   }
 
+  /** The connection form is open over this panel. */
+  let connecting = $state(false);
+  let panel = $state<HTMLElement | undefined>(undefined);
+
+  /** Adds a server or a request, then goes on with the question to it. */
+  async function connect(): Promise<void> {
+    connecting = true;
+    const made = await ctx.connect?.();
+    await ctx.settled();
+    known = read();
+    connecting = false;
+    await tick();
+    const ask = made && items.find((i) => i.src.startsWith(`match await ${made.api}.${made.endpoint}(`));
+    if (ask) pick(ask);
+    await tick();
+    panel?.querySelector<HTMLElement>("input:not([type='checkbox']), select, button.primary")?.focus();
+  }
+
   function pick(item: PickItem): void {
     error = null;
+    if (item.src === CONNECT) {
+      void connect();
+      return;
+    }
     if (!item.needsInput) {
       void commit(item.src);
       return;
@@ -150,6 +185,7 @@
 
   /** A press outside keeps finished work and drops the rest. */
   function away(): void {
+    if (connecting) return;
     if (mode !== "pick" && ready && draft.trim() !== src.trim() && !error) void commit();
     else onClose();
   }
@@ -170,7 +206,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="floating picker step-panel mode-{mode}" role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: away }} onkeydown={onKeydown}>
+<div class="floating picker step-panel mode-{mode}" class:connecting bind:this={panel} role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: away }} onkeydown={onKeydown}>
   <header>
     {#if mode !== "pick" && items.length}
       <button type="button" class="icon back" aria-label="Back to the list" title="Back to the list" onclick={() => { mode = "pick"; error = null; }}><Icon name="arrow-left" size={15} /></button>
