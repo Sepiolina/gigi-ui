@@ -76,10 +76,22 @@ export function isWithin(path: string, ancestor: string): boolean {
 
 /** A widget the palette can insert, with sources for its required props. */
 export interface PaletteItem {
+  /** Unique key in the list: the kind, or `Flex.row` for a preset. */
+  readonly id: string;
   readonly kind: string;
   readonly container: boolean;
   readonly spec: WidgetSpec;
+  /** A preset's own words and icon, in place of the kind's (A-45). */
+  readonly label?: string;
+  readonly blurb?: string;
+  readonly icon?: string;
 }
+
+/** `Flex` shows in the list as two ready-made layouts, which is how authors think of it (A-45). */
+const FLEX_PRESETS: readonly { dir: string; label: string; blurb: string; icon: string }[] = [
+  { dir: "row", label: "Row", blurb: "Puts items side by side (horizontal)", icon: "⇆" },
+  { dir: "column", label: "Column", blurb: "Stacks items top to bottom (vertical)", icon: "⇅" },
+];
 
 const REQUIRED_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   Badge: { text: '"Badge"' },
@@ -103,7 +115,10 @@ function defaultFor(ty: string): string {
   return '""';
 }
 
-/** Palette entries: every widget except `Column` and `Tab`, which live only inside their parents. */
+/**
+ * Palette entries: every widget except `Column` and `Tab`, which live only inside their parents;
+ * `Flex` comes as Row and Column.
+ */
 export function palette(catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PaletteItem[] {
   return Object.values(catalog.widgets)
     .filter((w) => w.kind !== "Column" && w.kind !== "Tab")
@@ -111,8 +126,20 @@ export function palette(catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): Palet
       const props = Object.entries(w.props)
         .filter(([, d]) => d.required)
         .map(([name, d]) => ({ name, exprSrc: REQUIRED_DEFAULTS[w.kind]?.[name] ?? defaultFor(d.ty) }));
-      return { kind: w.kind, container: w.container, spec: { kind: w.kind, props, children: [] } };
+      return [{ id: w.kind, kind: w.kind, container: w.container, spec: { kind: w.kind, props, children: [] } }];
     })
+    .flatMap((items) =>
+      items[0]!.kind !== "Flex"
+        ? items
+        : FLEX_PRESETS.map((p) => ({
+            ...items[0]!,
+            id: `Flex.${p.dir}`,
+            label: p.label,
+            blurb: p.blurb,
+            icon: p.icon,
+            spec: { kind: "Flex", props: [{ name: "direction", exprSrc: `"${p.dir}"` }, { name: "gap", exprSrc: "12" }], children: [] },
+          })),
+    )
     .sort((a, b) => Number(b.container) - Number(a.container) || a.kind.localeCompare(b.kind));
 }
 

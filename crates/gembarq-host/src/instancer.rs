@@ -1,6 +1,6 @@
-//! Station boot and the per-package service bundle (RFC-001 §10.2, §10.3, §10.5, §9.9).
+//! Instancer boot and the per-package service bundle (RFC-001 §10.2, §10.3, §10.5, §9.9).
 //!
-//! `apps/station-tauri` is a thin Tauri adapter over [`StationHost`]: each `plugin:gembarq-host|…`
+//! `apps/instancer-tauri` is a thin Tauri adapter over [`InstancerHost`]: each `plugin:gembarq-host|…`
 //! command forwards its wire arguments here. Everything Tauri-specific (windows, native dialogs,
 //! `Channel`s, the asset URI scheme) stays in the adapter; everything else is tested here with
 //! plain `cargo test`.
@@ -17,7 +17,7 @@ use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
 use crate::audio::{AudioService, AudioSink};
-use crate::config::StationConfig;
+use crate::config::InstancerConfig;
 use crate::http::{HttpEngine, HttpLimits};
 use crate::net::NetworkPolicy;
 use crate::package::{
@@ -29,10 +29,10 @@ use crate::scope::{FileHandle, ScopeError, ScopeRegistry};
 use crate::transport::{DirectHttp, SharedTransport};
 use crate::watch::WatchService;
 
-/// IR format this Station runs (must match `gembarq-ir`'s `IR_VERSION`).
+/// IR format this Instancer runs (must match `gembarq-ir`'s `IR_VERSION`).
 pub const SUPPORTED_IR_VERSION: u32 = 1;
 
-/// Behavior contracts compiled into this Station (§10.9: static linking only).
+/// Behavior contracts compiled into this Instancer (§10.9: static linking only).
 pub const SUPPORTED_BEHAVIORS: [&str; 11] = [
     "AudioCue@1",
     "FilePicker@1",
@@ -47,28 +47,28 @@ pub const SUPPORTED_BEHAVIORS: [&str; 11] = [
     "Toast@1",
 ];
 
-/// Host capabilities this Station provides.
+/// Host capabilities this Instancer provides.
 pub const SUPPORTED_CAPABILITIES: [&str; 5] = ["audio", "dialog", "http", "records", "watch"];
 
 /// Runtime version checked against the manifest's `requires.runtime` range.
 pub const RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
-/// Boot stage that failed, shown on the Station error screen.
+/// Boot stage that failed, shown on the Instancer error screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum BootStage {
-    /// `station.toml` missing or invalid.
+    /// `instancer.toml` missing or invalid.
     Config,
-    /// Trust policy or transport could not be built from `station.toml`.
+    /// Trust policy or transport could not be built from `instancer.toml`.
     Setup,
     /// Neither the source nor the last-known-good cache gave a verified package.
     Package,
-    /// The package needs a runtime, behavior, capability, profile or config key this Station
+    /// The package needs a runtime, behavior, capability, profile or config key this Instancer
     /// does not have.
     Requirements,
 }
 
-/// Boot failure: the Station shows an error screen instead of crashing (§10.2 step 3).
+/// Boot failure: the Instancer shows an error screen instead of crashing (§10.2 step 3).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BootError {
@@ -76,10 +76,10 @@ pub struct BootError {
     pub stage: BootStage,
     /// Human-readable reason.
     pub message: String,
-    /// Station id, when `station.toml` was readable.
+    /// Instancer id, when `instancer.toml` was readable.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub station_id: Option<String>,
-    /// Path of the `station.toml` that was used.
+    pub instancer_id: Option<String>,
+    /// Path of the `instancer.toml` that was used.
     pub config_path: String,
 }
 
@@ -101,7 +101,7 @@ pub struct TrustInfo {
     pub key_ids: Vec<String>,
 }
 
-/// Package summary (Station "About" and logs).
+/// Package summary (Instancer "About" and logs).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PackageInfo {
@@ -136,8 +136,8 @@ pub struct BootInfo {
     pub assets_base: String,
     /// Package summary.
     pub package: PackageInfo,
-    /// Station id from `station.toml`.
-    pub station_id: String,
+    /// Instancer id from `instancer.toml`.
+    pub instancer_id: String,
     /// Kiosk mode.
     pub kiosk: bool,
     /// `ApiTransport` description.
@@ -165,7 +165,7 @@ pub enum PkgUpdate {
     },
 }
 
-/// Receives package update events (a Tauri `Channel` in Station).
+/// Receives package update events (a Tauri `Channel` in Instancer).
 pub type PkgSink = Arc<dyn Fn(PkgUpdate) + Send + Sync>;
 
 /// `dialog_save_as` result (`SaveOutcome` in `@gembarq/host-bridge`).
@@ -194,10 +194,10 @@ pub struct DropEvent {
     pub files: Vec<FileHandle>,
 }
 
-/// Options that do not come from `station.toml`.
+/// Options that do not come from `instancer.toml`.
 #[derive(Clone)]
 pub struct BootOptions {
-    /// Path of `station.toml`.
+    /// Path of `instancer.toml`.
     pub config_path: PathBuf,
     /// `GEMBARQ_ENV` (D-27).
     pub gembarq_env: Option<String>,
@@ -222,14 +222,14 @@ impl std::fmt::Debug for BootOptions {
 }
 
 impl BootOptions {
-    /// Defaults: `station.toml` from [`StationConfig::default_path`], `GEMBARQ_ENV` from the
+    /// Defaults: `instancer.toml` from [`InstancerConfig::default_path`], `GEMBARQ_ENV` from the
     /// environment, temp files under the OS temp dir.
     #[must_use]
     pub fn from_env(audio: Arc<dyn AudioSink>) -> Self {
         Self {
-            config_path: StationConfig::default_path(),
+            config_path: InstancerConfig::default_path(),
             gembarq_env: std::env::var("GEMBARQ_ENV").ok(),
-            temp_root: std::env::temp_dir().join("gembarq-station"),
+            temp_root: std::env::temp_dir().join("gembarq-instancer"),
             audio,
             limits: HttpLimits::default(),
             watch_poll: Duration::from_secs(1),
@@ -238,9 +238,9 @@ impl BootOptions {
 }
 
 /// Services for one loaded package. Replaced as a whole on package reload.
-pub struct Station {
-    /// Parsed `station.toml`.
-    pub config: StationConfig,
+pub struct Instancer {
+    /// Parsed `instancer.toml`.
+    pub config: InstancerConfig,
     /// Scope registry.
     pub scopes: Arc<ScopeRegistry>,
     /// HTTP + SSE engine.
@@ -262,10 +262,10 @@ pub struct Station {
     shutdown: CancellationToken,
 }
 
-impl std::fmt::Debug for Station {
+impl std::fmt::Debug for Instancer {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("Station")
-            .field("station_id", &self.config.station_id)
+        f.debug_struct("Instancer")
+            .field("instancer_id", &self.config.instancer_id)
             .field("package", &self.info.package)
             .finish_non_exhaustive()
     }
@@ -275,19 +275,19 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
     m.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
-impl Station {
+impl Instancer {
     /// Runs the boot sequence (§10.2 steps 1–4).
     pub async fn boot(opts: &BootOptions) -> Result<Self, BootError> {
         let config_path = opts.config_path.display().to_string();
-        let fail = |stage, message: String, station_id: Option<&str>| BootError {
+        let fail = |stage, message: String, instancer_id: Option<&str>| BootError {
             stage,
             message,
-            station_id: station_id.map(str::to_string),
+            instancer_id: instancer_id.map(str::to_string),
             config_path: config_path.clone(),
         };
-        let config = StationConfig::load(&opts.config_path)
+        let config = InstancerConfig::load(&opts.config_path)
             .map_err(|e| fail(BootStage::Config, e.to_string(), None))?;
-        let sid = Some(config.station_id.as_str());
+        let sid = Some(config.instancer_id.as_str());
         let transport: SharedTransport = Arc::new(
             DirectHttp::new(&config.profiles)
                 .map_err(|e| fail(BootStage::Setup, e.to_string(), sid))?,
@@ -301,7 +301,7 @@ impl Station {
             .load(
                 source.as_ref(),
                 verifier.as_ref(),
-                &config.station_id,
+                &config.instancer_id,
                 &VerifyOptions::default(),
             )
             .await
@@ -319,7 +319,7 @@ impl Station {
         let policy = NetworkPolicy::from_manifest(&pkg.manifest, &config)
             .map_err(|m| fail(BootStage::Requirements, m, sid))?;
 
-        let temp_root = opts.temp_root.join(sanitize_id(&config.station_id));
+        let temp_root = opts.temp_root.join(sanitize_id(&config.instancer_id));
         let _ = std::fs::remove_dir_all(&temp_root);
         let scopes = Arc::new(ScopeRegistry::new(temp_root));
         let profiles: BTreeSet<String> = config.profiles.keys().cloned().collect();
@@ -372,7 +372,7 @@ impl Station {
                 origin,
                 cache_reason,
             },
-            station_id: config.station_id.clone(),
+            instancer_id: config.instancer_id.clone(),
             kiosk: config.kiosk,
             transport: transport.describe(),
             log_levels: config.log.webview_levels(),
@@ -523,7 +523,7 @@ impl Station {
     /// `pkg_status` updates: watches the source and reports newer verified packages. Ends on
     /// [`Self::shutdown`].
     pub fn watch_updates(self: &Arc<Self>, sink: PkgSink) {
-        let Some(mut updates) = self.source.updates(&self.config.station_id) else {
+        let Some(mut updates) = self.source.updates(&self.config.instancer_id) else {
             return;
         };
         let me = Arc::clone(self);
@@ -545,7 +545,7 @@ impl Station {
 
     /// Fetches and verifies the source's package without accepting it.
     async fn check_update(&self) -> Option<PkgUpdate> {
-        let raw = self.source.fetch(&self.config.station_id).await.ok()?;
+        let raw = self.source.fetch(&self.config.instancer_id).await.ok()?;
         let store = self.cache.sequence_store();
         match verify(
             &raw.bytes,
@@ -574,16 +574,16 @@ impl Station {
     }
 }
 
-/// Owns the current [`Station`] and boots or reboots it.
+/// Owns the current [`Instancer`] and boots or reboots it.
 #[derive(Debug)]
-pub struct StationHost {
+pub struct InstancerHost {
     opts: BootOptions,
     /// Serializes boots; holds the last result.
-    boot: tokio::sync::Mutex<Option<Result<Arc<Station>, BootError>>>,
-    current: RwLock<Option<Arc<Station>>>,
+    boot: tokio::sync::Mutex<Option<Result<Arc<Instancer>, BootError>>>,
+    current: RwLock<Option<Arc<Instancer>>>,
 }
 
-impl StationHost {
+impl InstancerHost {
     /// Creates the host; nothing is loaded until [`Self::boot`].
     #[must_use]
     pub fn new(opts: BootOptions) -> Self {
@@ -602,12 +602,12 @@ impl StationHost {
 
     /// `boot`: boots on the first call (and after [`Self::reload`] or a failed boot), then
     /// returns the cached result.
-    pub async fn boot(&self) -> Result<Arc<Station>, BootError> {
+    pub async fn boot(&self) -> Result<Arc<Instancer>, BootError> {
         let mut slot = self.boot.lock().await;
         if let Some(Ok(st)) = slot.as_ref() {
             return Ok(Arc::clone(st));
         }
-        let result = Station::boot(&self.opts).await.map(Arc::new);
+        let result = Instancer::boot(&self.opts).await.map(Arc::new);
         *self
             .current
             .write()
@@ -616,16 +616,16 @@ impl StationHost {
         result
     }
 
-    /// The booted station, if any.
+    /// The booted instance, if any.
     #[must_use]
-    pub fn current(&self) -> Option<Arc<Station>> {
+    pub fn current(&self) -> Option<Arc<Instancer>> {
         self.current
             .read()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
             .clone()
     }
 
-    /// Shuts the current station down; the next [`Self::boot`] loads the package again (D-21:
+    /// Shuts the running instance down; the next [`Self::boot`] loads the package again (D-21:
     /// the webview calls this at a safe point, then boots).
     pub async fn reload(&self) {
         let mut slot = self.boot.lock().await;
@@ -652,19 +652,19 @@ impl StationHost {
 pub fn check_requires(
     manifest: &gembarq_pkg::Manifest,
     ir: &Value,
-    config: &StationConfig,
+    config: &InstancerConfig,
 ) -> Result<(), String> {
     let mut problems = Vec::new();
     if manifest.compiler.ir_version != SUPPORTED_IR_VERSION {
         problems.push(format!(
-            "IR version {} is not supported (this Station runs IR {SUPPORTED_IR_VERSION})",
+            "IR version {} is not supported (this Instancer runs IR {SUPPORTED_IR_VERSION})",
             manifest.compiler.ir_version
         ));
     }
     match version_in_range(RUNTIME_VERSION, &manifest.requires.runtime) {
         Ok(true) => {}
         Ok(false) => problems.push(format!(
-            "package needs runtime `{}`, this Station is {RUNTIME_VERSION}",
+            "package needs runtime `{}`, this Instancer is {RUNTIME_VERSION}",
             manifest.requires.runtime
         )),
         Err(e) => problems.push(format!("requires.runtime: {e}")),
@@ -695,7 +695,7 @@ pub fn check_requires(
         .collect();
     if !p.is_empty() {
         problems.push(format!(
-            "station.toml has no [profiles.{}]",
+            "instancer.toml has no [profiles.{}]",
             p.join("], [profiles.")
         ));
     }
@@ -711,7 +711,7 @@ pub fn check_requires(
         .collect();
     if !required_keys.is_empty() {
         problems.push(format!(
-            "station.toml [config] is missing {}",
+            "instancer.toml [config] is missing {}",
             required_keys.join(", ")
         ));
     }

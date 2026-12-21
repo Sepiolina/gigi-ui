@@ -1,5 +1,5 @@
 //! `PackageSource` seam (RFC-001 §3.2, §11.6), the last-known-good cache, and the trust policy
-//! built from `station.toml`.
+//! built from `instancer.toml`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -28,7 +28,7 @@ pub struct RawPackage {
     pub origin: String,
 }
 
-/// Shown in Station "About" and logs.
+/// Shown in Instancer "About" and logs.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SourceInfo {
     /// `local_file`, `lan_folder` or `static_http`.
@@ -57,7 +57,7 @@ impl std::fmt::Display for SourceError {
 
 impl std::error::Error for SourceError {}
 
-/// A newer package may be available; the Station reloads at the next safe point (D-21).
+/// A newer package may be available; the Instancer reloads at the next safe point (D-21).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UpdateNotice {
     /// Where the change was seen.
@@ -69,10 +69,10 @@ pub struct UpdateNotice {
 pub trait PackageSource: Send + Sync {
     /// Describes the source.
     fn describe(&self) -> SourceInfo;
-    /// Fetches the current package for `station_id`.
-    async fn fetch(&self, station_id: &str) -> Result<RawPackage, SourceError>;
+    /// Fetches the current package for `instancer_id`.
+    async fn fetch(&self, instancer_id: &str) -> Result<RawPackage, SourceError>;
     /// A stream announcing that a newer package may be available, if the source supports it.
-    fn updates(&self, station_id: &str) -> Option<BoxStream<'static, UpdateNotice>>;
+    fn updates(&self, instancer_id: &str) -> Option<BoxStream<'static, UpdateNotice>>;
 }
 
 /// `LocalFile`: one file on disk (dev, USB).
@@ -98,7 +98,7 @@ impl PackageSource for LocalFile {
         }
     }
 
-    async fn fetch(&self, _station_id: &str) -> Result<RawPackage, SourceError> {
+    async fn fetch(&self, _instancer_id: &str) -> Result<RawPackage, SourceError> {
         match tokio::fs::read(&self.path).await {
             Ok(bytes) => Ok(RawPackage {
                 bytes,
@@ -114,7 +114,7 @@ impl PackageSource for LocalFile {
         }
     }
 
-    fn updates(&self, _station_id: &str) -> Option<BoxStream<'static, UpdateNotice>> {
+    fn updates(&self, _instancer_id: &str) -> Option<BoxStream<'static, UpdateNotice>> {
         None
     }
 }
@@ -212,7 +212,7 @@ impl PackageSource for LanFolder {
         }
     }
 
-    async fn fetch(&self, _station_id: &str) -> Result<RawPackage, SourceError> {
+    async fn fetch(&self, _instancer_id: &str) -> Result<RawPackage, SourceError> {
         let (cand, bytes) = Self::best(&self.dir).await?;
         let origin = cand.path.display().to_string();
         *self
@@ -223,7 +223,7 @@ impl PackageSource for LanFolder {
     }
 
     /// Announces when the best package differs from the one last fetched (once per change).
-    fn updates(&self, _station_id: &str) -> Option<BoxStream<'static, UpdateNotice>> {
+    fn updates(&self, _instancer_id: &str) -> Option<BoxStream<'static, UpdateNotice>> {
         let poll = self.poll?;
         let dir = self.dir.clone();
         let fetched = Arc::clone(&self.fetched);
@@ -378,7 +378,7 @@ impl PackageSource for StaticHttp {
         }
     }
 
-    async fn fetch(&self, _station_id: &str) -> Result<RawPackage, SourceError> {
+    async fn fetch(&self, _instancer_id: &str) -> Result<RawPackage, SourceError> {
         let bytes = match Self::get(
             &self.url,
             self.profile.clone(),
@@ -396,7 +396,7 @@ impl PackageSource for StaticHttp {
         })
     }
 
-    fn updates(&self, _station_id: &str) -> Option<BoxStream<'static, UpdateNotice>> {
+    fn updates(&self, _instancer_id: &str) -> Option<BoxStream<'static, UpdateNotice>> {
         let poll = self.poll?;
         let url = self.url.clone();
         let profile = self.profile.clone();
@@ -583,11 +583,11 @@ impl PackageCache {
         &self,
         source: &dyn PackageSource,
         verifier: &(dyn TrustVerifier + Sync),
-        station_id: &str,
+        instancer_id: &str,
         opts: &VerifyOptions,
     ) -> Result<LoadedPackage, LoadError> {
         let mut store = self.sequence_store();
-        let fresh = match source.fetch(station_id).await {
+        let fresh = match source.fetch(instancer_id).await {
             Ok(raw) => match verify(&raw.bytes, verifier, &store, opts) {
                 Ok(pkg) => Ok((pkg, raw)),
                 Err(e) => Err(format!("{} rejected: {e}", raw.origin)),

@@ -271,7 +271,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
-          "doc": "How requests sign in, such as profile(\"mes\") for credentials kept on the station."
+          "doc": "How requests sign in, such as profile(\"mes\") for credentials kept on the PC."
         },
         "base_url": {
           "ty": "String",
@@ -608,7 +608,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
-          "doc": "Name of the file on the station PC that keeps the records, such as \"torque_checks\". Letters, digits, - and _ only."
+          "doc": "Name of the file on the PC that keeps the records, such as \"torque_checks\". Letters, digits, - and _ only."
         },
         "rows": {
           "ty": "List<Row>",

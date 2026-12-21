@@ -89,7 +89,7 @@ function pad(n: number): string {
   return n < 10 ? `0${n}` : String(n);
 }
 
-/** `2026-08-26 18:27:05` in the station's own time zone, a form spreadsheets read as a date. */
+/** `2026-08-26 18:27:05` in the PC's own time zone, a form spreadsheets read as a date. */
 export function spreadsheetTime(iso: string): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -145,7 +145,7 @@ function showLimit(raw: RuntimeValue | undefined): number {
 }
 
 /**
- * Built-in `RecordStore@1` behavior (A-44): keeps records in a file on the station PC. When its
+ * Built-in `RecordStore@1` behavior (A-44): keeps records in a file on the client PC. When its
  * scope opens it reads the newest `show` rows into the bound `rows` list (newest first); `add`
  * saves a row and puts it at the top of the list; `export` writes every saved row to a CSV file
  * through the Save-As dialog.

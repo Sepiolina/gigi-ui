@@ -35,7 +35,7 @@ export type PublishTarget =
   /** A folder of the author's choice (hand the file over, USB stick, CI artifact). */
   | { readonly kind: "folder"; readonly dir: string }
   /**
-   * The LAN share stations poll (`LanFolder`): written atomically, and the sequence must be
+   * The LAN share PCs poll (`LanFolder`): written atomically, and the sequence must be
    * higher than every package of the same name already there.
    */
   | { readonly kind: "lan"; readonly dir: string };
@@ -48,11 +48,11 @@ export interface SigningKey {
   readonly keyId: string;
 }
 
-/** A key and what a station needs to trust it (A-34). */
+/** A key and what a PC needs to trust it (A-34). */
 export interface KeyTrust extends SigningKey {
   /** The secret key file. It stays on this computer and is never committed. */
   readonly keyFile: string;
-  /** `<name>.trusted_keys.toml` next to it: the public half, safe to copy to stations. */
+  /** `<name>.trusted_keys.toml` next to it: the public half, safe to copy to PCs. */
   readonly publicFile: string;
   /** `trusted_keys.toml` text listing only this key. */
   readonly trustedKeysToml: string;
@@ -77,7 +77,7 @@ export interface PublishRequest {
   readonly target: PublishTarget;
   /** Anti-rollback sequence; `null` = one more than the highest found in the target folder. */
   readonly sequence: number | null;
-  /** Key to sign with (`SigningKey.name`); `null` = unsigned (accepted only by dev stations). */
+  /** Key to sign with (`SigningKey.name`); `null` = unsigned (accepted only by dev PCs). */
   readonly key: string | null;
   /** Include `source/<file>` in the payload (D-16). */
   readonly includeSource: boolean;

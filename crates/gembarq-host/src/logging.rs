@@ -1,4 +1,4 @@
-//! Station logging (A-38): the `[log]` section of `station.toml`, levels per category, secret
+//! Instancer logging (A-38): the `[log]` section of `instancer.toml`, levels per category, secret
 //! redaction and the line formats written to the rotating log files.
 //!
 //! Log entries come from two places: the host itself (package loading, config, audio) and the
@@ -11,9 +11,9 @@
 //! | `screen` | app start, screens opened, package updates |
 //! | `event` | events that ran, were dropped or failed |
 //! | `api` | API calls: endpoint, status and time (never bodies) |
-//! | `host` | the Station itself |
+//! | `host` | the Instancer itself |
 //!
-//! This module has no logging dependency; the Station shell maps [`LogLevel`] onto its logger.
+//! This module has no logging dependency; the Instancer shell maps [`LogLevel`] onto its logger.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -52,7 +52,7 @@ impl LogLevel {
         LogLevel::Trace,
     ];
 
-    /// The level's name in `station.toml` and in the webview.
+    /// The level's name in `instancer.toml` and in the webview.
     #[must_use]
     pub fn as_str(self) -> &'static str {
         match self {
@@ -89,12 +89,12 @@ pub enum LogFormat {
 /// Categories an entry can belong to (see the module docs).
 pub const CATEGORIES: [&str; 5] = ["app", "screen", "event", "api", "host"];
 
-/// `[log]` section of `station.toml`.
+/// `[log]` section of `instancer.toml`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LogConfig {
     /// Level for every category without its own.
     pub level: LogLevel,
-    /// Folder for the log files; `None` uses the Station's default log folder.
+    /// Folder for the log files; `None` uses the Instancer's default log folder.
     pub folder: Option<PathBuf>,
     /// Size at which a file is rotated, in MiB.
     pub max_file_mb: u64,
@@ -330,7 +330,7 @@ pub fn target_of(category: &str) -> &'static str {
     }
 }
 
-/// The category of a logger target: `gembarq::<category>`, anything else is the Station itself.
+/// The category of a logger target: `gembarq::<category>`, anything else is the Instancer itself.
 #[must_use]
 pub fn category_of(target: &str) -> &'static str {
     target
@@ -501,7 +501,7 @@ mod tests {
                 LogFormat::Text,
                 "2026-12-20T14:55:01.123Z",
                 LogLevel::Warn,
-                "gembarq_host::station",
+                "gembarq_host::instancer",
                 "no audio output"
             ),
             "2026-12-20T14:55:01.123Z WARN  [host] no audio output"

@@ -10,7 +10,7 @@ export default defineConfig({
     outDir: "dist",
     emptyOutDir: true,
     target: ["es2022", "chrome105", "safari15"],
-    // Station runs offline from `tauri://` assets; one chunk keeps the CSP simple.
+    // Instancer runs offline from `tauri://` assets; one chunk keeps the CSP simple.
     chunkSizeWarningLimit: 2048,
   },
 });

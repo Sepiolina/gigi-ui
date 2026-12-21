@@ -5,7 +5,7 @@ import {
   SafePointGate,
   coerceConfig,
   describeBootError,
-  installStationKeyGuards,
+  installInstancerKeyGuards,
   parseDurationMs,
   routeOsDrop,
 } from "./shell.js";
@@ -20,7 +20,7 @@ const ir = {
   ],
 } as unknown as Pick<IrApp, "config">;
 
-describe("station config", () => {
+describe("instancer config", () => {
   it("parses durations", () => {
     expect(parseDurationMs("5s")).toBe(5000);
     expect(parseDurationMs("250ms")).toBe(250);
@@ -30,7 +30,7 @@ describe("station config", () => {
     expect(parseDurationMs("soon")).toBeNull();
   });
 
-  it("coerces station.toml values to the declared types", () => {
+  it("coerces instancer.toml values to the declared types", () => {
     expect(
       coerceConfig(ir, {
         mes_base_url: "http://mes.local:8080",
@@ -55,7 +55,7 @@ describe("station config", () => {
   });
 });
 
-describe("station chrome", () => {
+describe("instancer chrome", () => {
   it("describes every boot stage", () => {
     for (const stage of ["config", "setup", "package", "requirements", "ipc"] as const) {
       expect(describeBootError({ stage, message: "x" }).title.length).toBeGreaterThan(0);
@@ -64,7 +64,7 @@ describe("station chrome", () => {
 
   it("suppresses browser shortcuts but not app hotkeys", () => {
     const target = new EventTarget();
-    const off = installStationKeyGuards(target as unknown as Document);
+    const off = installInstancerKeyGuards(target as unknown as Document);
     const press = (init: KeyboardEventInit) => {
       const ev = new KeyboardEvent("keydown", { cancelable: true, ...init });
       target.dispatchEvent(ev);

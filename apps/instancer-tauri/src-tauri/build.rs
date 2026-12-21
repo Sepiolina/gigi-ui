@@ -37,7 +37,7 @@ fn main() {
         std::fs::create_dir_all(dist).expect("create ../dist");
         std::fs::write(
             dist.join("index.html"),
-            "<!doctype html><title>Gembarq Station</title><p>Frontend not built. Run `pnpm --filter @gembarq/station-app build`.</p>\n",
+            "<!doctype html><title>Gembarq Instancer</title><p>Frontend not built. Run `pnpm --filter @gembarq/instancer-app build`.</p>\n",
         )
         .expect("write ../dist/index.html");
     }

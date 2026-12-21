@@ -1592,6 +1592,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "gembarq-instancer"
+version = "0.1.0"
+dependencies = [
+ "gembarq-host",
+ "gembarq-ir",
+ "gembarq-mock-server",
+ "gembarq-pkg",
+ "log",
+ "rfd",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-dialog",
+ "tauri-plugin-log",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "gembarq-ir"
 version = "0.1.0"
 dependencies = [
@@ -1637,27 +1658,6 @@ dependencies = [
  "gembarq-behaviors",
  "gembarq-syntax",
  "insta",
-]
-
-[[package]]
-name = "gembarq-station"
-version = "0.1.0"
-dependencies = [
- "gembarq-host",
- "gembarq-ir",
- "gembarq-mock-server",
- "gembarq-pkg",
- "log",
- "rfd",
- "serde",
- "serde_json",
- "tauri",
- "tauri-build",
- "tauri-plugin-dialog",
- "tauri-plugin-log",
- "tauri-plugin-single-instance",
- "tempfile",
- "tokio",
 ]
 
 [[package]]

@@ -11,7 +11,7 @@ import {
 } from "@gembarq/host-bridge";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
-import Station from "./Station.svelte";
+import Instancer from "./Instancer.svelte";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(__dirname, "..", "..", "..");
@@ -30,8 +30,8 @@ const pkg: PackageInfo = {
   origin: "/pkgs/app.gembarq.pkg",
 };
 
-/** `FakeHost` plus the Station-only calls of `TauriHost`. */
-class StationFakeHost extends FakeHost {
+/** `FakeHost` plus the Instancer-only calls of `TauriHost`. */
+class InstancerFakeHost extends FakeHost {
   inflightRequests = 0;
   boots: Array<{ ok: true; info: BootInfo } | { ok: false; error: BootError }> = [];
   bootCalls = 0;
@@ -63,32 +63,32 @@ function info(trust: "dev_unsigned" | "dev_signed", cacheReason?: string): BootI
     configView: { mes_base_url: "http://mes.local:8080", refresh_every: "5s" },
     assetsBase: "gembarq-asset://localhost/00/",
     package: cacheReason ? { ...pkg, cacheReason } : pkg,
-    stationId: "LINE01-ST07",
+    instancerId: "LINE01-ST07",
     kiosk: false,
     transport: "direct",
   };
 }
 
-describe("Station shell", () => {
+describe("Instancer shell", () => {
   it("shows the boot error screen and retries", async () => {
-    const host = new StationFakeHost();
+    const host = new InstancerFakeHost();
     host.boots = [
       {
         ok: false,
         error: {
           stage: "requirements",
           message: "unsupported behaviors: SerialPort@1",
-          stationId: "LINE01-ST07",
-          configPath: "/etc/gembarq/station.toml",
+          instancerId: "LINE01-ST07",
+          configPath: "/etc/gembarq/instancer.toml",
         },
       },
       { ok: true, info: info("dev_signed") },
     ];
-    render(Station, { props: { host } });
+    render(Instancer, { props: { host } });
     const err = await screen.findByTestId("boot-error");
-    expect(err.textContent).toContain("This app cannot run on this station");
+    expect(err.textContent).toContain("This app cannot run on this PC");
     expect(err.textContent).toContain("SerialPort@1");
-    expect(err.textContent).toContain("/etc/gembarq/station.toml");
+    expect(err.textContent).toContain("/etc/gembarq/instancer.toml");
 
     await fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByTestId("boot-error")).toBeNull());
@@ -97,25 +97,25 @@ describe("Station shell", () => {
   });
 
   it("rejects config values of the wrong type", async () => {
-    const host = new StationFakeHost();
+    const host = new InstancerFakeHost();
     const bad = info("dev_signed");
     host.boots = [{ ok: true, info: { ...bad, configView: { ...bad.configView, refresh_every: "soon" } } }];
-    render(Station, { props: { host } });
+    render(Instancer, { props: { host } });
     const err = await screen.findByTestId("boot-error");
     expect(err.textContent).toContain("refresh_every");
   });
 
   it("runs an unsigned package with the trust pill and applies updates when idle", async () => {
-    const host = new StationFakeHost();
+    const host = new InstancerFakeHost();
     host.boots = [{ ok: true, info: info("dev_unsigned", "share offline") }];
-    render(Station, { props: { host, reloadIdleMs: 0 } });
+    render(Instancer, { props: { host, reloadIdleMs: 0 } });
     expect(await screen.findByTestId("trust-pill")).toBeTruthy();
-    expect((await screen.findByTestId("station-bar")).textContent).toContain("last cached package");
+    expect((await screen.findByTestId("instancer-bar")).textContent).toContain("last cached package");
     await waitFor(() => expect(host.onUpdate).not.toBeNull());
     expect(host.onDrop).not.toBeNull();
 
     host.onUpdate!({ kind: "update_available", version: "1.1.0", sequence: 2 });
-    await waitFor(() => expect(screen.getByTestId("station-bar").textContent).toContain("1.1.0"));
+    await waitFor(() => expect(screen.getByTestId("instancer-bar").textContent).toContain("1.1.0"));
     await waitFor(() => expect(host.applied).toBe(1), { timeout: 3000 });
     await waitFor(() => expect(host.bootCalls).toBe(2));
     expect(host.logEntries.some((e) => e.op === "scope_close" && e.scopeId === "app")).toBe(true);

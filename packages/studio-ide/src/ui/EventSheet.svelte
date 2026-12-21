@@ -2,8 +2,9 @@
   import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
   import { condWords, joinConditions, policyLabel, runInputs, sheetScopes, splitConditions, stmtMoveIndex, type RunInput } from "../model/sheet.js";
-  import { actionChoices, policyWords, triggerChoices, type PickItem } from "../model/catalog.js";
+  import { actionChoices, conditionChoices, policyWords, triggerChoices, type PickItem } from "../model/catalog.js";
   import Icon from "./Icon.svelte";
+  import ConditionAdd from "./ConditionAdd.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
@@ -80,6 +81,7 @@
     run: (cmd: EditCommand) => exec(cmd),
     select: (p: string) => onSelect(p),
     actions: [],
+    conditions: (t: string | null) => conditionChoices(view, station, t),
     drag: null,
     dropAt: null,
     drop: async () => {
@@ -238,7 +240,7 @@
             </div>
           {/each}
           {#if !readOnly}
-            <InlineEdit value="" label="New condition" placeholder="+ condition" chip="add" onCommit={(src) => setGuard(ev, [...splitConditions(ev.guardSrc ?? ""), src])} />
+            <ConditionAdd items={() => ctx.conditions(ev.triggerSrc)} onCommit={(src) => setGuard(ev, [...splitConditions(ev.guardSrc ?? ""), src])} />
           {/if}
         </div>
       {/snippet}
@@ -249,7 +251,7 @@
         aria-label={`Event ${i + 1}: on ${ev.triggerSrc}`}
         onclickcapture={() => onSelect(ev.node.path)}
       >
-        <SheetBlock {ctx} holder={ev.node} body={ev.body} depth={0} head={eventHead} kind="event-head" />
+        <SheetBlock {ctx} holder={ev.node} body={ev.body} depth={0} head={eventHead} kind="event-head" trigger={ev.triggerSrc} />
       </div>
     {:else}
       <p class="muted empty-sheet">No events in this sheet yet.</p>

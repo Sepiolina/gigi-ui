@@ -1,12 +1,12 @@
 # Gembarq
 
-A Construct-3-inspired visual IDE (**Gembarq Studio**), typed `.gembarq` DSL compiler (**`gembarq-c`**), and Tauri v2 desktop client runtime (**Gembarq Station**) for REST-first Manufacturing Execution System (MES) apps and internal engineering tools.
+A Construct-3-inspired visual IDE (**Gembarq Studio**), typed `.gembarq` DSL compiler (**`gembarq-c`**), and Tauri v2 desktop client runtime (**Gembarq Instancer**) for REST-first Manufacturing Execution System (MES) apps and internal engineering tools.
 
-> Formerly `gigi-ui` (GIGI Studio, `gigiui-c`, GIGI Station). The project was renamed to Gembarq on 2026-12-20; see RFC amendment A-30 for what changed for installed stations.
+> Formerly `gigi-ui` (GIGI Studio, `gigiui-c`, GIGI Station). The project was renamed to Gembarq on 2026-12-20; see RFC amendment A-30 for what changed for installed PCs.
 
 See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[PROGRESS.md](docs/rfc/PROGRESS.md)** for the milestone & PR tracker.
 
-**Download:** installers for Gembarq Studio and Gembarq Station (Windows `.exe`/`.msi`, Linux `.deb`/AppImage) and the `gembarq-c` compiler are on the [Releases](https://github.com/Sepiolina/gigi-ui/releases) page. To make a release, push a tag such as `v0.1.0-preview.2`, or run **Actions → Release** with a tag name; `.github/workflows/release.yml` builds everything on Windows and Linux and publishes it. A tag with a `-` makes a pre-release. The installers are not code-signed yet.
+**Download:** installers for Gembarq Studio and Gembarq Instancer (Windows `.exe`/`.msi`, Linux `.deb`/AppImage) and the `gembarq-c` compiler are on the [Releases](https://github.com/Sepiolina/gigi-ui/releases) page. To make a release, push a tag such as `v0.1.0-preview.2`, or run **Actions → Release** with a tag name; `.github/workflows/release.yml` builds everything on Windows and Linux and publishes it. A tag with a `-` makes a pre-release. The installers are not code-signed yet.
 
 **Working with AI coding assistants** (Codex, Antigravity, Claude Code, Cursor, Copilot, Gemini CLI, …):
 
@@ -27,8 +27,8 @@ See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[
   - `gembarq-c` — CLI binary (`check`, `fmt`, `build`, `explain`, `doc`, `corpus`, `schema`, `pack`, `sign`, `verify`, `keygen`, `inspect`)
   - `gembarq-wasm` — WASM facade for Gembarq Studio
 - `packages/` — TypeScript & Svelte 5 packages (`@gembarq/ir-types`, `@gembarq/host-bridge`, `@gembarq/runtime-core`, `@gembarq/runtime-svelte`, `@gembarq/mock-sim`, `@gembarq/studio-ide`)
-- `apps/` — Desktop shells (`station-tauri`, `studio-tauri`; Rust `src-tauri` added in PR-12 / PR-14)
-- `examples/` — Reference `.gembarq` applications ([MES station](examples/mes_station_rest.gembarq), [Batch processor](examples/tool_batch_processor.gembarq), [Guided entry](examples/guided_entry.gembarq) with `InputFlow`, [Torque log](examples/torque_log.gembarq) with records saved on the station PC)
+- `apps/` — Desktop shells (`instancer-tauri`, `studio-tauri`; Rust `src-tauri` added in PR-12 / PR-14)
+- `examples/` — Reference `.gembarq` applications ([MES station](examples/mes_station_rest.gembarq), [Batch processor](examples/tool_batch_processor.gembarq), [Guided entry](examples/guided_entry.gembarq) with `InputFlow`, [Torque log](examples/torque_log.gembarq) with records saved on the client PC)
 - `tests/` — Shared parser/formatter/sema/IR golden fixtures and runtime conformance scenarios
 
 ## Local Prerequisites
@@ -71,7 +71,7 @@ cargo run -p gembarq-c -- check examples/guided_entry.gembarq        # errors an
 cargo run -p gembarq-c -- explain E2001                              # what a diagnostic means and how to fix it
 cargo run -p gembarq-c -- doc --out docs-out examples/mes_station_rest.gembarq   # app documentation with diagrams
 cargo run -p gembarq-c -- corpus --out corpus.jsonl examples/                     # training data for the small helper model
-cargo run -p gembarq-c -- build --pretty examples/guided_entry.gembarq            # the IR Studio and Station run
+cargo run -p gembarq-c -- build --pretty examples/guided_entry.gembarq            # the IR Studio and Gembarq Instancer run
 ```
 
 `gembarq-c --help` lists every command and option.

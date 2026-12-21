@@ -13,7 +13,7 @@
  *   - steps that set up a CI machine: checkout, toolchain and package installs, caches, apt;
  *   - steps that use an action instead of a command (cargo-deny: run `cargo deny check` when it
  *     is installed);
- *   - the `bundle` job by default: it builds the Station installers, which takes a while and
+ *   - the `bundle` job by default: it builds the Instancer installers, which takes a while and
  *     needs the Tauri system libraries.
  * Steps with `if: runner.os == 'Linux'` or `'Windows'` run only on that OS.
  *

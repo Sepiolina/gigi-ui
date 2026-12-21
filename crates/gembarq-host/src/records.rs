@@ -1,4 +1,4 @@
-//! `RecordStore` files on the station PC (Amendment A-44).
+//! `RecordStore` files on the client PC (Amendment A-44).
 //!
 //! Each store is one JSON Lines file, `<records dir>/<app folder>/<file>.jsonl`: one saved row
 //! per line, appended and flushed to disk before `append` returns. Lines are never rewritten, so

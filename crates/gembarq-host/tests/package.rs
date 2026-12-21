@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use common::{marker, package, test_key};
 use futures_util::StreamExt;
-use gembarq_host::config::{StationConfig, TrustConfig, TrustMode};
+use gembarq_host::config::{InstancerConfig, TrustConfig, TrustMode};
 use gembarq_host::package::{SourceError, source_from_config, verifier_from_config};
 use gembarq_host::{
     DirectHttp, LanFolder, LoadOrigin, LocalFile, NetworkPolicy, PackageCache, PackageSource,
@@ -176,13 +176,13 @@ async fn static_http_uses_etag_and_announces_updates() {
 }
 
 #[tokio::test]
-async fn sources_and_allowlist_from_station_toml() {
+async fn sources_and_allowlist_from_instancer_toml() {
     let temp = tempfile::tempdir().unwrap();
     keystore(temp.path());
     std::fs::create_dir_all(temp.path().join("pkgs")).unwrap();
     std::fs::write(temp.path().join("pkgs/app.gembarq.pkg"), package(4, "four")).unwrap();
     let text = r#"
-station_id = "LINE01-ST07"
+instancer_id = "LINE01-ST07"
 
 [package]
 source = "lan_folder"
@@ -199,7 +199,7 @@ mes_base_url = "http://mes.local:8080/api"
 [profiles.mes]
 headers = { "X-Api-Key" = "env:GEMBARQ_MES_KEY" }
 "#;
-    let cfg = StationConfig::parse(text, temp.path()).unwrap();
+    let cfg = InstancerConfig::parse(text, temp.path()).unwrap();
     let transport = Arc::new(DirectHttp::new(&cfg.profiles).unwrap());
     let source = source_from_config(&cfg.package, transport).unwrap();
     assert_eq!(source.describe().kind, "lan_folder");
@@ -208,7 +208,7 @@ headers = { "X-Api-Key" = "env:GEMBARQ_MES_KEY" }
         .load(
             source.as_ref(),
             verifier.as_ref(),
-            &cfg.station_id,
+            &cfg.instancer_id,
             &VerifyOptions::default(),
         )
         .await

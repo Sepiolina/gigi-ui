@@ -64,8 +64,11 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     expect(changedLines(before, api.store!.text)).toHaveLength(1);
     await api.store!.settled();
     const ev = await within(sheet).findByRole("listitem", { name: /on badge\.submit/ });
-    await fireEvent.click(within(ev).getAllByRole("button", { name: "New condition: + condition" })[0]!);
-    await edit(within(ev).getByRole("textbox", { name: "New condition" }), "value != \"\"");
+    // "+ condition" opens ready-made conditions in words, including the trigger's own value (A-45).
+    await fireEvent.click(within(ev).getAllByRole("button", { name: "+ condition" })[0]!);
+    const conds = within(ev).getByRole("dialog", { name: "Add a condition" });
+    expect(within(conds).getByText(/decides whether this row's actions run/)).toBeTruthy();
+    await fireEvent.click(within(conds).getByRole("option", { name: /If the value is not empty/ }));
     await waitFor(() => expect(api.store!.text).toContain('on badge.submit(value) as login drop_if_busy when value != "" {'));
     await api.store!.settled();
     await fireEvent.change(within(ev).getByLabelText("Policy"), { target: { value: "queue" } });

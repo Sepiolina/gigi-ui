@@ -120,11 +120,19 @@ test("click a widget in the palette to add it after the selection; pick from qui
   await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Heading");
   await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toMatch(/Button#sign_in\([^)]*\)\s*Heading\(text: "Heading"\)/);
 
-  // Built-in enums get a dropdown next to the text field.
+  // A Column comes ready to stack; its direction is a pair of buttons in words (A-45).
+  await widgets.getByRole("searchbox", { name: "Find a widget" }).fill("vertical");
+  await widgets.getByRole("button", { name: "Column", exact: true }).click();
+  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain('Flex(direction: "column", gap: 12)');
+  await inspector.getByRole("radiogroup", { name: "Choose direction" }).getByRole("radio", { name: "Side by side" }).click();
+  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain('Flex(direction: "row", gap: 12)');
+
+  // Looks, colours and sizes are buttons that preview their value.
   await page.getByRole("tab", { name: "Outline" }).click();
   await page.getByRole("button", { name: "Button #sign_in" }).click();
-  await inspector.getByRole("combobox", { name: "Choose variant" }).selectOption("Variant.Ghost");
+  await inspector.getByRole("radiogroup", { name: "Choose variant" }).getByRole("radio", { name: "Ghost" }).click();
   await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain("variant: Variant.Ghost");
+  await expect(inspector.getByRole("radio", { name: "Ghost" })).toHaveAttribute("aria-checked", "true");
   // Less common props sit under "More settings".
   await expect(inspector.getByRole("textbox", { name: "visible", exact: true })).toBeHidden();
   await inspector.getByText(/^More settings/).click();

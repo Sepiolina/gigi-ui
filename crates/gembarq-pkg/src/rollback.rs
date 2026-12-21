@@ -30,7 +30,7 @@ impl SequenceStore for MemorySequenceStore {
 }
 
 /// JSON file store (`{ "<name>": <sequence> }`), written atomically (temp file + rename).
-/// Station keeps it next to the last-known-good cache.
+/// Gembarq Instancer keeps it next to the last-known-good cache.
 #[derive(Debug, Clone)]
 pub struct FileSequenceStore {
     path: PathBuf,

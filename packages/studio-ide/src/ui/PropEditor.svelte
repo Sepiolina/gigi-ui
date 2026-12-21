@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { quickChoices, testPattern } from "../model/catalog.js";
+  import { testPattern } from "../model/catalog.js";
   import type { PropRow } from "../model/inspector.js";
+  import { styleControl } from "../model/style-controls.js";
   import HelpTip from "./HelpTip.svelte";
 
   interface Props {
@@ -8,13 +9,17 @@
     readOnly: boolean;
     /** Sends `set_prop`; resolves to an error message or `null`. */
     onCommit: (name: string, exprSrc: string | null) => Promise<string | null>;
+    /** Widget kind the setting belongs to: picks direction, alignment and size controls (A-45). */
+    kind?: string;
   }
 
-  let { row, readOnly, onCommit }: Props = $props();
+  let { row, readOnly, onCommit, kind }: Props = $props();
   let draft = $state("");
   let error = $state<string | null>(null);
   let busy = $state(false);
-  const choices = $derived(quickChoices(row.ty, row.name));
+  const control = $derived(styleControl(row.name, row.ty, kind));
+  /** The written value when it is not one of the buttons (an expression, a custom number). */
+  const custom = $derived(row.exprSrc !== null && control !== null && !control.options.some((o) => o.src === row.exprSrc));
   let sample = $state("");
   const sampleResult = $derived(row.name === "pattern" && sample !== "" ? testPattern(row.exprSrc, sample) : null);
 
@@ -68,17 +73,39 @@
       onblur={() => void commit()}
     />
   </label>
-  {#if choices}
+  {#if control?.kind === "list"}
     <select
       class="quick"
       aria-label="Choose {row.name}"
       disabled={readOnly || busy}
-      value={choices.some((c) => c.src === row.exprSrc) ? row.exprSrc : ""}
+      value={control.options.some((c) => c.src === row.exprSrc) ? row.exprSrc : ""}
       onchange={(e) => void choose(e.currentTarget.value)}
     >
-      <option value="">{row.exprSrc !== null && !choices.some((c) => c.src === row.exprSrc) ? "custom" : "default"}</option>
-      {#each choices as c (c.src)}<option value={c.src}>{c.label}</option>{/each}
+      <option value="">{custom ? "custom" : "default"}</option>
+      {#each control.options as c (c.src)}<option value={c.src}>{c.label}</option>{/each}
     </select>
+  {:else if control}
+    <div class="choices look-{control.kind === "space" ? "space" : control.look}" role="radiogroup" aria-label="Choose {row.name}">
+      {#each control.options as o (o.src)}
+        {@const on = row.exprSrc === o.src}
+        <button
+          type="button"
+          role="radio"
+          aria-checked={on}
+          class="choice"
+          class:on
+          title={control.kind === "space" ? `${o.label} px` : o.src}
+          data-value={o.label.toLowerCase()}
+          disabled={readOnly || busy}
+          onclick={() => void choose(o.src)}
+        >
+          {#if control.kind === "space"}<span class="space-bar" style:width="{Math.max(2, Number(o.label) / 2)}px" aria-hidden="true"></span>{/if}
+          {#if o.glyph}<span class="glyph" aria-hidden="true">{o.glyph}</span>{/if}
+          <span class="choice-label">{o.label}</span>
+        </button>
+      {/each}
+    </div>
+    {#if custom}<p class="custom-note muted">Set by the expression above. Pick a button to replace it.</p>{/if}
   {/if}
   {#if row.exprSrc !== null && !readOnly}
     <button class="remove" title="Remove {row.name}" aria-label="Remove {row.name}" onclick={() => onCommit(row.name, null).then((e) => (error = e))}>×</button>

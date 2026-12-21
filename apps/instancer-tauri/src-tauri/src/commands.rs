@@ -5,11 +5,11 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use gembarq_host::http::result_to_wire;
+use gembarq_host::instancer::{DropEvent, Instancer, PackageInfo, PkgUpdate, SaveOutcome};
 use gembarq_host::logging::{AppEntry, LogLevel};
 use gembarq_host::records::{RecordsLoadSpec, RecordsPage};
 use gembarq_host::scope::FileHandle;
-use gembarq_host::station::{DropEvent, PackageInfo, PkgUpdate, SaveOutcome, Station};
-use gembarq_host::{BootError, BootInfo, SseEvent, SseOptions, SseSpec, StationHost};
+use gembarq_host::{BootError, BootInfo, InstancerHost, SseEvent, SseOptions, SseSpec};
 use gembarq_host::{HttpRequestSpec, WatchEvent, WatchSpec};
 use serde::Deserialize;
 use serde_json::Value;
@@ -18,15 +18,15 @@ use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// Shared host state managed by the plugin.
-pub type Host<'a> = State<'a, Arc<StationHost>>;
+pub type Host<'a> = State<'a, Arc<InstancerHost>>;
 
 /// The webview's OS drop channel (set by `drop_subscribe`).
 #[derive(Default)]
 pub struct DropChannel(pub Mutex<Option<Channel<DropEvent>>>);
 
-fn station(host: &StationHost) -> Result<Arc<Station>, String> {
+fn instancer(host: &InstancerHost) -> Result<Arc<Instancer>, String> {
     host.current()
-        .ok_or_else(|| "the station has not booted".to_string())
+        .ok_or_else(|| "Gembarq Instancer has not started".to_string())
 }
 
 /// Base URL of package assets served by the `gembarq-asset` scheme. Windows (WebView2) maps custom
@@ -71,7 +71,7 @@ pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
 /// Opens a runtime scope under `parent`.
 #[tauri::command]
 pub fn scope_open(host: Host<'_>, scope_id: String, parent: Option<String>) -> Result<(), String> {
-    station(&host)?
+    instancer(&host)?
         .scope_open(&scope_id, parent.as_deref())
         .map_err(|e| e.to_string())
 }
@@ -79,21 +79,21 @@ pub fn scope_open(host: Host<'_>, scope_id: String, parent: Option<String>) -> R
 /// Closes a scope and everything it owns.
 #[tauri::command]
 pub fn scope_close(host: Host<'_>, scope_id: String) -> Result<(), String> {
-    station(&host)?.scope_close(&scope_id);
+    instancer(&host)?.scope_close(&scope_id);
     Ok(())
 }
 
 /// Runs the HttpClient pipeline (§10.4); returns the `HttpResponse` wire union.
 #[tauri::command]
 pub async fn http_request(host: Host<'_>, spec: HttpRequestSpec) -> Result<Value, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     Ok(result_to_wire(&st.http.request(spec).await))
 }
 
 /// Cancels an in-flight request.
 #[tauri::command]
 pub fn http_cancel(host: Host<'_>, req_id: u64) -> Result<(), String> {
-    station(&host)?.http.cancel(req_id);
+    instancer(&host)?.http.cancel(req_id);
     Ok(())
 }
 
@@ -105,7 +105,7 @@ pub async fn sse_open(
     spec: SseSpec,
     on_event: Channel<SseEvent>,
 ) -> Result<(), String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     let ch = on_event.clone();
     let sink = Arc::new(move |ev: SseEvent| {
         let _ = ch.send(ev);
@@ -120,7 +120,7 @@ pub async fn sse_open(
 /// Closes an SSE stream.
 #[tauri::command]
 pub fn sse_close(host: Host<'_>, stream_id: u64) -> Result<(), String> {
-    station(&host)?.http.sse_close(stream_id);
+    instancer(&host)?.http.sse_close(stream_id);
     Ok(())
 }
 
@@ -179,7 +179,7 @@ pub async fn dialog_open<R: Runtime>(
     host: Host<'_>,
     spec: DialogOpenSpec,
 ) -> Result<Option<Vec<FileHandle>>, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     let (tx, rx) = tokio::sync::oneshot::channel();
     let b = with_filters(app.dialog().file(), &spec.filters);
     if spec.multiple {
@@ -206,7 +206,7 @@ pub async fn dialog_save_as<R: Runtime>(
     host: Host<'_>,
     spec: DialogSaveAsSpec,
 ) -> Result<SaveOutcome, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     st.save_as_source(&spec.scope_id, &spec.file_id)
         .map_err(|e| e.to_string())?;
     let (tx, rx) = tokio::sync::oneshot::channel();
@@ -231,7 +231,7 @@ pub async fn file_read_text(
     file_id: String,
     max_bytes: u64,
 ) -> Result<String, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     st.scopes
         .read_text(&file_id, max_bytes)
         .await
@@ -245,7 +245,7 @@ pub async fn watch_start(
     spec: WatchSpec,
     on_event: Channel<WatchEvent>,
 ) -> Result<(), String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     let ch = on_event.clone();
     let sink = Arc::new(move |ev: WatchEvent| {
         let _ = ch.send(ev);
@@ -259,17 +259,20 @@ pub async fn watch_start(
 /// Stops a folder watcher.
 #[tauri::command]
 pub fn watch_stop(host: Host<'_>, watch_id: u64) -> Result<(), String> {
-    station(&host)?.watch.stop(watch_id);
+    instancer(&host)?.watch.stop(watch_id);
     Ok(())
 }
 
 /// Plays an audio cue (built-in or package override).
 #[tauri::command]
 pub fn audio_play(host: Host<'_>, cue: String) -> Result<(), String> {
-    station(&host)?.audio.play(&cue).map_err(|e| e.to_string())
+    instancer(&host)?
+        .audio
+        .play(&cue)
+        .map_err(|e| e.to_string())
 }
 
-/// App log line (`log` action); written by `tauri-plugin-log` to the rotating station log.
+/// App log line (`log` action); written by `tauri-plugin-log` to the rotating instancer log.
 #[tauri::command]
 pub fn log(level: String, fields: serde_json::Map<String, Value>) {
     // A-38: the entry's category picks the logger target, secret-looking fields are redacted,
@@ -292,7 +295,7 @@ pub async fn pkg_status(
     host: Host<'_>,
     on_update: Channel<PkgUpdate>,
 ) -> Result<PackageInfo, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     st.watch_updates(Arc::new(move |u: PkgUpdate| {
         log::info!("package update: {u:?}");
         let _ = on_update.send(u);
@@ -311,7 +314,7 @@ pub async fn pkg_apply(host: Host<'_>) -> Result<(), String> {
 /// Newest rows of a `RecordStore` file (A-44).
 #[tauri::command]
 pub async fn records_load(host: Host<'_>, spec: RecordsLoadSpec) -> Result<RecordsPage, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     if !st.scopes.is_open(&spec.scope_id) {
         return Err(format!("scope `{}` is not open", spec.scope_id));
     }
@@ -324,7 +327,7 @@ pub async fn records_load(host: Host<'_>, spec: RecordsLoadSpec) -> Result<Recor
 /// Appends one row to a `RecordStore` file and returns the new row count (A-44).
 #[tauri::command]
 pub async fn records_append(host: Host<'_>, file: String, row: Value) -> Result<u64, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     tokio::task::spawn_blocking(move || st.records.append(&file, &row))
         .await
         .map_err(|e| e.to_string())?
@@ -334,7 +337,7 @@ pub async fn records_append(host: Host<'_>, file: String, row: Value) -> Result<
 /// Every row of a `RecordStore` file, oldest first (A-44).
 #[tauri::command]
 pub async fn records_read_all(host: Host<'_>, file: String) -> Result<Vec<Value>, String> {
-    let st = station(&host)?;
+    let st = instancer(&host)?;
     tokio::task::spawn_blocking(move || st.records.read_all(&file))
         .await
         .map_err(|e| e.to_string())?
@@ -353,7 +356,7 @@ pub struct TextFileSpec {
 /// Keeps `text` as a file of the scope for a later `dialog_save_as` (record exports, A-44).
 #[tauri::command]
 pub fn file_create_text(host: Host<'_>, spec: TextFileSpec) -> Result<FileHandle, String> {
-    station(&host)?
+    instancer(&host)?
         .create_text_file(&spec.scope_id, &spec.name, &spec.text)
         .map_err(|e| e.to_string())
 }

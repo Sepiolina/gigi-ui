@@ -4,8 +4,8 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use gembarq_host::station::BootOptions;
-use gembarq_host::{HttpLimits, NullSink, StationHost};
+use gembarq_host::instancer::BootOptions;
+use gembarq_host::{HttpLimits, InstancerHost, NullSink};
 use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
@@ -16,7 +16,7 @@ fn app(
     config_path: std::path::PathBuf,
     temp: &std::path::Path,
 ) -> (tauri::App<MockRuntime>, WebviewWindow<MockRuntime>) {
-    let host = Arc::new(StationHost::new(BootOptions {
+    let host = Arc::new(InstancerHost::new(BootOptions {
         config_path,
         gembarq_env: None,
         temp_root: temp.join("tmp"),
@@ -80,7 +80,7 @@ fn boot_error_reaches_the_webview() {
         json!({ "scopeId": "app", "parent": null }),
     )
     .unwrap_err();
-    assert!(err.as_str().unwrap().contains("not booted"), "{err}");
+    assert!(err.as_str().unwrap().contains("has not started"), "{err}");
 }
 
 #[test]
@@ -111,7 +111,7 @@ fn reference_package() -> Vec<u8> {
         sequence: 1,
         created_at: "2026-12-17T00:00:00Z".into(),
         expires_at: None,
-        compiler_version: gembarq_host::station::RUNTIME_VERSION.into(),
+        compiler_version: gembarq_host::instancer::RUNTIME_VERSION.into(),
         source: None,
         assets: [("img/logo.png".to_string(), b"png".to_vec())].into(),
     };
@@ -129,9 +129,9 @@ fn boots_reference_app_and_runs_commands() {
     std::fs::write(temp.path().join("app.gembarq.pkg"), reference_package()).unwrap();
     std::fs::create_dir_all(temp.path().join("inbox")).unwrap();
     std::fs::write(
-        temp.path().join("station.toml"),
+        temp.path().join("instancer.toml"),
         format!(
-            r#"station_id = "LINE01-ST07"
+            r#"instancer_id = "LINE01-ST07"
 
 [package]
 source = "local_file"
@@ -163,7 +163,7 @@ api = "debug"
         ),
     )
     .unwrap();
-    let (_app, window) = app(temp.path().join("station.toml"), temp.path());
+    let (_app, window) = app(temp.path().join("instancer.toml"), temp.path());
 
     let info = call(&window, "boot", json!({})).unwrap();
     assert_eq!(info["trust"]["level"], "dev_unsigned");

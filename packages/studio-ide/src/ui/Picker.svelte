@@ -12,9 +12,13 @@
     onPick: (item: PickItem) => void;
     onCode: () => void;
     onClose: () => void;
+    /** One or two plain sentences under the title: what this list is for. */
+    intro?: string;
+    /** What to do when nothing in the list fits (shown with an example when the list is empty). */
+    empty?: string;
   }
 
-  let { title, items, onPick, onCode, onClose }: Props = $props();
+  let { title, items, onPick, onCode, onClose, intro, empty }: Props = $props();
   let query = $state("");
   let active = $state(0);
   let input = $state<HTMLInputElement | undefined>(undefined);
@@ -60,6 +64,7 @@
     <strong>{title}</strong>
     <button class="icon" aria-label="Close" onclick={onClose}>✕</button>
   </header>
+  {#if intro}<p class="picker-intro">{intro}</p>{/if}
   <input
     bind:this={input}
     type="search"
@@ -86,7 +91,7 @@
         </button>
       {/each}
     {:else}
-      <p class="muted picker-empty">Nothing matches “{query}”.</p>
+      <p class="muted picker-empty">{query ? `Nothing matches “${query}”.` : (empty ?? "Nothing to pick here yet.")}</p>
     {/each}
   </div>
   <footer>

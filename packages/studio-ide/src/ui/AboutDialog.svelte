@@ -43,7 +43,7 @@
     <dl class="about-facts">
       <dt>Running as</dt><dd>{mode}</dd>
       <dt>Signing keys</dt><dd>{#if keyFolder}<code>{keyFolder}</code>{:else}Managed by the desktop app{/if}</dd>
-      <dt>Station settings</dt><dd><code>%ProgramData%\Gembarq\station.toml</code> or <code>/etc/gembarq/station.toml</code></dd>
+      <dt>Instancer settings</dt><dd><code>%ProgramData%\Gembarq\instancer.toml</code> or <code>/etc/gembarq/instancer.toml</code></dd>
       <dt>Language and design</dt><dd><code>docs/rfc/RFC-001-GEMBARQ.md</code> in the Gembarq repository</dd>
       <dt>Command line</dt><dd><code>gembarq-c check</code>, <code>build</code>, <code>pack</code>, <code>verify</code>, <code>keygen</code></dd>
     </dl>

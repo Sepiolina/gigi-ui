@@ -1,14 +1,14 @@
 //! Network allowlist and safe URL joining (RFC-001 §10.2 step 4, §10.4).
 //!
 //! The webview only names an API (`"Mes"`) and a relative path. The base URL comes from the
-//! signed manifest plus `station.toml`; the joined URL must stay under that base.
+//! signed manifest plus `instancer.toml`; the joined URL must stay under that base.
 
 use std::collections::BTreeMap;
 
 use gembarq_pkg::manifest::{Manifest, ManifestBaseUrl};
 use url::Url;
 
-use crate::config::StationConfig;
+use crate::config::InstancerConfig;
 
 /// A request URL that is not allowed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,15 +44,15 @@ impl NetworkPolicy {
     }
 
     /// Builds the allowlist from the manifest's declared APIs, resolving `{"config": key}` base
-    /// URLs from `station.toml` `[config]`. A missing key is a boot error.
-    pub fn from_manifest(manifest: &Manifest, station: &StationConfig) -> Result<Self, String> {
+    /// URLs from `instancer.toml` `[config]`. A missing key is a boot error.
+    pub fn from_manifest(manifest: &Manifest, config: &InstancerConfig) -> Result<Self, String> {
         let mut pairs = Vec::new();
         for api in &manifest.network.apis {
             let url = match &api.base_url {
                 ManifestBaseUrl::Literal(u) => u.clone(),
-                ManifestBaseUrl::Config(key) => station.config_string(key).ok_or_else(|| {
+                ManifestBaseUrl::Config(key) => config.config_string(key).ok_or_else(|| {
                     format!(
-                        "API `{}` needs config key `{key}`, which station.toml does not set",
+                        "API `{}` needs config key `{key}`, which instancer.toml does not set",
                         api.name
                     )
                 })?,

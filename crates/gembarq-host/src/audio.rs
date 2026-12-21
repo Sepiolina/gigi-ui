@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
-/// Cues compiled into Station.
+/// Cues compiled into Instancer.
 pub const BUILT_IN_CUES: [&str; 4] = ["pass", "fail", "warn", "info"];
 
 /// Plays a cue. `sound` is a package override (WAV bytes) or `None` for the built-in tone.

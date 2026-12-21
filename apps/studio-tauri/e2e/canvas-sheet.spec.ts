@@ -135,7 +135,8 @@ test("build a minimal scan station visually: the text equals the golden file", a
   await expect(sheet.getByRole("textbox", { name: "New action" })).toBeHidden();
   await event.hover();
   await event.getByRole("button", { name: "+ Sub-event" }).last().click();
-  await commit(sheet.getByRole("textbox", { name: "New sub-event condition" }), 'code == ""');
+  // A sub-event starts from its condition, picked in words (A-45).
+  await sheet.getByRole("dialog", { name: "Add a sub-event" }).getByRole("option", { name: "If the code is empty" }).click();
   await event.hover();
   // The sub-event's own block comes first; the event's block is last.
   await event.getByRole("group", { name: "Add to block" }).first().getByRole("button", { name: "+ Action" }).click();
@@ -150,7 +151,8 @@ test("build a minimal scan station visually: the text equals the golden file", a
   // Edit an action in place, add a guard and set the policy chip.
   await event.getByRole("button", { name: 'Action: set local.message = "Scanned {code}"' }).click();
   await commit(sheet.getByRole("textbox", { name: "Action" }), 'set local.message = "Scanned: {code}"');
-  await event.getByRole("button", { name: "New condition: + condition" }).first().click();
+  await event.getByRole("button", { name: "+ condition" }).first().click();
+  await sheet.getByRole("dialog", { name: "Add a condition" }).getByRole("button", { name: "Write it as code instead" }).click();
   await commit(sheet.getByRole("textbox", { name: "New condition" }), 'code != "IGNORE"');
   await event.getByLabel("Policy").selectOption("queue");
   await settled(page);

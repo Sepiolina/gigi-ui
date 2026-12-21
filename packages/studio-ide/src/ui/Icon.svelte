@@ -57,6 +57,7 @@
     diagram: "M9 3h6v4H9zM3 17h6v4H3zM15 17h6v4h-6zM12 7v5M6 17v-5h12v5",
     "zoom-in": "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM21 21l-4.3-4.3M8 11h6M11 8v6",
     fit: "M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5",
+    pan: "M12 2v20M2 12h20M12 2 9 5M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3",
     download: "M12 3v12M7 10l5 5 5-5M4 19h16",
     expand: "m7 9 5 5 5-5M7 4l5 5 5-5",
     filter: "M3 5h18l-7 8v6l-4 2v-8L3 5Z",

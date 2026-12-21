@@ -39,7 +39,7 @@ jobs:
       - name: Rust cache
         uses: Swatinem/rust-cache@v2
 
-      # Gembarq Station (Tauri v2) is a workspace member: WebKitGTK 4.1 and friends, plus ALSA for
+      # Gembarq Instancer (Tauri v2) is a workspace member: WebKitGTK 4.1 and friends, plus ALSA for
       # rodio (D-11, D-13).
       - name: Install Tauri and ALSA system libraries (Linux)
         if: runner.os == 'Linux'
@@ -315,7 +315,7 @@ jobs:
         run: git diff --exit-code packages/ir-types/ packages/studio-ide/src/model/language-sheet.generated.ts packages/studio-ide/src/model/project-guide.generated.ts
 
   bundle:
-    name: Station bundle (${{ matrix.os }})
+    name: Instancer bundle (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -359,8 +359,8 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       # NSIS + MSI on Windows (WebView2 `skip`, D-12); .deb + AppImage on Linux (D-13).
-      - name: Build Gembarq Station bundles
-        run: pnpm --filter @gembarq/station-app tauri build
+      - name: Build Gembarq Instancer bundles
+        run: pnpm --filter @gembarq/instancer-app tauri build
 
       - name: Bundle size report
         run: node scripts/bundle-size-report.mjs target/release/bundle
@@ -368,7 +368,7 @@ jobs:
       - name: Upload bundles
         uses: actions/upload-artifact@v4
         with:
-          name: gembarq-station-${{ runner.os }}
+          name: gembarq-instancer-${{ runner.os }}
           path: |
             target/release/bundle/nsis/*.exe
             target/release/bundle/msi/*.msi

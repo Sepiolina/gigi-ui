@@ -86,7 +86,7 @@
         </button>
       {/each}
       <hr />
-      <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>Set up signing…</b><small>Keys and station trust files</small></span></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>Set up signing…</b><small>Keys and PC trust files</small></span></button>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onShortcuts)}><Icon name="keyboard" size={14} /><span><b>Keyboard shortcuts</b></span><kbd>Ctrl /</kbd></button>
       {#if examples.length > 0}
         <hr />

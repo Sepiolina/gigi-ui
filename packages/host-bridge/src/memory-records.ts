@@ -7,7 +7,7 @@ export function isPlainRecordFileName(file: string): boolean {
 
 /**
  * In-memory record files for hosts without a disk (`FakeHost` in tests, Studio's Preview,
- * A-44). Rows are kept as JSON text, as the station keeps them, so a row cannot change after it
+ * A-44). Rows are kept as JSON text, as Gembarq Instancer keeps them, so a row cannot change after it
  * was saved.
  */
 export class MemoryRecords {

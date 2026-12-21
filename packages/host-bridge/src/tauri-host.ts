@@ -19,7 +19,7 @@ import type {
   WatchSubscription,
 } from "./types.js";
 
-/** Prefix of every Station host command (RFC-001 §10.3). */
+/** Prefix of every Instancer host command (RFC-001 §10.3). */
 export const GEMBARQ_HOST_PLUGIN = "plugin:gembarq-host|";
 
 /** Trust summary returned by `boot`; `dev_unsigned` shows the persistent pill (§10.2 step 7). */
@@ -28,7 +28,7 @@ export interface TrustInfo {
   readonly keyIds: readonly string[];
 }
 
-/** Package summary (Station "About"). */
+/** Package summary (Instancer "About"). */
 export interface PackageInfo {
   readonly name: string;
   readonly version: string;
@@ -47,18 +47,18 @@ export interface BootInfo {
   readonly configView: Readonly<Record<string, unknown>>;
   readonly assetsBase: string;
   readonly package: PackageInfo;
-  readonly stationId: string;
+  readonly instancerId: string;
   readonly kiosk: boolean;
   readonly transport: string;
-  /** Log level per category from `station.toml` `[log]` (A-38); missing means `info`. */
+  /** Log level per category from `instancer.toml` `[log]` (A-38); missing means `info`. */
   readonly logLevels?: Readonly<Record<string, string>>;
 }
 
-/** Boot failure shown on the Station error screen. */
+/** Boot failure shown on the Instancer error screen. */
 export interface BootError {
   readonly stage: "config" | "setup" | "package" | "requirements" | "ipc";
   readonly message: string;
-  readonly stationId?: string;
+  readonly instancerId?: string;
   readonly configPath?: string;
 }
 

@@ -2,7 +2,7 @@
 //!
 //! The HTTP engine decides *what* to send (URL from the allowlist, body, retries). A transport
 //! decides *how*: TLS, proxy and credential profile. `CeciMtls` will be another implementation
-//! selected from `station.toml`, with no app change.
+//! selected from `instancer.toml`, with no app change.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -100,7 +100,7 @@ pub enum TransportError {
     Network(String),
     /// The cancellation token fired.
     Cancelled,
-    /// Station misconfiguration (unknown profile, missing secret, unreadable CA file).
+    /// Instancer misconfiguration (unknown profile, missing secret, unreadable CA file).
     Config(String),
 }
 
@@ -119,7 +119,7 @@ impl std::error::Error for TransportError {}
 /// Sends prepared requests. Implementations must stop work when `cancel` fires.
 #[async_trait]
 pub trait ApiTransport: Send + Sync {
-    /// Short description for logs and the Station "About" page.
+    /// Short description for logs and the Instancer "About" page.
     fn describe(&self) -> String;
 
     /// Sends `req` and returns the response head with a streaming body. Non-2xx statuses are
@@ -145,7 +145,7 @@ fn client_builder() -> reqwest::ClientBuilder {
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(10))
-        .user_agent(concat!("gembarq-station/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("gembarq-instancer/", env!("CARGO_PKG_VERSION")))
 }
 
 impl DirectHttp {

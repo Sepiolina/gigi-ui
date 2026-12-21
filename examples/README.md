@@ -16,7 +16,7 @@ Backspace in an empty field reopens the previous step.
 
 ## `torque_log.gembarq`
 
-A small example of **RecordStore** (Amendment A-44): records kept on the station PC, with no server.
+A small example of **RecordStore** (Amendment A-44): records kept on the client PC, with no server.
 
 - **Setup:** operator ID and torque tool are entered once and stay until **Change** is pressed.
 - **Check:** each saved check (serial, torque, Pass/Fail against the limits, time) goes into the `torque_checks` file and to the top of the table, which shows the newest 50.

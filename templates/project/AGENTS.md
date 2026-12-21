@@ -1,7 +1,7 @@
 # {{app}}: guide for AI coding assistants
 
-This folder holds a **Gembarq** station app: a screen app for the factory floor, written in the
-`.gembarq` language and run by Gembarq Station. AI assistants (Codex, Antigravity, Claude Code,
+This folder holds a **Gembarq** app: a screen app for the factory floor, written in the
+`.gembarq` language and run by Gembarq Instancer. AI assistants (Codex, Antigravity, Claude Code,
 Cursor, Copilot, Gemini CLI and others) read this file to learn how to work on it. People can read
 it too.
 
@@ -35,7 +35,7 @@ One file is one app. The top level is declarative; events inside stations run in
 
 ```text
 app "Name" version "0.1.0" start FirstStation   // header: name, version, first screen
-config { … }        // settings each station PC provides (URLs, timings)
+config { … }        // settings each client PC provides (URLs, timings)
 enum / type …       // your own types
 global { … }        // state shared by all stations
 api Name { … }      // REST endpoints
@@ -118,7 +118,7 @@ on <trigger> [as label] [drop_if_busy | cancel_previous | queue] [when <conditio
     `let name = value`;
   - flow: `goto Station`, `stop`, `wait 2s`;
   - calls: `toast.info("…")` (also `success`, `warn`, `error`), `audio.play(Cue.Pass)`,
-    `log.info("…")` (also `warn`, `error`, `debug`; it writes to the station log), and behavior
+    `log.info("…")` (also `warn`, `error`, `debug`; it writes to the log on the PC), and behavior
     actions like `refresh.restart()`.
 
 ## Layout
@@ -153,13 +153,13 @@ Declare behaviors in `behaviors { Kind name { settings } }`, at app level or in 
 | `HttpStream` | server-sent events from an `SSE` endpoint (`source: Api.endpoint`) | `message(v)`, `error(e)`, `closed` | `open(args)`, `close()` |
 | `FilePicker` | open and save files (station only) | | `open()`, `save_as(file, name)`, `read_text(file)` |
 | `FileWatcher` | new files in a folder (`dir: config.x`, `pattern`) | `file_ready(file)`, `error(e)` | `start()`, `stop()` |
-| `RecordStore` | records kept on the station PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `export(name)`; `count` |
+| `RecordStore` | records kept on the client PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `export(name)`; `count` |
 
 `toast`, `audio` and `log` are always available; don't declare them.
 
-### Saving records on the station PC
+### Saving records on the client PC
 
-`RecordStore` keeps every record in a file on the station PC, so an app works without a
+`RecordStore` keeps every record in a file on the client PC, so an app works without a
 server. `rows` names a `local` (or `global`) list of a record type: the list shows the newest
 `show` records, and the record type sets the fields that are saved and the columns of the CSV
 export. `file` is a plain name (letters, digits, `-`, `_`); two stores with the same `file` must
@@ -206,7 +206,7 @@ station Check {
 - `checks.count` is how many records the file holds (all of them, not only the shown ones).
 - The text in `as "…"` becomes the CSV column title. Timestamps are written as local time
   (`2026-12-01 15:15:00`), and the CSV opens in Excel with Thai and other scripts intact.
-- On the station the files are in `[records] dir` of `station.toml` (default
+- On the client PC the files are in `[records] dir` of `instancer.toml` (default
   `%ProgramData%\Gembarq\records\<app>\`). In Preview they live in memory; start them with a
   `"records": { "torque_checks": [ … ] }` entry in the mocks file.
 - Adding a field later is safe: older records show the field as empty (`""`, `0`, `false`).
@@ -216,7 +216,7 @@ station Check {
 ```text
 api Mes {
   base_url = config.mes_url          // from config, never hard-coded per site
-  auth = profile("mes")              // credentials stay on the station PC
+  auth = profile("mes")              // credentials stay on the client PC
   timeout = 5s
   json_case = "camel"                // server field names: camel, snake (default), pascal, kebab
 

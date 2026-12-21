@@ -13,7 +13,7 @@ export function logLevelShown(level: LogLevel, floor: LogFloor): boolean {
   return Math.min(SEVERITY[level], SEVERITY.debug) <= SEVERITY[floor];
 }
 
-/** `key=value` pairs, as the Station's text log writes them. */
+/** `key=value` pairs, as the Instancer's text log writes them. */
 export function logFieldsText(fields: Readonly<Record<string, unknown>>): string {
   return Object.entries(fields)
     .map(([k, v]) => {

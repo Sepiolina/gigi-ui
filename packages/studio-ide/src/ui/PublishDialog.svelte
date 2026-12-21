@@ -18,7 +18,7 @@
 
   /**
    * Publish (RFC-001 §8.5, §11): build + pack + sign the current text, then write the package to
-   * a folder or the LAN share stations poll. Needs the desktop app (native signing keys).
+   * a folder or the LAN share PCs poll. Needs the desktop app (native signing keys).
    */
   interface Props {
     host: StudioHost;
@@ -163,7 +163,7 @@
       {#if !nameOk}<p class="hint">Lower-case letters, digits, <code>.</code>, <code>_</code> and <code>-</code>.</p>{/if}
       <fieldset>
         <legend>Target</legend>
-        <label><input type="radio" name="target" value="lan" bind:group={targetKind} /> LAN share (stations poll it)</label>
+        <label><input type="radio" name="target" value="lan" bind:group={targetKind} /> LAN share (PCs poll it)</label>
         <label><input type="radio" name="target" value="folder" bind:group={targetKind} /> Folder</label>
         <div class="row">
           <input class="grow" aria-label="Target folder" placeholder={targetKind === "lan" ? "\\\\server\\gembarq\\line7" : "C:\\packages"} bind:value={dir} />
@@ -177,17 +177,17 @@
       <label>Sign with
         <select bind:value={key} aria-label="Signing key">
           {#each keys as k (k.name)}<option value={k.name}>{k.name} ({k.keyId})</option>{/each}
-          <option value="">Unsigned (dev stations only)</option>
+          <option value="">Unsigned (dev PCs only)</option>
         </select>
       </label>
       {#if keys.length === 0}
-        <p class="hint sign-hint">No signing key yet, so stations that check signatures will refuse this package.
+        <p class="hint sign-hint">No signing key yet, so PCs that check signatures will refuse this package.
           {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>Set up signing…</button>{:else}Create one with <code>gembarq-c keygen</code>.{/if}</p>
       {:else if key === ""}
-        <p class="hint sign-hint">Unsigned packages run only on stations set to <code>dev_unsigned</code>, never in production.
-          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>How stations trust a key</button>{/if}</p>
+        <p class="hint sign-hint">Unsigned packages run only on PCs set to <code>dev_unsigned</code>, never in production.
+          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>How PCs trust a key</button>{/if}</p>
       {:else if onSetupSigning}
-        <p class="hint sign-hint">Stations need this key in their trusted_keys.toml. <button class="link-btn" onclick={onSetupSigning}>Set up stations…</button></p>
+        <p class="hint sign-hint">PCs need this key in their trusted_keys.toml. <button class="link-btn" onclick={onSetupSigning}>Set up PCs…</button></p>
       {/if}
       <label><input type="checkbox" bind:checked={includeSource} /> Include the source in the package</label>
       {#if result}

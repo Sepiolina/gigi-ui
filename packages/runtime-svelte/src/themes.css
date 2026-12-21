@@ -5,7 +5,7 @@
 
 .gembarq-root {
   /* Breakpoints follow the root's own width (container queries), so Studio's Layout Canvas can
-     preview 1024 / 1366 / 1920 inside a smaller window; in Station the root fills the window. */
+     preview 1024 / 1366 / 1920 inside a smaller window; in Gembarq Instancer the root fills the window. */
   container: gembarq-root / inline-size;
   --gembarq-font-sans: "Inter", "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
   --gembarq-font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
@@ -90,7 +90,7 @@
   box-sizing: border-box;
 }
 
-/* Persistent Station trust pill (cannot be hidden by app code, RFC-001 §10.2). */
+/* Persistent Instancer trust pill (cannot be hidden by app code, RFC-001 §10.2). */
 .gembarq-trust-pill {
   position: sticky;
   top: 0;

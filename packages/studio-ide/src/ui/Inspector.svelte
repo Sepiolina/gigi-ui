@@ -227,7 +227,7 @@
     <h4>Properties</h4>
     <section class="props">
       {#each split.main as row (row.name)}
-        <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
+        <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} />
       {/each}
     </section>
     {#if split.more.length}
@@ -235,7 +235,7 @@
         <summary>More settings ({split.more.length})</summary>
         <section class="props">
           {#each split.more as row (row.name)}
-            <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
+            <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} />
           {/each}
         </section>
       </details>
@@ -270,7 +270,7 @@
         <dt>Type</dt><dd>{f.typeSrc}</dd>
         {#if f.initSrc}<dt>Default</dt><dd>{f.initSrc}</dd>{/if}
       </dl>
-      <p class="hint">Config values come from station.toml; edit the declaration in the text view.</p>
+      <p class="hint">Config values come from instancer.toml on each PC; edit the declaration in the text view.</p>
     {:else}
       <FieldEditor
         field={f}

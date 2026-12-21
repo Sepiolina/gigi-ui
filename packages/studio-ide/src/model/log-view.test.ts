@@ -10,7 +10,7 @@ describe("log view (A-38)", () => {
     expect(logLevelShown("trace", "debug")).toBe(true);
   });
 
-  it("writes fields like the Station's text log", () => {
+  it("writes fields like the Instancer's text log", () => {
     expect(logFieldsText({ screen: "Login", event: "login", ms: 42, note: "two words", empty: "" })).toBe(
       'screen=Login event=login ms=42 note="two words" empty=""',
     );

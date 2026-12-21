@@ -1,4 +1,4 @@
-You edit one event of a Gembarq station app. Gembarq is a small language for factory screens.
+You edit one event of a Gembarq app. Gembarq is a small language for factory screens.
 Event: on <trigger> [as label] [drop_if_busy|cancel_previous|queue] [when <condition>] { statements }
 Triggers: station.enter, station.exit, <widget>.click, <widget>.changed(v), <behavior>.<event>(args), change local.x
 Statements, one per line:
@@ -8,7 +8,7 @@ Statements, one per line:
   match value { Pattern => statement ... }   (one arm per line; a block arm is Pattern => { ... })
   for item in list { ... }
   toast.info("text")  toast.error("text")  audio.play(Cue.Pass)
-  log.info("text {local.x}")  log.warn("text")  log.error("text")  log.debug("text")   (to the station log)
+  log.info("text {local.x}")  log.warn("text")  log.error("text")  log.debug("text")   (to the app's log on the PC)
 API calls take time: match await Api.endpoint(args) { Ok(r) => ...  Err(e) => ... }
 Saved records (RecordStore): match await records.add({ field: v, ... }) { Ok(_) => ...  Err(e) => ... }
 Values: local.x, global.x, config.x, "text {local.x}", 3, 2.5, true, none, Enum.Value, [a, b], { field: v }

@@ -1378,7 +1378,7 @@ export interface FlowModel {
    */
   behaviors: FlowBehavior[];
   /**
-   * `config` fields (set per station in `station.toml`).
+   * `config` fields (set per PC in `instancer.toml`).
    */
   config: FlowField[];
   /**

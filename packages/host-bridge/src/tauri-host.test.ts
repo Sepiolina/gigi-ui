@@ -75,11 +75,11 @@ describe("TauriHost", () => {
     expect(ok.ok && ok.info.trust.level).toBe("dev_unsigned");
 
     handlers.boot = () => {
-      throw { stage: "package", message: "no package found", stationId: "ST07", configPath: "/etc" };
+      throw { stage: "package", message: "no package found", instancerId: "ST07", configPath: "/etc" };
     };
     expect(await host.boot()).toEqual({
       ok: false,
-      error: { stage: "package", message: "no package found", stationId: "ST07", configPath: "/etc" },
+      error: { stage: "package", message: "no package found", instancerId: "ST07", configPath: "/etc" },
     });
 
     handlers.boot = () => {

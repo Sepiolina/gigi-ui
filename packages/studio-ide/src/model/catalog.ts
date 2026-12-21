@@ -42,7 +42,7 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
   Toggle: { icon: "◐", label: "Switch", blurb: "On or off", group: "ask", mainProps: ["label", "bind"] },
   FileDropZone: { icon: "⇩", label: "File drop area", blurb: "Drop files here", group: "ask", mainProps: ["hint", "accept", "multiple"] },
   Grid: { icon: "⊞", label: "Grid", blurb: "Places items in rows of 12 columns", group: "arrange", common: true, mainProps: ["cols", "gap", "padding"] },
-  Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side or stacked", group: "arrange", mainProps: ["direction", "gap", "align"] },
+  Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side (a row) or stacked (a column)", group: "arrange", mainProps: ["direction", "gap", "align"] },
   Panel: { icon: "▢", label: "Box", blurb: "A framed box with an optional title", group: "arrange", mainProps: ["title", "padding"] },
   Tabs: { icon: "⊟", label: "Tabs", blurb: "Pages the operator switches between", group: "arrange", mainProps: ["active"] },
   Spacer: { icon: "↕", label: "Space", blurb: "Empty space between items", group: "arrange", mainProps: ["size"] },
@@ -272,6 +272,123 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
       const args = d.args.map(() => "…").join(", ");
       const verb = ACTION_WORDS[a] ?? a.replace(/_/g, " ");
       add(`${verb[0]!.toUpperCase()}${verb.slice(1)} ${b.name}`, `${d.async ? "await " : ""}${b.name}.${a}(${args})`, "⚙", "Devices and timers");
+    }
+  }
+  return out;
+}
+
+/** A value a condition can test: its source, its words, and its type (`String?`, `List<Row>`, …). */
+interface CondSubject {
+  readonly src: string;
+  readonly words: string;
+  readonly ty: string;
+  readonly group: string;
+  /** For a device's yes/no reading: the state it names (`running`), read as "is running". */
+  readonly state?: string;
+}
+
+/** The binders of a trigger source (`scanner.scan(code)`), with their types where known. */
+function triggerBinders(view: ViewModel, station: StationView | null, triggerSrc: string, catalog: DescriptorCatalog): { name: string; ty: string }[] {
+  const src = triggerSrc.trim();
+  const names = (/\(([^()]*)\)\s*$/.exec(src)?.[1] ?? "").split(",").map((n) => n.trim()).filter(Boolean);
+  if (names.length === 0) return [];
+  const change = /^change\s+(local|global)\.(\w+)/.exec(src);
+  if (change) {
+    const fields = change[1] === "local" ? (station?.locals ?? []) : view.globals;
+    const ty = fields.find((f) => f.name === change[2])?.typeSrc ?? "";
+    return names.map((name) => ({ name, ty }));
+  }
+  const m = /^(\w+)\.(\w+)/.exec(src);
+  let binders: readonly { ty: string }[] = [];
+  if (m) {
+    const [, target, trig] = m;
+    const widget = station ? eachWidget(station.widgets).find((w) => w.id === target) : undefined;
+    const behavior = [...(station?.behaviors ?? []), ...view.behaviors].find((b) => b.name === target);
+    binders = (widget ? catalog.widgets[widget.kind]?.triggers[trig!] : behavior ? catalog.behaviors[behavior.kind]?.triggers[trig!] : undefined)?.binders ?? [];
+  }
+  return names.map((name, i) => ({ name, ty: binders[i]?.ty ?? "" }));
+}
+
+/** Variants of an enum the app declares or the language builds in, if `ty` names one. */
+function enumVariants(view: ViewModel, ty: string): readonly string[] | null {
+  return view.enums.find((e) => e.name === ty)?.variants ?? BUILTIN_ENUMS[ty] ?? null;
+}
+
+/** The ready-made tests for one value, by its type. */
+function subjectTests(view: ViewModel, s: CondSubject): { label: string; src: string }[] {
+  const ty = s.ty.trim();
+  const x = s.src;
+  const w = s.words;
+  if (ty.endsWith("?")) return [
+    { label: `${w} has a value`, src: `${x} != none` },
+    { label: `${w} has no value`, src: `${x} == none` },
+  ];
+  if (ty === "Bool" && s.state) return [
+    { label: `${w} is ${s.state}`, src: x },
+    { label: `${w} is not ${s.state}`, src: `not ${x}` },
+  ];
+  if (ty === "Bool") return [
+    { label: `${w} is on (true)`, src: x },
+    { label: `${w} is off (false)`, src: `not ${x}` },
+  ];
+  if (ty === "String") return [
+    { label: `${w} is empty`, src: `${x} == ""` },
+    { label: `${w} is not empty`, src: `${x} != ""` },
+    { label: `${w} is exactly…`, src: `${x} == "…"` },
+    { label: `${w} contains…`, src: `contains(${x}, "…")` },
+    { label: `${w} starts with…`, src: `starts_with(${x}, "…")` },
+  ];
+  if (ty === "Int" || ty === "Float" || ty === "Duration") return [
+    { label: `${w} is more than…`, src: `${x} > …` },
+    { label: `${w} is less than…`, src: `${x} < …` },
+    { label: `${w} equals…`, src: `${x} == …` },
+  ];
+  if (ty === "Key") return [{ label: `${w} is… (for example F12)`, src: `${x} == Key.…` }];
+  if (ty.startsWith("List<")) return [
+    { label: `${w} is empty`, src: `len(${x}) == 0` },
+    { label: `${w} has items`, src: `len(${x}) > 0` },
+  ];
+  const variants = enumVariants(view, ty);
+  if (variants) {
+    return variants.length <= 8
+      ? variants.map((v) => ({ label: `${w} is ${v}`, src: `${x} == ${ty}.${v}` }))
+      : [{ label: `${w} is…`, src: `${x} == ${ty}.…` }];
+  }
+  return [];
+}
+
+/**
+ * Ready-made conditions for a row's "+ condition" picker (A-45): tests on the trigger's values,
+ * the screen's and app's state fields, and what devices and timers report, each in plain words
+ * with the source it inserts. `…` marks the part the author still types.
+ */
+export function conditionChoices(
+  view: ViewModel,
+  station: StationView | null,
+  triggerSrc: string | null,
+  catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS,
+): PickItem[] {
+  const subjects: CondSubject[] = [];
+  for (const b of triggerSrc ? triggerBinders(view, station, triggerSrc, catalog) : []) {
+    subjects.push({ src: b.name, words: `the ${nameWords(b.name)}`, ty: b.ty, group: "What the trigger gives" });
+  }
+  for (const f of station?.locals ?? []) subjects.push({ src: `local.${f.name}`, words: placeNoun(f.name), ty: f.typeSrc, group: "This screen's values" });
+  for (const f of view.globals) subjects.push({ src: `global.${f.name}`, words: placeNoun(f.name), ty: f.typeSrc, group: "App values" });
+  for (const b of [...(station?.behaviors ?? []), ...view.behaviors]) {
+    for (const [e, d] of Object.entries(catalog.behaviors[b.kind]?.expressions ?? {})) {
+      const noun = nounWords(b.name, b.kind, catalog);
+      subjects.push(
+        d.ty === "Bool"
+          ? { src: `${b.name}.${e}`, words: noun, ty: d.ty, group: "Devices and timers", state: nameWords(e) }
+          : { src: `${b.name}.${e}`, words: `${noun}'s ${nameWords(e)}`, ty: d.ty, group: "Devices and timers" },
+      );
+    }
+  }
+  const out: PickItem[] = [];
+  for (const s of subjects) {
+    for (const t of subjectTests(view, s)) {
+      const label = `If ${t.label}`;
+      out.push({ label, src: t.src, icon: s.group === "Devices and timers" ? "⚙" : "?", group: s.group, needsInput: t.src.includes("…") });
     }
   }
   return out;

@@ -1,6 +1,6 @@
-//! Gembarq Station: a thin Tauri v2 shell over `gembarq-host` (RFC-001 §10.1).
+//! Gembarq Instancer: a thin Tauri v2 shell over `gembarq-host` (RFC-001 §10.1).
 //!
-//! The internal `gembarq-host` plugin owns the [`StationHost`], maps each IPC command onto it
+//! The internal `gembarq-host` plugin owns the [`InstancerHost`], maps each IPC command onto it
 //! ([`commands`]), serves package assets on the `gembarq-asset` scheme and forwards OS file drops to
 //! the webview. The webview never gets `fs`, `shell`, `http` or `dialog` permissions.
 
@@ -8,12 +8,12 @@ pub mod commands;
 
 use std::sync::{Arc, OnceLock};
 
-use gembarq_host::config::StationConfig;
+use gembarq_host::config::InstancerConfig;
+use gembarq_host::instancer::BootOptions;
 use gembarq_host::logging::{
     CATEGORIES, LogConfig, LogFormat, LogLevel, format_line, target_of, utc_timestamp,
 };
-use gembarq_host::station::BootOptions;
-use gembarq_host::{AudioSink, NullSink, StationHost};
+use gembarq_host::{AudioSink, InstancerHost, NullSink};
 use tauri::http::{Response, StatusCode, header};
 use tauri::plugin::TauriPlugin;
 use tauri::{DragDropEvent, Manager, RunEvent, Runtime, WindowEvent};
@@ -25,7 +25,7 @@ pub const PLUGIN_NAME: &str = "gembarq-host";
 
 /// The `gembarq-host` plugin around `host`.
 #[must_use]
-pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
+pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
     let kiosk_path = host.options().config_path.clone();
     tauri::plugin::Builder::new(PLUGIN_NAME)
         .invoke_handler(tauri::generate_handler![
@@ -57,7 +57,7 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
             Ok(())
         })
         .register_asynchronous_uri_scheme_protocol("gembarq-asset", |ctx, request, responder| {
-            let host = ctx.app_handle().state::<Arc<StationHost>>();
+            let host = ctx.app_handle().state::<Arc<InstancerHost>>();
             let asset = host.current().and_then(|st| {
                 st.asset(request.uri().path())
                     .map(|(bytes, mime)| (bytes.to_vec(), mime))
@@ -75,7 +75,7 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
         })
         .on_window_ready(move |window| {
             // Kiosk mode (§10.10): fullscreen without decorations.
-            if StationConfig::load(&kiosk_path).is_ok_and(|c| c.kiosk) {
+            if InstancerConfig::load(&kiosk_path).is_ok_and(|c| c.kiosk) {
                 let _ = window.set_decorations(false);
                 let _ = window.set_fullscreen(true);
             }
@@ -85,7 +85,7 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
                 event: WindowEvent::DragDrop(DragDropEvent::Drop { paths, position }),
                 ..
             } => {
-                let host = app.state::<Arc<StationHost>>();
+                let host = app.state::<Arc<InstancerHost>>();
                 let Some(drop) = host
                     .current()
                     .and_then(|st| st.os_drop(position.x, position.y, paths))
@@ -101,7 +101,7 @@ pub fn plugin<R: Runtime>(host: Arc<StationHost>) -> TauriPlugin<R> {
                     let _ = ch.send(drop);
                 }
             }
-            RunEvent::Exit => app.state::<Arc<StationHost>>().shutdown(),
+            RunEvent::Exit => app.state::<Arc<InstancerHost>>().shutdown(),
             _ => {}
         })
         .build()
@@ -126,16 +126,16 @@ fn level_filter(l: LogLevel) -> log::LevelFilter {
 }
 
 /// The log plugin as `[log]` describes it (A-38): rotating files in the chosen folder (or the
-/// Station's log folder), stdout, a level per category, and text or JSON lines.
+/// Instancer's log folder), stdout, a level per category, and text or JSON lines.
 fn log_plugin<R: Runtime>(c: &LogConfig) -> TauriPlugin<R> {
     use tauri_plugin_log::{Builder, RotationStrategy, Target, TargetKind};
     let file = match &c.folder {
         Some(path) => TargetKind::Folder {
             path: path.clone(),
-            file_name: Some("station".into()),
+            file_name: Some("instancer".into()),
         },
         None => TargetKind::LogDir {
-            file_name: Some("station".into()),
+            file_name: Some("instancer".into()),
         },
     };
     let format = c.format;
@@ -184,17 +184,17 @@ fn audio_sink() -> (Arc<dyn AudioSink>, Option<String>) {
     }
 }
 
-/// Builds and runs the Station.
+/// Builds and runs the Instancer.
 pub fn run() {
     let (audio, audio_error) = audio_sink();
     let options = BootOptions::from_env(audio);
-    // Logging starts before boot, so a broken station.toml is logged too (with the defaults).
-    let (log_config, log_error) = match StationConfig::load(&options.config_path) {
+    // Logging starts before boot, so a broken instancer.toml is logged too (with the defaults).
+    let (log_config, log_error) = match InstancerConfig::load(&options.config_path) {
         Ok(c) => (c.log, None),
         Err(e) => (LogConfig::default(), Some(e.to_string())),
     };
     let _ = LOG_FORMAT.set(log_config.format);
-    let host = Arc::new(StationHost::new(options));
+    let host = Arc::new(InstancerHost::new(options));
     let app = tauri::Builder::default()
         .setup(move |_| {
             if let Some(e) = audio_error {
@@ -224,16 +224,16 @@ pub fn run() {
 /// The web view could not start (most often: WebView2 missing on Windows, D-12).
 fn fatal(message: &str) -> ! {
     let hint = if cfg!(windows) {
-        "Gembarq Station needs the Microsoft Edge WebView2 Runtime (Evergreen). Ask IT to install it on this PC."
+        "Gembarq Instancer needs the Microsoft Edge WebView2 Runtime (Evergreen). Ask IT to install it on this PC."
     } else {
-        "Gembarq Station needs WebKitGTK 4.1 (libwebkit2gtk-4.1-0)."
+        "Gembarq Instancer needs WebKitGTK 4.1 (libwebkit2gtk-4.1-0)."
     };
-    eprintln!("Gembarq Station could not start: {message}\n{hint}");
+    eprintln!("Gembarq Instancer could not start: {message}\n{hint}");
     #[cfg(windows)]
     {
         let _ = rfd::MessageDialog::new()
             .set_level(rfd::MessageLevel::Error)
-            .set_title("Gembarq Station could not start")
+            .set_title("Gembarq Instancer could not start")
             .set_description(format!("{hint}\n\n{message}"))
             .show();
     }
