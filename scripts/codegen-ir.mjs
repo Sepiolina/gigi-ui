@@ -36,6 +36,16 @@ const languageSheetTsPath = path.join(
   "language-sheet.generated.ts",
 );
 
+const projectGuidePath = path.join(repoRoot, "templates", "project", "AGENTS.md");
+const projectGuideTsPath = path.join(
+  repoRoot,
+  "packages",
+  "studio-ide",
+  "src",
+  "model",
+  "project-guide.generated.ts",
+);
+
 const skipRust = process.argv.includes("--skip-rust");
 
 if (!skipRust) {
@@ -167,6 +177,23 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = ${descriptorsRaw};
 `;
 
 fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8");
+
+// The AI-assistant guide Studio writes into new project folders as AGENTS.md (A-43).
+const projectGuide = fs.readFileSync(projectGuidePath, "utf8").replace(/\r\n/g, "\n");
+fs.writeFileSync(
+  projectGuideTsPath,
+  [
+    "/*",
+    " * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.",
+    " * Generated from templates/project/AGENTS.md via `node scripts/codegen-ir.mjs`.",
+    " */",
+    "",
+    "/** The AGENTS.md of a new project; `{{app}}`, `{{main}}` and `{{mocks}}` are filled in. */",
+    `export const PROJECT_GUIDE_TEMPLATE = ${JSON.stringify(projectGuide)};`,
+    "",
+  ].join("\n"),
+  "utf8",
+);
 
 // The helper's language sheet (A-36): one text file, read by `gembarq-c corpus` and by Studio.
 const languageSheet = fs.readFileSync(languageSheetPath, "utf8").replace(/\r\n/g, "\n").trimEnd();

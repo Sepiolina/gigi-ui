@@ -32,6 +32,7 @@ test("welcome screen: new project folder, examples and recent files", async ({ p
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("App name").fill("Line 7 Packing");
   await expect(dialog.getByText(".gitattributes")).toBeVisible();
+  await expect(dialog.getByText("guide for AI coding assistants")).toBeVisible();
   if (shots) await dialog.screenshot({ path: `${shots}/new-project.png` });
   await dialog.getByRole("button", { name: "Create folder…" }).click();
   await expect(page.locator(".doc-name")).toHaveText("line-7-packing");
