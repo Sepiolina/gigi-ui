@@ -43,6 +43,22 @@
       items: [
         ["← →", "Switch between App and station tabs"],
         ["Home / End", "First or last tab"],
+        ["↑ ↓", "Go from event to event"],
+        ["Enter", "Add an action to the event"],
+        ["← / →", "Fold or unfold the event"],
+        ["Alt+↑ ↓", "Move the event up or down"],
+        ["Mod+D", "Copy the event"],
+        ["Delete", "Delete the event (Undo brings it back)"],
+      ],
+    },
+    {
+      group: "Code",
+      items: [
+        ["Mod+Space", "Show suggestions (they also open while you type)"],
+        ["Tab", "Take the suggestion"],
+        ["F12", "Go to where a name is declared (also Mod+click)"],
+        ["Mod+F", "Find and replace"],
+        ["Mod+Shift+[ ]", "Fold or unfold a block"],
       ],
     },
     {

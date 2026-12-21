@@ -50,8 +50,10 @@ test("Event Sheet tabs, plain-language actions and the field form", async ({ pag
   const tabs = sheet.getByRole("tablist", { name: "Event scope" });
   await expect(tabs.getByRole("tab", { name: /^App/ })).toHaveAttribute("aria-selected", "true");
   // The F12 handler reads in words; the code is one click away.
-  await expect(sheet.getByRole("button", { name: "Action: goto Login" })).toHaveText("Go to Login");
-  await expect(sheet.getByRole("combobox", { name: "Policy" })).toContainText("If busy: ignore");
+  await expect(sheet.getByRole("button", { name: "Action: goto Login" })).toHaveText("Go to the Login screen");
+  await sheet.getByRole("button", { name: "More for this event" }).click();
+  await expect(sheet.getByRole("radio", { name: "Ignore it" })).toBeChecked();
+  await page.keyboard.press("Escape");
   await tabs.getByRole("tab", { name: /^ShopFloor/ }).click();
   await expect(tabs.getByRole("tab", { name: /^ShopFloor/ })).toHaveAttribute("aria-selected", "true");
   if (shots) await page.screenshot({ path: `${shots}/event-sheet.png` });

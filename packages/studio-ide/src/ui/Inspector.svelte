@@ -18,13 +18,19 @@
     fieldTypeChoices,
   } from "../model/inspector.js";
   import { addLabel, type AddTarget, type Selection } from "../model/outline.js";
-  import { widgetInfo } from "../model/catalog.js";
+  import { policyWords, widgetInfo } from "../model/catalog.js";
+  import { suggestIn } from "../model/complete.js";
+  import { triggerLook } from "../model/look.js";
   import FieldEditor from "./FieldEditor.svelte";
+  import HelpTip from "./HelpTip.svelte";
+  import LookIcon from "./LookIcon.svelte";
   import PropEditor from "./PropEditor.svelte";
   import Icon from "./Icon.svelte";
 
   interface Props {
     view: ViewModel;
+    /** The text `view` was read from, for suggestions (A-47). */
+    text?: string;
     /** Selected node, or `null` for the app-level panel. */
     selection: Selection | null;
     /** Visual editing is off while the text has syntax errors (RFC-001 §8.4, D-03). */
@@ -41,7 +47,7 @@
     onCancelAdd?: () => void;
   }
 
-  let { view, selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd }: Props = $props();
+  let { view, text = "", selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd }: Props = $props();
 
   let newBehaviorKind = $state("");
   let newBehaviorName = $state("");
@@ -51,6 +57,10 @@
 
   const setProp = (node: NodeRef) => (prop: string, exprSrc: string | null) =>
     run({ kind: "set_prop", node, prop, exprSrc });
+
+  /** Suggestions for a setting, as if typed in the file: `open` is what stands before its name. */
+  const suggestProp = (from: number, open: string, sep = ": ") => (name: string, draft: string, at: number) =>
+    suggestIn(view, { before: `${text.slice(0, from)}${open}${name}${sep}` }, draft, at);
 
   const upsertField = (scope: Scope) => (field: StateFieldSpec) =>
     run({ kind: "upsert_state_field", scope, field });
@@ -227,7 +237,7 @@
     <h4>Properties</h4>
     <section class="props">
       {#each split.main as row (row.name)}
-        <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} />
+        <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
       {/each}
     </section>
     {#if split.more.length}
@@ -235,7 +245,7 @@
         <summary>More settings ({split.more.length})</summary>
         <section class="props">
           {#each split.more as row (row.name)}
-            <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} />
+            <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
           {/each}
         </section>
       </details>
@@ -252,7 +262,7 @@
     <h4>Properties</h4>
     <section class="props">
       {#each behaviorPropRows(b) as row (row.name)}
-        <PropEditor {row} {readOnly} onCommit={setProp(b.node)} />
+        <PropEditor {row} {readOnly} onCommit={setProp(b.node)} suggest={suggestProp(b.span.from, `${b.kind} ${b.name} { `)} />
       {/each}
     </section>
   {:else if selection.kind === "field"}
@@ -292,6 +302,7 @@
         row={{ name: "title", exprSrc: s.titleSrc ?? null, ty: "String", required: false, unknown: false }}
         {readOnly}
         onCommit={setProp(s.node)}
+        suggest={suggestProp(s.span.from, `station ${s.name} { `, " = ")}
       />
     </section>
     {@render addButtons([{ what: "field", scope: s.name }, { what: "behavior", scope: s.name }])}
@@ -299,25 +310,22 @@
     {@const ev = selection.event}
     {@const evScope = selection.scope}
     <div class="insp-head">
-      <span class="insp-icon" aria-hidden="true"><Icon name="events" /></span>
+      <LookIcon look={triggerLook(ev.triggerSrc, view, view.stations.find((x) => x.name === evScope) ?? null)} size={32} />
       <div class="insp-title">
-        <h3>on {ev.triggerSrc}</h3>
-        {#if ev.label}<p class="where">as {ev.label}</p>{/if}
+        <h3 title="on {ev.triggerSrc}">{ev.triggerWords || `on ${ev.triggerSrc}`}</h3>
+        <p class="where">{evScope === "app" ? "An event of the whole app" : `An event of ${evScope}`}{ev.label ? ` · ${ev.label}` : ""}</p>
       </div>
     </div>
-    {#if ev.guardSrc}<p class="where code-line">when {ev.guardSrc}</p>{/if}
+    {#if ev.guardSrc}<p class="where" title="when {ev.guardSrc}">Only if {ev.guardWords?.length ? ev.guardWords.join(", and ") : ev.guardSrc}</p>{/if}
     <label class="policy">
-      <span>Policy</span>
-      <select aria-label="Policy" value={ev.policy} disabled={readOnly} onchange={(e) => setPolicy(ev.node, e.currentTarget.value)}>
-        <option value="drop_if_busy">drop_if_busy</option>
-        <option value="cancel_previous">cancel_previous</option>
-        <option value="queue">queue</option>
+      <span>If it happens again while still running</span>
+      <select aria-label="Policy" value={ev.policy} disabled={readOnly} title={policyWords(ev.policy).tip} onchange={(e) => setPolicy(ev.node, e.currentTarget.value)}>
+        {#each ["drop_if_busy", "cancel_previous", "queue"] as p (p)}<option value={p}>{policyWords(p).choice}</option>{/each}
       </select>
     </label>
-    <p class="hint">{ev.body.length} action rows. Edit them in the Events tab or the text view.</p>
     {#if onAskHelper}
       <button class="btn small helper-btn" onclick={() => onAskHelper(ev, evScope)}><Icon name="sparkle" size={12} /> Ask the helper…</button>
-      <p class="hint">Describe a change in a sentence; a model on this computer rewrites this event and the compiler checks it.</p>
+      <HelpTip topic="the helper" text="Describe a change in a sentence; a model on this computer rewrites this event and the compiler checks it." />
     {/if}
   {:else if selection.kind === "decl"}
     <div class="insp-head">
@@ -328,7 +336,7 @@
 
   {#if docTarget && !adding}
     <div class="describe">
-      <label for="insp-doc"><h4>Description</h4></label>
+      <div class="with-help"><label for="insp-doc"><h4>Description</h4></label><HelpTip topic="this text" text="Kept in the code as /// lines above it. Saved when you leave the box; Ctrl+Enter saves now." /></div>
       <textarea
         id="insp-doc"
         rows="3"
@@ -338,7 +346,6 @@
         onblur={saveDoc}
         onkeydown={docKey}
       ></textarea>
-      <p class="hint">Kept in the code as <code>///</code> lines above it. Saved when you leave the box (Ctrl+Enter saves now).</p>
       {#if docError}<p class="error" role="alert">{docError}</p>{/if}
     </div>
   {/if}

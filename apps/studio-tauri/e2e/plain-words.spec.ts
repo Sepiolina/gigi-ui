@@ -22,8 +22,8 @@ test("the Event Sheet reads triggers and conditions as sentences, with the code 
   const trigger = login.getByRole("button", { name: "Trigger: sign_in.click" });
   await expect(trigger).toHaveText("When the sign in button is pressed");
   await expect(trigger).toHaveAttribute("title", /^sign_in\.click/);
-  // A sub-event's condition reads as a statement after its "when".
-  await expect(login.getByRole("button", { name: 'Condition: local.badge == ""' })).toHaveText("the badge is empty");
+  // A sub-event reads "If …" (A-47).
+  await expect(login.getByRole("button", { name: 'Condition: local.badge == ""' })).toHaveText("If the badge is empty");
 
   await tabs.getByRole("tab", { name: /^ShopFloor/ }).click();
   const scan = sheet.getByRole("listitem", { name: /on scanner\.scan\(code\)/ });
@@ -34,10 +34,12 @@ test("the Event Sheet reads triggers and conditions as sentences, with the code 
   await expect(tick.getByRole("button", { name: /^Trigger:/ })).toHaveText("Every time the refresh timer ticks");
   if (shots) await page.screenshot({ path: `${shots}/1-sheet-words.png` });
 
-  // Clicking still edits the code.
+  // Clicking offers the other triggers; the code is one more click away.
   await scan.getByRole("button", { name: /^Trigger:/ }).click();
+  await sheet.getByRole("dialog", { name: "When should this happen?" }).getByRole("button", { name: "Write it as code" }).click();
   await expect(sheet.getByRole("textbox", { name: "Trigger" })).toHaveValue("scanner.scan(code)");
   await page.keyboard.press("Escape");
+  await expect(sheet.getByRole("dialog")).toHaveCount(0);
 
   await tabs.getByRole("tab", { name: /^App/ }).click();
   const keys = sheet.getByRole("listitem", { name: /on app_keys\.hotkey/ });

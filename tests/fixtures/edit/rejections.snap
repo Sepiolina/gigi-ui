@@ -5,9 +5,9 @@ expression: body
 stale base version: StaleVersion — base version 7 is not the current version 0
 stale index path: StaleVersion — `station:Main/layout/0` is an index path from version 1; the document is at version 0
 unknown path: InvalidTarget — no node at `station:Nope/layout/#x`
-snippet that would close the block: WouldNotParse — expression `"x")
+snippet that would close the block: WouldNotParse — `"x")
 }
-station Evil {` does not parse: expected newline or ';'
+station Evil {` is not finished or has a typo (expected newline or ';')
 two statements in one insert: WouldNotParse — `stop
 stop` is not a single statement
 keyword as widget id: InvalidTarget — `stop` is not a valid widget id name

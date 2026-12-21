@@ -1,8 +1,10 @@
 <script lang="ts">
-  import { testPattern } from "../model/catalog.js";
+  import { nameWords, testPattern } from "../model/catalog.js";
+  import { typeWords, type SuggestResult } from "../model/complete.js";
   import type { PropRow } from "../model/inspector.js";
   import { styleControl } from "../model/style-controls.js";
   import HelpTip from "./HelpTip.svelte";
+  import SuggestInput from "./SuggestInput.svelte";
 
   interface Props {
     row: PropRow;
@@ -11,9 +13,11 @@
     onCommit: (name: string, exprSrc: string | null) => Promise<string | null>;
     /** Widget kind the setting belongs to: picks direction, alignment and size controls (A-45). */
     kind?: string;
+    /** Suggestions for the value while typing (A-47). */
+    suggest?: ((name: string, draft: string, at: number) => SuggestResult | null) | undefined;
   }
 
-  let { row, readOnly, onCommit, kind }: Props = $props();
+  let { row, readOnly, onCommit, kind, suggest }: Props = $props();
   let draft = $state("");
   let error = $state<string | null>(null);
   let busy = $state(false);
@@ -45,32 +49,25 @@
     error = await onCommit(row.name, value === "" ? null : value);
     busy = false;
   }
-
-  function onKey(e: KeyboardEvent): void {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      void commit();
-    } else if (e.key === "Escape") {
-      draft = row.exprSrc ?? "";
-      error = null;
-    }
-  }
 </script>
 
 <div class="prop" class:unset={row.exprSrc === null} class:unknown={row.unknown}>
   <label>
-    <span class="name">{row.name}{#if row.required}<span class="req" title="required">*</span>{/if}{#if row.doc}<HelpTip text={row.doc} topic={row.name} />{/if}</span>
-    {#if row.ty}<span class="ty">{row.ty}</span>{/if}
-    <input
-      type="text"
-      spellcheck="false"
-      aria-label={row.name}
-      aria-invalid={error !== null}
+    <span class="name" title={row.name}>{nameWords(row.name)}{#if row.required}<span class="req" title="required">*</span>{/if}{#if row.doc}<HelpTip text={row.doc} topic={row.name} />{/if}</span>
+    {#if row.ty}<span class="ty" title={row.ty}>{typeWords(row.ty.replace(/^Expr<(.*)>$/, "$1"))}</span>{/if}
+    <SuggestInput
+      label={row.name}
+      invalid={error !== null}
       placeholder={row.placeholder ?? ""}
       disabled={readOnly || busy}
       bind:value={draft}
-      onkeydown={onKey}
-      onblur={() => void commit()}
+      suggest={suggest ? (d, at) => suggest(row.name, d, at) : undefined}
+      onEnter={() => void commit()}
+      onEscape={() => {
+        draft = row.exprSrc ?? "";
+        error = null;
+      }}
+      onBlur={() => void commit()}
     />
   </label>
   {#if control?.kind === "list"}

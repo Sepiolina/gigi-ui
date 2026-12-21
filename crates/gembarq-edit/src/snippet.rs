@@ -28,7 +28,10 @@ fn wrap(
     let full = format!("{HEADER}{prefix}{src}{suffix}");
     let parse = gembarq_syntax::parse(&full);
     if let Some(e) = parse.errors().first() {
-        return Err(format!("{what} `{src}` does not parse: {}", e.message));
+        return Err(format!(
+            "`{src}` is not finished or has a typo ({})",
+            e.message
+        ));
     }
     let root = parse.syntax();
     let node = pick(&root).ok_or_else(|| format!("`{src}` is not a single {what}"))?;

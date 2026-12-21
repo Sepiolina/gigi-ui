@@ -49,6 +49,8 @@ export interface OutlineItem {
   readonly key: string;
   readonly label: string;
   readonly detail?: string;
+  /** The code behind a label in words: shown on hover and found by the filter. */
+  readonly hint?: string;
   /** Icon / styling hint. */
   readonly kind: string;
   /** Path of the node this row selects (headings have none). */
@@ -76,8 +78,8 @@ function behaviorItem(b: BehaviorView): OutlineItem {
 function eventItem(e: EventView): OutlineItem {
   return {
     key: e.node.path,
-    label: e.label ? `${e.label}: ${e.triggerSrc}` : e.triggerSrc,
-    ...(e.policyExplicit ? { detail: e.policy } : {}),
+    label: e.triggerWords || e.triggerSrc,
+    hint: `${e.triggerSrc}${e.label ? ` as ${e.label}` : ""}`,
     kind: "event",
     path: e.node.path,
     span: e.span,

@@ -63,17 +63,15 @@ test("+ condition explains itself and offers conditions in words", async ({ page
   await scan.hover();
   await scan.getByRole("button", { name: "+ condition" }).first().click();
   const picker = sheet.getByRole("dialog", { name: "Add a condition" });
-  await expect(picker.getByText(/decides whether this row's actions run/)).toBeVisible();
-  await expect(picker.getByText("What the trigger gives")).toBeVisible();
+  await expect(picker.getByText("The actions run only when this is true.")).toBeVisible();
+  await expect(picker.getByText("From this event").first()).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/2-condition-picker.png` });
 
-  // A condition with a blank opens in the text field, cursor on the blank, with examples below.
+  // A condition with a blank becomes a sentence to fill in, no quotes needed (A-47).
   await picker.getByRole("searchbox").fill("starts with");
   await picker.getByRole("option", { name: /If the code starts with/ }).click();
-  const field = sheet.getByRole("textbox", { name: "New condition" });
-  await expect(field).toHaveValue('starts_with(code, "")');
-  await expect(sheet.getByText(/Combine with/)).toBeVisible();
-  await page.keyboard.type("SN");
+  await expect(picker.getByRole("combobox", { name: "What to check" })).toHaveValue("code");
+  await picker.getByRole("textbox", { name: "Compared with" }).fill("SN");
   await page.keyboard.press("Enter");
   await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain('starts_with(code, "SN")');
 });

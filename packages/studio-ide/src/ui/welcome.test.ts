@@ -123,13 +123,13 @@ describe.runIf(wasmAvailable)("problems on the canvas, sheet and outline (A-33)"
     await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
     const sheet = screen.getByRole("region", { name: "Event Sheet" });
     await fireEvent.click(within(within(sheet).getByRole("tablist", { name: "Event scope" })).getByRole("tab", { name: /^Main/ }));
-    const dot = await screen.findByRole("button", { name: "1 error in this match" });
+    const dot = await screen.findByRole("button", { name: "1 error in this block" });
     await fireEvent.click(dot);
-    const pop = screen.getByRole("group", { name: "Problems in this match" });
+    const pop = screen.getByRole("group", { name: "Problems in this block" });
     expect(pop.textContent).toMatch(/Phase\.Busy|not exhaustive|missing/i);
     await fireEvent.click(within(pop).getByRole("button", { name: /Add missing match arms/ }));
     await waitFor(() => expect(api.store?.text).toContain("Phase.Busy =>"));
-    await waitFor(() => expect(screen.queryByRole("button", { name: "1 error in this match" })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole("button", { name: "1 error in this block" })).toBeNull());
     expect(within(tree).queryByRole("img", { name: "1 error" })).toBeNull();
   });
 

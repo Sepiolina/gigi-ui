@@ -126,40 +126,39 @@ test("build a minimal scan station visually: the text equals the golden file", a
   const event = sheet.getByRole("listitem", { name: /on scanner\.scan\(code\)/ });
   await expect(event).toBeVisible();
 
-  // "+ Action" opens a picker; a template that needs a value opens the text field prefilled.
-  await event.getByRole("button", { name: "+ Action" }).click();
-  await sheet.getByRole("dialog", { name: "Add an action" }).getByRole("option", { name: /Set local\.message to/ }).click();
-  await expect(sheet.getByRole("textbox", { name: "New action" })).toHaveValue("set local.message = ");
-  await page.keyboard.type('"Scanned {code}"');
+  // A new event asks what should happen; an action with a blank becomes a sentence to fill in (A-47).
+  const actions = sheet.getByRole("dialog", { name: "Add an action" });
+  await actions.getByRole("option", { name: "Set the message to…" }).click();
+  await actions.getByRole("textbox", { name: "New value" }).fill("Scanned {code}");
   await page.keyboard.press("Enter");
-  await expect(sheet.getByRole("textbox", { name: "New action" })).toBeHidden();
-  await event.hover();
+  await expect(actions).toBeHidden();
   await event.getByRole("button", { name: "+ Sub-event" }).last().click();
-  // A sub-event starts from its condition, picked in words (A-45).
+  // A sub-event starts from its condition, picked in words (A-45), then asks for its action.
   await sheet.getByRole("dialog", { name: "Add a sub-event" }).getByRole("option", { name: "If the code is empty" }).click();
-  await event.hover();
-  // The sub-event's own block comes first; the event's block is last.
-  await event.getByRole("group", { name: "Add to block" }).first().getByRole("button", { name: "+ Action" }).click();
-  await sheet.getByRole("button", { name: "Write it as code instead" }).click();
+  await actions.getByRole("button", { name: "Write it as code" }).click();
   await commit(sheet.getByRole("textbox", { name: "New action" }), 'set local.message = "Empty scan"');
-  await event.hover();
-  await event.getByRole("button", { name: "Add else", exact: true }).click();
-  await event.hover();
+  await event.getByRole("button", { name: "+ Otherwise" }).click();
+  // Three blocks once it is drawn: if, otherwise, and the event's own.
+  await expect(event.getByRole("group", { name: "Add to block" })).toHaveCount(3);
+  // The sub-event's blocks come first; the event's own block is last.
   await event.getByRole("group", { name: "Add to block" }).nth(1).getByRole("button", { name: "+ Action" }).click();
-  await sheet.getByRole("dialog", { name: "Add an action" }).getByRole("option", { name: "Play the Pass sound" }).click();
+  await actions.getByRole("option", { name: "Play the Pass sound" }).click();
 
-  // Edit an action in place, add a guard and set the policy chip.
+  // Change an action in place, add a guard and choose what happens while the event is busy.
   await event.getByRole("button", { name: 'Action: set local.message = "Scanned {code}"' }).click();
-  await commit(sheet.getByRole("textbox", { name: "Action" }), 'set local.message = "Scanned: {code}"');
+  await sheet.getByRole("dialog", { name: "Change this action" }).getByRole("textbox", { name: "New value" }).fill("Scanned: {code}");
+  await page.keyboard.press("Enter");
   await event.getByRole("button", { name: "+ condition" }).first().click();
-  await sheet.getByRole("dialog", { name: "Add a condition" }).getByRole("button", { name: "Write it as code instead" }).click();
+  await sheet.getByRole("dialog", { name: "Add a condition" }).getByRole("button", { name: "Write it as code" }).click();
   await commit(sheet.getByRole("textbox", { name: "New condition" }), 'code != "IGNORE"');
-  await event.getByLabel("Policy").selectOption("queue");
+  await event.getByRole("button", { name: "More for this event" }).click();
+  await event.getByRole("radio", { name: "Wait in line" }).click();
   await settled(page);
 
   // Drag the first action below the sub-event (text order is the run order).
-  await event.hover();
-  await event.getByRole("listitem").filter({ hasText: 'Set message to "Scanned: {code}"' }).dragTo(event.getByRole("group", { name: "Add to block" }).last());
+  // Close the code pane: the whole event is in view, so the drag does not have to scroll.
+  await page.getByRole("button", { name: "Code below" }).click();
+  await event.getByRole("listitem").filter({ hasText: 'Set the message to "Scanned: {code}"' }).dragTo(event.getByRole("group", { name: "Add to block" }).last());
   await settled(page);
 
   const text = await docText(page);

@@ -3,7 +3,12 @@ import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit"
 import { describe, expect, it } from "vitest";
 import {
   actionChoices,
+  actionParts,
   conditionChoices,
+  describeHead,
+  describePattern,
+  triggerBinders,
+  wordParts,
   fillTemplate,
   matchesWidget,
   patternFromSource,
@@ -70,9 +75,30 @@ describe("picker catalog", () => {
     expect(a.find((x) => x.src === "goto Login")?.needsInput).toBe(false);
     expect(a.some((x) => x.src === "goto ShopFloor")).toBe(false);
     expect(a.find((x) => x.src === "audio.play(Cue.Pass)")?.label).toBe("Play the Pass sound");
-    expect(a.find((x) => x.src === "scanner.clear()")?.label).toBe("Clear scanner");
+    expect(a.find((x) => x.src === "scanner.clear()")?.label).toBe("Clear the scanner");
     expect(fillTemplate("set local.message = …")).toEqual({ text: "set local.message = ", cursor: 20 });
     expect(fillTemplate('toast.info("…")')).toEqual({ text: 'toast.info("")', cursor: 12 });
+  });
+
+  it("reads answer blocks as sentences (A-47)", () => {
+    const v = { ...view, apis: [{ name: "Mes", endpoints: [], node: node("a/Mes") }] } as unknown as ViewModel;
+    expect(describeHead("match await Mes.login({ badge: local.badge })", v)).toBe("Ask Mes for “login”");
+    expect(describeHead("match await records.add(row)", v)).toBe("Save a record in records");
+    expect(describeHead("for r in local.rows", v)).toBe("For each “r” in the rows");
+    expect(describePattern("Ok(s)")).toBe("If it worked (“s” is the answer)");
+    expect(describePattern("Ok(_)")).toBe("If it worked");
+    expect(describePattern("Err(Status(401, _))")).toBe("If the server says 401 (not signed in)");
+    expect(describePattern("Err(Timeout)")).toBe("If it took too long");
+    expect(describePattern("Err(e)", true)).toBe("If anything else goes wrong");
+    expect(describePattern("Verdict.Pass")).toBe("If it is Pass");
+    expect(describePattern("Err(Status(c, m)) if c > 3")).toBeNull();
+  });
+
+  it("marks the values in a row's words", () => {
+    expect(actionParts('set local.message = "Scan {n} now"')).toEqual([{ text: "Set the message to ", value: false }, { text: '"Scan {n} now"', value: true }]);
+    expect(actionParts("wait 500ms")).toEqual([{ text: "Wait ", value: false }, { text: "500 milliseconds", value: true }]);
+    expect(actionParts("set local.item = local.code")?.at(-1)).toEqual({ text: "the code", value: true });
+    expect(wordParts('if the code starts with "SN" and 3').filter((p) => p.value).map((p) => p.text)).toEqual(['"SN"', "3"]);
   });
 
   it("offers conditions in words for the trigger's values, fields and devices (A-45)", () => {
@@ -86,9 +112,9 @@ describe("picker catalog", () => {
       ],
       behaviors: [...station.behaviors, { kind: "Timer", name: "refresh", node: node("b/refresh"), props: [] }],
     } as unknown as StationView;
-    const c = conditionChoices(view, fields, "scanner.scan(code)");
+    const c = conditionChoices(view, fields, triggerBinders(view, fields, "scanner.scan(code)"));
     const by = (src: string) => c.find((x) => x.src === src);
-    expect(by('code == ""')).toMatchObject({ label: "If the code is empty", group: "What the trigger gives", needsInput: false });
+    expect(by('code == ""')).toMatchObject({ label: "If the code is empty", group: "From this event", needsInput: false });
     expect(by('local.serial != ""')?.label).toBe("If the serial is not empty");
     expect(by("local.count > …")).toMatchObject({ label: "If the count is more than…", needsInput: true });
     expect(by("not local.done")?.label).toBe("If the done is off (false)");
@@ -96,8 +122,8 @@ describe("picker catalog", () => {
     expect(by("refresh.running")?.label).toBe("If the refresh timer is running");
     expect(by("not refresh.running")?.label).toBe("If the refresh timer is not running");
     // A key binder offers the key test; no trigger means no trigger values.
-    expect(conditionChoices(view, station, "scanner.hotkey(key)").find((x) => x.src === "key == Key.…")?.label).toBe("If the key is… (for example F12)");
-    expect(conditionChoices(view, station, null).some((x) => x.group === "What the trigger gives")).toBe(false);
+    expect(conditionChoices(view, station, triggerBinders(view, station, "scanner.hotkey(key)")).find((x) => x.src === "key == Key.…")?.label).toBe("If the key is… (for example F12)");
+    expect(conditionChoices(view, station, []).some((x) => x.group === "From this event")).toBe(false);
   });
 
   it("gives quick choices for booleans and built-in enums", () => {
@@ -134,9 +160,9 @@ describe("InputFlow in Studio (A-31)", () => {
     expect(t.find((x) => x.src === "sign_in.completed")?.label).toBe("When the sign in flow is finished");
     expect(t.find((x) => x.src === "sign_in.step_changed(step)")?.label).toBe("When the sign in flow moves to another step");
     const a = actionChoices(view, flowStation);
-    expect(a.find((x) => x.src === "sign_in.next()")?.label).toBe("Confirm the current step of sign_in");
-    expect(a.find((x) => x.src === "sign_in.back()")?.label).toBe("Go back one step in sign_in");
-    expect(a.find((x) => x.src === "sign_in.restart()")?.label).toBe("Restart sign_in");
+    expect(a.find((x) => x.src === "sign_in.next()")?.label).toBe("Confirm the current step of the sign in flow");
+    expect(a.find((x) => x.src === "sign_in.back()")?.label).toBe("Go back one step in the sign in flow");
+    expect(a.find((x) => x.src === "sign_in.restart()")?.label).toBe("Restart the sign in flow");
   });
 
   it("offers ready-made patterns and tests a value against the written pattern", () => {
@@ -157,21 +183,22 @@ describe("InputFlow in Studio (A-31)", () => {
 describe("plain-language actions (A-32)", () => {
   it("reads common action rows in words and leaves the rest as code", async () => {
     const { describeAction, policyWords } = await import("./catalog.js");
-    expect(describeAction("set local.phase = Phase.Busy")).toBe("Set phase to Phase.Busy");
+    expect(describeAction("set local.phase = Phase.Busy")).toBe("Set the phase to Busy");
     expect(describeAction('log.warn("Unknown badge {local.badge}")')).toBe('Log a warning "Unknown badge {local.badge}"');
     expect(describeAction('log.info("Done")')).toBe('Log "Done"');
     expect(describeAction("audio.play(if local.fail_count == 0 then Cue.Pass else Cue.Fail)")).toBe(
       "Play the Pass sound if local.fail_count is 0, otherwise the Fail sound",
     );
-    expect(describeAction("set global.operator_id = r.id")).toBe("Set global operator_id to r.id");
-    expect(describeAction("reset global.operator_name")).toBe("Reset global operator_name");
-    expect(describeAction("global.scans_today += 1")).toBe("Add 1 to global scans_today");
-    expect(describeAction("goto Login")).toBe("Go to Login");
+    expect(describeAction("set global.operator_id = r.id")).toBe("Set the operator id to r.id");
+    expect(describeAction("reset global.operator_name")).toBe("Put the operator name back to how it started");
+    expect(describeAction("global.scans_today += 1")).toBe("Add 1 to the scans today");
+    expect(describeAction("set global.scans_today += 1")).toBe("Add 1 to the scans today");
+    expect(describeAction("goto Login")).toBe("Go to the Login screen");
     expect(describeAction("stop")).toBe("Stop here");
     expect(describeAction('toast.success("Saved")')).toBe('Show success "Saved"');
     expect(describeAction("audio.play(Cue.Error)")).toBe("Play the Error sound");
-    expect(describeAction("poll.restart()")).toBe("Restart poll");
-    expect(describeAction("receive.next()")).toBe("Confirm the current step of receive");
+    expect(describeAction("poll.restart()", () => "Timer")).toBe("Restart the poll timer");
+    expect(describeAction("receive.next()", () => "InputFlow")).toBe("Confirm the current step of the receive flow");
     expect(describeAction("match await Mes.login(x) {")).toBeNull();
     expect(describeAction("uploader.upload(a, b)")).toBeNull();
     expect(policyWords("queue").label).toBe("If busy: wait in line");

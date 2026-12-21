@@ -78,7 +78,7 @@ test("the helper rewrites one event, sends compiler errors back, and applies as 
   expect(before).toContain(TICK);
   await page.evaluate(() => window.__gembarqStudio?.select("station:ShopFloor/events/2"));
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector).toContainText("on banner_reset.tick");
+  await expect(inspector).toContainText("Every time the banner reset timer ticks");
 
   // The first answer names a sound that does not exist; the second one is right.
   await scriptReplies(page, [

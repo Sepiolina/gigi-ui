@@ -104,7 +104,7 @@ export const GUIDES: readonly Guide[] = [
         id: "events",
         title: "Make something happen",
         body: [
-          "In Events, each row is “when this happens → do these actions”. Click + Event, pick a trigger such as a button click, then + Action to set a field, show a message or go to another screen.",
+          "In Events, each card reads like a sentence: when this happens (left), do these things (right). Click + Event and pick what starts it, such as a button press. Then pick what to do: set a value, show a message, or go to another screen. Fill in the blanks; Studio suggests the names your app has.",
         ],
         action: { label: "Open Events", run: "show-events" },
         done: (c) => events(c.view) >= 1,
