@@ -227,7 +227,7 @@
     <h4>Properties</h4>
     <section class="props">
       {#each split.main as row (row.name)}
-        <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
+        <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} />
       {/each}
     </section>
     {#if split.more.length}
@@ -235,7 +235,7 @@
         <summary>More settings ({split.more.length})</summary>
         <section class="props">
           {#each split.more as row (row.name)}
-            <PropEditor {row} {readOnly} onCommit={setProp(w.node)} />
+            <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} />
           {/each}
         </section>
       </details>

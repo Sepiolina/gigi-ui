@@ -4,6 +4,7 @@
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
   import { actionKind, condWords, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
   import { describeAction, fillTemplate, type PickItem } from "../model/catalog.js";
+  import ConditionAdd from "./ConditionAdd.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import Picker from "./Picker.svelte";
   import SheetBlock from "./SheetBlock.svelte";
@@ -21,9 +22,11 @@
     dragNode?: { node: NodeRef; slot: StmtSlot } | undefined;
     /** Extra class for the first row (`event`, `branch`, `arm`). */
     kind: string;
+    /** Trigger of the event this block is in: its values can be tested in conditions (A-45). */
+    trigger?: string | null;
   }
 
-  let { ctx, holder, body, depth, head, dragNode, kind }: Props = $props();
+  let { ctx, holder, body, depth, head, dragNode, kind, trigger = null }: Props = $props();
 
   const segs = $derived(segments(body));
   const first = $derived(segs[0]?.kind === "actions" ? segs[0] : null);
@@ -143,7 +146,7 @@
       </div>
     {/each}
     {#if !ctx.readOnly}
-      <InlineEdit value="" label="New condition" placeholder="+ condition" chip="add" onCommit={(src) => save([...conds, src])} />
+      <ConditionAdd items={() => ctx.conditions(trigger)} onCommit={(src) => save([...conds, src])} />
     {/if}
   </div>
 {/snippet}
@@ -198,7 +201,7 @@
         {/if}
       {/snippet}
       <SheetBlock
-        {ctx}
+        {ctx} {trigger}
         holder={b.node}
         body={b.body}
         depth={depth + 1}
@@ -245,7 +248,7 @@
           </span>
         </div>
       {/snippet}
-      <SheetBlock {ctx} holder={arm.node} body={arm.body} depth={depth + 2} head={armHead} kind="arm" />
+      <SheetBlock {ctx} {trigger} holder={arm.node} body={arm.body} depth={depth + 2} head={armHead} kind="arm" />
     {/each}
   {:else if seg.stmt.kind === "for"}
     {@const f = seg.stmt}
@@ -257,7 +260,7 @@
         </span>
       </div>
     {/snippet}
-    <SheetBlock {ctx} holder={f.node} body={f.body ?? []} depth={depth + 1} head={forHead} kind="loop" dragNode={{ node: f.node, slot: { holder, index: seg.index } }} />
+    <SheetBlock {ctx} {trigger} holder={f.node} body={f.body ?? []} depth={depth + 1} head={forHead} kind="loop" dragNode={{ node: f.node, slot: { holder, index: seg.index } }} />
   {/if}
 {/each}
 
@@ -306,18 +309,13 @@
         }}
       />
     {:else if adding === "sub"}
-      <InlineEdit
-        value=""
-        label="New sub-event condition"
-        placeholder="local.x == 1"
-        editing={true}
-        chip="code"
-        onCommit={async (src) => {
-          const err = await insert(body.length, `when ${src.trim()} {}`);
-          if (!err) adding = null;
-          return err;
-        }}
-        onCancel={() => (adding = null)}
+      <ConditionAdd
+        open={true}
+        title="Add a sub-event"
+        intro="A sub-event is a smaller event inside this one: its actions run only when its condition is true. Pick the condition now; add its actions after."
+        items={() => ctx.conditions(trigger)}
+        onCommit={(src) => insert(body.length, `when ${src.trim()} {}`)}
+        onClose={() => (adding = null)}
       />
     {:else if !ctx.readOnly}
       <button class="add" onclick={() => (adding = "pick")}>+ Action</button>

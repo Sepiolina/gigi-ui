@@ -187,6 +187,63 @@
     return () => el.removeEventListener("wheel", onWheel);
   });
 
+  // ---- panning (A-45) ------------------------------------------------------------------------
+  // Move around the stage like a drawing: drag its empty background, drag anywhere with the pan
+  // tool on or Space held, or drag with the middle mouse button. Panning scrolls the stage.
+
+  /** The pan tool (the hand button) is on. */
+  let panTool = $state(false);
+  let spaceDown = $state(false);
+  let panning = $state(false);
+  let overStage = false;
+
+  function startPan(e: PointerEvent): void {
+    const el = stageEl;
+    if (!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const sx = e.clientX;
+    const sy = e.clientY;
+    const left = el.scrollLeft;
+    const top = el.scrollTop;
+    panning = true;
+    const move = (m: PointerEvent): void => {
+      el.scrollLeft = left - (m.clientX - sx);
+      el.scrollTop = top - (m.clientY - sy);
+    };
+    const up = (): void => {
+      panning = false;
+      window.removeEventListener("pointermove", move);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up, { once: true });
+  }
+
+  function onStagePointerDown(e: PointerEvent): void {
+    const background = e.target === stageEl || e.target === contentEl;
+    if (e.button === 1 || (e.button === 0 && (panTool || spaceDown || background))) startPan(e);
+  }
+
+  // Space held while the pointer is over the stage pans, as in drawing tools.
+  $effect(() => {
+    const editable = (t: EventTarget | null): boolean =>
+      t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
+    const down = (e: KeyboardEvent): void => {
+      if (e.code !== "Space" || !overStage || editable(e.target)) return;
+      e.preventDefault();
+      spaceDown = true;
+    };
+    const up = (e: KeyboardEvent): void => {
+      if (e.code === "Space") spaceDown = false;
+    };
+    window.addEventListener("keydown", down);
+    window.addEventListener("keyup", up);
+    return () => {
+      window.removeEventListener("keydown", down);
+      window.removeEventListener("keyup", up);
+    };
+  });
+
   type Box = { left: number; top: number; width: number; height: number };
   let selBox = $state<Box | null>(null);
 
@@ -526,6 +583,12 @@
       >{zoom === "fit" ? "Fit · " : ""}{Math.round(scale * 100)}%</button>
       <button class="icon-btn small" aria-label="Zoom in" title="Zoom in (Ctrl+=, or Ctrl+wheel)" disabled={scale >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onclick={() => zoomBy(1)}>+</button>
     </div>
+    <button
+      class="icon-btn"
+      aria-pressed={panTool}
+      aria-label="Pan"
+      title="Pan: drag to move around the canvas. Or drag the empty space, hold Space and drag, or drag with the middle mouse button."
+      onclick={() => (panTool = !panTool)}><Icon name="pan" size={15} /></button>
     {#if selectedWidget && inGrid && span}
       <span class="tb-divider" aria-hidden="true"></span>
       <span class="span-stepper" aria-label="Span">
@@ -549,7 +612,21 @@
 
   <div class="canvas-body">
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-    <div class="stage" bind:this={stageEl} bind:clientWidth={stageWidth} tabindex="-1" role="application" aria-label="Canvas" onkeydown={onKeydown}>
+    <div
+      class="stage"
+      class:zoomed={zoom !== "fit"}
+      class:can-pan={panTool || spaceDown}
+      class:panning
+      bind:this={stageEl}
+      bind:clientWidth={stageWidth}
+      tabindex="-1"
+      role="application"
+      aria-label="Canvas"
+      onkeydown={onKeydown}
+      onpointerdowncapture={onStagePointerDown}
+      onpointerenter={() => (overStage = true)}
+      onpointerleave={() => (overStage = false)}
+    >
       <div class="stage-content" bind:this={contentEl} style:width="{bp.width * scale}px" style:height="{bp.height * scale}px">
         <div
           class="frame"

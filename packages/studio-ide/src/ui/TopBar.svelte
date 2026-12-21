@@ -145,11 +145,11 @@
     <div class="tb-group tb-center">
       <div class="nav-tabs" role="tablist" aria-label="Places">
         {#each PLACES as [id, label, icon, tip] (id)}
-          <button role="tab" aria-selected={pane === id && !codeOnly} class:active={pane === id && !codeOnly} title={tip} onclick={() => onPane(id)}
-            ><Icon name={icon} size={15} /><span>{label}</span></button
+          <button role="tab" aria-label={label} aria-selected={pane === id && !codeOnly} class:active={pane === id && !codeOnly} title={tip} onclick={() => onPane(id)}
+            ><Icon name={icon} size={15} /><span class="tab-label">{label}</span></button
           >
         {/each}
-        <button role="tab" aria-selected={codeOnly} class:active={codeOnly} title="The whole file as text" onclick={onCode}><Icon name="code" size={15} /><span>Code</span></button>
+        <button role="tab" aria-label="Code" aria-selected={codeOnly} class:active={codeOnly} title="The whole file as text" onclick={onCode}><Icon name="code" size={15} /><span class="tab-label">Code</span></button>
       </div>
     </div>
   {/if}
@@ -158,9 +158,10 @@
     {#if hasDoc && !codeOnly && !previewing}
       <button
         class="btn toggle code-below"
+        aria-label="Code below"
         aria-pressed={viewMode === "split"}
         title={viewMode === "split" ? "Hide the code under the editor" : "Show the code under the editor, kept in step with it"}
-        onclick={() => onViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span>Code below</span></button
+        onclick={() => onViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span class="btn-label">Code below</span></button
       >
     {/if}
     <button
@@ -176,7 +177,7 @@
       <Icon name={themePref === "system" ? "sparkle" : theme === "dark" ? "moon" : "sun"} />
     </button>
     {#if hasDoc}
-      <button class="btn primary" onclick={onPublish} title="Build, sign and publish a package"><Icon name="publish" size={15} /><span>Publish…</span></button>
+      <button class="btn primary publish-btn" aria-label="Publish…" onclick={onPublish} title="Build, sign and publish a package"><Icon name="publish" size={15} /><span class="btn-label">Publish…</span></button>
     {/if}
   </div>
 </header>

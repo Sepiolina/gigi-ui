@@ -34,7 +34,7 @@
     WIDGET_GROUPS.map((g) => ({
       ...g,
       items: items
-        .filter((it) => widgetInfo(it.kind).group === g.id && matchesWidget(it.kind, query))
+        .filter((it) => widgetInfo(it.kind).group === g.id && (it.label ? `${it.label} ${it.blurb ?? ""}`.toLowerCase().includes(query.trim().toLowerCase()) : matchesWidget(it.kind, query)))
         .sort((a, b) => Number(!!widgetInfo(b.kind).common) - Number(!!widgetInfo(a.kind).common)),
     })).filter((g) => g.items.length > 0),
   );
@@ -51,14 +51,15 @@
   <div class="palette-list">
     {#each groups as g (g.id)}
       <h4 class="palette-group">{g.label}</h4>
-      {#each g.items as item (item.kind)}
-        {@const info = widgetInfo(item.kind)}
+      {#each g.items as item (item.id)}
+        {@const base = widgetInfo(item.kind)}
+        {@const info = { ...base, label: item.label ?? base.label, blurb: item.blurb ?? base.blurb, icon: item.icon ?? base.icon, common: item.label ? true : base.common }}
         <button
           class="palette-item"
           class:container={item.container}
           class:common={info.common}
           disabled={!live}
-          aria-label={item.kind}
+          aria-label={item.label ?? item.kind}
           title={`${info.label}: ${info.blurb}. Click to add, or drag onto the screen.`}
           onpointerdown={(e) => handlers?.start(e, item)}
           onclick={(e) => {

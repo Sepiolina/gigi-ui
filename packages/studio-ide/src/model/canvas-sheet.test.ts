@@ -86,6 +86,12 @@ describe("canvas model", () => {
     expect(items.map((i) => i.kind)).not.toContain("Tab");
     expect(items.find((i) => i.kind === "Button")?.spec.props).toEqual([{ name: "text", exprSrc: '"Button"' }]);
     expect(items[0]?.container).toBe(true);
+    // Flex comes as Row and Column (A-45).
+    const row = items.find((i) => i.id === "Flex.row")!;
+    expect(row).toMatchObject({ kind: "Flex", label: "Row" });
+    expect(row.spec.props).toContainEqual({ name: "direction", exprSrc: '"row"' });
+    expect(items.find((i) => i.id === "Flex.column")?.spec.props).toContainEqual({ name: "direction", exprSrc: '"column"' });
+    expect(items.some((i) => i.id === "Flex")).toBe(false);
   });
 });
 

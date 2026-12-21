@@ -3,6 +3,7 @@ import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit"
 import { describe, expect, it } from "vitest";
 import {
   actionChoices,
+  conditionChoices,
   fillTemplate,
   matchesWidget,
   patternFromSource,
@@ -24,15 +25,16 @@ const station = {
   node: node("s/ShopFloor"),
   widgets: [widget("Grid", null, [widget("Button", "submit"), widget("Heading", null)])],
   behaviors: [{ kind: "KeyInput", name: "scanner", node: node("b/scanner"), props: [] }],
-  locals: [{ name: "message", node: node("f/message") }],
+  locals: [{ name: "message", typeSrc: "String", node: node("f/message") }],
   events: [],
 } as unknown as StationView;
 
 const view = {
   stations: [{ ...station }, { ...station, name: "Login" }],
-  globals: [{ name: "operator_id", node: node("g/op") }],
+  globals: [{ name: "operator_id", typeSrc: "String", node: node("g/op") }],
   behaviors: [],
   events: [],
+  enums: [],
 } as unknown as ViewModel;
 
 describe("picker catalog", () => {
@@ -71,6 +73,31 @@ describe("picker catalog", () => {
     expect(a.find((x) => x.src === "scanner.clear()")?.label).toBe("Clear scanner");
     expect(fillTemplate("set local.message = …")).toEqual({ text: "set local.message = ", cursor: 20 });
     expect(fillTemplate('toast.info("…")')).toEqual({ text: 'toast.info("")', cursor: 12 });
+  });
+
+  it("offers conditions in words for the trigger's values, fields and devices (A-45)", () => {
+    const fields = {
+      ...station,
+      locals: [
+        { name: "serial", typeSrc: "String", node: node("f/serial") },
+        { name: "count", typeSrc: "Int", node: node("f/count") },
+        { name: "done", typeSrc: "Bool", node: node("f/done") },
+        { name: "job", typeSrc: "Job?", node: node("f/job") },
+      ],
+      behaviors: [...station.behaviors, { kind: "Timer", name: "refresh", node: node("b/refresh"), props: [] }],
+    } as unknown as StationView;
+    const c = conditionChoices(view, fields, "scanner.scan(code)");
+    const by = (src: string) => c.find((x) => x.src === src);
+    expect(by('code == ""')).toMatchObject({ label: "If the code is empty", group: "What the trigger gives", needsInput: false });
+    expect(by('local.serial != ""')?.label).toBe("If the serial is not empty");
+    expect(by("local.count > …")).toMatchObject({ label: "If the count is more than…", needsInput: true });
+    expect(by("not local.done")?.label).toBe("If the done is off (false)");
+    expect(by("local.job != none")?.label).toBe("If the job has a value");
+    expect(by("refresh.running")?.label).toBe("If the refresh timer is running");
+    expect(by("not refresh.running")?.label).toBe("If the refresh timer is not running");
+    // A key binder offers the key test; no trigger means no trigger values.
+    expect(conditionChoices(view, station, "scanner.hotkey(key)").find((x) => x.src === "key == Key.…")?.label).toBe("If the key is… (for example F12)");
+    expect(conditionChoices(view, station, null).some((x) => x.group === "What the trigger gives")).toBe(false);
   });
 
   it("gives quick choices for booleans and built-in enums", () => {

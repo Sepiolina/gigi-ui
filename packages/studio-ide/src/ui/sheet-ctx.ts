@@ -13,6 +13,8 @@ export interface SheetCtx {
   select(path: string): void;
   /** Actions the "+ Action" picker offers in this sheet's scope. */
   actions: readonly PickItem[];
+  /** Conditions the "+ condition" picker offers under an event with this trigger (A-45). */
+  conditions(triggerSrc: string | null): readonly PickItem[];
   /** Statement being dragged, and where it would land. */
   drag: { readonly node: NodeRef; readonly from: StmtSlot } | null;
   dropAt: StmtSlot | null;
