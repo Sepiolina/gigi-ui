@@ -1,4 +1,4 @@
-//! Human duration strings used in `station.toml` (`"250ms"`, `"5s"`, `"2m"`, `"1h"`).
+//! Human duration strings used in `instancer.toml` (`"250ms"`, `"5s"`, `"2m"`, `"1h"`).
 
 use std::time::Duration;
 

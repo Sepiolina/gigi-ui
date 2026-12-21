@@ -1,4 +1,4 @@
-//! Station boot, OS drops, Save As, assets and package updates (RFC-001 §10.2, §10.5, §9.9).
+//! Instancer boot, OS drops, Save As, assets and package updates (RFC-001 §10.2, §10.5, §9.9).
 
 mod common;
 
@@ -8,9 +8,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use common::{Collector, package_with, test_key};
-use gembarq_host::station::{
-    BootOptions, BootStage, PkgUpdate, SUPPORTED_BEHAVIORS, SUPPORTED_CAPABILITIES,
-    SUPPORTED_IR_VERSION, SaveOutcome, StationHost,
+use gembarq_host::instancer::{
+    BootOptions, BootStage, InstancerHost, PkgUpdate, SUPPORTED_BEHAVIORS, SUPPORTED_CAPABILITIES,
+    SUPPORTED_IR_VERSION, SaveOutcome,
 };
 use gembarq_host::{HttpLimits, NullSink};
 use gembarq_pkg::TrustedKeys;
@@ -37,8 +37,8 @@ fn pkg(sequence: u64) -> Vec<u8> {
     })
 }
 
-/// A station folder: `station.toml`, keystore, `pkgs/` (LAN folder) and `drop/`.
-fn station_dir(extra: &str) -> tempfile::TempDir {
+/// A station folder: `instancer.toml`, keystore, `pkgs/` (LAN folder) and `drop/`.
+fn instancer_dir(extra: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().unwrap();
     let tk = TrustedKeys {
         keys: vec![test_key().trusted_key()],
@@ -47,7 +47,7 @@ fn station_dir(extra: &str) -> tempfile::TempDir {
     std::fs::create_dir_all(dir.path().join("pkgs")).unwrap();
     std::fs::create_dir_all(dir.path().join("drop")).unwrap();
     let text = format!(
-        r#"station_id = "LINE01-ST07"
+        r#"instancer_id = "LINE01-ST07"
 kiosk = true
 
 [package]
@@ -68,13 +68,13 @@ refresh_every = "5s"
 headers = {{ "X-Api-Key" = "abc" }}
 {extra}"#
     );
-    std::fs::write(dir.path().join("station.toml"), text).unwrap();
+    std::fs::write(dir.path().join("instancer.toml"), text).unwrap();
     dir
 }
 
-fn host(dir: &Path) -> StationHost {
-    StationHost::new(BootOptions {
-        config_path: dir.join("station.toml"),
+fn host(dir: &Path) -> InstancerHost {
+    InstancerHost::new(BootOptions {
+        config_path: dir.join("instancer.toml"),
         gembarq_env: None,
         temp_root: dir.join("tmp"),
         audio: Arc::new(NullSink::default()),
@@ -84,7 +84,7 @@ fn host(dir: &Path) -> StationHost {
 }
 
 #[test]
-fn station_lists_match_the_compiler() {
+fn instancer_lists_match_the_compiler() {
     assert_eq!(SUPPORTED_IR_VERSION, gembarq_ir::IR_VERSION);
     let registry = gembarq_behaviors::DescriptorRegistry::builtin();
     let mut kinds: Vec<String> = registry
@@ -102,12 +102,12 @@ fn station_lists_match_the_compiler() {
 
 #[tokio::test]
 async fn boots_and_reports_boot_info() {
-    let dir = station_dir("");
+    let dir = instancer_dir("");
     std::fs::write(dir.path().join("pkgs/app.gembarq.pkg"), pkg(3)).unwrap();
     let host = host(dir.path());
     let st = host.boot().await.unwrap();
     let info = st.info();
-    assert_eq!(info.station_id, "LINE01-ST07");
+    assert_eq!(info.instancer_id, "LINE01-ST07");
     assert!(info.kiosk);
     assert_eq!(info.trust.level, "dev_signed");
     assert_eq!(info.trust.key_ids, vec![test_key().key_id]);
@@ -119,7 +119,7 @@ async fn boots_and_reports_boot_info() {
     let wire = serde_json::to_value(info).unwrap();
     assert!(wire.get("configView").is_some() && wire.get("assetsBase").is_some());
 
-    // Second call returns the same station.
+    // Second call returns the same instance.
     assert!(Arc::ptr_eq(&st, &host.boot().await.unwrap()));
 
     // Source gone: boots from the last-known-good cache.
@@ -135,12 +135,12 @@ async fn boot_errors_name_the_stage() {
     let dir = tempfile::tempdir().unwrap();
     let err = host(dir.path()).boot().await.unwrap_err();
     assert_eq!(err.stage, BootStage::Config);
-    assert!(err.station_id.is_none());
+    assert!(err.instancer_id.is_none());
 
-    let dir = station_dir("");
+    let dir = instancer_dir("");
     let err = host(dir.path()).boot().await.unwrap_err();
     assert_eq!(err.stage, BootStage::Package);
-    assert_eq!(err.station_id.as_deref(), Some("LINE01-ST07"));
+    assert_eq!(err.instancer_id.as_deref(), Some("LINE01-ST07"));
 
     // Unsupported behavior and capability, missing profile and config key.
     let bad = package_with(1, &entries("x"), |m| {
@@ -149,9 +149,9 @@ async fn boot_errors_name_the_stage() {
         m.requires.profiles = vec!["erp".into()];
     });
     std::fs::write(dir.path().join("pkgs/app.gembarq.pkg"), bad).unwrap();
-    let toml = std::fs::read_to_string(dir.path().join("station.toml")).unwrap();
+    let toml = std::fs::read_to_string(dir.path().join("instancer.toml")).unwrap();
     std::fs::write(
-        dir.path().join("station.toml"),
+        dir.path().join("instancer.toml"),
         toml.replace("mes_base_url = \"http://mes.local:8080/api\"\n", ""),
     )
     .unwrap();
@@ -166,19 +166,19 @@ async fn boot_errors_name_the_stage() {
     let future = package_with(1, &entries("x"), |m| {
         m.requires.runtime = ">=9.0.0".into();
     });
-    let dir = station_dir("");
+    let dir = instancer_dir("");
     std::fs::write(dir.path().join("pkgs/app.gembarq.pkg"), future).unwrap();
     let err = host(dir.path()).boot().await.unwrap_err();
     assert_eq!(err.stage, BootStage::Requirements);
     assert!(err.message.contains(">=9.0.0"), "{}", err.message);
     let wire = serde_json::to_value(&err).unwrap();
     assert_eq!(wire["stage"], "requirements");
-    assert_eq!(wire["stationId"], "LINE01-ST07");
+    assert_eq!(wire["instancerId"], "LINE01-ST07");
 }
 
 #[tokio::test]
 async fn os_drops_go_to_the_current_station_scope() {
-    let dir = station_dir("");
+    let dir = instancer_dir("");
     std::fs::write(dir.path().join("pkgs/app.gembarq.pkg"), pkg(1)).unwrap();
     let st = host(dir.path()).boot().await.unwrap();
     let file: PathBuf = dir.path().join("drop/report.csv");
@@ -221,7 +221,7 @@ async fn os_drops_go_to_the_current_station_scope() {
 
 #[tokio::test]
 async fn save_as_copies_the_handle_file() {
-    let dir = station_dir("");
+    let dir = instancer_dir("");
     std::fs::write(dir.path().join("pkgs/app.gembarq.pkg"), pkg(1)).unwrap();
     let st = host(dir.path()).boot().await.unwrap();
     st.scope_open("app", None).unwrap();
@@ -254,7 +254,7 @@ async fn save_as_copies_the_handle_file() {
 
 #[tokio::test]
 async fn assets_need_the_running_digest() {
-    let dir = station_dir("");
+    let dir = instancer_dir("");
     std::fs::write(dir.path().join("pkgs/app.gembarq.pkg"), pkg(1)).unwrap();
     let st = host(dir.path()).boot().await.unwrap();
     let digest = st
@@ -276,7 +276,7 @@ async fn assets_need_the_running_digest() {
 
 #[tokio::test]
 async fn announces_newer_packages_and_reloads() {
-    let dir = station_dir("");
+    let dir = instancer_dir("");
     std::fs::write(dir.path().join("pkgs/a.gembarq.pkg"), pkg(1)).unwrap();
     let host = host(dir.path());
     let st = host.boot().await.unwrap();

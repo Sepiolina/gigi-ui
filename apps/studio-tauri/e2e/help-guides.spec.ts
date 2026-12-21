@@ -18,7 +18,7 @@ test("help menu, the signing guide and the signing setup", async ({ page }) => {
   const guide = page.getByRole("complementary", { name: "Sign and publish a package" });
   // The dev host already has a "dev" key, and the app has no errors: two steps are done.
   await expect(guide).toContainText("Guide · 2 of 5");
-  await expect(guide.getByRole("button", { name: /Make the stations trust it/ })).toHaveAttribute("aria-current", "step");
+  await expect(guide.getByRole("button", { name: /Make the PCs trust it/ })).toHaveAttribute("aria-current", "step");
   await guide.getByRole("button", { name: "Set up signing…" }).click();
 
 
@@ -29,13 +29,13 @@ test("help menu, the signing guide and the signing setup", async ({ page }) => {
   if (shots) await setup.screenshot({ path: `${shots}/signing-key.png` });
 
   await setup.getByRole("button", { name: "Next" }).click();
-  await expect(setup.getByLabel("station.toml [trust]")).toContainText('mode     = "dev_key"');
+  await expect(setup.getByLabel("instancer.toml [trust]")).toContainText('mode     = "dev_key"');
   await setup.getByRole("button", { name: /Save trusted_keys.toml/ }).click();
   await expect(setup.getByText(/Added the key to/)).toBeVisible();
   if (shots) await setup.screenshot({ path: `${shots}/signing-trust.png` });
 
   await setup.getByRole("button", { name: "Next" }).click();
-  await expect(setup.getByRole("region", { name: "Publish and check" })).toContainText("If a station refuses the package");
+  await expect(setup.getByRole("region", { name: "Publish and check" })).toContainText("If a PC refuses the package");
   await setup.getByRole("button", { name: "Close" }).click();
 
   // Key and trust file made: the guide ticked both and moved to publishing.

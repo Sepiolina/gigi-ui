@@ -5,7 +5,7 @@
   "scopes": ["app"],
   "props": {
     "base_url": { "ty": "String", "required": true, "doc": "Start of every request URL." },
-    "auth": { "ty": "Auth", "required": false, "doc": "How requests sign in, such as profile(\"mes\") for credentials kept on the station." },
+    "auth": { "ty": "Auth", "required": false, "doc": "How requests sign in, such as profile(\"mes\") for credentials kept on the PC." },
     "timeout": { "ty": "Duration", "required": false, "doc": "Gives up on a request after this long." },
     "retry": { "ty": "{ max: Int, backoff: Duration }", "required": false, "doc": "How many times to retry a failed request, and the wait between tries." },
     "headers": { "ty": "Map<String>", "required": false, "doc": "Headers sent with every request." },

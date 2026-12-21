@@ -1,6 +1,6 @@
 [package]
-name = "gembarq-station"
-description = "Gembarq Station: Tauri v2 shell that runs verified .gembarq.pkg apps on factory PCs"
+name = "gembarq-instancer"
+description = "Gembarq Instancer: Tauri v2 shell that runs verified .gembarq.pkg apps on factory PCs"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -9,7 +9,7 @@ repository.workspace = true
 publish = false
 
 [lib]
-name = "gembarq_station"
+name = "gembarq_instancer"
 crate-type = ["rlib"]
 
 [features]

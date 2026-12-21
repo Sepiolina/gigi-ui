@@ -826,7 +826,7 @@
               "type": "string"
             },
             "name": {
-              "description": "Profile name in `station.toml` `[profiles.<name>]`.",
+              "description": "Profile name in `instancer.toml` `[profiles.<name>]`.",
               "type": "string"
             }
           },
@@ -886,7 +886,7 @@
           "type": "object"
         },
         {
-          "description": "Reference to a `config` slot resolved by the host from `station.toml`.",
+          "description": "Reference to a `config` slot resolved by the host from `instancer.toml`.",
           "properties": {
             "key": {
               "description": "Config key name.",
@@ -1028,7 +1028,7 @@
           "description": "Optional default literal expression (`null` means required at boot)."
         },
         "key": {
-          "description": "Key name looked up in `station.toml` `[config]`.",
+          "description": "Key name looked up in `instancer.toml` `[config]`.",
           "type": "string"
         },
         "slot": {

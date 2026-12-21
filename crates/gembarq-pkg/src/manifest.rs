@@ -36,7 +36,7 @@ pub struct Manifest {
     pub payload: ManifestPayload,
     /// Compiler that produced the IR.
     pub compiler: ManifestCompiler,
-    /// What the Station must provide.
+    /// What Gembarq Instancer must provide.
     pub requires: ManifestRequires,
     /// Statically known network endpoints (for allowlisting).
     pub network: ManifestNetwork,
@@ -66,7 +66,7 @@ pub struct ManifestCompiler {
     pub ir_version: u32,
 }
 
-/// Station requirements.
+/// Requirements on the Instancer that runs the package.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ManifestRequires {
     /// Compatible runtime range, e.g. `>=0.1.0, <0.2.0`.
@@ -75,7 +75,7 @@ pub struct ManifestRequires {
     pub behaviors: Vec<String>,
     /// Host capabilities.
     pub host_capabilities: Vec<String>,
-    /// `station.toml` `[config]` keys the app reads.
+    /// `instancer.toml` `[config]` keys the app reads.
     pub config_keys: Vec<String>,
     /// Credential profiles referenced by `auth = profile("…")`.
     pub profiles: Vec<String>,
@@ -101,7 +101,7 @@ pub struct ManifestApi {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ManifestBaseUrl {
-    /// Resolved from `station.toml` `[config]`.
+    /// Resolved from `instancer.toml` `[config]`.
     Config(String),
     /// Static URL.
     Literal(String),

@@ -121,7 +121,7 @@ export function previewConfig(
       if (res.ok) values[c.key] = res.value;
       else errors.push(res.message);
     } else if (c.default == null) {
-      // Required at boot on a station; any value works with the mock host.
+      // Required at boot on a PC; any value works with the mock host.
       const k = c.ty.k;
       values[c.key] =
         k === "string" ? `mock://${c.key}` : k === "bool" ? false : k === "opt" ? null : 0;

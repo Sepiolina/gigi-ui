@@ -12,10 +12,10 @@ use crate::rollback::SequenceStore;
 use crate::time::parse_rfc3339;
 use crate::{ARTIFACT_TYPE, ENVELOPE_CONTEXT, MANIFEST_SCHEMA_VERSION};
 
-/// How much a verified package is trusted; drives the Station UI (§11.5).
+/// How much a verified package is trusted; drives the Instancer UI (§11.5).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TrustLevel {
-    /// Accepted without signatures; Station shows the persistent "UNSIGNED DEV PACKAGE" pill.
+    /// Accepted without signatures; Gembarq Instancer shows the persistent "UNSIGNED DEV PACKAGE" pill.
     DevUnsigned,
     /// At least one valid signature from a trusted dev key.
     DevSigned,

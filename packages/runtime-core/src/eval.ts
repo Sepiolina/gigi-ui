@@ -482,7 +482,7 @@ function evalBuiltin(name: string, args: readonly RuntimeValue[], clock: Clock):
     case "now":
       return new Date(clock.now()).toISOString();
     case "format_time": {
-      // RFC-001 §6.1: Timestamps are UTC instants displayed in the station's local time zone.
+      // RFC-001 §6.1: Timestamps are UTC instants displayed in the PC's local time zone.
       const ts = args[0];
       const fmt = typeof args[1] === "string" ? args[1] : "HH:mm:ss";
       const date = typeof ts === "string" || typeof ts === "number" ? new Date(ts) : null;

@@ -66,7 +66,7 @@ pub enum SseEvent {
     Closed,
 }
 
-/// Receives events for one stream (a Tauri `Channel` in Station, a closure in tests).
+/// Receives events for one stream (a Tauri `Channel` in Instancer, a closure in tests).
 pub type SseSink = Arc<dyn Fn(SseEvent) + Send + Sync>;
 
 /// Reconnect timing.

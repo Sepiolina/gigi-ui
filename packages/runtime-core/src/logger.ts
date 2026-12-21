@@ -5,7 +5,7 @@ import type { Clock } from "./clock.js";
  * Runtime logging (A-38). Entries come from the author's `log.debug/info/warn/error(…)` calls
  * (category `app`) and from the runtime itself: app start and screens (`screen`), events that
  * ran, were ignored or failed (`event`), and API calls with their status and time (`api`; never
- * request or response bodies). Each entry goes to `HostBridge.log` — the Station writes it to its
+ * request or response bodies). Each entry goes to `HostBridge.log` — Gembarq Instancer writes it to its
  * rotating log files — and to listeners such as Studio's Preview log.
  */
 

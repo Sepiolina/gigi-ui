@@ -142,7 +142,7 @@ fn need_words(kind: &str) -> &'static str {
         "AudioCue" => "Speaker or buzzer",
         "Toast" => "On-screen messages",
         "InputFlow" => "Guided input order (no hardware)",
-        "Log" => "Log files on the station",
+        "Log" => "Log files on the PC",
         _ => "",
     }
 }
@@ -257,7 +257,7 @@ fn overview(
     }
 
     if !m.config.is_empty() {
-        out.push_str("## Station settings\n\nValues each station provides in its configuration (`config`).\n\n");
+        out.push_str("## Settings on each PC\n\nValues each PC provides in its configuration (`config`).\n\n");
         fields_table(&mut out, &m.config, "Default");
     }
     if !m.globals.is_empty() {

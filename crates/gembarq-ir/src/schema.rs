@@ -76,7 +76,7 @@ pub struct IrSourceMap {
 pub struct IrConfigField {
     /// Zero-based slot index.
     pub slot: u32,
-    /// Key name looked up in `station.toml` `[config]`.
+    /// Key name looked up in `instancer.toml` `[config]`.
     pub key: String,
     /// Resolved field type.
     pub ty: IrTy,
@@ -256,7 +256,7 @@ pub enum IrBaseUrl {
         /// URL string.
         value: String,
     },
-    /// Reference to a `config` slot resolved by the host from `station.toml`.
+    /// Reference to a `config` slot resolved by the host from `instancer.toml`.
     Config {
         /// Config slot index.
         slot: u32,
@@ -273,7 +273,7 @@ pub enum IrAuth {
     None,
     /// Host-managed credential profile (`auth = profile("name")`).
     Profile {
-        /// Profile name in `station.toml` `[profiles.<name>]`.
+        /// Profile name in `instancer.toml` `[profiles.<name>]`.
         name: String,
     },
     /// Dynamic in-DSL bearer token (`auth = bearer(expr)`).

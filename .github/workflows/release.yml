@@ -1,6 +1,6 @@
 name: Release
 
-# Builds Gembarq Studio, Gembarq Station and the gembarq-c compiler for Windows and Linux, and
+# Builds Gembarq Studio, Gembarq Instancer and the gembarq-c compiler for Windows and Linux, and
 # publishes them as a GitHub Release.
 #
 # - Push a tag `v*` (for example `v0.1.0-preview.1`): the release is made from that commit.
@@ -96,14 +96,14 @@ jobs:
           done
           ls -la out
 
-      - name: Build Gembarq Station
-        run: pnpm --filter @gembarq/station-app tauri build
+      - name: Build Gembarq Instancer
+        run: pnpm --filter @gembarq/instancer-app tauri build
 
       - name: Build gembarq-c
         run: cargo build --release -p gembarq-c
 
       # Bundles are collected after each app's build, with spaces in names replaced by '-'.
-      - name: Collect the Station files
+      - name: Collect the Instancer files
         shell: bash
         run: |
           mkdir -p out
@@ -156,13 +156,13 @@ jobs:
           | File | What it is |
           | --- | --- |
           | \`Gembarq-Studio_*_x64-setup.exe\` / \`.msi\` | Gembarq Studio for Windows (the IDE) |
-          | \`Gembarq-Station_*_x64-setup.exe\` / \`.msi\` | Gembarq Station for Windows (runs packages on a station PC) |
+          | \`Gembarq-Instancer_*_x64-setup.exe\` / \`.msi\` | Gembarq Instancer for Windows (runs packages on a client PC) |
           | \`*.deb\` / \`*.AppImage\` | The same two apps for Linux (Ubuntu 22.04+, Debian 12+) |
           | \`gembarq-c-windows-x64.exe\` / \`gembarq-c-linux-x64.tar.gz\` | The command-line compiler (\`check\`, \`fmt\`, \`build\`, \`pack\`, \`sign\`, …) |
           | \`SHA256SUMS.txt\` | Checksums of every file |
 
           **Not code-signed.** Windows SmartScreen may say "Windows protected your PC": choose *More info → Run anyway*.
-          Studio installs WebView2 if it is missing. Station does not (station PCs get WebView2 from IT); Windows 10 and 11 normally have it.
+          Studio installs WebView2 if it is missing. Gembarq Instancer does not (client PCs get WebView2 from IT); Windows 10 and 11 normally have it.
 
           **To try Studio:** install it, then open an example from the welcome screen (Torque log shows records kept on the PC), or open a \`.gembarq\` file and use **Preview**.
           EOF

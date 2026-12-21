@@ -16,12 +16,12 @@
     SafePointGate,
     coerceConfig,
     describeBootError,
-    installStationKeyGuards,
+    installInstancerKeyGuards,
     routeOsDrop,
   } from "./shell.js";
 
-  /** The Station-specific calls on top of `HostBridge` (implemented by `TauriHost`). */
-  export interface StationHostApi extends HostBridge {
+  /** The Instancer-specific calls on top of `HostBridge` (implemented by `TauriHost`). */
+  export interface InstancerHostApi extends HostBridge {
     readonly inflightRequests: number;
     boot(): Promise<{ ok: true; info: BootInfo } | { ok: false; error: BootError }>;
     pkgStatus(onUpdate: (u: PkgUpdate) => void): Promise<PackageInfo>;
@@ -30,7 +30,7 @@
   }
 
   interface Props {
-    host: StationHostApi;
+    host: InstancerHostApi;
     /** Idle time before a pending package update is applied (D-21). */
     reloadIdleMs?: number;
   }
@@ -62,7 +62,7 @@
       config = coerceConfig(ir, res.info.configView);
     } catch (e) {
       const message = e instanceof ConfigValueError ? e.message : String(e);
-      view = { kind: "error", error: { stage: "config", message, stationId: res.info.stationId } };
+      view = { kind: "error", error: { stage: "config", message, instancerId: res.info.instancerId } };
       return;
     }
     const runtime = new GembarqRuntime({
@@ -105,7 +105,7 @@
   }
 
   $effect(() => {
-    const offKeys = installStationKeyGuards(document);
+    const offKeys = installInstancerKeyGuards(document);
     const onInput = () => gate.noteInput();
     document.addEventListener("keydown", onInput, { capture: true });
     document.addEventListener("pointerdown", onInput, { capture: true });
@@ -135,18 +135,18 @@
 </script>
 
 {#if view.kind === "booting"}
-  <div class="station-screen" data-testid="booting">
+  <div class="instancer-screen" data-testid="booting">
     <div class="spinner" aria-hidden="true"></div>
-    <p>Starting Gembarq Station…</p>
+    <p>Starting Gembarq Instancer…</p>
   </div>
 {:else if view.kind === "error"}
   {@const d = describeBootError(view.error)}
-  <div class="station-screen error" role="alert" data-testid="boot-error">
+  <div class="instancer-screen error" role="alert" data-testid="boot-error">
     <h1>⚠ {d.title}</h1>
     <p class="message">{view.error.message}</p>
     <p>{d.hint}</p>
     <dl>
-      {#if view.error.stationId}<dt>Station</dt><dd>{view.error.stationId}</dd>{/if}
+      {#if view.error.instancerId}<dt>PC</dt><dd>{view.error.instancerId}</dd>{/if}
       {#if view.error.configPath}<dt>Configuration</dt><dd>{view.error.configPath}</dd>{/if}
       <dt>Stage</dt><dd>{view.error.stage}</dd>
     </dl>
@@ -159,9 +159,9 @@
     {dropRegistry}
   />
   {#if notice || pendingUpdate}
-    <div class="station-bar" role="status" data-testid="station-bar">
+    <div class="instancer-bar" role="status" data-testid="instancer-bar">
       {#if notice}<span>{notice}</span>{/if}
-      {#if pendingUpdate}<span>Update {pendingUpdate} will be applied when the station is idle.</span>{/if}
+      {#if pendingUpdate}<span>Update {pendingUpdate} will be applied when the app is idle.</span>{/if}
     </div>
   {/if}
 {/if}
@@ -174,7 +174,7 @@
     color: #e2e8f0;
     font-family: "Noto Sans Thai", "Noto Sans", "Segoe UI", system-ui, sans-serif;
   }
-  .station-screen {
+  .instancer-screen {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -234,7 +234,7 @@
       transform: rotate(360deg);
     }
   }
-  .station-bar {
+  .instancer-bar {
     position: fixed;
     left: 0;
     right: 0;

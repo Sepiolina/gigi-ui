@@ -146,7 +146,7 @@ export const GUIDES: readonly Guide[] = [
         id: "declare",
         title: "Declare the API",
         body: [
-          "APIs are written in code: an api block names the service, its base URL (usually a config field, so each station sets its own) and one line per endpoint with its method, path, request and response types.",
+          "APIs are written in code: an api block names the service, its base URL (usually a config field, so each PC sets its own) and one line per endpoint with its method, path, request and response types.",
         ],
         action: { label: "Show the code", run: "show-code" },
         done: (c) => !!c.view && endpointsOf(c.view).length > 0,
@@ -185,22 +185,22 @@ export const GUIDES: readonly Guide[] = [
   {
     id: "sign_publish",
     title: "Sign and publish a package",
-    blurb: "Create a signing key, make stations trust it, and ship a signed package",
+    blurb: "Create a signing key, make PCs trust it, and ship a signed package",
     steps: [
       {
         id: "key",
         title: "Create a signing key",
         body: [
-          "Stations only run packages signed by a key they trust. Studio creates the key in your user folder, never in the project, so it cannot end up in Git.",
+          "PCs only run packages signed by a key they trust. Studio creates the key in your user folder, never in the project, so it cannot end up in Git.",
         ],
         action: { label: "Set up signing…", run: "signing" },
         done: (c) => c.keys > 0,
       },
       {
         id: "trust",
-        title: "Make the stations trust it",
+        title: "Make the PCs trust it",
         body: [
-          "Each station needs the key's public half in its trusted_keys.toml and the key id in station.toml. The signing setup writes the file for you (to a USB stick or a shared folder) and gives you the lines to paste.",
+          "Each PC that runs Gembarq Instancer needs the key's public half in its trusted_keys.toml and the key id in instancer.toml. The signing setup writes the file for you (to a USB stick or a shared folder) and gives you the lines to paste.",
         ],
         action: { label: "Set up signing…", run: "signing" },
         done: (c) => c.trustSaved,
@@ -218,17 +218,17 @@ export const GUIDES: readonly Guide[] = [
         id: "publish",
         title: "Publish signed",
         body: [
-          "Choose the LAN share your stations poll (or a folder), pick your key under “Sign with”, and publish. Leave the sequence number automatic: stations refuse a package older than the one they run.",
+          "Choose the LAN share your PCs poll (or a folder), pick your key under “Sign with”, and publish. Leave the sequence number automatic: PCs refuse a package older than the one they run.",
         ],
         action: { label: "Publish…", run: "publish" },
         done: (c) => c.published,
       },
       {
         id: "station",
-        title: "Check it on a station",
+        title: "Check it on a PC",
         body: [
-          "The station picks up the package at its next poll. A signed package runs without the “UNSIGNED DEV PACKAGE” pill, and the station's log records its version, sequence and trust level. To check a package by hand, run gembarq-c verify with your trusted_keys.toml: it prints “DEV-SIGNED · key dev:…”.",
-          "If the station refuses the package, the signing setup lists the usual reasons and fixes.",
+          "Gembarq Instancer picks up the package at its next poll. A signed package runs without the “UNSIGNED DEV PACKAGE” pill, and its log records its version, sequence and trust level. To check a package by hand, run gembarq-c verify with your trusted_keys.toml: it prints “DEV-SIGNED · key dev:…”.",
+          "If a PC refuses the package, the signing setup lists the usual reasons and fixes.",
         ],
       },
     ],

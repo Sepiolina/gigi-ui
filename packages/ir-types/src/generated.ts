@@ -16,7 +16,7 @@ export type IrAuth =
   | {
       kind: "profile";
       /**
-       * Profile name in `station.toml` `[profiles.<name>]`.
+       * Profile name in `instancer.toml` `[profiles.<name>]`.
        */
       name: string;
     }
@@ -1459,7 +1459,7 @@ export interface IrConfigField {
    */
   default?: IrExpr | null;
   /**
-   * Key name looked up in `station.toml` `[config]`.
+   * Key name looked up in `instancer.toml` `[config]`.
    */
   key: string;
   /**

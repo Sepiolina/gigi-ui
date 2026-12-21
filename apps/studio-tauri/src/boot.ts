@@ -73,7 +73,7 @@ export const EXAMPLES: readonly StudioExample[] = [
   {
     id: "torque_log",
     title: "Torque log (records on the PC)",
-    blurb: "Checks saved on the station PC without a server, shown in a table and exported to CSV",
+    blurb: "Checks saved on the PC without a server, shown in a table and exported to CSV",
     load: async () => ({
       source: (await import("../../../examples/torque_log.gembarq?raw")).default,
       mocks: (await import("../../../examples/torque_log.mocks.json?raw")).default,

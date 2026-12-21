@@ -322,7 +322,7 @@ fn denied(message: impl Into<String>) -> HttpError {
 
 impl HttpEngine {
     /// Creates an engine. `profiles` are the credential profiles the app may use (those defined
-    /// in `station.toml` and, when known, listed in the manifest's `requires.profiles`).
+    /// in `instancer.toml` and, when known, listed in the manifest's `requires.profiles`).
     #[must_use]
     pub fn new(
         policy: NetworkPolicy,
@@ -395,7 +395,7 @@ impl HttpEngine {
             AuthSpec::Profile { name } => {
                 if !self.profiles.contains(name) {
                     return Err(denied(format!(
-                        "credential profile `{name}` is not available on this station"
+                        "credential profile `{name}` is not available on this PC"
                     )));
                 }
                 Some(name.clone())

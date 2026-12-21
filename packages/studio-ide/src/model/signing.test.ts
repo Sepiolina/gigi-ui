@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cliSigningSteps, keyNameProblem, stationTrustToml, suggestKeyName } from "./signing.js";
+import { cliSigningSteps, keyNameProblem, instancerTrustToml, suggestKeyName } from "./signing.js";
 
 describe("signing helpers (A-34)", () => {
   it("checks key names like gembarq-c keygen", () => {
@@ -16,7 +16,7 @@ describe("signing helpers (A-34)", () => {
   });
 
   it("writes the station [trust] table", () => {
-    const toml = stationTrustToml(["dev:0011223344556677", "dev:8899aabbccddeeff"]);
+    const toml = instancerTrustToml(["dev:0011223344556677", "dev:8899aabbccddeeff"]);
     expect(toml).toContain('mode     = "dev_key"');
     expect(toml).toContain('keys     = ["dev:0011223344556677", "dev:8899aabbccddeeff"]');
     expect(toml).toContain('keystore = "trusted_keys.toml"');

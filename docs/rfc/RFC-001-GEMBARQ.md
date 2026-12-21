@@ -1,4 +1,4 @@
-# RFC-001 — `gembarq`: Gembarq Studio, `gembarq-c` and Gembarq Station
+# RFC-001 — `gembarq`: Gembarq Studio, `gembarq-c` and Gembarq Instancer
 
 | Field | Value |
 |---|---|
@@ -25,7 +25,7 @@
 7. [Compiler Pipeline: CST → AST → HIR → IR](#7-compiler-pipeline-cst--ast--hir--ir)
 8. [Gembarq Studio & Visual ↔ Text Bi-Directional Sync](#8-gembarq-studio--visual--text-bi-directional-sync)
 9. [Event Sheet Runtime Semantics](#9-event-sheet-runtime-semantics)
-10. [Station Host: Tauri v2 IPC, Behaviors & Plugins](#10-station-host-tauri-v2-ipc-behaviors--plugins)
+10. [Instancer Host: Tauri v2 IPC, Behaviors & Plugins](#10-instancer-host-tauri-v2-ipc-behaviors--plugins)
 11. [`.gembarq.pkg` Envelope, Trust & Package Sources](#11-gembarqpkg-envelope-trust--package-sources)
 12. [Decisions Needed](#12-decisions-needed)
 13. [Incremental PR Breakdown (Milestones U1–U5)](#13-incremental-pr-breakdown-milestones-u1u5)
@@ -43,7 +43,7 @@
 |---|---|---|
 | **Gembarq Studio** | Construct-3-style visual IDE: Layout Canvas, Behaviors & Data Inspector, Event Sheet editor, synced text view, Live Preview with a REST Mock Simulator. | Svelte 5 + TS, compiler via WASM, desktop shell via Tauri v2 |
 | **`gembarq-c`** | Lossless parser, formatter, type checker, isolation verifier, IR lowerer, packager/signer for the `.gembarq` DSL. | Rust (CLI + library + WASM) |
-| **Gembarq Station** | Thin desktop client that loads a verified `.gembarq.pkg`, interprets its IR and talks to REST APIs via the Rust host. | Tauri v2 (Rust) + Svelte 5 renderer |
+| **Gembarq Instancer** | Thin desktop client installed once on each client PC: it loads a verified `.gembarq.pkg`, runs an instance of the app by interpreting its IR, and talks to REST APIs via the Rust host. Called Gembarq Station before A-46; "station" now means only a screen of an app. | Tauri v2 (Rust) + Svelte 5 renderer |
 
 ### 1.1 Goals (v1)
 
@@ -56,7 +56,7 @@
 
 ### 1.2 Success Criteria for v1
 
-1. Both reference apps (Appendices A and B) compile, are signed with a dev key, and run on Gembarq Station on Windows and Linux against a local mock REST server.
+1. Both reference apps (Appendices A and B) compile, are signed with a dev key, and run on Gembarq Instancer on Windows and Linux against a local mock REST server.
 2. The conformance suite shows: double-scan dropped under `drop_if_busy`; all station-local timers, requests and listeners are cancelled on `station.exit`; stale responses after exit are never applied.
 3. Round-trip guarantee: for every fixture, `print(parse(text)) == text` byte-for-byte, and a Studio edit changes only the text of the edited node.
 
@@ -67,7 +67,7 @@
 | Non-goal (v1) | Rationale / extension path |
 |---|---|
 | PLC, Modbus, RS-232 serial, ZPL/label printers | Out of scope. The behavior plugin architecture (§10.9) lets someone add them later as separate plugins without changing the core. |
-| OS-level keyboard hooks / global hotkeys outside the app window | Not needed for wedge scanners or F-keys while the Station has focus (D-10). |
+| OS-level keyboard hooks / global hotkeys outside the app window | Not needed for wedge scanners or F-keys while the Instancer has focus (D-10). |
 | Remote package hub, CECI mTLS, CA-backed signatures | Deferred to CECI. The seams and envelope are shaped for them now. |
 | Arbitrary user JavaScript inside apps | Packages hold **IR, not code**. This keeps the attack surface and the review effort bounded. |
 | Multi-window apps, offline data sync, local databases | Not needed by current workflows. Revisit after v1. |
@@ -93,7 +93,7 @@ flowchart LR
     Pkg[".gembarq.pkg (signed envelope + IR payload)"]
   end
 
-  subgraph Station["Gembarq Station (factory PC)"]
+  subgraph Instancer["Gembarq Instancer (factory PC)"]
     subgraph Rust["Tauri v2 Rust host"]
       PS["PackageSource seam"]
       TV["TrustVerifier seam"]
@@ -118,7 +118,7 @@ flowchart LR
 
 ### 3.1 Key architectural choices
 
-1. **IR interpretation, not code generation.** `gembarq-c` lowers `.gembarq` to a versioned JSON IR. The TS `runtime-core` interprets that IR. Why: no `eval` (strict CSP), a package carries no executable code, Studio preview and Station run the exact same interpreter, and the IR is easy to sign and diff.
+1. **IR interpretation, not code generation.** `gembarq-c` lowers `.gembarq` to a versioned JSON IR. The TS `runtime-core` interprets that IR. Why: no `eval` (strict CSP), a package carries no executable code, Studio preview and Gembarq Instancer run the exact same interpreter, and the IR is easy to sign and diff.
 2. **Rust host owns every side effect.** HTTP, files, dialogs, folder watching and audio all go through IPC to `gembarq-host`. The webview cannot reach the network (CSP `connect-src` is limited to IPC). It also cannot reach any API the package did not declare (§10.4).
 3. **Framework-agnostic runtime core.** The scheduler, the concurrency policies and the lifecycle live in `packages/runtime-core` (plain TS). It can be tested in Node with a fake clock and a fake host. Svelte is only the renderer.
 4. **One grammar implementation.** Parsing, formatting, highlighting (semantic tokens), diagnostics and visual edits all come from the same Rust crate, compiled to WASM for Studio.
@@ -136,7 +136,7 @@ Trait sketches (normative shape, details may change in PR review):
 ```rust
 #[async_trait]
 pub trait PackageSource: Send + Sync {
-    fn describe(&self) -> SourceInfo;                                  // shown in Station "About" + logs
+    fn describe(&self) -> SourceInfo;                                  // shown in Instancer "About" + logs
     async fn fetch(&self, station: &StationId) -> Result<RawPackage, SourceError>;
     /// Optional push/poll channel announcing a newer package (LAN folder polling today, CECI SSE later).
     fn updates(&self, station: &StationId) -> Option<BoxStream<'static, UpdateNotice>>;
@@ -149,7 +149,7 @@ pub trait TrustVerifier: Send + Sync {
 
 #[async_trait]
 pub trait ApiTransport: Send + Sync {
-    fn describe(&self) -> String;                                      // shown in Station "About" + logs
+    fn describe(&self) -> String;                                      // shown in Instancer "About" + logs
     /// Response head plus a streaming body (`TransportResponse.body: BoxStream<Result<Bytes, _>>`).
     /// Downloads, size caps and SSE all read that body, so there is no separate `open_stream` (A-6).
     async fn send(&self, req: PreparedRequest, cancel: CancellationToken)
@@ -181,7 +181,7 @@ gembarq/
 │  ├─ gembarq-edit/                 # Studio edit-command engine: semantic commands → minimal text edits on the CST
 │  ├─ gembarq-pkg/                  # envelope, JCS canonicalization, blake3, Ed25519 (+alg registry), TrustVerifier impls
 │  ├─ gembarq-host/                 # Tauri-agnostic host services: ApiTransport, HttpClient engine, file handles,
-│  │                               #   watcher, audio, scope registry, PackageSource impls, station.toml config
+│  │                               #   watcher, audio, scope registry, PackageSource impls, instancer.toml config
 │  ├─ gembarq-c/                    # CLI binary: check | fmt | build | pack | sign | verify | keygen | inspect
 │  └─ gembarq-wasm/                 # wasm-bindgen facade over syntax/sema/ir/edit for Studio (runs in a Web Worker)
 │
@@ -195,7 +195,7 @@ gembarq/
 │  └─ studio-ide/                  # @gembarq/studio-ide — the Studio Svelte 5 app (canvas, inspector, sheets, text, preview)
 │
 ├─ apps/
-│  ├─ station-tauri/               # Gembarq Station: src-tauri (Rust, thin commands over gembarq-host) + tiny Svelte entry
+│  ├─ instancer-tauri/               # Gembarq Instancer: src-tauri (Rust, thin commands over gembarq-host) + tiny Svelte entry
 │  └─ studio-tauri/                # Gembarq Studio desktop shell: src-tauri + mounts @gembarq/studio-ide
 │
 ├─ examples/
@@ -225,7 +225,7 @@ flowchart TD
   edit --> wasm["gembarq-wasm"]
   ir --> wasm
   pkg --> host["gembarq-host"]
-  host --> station["apps/station-tauri"]
+  host --> station["apps/instancer-tauri"]
   irt["@gembarq/ir-types"] --> rc["@gembarq/runtime-core"]
   hb["@gembarq/host-bridge"] --> rc
   rc --> rsv["@gembarq/runtime-svelte"]
@@ -458,7 +458,7 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 | `KeyInput` | app / station | `hotkeys: [Key…]`, `wedge: { prefix?, suffix, min_length, max_gap }` | `hotkey(key)`, `scan(code)` | `clear()` | — |
 | `audio` (singleton `AudioCue`) | app | `volume` | — | `play(Cue)` | — |
 | `toast` (singleton `Toast`) | app | `position`, `duration` | — | `info/success/warn/error(msg)` | — |
-| `log` (singleton `Log`, A-38) | app | — | — | `info/warn/error/debug(msg)`, written to the station log (§10.11) | — |
+| `log` (singleton `Log`, A-38) | app | — | — | `info/warn/error/debug(msg)`, written to the instancer log (§10.11) | — |
 | `InputFlow` (A-31) | station | `steps: [widget…]`, `auto_advance`, `back_on_empty`, `reopen_done` | `completed`, `step_changed(step)` | `next()`, `back()`, `restart()` | `step: Int`, `done: Bool` |
 | `RecordStore` (A-44) | app / station | `file: "plain_name"`, `rows: local.records` (a `List` of a record type), `show` | — | *`add(row)` → `Result<Unit, FileError>`*, *`export(name)` → `Result<SaveOutcome, FileError>`* | `count: Int` |
 
@@ -706,7 +706,7 @@ flowchart LR
 - **Shell layout** (A-27): an activity bar toggles the project tree (outline), Problems and the Inspector. The outline and Inspector collapse and resize; Code, Problems and the preview Trace share one resizable bottom panel. **Design / Split / Code** view modes choose between the visual panes, both, or the text view alone. A status bar shows the file, saved state, error and warning counts, the station and the host. The layout is saved per user in `localStorage`.
 - **Look and navigation** (A-29): one set of design tokens drives every pane, in a light and a dark theme (or follow the OS). The top bar holds the file and edit actions as icon buttons, the Layout / Events / Preview navigation in the centre, and the view mode, theme and Publish on the right. The outline has icons and a filter; the widget palette folds away for a wider canvas. Studio's element styles never reach the app on the canvas.
 - **Pickers** (A-28): the widget palette, the Event Sheet's **+ Event** / **+ Action** and the Inspector use plain-language names and one-line descriptions from a UI-only catalog, with search and keyboard selection. A pick produces source text for the existing edit commands, so the file format and the edit contract are unchanged; "Write it as code instead" keeps text entry. The Inspector shows written, required and common props first, folds the rest, and offers dropdowns for `Bool` and built-in enums.
-- **Preview** runs in an isolated iframe with the same runtime as Station and a `MockHost` (§8.5). App CSS and state cannot leak into the IDE.
+- **Preview** runs in an isolated iframe with the same runtime as Gembarq Instancer and a `MockHost` (§8.5). App CSS and state cannot leak into the IDE.
 - **Quick fixes** (A-32):
   - **Undo everywhere:** Ctrl+Z, and Ctrl+Y or Ctrl+Shift+Z, undo and redo from the canvas, the Event Sheet and the Inspector, not only in the code editor. A text field being typed in keeps its own undo.
   - **First run:** Studio opens in **Design** view, so the canvas gets the whole middle column. Opening Preview shows its Trace and opens the bottom panel if needed; leaving Preview puts the panel back as it was.
@@ -728,7 +728,7 @@ flowchart LR
 - **Help and guides** (A-34):
   - **Help menu:** a "?" button in the top bar (or F1) lists the step-by-step guides, **Set up signing…**, keyboard shortcuts, the example apps and **About** (version, where keys and station settings live). The keyboard-shortcuts button moves into this menu.
   - **Step-by-step guides:** a panel beside the work (not a modal) with numbered steps. Each step says what to do and may offer a button that does it (open the new-project dialog, add a screen, switch pane, save, open Publish or the signing setup, open an example). Steps tick themselves off when the app shows them done (an app is open, a second station exists, an event exists, every endpoint has a mock, a key exists, a package was published) or by hand; ticks are kept per guide (`gembarq.studio.guide:<id>`). Guides: *Build your first station*, *Call an API with mock answers*, *Sign and publish a package*, *Lead operators through fields*. The welcome screen lists them under "Learn step by step".
-  - **Signing setup:** three steps. (1) Create or pick a key: Studio writes `<name>.ed25519` (owner-only on Unix) and `<name>.trusted_keys.toml` to the user's key folder, as `gembarq-c keygen --name <name>` does, and refuses a name in use. (2) Trust it on stations: **Save trusted_keys.toml to a folder…** writes the public key to a chosen folder (a USB stick or share), adding it to a `trusted_keys.toml` already there; the dialog also shows that file and the `station.toml` `[trust]` table (`mode = "dev_key"`, the key id, `keystore`) with Copy buttons and the station config folders. (3) Publish and check, with the usual refusals and their fixes (key not trusted, lower sequence, unsigned in production, lost or leaked key). Without key management (browser dev mode) it shows the `gembarq-c keygen / pack / verify` commands. Publish links to it when there is no key, when "Unsigned" is chosen, and to set up stations for the chosen key. Desktop commands: `key_folder`, `create_signing_key`, `key_trust`, `save_trust_file`.
+  - **Signing setup:** three steps. (1) Create or pick a key: Studio writes `<name>.ed25519` (owner-only on Unix) and `<name>.trusted_keys.toml` to the user's key folder, as `gembarq-c keygen --name <name>` does, and refuses a name in use. (2) Trust it on PCs: **Save trusted_keys.toml to a folder…** writes the public key to a chosen folder (a USB stick or share), adding it to a `trusted_keys.toml` already there; the dialog also shows that file and the `instancer.toml` `[trust]` table (`mode = "dev_key"`, the key id, `keystore`) with Copy buttons and the Instancer config folders. (3) Publish and check, with the usual refusals and their fixes (key not trusted, lower sequence, unsigned in production, lost or leaked key). Without key management (browser dev mode) it shows the `gembarq-c keygen / pack / verify` commands. Publish links to it when there is no key, when "Unsigned" is chosen, and to set up PCs for the chosen key. Desktop commands: `key_folder`, `create_signing_key`, `key_trust`, `save_trust_file`.
 - **Diagrams and generated docs** (A-35):
   - **Model:** `gembarq-edit` builds a `FlowModel` from the CST (stations, widgets, InputFlow fields, events with their trigger, policy and steps, API endpoints, behaviors, `///` descriptions, each with its `NodeRef` and span). Diagrams are computed from it, never stored, so they always match the text. `diagram_index` lists them and `diagram(id)` returns boxes (`screen`, `event`, `action`, `decision`, `call`, `set`, `goto`, `state`, `input`, `end`), arrows, optional lanes and foldable groups; `collapse` folds groups and `mermaid` writes Mermaid flowchart text. Kinds: **app map** (screens, `goto` arrows, the start screen and app-wide events), **event flowchart** (one per event: trigger, policy, steps, branches on `match`/`if`, calls and their results), **swimlane** per screen (lanes Operator, Screen, Devices, one per API; repeated identical steps merge as "×N"), **state diagram** per enum-typed `local`/`global` field (transitions from `set` statements, following each path in order), **field order** per InputFlow (Enter / auto-advance arrows, dashed Backspace arrows back).
   - **Diagrams tab:** the list is grouped Whole app / per screen and starts on the screen shown on the canvas. Layout runs in the browser (ELK layered for flowcharts and maps, a fixed lane grid for swimlanes, a straight chain for field orders). Boxes are keyboard-reachable buttons; clicking selects what they stand for (Inspector and outline follow), double-click or "Show in code" reveals the text. Groups fold and unfold (kept per diagram for the session). Boxes that hold a diagnostic get a red or amber dot. Toolbar: Fold all / Unfold all, zoom, Fit (Ctrl+0), Export as SVG, PNG, Mermaid file or copied Mermaid (desktop: `export_file`). Diagrams are read-only in v1.
@@ -739,7 +739,7 @@ flowchart LR
   - **Problems:** each problem shows its help line ("Fix: …", backticked names as code), a **What does E2001 mean?** button that opens the explain page (WASM `explain`), and fix-its as before; problem dots show the same. The **Strict checks** toggle in the Problems header turns W50xx warnings into errors in the panel, dots and counts (`gembarq.studio.strict`; the store re-publishes its snapshot).
   - **Helper:** rewrites **one event** from a sentence. Entry points: **Ask the helper…** in the Inspector for a selected event, and **Fix with helper** on a problem dot for an error inside an event that has no fix-it (it starts as "Fix this problem: …"). The prompt is a short language sheet plus the names in scope with their types (screen locals, widgets, behaviors, globals, config, APIs with endpoint signatures, enums, types, screens for `goto`) and the event as written. The answer's first ```gembarq block replaces the event (re-indented), the whole file is compiled under a scratch URI, and syntax errors anywhere or errors inside the event go back to the model as "line N of the event: message (fix: help)"; at most three answers. A compiling answer shows as a line diff; **Apply** is one undoable edit and is refused if the file changed meanwhile. Nothing is sent until the author asks, and nothing is changed until Apply.
   - **Model server:** any OpenAI-compatible `/chat/completions` server **on this computer** (default `http://localhost:11434/v1`, Ollama; llama.cpp's `llama-server` works too), saved as `gembarq.studio.helper`. Other hosts are refused in Studio and in the desktop command `helper_chat`, which posts with redirects and proxies turned off (the Studio page itself cannot reach the network). Browser dev mode posts directly, so Ollama needs `OLLAMA_ORIGINS` set to the page's origin. The memory host answers from a scripted queue for tests.
-- **Log tab** (A-38): the bottom panel's **Log** tab shows what the Preview's app would write to the station log, with every category at debug: time since start, level, category, the line and its fields. A filter box, **Show** (lowest level shown, default info), **From** (App, Screens, Events, API), Follow, Copy and Clear; the tab's badge counts errors, or else warnings. The Event Sheet reads `log.warn(x)` as "Log a warning x", and **+ Action** offers "Log: write a line / warning / error / detail".
+- **Log tab** (A-38): the bottom panel's **Log** tab shows what the Preview's app would write to the instancer log, with every category at debug: time since start, level, category, the line and its fields. A filter box, **Show** (lowest level shown, default info), **From** (App, Screens, Events, API), Follow, Copy and Clear; the tab's badge counts errors, or else warnings. The Event Sheet reads `log.warn(x)` as "Log a warning x", and **+ Action** offers "Log: write a line / warning / error / detail".
 - **Room to work** (A-39): the shell gives the work area the space at a 1366×768 factory monitor.
   - **Inspector on demand:** it starts hidden. Picking a widget, event, field or outline row (or a Trace row) opens it, and it stays open until **Hide inspector** or Ctrl+Alt+B. The text cursor following a node selects it without opening the Inspector. On Diagrams it shows only after a box is picked there; Preview never shows it.
   - **Add from the outline:** the outline's Global state, App behaviors, and each screen's Local state and Behaviors headings carry a **+** button ("Add a global field", "Add a behavior to ShopFloor", …). It opens the matching form in the Inspector with a Cancel button; the Inspector's own panels offer the same as small buttons instead of always-open forms. Global state and App behaviors show even when empty.
@@ -993,7 +993,7 @@ A station-local `Timer` can never fire after exit: it is cleared in step 3, and 
 
 ### 9.9 Package reload
 
-When a `PackageSource` announces a new verified package, Station applies it at the next **safe point** (D-21): the current station is idle (no busy handlers and no HTTP request in flight) and no key or pointer input has arrived for 30 seconds, or the station switches. The host verifies the new package without accepting it (no anti-rollback write) before it announces `update_available`; `pkg_apply` then shuts the running package down and the next `boot` fetches, verifies and accepts it (A-11). A reload is a full app-scope teardown, and globals are reset. Persisting selected globals across reloads is a post-v1 option.
+When a `PackageSource` announces a new verified package, Instancer applies it at the next **safe point** (D-21): the current station is idle (no busy handlers and no HTTP request in flight) and no key or pointer input has arrived for 30 seconds, or the station switches. The host verifies the new package without accepting it (no anti-rollback write) before it announces `update_available`; `pkg_apply` then shuts the running package down and the next `boot` fetches, verifies and accepts it (A-11). A reload is a full app-scope teardown, and globals are reset. Persisting selected globals across reloads is a post-v1 option.
 
 ### 9.10 Determinism & testing hooks
 
@@ -1018,23 +1018,25 @@ The renderer shows the step number in a chip before the label (a lock when locke
 
 ---
 
-## 10. Station Host: Tauri v2 IPC, Behaviors & Plugins
+## 10. Instancer Host: Tauri v2 IPC, Behaviors & Plugins
 
 ### 10.1 Structure
 
-- `apps/station-tauri/src-tauri` is a **thin adapter**. It builds the Tauri app, registers a single internal Tauri plugin `gembarq-host`, and maps each command onto `gembarq-host` services. The target is under 500 lines of Rust in this crate.
-- `crates/gembarq-host` holds all logic (Tokio, reqwest, notify, rodio) behind traits. It is fully testable with `cargo test` against `examples/mock-server`. The boot sequence, `BootInfo`, OS-drop registration, Save As copies and package update checks live in `gembarq-host::station` (`StationHost`), so the adapter only adds windows, native dialogs, `Channel`s and the asset scheme (A-12).
+> **Naming (A-46).** The program on the client PC is **Gembarq Instancer**; a **station** is a screen of an app (`station Name { … }`). Its machine config is `instancer.toml` with `instancer_id`, its log `instancer.log`, its folder `apps/instancer-tauri`, its crate `gembarq-instancer` and its host types `Instancer`, `InstancerHost` and `InstancerConfig`. A PC set up before A-46 keeps working: `station.toml` is read when there is no `instancer.toml` beside it, `GEMBARQ_STATION_TOML` still points to the file, and `station_id` is read as `instancer_id`. The bundle identifier is now `com.gembarq.instancer`, so the new installer installs beside the old Gembarq Station rather than over it (uninstall the old one), and the log folder moves with it. The signed package format keeps its reserved `targets.station_selector` key unchanged.
+
+- `apps/instancer-tauri/src-tauri` is a **thin adapter**. It builds the Tauri app, registers a single internal Tauri plugin `gembarq-host`, and maps each command onto `gembarq-host` services. The target is under 500 lines of Rust in this crate.
+- `crates/gembarq-host` holds all logic (Tokio, reqwest, notify, rodio) behind traits. It is fully testable with `cargo test` against `examples/mock-server`. The boot sequence, `BootInfo`, OS-drop registration, Save As copies and package update checks live in `gembarq-host::instancer` (`InstancerHost`), so the adapter only adds windows, native dialogs, `Channel`s and the asset scheme (A-12).
 - The webview gets only `@gembarq/host-bridge`'s `TauriHost`, which wraps `invoke('plugin:gembarq-host|…')` and `Channel`s. `runtime-core` sees only the `HostBridge` interface.
 
 ### 10.2 Boot sequence
 
-1. Load `station.toml` (machine-wide; §10.11). Initialize logging from its `[log]` table (rotating files, levels per category, A-38). A `[log]` table that does not parse stops the boot like any other config error; a `station.toml` that cannot be read at all leaves logging on its defaults and logs why.
+1. Load `instancer.toml` (machine-wide; §10.11). Initialize logging from its `[log]` table (rotating files, levels per category, A-38). A `[log]` table that does not parse stops the boot like any other config error; a `instancer.toml` that cannot be read at all leaves logging on its defaults and logs why.
 2. Build the seams from config: `PackageSource`, `TrustVerifier`, `ApiTransport` (+ credential profiles).
 3. `PackageSource.fetch` → `TrustVerifier.verify` (§11.4) → check `requires` (runtime range, behaviors, host capabilities) → resolve `config` keys (missing required key = boot error screen, not a crash).
 4. Build the **network allowlist** from the manifest's declared APIs plus the resolved `base_url`s.
-5. Show the window. The webview loads the bundled runtime (`tauri://` assets). It calls `boot` → `BootInfo { ir, trust: { level, keyIds }, configView, assetsBase, package, stationId, kiosk, transport }`, or a `BootError { stage, message, stationId?, configPath }` that the Station shows on an error screen with a Retry button. Package assets (audio, images) are served through a custom URI scheme at `gembarq-asset://localhost/<digest hex>/<path>` (`http://gembarq-asset.localhost/<digest hex>/<path>` on Windows, where WebView2 maps custom schemes to `http://<scheme>.localhost`); a request for another package's digest gets 404 (A-10).
+5. Show the window. The webview loads the bundled runtime (`tauri://` assets). It calls `boot` → `BootInfo { ir, trust: { level, keyIds }, configView, assetsBase, package, stationId, kiosk, transport }`, or a `BootError { stage, message, stationId?, configPath }` that the Instancer shows on an error screen with a Retry button. Package assets (audio, images) are served through a custom URI scheme at `gembarq-asset://localhost/<digest hex>/<path>` (`http://gembarq-asset.localhost/<digest hex>/<path>` on Windows, where WebView2 maps custom schemes to `http://<scheme>.localhost`); a request for another package's digest gets 404 (A-10).
 6. `runtime-core` starts the app scope (`app.start`), then enters the `start` station.
-7. If `trust.level == DevUnsigned`, a persistent **"UNSIGNED DEV PACKAGE"** pill is shown in Station chrome. The runtime enforces it and app code cannot hide it.
+7. If `trust.level == DevUnsigned`, a persistent **"UNSIGNED DEV PACKAGE"** pill is shown in Instancer chrome. The runtime enforces it and app code cannot hide it.
 
 ### 10.3 IPC catalogue (`plugin:gembarq-host|…`)
 
@@ -1067,7 +1069,7 @@ The renderer shows the step number in a chip before the label (a lock when locke
 HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: "/scans",
                   query, headers, body: Json | Multipart{parts: [Json | FileHandle]} | None,
                   response: Json | Bytes | File | Unit, timeout_ms?, retry? }
-  → resolve api profile (base_url from station.toml/config — NOT from the webview)
+  → resolve api profile (base_url from instancer.toml/config — NOT from the webview)
   → join URL: base_url + relative path; reject absolute URLs, "..", "//", scheme/host changes  (E: Denied)
   → allowlist check (scheme + host + port + path prefix)                                        (E: Denied)
   → ApiTransport.send(PreparedRequest + auth from credential profile, cancel token)
@@ -1091,7 +1093,7 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 - `save_as(file, name)` opens the native Save dialog and copies or moves the scope temp file to the chosen path. It returns `Saved(name)` or `Cancelled`.
 - **OS drag-and-drop:** Tauri v2 intercepts file drops at the window level and delivers paths plus a position. The host registers handles under the most recently opened scope that is still open (the current station scope) and sends `{ x, y, files }` on the channel registered with `drop_subscribe` (A-9). `runtime-svelte` hit-tests the position against `FileDropZone` bounds (DPI-scaled) to fire `<zone>.dropped(files)`. In Studio preview, HTML5 drop is used instead, through `MockHost`.
 
-### 10.5a RecordStore: records on the station PC (A-44)
+### 10.5a RecordStore: records on the client PC (A-44)
 
 - `RecordStore` (app or station scope) keeps records in a JSON Lines file, `<[records] dir>/<app folder>/<file>.jsonl`. The app folder is the app's name in lower case with other characters turned into `_`. `file` is a plain name (1–64 letters, digits, `-`, `_`), checked by the compiler (E2050) and again by the host, so the webview never names a path.
 - `rows: local.records` binds a `local` or `global` `List` of a record type. That type sets the saved fields (by wire name, so `as "Column"` names a field) and the CSV columns. When the scope opens, the newest `show` rows (default 100) fill the list, newest first; `count` is how many the file holds.
@@ -1100,7 +1102,7 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 
 ### 10.6 FileWatcher
 
-- The `dir` must reference a `config` key whose value comes from `station.toml`'s `[watch]` allowlist. The webview cannot watch arbitrary paths.
+- The `dir` must reference a `config` key whose value comes from `instancer.toml`'s `[watch]` allowlist. The webview cannot watch arbitrary paths.
 - `mode: native` uses `notify`. `mode: poll` scans every N ms. **Network shares (SMB/NFS) do not deliver reliable change events**, so `auto` picks poll for UNC or mounted network paths (D-20).
 - **Stability (`stable_ms`):** a file is reported `file_ready` only when size and mtime have been unchanged for `stable_ms`. On Windows the host also checks that it can open the file without a sharing violation (the writer has closed it).
 
@@ -1115,7 +1117,7 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 
 ### 10.8 AudioCue & Toast
 
-- **AudioCue plays in Rust (`rodio`)** (D-11). Built-in `pass`, `fail`, `warn` and `info` cues are compiled into Station; packages can override them with assets. Playback is non-blocking and the latest cue pre-empts the previous one. This avoids webview autoplay policies (WebView2 requires a user gesture; WebKitGTK depends on GStreamer plugins).
+- **AudioCue plays in Rust (`rodio`)** (D-11). Built-in `pass`, `fail`, `warn` and `info` cues are compiled into Gembarq Instancer; packages can override them with assets. Playback is non-blocking and the latest cue pre-empts the previous one. This avoids webview autoplay policies (WebView2 requires a user gesture; WebKitGTK depends on GStreamer plugins).
 - **Toast** is webview-only (`runtime-svelte`): a queue with a maximum of 3 visible, severity colors plus icons (not color alone), and long-lived errors that need a click to dismiss.
 
 ### 10.9 Behavior plugin architecture
@@ -1141,7 +1143,7 @@ A behavior is **three coordinated artifacts**, versioned together:
 ```
 
 - **Lifecycle contract:** `create` runs when the scope opens. The instance **must** register all listeners, timers and host resources with `ctx.signal`. `dispose` is called after abort. A shared test-kit (`behaviorConformance(kind)`) checks that nothing fires after abort.
-- **Static linking only.** Station binaries include plugins at build time through Cargo features. There is no dynamic loading of native code. Manifests list `requires.behaviors: ["Timer@1", …]`, and Station refuses packages that need behaviors it lacks.
+- **Static linking only.** Instancer binaries include plugins at build time through Cargo features. There is no dynamic loading of native code. Manifests list `requires.behaviors: ["Timer@1", …]`, and Instancer refuses packages that need behaviors it lacks.
 - **Post-v1 hardware example:** `SerialPort` = descriptor + TS module + `tauri-plugin-gembarq-serial` crate behind a `serial` feature. **No change to the compiler, runtime core or IPC core** is needed.
 
 ### 10.10 Tauri security & platform configuration
@@ -1149,15 +1151,15 @@ A behavior is **three coordinated artifacts**, versioned together:
 - **Capabilities:** one capability file granting only `gembarq-host:*` and minimal `core:window` permissions to the main window. No `fs`, `shell`, `http` or `dialog` permissions for the webview.
 - **CSP:** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' gembarq-asset: http://gembarq-asset.localhost data:; media-src 'self' gembarq-asset: http://gembarq-asset.localhost; font-src 'self' gembarq-asset: http://gembarq-asset.localhost data:; connect-src ipc: http://ipc.localhost` (the `http://gembarq-asset.localhost` form is the Windows spelling of the asset scheme, A-10). No remote origins. The runtime never uses `eval`.
 - **Release hardening:** devtools disabled (`devtools` feature off). `tauri-plugin-single-instance` on. Optional kiosk mode (fullscreen, no decorations, close needs an admin hotkey).
-- **Background throttling:** a Station window that is occluded or minimized must keep polling. Use the Tauri `backgroundThrottling: disabled` window option where supported, plus the WebView2 flags `--disable-background-timer-throttling --disable-renderer-backgrounding` through `additionalBrowserArgs`. Verify on WebKitGTK (D-19).
-- **Linux:** WebKitGTK 4.1 (Ubuntu 22.04+/Debian 12+). Known workaround: `WEBKIT_DISABLE_DMABUF_RENDERER=1` on some GPU/driver combinations, settable from `station.toml`. Thai fonts must be installed (`fonts-thai-tlwg` / Noto Sans Thai), or bundled as package assets (D-13).
+- **Background throttling:** an Instancer window that is occluded or minimized must keep polling. Use the Tauri `backgroundThrottling: disabled` window option where supported, plus the WebView2 flags `--disable-background-timer-throttling --disable-renderer-backgrounding` through `additionalBrowserArgs`. Verify on WebKitGTK (D-19).
+- **Linux:** WebKitGTK 4.1 (Ubuntu 22.04+/Debian 12+). Known workaround: `WEBKIT_DISABLE_DMABUF_RENDERER=1` on some GPU/driver combinations, settable from `instancer.toml`. Thai fonts must be installed (`fonts-thai-tlwg` / Noto Sans Thai), or bundled as package assets (D-13).
 - **Windows:** WebView2 Evergreen runtime. Its distribution affects installer size (D-12).
 
-### 10.11 `station.toml` (machine config; admin-owned)
+### 10.11 `instancer.toml` (machine config; admin-owned)
 
 ```toml
-# Windows: %ProgramData%\Gembarq\station.toml   Linux: /etc/gembarq/station.toml
-station_id = "LINE01-ST07"
+# Windows: %ProgramData%\Gembarq\instancer.toml   Linux: /etc/gembarq/instancer.toml
+instancer_id = "LINE01-ST07"       # this PC; `station_id` (before A-46) is still read
 kiosk      = false
 
 [package]
@@ -1187,7 +1189,7 @@ dir = 'D:\Gembarq\records'                 # default: %ProgramData%\Gembarq\reco
 
 [log]                                       # A-38; every key is optional
 level      = "info"                         # off | error | warn | info | debug | trace
-folder     = 'D:\Gembarq\logs'              # default: the OS log folder for com.gembarq.station
+folder     = 'D:\Gembarq\logs'              # default: the OS log folder for com.gembarq.instancer
 max_file_mb = 10                            # a file is rotated at this size (1 – 1024)
 keep_files = 10                             # rotated files kept (1 – 1000)
 format     = "text"                         # text | json (one object per line)
@@ -1197,7 +1199,7 @@ api  = "debug"                              # app | screen | event | api | host
 host = "warn"
 ```
 
-**Logging (A-38).** The log has five categories: **app** (the app's own `log.info/warn/error/debug("…")` calls), **screen** (app start, screen changes, boot and package problems), **event** (each event's start and end with its outcome and time, failures, events ignored while busy, dropped from a full queue or restarted), **api** (each call's API, endpoint, method, status and time, or why it failed; request and response bodies are never logged) and **host** (the Station's own Rust side). `boot` sends `logLevels` (every category but `host`), so the runtime does not even build a line the station would drop. Unknown keys, levels and categories are config errors that list the valid choices. Fields whose names look like secrets (password, secret, token, api key, authorization, cookie, credential, private key; case, `-` and `_` ignored) are written as `[redacted]` at any depth. A text line reads `2026-12-20T08:30:00.042Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes endpoint=login event=login method=POST ms=42 screen=Login status=200`. The app's `log.*` calls also go to the trace as `log` events; the automatic lines do not, so golden traces are unchanged.
+**Logging (A-38).** The log has five categories: **app** (the app's own `log.info/warn/error/debug("…")` calls), **screen** (app start, screen changes, boot and package problems), **event** (each event's start and end with its outcome and time, failures, events ignored while busy, dropped from a full queue or restarted), **api** (each call's API, endpoint, method, status and time, or why it failed; request and response bodies are never logged) and **host** (the Instancer's own Rust side). `boot` sends `logLevels` (every category but `host`), so the runtime does not even build a line the Instancer would drop. Unknown keys, levels and categories are config errors that list the valid choices. Fields whose names look like secrets (password, secret, token, api key, authorization, cookie, credential, private key; case, `-` and `_` ignored) are written as `[redacted]` at any depth. A text line reads `2026-12-20T08:30:00.042Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes endpoint=login event=login method=POST ms=42 screen=Login status=200`. The app's `log.*` calls also go to the trace as `log` events; the automatic lines do not, so golden traces are unchanged.
 
 ---
 
@@ -1304,7 +1306,7 @@ verify(pkg, policy):
 | `DevKeyEd25519` | Policy: ≥1 valid signature from `trusted_keys.toml` | Neutral "DEV-SIGNED · key dev:3f9a…" in About |
 | `CaBacked` (CECI, later) | Chain to a CECI root, revocation, threshold or hybrid PQ policy | none |
 
-`gembarq-c keygen` writes dev keys to the user profile (`%APPDATA%\gembarq\keys` / `~/.config/gembarq/keys`), never into the repo. Studio's signing setup (Help → Set up signing…) writes the same files there and can add a key to a station's `trusted_keys.toml` (A-34). `.gitignore` covers `*.ed25519`.
+`gembarq-c keygen` writes dev keys to the user profile (`%APPDATA%\gembarq\keys` / `~/.config/gembarq/keys`), never into the repo. Studio's signing setup (Help → Set up signing…) writes the same files there and can add a key to a PC's `trusted_keys.toml` (A-34). `.gitignore` covers `*.ed25519`.
 
 ### 11.6 `PackageSource` implementations & update flow
 
@@ -1316,11 +1318,11 @@ verify(pkg, policy):
 | `StudioLivePreview` | IR pushed from Studio over a local IPC channel | push | Studio only; trust level `DevUnsigned` |
 | `CeciHub` (later) | `GET /api/v1/stations/{id}/bundle` | SSE push | same envelope; no app change |
 
-Station keeps a **last-known-good** cache, so it boots offline from the cache if the source is unreachable. The anti-rollback `sequence` high-water mark is stored next to the cache.
+Instancer keeps a **last-known-good** cache, so it boots offline from the cache if the source is unreachable. The anti-rollback `sequence` high-water mark is stored next to the cache.
 
 ### 11.7 `ApiTransport`
 
-`DirectHttp` (reqwest) applies the credential profile and TLS settings. It never follows redirects, because a redirect could leave the network allowlist; a `3xx` is returned as `Status`. Later, `CeciMtls` presents a client certificate from the OS store or TPM, mints and refreshes short-lived JWTs, and adds them. The DSL already expresses auth only as `profile("name")`, so swapping transports is a `station.toml` change.
+`DirectHttp` (reqwest) applies the credential profile and TLS settings. It never follows redirects, because a redirect could leave the network allowlist; a `3xx` is returned as `Status`. Later, `CeciMtls` presents a client certificate from the OS store or TPM, mints and refreshes short-lived JWTs, and adds them. The DSL already expresses auth only as `profile("name")`, so swapping transports is a `instancer.toml` change.
 
 
 ---
@@ -1364,13 +1366,13 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 | ID | Decision | Options | Recommendation (Pinned) | Blocks |
 |---|---|---|---|---|
 | ⚑ **D-09** | USB-wedge scanner capture | prefix mode / timing heuristic / both | **Both, prefix recommended.** Program scanners with a prefix (e.g. `F9`) and an `Enter` suffix for deterministic capture that never leaks into focused inputs. The timing heuristic is the fallback for unprogrammable scanners. Decoding always uses `KeyboardEvent.code` with a US layout map, so a **Thai input language** does not garble scans. *Needs: an inventory of scanner models and whether IT can push a prefix config.* | PR-08 |
-| D-10 | Hotkey scope | window-only / OS-global (`tauri-plugin-global-shortcut`) | **Window-only.** OS-global hooks would steal F-keys from other apps and are unnecessary while the Station has focus. | PR-08 |
+| D-10 | Hotkey scope | window-only / OS-global (`tauri-plugin-global-shortcut`) | **Window-only.** OS-global hooks would steal F-keys from other apps and are unnecessary while the Instancer has focus. | PR-08 |
 | D-11 | Audio playback | Rust `rodio` / WebAudio | **Rust `rodio`.** No autoplay-gesture policy (WebView2) and no GStreamer dependency (WebKitGTK). Cost: ALSA dev libs on the Linux build. | PR-11 |
-| ⚑ **D-12** | WebView2 runtime distribution (Windows) | `downloadBootstrapper` (default, needs internet) / `embedBootstrapper` (+~2 MB) / `offlineInstaller` (+~130 MB) / `fixedVersion` (+~180 MB) / `skip` | **`skip` in the installer + WebView2 Evergreen pre-provisioned by IT** (SCCM/Intune) into the base image. This keeps the ~10–15 MB target. Station shows a clear error if the runtime is missing. *Needs IT confirmation, especially for **Windows 10 LTSC** machines, which often lack WebView2, and for air-gapped lines.* Fallback: ship an `offlineInstaller` variant for those lines. | PR-12 |
+| ⚑ **D-12** | WebView2 runtime distribution (Windows) | `downloadBootstrapper` (default, needs internet) / `embedBootstrapper` (+~2 MB) / `offlineInstaller` (+~130 MB) / `fixedVersion` (+~180 MB) / `skip` | **`skip` in the installer + WebView2 Evergreen pre-provisioned by IT** (SCCM/Intune) into the base image. This keeps the ~10–15 MB target. Instancer shows a clear error if the runtime is missing. *Needs IT confirmation, especially for **Windows 10 LTSC** machines, which often lack WebView2, and for air-gapped lines.* Fallback: ship an `offlineInstaller` variant for those lines. | PR-12 |
 | D-13 | Linux baseline & packaging | distro baseline; `.deb` / AppImage / rpm | **Ubuntu 22.04+ / Debian 12+ (WebKitGTK 4.1)**, ship `.deb` (managed fleets) + AppImage (ad hoc). X11 and Wayland both supported. Thai fonts as a package dependency (`fonts-thai-tlwg`) or bundled. *Needs: the actual distro mix on Linux stations.* | PR-12 |
 | D-14 | TLS stack | rustls + platform verifier / native-tls (SChannel/OpenSSL) | **rustls + `rustls-platform-verifier`**: OS trust store (internal CA), no OpenSSL runtime dependency on Linux. Per-profile `ca_file`. **No insecure-skip-verify in release builds.** *Risk: legacy internal servers that only speak TLS 1.0/1.1 or weak ciphers will fail. They must be HTTP on the LAN or fixed.* | PR-11 |
 | D-15 | HTTP proxy | ignore system proxy / honor WinINET/PAC / per-profile only | **Direct by default, per-profile `proxy` only.** Corporate PAC settings on Windows would otherwise send LAN traffic to a proxy unexpectedly. | PR-11 |
-| ⚑ **D-17** | Credentials | host profiles (`auth = profile`) only / also in-DSL `bearer(expr)` | **Profiles preferred** (W2026 for `bearer`). v1 secret storage: `station.toml` values or `env:`/`file:` references, with the file ACL-restricted to admins/service. OS keyring (Windows Credential Manager / Secret Service) is post-v1, because Secret Service is often missing on kiosk Linux. | PR-11 |
+| ⚑ **D-17** | Credentials | host profiles (`auth = profile`) only / also in-DSL `bearer(expr)` | **Profiles preferred** (W2026 for `bearer`). v1 secret storage: `instancer.toml` values or `env:`/`file:` references, with the file ACL-restricted to admins/service. OS keyring (Windows Credential Manager / Secret Service) is post-v1, because Secret Service is often missing on kiosk Linux. | PR-11 |
 | D-20 | FileWatcher on network shares | native / poll / auto | **`auto`**: poll for UNC/SMB/NFS paths, native for local disks, with `stable_ms` plus a Windows exclusive-open check. | PR-11 |
 
 ### 12.4 Packaging & trust
@@ -1379,7 +1381,7 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 |---|---|---|---|---|
 | ⚑ **D-18** | Canonicalization and framing, aligned with CECI | JCS (RFC 8785) / canonical CBOR / custom; binary framing vs JSON envelope | **JCS, with no floats in the manifest; binary framing for `.pkg`** with an equivalent JSON form for HTTP (§11.2). Signatures are over the exact stored manifest bytes; the verifier rejects non-canonical bytes. *Needs: the CECI team to confirm canonicalization, `key_id` format, the base64url signature encoding and the ML-DSA context string.* Golden vectors are shared. | PR-10 |
 | D-16 | Source in the package payload | include by default / opt-in / never | **Include by default** (`source/*.gembarq` + source map). These are internal apps, so this gives readable traces on Station and "open in Studio" from a deployed package. `--no-source` is available. | PR-10 |
-| ⚑ **D-27** | `DevUnsigned` in release builds | allowed with pill / compile-time disabled in release / allowed unless `GEMBARQ_ENV=production` | **Allowed only when `station.toml` sets `trust.mode = "dev_unsigned"`**, always with the persistent pill, and **refused when `GEMBARQ_ENV=production`** is set machine-wide. Release CI artifacts also have a Cargo feature switch to compile it out for locked-down lines. | PR-10 |
+| ⚑ **D-27** | `DevUnsigned` in release builds | allowed with pill / compile-time disabled in release / allowed unless `GEMBARQ_ENV=production` | **Allowed only when `instancer.toml` sets `trust.mode = "dev_unsigned"`**, always with the persistent pill, and **refused when `GEMBARQ_ENV=production`** is set machine-wide. Release CI artifacts also have a Cargo feature switch to compile it out for locked-down lines. | PR-10 |
 
 ### 12.5 Risk register (tracked, no decision needed now)
 
@@ -1387,7 +1389,7 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 |---|---|---|
 | WebView2 (Chromium) vs WebKitGTK rendering and API differences | UI glitches on Linux only | Use only baseline CSS and DOM APIs (no `AbortSignal.any`, no recent CSS features without fallback); visual smoke tests on both; nightly `tauri-driver` e2e |
 | Resilient-parser and edit-engine complexity | Studio edits corrupt text | Property tests: random command sequences must always parse, and untouched ranges must stay byte-identical; fuzzing of the parser |
-| `tauri-driver` e2e flakiness (msedgedriver version must match WebView2) | Flaky CI | Station e2e is nightly only; PR gating relies on `gembarq-host` integration tests + TS bridge mocks |
+| `tauri-driver` e2e flakiness (msedgedriver version must match WebView2) | Flaky CI | Instancer e2e is nightly only; PR gating relies on `gembarq-host` integration tests + TS bridge mocks |
 | Background throttling in occluded windows | Missed polls | D-19 soak test |
 | Large DataTables (10k+ rows) on low-end PCs | Jank | Virtualized rows, cap and paginate via the API; budget: 60 fps scroll with 5k rows on the reference PC |
 | SMB package folder partially copied | Boot or update failure | Verify-then-swap, last-known-good cache (§11.6) |
@@ -1412,7 +1414,7 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 | `deny` | `cargo deny check` (Linux only) | From PR-01 |
 | `bundle` | `pnpm tauri build` → NSIS/MSI, `.deb`/AppImage artifacts + size report | From PR-12 |
 | `studio` | `node scripts/build-wasm.mjs` · Studio Vitest with `REQUIRE_WASM=1` · Playwright in browser dev mode (production build) | From PR-14 (A-19) |
-| nightly | parser fuzzing, Station `tauri-driver` smoke, full Playwright suite, timer soak | Not PR-gating |
+| nightly | parser fuzzing, Instancer `tauri-driver` smoke, full Playwright suite, timer soak | Not PR-gating |
 
 **Running CI locally (A-42):** `pnpm run ci` runs the `run:` steps of `.github/workflows/ci.yml` on the developer's machine, read from the workflow so they cannot drift apart (setup steps, the `cargo-deny` action and the `bundle` job are left out; `--all` adds `bundle`, `-- <job>…` picks jobs). Its drift check compares with the files as they were when the job started, so uncommitted work passes when it is up to date. `pnpm dev`, `pnpm wasm`, `pnpm e2e` and `pnpm goldens` are the other entry points. The Vitest setup in `ir-types` and `studio-ide` stops with *"The WASM build in target/wasm-pkg is older than crates/…/x.rs. Run `pnpm wasm`"* when the engine was built from older Rust sources (`scripts/wasm-stamp.mjs`), instead of failing in confusing ways; with no build at all, the WASM tests are skipped as before unless `REQUIRE_WASM=1`.
 
@@ -1444,13 +1446,13 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 | **PR-08** | Built-in behaviors (TS side) | `Timer`, `KeyInput` (hotkeys, prefix and timing wedge, `code` mapping), `HttpClient` bridge and typed decode, `HttpStream`, `FilePicker`, `FileWatcher`, `Toast`, `AudioCue` bridge; descriptor ↔ registry parity check; `behaviorConformance` kit | Vitest with fake host and clock; wedge tests including a Thai-layout key sequence; "nothing fires after abort" for every behavior |
 | **PR-09** | `runtime-svelte` renderer + mock engine | Widgets (§5.5), grid and breakpoints, industrial themes (dark and light, high contrast), bindings, virtualized `DataTable`, `FileDropZone` hit-testing, toasts; `@gembarq/mock-sim` scenario engine; Vite playground running both reference apps on `MockHost` | `@testing-library/svelte` component tests; playground smoke test in Vitest (happy-dom) driving a scripted scan → PASS banner |
 
-### 13.5 Milestone U4 — Packaging, Trust & Gembarq Station (**first pilotable release**)
+### 13.5 Milestone U4 — Packaging, Trust & Gembarq Instancer (**first pilotable release**)
 
 | PR | Title | Scope | Independently testable by |
 |---|---|---|---|
 | **PR-10** | `gembarq-pkg` + CLI signing | Framing (§11.2), JCS, `blake3`, Ed25519, algorithm registry, `DevUnsigned`/`DevKeyEd25519`, anti-rollback store; `gembarq-c keygen/pack/sign/verify/inspect` | Golden vectors; tamper tests (manifest byte flip, payload flip, non-canonical manifest, wrong context, unknown alg skipped, downgrade rejected) |
-| **PR-11** | `gembarq-host` services | `station.toml`, `ScopeRegistry`, `DirectHttp` transport (rustls + platform verifier), HttpClient engine (URL join and allowlist, retry, timeout, multipart streaming, download to file, SSE), file handles, watcher (`auto`/poll/native + stability), `rodio` audio (null sink in tests), `PackageSource` impls + last-known-good cache | `cargo test` integration against `examples/mock-server` (axum) on both OSes: allowlist denial, retries only for idempotent methods, cancellation drops the in-flight future, `scope_close` deletes temp files, SSE reconnect |
-| **PR-12** | Gembarq Station (Tauri v2) | `apps/station-tauri`: `gembarq-host` plugin commands + Channels, capabilities + CSP, boot flow + error screens, `TauriHost` bridge, trust pill, kiosk and single-instance, throttling settings, bundling | Rust command tests (`tauri::test` mock runtime); TS bridge tests with `@tauri-apps/api/mocks`; CI bundle artifacts + size report; manual checklist: both reference apps against the mock server on Windows and Linux, 30-min occluded timer soak |
+| **PR-11** | `gembarq-host` services | `instancer.toml`, `ScopeRegistry`, `DirectHttp` transport (rustls + platform verifier), HttpClient engine (URL join and allowlist, retry, timeout, multipart streaming, download to file, SSE), file handles, watcher (`auto`/poll/native + stability), `rodio` audio (null sink in tests), `PackageSource` impls + last-known-good cache | `cargo test` integration against `examples/mock-server` (axum) on both OSes: allowlist denial, retries only for idempotent methods, cancellation drops the in-flight future, `scope_close` deletes temp files, SSE reconnect |
+| **PR-12** | Gembarq Instancer (Tauri v2) | `apps/instancer-tauri`: `gembarq-host` plugin commands + Channels, capabilities + CSP, boot flow + error screens, `TauriHost` bridge, trust pill, kiosk and single-instance, throttling settings, bundling | Rust command tests (`tauri::test` mock runtime); TS bridge tests with `@tauri-apps/api/mocks`; CI bundle artifacts + size report; manual checklist: both reference apps against the mock server on Windows and Linux, 30-min occluded timer soak |
 
 > After PR-12, apps written in text and built with `gembarq-c` can be piloted on real stations before Studio exists.
 
@@ -1465,7 +1467,7 @@ Each item below has its pinned decision in the **Recommendation (Pinned)** colum
 | **PR-17** | Studio panels and plain-language pickers *(added after the plan; A-27, A-28)* | Activity bar, collapsible and resizable panels, shared bottom panel, Design / Split / Code modes, status bar, saved layout; plain-language palette, trigger and action pickers, Inspector prop ordering and enum dropdowns | Vitest for layout parsing and the catalog; shell tests; Playwright updates |
 | **PR-23** | Readable errors and the helper *(added after the plan; A-36)* | Error report format, primary syntax errors, help lines and did-you-mean fix-its, codes E2002 – E2006, explain pages, strict checks W5001 – W5005, `check --format json --strict`, `explain`, `corpus`; Studio help lines, explain dialog, strict toggle and the one-event helper | Sema snapshots and explain-page tests; corpus unit tests; Vitest for the helper loop against the real compiler; Playwright with scripted model answers |
 | **PR-24** | Official diagram style *(added after the plan; A-37)* | `DiagramStyle`, official event flowcharts with yes/no questions in plain words, Mermaid neutral/step, `docs --style`; Studio style switch, fixed-port ELK layout, classic symbols, black-and-white drawing and export | Rust tests that every official decision has exactly Yes and No and reads as a question; Vitest for port positions and No branches placed right; Playwright for the switch |
-| **PR-25** | App logging *(added after the plan; A-38)* | `Log` singleton (`log.info/warn/error/debug`), runtime logs for start, screens, events and API calls, `station.toml` `[log]` (level, folder, size, files kept, format, per-category levels) with redaction, `logLevels` in `BootInfo`; Studio Log tab, catalog and Event Sheet wording | Rust tests for config parsing, redaction and line format; Station command test; Vitest for the runtime's lines on the REST example; Playwright for the Log tab and the Event Sheet row |
+| **PR-25** | App logging *(added after the plan; A-38)* | `Log` singleton (`log.info/warn/error/debug`), runtime logs for start, screens, events and API calls, `instancer.toml` `[log]` (level, folder, size, files kept, format, per-category levels) with redaction, `logLevels` in `BootInfo`; Studio Log tab, catalog and Event Sheet wording | Rust tests for config parsing, redaction and line format; Station command test; Vitest for the runtime's lines on the REST example; Playwright for the Log tab and the Event Sheet row |
 | **PR-26** | Room to work *(added after the plan; A-39)* | Inspector on demand, outline **+** buttons, widget list as a left-column tab, Code as a place and a Code below toggle, Preview strip, File menu, status-bar label, layout key v2 | Vitest for the shell (pick opens the Inspector, add from the outline, Code place, widgets tab); Playwright `room-to-work.spec.ts` at 1366×768 and updated specs |
 | **PR-28** | A smoother authoring loop *(added after the plan; A-41)* | Runtime `resume` / `snapshotState` / `runHandler` and `sameShape`; preview session `apply` and `run_event`, channel `apply`; PreviewPane live apply (`liveApply`), Apply edits, Edits applied chip; Event Sheet ▶ with a values form (`runInputs`); Diagrams fit on open and on resize, double-click to the Event Sheet row, Open in Event Sheet; the sheet scrolls to a picked row | Vitest for resume, `sameShape` and `runHandler`; session apply and run_event, frame apply; `runInputs` and sheet rows matching IR handlers for every example; Playwright `authoring-loop.spec.ts` and updated preview and diagrams specs |
 | **PR-29** | Easier project development *(added after the plan; A-42)* | Root scripts `dev` (WASM rebuilt on Rust changes), `wasm`, `e2e`, `goldens`, `ci` (runs the workflow's steps); WASM source stamp and the stale-build check in Vitest; one golden updater; behavior list from the descriptor folder, kind nouns and trigger wording in the descriptors, the language sheet in one file; `engine.ts` split into `engine-state.ts`, `engine-triggers.ts`, `engine-http.ts`; Studio `TopBar.svelte` and `WelcomeScreen.svelte`; README | Rust tests that every trigger has words and the behavior list matches the descriptor files; TS tests against the descriptor files; the full suite unchanged otherwise |
@@ -1948,7 +1950,7 @@ station Processor {
 
 | Term | Meaning |
 |---|---|
-| **Station** | One self-contained view with its own `local` state, behaviors, layout and event sheet. Entered and exited as a unit. |
+| **Station** | One screen of an app: a self-contained view with its own `local` state, behaviors, layout and event sheet. Entered and exited as a unit. Not the program on the PC, which is Gembarq Instancer (A-46). |
 | **Scope** | A lifetime boundary: the app scope (session) or a station scope (one entry). Owns an `AbortController` and host resources. |
 | **Run** | One execution of one handler for one trigger instance. |
 | **Segment** | The code of a run between two suspension points. Atomic with respect to other runs. |

@@ -1,6 +1,6 @@
 //! `FileWatcher` host part (RFC-001 §10.6, D-20).
 //!
-//! The webview names a `watch_key`; the folder comes from `station.toml` `[watch] allowed_dirs`.
+//! The webview names a `watch_key`; the folder comes from `instancer.toml` `[watch] allowed_dirs`.
 //! A file is reported once its size and mtime have been unchanged for `stable_ms` and (on
 //! Windows) it can be opened without a sharing violation. `native` mode wakes on `notify` events;
 //! `poll` mode rescans on an interval; `auto` picks `poll` for network shares.
@@ -119,7 +119,7 @@ impl WatchService {
     pub fn start(&self, spec: WatchSpec, sink: WatchSink) -> Result<WatchMode, WatchError> {
         let dir = self.allowed.get(&spec.watch_key).cloned().ok_or_else(|| {
             WatchError(format!(
-                "watch key `{}` is not in station.toml [watch] allowed_dirs",
+                "watch key `{}` is not in instancer.toml [watch] allowed_dirs",
                 spec.watch_key
             ))
         })?;

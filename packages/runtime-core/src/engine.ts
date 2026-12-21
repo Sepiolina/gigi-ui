@@ -91,7 +91,7 @@ export interface RuntimeOptions {
   readonly behaviors?: BehaviorRegistry;
   readonly keySource?: KeyEventSource;
   readonly trace?: TraceLog;
-  /** Log levels per category (A-38); the Station sends them at boot. Default: `info`. */
+  /** Log levels per category (A-38); Gembarq Instancer sends them at boot. Default: `info`. */
   readonly logLevels?: LogLevels;
   /**
    * Carry on from an earlier run of the same app after an edit (A-41): the start events do not

@@ -31,7 +31,7 @@ pub struct FlowModel {
     /// Description.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
-    /// `config` fields (set per station in `station.toml`).
+    /// `config` fields (set per PC in `instancer.toml`).
     pub config: Vec<FlowField>,
     /// `global` fields.
     pub globals: Vec<FlowField>,

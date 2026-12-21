@@ -1,4 +1,4 @@
-//! `station.toml`: machine configuration owned by the station admin (RFC-001 §10.11).
+//! `instancer.toml`: machine configuration owned by the PC's administrator (RFC-001 §10.11).
 //!
 //! The file is the only place where URLs, credentials, watch folders and the package source
 //! are configured. Nothing here comes from the webview or from the package.
@@ -12,23 +12,23 @@ use serde::Deserialize;
 use crate::duration::parse_duration;
 use crate::logging::{LogConfig, RawLog};
 
-/// Configuration error with a message suitable for the Station boot error screen.
+/// Configuration error with a message suitable for the Instancer boot error screen.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ConfigError(pub String);
 
 impl std::fmt::Display for ConfigError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "station.toml: {}", self.0)
+        write!(f, "instancer.toml: {}", self.0)
     }
 }
 
 impl std::error::Error for ConfigError {}
 
-/// Parsed and validated `station.toml`.
+/// Parsed and validated `instancer.toml`.
 #[derive(Debug, Clone, PartialEq)]
-pub struct StationConfig {
-    /// Station identifier, e.g. `LINE01-ST07`.
-    pub station_id: String,
+pub struct InstancerConfig {
+    /// Instancer identifier, e.g. `LINE01-ST07`.
+    pub instancer_id: String,
     /// Fullscreen kiosk mode (used by the Tauri shell).
     pub kiosk: bool,
     /// Where the package comes from.
@@ -133,7 +133,9 @@ pub struct WatchConfig {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawConfig {
-    station_id: String,
+    /// `station_id` is the name used before A-46; files written for it still load.
+    #[serde(alias = "station_id")]
+    instancer_id: String,
     #[serde(default)]
     kiosk: bool,
     package: RawPackage,
@@ -199,19 +201,36 @@ fn non_empty(v: Option<String>) -> Option<String> {
     v.filter(|s| !s.trim().is_empty())
 }
 
-impl StationConfig {
-    /// Default location: `%ProgramData%\Gembarq\station.toml` on Windows, `/etc/gembarq/station.toml`
-    /// elsewhere. `GEMBARQ_STATION_TOML` overrides it.
+impl InstancerConfig {
+    /// Default location: `%ProgramData%\Gembarq\instancer.toml` on Windows,
+    /// `/etc/gembarq/instancer.toml` elsewhere. `GEMBARQ_INSTANCER_TOML` overrides it. PCs set up
+    /// before A-46 keep working: the old `GEMBARQ_STATION_TOML` is still read, and so is a
+    /// `station.toml` next to where `instancer.toml` would be, when there is no `instancer.toml`.
     #[must_use]
     pub fn default_path() -> PathBuf {
-        if let Some(p) = std::env::var_os("GEMBARQ_STATION_TOML").filter(|p| !p.is_empty()) {
-            return PathBuf::from(p);
+        for var in ["GEMBARQ_INSTANCER_TOML", "GEMBARQ_STATION_TOML"] {
+            if let Some(p) = std::env::var_os(var).filter(|p| !p.is_empty()) {
+                return PathBuf::from(p);
+            }
         }
-        if cfg!(windows) {
+        let dir = if cfg!(windows) {
             let base = std::env::var_os("ProgramData").unwrap_or_else(|| "C:\\ProgramData".into());
-            Path::new(&base).join("Gembarq").join("station.toml")
+            Path::new(&base).join("Gembarq")
         } else {
-            PathBuf::from("/etc/gembarq/station.toml")
+            PathBuf::from("/etc/gembarq")
+        };
+        Self::path_in(&dir)
+    }
+
+    /// `instancer.toml` in `dir`, or the older `station.toml` there if only that one exists.
+    #[must_use]
+    pub fn path_in(dir: &Path) -> PathBuf {
+        let new = dir.join("instancer.toml");
+        let old = dir.join("station.toml");
+        if !new.exists() && old.exists() {
+            old
+        } else {
+            new
         }
     }
 
@@ -261,8 +280,8 @@ impl StationConfig {
             }
         };
 
-        if raw.station_id.trim().is_empty() {
-            return Err(ConfigError("`station_id` must not be empty".into()));
+        if raw.instancer_id.trim().is_empty() {
+            return Err(ConfigError("`instancer_id` must not be empty".into()));
         }
 
         let pkg = raw.package;
@@ -358,7 +377,7 @@ impl StationConfig {
         };
 
         Ok(Self {
-            station_id: raw.station_id,
+            instancer_id: raw.instancer_id,
             kiosk: raw.kiosk,
             package,
             trust,
@@ -418,7 +437,7 @@ mod tests {
     use super::*;
 
     const RFC_EXAMPLE: &str = r#"
-station_id = "LINE01-ST07"
+instancer_id = "LINE01-ST07"
 kiosk      = false
 
 [package]
@@ -447,8 +466,8 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
     #[test]
     fn parses_rfc_example() {
         let base = Path::new("/etc/gembarq");
-        let c = StationConfig::parse(RFC_EXAMPLE, base).unwrap();
-        assert_eq!(c.station_id, "LINE01-ST07");
+        let c = InstancerConfig::parse(RFC_EXAMPLE, base).unwrap();
+        assert_eq!(c.instancer_id, "LINE01-ST07");
         assert_eq!(c.package.source, SourceKind::LanFolder);
         assert_eq!(c.package.poll, Some(Duration::from_secs(30)));
         assert!(is_unc(c.package.path.as_deref().unwrap()));
@@ -466,40 +485,67 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
     }
 
     #[test]
+    fn reads_files_written_before_the_rename() {
+        // A-46: `station_id` and `station.toml` still work on PCs set up for the preview release.
+        let c = InstancerConfig::parse(
+            "station_id = \"LINE01-ST07\"\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"dev_unsigned\"",
+            Path::new("."),
+        )
+        .unwrap();
+        assert_eq!(c.instancer_id, "LINE01-ST07");
+
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(
+            InstancerConfig::path_in(dir.path()),
+            dir.path().join("instancer.toml")
+        );
+        std::fs::write(dir.path().join("station.toml"), "").unwrap();
+        assert_eq!(
+            InstancerConfig::path_in(dir.path()),
+            dir.path().join("station.toml")
+        );
+        std::fs::write(dir.path().join("instancer.toml"), "").unwrap();
+        assert_eq!(
+            InstancerConfig::path_in(dir.path()),
+            dir.path().join("instancer.toml")
+        );
+    }
+
+    #[test]
     fn rejects_invalid_files() {
         let base = Path::new(".");
         let cases = [
             (
-                "station_id = \"\"\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"dev_unsigned\"",
-                "station_id",
+                "instancer_id = \"\"\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"dev_unsigned\"",
+                "instancer_id",
             ),
             (
-                "station_id = \"a\"\n[package]\nsource=\"local_file\"\n[trust]\nmode=\"dev_unsigned\"",
+                "instancer_id = \"a\"\n[package]\nsource=\"local_file\"\n[trust]\nmode=\"dev_unsigned\"",
                 "path",
             ),
             (
-                "station_id = \"a\"\n[package]\nsource=\"static_http\"\nurl=\"ftp://x\"\n[trust]\nmode=\"dev_unsigned\"",
+                "instancer_id = \"a\"\n[package]\nsource=\"static_http\"\nurl=\"ftp://x\"\n[trust]\nmode=\"dev_unsigned\"",
                 "http",
             ),
             (
-                "station_id = \"a\"\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"dev_key\"",
+                "instancer_id = \"a\"\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"dev_key\"",
                 "keystore",
             ),
             (
-                "station_id = \"a\"\n[package]\nsource=\"local_file\"\npath=\"a\"\npoll=\"often\"\n[trust]\nmode=\"dev_unsigned\"",
+                "instancer_id = \"a\"\n[package]\nsource=\"local_file\"\npath=\"a\"\npoll=\"often\"\n[trust]\nmode=\"dev_unsigned\"",
                 "poll",
             ),
             (
-                "station_id = \"a\"\nbogus = 1\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"dev_unsigned\"",
+                "instancer_id = \"a\"\nbogus = 1\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"dev_unsigned\"",
                 "unknown field",
             ),
             (
-                "station_id = \"a\"\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"insecure\"",
+                "instancer_id = \"a\"\n[package]\nsource=\"local_file\"\npath=\"a\"\n[trust]\nmode=\"insecure\"",
                 "unknown variant",
             ),
         ];
         for (text, needle) in cases {
-            let err = StationConfig::parse(text, base).unwrap_err();
+            let err = InstancerConfig::parse(text, base).unwrap_err();
             assert!(err.0.contains(needle), "{needle}: {err}");
         }
     }

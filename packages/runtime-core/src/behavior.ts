@@ -29,7 +29,7 @@ export interface KeyInputEvent {
   preventDefault(): void;
 }
 
-/** Injectable keyboard event source (DOM `window`/`document` in Station/Studio, fake in Node tests). */
+/** Injectable keyboard event source (DOM `window`/`document` in Instancer/Studio, fake in Node tests). */
 export interface KeyEventSource {
   onKeyDown(listener: (ev: KeyInputEvent) => void): () => void;
   onBlur(listener: () => void): () => void;

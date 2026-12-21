@@ -7,7 +7,7 @@ too: it is the shortest route into the project.
 
 | You want to | Read |
 | --- | --- |
-| Change Gembarq itself (compiler, runtime, Studio, Station) | this file |
+| Change Gembarq itself (compiler, runtime, Studio, Instancer) | this file |
 | Write a Gembarq **app** (a `.gembarq` file) with an AI assistant | [templates/project/AGENTS.md](templates/project/AGENTS.md). Studio's New project copies it into every app folder; copy it into an existing app folder yourself. |
 | Use the **AI helper inside Studio** (a small local model that rewrites one event) | [docs/ai-helper.md](docs/ai-helper.md) |
 
@@ -24,7 +24,7 @@ Gembarq is three tools for factory-floor apps (MES stations and internal tools):
   (Rust, `crates/`).
 - **Gembarq Studio**, a visual IDE: Svelte 5 in `packages/studio-ide`, with the compiler running
   as WASM. The desktop shell is `apps/studio-tauri`.
-- **Gembarq Station**, the Tauri runtime on the station PC (`apps/station-tauri`), which runs
+- **Gembarq Instancer**, the Tauri runtime on the client PC (`apps/instancer-tauri`), which runs
   signed `.gembarq.pkg` packages.
 
 The design is [RFC-001](docs/rfc/RFC-001-GEMBARQ.md). Status and handoff notes are in
@@ -48,7 +48,7 @@ change.** It says where each feature lives and what trips people up.
 | `packages/runtime-svelte` | Renders a running app |
 | `packages/mock-sim` | Mock APIs for Studio's preview |
 | `packages/studio-ide` | Studio: `ui/` (Svelte components), `model/` (pure logic), `preview/`, `engine/` (WASM worker client) |
-| `apps/studio-tauri`, `apps/station-tauri` | Desktop shells; Playwright suite in `apps/studio-tauri/e2e` |
+| `apps/studio-tauri`, `apps/instancer-tauri` | Desktop shells; Playwright suite in `apps/studio-tauri/e2e` |
 | `examples/` | Reference apps. Their IR digests are pinned in `tests/fixtures/ir/digests.json` |
 | `tests/fixtures` | Golden files: parse, fmt, sema, IR, edit |
 

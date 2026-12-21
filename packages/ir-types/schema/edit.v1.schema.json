@@ -1888,7 +1888,7 @@
           }
         },
         "config": {
-          "description": "`config` fields (set per station in `station.toml`).",
+          "description": "`config` fields (set per PC in `instancer.toml`).",
           "type": "array",
           "items": {
             "$ref": "#/definitions/FlowField"

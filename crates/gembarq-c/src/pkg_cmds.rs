@@ -181,7 +181,7 @@ pub fn cmd_keygen(raw: &[String]) -> ExitCode {
     println!("key_id  {}", kp.key_id);
     println!("secret  {}", secret_path.display());
     println!(
-        "public  {}  (add to the Station's trusted_keys.toml)",
+        "public  {}  (add to each PC's trusted_keys.toml)",
         public_path.display()
     );
     ExitCode::SUCCESS

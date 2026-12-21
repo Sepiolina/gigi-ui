@@ -7,7 +7,7 @@
 
   interface Props {
     runtime: GembarqRuntime;
-    /** Optional trust badge enforced by Station chrome (`DevUnsigned` cannot be hidden by app code). */
+    /** Optional trust badge enforced by Instancer chrome (`DevUnsigned` cannot be hidden by app code). */
     trustLevel?: "verified" | "dev_unsigned";
     /** Optional design-mode flag for Studio Canvas (disables interactive handler triggers). */
     designMode?: boolean;

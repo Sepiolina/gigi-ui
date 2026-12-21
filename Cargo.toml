@@ -11,7 +11,7 @@ members = [
     "crates/gembarq-c",
     "crates/gembarq-wasm",
     "examples/mock-server",
-    "apps/station-tauri/src-tauri",
+    "apps/instancer-tauri/src-tauri",
     "apps/studio-tauri/src-tauri",
 ]
 

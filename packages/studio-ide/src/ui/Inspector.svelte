@@ -270,7 +270,7 @@
         <dt>Type</dt><dd>{f.typeSrc}</dd>
         {#if f.initSrc}<dt>Default</dt><dd>{f.initSrc}</dd>{/if}
       </dl>
-      <p class="hint">Config values come from station.toml; edit the declaration in the text view.</p>
+      <p class="hint">Config values come from instancer.toml on each PC; edit the declaration in the text view.</p>
     {:else}
       <FieldEditor
         field={f}

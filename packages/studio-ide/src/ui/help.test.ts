@@ -89,7 +89,7 @@ describe.runIf(wasmAvailable)("help, guides and signing setup (A-34)", () => {
     expect(screen.queryByRole("complementary", { name: "Build your first station" })).toBeNull();
   });
 
-  it("creates a key, writes the station trust file and returns to Publish", async () => {
+  it("creates a key, writes the PC trust file and returns to Publish", async () => {
     const host = new MemoryStudioHost();
     host.keys = [];
     const api = await mount(host);
@@ -114,7 +114,7 @@ describe.runIf(wasmAvailable)("help, guides and signing setup (A-34)", () => {
     expect(within(setup).getByRole("status").textContent).toContain(keyId);
 
     await fireEvent.click(within(setup).getByRole("button", { name: "Next" }));
-    expect(within(setup).getByLabelText("station.toml [trust]").textContent).toContain(`keys     = ["${keyId}"]`);
+    expect(within(setup).getByLabelText("instancer.toml [trust]").textContent).toContain(`keys     = ["${keyId}"]`);
     expect(within(setup).getByLabelText("trusted_keys.toml").textContent).toContain(keyId);
     host.nextFolder = "/media/usb";
     await fireEvent.click(within(setup).getByRole("button", { name: /Save trusted_keys.toml/ }));

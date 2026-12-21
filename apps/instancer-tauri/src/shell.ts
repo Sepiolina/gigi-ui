@@ -3,7 +3,7 @@ import type { IrApp } from "@gembarq/ir-types";
 import type { RuntimeValue } from "@gembarq/runtime-core";
 import type { FileDropZoneRegistry } from "@gembarq/runtime-svelte";
 
-/** Thrown when a `station.toml` `[config]` value does not fit the app's declared type. */
+/** Thrown when a `instancer.toml` `[config]` value does not fit the app's declared type. */
 export class ConfigValueError extends Error {}
 
 const DURATION_UNITS: Readonly<Record<string, number>> = {
@@ -22,7 +22,7 @@ export function parseDurationMs(text: string): number | null {
 }
 
 /**
- * Converts the read-only `config_view` from `station.toml` into runtime values for the app's
+ * Converts the read-only `config_view` from `instancer.toml` into runtime values for the app's
  * `config { }` block: durations become milliseconds, numbers and booleans are checked. Keys the
  * app does not declare are dropped. Missing required keys were already rejected by the host.
  */
@@ -36,7 +36,7 @@ export function coerceConfig(
     const raw = view[field.key];
     const bad = (want: string) =>
       new ConfigValueError(
-        `station.toml [config] ${field.key} = ${JSON.stringify(raw)} is not a valid ${want}`,
+        `instancer.toml [config] ${field.key} = ${JSON.stringify(raw)} is not a valid ${want}`,
       );
     switch (field.ty.k) {
       case "duration": {
@@ -74,13 +74,13 @@ export function describeBootError(error: BootError): { title: string; hint: stri
   switch (error.stage) {
     case "config":
       return {
-        title: "Station configuration is missing or invalid",
-        hint: "Ask an administrator to check station.toml.",
+        title: "Instancer configuration is missing or invalid",
+        hint: "Ask an administrator to check instancer.toml.",
       };
     case "setup":
       return {
-        title: "Station configuration could not be applied",
-        hint: "Check the [trust], [package] and [profiles] sections of station.toml.",
+        title: "Instancer configuration could not be applied",
+        hint: "Check the [trust], [package] and [profiles] sections of instancer.toml.",
       };
     case "package":
       return {
@@ -89,22 +89,22 @@ export function describeBootError(error: BootError): { title: string; hint: stri
       };
     case "requirements":
       return {
-        title: "This app cannot run on this station",
-        hint: "The package needs a newer Station or settings that station.toml does not provide.",
+        title: "This app cannot run on this PC",
+        hint: "The package needs a newer Gembarq Instancer or settings that instancer.toml does not provide.",
       };
     default:
       return {
-        title: "Gembarq Station could not start",
-        hint: "Restart the Station. If it keeps failing, collect the station log for IT.",
+        title: "Gembarq Instancer could not start",
+        hint: "Restart Gembarq Instancer. If it keeps failing, collect the instancer log for IT.",
       };
   }
 }
 
 /**
- * Browser shortcuts that must not reach the webview in Station (§10.7): reload, devtools, print,
+ * Browser shortcuts that must not reach the webview in the Instancer (§10.7): reload, devtools, print,
  * find, zoom and history navigation. Returns the uninstall function.
  */
-export function installStationKeyGuards(target: Pick<Document, "addEventListener" | "removeEventListener">): () => void {
+export function installInstancerKeyGuards(target: Pick<Document, "addEventListener" | "removeEventListener">): () => void {
   const handler = (ev: KeyboardEvent) => {
     const ctrl = ev.ctrlKey || ev.metaKey;
     const key = ev.key.toLowerCase();
@@ -139,7 +139,7 @@ export interface RuntimeActivity {
 }
 
 /**
- * Decides when a pending package update may be applied (D-21): the station is idle (no busy
+ * Decides when a pending package update may be applied (D-21): the app is idle (no busy
  * handler, no request in flight) and no input arrived for `idleMs`, or the app switched station
  * since the update was announced.
  */

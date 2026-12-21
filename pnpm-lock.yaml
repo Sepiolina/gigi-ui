@@ -33,7 +33,7 @@ importers:
         specifier: ^3.2.2
         version: 3.2.7(@types/node@26.6.12)(happy-dom@21.0.4)(lightningcss@1.33.0)
 
-  apps/station-tauri:
+  apps/instancer-tauri:
     dependencies:
       '@gembarq/host-bridge':
         specifier: workspace:*
