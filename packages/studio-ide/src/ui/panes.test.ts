@@ -1,10 +1,16 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { LocalEngineClient } from "../engine/client.js";
 import { MemoryStudioHost } from "../host.js";
-import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
+import { loadWasm, memoryStorage, readRepoFile, wasmAvailable } from "../test-utils.js";
 import type { StudioApi } from "./api.js";
 import Studio from "./Studio.svelte";
+
+// Newer Node versions have their own, empty `localStorage` that hides the test DOM's.
+beforeEach(() => {
+  vi.stubGlobal("localStorage", memoryStorage());
+  return () => vi.unstubAllGlobals();
+});
 
 async function mount(src: string): Promise<StudioApi> {
   const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
