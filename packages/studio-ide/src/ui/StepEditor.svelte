@@ -67,7 +67,15 @@
     const used = usedBefore(view, station, kind, [...scope.vars.map((v) => v.name)])
       .slice(0, 6)
       .map((u) => ({ src: u.src, label: kind === "condition" ? `If ${u.words ?? u.src}` : (describeAction(u.src, kindOf) ?? u.src), group: "Used before", needsInput: false }));
-    return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [...used, ...askChoices(view, scope), ...connectChoice(), ...newFieldChoice(), ...actionChoices(view, station)];
+    return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [
+      ...used,
+      ...askChoices(view, scope),
+      // With no server yet, everyday actions come first (A-53).
+      ...(view.apis.length ? connectChoice() : []),
+      ...newFieldChoice(),
+      ...actionChoices(view, station),
+      ...(view.apis.length ? [] : connectChoice()),
+    ];
   }
 
   /** Stands for "open the connection form" in the list; never written to the file. */

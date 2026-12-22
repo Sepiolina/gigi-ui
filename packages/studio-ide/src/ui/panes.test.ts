@@ -311,7 +311,7 @@ describe.runIf(wasmAvailable)("Layout Canvas", () => {
     await waitFor(() => expect(api.store!.text).toContain("span: { sm: 12, lg: 7 }"));
     await waitFor(() => expect(canvas.dataset["live"]).toBe("true"));
     await fireEvent.click(within(canvas).getByRole("radio", { name: "1024 × 768" }));
-    await fireEvent.click(within(canvas).getByRole("button", { name: "Narrower" }));
+    await fireEvent.click((await within(canvas).findByRole("button", { name: "Narrower" })));
     await waitFor(() => expect(api.store!.text).toContain("span: { sm: 11, lg: 7 }"));
   });
 });

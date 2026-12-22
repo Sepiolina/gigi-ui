@@ -49,7 +49,7 @@ export const EXAMPLES: readonly StudioExample[] = [
   {
     id: "mes_station_rest",
     title: "MES station (REST)",
-    blurb: "Badge sign-in, work order scan and API calls with mock answers",
+    blurb: "Sign in with a badge, scan a work order and send the result",
     load: async () => ({
       source: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
       mocks: (await import("../../../examples/mes_station_rest.mocks.json?raw")).default,
@@ -58,7 +58,7 @@ export const EXAMPLES: readonly StudioExample[] = [
   {
     id: "tool_batch_processor",
     title: "Tool batch processor",
-    blurb: "File upload, a live log feed and a result table, with mock answers",
+    blurb: "Send a file, watch it work and read the results in a table",
     load: async () => ({
       source: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
       mocks: (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default,
@@ -66,14 +66,14 @@ export const EXAMPLES: readonly StudioExample[] = [
   },
   {
     id: "guided_entry",
-    title: "Guided entry (InputFlow)",
-    blurb: "Fields that unlock one after another as the operator fills them",
+    title: "Guided entry",
+    blurb: "The next box opens when the one before is filled in",
     load: async () => ({ source: (await import("../../../examples/guided_entry.gembarq?raw")).default }),
   },
   {
     id: "torque_log",
-    title: "Torque log (records on the PC)",
-    blurb: "Checks saved on the PC without a server, shown in a table and exported to CSV",
+    title: "Torque log",
+    blurb: "Save checks on the PC and show them in a table. No server needed",
     load: async () => ({
       source: (await import("../../../examples/torque_log.gembarq?raw")).default,
       mocks: (await import("../../../examples/torque_log.mocks.json?raw")).default,

@@ -26,16 +26,16 @@ test("the canvas gets the room until something is picked; the Inspector then sta
   await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Button #sign_in");
   if (shots) await page.screenshot({ path: `${shots}/2-picked.png` });
   // Another pick keeps it open; its header closes it.
-  await page.getByRole("button", { name: "TextInput #badge" }).click();
-  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("TextInput #badge");
+  await page.getByRole("button", { name: "Text box #badge" }).click();
+  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Text box #badge");
   await page.getByRole("button", { name: "Hide inspector" }).click();
   await expect(inspector).toBeHidden();
 });
 
 test("the outline's + buttons open the add forms", async ({ page }) => {
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await page.getByRole("tree").getByRole("button", { name: "Add a local field to ShopFloor" }).click();
-  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("New local field");
+  await page.getByRole("tree").getByRole("button", { name: "Add a value to ShopFloor" }).click();
+  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("New value");
   await expect(inspector).toContainText("In ShopFloor");
   if (shots) await page.screenshot({ path: `${shots}/3-add-field.png` });
   await inspector.getByRole("button", { name: "Cancel" }).click();

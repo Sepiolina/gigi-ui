@@ -23,9 +23,8 @@ async function replaceText(page: Page, from: string, to: string): Promise<void> 
 
 test("welcome screen: new project folder, examples and recent files", async ({ page }) => {
   await page.goto("/?example=welcome");
-  const start = page.getByRole("region", { name: "Start" });
-  await expect(start.getByRole("button", { name: /Guided entry \(InputFlow\)/ })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Recent" })).toContainText("Files you open show up here.");
+  const start = page.getByRole("region", { name: "Start from a screen" });
+  await expect(page.getByRole("button", { name: /Guided entry/ })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/welcome.png` });
 
   await start.getByRole("button", { name: /New project…/ }).click();
@@ -47,9 +46,9 @@ test("welcome screen: new project folder, examples and recent files", async ({ p
 
   // An example opens as an unsaved copy.
   await page.goto("/?example=welcome");
-  await page.getByRole("button", { name: /Guided entry \(InputFlow\)/ }).click();
+  await page.getByRole("button", { name: /Guided entry/ }).click();
   await expect(page.locator(".doc-name")).toHaveText("guided_entry");
-  await expect(page.getByText("not saved", { exact: true })).toBeVisible();
+  await expect(page.getByText("Not saved yet", { exact: true })).toBeVisible();
 });
 
 test("problems show on the widget, the sheet row and the outline", async ({ page }) => {
@@ -98,7 +97,7 @@ test("screen templates add a working station", async ({ page }) => {
   await page.getByRole("button", { name: "Add a screen…" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a screen" });
   if (shots) await dialog.screenshot({ path: `${shots}/templates.png` });
-  await dialog.getByRole("button", { name: /List \+ detail/ }).click();
+  await dialog.getByRole("button", { name: /List and details/ }).click();
   await expect(page.getByRole("combobox", { name: "Station" })).toHaveValue("Items");
   const canvas = page.getByRole("region", { name: "Layout Canvas" });
   await expect(canvas.getByText("Bracket")).toBeVisible();

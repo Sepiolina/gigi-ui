@@ -7,7 +7,7 @@
 import type { ViewModel } from "@gembarq/ir-types/edit";
 
 export interface ScreenTemplate {
-  readonly id: "sign_in" | "scan_confirm" | "list_detail";
+  readonly id: "counter" | "sign_in" | "scan_confirm" | "list_detail";
   readonly title: string;
   readonly blurb: string;
   /** Station name to start from (`SignIn`, then `SignIn2`, …). */
@@ -20,9 +20,42 @@ export interface ScreenTemplate {
 
 export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
   {
+    id: "counter",
+    title: "Counter",
+    blurb: "Press a button, a number goes up",
+    station: "Counter",
+    source: `station $S {
+  title = "Counter"
+
+  local {
+    count: Int = 0
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 32) {
+      Heading(text: "Count the parts", span: 12)
+      StatusBanner(text: "{local.count}", size: Size.Giant, span: 12)
+      Button#add_one(text: "Add one", variant: Variant.Primary, span: 8)
+      Button#start_over(text: "Start over", span: 4)
+    }
+  }
+
+  events {
+    on add_one.click {
+      set local.count = local.count + 1
+    }
+
+    on start_over.click {
+      reset local.count
+    }
+  }
+}
+`,
+  },
+  {
     id: "sign_in",
-    title: "Sign-in with InputFlow",
-    blurb: "Badge, then PIN, then Sign in: each field unlocks when the one before is done",
+    title: "Sign in",
+    blurb: "Badge number, then PIN, one after the other",
     station: "SignIn",
     source: `station $S {
   title = "Sign in"
@@ -59,7 +92,7 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
   {
     id: "scan_confirm",
     title: "Scan and confirm",
-    blurb: "A barcode scanner fills the field; Confirm records it and clears for the next part",
+    blurb: "Scan a barcode, then press Confirm",
     station: "Scan",
     source: `station $S {
   title = "Scan and confirm"
@@ -98,8 +131,8 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
   },
   {
     id: "list_detail",
-    title: "List + detail",
-    blurb: "A table of items; picking a row shows its details beside it",
+    title: "List and details",
+    blurb: "Pick a row to see more about it",
     station: "Items",
     type: "Item",
     source: `type $T = { id: String, name: String, qty: Int }
@@ -154,9 +187,12 @@ export function freeName(base: string, taken: ReadonlySet<string>): string {
   for (let i = 2; ; i++) if (!taken.has(`${base}${i}`)) return `${base}${i}`;
 }
 
-/** The template's source with names that are free in `view`, and the station it adds. */
-export function instantiate(t: ScreenTemplate, view: ViewModel): { source: string; station: string } {
-  const station = freeName(t.station, new Set(view.stations.map((s) => s.name)));
+/**
+ * The template's source with names that are free in `view`, and the station it adds. `as` is the
+ * name to use instead, when the template takes the place of a blank screen (A-53).
+ */
+export function instantiate(t: ScreenTemplate, view: Pick<ViewModel, "stations" | "types" | "enums">, as?: string): { source: string; station: string } {
+  const station = as ?? freeName(t.station, new Set(view.stations.map((s) => s.name)));
   const typeNames = new Set([...view.types.map((x) => x.name), ...view.enums.map((x) => x.name)]);
   const type = t.type ? freeName(t.type, typeNames) : "";
   return { source: t.source.replaceAll("$S", station).replaceAll("$T", type), station };

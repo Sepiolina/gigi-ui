@@ -208,7 +208,7 @@
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name={adding.what === "field" ? "field" : "behavior"} /></span>
       <div class="insp-title">
-        <h3>{adding.what === "field" ? (station ? "New local field" : "New global field") : "New behavior"}</h3>
+        <h3>{adding.what === "field" ? (station ? "New value" : "New app value") : (station ? "New device or timer" : "New app device or timer")}</h3>
         <p class="where">{station ? `In ${station}` : adding.what === "field" ? "Shared by all screens" : "Runs for the whole app"}</p>
       </div>
     </div>
@@ -245,7 +245,7 @@
     <div class="insp-head">
       <span class="insp-icon glyph" aria-hidden="true">{info.icon}</span>
       <div class="insp-title">
-        <h3>{w.kind}{#if w.id}{" "}<span class="id">#{w.id}</span>{/if}</h3>
+        <h3>{widgetInfo(w.kind).label}{#if w.id}{" "}<span class="id">#{w.id}</span>{/if}</h3>
         <p class="where">{info.label} in {selection.station}</p>
       </div>
     </div>

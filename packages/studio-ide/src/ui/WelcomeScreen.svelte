@@ -1,10 +1,15 @@
 <script lang="ts">
-  /** The start page when no document is open (A-33): new, open, examples, drafts, recent, guides. */
+  /**
+   * The start page when no document is open (A-33, A-53): one clear way to begin, ready-made
+   * screens as pictures, then the author's own files, finished examples and guides.
+   */
   import type { Guide } from "../model/guides.js";
+  import { SCREEN_TEMPLATES, type ScreenTemplate } from "../model/templates.js";
   import type { StudioExample } from "./api.js";
   import { whenLabel, type Draft } from "./drafts.js";
   import Icon from "./Icon.svelte";
   import { shortFolder, type RecentFile } from "./prefs.js";
+  import ScreenPicture from "./ScreenPicture.svelte";
 
   interface Props {
     examples: readonly StudioExample[];
@@ -14,6 +19,10 @@
     /** Whether the host can open a file by path (the desktop app); Recent needs it. */
     canOpenPath: boolean;
     guides: readonly Guide[];
+    /** Opens a blank app with the first-app guide. */
+    onFirstApp: () => void;
+    /** Opens a new app on a ready-made screen. */
+    onStarter: (t: ScreenTemplate) => void;
     onNewProject: () => void;
     onNewApp: () => void;
     onOpen: () => void;
@@ -24,35 +33,72 @@
     onGuide: (id: string) => void;
   }
 
-  let { examples, drafts, recent, canOpenPath, guides, onNewProject, onNewApp, onOpen, onExample, onDraft, onRecent, onForgetRecent, onGuide }: Props =
+  let { examples, drafts, recent, canOpenPath, guides, onFirstApp, onStarter, onNewProject, onNewApp, onOpen, onExample, onDraft, onRecent, onForgetRecent, onGuide }: Props =
     $props();
+
+  const files = $derived(canOpenPath ? recent : []);
 </script>
 
 <main class="empty">
   <div class="welcome">
-    <div class="welcome-head">
-      <span class="brand-mark large" aria-hidden="true">G</span>
-      <div>
-        <h1>Welcome to Gembarq Studio</h1>
-        <p class="muted">Design station screens, events and mock data.</p>
+    <header class="welcome-hero">
+      <div class="hero-text">
+        <h1>Make an app for your factory floor</h1>
+        <p>Put buttons and text on a screen, say what they do, and try it right away. No coding needed.</p>
+        <button class="btn primary hero-btn" onclick={onFirstApp}><Icon name="play" size={16} />Make your first app</button>
+        <small>A guide shows you where to click.</small>
       </div>
-    </div>
+      <span class="hero-pic"><ScreenPicture name="counter" /></span>
+    </header>
+
+    {#if drafts.length > 0 || files.length > 0}
+      <section aria-labelledby="welcome-recent">
+        <h2 id="welcome-recent" class="welcome-h">{files.length > 0 ? "Recent" : "Keep going"}</h2>
+        {#if drafts.length > 0}
+          <ul class="recent-list" aria-label="Unsaved work">
+            {#each drafts as d (d.path + d.name)}
+              <li>
+                <button class="recent-item draft" title={d.path || "Never saved"} onclick={() => onDraft(d)}>
+                  <b>{d.name}</b><small class="muted">Not saved · kept {whenLabel(d.at)}{d.path ? ` · ${shortFolder(d.path)}` : ""}</small>
+                </button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+        {#if files.length > 0}
+          <ul class="recent-list" aria-label="Recent files">
+            {#each files as r (r.path)}
+              <li>
+                <button class="recent-item" title={r.path} onclick={() => onRecent(r)}>
+                  <b>{r.name}</b><small class="muted">{shortFolder(r.path)}</small>
+                </button>
+                <button class="icon-btn small" aria-label="Remove {r.name} from Recent" title="Remove from Recent" onclick={() => onForgetRecent(r.path)}><Icon name="close" size={12} /></button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </section>
+    {/if}
+
+    <section aria-labelledby="welcome-start">
+      <div class="welcome-row">
+        <h2 id="welcome-start" class="welcome-h">Start from a screen</h2>
+        <span class="spacer"></span>
+        <button class="btn" title="An app in its own folder, with the files a team shares" onclick={onNewProject}><Icon name="folder" size={15} />New project…</button>
+        <button class="btn" title="Open a .gembarq file (Ctrl+O)" onclick={onOpen}><Icon name="open" size={15} />Open…</button>
+      </div>
+      <div class="pic-cards">
+        {#each SCREEN_TEMPLATES as t (t.id)}
+          <button class="pic-card" onclick={() => onStarter(t)}><ScreenPicture name={t.id} /><b>{t.title}</b><small>{t.blurb}</small></button>
+        {/each}
+        <button class="pic-card" onclick={onNewApp}><ScreenPicture name="blank" /><b>New app</b><small>Begin with an empty screen</small></button>
+      </div>
+    </section>
+
     <div class="welcome-cols">
-      <section class="welcome-col" aria-labelledby="welcome-start">
-        <h2 id="welcome-start" class="welcome-h">Start</h2>
-        <div class="start-list">
-          <button class="start-item featured" onclick={onNewProject}>
-            <Icon name="folder" size={18} /><span><b>New project…</b><small>An app in its own folder, ready for Git</small></span>
-          </button>
-          <button class="start-item" onclick={onNewApp}>
-            <Icon name="plus" size={18} /><span><b>New app</b><small>Blank and unsaved; Save asks where</small></span>
-          </button>
-          <button class="start-item" onclick={onOpen}>
-            <Icon name="open" size={18} /><span><b>Open…</b><small>A <code>.gembarq</code> file (Ctrl+O)</small></span>
-          </button>
-        </div>
-        {#if examples.length > 0}
-          <h2 id="welcome-examples" class="welcome-h">Open an example</h2>
+      {#if examples.length > 0}
+        <section>
+          <h2 id="welcome-examples" class="welcome-h">Look at a finished app</h2>
           <ul class="start-list" aria-labelledby="welcome-examples">
             {#each examples as ex (ex.id)}
               <li>
@@ -62,50 +108,18 @@
               </li>
             {/each}
           </ul>
-        {/if}
-      </section>
-      <section class="welcome-col" aria-labelledby="welcome-recent">
-        {#if drafts.length > 0}
-          <h2 id="welcome-drafts" class="welcome-h">Unsaved work</h2>
-          <ul class="recent-list" aria-labelledby="welcome-drafts">
-            {#each drafts as d (d.path + d.name)}
-              <li>
-                <button class="recent-item draft" title={d.path || "Never saved"} onclick={() => onDraft(d)}>
-                  <b>{d.name}</b><small class="muted">Kept {whenLabel(d.at)}{d.path ? ` · ${shortFolder(d.path)}` : " · never saved"}</small>
-                </button>
-              </li>
-            {/each}
-          </ul>
-        {/if}
-        <h2 id="welcome-recent" class="welcome-h">Recent</h2>
-        {#if canOpenPath && recent.length > 0}
-          <ul class="recent-list">
-            {#each recent as r (r.path)}
-              <li>
-                <button class="recent-item" title={r.path} onclick={() => onRecent(r)}>
-                  <b>{r.name}</b><small class="muted">{shortFolder(r.path)}</small>
-                </button>
-                <button class="icon-btn small" aria-label="Remove {r.name} from Recent" title="Remove from Recent" onclick={() => onForgetRecent(r.path)}><Icon name="close" size={12} /></button>
-              </li>
-            {/each}
-          </ul>
-        {:else}
-          <p class="muted recent-empty">{canOpenPath ? "Files you open show up here." : "Recent files need the desktop app."}</p>
-        {/if}
+        </section>
+      {/if}
+      <section>
         <h2 id="welcome-guides" class="welcome-h">Learn step by step</h2>
-        <ul class="recent-list guide-list" aria-labelledby="welcome-guides">
-          {#each guides as g (g.id)}
+        <ul class="start-list" aria-labelledby="welcome-guides">
+          {#each guides.filter((x) => !x.easy) as g (g.id)}
             <li>
-              <button class="recent-item" onclick={() => onGuide(g.id)}>
-                <b>{g.title}</b><small class="muted">{g.blurb}</small>
+              <button class="start-item" onclick={() => onGuide(g.id)}>
+                <Icon name="guide" size={18} /><span><b>{g.title}</b><small>{g.blurb}</small></span>
               </button>
             </li>
           {/each}
-        </ul>
-        <ul class="welcome-tips muted">
-          <li><Icon name="layout" size={14} /> <b>Layout</b> — drag widgets onto the screen</li>
-          <li><Icon name="events" size={14} /> <b>Events</b> — pick what happens and when</li>
-          <li><Icon name="preview" size={14} /> <b>Preview</b> — run it against mock APIs</li>
         </ul>
       </section>
     </div>

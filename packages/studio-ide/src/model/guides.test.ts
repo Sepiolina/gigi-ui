@@ -27,7 +27,7 @@ describe("guides (A-34)", () => {
       expect(new Set(g.steps.map((s) => s.id)).size).toBe(g.steps.length);
       for (const s of g.steps) expect(s.body.length).toBeGreaterThan(0);
     }
-    expect(guideById("sign_publish")?.title).toMatch(/Sign/);
+    expect(guideById("sign_publish")?.title).toMatch(/PCs/);
   });
 
   it("tick off signing steps from what Studio knows", () => {

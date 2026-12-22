@@ -15,7 +15,7 @@ async function fileOpen(): Promise<void> {
 
 /** The + on the outline's Global state heading (A-39). */
 async function addGlobalField(): Promise<void> {
-  await fireEvent.click(screen.getAllByRole("button", { name: "Add a global field" })[0]!);
+  await fireEvent.click(screen.getAllByRole("button", { name: "Add an app value" })[0]!);
   await screen.findByLabelText("Field name");
 }
 
@@ -36,7 +36,7 @@ describe("Studio shell", () => {
   it("starts empty and opens a file from the dialog", async () => {
     const host = new MemoryStudioHost({ "a.gembarq": "hello" });
     const { api } = await mount(host, new FakeEngine() as never);
-    expect(screen.getByRole("heading", { name: "Welcome to Gembarq Studio" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Make an app for your factory floor" })).toBeTruthy();
     host.nextDialogPath = "a.gembarq";
     await fileOpen();
     await waitFor(() => expect(api.store?.text).toBe("hello"));
@@ -204,7 +204,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     await fireEvent.keyDown(window, { key: "b", ctrlKey: true, altKey: true });
     expect(await screen.findByText("Read-only: the text has errors.")).toBeTruthy();
     const inspector = screen.getByRole("complementary", { name: "Inspector" });
-    expect((within(inspector).getByRole("button", { name: "Add a global field" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((within(inspector).getByRole("button", { name: "Add an app value" }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it("hides and resizes panels from the keyboard and remembers the layout", async () => {
@@ -268,7 +268,7 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     await waitFor(() => expect(side.hidden).toBe(false));
     expect(within(side).getByRole("heading", { level: 3 }).textContent).toContain("Button");
     // It stays open while picking other things, and closes from its header.
-    await fireEvent.click(screen.getByRole("button", { name: "TextInput #badge" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Text box #badge" }));
     expect(side.hidden).toBe(false);
     await fireEvent.click(screen.getByRole("button", { name: "Hide inspector" }));
     await waitFor(() => expect(side.hidden).toBe(true));
@@ -278,8 +278,8 @@ describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
     const host = new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq");
     const { api } = await mount(host);
     await screen.findByRole("tree");
-    await fireEvent.click(screen.getByRole("button", { name: "Add a behavior to ShopFloor" }));
-    expect((await screen.findByRole("heading", { level: 3, name: "New behavior" })).textContent).toBe("New behavior");
+    await fireEvent.click(screen.getByRole("button", { name: "Add a device or timer to ShopFloor" }));
+    expect((await screen.findByRole("heading", { level: 3, name: "New device or timer" })).textContent).toBe("New device or timer");
     const kind = screen.getByLabelText("Behavior kind") as HTMLSelectElement;
     await fireEvent.change(kind, { target: { value: "Timer" } });
     await fireEvent.input(screen.getByLabelText("Behavior name"), { target: { value: "blink" } });

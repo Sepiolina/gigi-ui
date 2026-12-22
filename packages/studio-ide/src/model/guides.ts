@@ -4,6 +4,7 @@
  * can also tick a step by hand. Pure data and checks; `ui/GuidePanel.svelte` shows them.
  */
 import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
+import { eachWidget } from "./catalog.js";
 import { endpointsOf, unmockedEndpoints } from "./publish-check.js";
 
 /** Things a step's button can do; Studio carries them out. */
@@ -39,6 +40,8 @@ export interface GuideContext {
   readonly trustSaved: boolean;
   /** A package was published in this session. */
   readonly published: boolean;
+  /** An event of the app ran in Preview since the last edit (A-53). */
+  readonly ran?: boolean;
 }
 
 export interface GuideStep {
@@ -49,12 +52,21 @@ export interface GuideStep {
   readonly action?: { readonly label: string; readonly run: GuideAction };
   /** Ticks the step off by itself. Steps without one are ticked by hand. */
   readonly done?: (ctx: GuideContext) => boolean;
+  /**
+   * Where to click, as CSS selectors: Studio puts a ring around the first one on screen (A-53).
+   * List what comes last in the step first, so the ring moves on as the author does.
+   */
+  readonly point?: readonly string[];
 }
 
 export interface Guide {
   readonly id: string;
   readonly title: string;
   readonly blurb: string;
+  /** For a first try (A-53): only the step's text and its ring, no ticking by hand. */
+  readonly easy?: boolean;
+  /** Shown when every step is done, with the guide to go on with. */
+  readonly after?: { readonly text: string; readonly next: string };
   readonly steps: readonly GuideStep[];
 }
 
@@ -67,7 +79,61 @@ const events = (v: ViewModel | null): number => (v ? v.events.length + v.station
 const hasBehavior = (v: ViewModel | null, kind: string): boolean =>
   !!v && (v.behaviors.some((b) => b.kind === kind) || v.stations.some((s) => s.behaviors.some((b) => b.kind === kind)));
 
+const LAYOUT_TAB = '[data-tour="tab-layout"]';
+const buttons = (v: ViewModel | null): WidgetView[] => (v ? v.stations.flatMap((s) => eachWidget(s.widgets).filter((w) => w.kind === "Button")) : []);
+
 export const GUIDES: readonly Guide[] = [
+  {
+    id: "first_app",
+    title: "Make your first app",
+    blurb: "A button that says hello, in five small steps",
+    easy: true,
+    after: { text: "You made an app! It has a screen, a button and something that happens.", next: "first_station" },
+    steps: [
+      {
+        id: "button",
+        title: "Put a button on the screen",
+        body: ["Click Button, where the blue ring is."],
+        point: ['[data-tour="piece-Button"]', LAYOUT_TAB],
+        done: (c) => buttons(c.view).length > 0,
+      },
+      {
+        id: "words",
+        title: "Give it your own words",
+        body: ["Click the word Button in the small bar. Type something else, such as Say hello, and press Enter."],
+        point: ['[data-tour="quick-words"]', '.frame [data-widget-kind="Button"] button', LAYOUT_TAB],
+        done: (c) => buttons(c.view).some((w) => w.props.some((p) => p.name === "text" && p.exprSrc !== '"Button"')),
+      },
+      {
+        id: "happens",
+        title: "Say what happens",
+        body: ["Click When pressed…, then pick Show a message. Type your message and press Enter."],
+        point: [
+          ".step-panel .fill-form input",
+          '.step-panel [role="option"][title^="toast.info"]',
+          ".event.selected .add",
+          '[data-tour="quick-event"]',
+          '.frame [data-widget-kind="Button"] button',
+          LAYOUT_TAB,
+        ],
+        done: (c) => !!c.view && [...c.view.events, ...c.view.stations.flatMap((s) => s.events)].some((e) => e.body.length > 0),
+      },
+      {
+        id: "try",
+        title: "Try it",
+        body: ["Click Preview at the top. Your app runs there, just like on the factory floor. Now press your button."],
+        point: ['[data-tour="tab-preview"][aria-selected="false"]', ".preview-frame"],
+        done: (c) => c.ran === true,
+      },
+      {
+        id: "keep",
+        title: "Keep it",
+        body: ["Click Save and choose where to put your app."],
+        point: ['[data-tour="save"]'],
+        done: (c) => c.saved,
+      },
+    ],
+  },
   {
     id: "first_station",
     title: "Build your first station",
@@ -132,8 +198,8 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     id: "mock_api",
-    title: "Call an API with mock answers",
-    blurb: "Connect a server, ask it from an event, and preview it without the real system",
+    title: "Get data from a server",
+    blurb: "Connect a server, ask it something, and try it without the real one",
     steps: [
       {
         id: "example",
@@ -225,8 +291,8 @@ export const GUIDES: readonly Guide[] = [
   },
   {
     id: "sign_publish",
-    title: "Sign and publish a package",
-    blurb: "Create a signing key, make PCs trust it, and ship a signed package",
+    title: "Put your app on the PCs",
+    blurb: "Put your finished app safely on the factory PCs",
     steps: [
       {
         id: "key",
@@ -277,7 +343,7 @@ export const GUIDES: readonly Guide[] = [
   {
     id: "input_flow",
     title: "Lead operators through fields",
-    blurb: "Use InputFlow so fields unlock one after another as they are filled",
+    blurb: "The next box opens when the one before is filled in",
     steps: [
       {
         id: "example",
@@ -290,7 +356,7 @@ export const GUIDES: readonly Guide[] = [
       {
         id: "template",
         title: "Start from a template",
-        body: ["“Sign-in with InputFlow” adds a station with a badge field, a PIN field and a button already in a flow."],
+        body: ["“Sign in” adds a screen with a badge field, a PIN field and a button already in a flow."],
         action: { label: "Add a screen…", run: "add-screen" },
         done: (c) => hasBehavior(c.view, "InputFlow"),
       },

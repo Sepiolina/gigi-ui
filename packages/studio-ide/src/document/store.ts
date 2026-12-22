@@ -252,6 +252,24 @@ export class DocumentStore {
     return this.command({ kind: "apply_fixit", diagnostic: diagnosticId, fixIndex });
   }
 
+  /**
+   * Runs several edits that belong together (naming a button, then adding its event) and makes
+   * them one undo step titled `title` (A-53).
+   */
+  async asOneStep<T>(title: string, work: () => Promise<T>): Promise<T> {
+    await this.settled();
+    const before = this.localText;
+    const last = this.undoStack.at(-1);
+    const out = await work();
+    await this.settled();
+    const from = last ? this.undoStack.lastIndexOf(last) + 1 : 0;
+    if (this.undoStack.length - from > 1) {
+      this.undoStack.splice(from, Infinity, { title, before, after: this.localText, origin: "command", at: this.now() });
+      this.emitStatus();
+    }
+    return out;
+  }
+
   /** Formats the whole document (`gembarq-c fmt`) as one undo step. */
   format(): Promise<FormatOutcome> {
     return new Promise((done, fail) => this.enqueue({ kind: "format", done, fail }));
@@ -303,7 +321,6 @@ export class DocumentStore {
     return Math.min(mapPos(cursor, edits, 1), this.localText.length);
   }
 
-  /** Marks `text` (default: the current text) as saved. */
   /**
    * Replaces the whole text as one undoable step titled `title` (restoring a recovered draft,
    * A-33). The document stays dirty until saved.
@@ -313,7 +330,8 @@ export class DocumentStore {
     await this.settled();
   }
 
-    markSaved(text: string = this.localText): void {
+  /** Marks `text` (default: the current text) as saved. */
+  markSaved(text: string = this.localText): void {
     this.saved = text;
     this.emitStatus();
   }

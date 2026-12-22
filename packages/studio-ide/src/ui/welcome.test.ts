@@ -36,7 +36,7 @@ describe.runIf(wasmAvailable)("welcome screen (A-33)", () => {
   it("creates a project folder and opens its app", async () => {
     const host = new MemoryStudioHost();
     const api = await mount(host);
-    await fireEvent.click(within(screen.getByRole("region", { name: "Start" })).getByRole("button", { name: /New project…/ }));
+    await fireEvent.click(within(screen.getByRole("region", { name: "Start from a screen" })).getByRole("button", { name: /New project…/ }));
     const dialog = await screen.findByRole("dialog", { name: "New project" });
     const name = within(dialog).getByLabelText("App name");
     await fireEvent.input(name, { target: { value: "" } });
@@ -188,7 +188,7 @@ describe.runIf(wasmAvailable)("crash recovery (A-33)", () => {
       JSON.stringify({ path: "", name: "new-app.gembarq", text: src.replace("Main\"\n}", "Main2\"\n}"), baseText: src, at: Date.now() }),
     );
     const api = await mount(new MemoryStudioHost());
-    await fireEvent.click(screen.getByRole("button", { name: /new-app\.gembarq Kept/ }));
+    await fireEvent.click(screen.getByRole("button", { name: /new-app\.gembarq Not saved · kept/ }));
     await waitFor(() => expect(api.store?.text).toContain("Main2"));
     expect(api.file?.path).toBe("");
   });
@@ -264,7 +264,8 @@ describe.runIf(wasmAvailable)("help where it's needed (A-33)", () => {
 describe.runIf(wasmAvailable)("compact density (A-33)", () => {
   it("switches the whole shell and remembers the choice", async () => {
     await mount(new MemoryStudioHost());
-    const toggle = screen.getByRole("button", { name: "Compact layout" });
+    await fireEvent.click(screen.getByRole("button", { name: /New app/ }));
+    const toggle = await screen.findByRole("button", { name: "Compact layout" });
     expect(document.documentElement.dataset["density"]).toBe("comfortable");
     await fireEvent.click(toggle);
     expect(toggle.getAttribute("aria-pressed")).toBe("true");

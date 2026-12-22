@@ -13,9 +13,9 @@ station Main {
 
   layout {
     Grid {
-      Heading(text: "Heading")
-      StatusBanner(text: local.message, size: Size.Giant)
-      Button(text: "Button", span: { sm: 12, lg: 6 })
+      Heading(text: "Heading", span: 12)
+      StatusBanner(text: local.message, span: 12, size: Size.Giant)
+      Button#button(text: "Button", span: { sm: 4, md: 4, lg: 6 })
     }
   }
 

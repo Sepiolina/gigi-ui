@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
   import type { IrApp } from "@gembarq/ir-types";
-  import type { DiagnosticView, DiagramStyle, EditCommand, EndpointView, Snapshot, Span } from "@gembarq/ir-types/edit";
+  import type { DiagnosticView, DiagramStyle, EditCommand, EndpointView, Snapshot, Span, StationView, WidgetView } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
   import { createTextView, type TextView } from "../editor/text-view.js";
@@ -17,12 +17,13 @@
   import HelperDialog from "./HelperDialog.svelte";
   import { eventAt, type HelperSettings } from "../model/helper.js";
   import SigningDialog from "./SigningDialog.svelte";
-  import { GUIDES, guideById, type GuideAction, type GuideContext } from "../model/guides.js";
+  import { GUIDES, guideById, saveTicked, type GuideAction, type GuideContext } from "../model/guides.js";
+  import { eventOf, fillScreen, MAIN_TRIGGER, pieceName, starterAppSource, withPieceName } from "../model/starters.js";
   import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
   import { loadDensity, loadDiagramStyle, loadHelper, loadHelperOn, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveHelperOn, saveStrict, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
-  import { ancestorKeys, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
+  import { ancestorKeys, addableToApp, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
   import EventSheet from "./EventSheet.svelte";
   import Inspector from "./Inspector.svelte";
@@ -496,7 +497,8 @@
     textView?.view.requestMeasure();
   }
   let canvasStation = $state<string | null>(null);
-  let sheetScope = $state<string>("app");
+  /** The part of the app picked in the Event Sheet; null follows {@link shownScope}. */
+  let sheetScope = $state<string | null>(null);
 
   const view = $derived(snapshot?.view ?? null);
   const outline = $derived(view ? buildOutline(view) : []);
@@ -519,6 +521,9 @@
       ? (view.app?.start && view.stations.some((s) => s.name === view.app?.start) ? view.app.start : (view.stations[0]?.name ?? null))
       : canvasStation,
   );
+
+  /** Without a pick the sheet opens where something happens: the app if it has events, else the screen. */
+  const shownScope = $derived(sheetScope ?? (view?.events.length || !shownStation ? "app" : `station:${shownStation}`));
 
   $effect(() => {
     const st = selectionStation;
@@ -588,6 +593,10 @@
     snapshot = s.snapshot;
     viewText = s.text;
     selectedPath = null;
+    canvasStation = null;
+    sheetScope = null;
+    askActions = null;
+    collapsed = new Set(["group:types", "group:config"]);
     conflict = null;
     computeLines(s.text);
     refreshStatus(s);
@@ -1035,6 +1044,12 @@
   }
   void countKeys();
 
+  /** An event ran in Preview since the guide started; later edits hide the marks, not this. */
+  let hasRun = $state(false);
+  $effect(() => {
+    if (ran?.events.size) hasRun = true;
+  });
+
   const guideCtx = $derived<GuideContext>({
     view,
     hasDoc: store !== null,
@@ -1045,12 +1060,79 @@
     keys: keyCount,
     trustSaved,
     published,
+    ran: hasRun,
   });
 
   function startGuide(id: string): void {
     guideId = id;
+    hasRun = false;
     visited = new Set(store ? [pane] : []);
   }
+
+  // --- Easy starts (A-53) ---
+  /** The start page's big button: a blank app with the guide that shows where to click. */
+  async function firstApp(): Promise<void> {
+    await newBlank("My first app");
+    if (!store) return;
+    saveTicked("first_app", new Set());
+    startGuide("first_app");
+  }
+
+  /** A new app that opens on a ready-made screen. */
+  async function newFromTemplate(t: ScreenTemplate): Promise<void> {
+    if (!(await confirmLeave("start a new app"))) return;
+    await open({ path: "", name: `${projectSlug(t.title)}.gembarq`, text: starterAppSource(t) });
+    pane = "layout";
+    notice = { kind: "info", text: `${t.title} is ready. Open Preview to try it, or click anything on the screen to change it.` };
+  }
+
+  /** Puts a ready-made screen in the place of the blank one being shown. */
+  async function fillBlank(t: ScreenTemplate): Promise<void> {
+    const s = store;
+    const station = view?.stations.find((x) => x.name === shownStation);
+    if (!s || !view || !station || readOnly) return;
+    await s.settled();
+    await s.replaceText(fillScreen(s.text, view, station, t), `Fill the screen with ${t.title}`);
+  }
+
+  /**
+   * "When pressed…" on a piece: shows its event. A new one is added first, and asks for its
+   * action right away. The piece gets a name if it has none, since events find it by name.
+   */
+  async function openPieceEvent(w: WidgetView): Promise<void> {
+    const s = store;
+    const at = shownStation;
+    const main = MAIN_TRIGGER[w.kind];
+    if (!s || !at || !main || readOnly) return;
+    const now = (): StationView | undefined => s.snapshot.view.stations.find((x) => x.name === at);
+    await s.settled();
+    let found = now() ? eventOf(now()!, w) : null;
+    const isNew = !found;
+    if (!found) {
+      let name = w.id ?? null;
+      const err = await s.asOneStep(`Add what happens ${main.label.replace("…", "").toLowerCase()}`, async () => {
+        const st = now();
+        if (!st) return "This screen is gone.";
+        if (!name) {
+          name = pieceName(w.kind, s.snapshot.view, st) ?? w.kind.toLowerCase();
+          await s.replaceText(withPieceName(s.text, w, name), "Name it");
+        }
+        return run({ kind: "insert_event", scope: { station: at }, index: st.events.length, event: { triggerSrc: `${name}.${main.trigger}${main.binders}`, body: [] } });
+      });
+      if (err) {
+        notice = { kind: "error", text: err };
+        return;
+      }
+      found = now()?.events.at(-1) ?? null;
+    }
+    if (!found) return;
+    sheetScope = `station:${at}`;
+    showPane("events");
+    select(found.node.path);
+    if (isNew) askActions = found.node.path;
+  }
+  /** The event whose list of actions the sheet opens next. */
+  let askActions = $state<string | null>(null);
 
   function openSigning(fromPublish = false): void {
     reopenPublish = fromPublish;
@@ -1231,7 +1313,6 @@
     {codeOnly}
     {previewing}
     {viewMode}
-    {density}
     {themePref}
     {theme}
     {themeLabel}
@@ -1251,7 +1332,6 @@
     onPane={showPane}
     onCode={showCode}
     onViewMode={setViewMode}
-    onDensity={toggleDensity}
     onTheme={cycleTheme}
     onGuide={startGuide}
     onSigning={() => openSigning()}
@@ -1346,7 +1426,7 @@
         {#if widgetsShown}
           <WidgetPalette handlers={paletteHandlers} />
         {:else}
-          <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} onAdd={startAdd} />
+          <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} onAdd={startAdd} more={readOnly || !view ? [] : addableToApp(view)} />
         {/if}
         <!-- A focusable separator is the ARIA window-splitter pattern (drag or arrow keys). -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -1387,6 +1467,8 @@
                   sheetScope = `station:${n}`;
                 }}
                 onAddScreen={() => (templatesOpen = true)}
+                onFill={(t) => void fillBlank(t)}
+                onEvent={(w) => void openPieceEvent(w)}
                 paletteOpen={layout.leftOpen && widgetsShown}
                 onTogglePalette={togglePalette}
                 bind:inserter={paletteHandlers}
@@ -1400,7 +1482,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={connectFromSheet} {ran} onScope={(sc) => {
+            <EventSheet bind:ask={askActions} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={connectFromSheet} {ran} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1443,6 +1525,7 @@
                 bind:ran
                 bind:simOpen={layout.simOpen}
                 bind:liveApply={layout.liveApply}
+                onLayout={() => showPane("layout")}
               />
             {/key}
           {/if}
@@ -1569,11 +1652,18 @@
         onclick={() => openTab("problems", true)}><Icon name="error" size={13} /> {errorCount}<Icon name="warning" size={13} /> {warningCount}</button>
       {#if pane !== "preview" && shownStation}<span class="status-item"><Icon name="station" size={13} />{shownStation}</span>{/if}
       <span class="spacer"></span>
-      <span class="status-item muted keys"><kbd>Ctrl</kbd><kbd>B</kbd> outline <kbd>Ctrl</kbd><kbd>J</kbd> panel <kbd>Ctrl</kbd><kbd>/</kbd> all shortcuts <kbd>F1</kbd> help</span>
-      <span
-        class="status-item mode"
-        title={host.kind === "tauri" ? "Files are read and saved on this computer." : host.kind === "browser" ? "Running in a browser for development; files go through the browser's file access." : "A demo session: files stay in this tab and are lost when it closes."}
-      >{host.kind === "tauri" ? "Desktop app" : host.kind === "browser" ? "Browser (dev mode)" : "Demo: files stay in this tab"}</span>
+      {#if host.kind !== "tauri"}
+        <span class="status-item mode" title={host.kind === "browser" ? "Running in a browser; files go through the browser's file access." : "A demo session: files stay in this tab and are lost when it closes."}
+          >{host.kind === "browser" ? "Browser" : "Demo: files stay in this tab"}</span
+        >
+      {/if}
+      <button
+        class="status-item status-btn"
+        aria-label="Compact layout"
+        aria-pressed={density === "compact"}
+        title={density === "compact" ? "Compact layout is on (smaller controls). Click for the roomy layout." : "Compact layout: smaller controls for small monitors"}
+        onclick={toggleDensity}><Icon name="collapse" size={13} />Compact</button>
+      <button class="status-item status-btn" title="Keyboard shortcuts (Ctrl+/)" onclick={() => (shortcutsOpen = true)}><Icon name="keyboard" size={13} />Shortcuts</button>
     </footer>
     {#if unsavedAsk}
       <UnsavedDialog fileName={file?.name ?? "Untitled"} action={unsavedAsk.action} onChoose={answerUnsaved} />
@@ -1603,6 +1693,8 @@
       {recent}
       canOpenPath={Boolean(host.openPath)}
       guides={GUIDES}
+      onFirstApp={() => void firstApp()}
+      onStarter={(t) => void newFromTemplate(t)}
       onNewProject={() => (newProjectOpen = true)}
       onNewApp={() => void newBlank()}
       onOpen={() => void doOpen()}
@@ -1617,7 +1709,7 @@
     <ShortcutsDialog onClose={() => (shortcutsOpen = false)} />
   {/if}
   {#if guide}
-    <GuidePanel {guide} ctx={guideCtx} onAction={runGuideAction} onClose={() => (guideId = null)} />
+    {#key guide.id}<GuidePanel {guide} ctx={guideCtx} onAction={runGuideAction} onGuide={startGuide} onClose={() => (guideId = null)} />{/key}
   {/if}
   {#if signingOpen}
     <SigningDialog

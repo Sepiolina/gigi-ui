@@ -15,9 +15,11 @@
     counts?: ReadonlyMap<string, ProblemCount>;
     /** A heading's + button (A-39): the Inspector shows the add form. */
     onAdd?: (target: AddTarget) => void;
+    /** Things the app has none of yet, offered below the tree (A-53). */
+    more?: readonly AddTarget[];
   }
 
-  let { items, selected, collapsed, onSelect, onToggle, counts, onAdd }: Props = $props();
+  let { items, selected, collapsed, onSelect, onToggle, counts, onAdd, more = [] }: Props = $props();
   let query = $state("");
 
   /** Rows whose label (or a descendant's) matches the filter; ancestors stay for context. */
@@ -34,6 +36,8 @@
 
   const q = $derived(query.trim().toLowerCase());
   const shown = $derived(q ? filterItems(items, q) : items);
+
+  const SHORT: Record<AddTarget["what"], string> = { field: "Value", server: "Server", behavior: "Device or timer" };
 
   const KIND_ICON: Record<string, IconName> = {
     app: "app",
@@ -68,7 +72,7 @@
         {#if item.path !== undefined}
           <button class="label" onclick={() => onSelect(item)} title={item.hint ? `${item.label} (${item.hint})` : item.label}>
             {#if item.kind === "widget"}
-              <span class="tree-icon glyph" aria-hidden="true">{widgetInfo(item.label.split(" ")[0] ?? "").icon}</span>
+              <span class="tree-icon glyph" aria-hidden="true">{widgetInfo(item.widget ?? "").icon}</span>
             {:else}
               <span class="tree-icon" aria-hidden="true"><Icon name={KIND_ICON[item.kind] ?? "widget"} size={14} /></span>
             {/if}
@@ -100,5 +104,13 @@
     <input type="search" placeholder="Filter outline…" aria-label="Filter outline" bind:value={query} spellcheck="false" />
   </div>
   <ul role="tree">{@render rows(shown, 0)}</ul>
+  {#if !q && more.length && onAdd}
+    <div class="tree-more" role="group" aria-label="Add to the app">
+      <span>Add to the app</span>
+      {#each more as t (t.what)}
+        <button class="tree-chip" aria-label={addLabel(t)} title={addLabel(t)} onclick={() => onAdd(t)}><Icon name="plus" size={12} />{SHORT[t.what]}</button>
+      {/each}
+    </div>
+  {/if}
   {#if q && shown.length === 0}<p class="muted tree-empty">Nothing matches “{query}”.</p>{/if}
 </nav>
