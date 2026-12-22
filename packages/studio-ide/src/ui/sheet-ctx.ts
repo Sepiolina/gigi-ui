@@ -1,4 +1,5 @@
 import type { EditCommand, NodeRef, StationView, ViewModel } from "@gembarq/ir-types/edit";
+import type { RanSteps } from "../model/ran.js";
 import type { StmtSlot } from "../model/sheet.js";
 
 /** What every Event Sheet row needs (one object per sheet, shared down the row tree). */
@@ -24,6 +25,8 @@ export interface SheetCtx {
    * request to ask, or `null`. Missing where no form can be shown.
    */
   readonly connect: (() => Promise<{ readonly api: string; readonly endpoint: string } | null>) | undefined;
+  /** What the last run of each event did in Preview, or `null` when nothing ran since the last edit (A-50). */
+  readonly ran: RanSteps | null;
   /** Block whose "+ Action" list opens by itself: a new event or sub-event (A-47). */
   openIn: string | null;
   /** A step's panel is open: rows can't be dragged, so text in it can be selected. */

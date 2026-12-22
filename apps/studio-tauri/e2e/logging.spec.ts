@@ -53,5 +53,7 @@ test("log actions read in plain words in the Event Sheet", async ({ page }) => {
   await expect(page.getByRole("tree")).toBeVisible();
   await page.getByRole("tab", { name: "Events" }).click();
   await page.getByRole("tab", { name: /^Login/ }).click();
+  // The rows for problems are folded at first (A-50).
+  await page.getByRole("button", { name: /^If something goes wrong/ }).click();
   await expect(page.getByText('Log a warning "Unknown badge {local.badge}"')).toBeVisible();
 });

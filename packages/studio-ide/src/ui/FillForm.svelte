@@ -14,9 +14,21 @@
     onChange: (src: string) => void;
     onEnter: () => void;
     onEscape: () => void;
+    /** Makes a state field for a blank (`ty` is the type it needs) or a "which field" list (A-50). */
+    onNew?: ((id: string, ty: string | null, label: string) => void) | undefined;
   }
 
-  let { form, view, place, scope, onChange, onEnter, onEscape }: Props = $props();
+  let { form, view, place, scope, onChange, onEnter, onEscape, onNew }: Props = $props();
+  /** Lists that name a state field: they can make a new one. */
+  const NEW = "+new";
+  const canMake = (id: string): boolean => onNew !== undefined && (id === "place" || id === "subject");
+
+  function choose(id: string, label: string, was: string, el: HTMLSelectElement): void {
+    if (el.value !== NEW) return onChange(form.with(id, el.value));
+    el.value = was;
+    onNew?.(id, null, label);
+  }
+
   const values = $derived(form.parts.filter((x) => x.kind === "value").length);
   let root = $state<HTMLElement | undefined>(undefined);
 
@@ -43,7 +55,7 @@
     {#if p.kind === "text"}
       <span class="fill-text">{p.text}</span>
     {:else if p.kind === "choice"}
-      <select aria-label={p.label} value={p.src} onchange={(e) => onChange(form.with(p.id, e.currentTarget.value))}>
+      <select aria-label={p.label} value={p.src} onchange={(e) => choose(p.id, p.label, p.src, e.currentTarget)}>
         {#each grouped(p.options) as g (g.name)}
           {#if g.name}
             <optgroup label={g.name}>{#each g.list as o (o.src)}<option value={o.src}>{o.label}</option>{/each}</optgroup>
@@ -51,12 +63,13 @@
             {#each g.list as o (o.src)}<option value={o.src}>{o.label}</option>{/each}
           {/if}
         {/each}
+        {#if canMake(p.id)}<option value={NEW}>+ Make a new field…</option>{/if}
       </select>
     {:else}
       {#key p.ty}
         <span class="fill-value">
           {#if values > 1}<span class="fill-name">{p.label}</span>{/if}
-          <ValueField label={p.label} ty={p.ty} src={p.src} {view} {place} {scope} onChange={(x) => onChange(form.with(p.id, x))} {onEnter} {onEscape} />
+          <ValueField label={p.label} ty={p.ty} src={p.src} {view} {place} {scope} onChange={(x) => onChange(form.with(p.id, x))} {onEnter} {onEscape} onNew={onNew ? () => onNew(p.id, p.ty, p.label) : undefined} />
         </span>
       {/key}
     {/if}

@@ -1,4 +1,4 @@
-import type { FileHandle, SaveOutcome } from "@gembarq/host-bridge";
+import type { FileHandle, HttpRequestSpec, HttpResponse, SaveOutcome } from "@gembarq/host-bridge";
 
 /** Single mock response or fault rule inside a scenario (RFC-001 §8.5). */
 export interface MockResponseRule {
@@ -72,6 +72,8 @@ export type MockActivity =
       /** Which try this was, when the endpoint retries: `{ n: 1, of: 3 }`. */
       readonly attempt?: { readonly n: number; readonly of: number };
     }
+  /** A call that got its final answer, with what was sent and what came back (A-50). */
+  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean }
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
   | { readonly kind: "dialog"; readonly detail: string }

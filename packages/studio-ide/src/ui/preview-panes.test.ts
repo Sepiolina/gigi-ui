@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import type { CallDetail } from "../preview/call-detail.js";
 import type { LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
 import SimulatorPanel from "./SimulatorPanel.svelte";
 import Timeline from "./Timeline.svelte";
@@ -82,5 +83,31 @@ describe("Timeline", () => {
     expect(list.querySelector('[data-kind="mock:aborted"]')?.classList.contains("teardown")).toBe(true);
     await fireEvent.input(screen.getByLabelText("Filter timeline"), { target: { value: "dropped" } });
     expect(list.querySelectorAll("li.row")).toHaveLength(1);
+  });
+
+  it("opens a call to show what was sent and what came back (A-50)", async () => {
+    const logs: LogRow[] = [{ seq: 0, t: 1, level: "info", category: "api", msg: "Mes.login answered 200 in 0 ms", fields: { api: "Mes" }, call: 3 }];
+    const calls: CallDetail[] = [
+      { id: 3, name: "Mes.login", method: "POST", path: "/login", headers: [], signIn: "mes", sent: '{ "badge": "7" }', status: 200, answer: '{ "name": "Ann" }', tries: 1, sample: true },
+    ];
+    const jumps: string[] = [];
+    let copied = "";
+    vi.stubGlobal("navigator", { ...navigator, clipboard: { writeText: async (t: string) => void (copied = t) } });
+    render(Timeline, { props: { logs, trace: [], calls, onClear: () => {}, logTarget: () => "api:Mes/login", onJump: (p: string) => jumps.push(p) } });
+    const line = screen.getByRole("button", { name: /Mes\.login answered 200/ });
+    await fireEvent.click(line);
+    const box = screen.getByRole("group", { name: "What Mes.login sent and got back" });
+    expect(box.textContent).toContain('"badge": "7"');
+    expect(box.textContent).toContain('"name": "Ann"');
+    expect(box.textContent).toContain("Made up by Preview");
+    await fireEvent.click(screen.getByRole("button", { name: "Show in the editor" }));
+    expect(jumps).toEqual(["api:Mes/login"]);
+    // Copying the list leaves the contents out.
+    await fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    vi.unstubAllGlobals();
+    expect(copied).toContain("Mes.login answered 200");
+    expect(copied).not.toContain("Ann");
+    await fireEvent.click(line);
+    expect(screen.queryByRole("group", { name: /sent and got back/ })).toBeNull();
   });
 });

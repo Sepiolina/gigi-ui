@@ -21,9 +21,11 @@
     onChange: (src: string) => void;
     onEnter: () => void;
     onEscape: () => void;
+    /** Makes a new state field for this blank. */
+    onNew?: (() => void) | undefined;
   }
 
-  let { label, ty, src, view, place, scope, onChange, onEnter, onEscape }: Props = $props();
+  let { label, ty, src, view, place, scope, onChange, onEnter, onEscape, onNew }: Props = $props();
 
   const bare = $derived(ty.trim().replace(/\?$/, ""));
   const choices = $derived(choicesOf(view, bare));
@@ -125,7 +127,7 @@
       else onChange(/\d$/.test(el.value) ? el.value : BLANK);
     }} onkeydown={onKey} />
   {/if}
-  {#if canSimple}
+  {#if canSimple || onNew}
     <span class="value-tools">
       {#if !asCode && bare === "String" && inserts.length}
         <select class="insert" aria-label="Put a value into the words" value="" onchange={(e) => { insertValue(e.currentTarget.value); e.currentTarget.value = ""; }}>
@@ -133,7 +135,8 @@
           {#each inserts as v (v.src)}<option value={v.src}>{v.label}</option>{/each}
         </select>
       {/if}
-      <button type="button" class="link" onclick={toggle}>{asCode ? (choices ? "Choose from the list" : "Type it myself") : "Pick a value"}</button>
+      {#if canSimple}<button type="button" class="link" onclick={toggle}>{asCode ? (choices ? "Choose from the list" : "Type it myself") : "Pick a value"}</button>{/if}
+      {#if asCode && onNew}<button type="button" class="link" onclick={onNew}>Make a new field…</button>{/if}
     </span>
   {/if}
 </span>

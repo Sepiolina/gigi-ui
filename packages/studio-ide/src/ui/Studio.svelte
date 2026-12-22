@@ -41,7 +41,9 @@
   import { historyKeyOf, isTextEntry } from "./keys.js";
   import { loadTheme, nextTheme, resolveTheme, saveTheme, systemTheme, type Theme, type ThemePref } from "./theme.js";
   import type { LogRow, TraceRow } from "../preview/session.js";
+  import type { RanSteps } from "../model/ran.js";
   import { logTarget, logText, traceTarget } from "../model/trace-link.js";
+  import type { CallDetail } from "../preview/call-detail.js";
   import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
   import { withVersion } from "../model/publish-check.js";
   import { withMockAnswer } from "../model/connections.js";
@@ -197,6 +199,10 @@
   let traceRows = $state.raw<TraceRow[]>([]);
   /** The preview's log lines (A-38). */
   let logRows = $state.raw<LogRow[]>([]);
+  /** What calls in the preview sent and got back; kept in memory only (A-50). */
+  let callRows = $state.raw<CallDetail[]>([]);
+  /** What the last run of each event did in the preview (A-50). */
+  let ran = $state.raw<RanSteps | null>(null);
   /** Colour theme (light / dark / follow the OS), applied to `<html data-theme>`. */
   let themePref = $state<ThemePref>(loadTheme());
   let osTheme = $state<Theme>(systemTheme());
@@ -1323,7 +1329,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={connectFromSheet} onScope={(sc) => {
+            <EventSheet {view} text={viewText} scope={sheetScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={connectFromSheet} {ran} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1362,6 +1368,8 @@
                 {previewUrl}
                 bind:rows={traceRows}
                 bind:logs={logRows}
+                bind:calls={callRows}
+                bind:ran
                 bind:simOpen={layout.simOpen}
                 bind:liveApply={layout.liveApply}
               />
@@ -1425,10 +1433,12 @@
               <Timeline
                 logs={logRows}
                 trace={traceRows}
+                calls={callRows}
                 bind:engine={layout.engineDetails}
                 onClear={() => {
                   logRows = [];
                   traceRows = [];
+                  callRows = [];
                 }}
                 traceTarget={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)}
                 logTarget={(r) => (view ? logTarget(view, r.fields) : null)}
