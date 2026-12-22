@@ -1,11 +1,12 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
-  import type { DiagnosticView, DiagramStyle, EditCommand, Snapshot, Span } from "@gembarq/ir-types/edit";
+  import type { IrApp } from "@gembarq/ir-types";
+  import type { DiagnosticView, DiagramStyle, EditCommand, EndpointView, Snapshot, Span } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
   import { createTextView, type TextView } from "../editor/text-view.js";
   import { textHash, type ExternalChange, type SaveResult, type StudioFile, type StudioHost } from "../host.js";
-  import { mocksFileName } from "@gembarq/mock-sim";
+  import { mocksFileName, parseScenarioFile } from "@gembarq/mock-sim";
   import { newAppSource, projectSlug, scaffoldProject } from "../model/project.js";
   import NewProjectDialog from "./NewProjectDialog.svelte";
   import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
@@ -46,7 +47,12 @@
   import type { CallDetail } from "../preview/call-detail.js";
   import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
   import { withVersion } from "../model/publish-check.js";
-  import { withMockAnswer } from "../model/connections.js";
+  import { addressWords, requestForm, withMockAnswer, withRecorded } from "../model/connections.js";
+  import type { ConnectionTool } from "./ConnectionPanel.svelte";
+  import ImportDialog from "./ImportDialog.svelte";
+  import RecordDialog from "./RecordDialog.svelte";
+  import TestRequestDialog from "./TestRequestDialog.svelte";
+  import type { RecordedCall } from "../preview/call-detail.js";
   import ConnectDialog, { type Connected, type ConnectTarget } from "./ConnectDialog.svelte";
   import { setProblemsCtx } from "./problems-ctx.js";
   import {
@@ -364,8 +370,70 @@
     } catch (e) {
       why = e instanceof Error ? e.message : String(e);
     }
-    previewPane?.mockAnswered(key, value, saved);
+    previewPane?.mocksChanged((t) => withMockAnswer(t, key, value), saved);
     if (saved === null) notice = { kind: "info", text: `Your example was read, but not kept as Preview's answer: ${why}. Preview makes up an answer instead.` };
+  }
+
+  // --- Test servers (A-52) ----------------------------------------------------------------------
+  const canTest = $derived(typeof docHost.liveRequest === "function" && typeof docHost.testServers === "function");
+  /** The test server dialog: for a request of the app, or one still being described (`use`). */
+  let testing = $state.raw<{ api: string; endpoint?: EndpointView; use?: (answer: string) => void } | null>(null);
+  let importing = $state<string | null>(null);
+  let recording = $state.raw<{ call: RecordedCall; path: string; scenarios: readonly string[]; scenario: string } | null>(null);
+
+  function openTool(t: ConnectionTool): void {
+    if (t.kind === "import") importing = t.api;
+    else if (untitled) notice = { kind: "info", text: "Save the app first. A test server belongs to the app's file." };
+    else {
+      const endpoint = t.kind === "try" ? view?.apis.find((a) => a.name === t.api)?.endpoints.find((e) => e.name === t.endpoint) : undefined;
+      testing = { api: t.api, ...(endpoint ? { endpoint } : {}) };
+    }
+  }
+
+  async function currentIr(): Promise<IrApp | null> {
+    if (!store || !file) return null;
+    await store.settled();
+    const raw = await store.client.build(store.uri, file.name);
+    return raw ? ((JSON.parse(raw) as { ir?: IrApp | null }).ir ?? null) : null;
+  }
+
+  /** The test server's answer becomes the example that describes the request. */
+  function useAsExample(answer: string): void {
+    const t = testing;
+    testing = null;
+    if (t?.use) t.use(answer);
+    else if (t?.endpoint) connecting = { target: { kind: "request", api: t.api, endpoint: t.endpoint.name, answer } };
+  }
+
+  /** Shows a test server's answer before it is saved as mock data. */
+  async function startRecording(call: RecordedCall | undefined): Promise<void> {
+    if (!call || !file) return;
+    const running = previewPane?.scenarios();
+    let names = running?.names ?? [];
+    if (!names.length) {
+      const text = (await docHost.readCompanion?.(file.path, mocksFileName(file.name)).catch(() => null)) ?? "";
+      const parsed = text ? parseScenarioFile(text) : null;
+      names = parsed?.ok ? Object.keys(parsed.file.scenarios) : [];
+    }
+    if (!names.length) names = ["happy_path"];
+    const [api, name] = call.key.split(".");
+    const path = view?.apis.find((a) => a.name === api)?.endpoints.find((e) => e.name === name)?.path ?? "";
+    testing = null;
+    recording = { call, path, scenarios: names, scenario: running?.now ?? names[0]! };
+  }
+
+  async function saveRecorded(call: RecordedCall, scenario: string, match: Readonly<Record<string, string>>): Promise<string | null> {
+    if (!file) return "The app was closed.";
+    const name = mocksFileName(file.name);
+    if (!docHost.writeCompanion) return "Studio can't write files next to this one here.";
+    const change = (t: string): string | null => withRecorded(t, scenario, call, match);
+    const next = change((await docHost.readCompanion?.(file.path, name)) ?? "");
+    if (next === null) return `${name} has errors. Fix them in Preview first.`;
+    const res = await docHost.writeCompanion(file.path, name, next);
+    if (!res.ok) return res.conflict ? `${name} changed on disk.` : res.message;
+    previewPane?.mocksChanged(change, next, true);
+    notice = { kind: "info", text: `Saved in ${name}.` };
+    return null;
   }
 
   function startAdd(t: AddTarget): void {
@@ -615,7 +683,8 @@
   /** The running preview, for the Event Sheet's ▶ (A-41). */
   let previewPane = $state<{
     runEvent: (scope: string | null, index: number, values: readonly string[]) => Promise<string | null>;
-    mockAnswered: (key: string, value: unknown, saved: string | null) => void;
+    mocksChanged: (change: (text: string) => string | null, saved: string | null, now?: boolean) => void;
+    scenarios: () => { names: readonly string[]; now: string } | null;
   } | undefined>(undefined);
 
   /** ▶ on an Event Sheet row: show the preview and run that event there (A-41). */
@@ -1446,6 +1515,7 @@
                 logTarget={(r) => (view ? logTarget(view, r.fields) : null)}
                 logText={(r) => (view ? logText(view, r) : r.msg)}
                 onJump={jumpFromTrace}
+                onRecord={(c) => void startRecording(c.recorded)}
               />
             </div>
           {/if}
@@ -1480,6 +1550,8 @@
             onAdd={startAdd}
             onCancelAdd={() => (adding = null)}
             onConnect={(target) => (connecting = { target })}
+            onTool={openTool}
+            {canTest}
             onSelect={pick}
           />{/if}
       </div>
@@ -1586,9 +1658,56 @@
         return err;
       }}
       onSample={useSample}
+      onTry={canTest && !untitled ? (api, endpoint, use) => (testing = { api, endpoint, use }) : undefined}
+      onImport={connecting.resolve
+        ? undefined
+        : (api) => {
+            connecting = null;
+            importing = api;
+          }}
       finish={connecting.resolve ? "Add to the event" : "Add request"}
       onDone={connected}
     />
+  {/if}
+  {#if importing && view}
+    {@const api = view.apis.find((a) => a.name === importing)}
+    {#if api}
+      <ImportDialog
+        {view}
+        {api}
+        run={async (cmd) => {
+          const err = await run(cmd);
+          await store?.settled();
+          await tick();
+          return err;
+        }}
+        onDone={(n) => {
+          const to = `api:${importing}`;
+          importing = null;
+          if (n) pick(to);
+        }}
+      />
+    {/if}
+  {/if}
+  {#if testing && view}
+    {@const t = testing}
+    {@const api = view.apis.find((a) => a.name === t.api)}
+    {#if api}
+      <TestRequestDialog
+        host={docHost}
+        filePath={file?.path ?? ""}
+        {api}
+        endpoint={t.endpoint}
+        appAddress={addressWords(view, api).replace(/, unless.*$/, "")}
+        ir={currentIr}
+        onRecord={t.use ? undefined : (c) => void startRecording(c.recorded)}
+        onUseAnswer={t.use || (t.endpoint && requestForm(t.endpoint) && !readOnly) ? useAsExample : undefined}
+        onClose={() => (testing = null)}
+      />
+    {/if}
+  {/if}
+  {#if recording && file}
+    <RecordDialog call={recording.call} pathPattern={recording.path} scenarios={recording.scenarios} scenario={recording.scenario} fileName={mocksFileName(file.name)} save={saveRecorded} onClose={() => (recording = null)} />
   {/if}
   {#if explainCode}
     <ExplainDialog code={explainCode} load={(c) => engine.explain(c)} onClose={() => (explainCode = null)} />

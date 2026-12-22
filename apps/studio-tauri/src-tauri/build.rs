@@ -24,6 +24,11 @@ const COMMANDS: &[&str] = &[
     "export_file",
     "write_docs",
     "helper_chat",
+    "test_servers",
+    "set_test_server",
+    "remove_test_server",
+    "live_request",
+    "live_cancel",
 ];
 
 fn main() {

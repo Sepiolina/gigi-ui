@@ -7,6 +7,7 @@
     ".": "./src/tauri-host.ts"
   },
   "dependencies": {
+    "@gembarq/host-bridge": "workspace:*",
     "@gembarq/ir-types": "workspace:*",
     "@gembarq/runtime-svelte": "workspace:*",
     "@gembarq/studio-ide": "workspace:*",

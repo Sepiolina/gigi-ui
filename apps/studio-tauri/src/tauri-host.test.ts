@@ -118,4 +118,26 @@ describe("TauriStudioHost", () => {
     expect(calls[0]![1]).toEqual({ sourcePath: "/w/a.gembarq", fileName: "a.mocks.json" });
     expect(calls[2]![1]).toEqual({ req });
   });
+
+  it("sends test requests with a number of its own and stops them (A-52)", async () => {
+    const calls: { cmd: string; args: Record<string, unknown> }[] = [];
+    let answer: (v: unknown) => void = () => {};
+    mockIPC((cmd, args) => {
+      calls.push({ cmd: cmd.replace("plugin:gembarq-studio|", ""), args: args as Record<string, unknown> });
+      return cmd.endsWith("live_request") ? new Promise((r) => (answer = r)) : null;
+    });
+    const host = new TauriStudioHost();
+    const spec = { reqId: 1, api: "Mes" } as unknown as Parameters<TauriStudioHost["liveRequest"]>[1];
+    const ctl = new AbortController();
+    void host.liveRequest("/w/a.gembarq", spec, false, new AbortController().signal);
+    const second = host.liveRequest("/w/a.gembarq", spec, true, ctl.signal);
+    ctl.abort();
+    answer({ ok: false, error: { tag: "Cancelled" } });
+    await second;
+    expect(calls).toEqual([
+      { cmd: "live_request", args: { sourcePath: "/w/a.gembarq", spec: { reqId: 1, api: "Mes" }, allowChanges: false } },
+      { cmd: "live_request", args: { sourcePath: "/w/a.gembarq", spec: { reqId: 2, api: "Mes" }, allowChanges: true } },
+      { cmd: "live_cancel", args: { reqId: 2 } },
+    ]);
+  });
 });

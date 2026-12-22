@@ -21,6 +21,7 @@ notify.workspace = true
 blake3.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+gembarq-host.workspace = true
 gembarq-ir.workspace = true
 gembarq-sema.workspace = true
 gembarq-pkg.workspace = true
@@ -30,6 +31,8 @@ url.workspace = true
 [dev-dependencies]
 tauri = { version = "2.13", features = ["test"] }
 tempfile.workspace = true
+tokio.workspace = true
+gembarq-mock-server.workspace = true
 
 [build-dependencies]
 tauri-build = { version = "2.8", features = [] }

@@ -1,0 +1,155 @@
+<script lang="ts">
+  import { onMount, untrack } from "svelte";
+  import type { IrApp } from "@gembarq/ir-types";
+  import type { ApiView, EndpointView } from "@gembarq/ir-types/edit";
+  import type { StudioHost, TestServer } from "../host.js";
+  import { nameWords } from "../model/catalog.js";
+  import { typeWords } from "../model/complete.js";
+  import { answerMisfit, startValues, testSpec, testValues, valueProblems } from "../model/test-request.js";
+  import { callDetail, type CallDetail } from "../preview/call-detail.js";
+  import CallDetails from "./CallDetails.svelte";
+  import Modal from "./Modal.svelte";
+  import TestServerForm from "./TestServerForm.svelte";
+
+  /** Sends one request of the app to its test server and shows the answer (A-52). */
+  interface Props {
+    host: StudioHost;
+    filePath: string;
+    api: ApiView;
+    /** Missing: only set the test server. */
+    endpoint?: EndpointView | undefined;
+    appAddress: string;
+    /** The app's IR, or `null` while it does not compile. */
+    ir: () => Promise<IrApp | null>;
+    /** Keeps an answer as mock data. */
+    onRecord?: (call: CallDetail) => void;
+    /** Takes a real answer as the example that describes the request. */
+    onUseAnswer?: (answer: string) => void;
+    onClose: () => void;
+  }
+
+  let { host, filePath, api, endpoint, appAddress, ir, onRecord, onUseAnswer, onClose }: Props = $props();
+  const uid = $props.id();
+  let server = $state.raw<TestServer | null | undefined>(undefined);
+  let editing = $state(untrack(() => endpoint === undefined));
+  const values = $derived(endpoint ? testValues(endpoint) : []);
+  let typed = $state<Record<string, string>>({});
+  let app = $state.raw<IrApp | null>(null);
+  let tried = $state(false);
+  let running = $state.raw<AbortController | null>(null);
+  let call = $state.raw<CallDetail | null>(null);
+  let misfit = $state<string | null>(null);
+  let error = $state<string | null>(null);
+
+  /** The server form shows: to change it, or because there is none yet. */
+  const asking = $derived(editing || server === null);
+  const bad = $derived(typeof values === "string" ? {} : valueProblems(values, typed));
+  const changes = $derived(endpoint !== undefined && endpoint.method !== "GET");
+  const ownHeaders = $derived(api.settings.some((s) => s.name === "headers"));
+
+  onMount(() => {
+    void (async () => {
+      try {
+        server = (await host.testServers!(filePath)).find((s) => s.api === api.name) ?? null;
+      } catch (e) {
+        error = e instanceof Error ? e.message : String(e);
+        server = null;
+      }
+      app = await ir();
+      if (endpoint && typeof values !== "string") {
+        const start = startValues(values, app, api.name, endpoint.name);
+        for (const [k, v] of Object.entries(start)) typed[k] ||= v;
+      }
+    })();
+    return () => running?.abort();
+  });
+
+  async function send(e: SubmitEvent): Promise<void> {
+    e.preventDefault();
+    tried = true;
+    if (!endpoint || typeof values === "string" || running || Object.keys(bad).length) return;
+    const ctl = new AbortController();
+    running = ctl;
+    call = null;
+    misfit = null;
+    error = null;
+    const spec = testSpec(api, endpoint, values, $state.snapshot(typed));
+    try {
+      const res = await host.liveRequest!(filePath, spec, true, ctl.signal);
+      if (ctl.signal.aborted) return;
+      call = callDetail(0, spec, res, 1, false, { live: true });
+      misfit = answerMisfit(res, app, api.name, endpoint.name);
+    } catch (e) {
+      error = e instanceof Error ? e.message : String(e);
+    } finally {
+      if (running === ctl) running = null;
+    }
+  }
+
+  function stop(): void {
+    running?.abort();
+    running = null;
+  }
+</script>
+
+<Modal title={endpoint && !asking ? `Try “${nameWords(endpoint.name)}”` : `Test server for ${api.name}`} kind="live-dialog" {onClose}>
+  {#if server === undefined}
+    <p class="muted">Loading…</p>
+  {:else if asking}
+    {#if error}<p class="field-error" role="alert">{error}</p>{/if}
+    <TestServerForm
+      {host}
+      {filePath}
+      api={api.name}
+      {appAddress}
+      now={server}
+      onSaved={(s) => {
+        server = s;
+        if (endpoint) editing = false;
+        else onClose();
+      }}
+      onRemoved={() => {
+        server = null;
+        onClose();
+      }}
+      onCancel={() => (endpoint && server ? (editing = false) : onClose())}
+    />
+  {:else if endpoint && server}
+    <p class="live-target"><span class="live-pill">TEST SERVER</span> <code>{server.address}</code> <button type="button" class="link-btn" onclick={() => (editing = true)}>Change…</button></p>
+    {#if typeof values === "string"}
+      <p>{values}</p>
+      <div class="actions"><button type="button" class="primary" onclick={onClose}>Close</button></div>
+    {:else}
+      <form onsubmit={send} novalidate>
+        {#each values as v (v.name)}
+          <label>
+            {v.place === "body" ? "What to send (JSON)" : `${nameWords(v.name)} (${typeWords(v.typeSrc)})`}
+            {#if v.place === "body"}
+              <textarea class="mono sample" rows="5" spellcheck="false" bind:value={typed[v.name]} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}"></textarea>
+            {:else}
+              <input bind:value={typed[v.name]} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}" spellcheck="false" />
+            {/if}
+          </label>
+          {#if tried && bad[v.name]}<p id="{uid}-{v.name}" class="field-error" role="alert">{bad[v.name]}</p>{/if}
+        {/each}
+        {#if ownHeaders}<p class="muted small">Headers this connection works out in code are not sent here. Live mode in Preview sends them.</p>{/if}
+        {#if changes}<p class="live-warning">This request can change data on the test server.</p>{/if}
+        {#if error}<p class="field-error" role="alert">{error}</p>{/if}
+        {#if call}
+          <CallDetails {call} />
+          {#if misfit}<p class="live-warning" role="alert">The app could not read this answer: {misfit}</p>{/if}
+        {/if}
+        <div class="actions">
+          {#if onUseAnswer && call?.recorded && typeof call.status === "number" && call.status < 300 && (misfit || endpoint.responseSrc === "Json")}
+            <button type="button" class="push-left" onclick={() => onUseAnswer(JSON.stringify(call!.recorded!.rule.body, null, 2))}>Use this as the example</button>
+          {:else if call?.recorded && onRecord}
+            <button type="button" class="push-left" onclick={() => onRecord(call!)}>Keep as mock answer…</button>
+          {/if}
+          <button type="button" onclick={onClose}>Close</button>
+          {#if running}<button type="button" class="primary" onclick={stop}>Stop waiting</button>
+          {:else}<button type="submit" class="primary">{call ? "Send again" : "Send"}</button>{/if}
+        </div>
+      </form>
+    {/if}
+  {/if}
+</Modal>

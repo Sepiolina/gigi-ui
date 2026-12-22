@@ -27,11 +27,13 @@
     logText?: (row: LogRow) => string;
     /** Select the node a row points at. */
     onJump?: (path: string) => void;
+    /** Keeps a test server's answer as mock data (A-52). */
+    onRecord?: ((call: CallDetail) => void) | undefined;
     /** Show the trace rows too (kept by Studio across previews). */
     engine?: boolean;
   }
 
-  let { logs, trace, calls = [], onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, engine = $bindable(false) }: Props = $props();
+  let { logs, trace, calls = [], onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, onRecord, engine = $bindable(false) }: Props = $props();
   let filter = $state("");
   let floor = $state<LogFloor>("info");
   let category = $state<"all" | LogRow["category"]>("all");
@@ -141,8 +143,8 @@
           <span class="cat">{CATEGORY_WORDS[r.category]}</span>
           {#if call}
             {@const isOpen = opened.has(item.key)}
-            <button class="detail link call-link" title={isOpen ? "Close" : "Show what was sent and what came back"} aria-expanded={isOpen} onclick={() => toggleCall(item.key)}><Icon name={isOpen ? "chevron-down" : "chevron-right"} size={13} />{logText(r)}<span class="fields">{logFieldsText(r.fields)}</span></button>
-            {#if isOpen}<CallDetails {call} onShow={target && onJump ? () => onJump(target) : undefined} />{/if}
+            <button class="detail link call-link" title={isOpen ? "Close" : "Show what was sent and what came back"} aria-expanded={isOpen} onclick={() => toggleCall(item.key)}><Icon name={isOpen ? "chevron-down" : "chevron-right"} size={13} />{logText(r)}<span class="fields">{logFieldsText(r.fields)}</span>{#if call.live}<span class="live-tag">test server</span>{/if}</button>
+            {#if isOpen}<CallDetails {call} onShow={target && onJump ? () => onJump(target) : undefined} onRecord={onRecord ? () => onRecord(call) : undefined} />{/if}
           {:else if target && onJump}
             <button class="detail link" title="Show in the editor" onclick={() => onJump(target)}>{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
           {:else}

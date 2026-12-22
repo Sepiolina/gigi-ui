@@ -10,6 +10,8 @@ The same frontend also runs in a plain browser (dev mode, D-01).
   edits made outside Studio (`src/files.rs`).
 - `src/templates/new_app.gembarq` — one-station template (`?example=new_app`).
 - `preview.html` + `src/preview.ts` — the Live Preview page Studio loads in an iframe (RFC-001 §8.5).
+- `src-tauri/src/testserver.rs` — requests to real test servers (RFC-001 §8.5, A-52): Test request and
+  Live mode. The addresses and keys are in `test-servers.json` in the user's Gembarq folder.
 - `src-tauri/src/publish.rs` — Publish: build + pack + sign → folder or LAN share.
 - `e2e/` — Playwright suite in browser dev mode. `canvas-sheet.spec.ts` builds a scan station
   with the Layout Canvas, Inspector and Event Sheet only and compares the text with

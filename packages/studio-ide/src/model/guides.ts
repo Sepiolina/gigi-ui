@@ -185,6 +185,45 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    id: "real_server",
+    title: "Try your app on a test server",
+    blurb: "Send real requests to a server that is not used for work, and keep the answers",
+    steps: [
+      {
+        id: "server",
+        title: "Name the test server",
+        body: [
+          "Pick your server under Servers in the outline, then Test server… in the Inspector. Type the test server's address and key. They stay in your own folder on this computer and never go into the app.",
+          "Use a server where no real work runs. This needs the desktop app, and the app saved in a file.",
+        ],
+        action: { label: "Open Layout", run: "show-layout" },
+      },
+      {
+        id: "try",
+        title: "Try one request",
+        body: [
+          "Pick a request in the outline and choose Try it on a test server…. Studio sends it once and shows what came back, and tells you if the app could not read the answer.",
+        ],
+      },
+      {
+        id: "live",
+        title: "Run the whole app on it",
+        body: [
+          "In Preview, choose Live mode…. An orange LIVE mark shows while it is on. Only reads are sent at first; requests that change data stay simulated until you tick the box for them.",
+        ],
+        action: { label: "Open Preview", run: "show-preview" },
+        done: (c) => c.visited.has("preview"),
+      },
+      {
+        id: "keep",
+        title: "Keep a real answer",
+        body: [
+          "Open an answer in the Timeline and choose Keep as mock answer…. Replace private data first: it is saved next to the app and goes wherever the project goes.",
+        ],
+      },
+    ],
+  },
+  {
     id: "sign_publish",
     title: "Sign and publish a package",
     blurb: "Create a signing key, make PCs trust it, and ship a signed package",

@@ -1,4 +1,6 @@
 import type { HttpBodySpec, HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
+import type { MockResponseRule, NotSent } from "@gembarq/mock-sim";
+import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
 
 /**
  * What one API call in Preview sent and got back (A-50), as text ready to show. It lives in the
@@ -24,6 +26,48 @@ export interface CallDetail {
   readonly tries: number;
   /** The answer was made up from the type: no scenario mentions the call (A-48). */
   readonly sample: boolean;
+  /** A real test server answered (A-52). */
+  readonly live?: boolean;
+  /** Why the simulator answered although Live mode is on. */
+  readonly notSent?: NotSent;
+  /** What to keep when the author saves a test server's answer as mock data. */
+  readonly recorded?: RecordedCall;
+}
+
+/** A call to a test server as mock data needs it (A-52). */
+export interface RecordedCall {
+  /** `Api.request`. */
+  readonly key: string;
+  readonly method: string;
+  readonly path: string;
+  readonly query: Readonly<Record<string, string>>;
+  /** The JSON body, or `null`. */
+  readonly body: unknown;
+  readonly rule: MockResponseRule;
+}
+
+/** Longer answers are not kept for saving. */
+const MAX_RECORDED = 200_000;
+
+function recordedCall(spec: HttpRequestSpec, res: HttpResponse): RecordedCall | null {
+  if (!res.ok && res.error.tag !== "Status") return null;
+  const rule: MockResponseRule = res.ok ? { status: res.status, body: res.body ?? null } : { status: (res.error as { code: number }).code, body: (res.error as { body: string }).body };
+  if (JSON.stringify(rule).length > MAX_RECORDED) return null;
+  return { key: `${spec.api}.${spec.endpoint}`, method: spec.method, path: spec.path, query: { ...spec.query }, body: spec.body.kind === "json" ? spec.body.value : null, rule };
+}
+
+const NO_ANSWER = {
+  timeout: "No answer in time",
+  network: "No connection",
+  denied: "Not allowed by this PC's settings",
+  unreadable: "The answer could not be read",
+} as const;
+
+/** What a call's status means, in words. */
+export function statusWords(status: CallDetail["status"]): string {
+  if (typeof status !== "number") return NO_ANSWER[status];
+  if (status >= 300 && status < 400) return "the server points to another address, which Studio does not follow";
+  return HTTP_STATUS_WORDS[status] ?? (status < 300 ? "it worked" : "the server said no");
 }
 
 /** Longest text kept of a body; more would only slow the Timeline down. */
@@ -51,9 +95,10 @@ function bodyText(b: HttpBodySpec): string | null {
 
 const SECRET = /auth|token|key|secret|cookie|password/i;
 
-export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean): CallDetail {
+export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined } = {}): CallDetail {
   const query = Object.entries(spec.query).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
   const err = res.ok ? null : res.error;
+  const recorded = how.live ? recordedCall(spec, res) : null;
   return {
     id,
     name: `${spec.api}.${spec.endpoint}`,
@@ -66,5 +111,8 @@ export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse,
     answer: res.ok ? (res.body === undefined || res.body === null || res.body === "" ? null : show(res.body)) : err!.tag === "Status" ? err!.body || null : "message" in err! ? err!.message : null,
     tries,
     sample,
+    ...(how.live ? { live: true } : {}),
+    ...(how.notSent ? { notSent: how.notSent } : {}),
+    ...(recorded ? { recorded } : {}),
   };
 }

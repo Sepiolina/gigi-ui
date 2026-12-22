@@ -4,6 +4,7 @@
  * input and a download); tests and Playwright use {@link MemoryStudioHost}.
  */
 
+import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import { chatBody, replyText, type ChatMessage } from "./model/helper.js";
 
 /** A file opened in Studio. `hash` identifies the bytes on disk the text came from. */
@@ -113,6 +114,29 @@ export interface DocFile {
   readonly text: string;
 }
 
+/** How a test server gets its key (A-52). */
+export type TestSignIn = { readonly kind: "none" } | { readonly kind: "header"; readonly name: string } | { readonly kind: "bearer" };
+
+/** A test server of one connection (A-52). The key itself never comes back to the page. */
+export interface TestServer {
+  /** Connection name in the app. */
+  readonly api: string;
+  readonly address: string;
+  readonly signIn: TestSignIn;
+  readonly hasKey: boolean;
+}
+
+/** What the test server form saves. */
+export interface TestServerInput {
+  readonly api: string;
+  readonly address: string;
+  readonly signIn: TestSignIn;
+  /** A new key; left out keeps the saved one, unless the address names another server. */
+  readonly key?: string;
+  /** The author confirmed that real work does not run on this server. */
+  readonly isTest: boolean;
+}
+
 /** Host services used by the Studio shell. */
 export interface StudioHost {
   readonly kind: "tauri" | "browser" | "memory";
@@ -181,6 +205,20 @@ export interface StudioHost {
    * reply text. Hosts refuse servers that are not on this computer.
    */
   chat?(req: ChatRequest): Promise<string>;
+  /**
+   * Test servers of the app at `sourcePath` (A-52). They are kept in the user's own folder on
+   * this computer, never in the app or next to it. Hosts without Live mode leave these out.
+   */
+  testServers?(sourcePath: string): Promise<TestServer[]>;
+  /** Saves one; rejects with a plain sentence. */
+  setTestServer?(sourcePath: string, server: TestServerInput): Promise<TestServer>;
+  /** Forgets one and its key. */
+  removeTestServer?(sourcePath: string, api: string): Promise<void>;
+  /**
+   * Sends one request to the connection's test server. The host decides the address and the key;
+   * `spec` only names the connection and a path. Requests that can change data need `changes`.
+   */
+  liveRequest?(sourcePath: string, spec: HttpRequestSpec, changes: boolean, signal: AbortSignal): Promise<HttpResponse>;
 }
 
 /** One request to an OpenAI-compatible chat server (A-36). */
@@ -274,6 +312,38 @@ export class MemoryStudioHost implements StudioHost {
     const next = this.chatReplies.shift();
     if (next === undefined) throw new Error("No model server is answering at " + req.url + ".");
     return next;
+  }
+
+  private readonly tests = new Map<string, TestServer>();
+  /** Answers of the pretend test servers by `Api.request` (A-52); others do not connect. */
+  liveAnswers: Record<string, HttpResponse> = {};
+  /** Every request a pretend test server got. */
+  readonly liveRequests: HttpRequestSpec[] = [];
+
+  async testServers(sourcePath: string): Promise<TestServer[]> {
+    return [...this.tests].filter(([k]) => k.startsWith(`${sourcePath}\n`)).map(([, v]) => v);
+  }
+
+  async setTestServer(sourcePath: string, s: TestServerInput): Promise<TestServer> {
+    if (!s.isTest) throw new Error("Confirm that this is a test server.");
+    const id = `${sourcePath}\n${s.api}`;
+    const old = this.tests.get(id);
+    const kept = old?.hasKey === true && new URL(old.address).origin === new URL(s.address).origin;
+    if (s.signIn.kind !== "none" && !s.key && !kept) throw new Error("Type the key for this server.");
+    const made = { api: s.api, address: s.address.replace(/\/+$/, ""), signIn: s.signIn, hasKey: s.signIn.kind !== "none" };
+    this.tests.set(id, made);
+    return made;
+  }
+
+  async removeTestServer(sourcePath: string, api: string): Promise<void> {
+    this.tests.delete(`${sourcePath}\n${api}`);
+  }
+
+  async liveRequest(sourcePath: string, spec: HttpRequestSpec, changes: boolean, _signal: AbortSignal): Promise<HttpResponse> {
+    if (!this.tests.has(`${sourcePath}\n${spec.api}`)) return { ok: false, error: { tag: "Denied", message: `${spec.api} has no test server.` } };
+    if (!changes && spec.method !== "GET") return { ok: false, error: { tag: "Denied", message: "Sending changes to the test server is turned off." } };
+    this.liveRequests.push(spec);
+    return this.liveAnswers[`${spec.api}.${spec.endpoint}`] ?? { ok: false, error: { tag: "Network", message: "No server is answering." } };
   }
 
   async openDialog(): Promise<StudioFile | null> {

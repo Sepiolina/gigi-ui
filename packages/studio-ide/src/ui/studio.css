@@ -1349,3 +1349,27 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .call-part { min-width: 0; }
 .call-details pre { margin: 4px 0; max-height: 240px; overflow: auto; padding: 8px 10px; border-radius: var(--st-r); background: var(--st-code-bg); font: 12px/1.5 var(--st-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
 .call-note { grid-column: 1 / -1; font-size: 11.5px; }
+
+/* ---------------------------------------------------------------- real servers (A-52) */
+.live-pill { display: inline-flex; align-items: center; height: 22px; padding: 0 10px; border-radius: 11px; background: #f08030; color: #1c1208; font-size: 11px; font-weight: 700; letter-spacing: 0.04em; white-space: nowrap; }
+.preview-body.live { box-shadow: inset 0 0 0 2px #f08030; padding: 2px; }
+.live-tag { margin-left: 6px; padding: 0 7px; border-radius: 9px; background: #f08030; color: #1c1208; font: 600 11px/18px var(--st-font); white-space: nowrap; }
+.modal.connect .live-warning { padding: 8px 10px; border-radius: var(--st-r); background: var(--st-warn-soft); color: var(--st-fg); font-size: 12.5px; }
+.live-list, .import-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.live-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--st-border); }
+.live-list li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.live-target { display: flex; align-items: center; gap: 8px; }
+.modal .push-left { margin-right: auto; }
+.modal.live-dialog { width: min(600px, 94vw); }
+.modal.live-dialog .call-details { margin: 0; }
+.import-list { max-height: 340px; overflow: auto; border: 1px solid var(--st-border); border-radius: var(--st-r); }
+.import-list li { padding: 0 12px; }
+.import-list li + li { border-top: 1px solid var(--st-border); }
+.import-list li:not(:has(label)) { padding: 10px 12px; }
+.modal.connect .import-list li > label { flex-direction: row; align-items: flex-start; padding: 8px 0; cursor: pointer; }
+.modal .import-list label.off { cursor: default; color: var(--st-muted); }
+.modal.connect .import-list label > input { align-self: flex-start; margin: 2px 0 0; }
+.import-list label > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.import-list .method { display: inline-block; min-width: 52px; font-size: 11px; }
+.modal input[type="file"] { padding: 4px; height: auto; font: 12.5px var(--st-font); }
+.modal input[type="file"]::file-selector-button { margin-right: 10px; padding: 3px 12px; border: 1px solid var(--st-border-strong); border-radius: var(--st-r); background: var(--st-raised); color: var(--st-fg); font: inherit; cursor: pointer; }

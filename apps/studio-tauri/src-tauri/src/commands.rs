@@ -12,6 +12,7 @@ use tauri_plugin_dialog::DialogExt;
 use crate::files::{
     self, ExternalChange, FileWatch, KnownHash, OpenedFile, ProjectFile, SaveOutcome,
 };
+use crate::testserver::{TestServer, TestServerInput, TestServers};
 use crate::{publish, signing};
 
 /// Studio state managed by the plugin.
@@ -260,6 +261,52 @@ pub fn write_docs(source_path: PathBuf, files: Vec<files::ProjectFile>) -> Resul
 #[tauri::command]
 pub async fn helper_chat(url: String, body: String) -> Result<String, String> {
     crate::helper::chat(&url, body).await
+}
+
+/// The app's test servers, without their keys (A-52).
+#[tauri::command]
+pub fn test_servers(
+    state: State<'_, TestServers>,
+    source_path: PathBuf,
+) -> Result<Vec<TestServer>, String> {
+    state.list(&source_path)
+}
+
+/// Saves a test server for one connection of the app (A-52).
+#[tauri::command]
+pub fn set_test_server(
+    state: State<'_, TestServers>,
+    source_path: PathBuf,
+    server: TestServerInput,
+) -> Result<TestServer, String> {
+    state.set(&source_path, server)
+}
+
+/// Forgets a test server and its key (A-52).
+#[tauri::command]
+pub fn remove_test_server(
+    state: State<'_, TestServers>,
+    source_path: PathBuf,
+    api: String,
+) -> Result<(), String> {
+    state.remove(&source_path, &api)
+}
+
+/// Sends one request to the connection's test server; resolves to an `HttpResponse` (A-52).
+#[tauri::command]
+pub async fn live_request(
+    state: State<'_, TestServers>,
+    source_path: PathBuf,
+    spec: gembarq_host::HttpRequestSpec,
+    allow_changes: bool,
+) -> Result<serde_json::Value, String> {
+    Ok(state.request(&source_path, spec, allow_changes).await)
+}
+
+/// Stops a request on its way to a test server (A-52).
+#[tauri::command]
+pub fn live_cancel(state: State<'_, TestServers>, req_id: u64) {
+    state.cancel(req_id);
 }
 
 /// Native folder picker for Publish.

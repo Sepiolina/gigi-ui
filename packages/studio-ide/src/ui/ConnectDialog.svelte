@@ -6,7 +6,7 @@
     /** Address, sign-in and waiting time of a server. */
     | { readonly kind: "settings"; readonly api: string }
     /** A request: a new one, or `endpoint` to change it. Without `api`, the author picks the server. */
-    | { readonly kind: "request"; readonly api?: string; readonly endpoint?: string };
+    | { readonly kind: "request"; readonly api?: string; readonly endpoint?: string; /** An example answer to start with. */ readonly answer?: string };
 
   export interface Connected {
     readonly api: string;
@@ -17,7 +17,7 @@
 
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
-  import type { EditCommand, ViewModel } from "@gembarq/ir-types/edit";
+  import type { EditCommand, EndpointView, ViewModel } from "@gembarq/ir-types/edit";
   import { typeWords } from "../model/complete.js";
   import {
     addressWords, formWait, hasBody, METHODS, nameFromPath, newRequest, newServer, pathNames, planRequest, requestForm, requestProblems,
@@ -40,13 +40,17 @@
     run: (cmd: EditCommand) => Promise<string | null>;
     /** Gives the pasted answer to the preview (`key` = `Api.request`). */
     onSample: (key: string, value: unknown) => Promise<void>;
+    /** Asks the test server for an example answer (A-52). */
+    onTry?: ((api: string, endpoint: EndpointView, use: (answer: string) => void) => void) | undefined;
+    /** Picks requests from the server's OpenAPI file instead (A-52). */
+    onImport?: ((api: string) => void) | undefined;
     /** What the last button of a new request says ("Add request"). */
     finish?: string;
     /** `null` when nothing was added. */
     onDone: (made: Connected | null) => void;
   }
 
-  let { view, target, run, onSample, finish = "Add request", onDone }: Props = $props();
+  let { view, target, run, onSample, onTry, onImport, finish = "Add request", onDone }: Props = $props();
   const uid = $props.id();
 
   // The dialog keeps what it was opened for.
@@ -63,6 +67,7 @@
   let server = $state<ServerForm>(untrack(() => (opened.kind === "settings" && api ? serverForm(view, api) : newServer(view))));
   let signIn = $state(untrack(() => server.profile !== ""));
   let request = $state<RequestForm>(untrack(() => (endpoint ? (requestForm(endpoint) ?? newRequest()) : newRequest())));
+  if (opened.kind === "request" && opened.answer !== undefined) untrack(() => (request.answer = { kind: "sample", text: opened.answer! }));
   /** The name follows the path until the author types one. */
   let named = editing !== undefined;
 
@@ -166,6 +171,20 @@
     onDone(made);
   }
 
+  /** The request as filled in so far, to ask the test server for an example (reads only). */
+  function tryIt(): void {
+    if (!api) return;
+    touched.path = true;
+    if (requestBad.path) return;
+    const node = api.node;
+    const params = [
+      ...pathNames(request.path).map((n) => ({ name: n, typeSrc: request.pathTypes[n] ?? "String" })),
+      ...request.query.filter((q) => q.name.trim()).map((q) => ({ name: q.name.trim(), typeSrc: `${q.type}${q.optional ? "?" : ""}` })),
+    ];
+    const ep = { name: request.name.trim() || "request", method: "GET", path: request.path, params, responseSrc: "Json", settings: [], node, span: api.span } as unknown as EndpointView;
+    onTry?.(api.name, ep, (answer) => (request.answer = { kind: "sample", text: answer }));
+  }
+
   function cancel(): void {
     onDone(added ? { api: added } : null);
   }
@@ -233,6 +252,7 @@
         ></textarea>
       </label>
       <p id="{uid}-{which}-help" class="muted small">{help}</p>
+      {#if which === "answer" && request.method === "GET" && onTry}<button type="button" class="link-btn add-value" onclick={tryIt}><Icon name="play" size={12} /> Get one from a test server…</button>{/if}
       {@render problem(which, wrong)}
       {#if types && parseSample(now.text).ok}{@render found(types, verb)}{/if}
     {/if}
@@ -303,6 +323,9 @@
           {/if}
         </fieldset>
       {:else}
+        {#if onImport && !editing && api}
+          <p class="muted small">Does the server have an OpenAPI file? <button type="button" class="link-btn" onclick={() => onImport(api.name)}>Pick requests from it…</button></p>
+        {/if}
         {#if opened.kind === "request" && !opened.api && view.apis.length}
           <label>
             Server

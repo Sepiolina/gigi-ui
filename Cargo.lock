@@ -1665,7 +1665,9 @@ name = "gembarq-studio"
 version = "0.1.0"
 dependencies = [
  "blake3",
+ "gembarq-host",
  "gembarq-ir",
+ "gembarq-mock-server",
  "gembarq-pkg",
  "gembarq-sema",
  "log",
@@ -1678,6 +1680,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-log",
  "tempfile",
+ "tokio",
  "url",
 ]
 

@@ -162,6 +162,7 @@ export class MockHost implements HostBridge {
   private nextDialogFiles: readonly FileHandle[] | null | undefined;
   private nextSaveOutcome: SaveOutcome | undefined;
   private readonly sample: MockHostOptions["sample"];
+  private readonly live: MockHostOptions["live"];
   private readonly defaultDialogFiles: readonly FileHandle[];
   private readonly defaultSaveOutcome: SaveOutcome;
 
@@ -171,6 +172,7 @@ export class MockHost implements HostBridge {
     this.activeScenario = options.initialScenario ?? scenarioNames[0] ?? "default";
     this.scheduleFn = options.schedule ?? defaultSchedule;
     this.sample = options.sample;
+    this.live = options.live;
     this.defaultDialogFiles = options.defaultDialogFiles ?? [];
     this.defaultSaveOutcome = options.defaultSaveOutcome ?? { tag: "Saved", name: "export.xlsx" };
 
@@ -353,6 +355,8 @@ export class MockHost implements HostBridge {
   async httpRequest(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
     this.requestHistory.push(spec);
     const { rule, forced, sample } = this.selectRule(spec);
+    const routed = forced ? null : (this.live?.(spec, signal) ?? null);
+    if (routed !== null && typeof routed !== "string") return this.liveAnswer(spec, routed, signal);
     const answer = this.ruleToResponse(rule, spec);
     const delayMs = (rule?.latency_ms ?? 0) + this.extraLatencyMs;
     const limitMs = spec.timeoutMs > 0 ? spec.timeoutMs : DEFAULT_TIMEOUT_MS;
@@ -377,12 +381,35 @@ export class MockHost implements HostBridge {
         ...(tries > 1 ? { attempt: { n, of: tries } } : {}),
       });
       if (n >= tries) {
-        this.emit({ kind: "call", spec, response, tries: n, sample: sample === true });
+        this.emit({ kind: "call", spec, response, tries: n, sample: sample === true, ...(routed ? { notSent: routed } : {}) });
         return response;
       }
       const backoff = Math.min((spec.retry?.backoffMs ?? 0) * 2 ** (n - 1), MAX_BACKOFF_MS);
       if (await this.pause(backoff, signal)) return aborted();
     }
+  }
+
+  /** Passes on what a test server answered. Its timeouts and tries are the real host's. */
+  private async liveAnswer(spec: HttpRequestSpec, answer: Promise<HttpResponse>, signal: AbortSignal): Promise<HttpResponse> {
+    const { api, endpoint } = spec;
+    const started = Date.now();
+    const response = await answer;
+    if (signal.aborted) {
+      this.emit({ kind: "aborted", api, endpoint });
+      return { ok: false, error: { tag: "Network", message: "aborted" } };
+    }
+    const outcome = response.ok
+      ? response.status
+      : response.error.tag === "Status"
+        ? response.error.code
+        : response.error.tag === "Timeout"
+          ? "timeout"
+          : response.error.tag === "Denied"
+            ? "denied"
+            : "network";
+    this.emit({ kind: "response", api, endpoint, outcome, latencyMs: Date.now() - started, forced: false, live: true });
+    this.emit({ kind: "call", spec, response, tries: 1, sample: false, live: true });
+    return response;
   }
 
   /** Waits `ms`; resolves `true` at once when `signal` aborts. */
