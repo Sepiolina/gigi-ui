@@ -62,7 +62,7 @@ test("Event Sheet tabs, plain-language actions and the field form", async ({ pag
   await page.getByRole("tab", { name: "Layout" }).click();
   const inspector = page.getByRole("complementary", { name: "Inspector" });
   // The + on the Global state heading opens the form in the Inspector (A-39).
-  await page.getByRole("tree").getByRole("button", { name: "Add a global field" }).click();
+  await page.getByRole("tree").getByRole("button", { name: "Add an app value" }).click();
   await inspector.getByLabel("Field name").fill("shift_no");
   await inspector.getByLabel("Field type").selectOption("Int");
   await expect(inspector.getByLabel("Initial value")).toHaveValue("0");

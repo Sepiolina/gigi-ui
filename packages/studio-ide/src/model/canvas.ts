@@ -151,6 +151,36 @@ export interface Rect {
   readonly bottom: number;
 }
 
+/** Room kept above a picked widget for its name tag, in px. */
+const NAME_TAG = 26;
+
+/**
+ * Where a picked widget's quick bar goes (A-53): above it, below it, beside it, or on the first
+ * free line further down, so that it never covers another widget. All in canvas px.
+ */
+export function barSpot(
+  picked: Rect,
+  others: readonly Rect[],
+  bar: { readonly width: number; readonly height: number },
+  frame: { readonly width: number; readonly height: number },
+): { left: number; top: number } {
+  const gap = 8;
+  const left = Math.max(0, Math.min(picked.left, frame.width - bar.width));
+  const free = (x: number, y: number): boolean =>
+    y >= 0 &&
+    y + bar.height <= frame.height &&
+    x + bar.width <= frame.width &&
+    ![...others, picked].some((r) => x < r.right && r.left < x + bar.width && y < r.bottom && r.top < y + bar.height);
+  const tries = [
+    { left, top: picked.top - NAME_TAG - bar.height },
+    { left, top: picked.bottom + gap },
+    { left: picked.right + gap, top: picked.top },
+  ];
+  for (let top = picked.bottom + gap; top + bar.height <= frame.height; top += gap) tries.push({ left, top });
+  // A full screen: under the frame.
+  return tries.find((t) => free(t.left, t.top)) ?? { left, top: frame.height + gap };
+}
+
 /**
  * Insertion index for a drop at `(x, y)` among a container's children (in source order).
  * `row` / `column` are flex axes; `grid` reads in rows (a child on the pointer's row decides by

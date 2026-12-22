@@ -8,7 +8,8 @@ import type {
   ViewModel,
   WidgetView,
 } from "@gembarq/ir-types/edit";
-import { nameWords } from "./catalog.js";
+import { nameWords, pieceTitle } from "./catalog.js";
+import { typeWords } from "./complete.js";
 
 /** What an Inspector shows for a selected node. */
 export type Selection =
@@ -43,8 +44,8 @@ export type AddTarget =
 /** The + button's words for an add target. */
 export function addLabel(t: AddTarget): string {
   if (t.what === "server") return "Connect to a server";
-  if (t.what === "field") return t.scope === "global" ? "Add a global field" : `Add a local field to ${t.scope}`;
-  return t.scope === "app" ? "Add an app behavior" : `Add a behavior to ${t.scope}`;
+  if (t.what === "field") return t.scope === "global" ? "Add an app value" : `Add a value to ${t.scope}`;
+  return t.scope === "app" ? "Add an app device or timer" : `Add a device or timer to ${t.scope}`;
 }
 
 /** A row of the project tree. */
@@ -61,18 +62,20 @@ export interface OutlineItem {
   readonly path?: string;
   readonly span?: Span;
   readonly children: readonly OutlineItem[];
+  /** Widget kind, for its picture. */
+  readonly widget?: string;
   /** A heading's + button (A-39). */
   readonly add?: AddTarget;
 }
 
-/** A heading; it is left out while empty unless it offers an add button that keeps it. */
-function group(key: string, label: string, children: OutlineItem[], add?: AddTarget, keepEmpty = false): OutlineItem[] {
-  if (!children.length && !keepEmpty) return [];
+/** A heading; it is left out while empty, so a small app shows a short outline (A-53). */
+function group(key: string, label: string, children: OutlineItem[], add?: AddTarget): OutlineItem[] {
+  if (!children.length) return [];
   return [{ key: `group:${key}`, label, kind: "group", children, ...(add ? { add } : {}) }];
 }
 
 function fieldItem(f: FieldView, kind: string): OutlineItem {
-  return { key: f.node.path, label: f.name, detail: f.typeSrc, kind, path: f.node.path, span: f.span, children: [] };
+  return { key: f.node.path, label: f.name, detail: typeWords(f.typeSrc), hint: f.typeSrc, kind, path: f.node.path, span: f.span, children: [] };
 }
 
 function behaviorItem(b: BehaviorView): OutlineItem {
@@ -94,8 +97,9 @@ function eventItem(e: EventView): OutlineItem {
 function widgetItem(w: WidgetView): OutlineItem {
   return {
     key: w.node.path,
-    label: w.id ? `${w.kind} #${w.id}` : w.kind,
+    label: pieceTitle(w),
     kind: "widget",
+    widget: w.kind,
     path: w.node.path,
     span: w.span,
     children: w.children.map(widgetItem),
@@ -104,12 +108,21 @@ function widgetItem(w: WidgetView): OutlineItem {
 
 function stationItem(s: StationView): OutlineItem {
   const children = [
-    ...group(`${s.name}/local`, "Local state", s.locals.map((f) => fieldItem(f, "local")), { what: "field", scope: s.name }),
-    ...group(`${s.name}/behaviors`, "Behaviors", s.behaviors.map(behaviorItem), { what: "behavior", scope: s.name }),
-    ...group(`${s.name}/layout`, "Layout", s.widgets.map(widgetItem)),
-    ...group(`${s.name}/events`, "Events", s.events.map(eventItem)),
+    ...group(`${s.name}/local`, "Values", s.locals.map((f) => fieldItem(f, "local")), { what: "field", scope: s.name }),
+    ...group(`${s.name}/behaviors`, "Devices and timers", s.behaviors.map(behaviorItem), { what: "behavior", scope: s.name }),
+    ...group(`${s.name}/layout`, "On the screen", s.widgets.map(widgetItem)),
+    ...group(`${s.name}/events`, "What happens", s.events.map(eventItem)),
   ];
   return { key: s.node.path, label: s.name, kind: "station", path: s.node.path, span: s.span, children };
+}
+
+/** Things the app can get that it has none of yet: the outline offers them below the tree (A-53). */
+export function addableToApp(view: ViewModel): AddTarget[] {
+  return [
+    ...(view.globals.length ? [] : [{ what: "field", scope: "global" } as const]),
+    ...(view.apis.length ? [] : [{ what: "server", scope: "app" } as const]),
+    ...(view.behaviors.length ? [] : [{ what: "behavior", scope: "app" } as const]),
+  ];
 }
 
 /** Project tree of a view model (RFC-001 §8.1): app-level declarations, then each station. */
@@ -135,9 +148,10 @@ export function buildOutline(view: ViewModel): OutlineItem[] {
   });
   return [
     ...app,
-    ...group("config", "Config", view.config.map((f) => fieldItem(f, "config"))),
-    ...group("global", "Global state", view.globals.map((f) => fieldItem(f, "global")), { what: "field", scope: "global" }, true),
-    ...group("types", "Types", [...view.enums.map(decl("enum")), ...view.types.map(decl("type"))]),
+    ...group("stations", "Screens", view.stations.map(stationItem)),
+    ...group("config", "Set on each PC", view.config.map((f) => fieldItem(f, "config"))),
+    ...group("global", "App values", view.globals.map((f) => fieldItem(f, "global")), { what: "field", scope: "global" }),
+    ...group("types", "Kinds of data", [...view.enums.map(decl("enum")), ...view.types.map(decl("type"))]),
     ...group(
       "apis",
       "Servers",
@@ -146,11 +160,9 @@ export function buildOutline(view: ViewModel): OutlineItem[] {
         children: a.endpoints.map((e) => ({ ...decl("request")(e), label: nameWords(e.name), detail: e.method, hint: `${a.name}.${e.name} ${e.path}` })),
       })),
       { what: "server", scope: "app" },
-      true,
     ),
-    ...group("behaviors", "App behaviors", view.behaviors.map(behaviorItem), { what: "behavior", scope: "app" }, true),
-    ...group("events", "App events", view.events.map(eventItem)),
-    ...group("stations", "Stations", view.stations.map(stationItem)),
+    ...group("behaviors", "App devices and timers", view.behaviors.map(behaviorItem), { what: "behavior", scope: "app" }),
+    ...group("events", "What happens in the app", view.events.map(eventItem)),
   ];
 }
 

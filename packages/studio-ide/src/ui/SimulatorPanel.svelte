@@ -102,11 +102,24 @@
       newFileText = "";
     });
   }
+
+  /** What this app can react to comes first; the rest is folded away (A-53). */
+  const groups = $derived([
+    { id: "scan", draw: scanner, on: !!status?.scanTargets.length },
+    { id: "keys", draw: keys, on: !!status?.hotkeys.length },
+    { id: "files", draw: filesGroup, on: !!(status?.dropZones.length || status?.watches.length || files.length) },
+    { id: "scenario", draw: scenario, on: endpoints.length > 0 || (status?.scenarios.length ?? 0) > 1 },
+    { id: "force", draw: nextAnswer, on: endpoints.length > 0 },
+    { id: "stream", draw: stream, on: !!status?.streams.length },
+  ]);
+  const used = $derived(groups.filter((g) => g.on));
+  const rest = $derived(groups.filter((g) => !g.on));
 </script>
 
-<section class="simulator" aria-label="Mock simulator">
+<!-- Each group is drawn with the ones the app uses, or under "More". -->
+{#snippet scenario()}
   <div class="sim-group">
-    <h4>Scenario</h4>
+    <h4>Answers from servers</h4>
     <div class="sim-row">
       <select
         aria-label="Scenario"
@@ -127,23 +140,27 @@
         /> ms</label>
     </div>
   </div>
+{/snippet}
 
+{#snippet scanner()}
   <div class="sim-group">
-    <h4>Scanner</h4>
+    <h4>Scan a code</h4>
     <form class="sim-row" onsubmit={(e) => { e.preventDefault(); void send({ kind: "scan", code: scanCode }, `Scanned ${scanCode}`); }}>
       <input aria-label="Barcode" bind:value={scanCode} />
       <button type="submit" disabled={disabled || scanCode === ""}>Scan</button>
     </form>
-    <p class="hint">{status?.scanTargets.length ? `→ ${status.scanTargets[0]}` : "No scanner in scope"}</p>
+    <p class="hint">{status?.scanTargets.length ? `→ ${status.scanTargets[0]}` : "This screen has no scanner."}</p>
   </div>
+{/snippet}
 
+{#snippet keys()}
   <div class="sim-group">
-    <h4>Hotkeys</h4>
+    <h4>Press a key</h4>
     <div class="sim-row wrap">
       {#each status?.hotkeys ?? [] as k (k)}
         <button onclick={() => void send({ kind: "hotkey", key: k }, `Pressed ${k}`)}>{k}</button>
       {:else}
-        <span class="hint">No hotkeys in scope</span>
+        <span class="hint">This screen has no shortcut keys.</span>
       {/each}
       <select aria-label="Other key" bind:value={otherKey} {disabled}>
         {#each PREVIEW_KEYS as k (k)}<option value={k}>{k}</option>{/each}
@@ -151,7 +168,9 @@
       <button {disabled} onclick={() => void send({ kind: "hotkey", key: otherKey }, `Pressed ${otherKey}`)}>Press</button>
     </div>
   </div>
+{/snippet}
 
+{#snippet filesGroup()}
   <div class="sim-group">
     <h4>Files</h4>
     <div class="sim-row wrap">
@@ -161,7 +180,7 @@
       <button disabled={disabled || !fileName} onclick={() => void send({ kind: "next_pick", names: [fileName] }, `Next file pick → ${fileName}`)}>Next pick</button>
       <button {disabled} onclick={() => void send({ kind: "next_pick", names: null }, "Next file pick → Cancel")}>Next pick: cancel</button>
       <button disabled={disabled || !fileName || !status?.dropZones.length} onclick={() => void send({ kind: "drop", names: [fileName] }, `Dropped ${fileName}`)}>Drop</button>
-      <button disabled={disabled || !fileName || !status?.watches.length} onclick={() => void send({ kind: "watch", name: fileName }, `Watcher saw ${fileName}`)}>Watcher event</button>
+      <button disabled={disabled || !fileName || !status?.watches.length} onclick={() => void send({ kind: "watch", name: fileName }, `Watcher saw ${fileName}`)}>New file in the folder</button>
     </div>
     <details>
       <summary>Add a file</summary>
@@ -177,22 +196,26 @@
       <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "cancelled" }, "Next Save As → cancelled")}>is cancelled</button>
     </div>
   </div>
+{/snippet}
 
+{#snippet stream()}
   <div class="sim-group">
-    <h4>SSE</h4>
+    <h4>Live messages</h4>
     <div class="sim-row">
       <input aria-label="SSE message (JSON)" bind:value={sseData} />
       <button disabled={disabled || !status?.streams.length} onclick={() => sse("message")}>Send</button>
     </div>
     <div class="sim-row">
-      <span class="hint">{status?.streams.length ? `→ ${status.streams.at(-1)}` : "No stream open"}</span>
+      <span class="hint">{status?.streams.length ? `→ ${status.streams.at(-1)}` : "No live messages are open."}</span>
       <button disabled={disabled || !status?.streams.length} onclick={() => sse("error")}>Error</button>
       <button disabled={disabled || !status?.streams.length} onclick={() => sse("closed")}>Close</button>
     </div>
   </div>
+{/snippet}
 
+{#snippet nextAnswer()}
   <div class="sim-group">
-    <h4>Force next response</h4>
+    <h4>Change the next answer</h4>
     <div class="sim-row wrap">
       <select aria-label="Endpoint" bind:value={forceEndpoint} {disabled}>
         {#each endpoints as e (e)}<option value={e}>{e}</option>{/each}
@@ -207,8 +230,20 @@
       <input aria-label="Forced body (JSON)" placeholder="body (JSON, optional)" bind:value={forceBody} />
     {/if}
   </div>
+{/snippet}
 
+<section class="simulator" aria-label="Mock simulator">
+  {#if status && used.length === 0}
+    <p class="sim-none">Press the buttons on the screen to try your app. Scanners, keys, files and server answers show up here when your app uses them.</p>
+  {/if}
+  {#each used as g (g.id)}{@render g.draw()}{/each}
   {#if message}
     <p class="sim-message {message.kind}" role={message.kind === "error" ? "alert" : "status"}>{message.text}</p>
+  {/if}
+  {#if rest.length}
+    <details class="sim-more">
+      <summary>More to try</summary>
+      {#each rest as g (g.id)}{@render g.draw()}{/each}
+    </details>
   {/if}
 </section>

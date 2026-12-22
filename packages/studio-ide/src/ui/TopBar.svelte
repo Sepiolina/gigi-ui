@@ -8,7 +8,6 @@
   import Icon from "./Icon.svelte";
   import type { ViewMode } from "./layout.js";
   import type { RecentFile } from "./prefs.js";
-  import type { Density } from "./prefs.js";
   import type { Theme, ThemePref } from "./theme.js";
 
   type Pane = "layout" | "events" | "diagrams" | "preview";
@@ -31,7 +30,6 @@
     codeOnly: boolean;
     previewing: boolean;
     viewMode: ViewMode;
-    density: Density;
     themePref: ThemePref;
     theme: Theme;
     themeLabel: string;
@@ -51,7 +49,6 @@
     onPane: (pane: Pane) => void;
     onCode: () => void;
     onViewMode: (mode: ViewMode) => void;
-    onDensity: () => void;
     onTheme: () => void;
     onGuide: (id: string) => void;
     onSigning: () => void;
@@ -77,7 +74,6 @@
     codeOnly,
     previewing,
     viewMode,
-    density,
     themePref,
     theme,
     themeLabel,
@@ -97,7 +93,6 @@
     onPane,
     onCode,
     onViewMode,
-    onDensity,
     onTheme,
     onGuide,
     onSigning,
@@ -119,7 +114,7 @@
   <div class="tb-group tb-start">
     <span class="brand" title="Gembarq Studio">
       <span class="brand-mark" aria-hidden="true">G</span>
-      <span class="brand-name">Gembarq Studio</span>
+      {#if !hasDoc}<span class="brand-name">Gembarq Studio</span>{/if}
     </span>
     {#if hasDoc}
       {@const parts = splitFileName(fileName ?? "Untitled")}
@@ -132,7 +127,7 @@
     <span class="tb-divider" aria-hidden="true"></span>
     <div class="btn-row" role="group" aria-label="File">
       <FileMenu {hasDoc} {canFormat} {recent} {onNewProject} {onNewApp} {onOpen} {onOpenRecent} {onSave} {onSaveAs} {onDocs} {onFormat} />
-      <button class="icon-btn" aria-label="Save" title="Save (Ctrl+S)" onclick={onSave} disabled={!hasDoc}><Icon name="save" /></button>
+      <button class="icon-btn" data-tour="save" aria-label="Save" title="Save (Ctrl+S)" onclick={onSave} disabled={!hasDoc}><Icon name="save" /></button>
     </div>
     <span class="tb-divider" aria-hidden="true"></span>
     <div class="btn-row" role="group" aria-label="Edit">
@@ -145,7 +140,7 @@
     <div class="tb-group tb-center">
       <div class="nav-tabs" role="tablist" aria-label="Places">
         {#each PLACES as [id, label, icon, tip] (id)}
-          <button role="tab" aria-label={label} aria-selected={pane === id && !codeOnly} class:active={pane === id && !codeOnly} title={tip} onclick={() => onPane(id)}
+          <button role="tab" aria-label={label} aria-selected={pane === id && !codeOnly} class:active={pane === id && !codeOnly} title={tip} data-tour="tab-{id}" onclick={() => onPane(id)}
             ><Icon name={icon} size={15} /><span class="tab-label">{label}</span></button
           >
         {/each}
@@ -164,14 +159,6 @@
         onclick={() => onViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span class="btn-label">Code below</span></button
       >
     {/if}
-    <button
-      class="icon-btn"
-      aria-label="Compact layout"
-      aria-pressed={density === "compact"}
-      class:on={density === "compact"}
-      title={density === "compact" ? "Compact layout is on (smaller controls). Click for the roomy layout." : "Compact layout: smaller controls for small monitors"}
-      onclick={onDensity}><Icon name="collapse" /></button
-    >
     <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onExample} {onAbout} />
     <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={onTheme}>
       <Icon name={themePref === "system" ? "half-moon" : theme === "dark" ? "moon" : "sun"} />

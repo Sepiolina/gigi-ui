@@ -46,6 +46,8 @@
     simOpen?: boolean;
     /** Edits reach the running app by themselves (bindable, A-41). */
     liveApply?: boolean;
+    /** Goes to Layout, offered while the app has nothing to show (A-53). */
+    onLayout?: (() => void) | undefined;
   }
 
   let {
@@ -63,6 +65,7 @@
     ran = $bindable(null),
     simOpen = $bindable(true),
     liveApply = $bindable(true),
+    onLayout,
   }: Props = $props();
 
   const MAX_ROWS = 5000;
@@ -109,6 +112,8 @@
   const endpoints = $derived(
     ir ? ir.apis.flatMap((a) => a.endpoints.map((e) => `${a.name}.${e.name}`)) : [],
   );
+  /** Nothing is on any screen: say so instead of showing an empty one. */
+  const blank = $derived(ir !== null && ir.stations.every((x) => x.layout.length === 0));
   const canSaveMocks = $derived(typeof host.writeCompanion === "function");
 
   async function loadMocks(): Promise<void> {
@@ -358,7 +363,7 @@
     </span>
     {#if status}
       <span class="tb-divider" aria-hidden="true"></span>
-      <span class="chip-label">Station</span>
+      <span class="chip-label">Screen</span>
       <span class="station-chip" data-testid="preview-station">{status.station ?? "—"}</span>
       {#if status.busy}<span class="busy-chip">busy</span>{/if}
       {#if !simOpen}<span class="chip-label">Scenario</span><span class="station-chip">{status.scenario}</span>{/if}
@@ -393,12 +398,22 @@
   </div>
   {#if problem}<p class="preview-problem" role="alert">{problem}</p>{/if}
   <div class="preview-body" class:sim-closed={!simOpen} class:live={live !== null}>
-    <iframe
-      bind:this={frame}
-      src={previewUrl}
-      title="Live preview"
-      class="preview-frame"
-    ></iframe>
+    <div class="preview-stage">
+      <iframe
+        bind:this={frame}
+        src={previewUrl}
+        title="Live preview"
+        class="preview-frame"
+      ></iframe>
+      {#if blank}
+        <div class="preview-blank">
+          <span class="empty-icon" aria-hidden="true"><Icon name="layout" size={26} /></span>
+          <p class="empty-title">Nothing to show yet</p>
+          <p class="muted">Put something on the screen first, then try it here.</p>
+          {#if onLayout}<button class="btn primary" onclick={onLayout}>Go to Layout</button>{/if}
+        </div>
+      {/if}
+    </div>
     <aside class="preview-side" hidden={!simOpen}>
       <div class="side-tabs" role="tablist" aria-label="Preview tools">
         <button role="tab" aria-selected={side === "simulator"} class:active={side === "simulator"} onclick={() => (side = "simulator")}>Simulator</button>

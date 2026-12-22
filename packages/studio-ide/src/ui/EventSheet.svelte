@@ -39,9 +39,11 @@
     onConnect?: SheetCtx["connect"];
     /** What the last run of each event did in Preview (A-50). */
     ran?: SheetCtx["ran"];
+    /** Path of an event that should ask for its action once it shows (A-53). */
+    ask?: string | null;
   }
 
-  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect, ran = null }: Props = $props();
+  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect, ran = null, ask = $bindable(null) }: Props = $props();
 
   let sheetEl = $state<HTMLElement | undefined>(undefined);
 
@@ -100,6 +102,11 @@
   });
 
   let openIn = $state<string | null>(null);
+  $effect(() => {
+    if (!ask || !events.some((e) => e.node.path === ask)) return;
+    openIn = ask;
+    ask = null;
+  });
   let editing = $state(false);
   let drag = $state.raw<SheetCtx["drag"]>(null);
   let dropAt = $state.raw<SheetCtx["dropAt"]>(null);

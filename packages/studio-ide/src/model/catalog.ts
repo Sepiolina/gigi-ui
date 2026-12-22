@@ -55,6 +55,11 @@ export function widgetInfo(kind: string): WidgetInfo {
   return WIDGET_INFO[kind] ?? { icon: "◇", label: kind, blurb: "", group: "show" };
 }
 
+/** A widget as Studio names it: `Text box #badge` (A-53). */
+export function pieceTitle(w: { readonly kind: string; readonly id?: string | null | undefined }): string {
+  return `${widgetInfo(w.kind).label}${w.id ? ` #${w.id}` : ""}`;
+}
+
 /** `true` if `query` matches a widget by its kind, friendly name or description. */
 export function matchesWidget(kind: string, query: string): boolean {
   const q = query.trim().toLowerCase();

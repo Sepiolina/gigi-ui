@@ -70,8 +70,8 @@ test("tree selection moves the text cursor, and the cursor selects in the tree",
   // Text → tree and Inspector: a click on a nearby line selects that widget.
   await page.locator(".cm-line", { hasText: "TextInput#badge" }).click();
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("TextInput #badge");
-  await expect(page.locator(".project-tree .row.selected")).toContainText("TextInput #badge");
+  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Text box #badge");
+  await expect(page.locator(".project-tree .row.selected")).toContainText("Text box #badge");
 });
 
 test("panels hide with the keyboard and the layout survives a reload", async ({ page }) => {
@@ -117,15 +117,15 @@ test("click a widget in the palette to add it after the selection; pick from qui
   await widgets.getByRole("button", { name: "Heading", exact: true }).click();
   // The new Heading lands right after the Button and is selected.
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Heading");
-  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toMatch(/Button#sign_in\([^)]*\)\s*Heading\(text: "Heading"\)/);
+  await expect(inspector.getByRole("heading", { level: 3 })).toHaveText("Title");
+  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toMatch(/Button#sign_in\([^)]*\)\s*Heading\(text: "Heading", span: 12\)/);
 
   // A Column comes ready to stack; its direction is a pair of buttons in words (A-45).
   await widgets.getByRole("searchbox", { name: "Find a widget" }).fill("vertical");
   await widgets.getByRole("button", { name: "Column", exact: true }).click();
-  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain('Flex(direction: "column", gap: 12)');
+  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain('Flex(direction: "column", gap: 12, span: 12)');
   await inspector.getByRole("radiogroup", { name: "Choose direction" }).getByRole("radio", { name: "Side by side" }).click();
-  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain('Flex(direction: "row", gap: 12)');
+  await expect.poll(() => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "")).toContain('Flex(direction: "row", gap: 12, span: 12)');
 
   // Looks, colours and sizes are buttons that preview their value.
   await page.getByRole("tab", { name: "Outline" }).click();

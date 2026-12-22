@@ -52,14 +52,14 @@ test("build a minimal scan station visually: the text equals the golden file", a
 
   // State and behavior through the Inspector: picking the station opens it (A-39).
   await page.getByRole("button", { name: /^Main( \d+ warnings?)?$/ }).click();
-  await inspector.getByRole("button", { name: "Add a local field" }).click();
+  await inspector.getByRole("button", { name: "Add a value" }).click();
   await inspector.getByLabel("Field name").fill("message");
   await inspector.getByLabel("Field type").selectOption("String");
   await inspector.getByLabel("Initial value").fill('"Scan a serial number"');
   await inspector.getByRole("button", { name: "Add field" }).click();
   await expect.poll(() => docText(page)).toContain('message: String = "Scan a serial number"');
   await page.getByRole("button", { name: /^Main( \d+ warnings?)?$/ }).click();
-  await inspector.getByRole("button", { name: "Add a behavior" }).click();
+  await inspector.getByRole("button", { name: "Add a device or timer" }).click();
   await inspector.getByLabel("Behavior kind").selectOption("KeyInput");
   await inspector.getByLabel("Behavior name").fill("scanner");
   await inspector.getByRole("button", { name: "Add", exact: true }).click();
@@ -87,7 +87,7 @@ test("build a minimal scan station visually: the text equals the golden file", a
   ]);
 
   // Props through the Inspector (the new widget is selected after each insert).
-  await pick(page, banner, "StatusBanner");
+  await pick(page, banner, "Status banner");
   await inspector.getByRole("textbox", { name: "text", exact: true }).fill("local.message");
   await inspector.getByRole("textbox", { name: "text", exact: true }).press("Enter");
   await expect.poll(() => docText(page)).toContain("StatusBanner(text: local.message");
@@ -95,14 +95,14 @@ test("build a minimal scan station visually: the text equals the golden file", a
   await inspector.getByRole("textbox", { name: "size", exact: true }).press("Enter");
   await expect.poll(() => docText(page)).toContain("size: Size.Giant");
 
-  // Span at 1366: the Button takes half the row there and the full row at 1024.
-  await pick(page, frame.locator('[data-widget-id][data-widget-kind="Button"]'), "Button");
-  for (let i = 0; i < 6; i++) {
-    await canvas.getByRole("button", { name: "Narrower" }).click();
+  // Width at 1366: a new Button takes 4 of 12 columns; make it half the row there.
+  await pick(page, frame.locator('[data-widget-id][data-widget-kind="Button"]'), "Button #button");
+  for (let i = 0; i < 2; i++) {
+    await canvas.getByRole("button", { name: "Wider" }).click();
     await settled(page);
   }
   await expect(canvas.getByLabel("Columns")).toHaveText("6");
-  await expect.poll(() => docText(page)).toContain("span: { sm: 12, lg: 6 }");
+  await expect.poll(() => docText(page)).toContain("span: { sm: 4, md: 4, lg: 6 }");
 
   // Reorder on the canvas: move the Heading after the Button.
   await pointerDrag(page, frame.locator('[data-widget-id][data-widget-kind="Heading"]'), frame.locator('[data-widget-id][data-widget-kind="Button"]'), { x: 0.9, y: 0.5 });
@@ -178,7 +178,7 @@ test("the canvas follows breakpoints and the state preview", async ({ page }) =>
   const canvas = page.getByRole("region", { name: "Layout Canvas" });
   const frame = canvas.locator(".frame");
 
-  // Login: badge and line share a row from 1366 (`span: { sm: 12, lg: 6 }`), stack at 1024.
+  // Login: badge and line share a row from 1366 (`span: { sm: 4, md: 4, lg: 6 }`), stack at 1024.
   const badge = frame.locator('[data-widget-id][data-widget-kind="TextInput"]');
   const line = frame.locator('[data-widget-id][data-widget-kind="Select"]');
   await expect(badge).toBeVisible();
@@ -199,6 +199,6 @@ test("the canvas follows breakpoints and the state preview", async ({ page }) =>
   expect(await docText(page)).toBe(before);
 
   // Canvas selection drives the Inspector and the text cursor.
-  await pick(page, frame.locator('[data-widget-id][data-widget-kind="DataTable"]'), "DataTable #queue");
+  await pick(page, frame.locator('[data-widget-id][data-widget-kind="DataTable"]'), "Table #queue");
   await expect(page.locator(".cm-activeLine")).toContainText("DataTable#queue");
 });

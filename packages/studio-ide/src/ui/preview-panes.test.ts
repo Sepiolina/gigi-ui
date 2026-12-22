@@ -57,6 +57,17 @@ describe("SimulatorPanel", () => {
   });
 });
 
+describe("SimulatorPanel of a small app (A-53)", () => {
+  it("shows only what the app uses and keeps the rest folded", () => {
+    const none: PreviewStatus = { ...base, scenarios: [], scenario: "", hotkeys: [], dropZones: [], files: [] };
+    render(SimulatorPanel, { props: { status: none, endpoints: [], run: async () => null } });
+    expect(screen.getByText(/Press the buttons on the screen/)).toBeTruthy();
+    const more = screen.getByText("More to try").closest("details")!;
+    expect(more.open).toBe(false);
+    expect(screen.getByText("Scan a code").closest("details")).toBe(more);
+  });
+});
+
 describe("Timeline", () => {
   it("shows the log by default and adds the engine's rows on request, in time order", async () => {
     const trace: TraceRow[] = [

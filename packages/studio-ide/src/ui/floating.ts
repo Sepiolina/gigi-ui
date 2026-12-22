@@ -28,9 +28,12 @@ export function floating(node: HTMLElement, options: FloatOptions = {}): { updat
   const place = (): void => {
     const a = anchor();
     if (!a) return;
-    const r = a.getBoundingClientRect();
     const gap = opts.gap ?? 6;
     const margin = 8;
+    // An anchor scrolled out of sight counts as sitting at the edge, so the panel stays reachable.
+    const box = a.getBoundingClientRect();
+    const edge = (y: number): number => Math.max(margin, Math.min(y, window.innerHeight - margin));
+    const r = { left: box.left, top: edge(box.top), bottom: edge(box.bottom) };
     const below = window.innerHeight - r.bottom - gap - margin;
     const above = r.top - gap - margin;
     const max = opts.maxHeight ?? 440;

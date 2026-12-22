@@ -13,9 +13,9 @@ test("help menu, the signing guide and the signing setup", async ({ page }) => {
   const menu = page.getByRole("menu", { name: "Help" });
   await expect(menu.getByRole("menuitem").first()).toBeFocused();
   if (shots) await page.screenshot({ path: `${shots}/help-menu.png` });
-  await menu.getByRole("menuitem", { name: /Sign and publish a package/ }).click();
+  await menu.getByRole("menuitem", { name: /Put your app on the PCs/ }).click();
 
-  const guide = page.getByRole("complementary", { name: "Sign and publish a package" });
+  const guide = page.getByRole("complementary", { name: "Put your app on the PCs" });
   // The dev host already has a "dev" key, and the app has no errors: two steps are done.
   await expect(guide).toContainText("Guide · 2 of 5");
   await expect(guide.getByRole("button", { name: /Make the PCs trust it/ })).toHaveAttribute("aria-current", "step");

@@ -40,6 +40,7 @@
   const rest = $derived(first ? segs.slice(1) : segs);
   const canDrag = $derived(!ctx.readOnly && !ctx.editing);
 
+  let addRow = $state<HTMLElement | undefined>(undefined);
   let adding = $state(false);
   let addingSub = $state(false);
   /** Index of a sub-event just added here: its own "+ Action" list opens next. */
@@ -49,6 +50,8 @@
     if (ctx.openIn !== holder.path) return;
     ctx.openIn = null;
     adding = true;
+    // The question belongs next to its block, so bring the block into view first.
+    queueMicrotask(() => addRow?.scrollIntoView?.({ block: "nearest" }));
   });
 
   $effect(() => {
@@ -434,6 +437,7 @@
 {/each}
 
 <div
+  bind:this={addRow}
   class="row add-row"
   class:always={depth === 0 || body.length === 0 || adding || addingSub}
   class:nested={depth > 0}

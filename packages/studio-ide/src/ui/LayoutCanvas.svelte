@@ -2,19 +2,21 @@
   import { onDestroy, tick, untrack } from "svelte";
   import { FakeHost } from "@gembarq/host-bridge";
   import type { IrApp } from "@gembarq/ir-types";
-  import type { EditCommand, NodeRef, StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
+  import type { EditCommand, NodeRef, StationView, ViewModel, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
   import { GembarqRuntime } from "@gembarq/runtime-core";
   import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
   import type { DocumentStore } from "../document/store.js";
   import {
     BREAKPOINTS,
     DROP_CONTAINERS,
+    barSpot,
     designIr,
     dropIndex,
     effectiveSpan,
     isWithin,
     moveIndex,
     flowSteps,
+    palette,
     parseSpan,
     setSpan,
     widgetParent,
@@ -25,7 +27,12 @@
     stepZoom,
     ZOOM_STEPS,
   } from "../model/canvas.js";
+  import { eachWidget, pieceTitle, widgetInfo } from "../model/catalog.js";
+  import { eventOf, firstGrid, isBlank, readyPiece, withSpan } from "../model/starters.js";
+  import type { ScreenTemplate } from "../model/templates.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
+  import BlankScreen from "./BlankScreen.svelte";
+  import QuickBar from "./QuickBar.svelte";
   import ProblemDot from "./ProblemDot.svelte";
   import { getProblemsCtx } from "./problems-ctx.js";
   import type { PaletteHandlers } from "./WidgetPalette.svelte";
@@ -47,6 +54,10 @@
     onStation: (name: string) => void;
     /** Opens the screen templates (A-33). */
     onAddScreen?: () => void;
+    /** Fills the blank screen with a ready-made one (A-53). */
+    onFill?: ((t: ScreenTemplate) => void) | undefined;
+    /** Shows the event of a piece, adding it first if there is none (A-53). */
+    onEvent?: ((w: WidgetView) => void) | undefined;
     /** The widget list is showing in the left column (A-39). */
     paletteOpen?: boolean;
     /** The toolbar's Widgets button. */
@@ -67,6 +78,8 @@
     onSelect,
     onStation,
     onAddScreen,
+    onFill,
+    onEvent,
     paletteOpen = false,
     onTogglePalette,
     inserter = $bindable(null),
@@ -312,7 +325,28 @@
     };
   }
 
-    function measureDots(): void {
+  /** What the quick bar must not cover: every other widget the author can click. */
+  let otherBoxes = $state.raw<Rect[]>([]);
+  let barSize = $state({ width: 360, height: 38 });
+  const barAt = $derived.by(() => {
+    if (!selBox) return { left: 0, top: 0 };
+    const picked = { left: selBox.left, top: selBox.top, right: selBox.left + selBox.width, bottom: selBox.top + selBox.height };
+    return barSpot(picked, otherBoxes, { width: barSize.width || 360, height: barSize.height || 38 }, { width: bp.width * scale, height: bp.height * scale });
+  });
+
+  function measureOthers(picked: WidgetView): void {
+    const out: Rect[] = [];
+    for (const [id, w] of looseIds) {
+      if (w.node.path === picked.node.path || DROP_CONTAINERS.has(w.kind)) continue;
+      const el = elFor(id);
+      if (!el) continue;
+      const b = rel(contentRect(el, w.kind));
+      out.push({ left: b.left, top: b.top, right: b.left + b.width, bottom: b.top + b.height });
+    }
+    otherBoxes = out;
+  }
+
+  function measureDots(): void {
     const placed = problems?.placed.byPath;
     const out: Dot[] = [];
     if (placed && placed.size > 0) {
@@ -321,7 +355,7 @@
         const el = elFor(id);
         if (!el) continue;
         const box = rel(contentRect(el, w.kind));
-        out.push({ path: w.node.path, what: `${w.kind}${w.id ? ` #${w.id}` : ""}`, left: box.left + box.width, top: box.top });
+        out.push({ path: w.node.path, what: pieceTitle(w), left: box.left + box.width, top: box.top });
       }
     }
     dots = out;
@@ -337,6 +371,7 @@
       return;
     }
     const el = elFor(selectedWidget.id);
+    measureOthers(selectedWidget.w);
     selBox = el ? rel(el.getBoundingClientRect()) : null;
   }
 
@@ -441,7 +476,12 @@
     let parent: NodeRef = root;
     let index = stationView.widgets.length;
     const w = selectedWidget?.w;
-    if (w && DROP_CONTAINERS.has(w.kind)) {
+    const only = stationView.widgets.length === 1 ? stationView.widgets[0]! : null;
+    if (!w && only && DROP_CONTAINERS.has(only.kind)) {
+      // Nothing picked: below the last piece, not under the box that holds them all.
+      parent = only.node;
+      index = only.children.length;
+    } else if (w && DROP_CONTAINERS.has(w.kind)) {
       parent = w.node;
       index = w.children.length;
     } else if (w) {
@@ -451,7 +491,31 @@
         index = at.index + 1;
       }
     }
-    notice = await run({ kind: "insert_widget", parent, index, widget: item.spec });
+    await insert(item.spec, parent, index);
+  }
+
+  /** Adds a piece with a name and a value to keep, as one step to undo (A-53). */
+  async function insert(spec: WidgetSpec, parent: NodeRef, index: number): Promise<void> {
+    const s = stationView;
+    if (!s) return;
+    const ready = readyPiece(spec, view, s);
+    const field = ready.field;
+    const widget = eachWidget(s.widgets).find((x) => x.node.path === parent.path)?.kind === "Grid" ? withSpan(ready.widget) : ready.widget;
+    const first = s.widgets.length === 0 && !DROP_CONTAINERS.has(widget.kind);
+    notice = await store.asOneStep(`Add ${widgetInfo(spec.kind).label.toLowerCase()}`, async () => {
+      const err = await run({ kind: "insert_widget", parent, index, widget: first ? firstGrid(widget) : widget });
+      return err ?? (field ? await run({ kind: "upsert_state_field", scope: { station: s.name }, field }) : null);
+    });
+    if (notice) return;
+    const now = store.snapshot.view.stations.find((x) => x.name === s.name);
+    const added = first ? now?.widgets[0]?.children[0] : widget.id ? eachWidget(now?.widgets ?? []).find((x) => x.id === widget.id) : undefined;
+    if (added) onSelect(added.node.path);
+  }
+
+  /** A piece picked on the blank screen. */
+  function addPiece(kind: string): void {
+    const item = palette().find((p) => p.kind === kind);
+    if (item) void addItem(item);
   }
 
   // The widget list in the left column adds and drags through these (A-39).
@@ -516,7 +580,8 @@
       const cur = parseSpan(p.w.props.find((q) => q.name === "span")?.exprSrc ?? null) ?? {};
       if (effectiveSpan(bp.width, cur) !== cols) cmd = { kind: "set_prop", node: p.w.node, prop: "span", exprSrc: setSpan(cur, bp.width, cols) };
     } else if (p.kind === "insert" && t) {
-      cmd = { kind: "insert_widget", parent: t.parent, index: t.index, widget: p.item.spec };
+      await insert(p.item.spec, t.parent, t.index);
+      return;
     } else if (p.kind === "move" && t && stationView) {
       const from = widgetParent(stationView, p.w.node.path);
       if (!from) return;
@@ -589,16 +654,6 @@
       aria-label="Pan"
       title="Pan: drag to move around the canvas. Or drag the empty space, hold Space and drag, or drag with the middle mouse button."
       onclick={() => (panTool = !panTool)}><Icon name="pan" size={15} /></button>
-    {#if selectedWidget && inGrid && span}
-      <span class="tb-divider" aria-hidden="true"></span>
-      <span class="span-stepper" aria-label="Span">
-        <span class="muted" title="Columns out of 12 at {bp.width} px">Width</span>
-        <button class="icon-btn small" aria-label="Narrower" disabled={!live} onclick={() => stepSpan(-1)}>−</button>
-        <output aria-label="Columns">{effectiveSpan(bp.width, span)}</output>
-        <button class="icon-btn small" aria-label="Wider" disabled={!live} onclick={() => stepSpan(1)}>+</button>
-        <span class="muted of-12">/ 12</span>
-      </span>
-    {/if}
     <span class="spacer"></span>
     <button class="btn toggle" aria-pressed={previewOn} aria-label="State preview" onclick={() => (previewOn = !previewOn)} title="State preview: try values for the station's state on the canvas"><Icon name="state" size={15} /><span class="btn-label">State preview</span></button>
   </header>
@@ -658,11 +713,34 @@
         {/if}
         {#if selBox && !dragging}
           <div class="sel-box" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
-            <span class="sel-label">{selectedWidget?.w.kind}{selectedWidget?.w.id ? ` #${selectedWidget.w.id}` : ""}</span>
+            <span class="sel-label">{selectedWidget ? pieceTitle(selectedWidget.w) : ""}</span>
             {#if inGrid && live}
               <span class="resize-handle" role="slider" aria-label="Resize span" aria-valuenow={span ? effectiveSpan(bp.width, span) : 12} aria-valuemin={1} aria-valuemax={12} tabindex="-1" onpointerdown={onResizePointerDown}></span>
             {/if}
           </div>
+        {/if}
+        {#if selBox && selectedWidget && live && !dragging && !panTool && !spaceDown}
+          {@const w = selectedWidget.w}
+          <QuickBar
+            widget={w}
+            hasEvent={stationView !== null && eventOf(stationView, w) !== null}
+            left={barAt.left}
+            top={barAt.top}
+            bind:width={barSize.width}
+            bind:height={barSize.height}
+            onWords={(prop, exprSrc) => void run({ kind: "set_prop", node: w.node, prop, exprSrc }).then((err) => (notice = err))}
+            onEvent={() => onEvent?.(w)}
+            onRemove={() => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err))}
+          >
+            {#if inGrid && span}
+              <span class="span-stepper" role="group" aria-label="Width">
+                <span class="muted" title="Columns out of 12 on this screen size">Width</span>
+                <button class="icon-btn small" aria-label="Narrower" title="Narrower" onclick={() => stepSpan(-1)}>−</button>
+                <output aria-label="Columns" title="Columns out of 12 on this screen size">{effectiveSpan(bp.width, span)}</output>
+                <button class="icon-btn small" aria-label="Wider" title="Wider" onclick={() => stepSpan(1)}>+</button>
+              </span>
+            {/if}
+          </QuickBar>
         {/if}
         {#if dragging === "resize" && selBox && resizeSpan !== null}
           <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
@@ -675,6 +753,9 @@
       </div>
     </div>
 
+    {#if stationView && stationView.widgets.length === 0 && !readOnly && !dragging}
+      <BlankScreen {live} onPiece={addPiece} onFill={isBlank(stationView) ? onFill : undefined} />
+    {/if}
     {#if previewOn && ir}
       <StatePreview {ir} {station} {runtime} overrides={stationOverrides} onChange={setOverride} {rev} />
     {/if}

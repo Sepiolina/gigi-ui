@@ -41,7 +41,7 @@ describe.runIf(wasmAvailable)("outline of Reference App 1", () => {
     const snap = await client.open("file:///a.gembarq", readRepoFile("examples/mes_station_rest.gembarq"));
     const outline = buildOutline(snap.view);
     expect(outline.map((i) => i.label)).toEqual(
-      expect.arrayContaining(["MES Station (REST)", "Global state", "Stations"]),
+      expect.arrayContaining(["MES Station (REST)", "App values", "Screens"]),
     );
     const index = indexView(snap.view);
     const hit = selectionAt(index, "station:Login/layout/#sign_in/0");

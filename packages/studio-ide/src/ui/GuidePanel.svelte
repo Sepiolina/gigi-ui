@@ -2,6 +2,7 @@
   import { untrack } from "svelte";
   import {
     currentStep,
+    guideById,
     loadTicked,
     saveTicked,
     stepsDone,
@@ -10,6 +11,7 @@
     type GuideContext,
   } from "../model/guides.js";
   import Icon from "./Icon.svelte";
+  import Spotlight from "./Spotlight.svelte";
 
   /**
    * A step-by-step guide beside the work (A-34): not modal, so the author follows along in the
@@ -20,9 +22,11 @@
     ctx: GuideContext;
     onAction: (a: GuideAction) => void;
     onClose: () => void;
+    /** Opens another guide, offered at the end. */
+    onGuide?: (id: string) => void;
   }
 
-  let { guide, ctx, onAction, onClose }: Props = $props();
+  let { guide, ctx, onAction, onClose, onGuide }: Props = $props();
   const uid = $props.id();
 
   let ticked = $state.raw<Set<string>>(untrack(() => loadTicked(guide.id)));
@@ -58,10 +62,13 @@
   }
 
   const step = $derived(guide.steps[viewing]!);
+  /** Where to click next; nothing once the step is done or while the author folds the guide. */
+  const point = $derived(!collapsed && !done[viewing] ? (step.point ?? []) : []);
+  const nextGuide = $derived(guide.after ? guideById(guide.after.next) : undefined);
   const autoDone = $derived(!ticked.has(step.id) && done[viewing]);
 </script>
 
-<aside class="guide-panel" class:collapsed aria-labelledby="{uid}-title">
+<aside class="guide-panel" class:collapsed class:easy={guide.easy} aria-labelledby="{uid}-title">
   <header class="guide-head">
     <span class="guide-kicker">Guide · {doneCount} of {guide.steps.length}</span>
     <h3 id="{uid}-title">{guide.title}</h3>
@@ -93,6 +100,8 @@
                 {/if}
                 {#if autoDone}
                   <span class="hint guide-auto"><Icon name="check" size={12} /> Done</span>
+                {:else if guide.easy}
+                  <button class="link-btn" onclick={() => setTick(s.id, true)}>Skip this step</button>
                 {:else}
                   <button class="btn small" aria-pressed={ticked.has(s.id)} onclick={() => setTick(s.id, !ticked.has(s.id))}>
                     {ticked.has(s.id) ? "Mark as not done" : "Mark as done"}
@@ -104,8 +113,17 @@
         </li>
       {/each}
     </ol>
-    <footer class="guide-foot">
-      {#if allDone}
+    {#if !guide.easy || allDone}<footer class="guide-foot">
+      {#if allDone && guide.after}
+        <div class="guide-after" role="status">
+          <span class="guide-cheer" aria-hidden="true"><Icon name="check" size={18} /></span>
+          <p>{guide.after.text}</p>
+          <div class="guide-actions">
+            <button class="btn small primary" onclick={onClose}>Finish</button>
+            {#if nextGuide && onGuide}<button class="btn small" onclick={() => onGuide(nextGuide.id)}>{nextGuide.title}</button>{/if}
+          </div>
+        </div>
+      {:else if allDone}
         <span class="guide-finished" role="status"><Icon name="check" size={14} /> All steps done</span>
         <button class="link-btn" onclick={restart}>Start over</button>
       {:else}
@@ -113,8 +131,10 @@
         <span class="spacer"></span>
         <button class="btn small" disabled={viewing === guide.steps.length - 1} onclick={() => viewing++}>Next step</button>
       {/if}
-    </footer>
+    </footer>{/if}
   {/if}
 </aside>
+
+{#if point.length}<Spotlight {point} />{/if}
 
 <span class="visually-hidden" aria-live="polite">{step.title}{done[viewing] ? " (done)" : ""}</span>

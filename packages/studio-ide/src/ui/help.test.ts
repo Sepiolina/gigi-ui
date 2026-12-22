@@ -75,7 +75,7 @@ describe.runIf(wasmAvailable)("help, guides and signing setup (A-34)", () => {
     // Add a screen from the guide: the template dialog opens, and the step ticks itself.
     await fireEvent.click(within(panel).getByRole("button", { name: "Add a screen…" }));
     const templates = await screen.findByRole("dialog", { name: "Add a screen" });
-    await fireEvent.click(within(templates).getAllByRole("button", { name: /List \+ detail/ })[0]!);
+    await fireEvent.click(within(templates).getAllByRole("button", { name: /List and details/ })[0]!);
     await waitFor(() => expect(within(panel).getByRole("button", { name: /Add a working screen \(done\)/ })).toBeTruthy());
 
     // A step can be ticked by hand, and progress survives closing the guide.

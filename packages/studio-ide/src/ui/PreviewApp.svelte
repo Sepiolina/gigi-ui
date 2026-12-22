@@ -25,6 +25,8 @@
 
 <style>
   .gembarq-preview-root { position: relative; min-height: 100vh; }
+  /* A short screen still fills the window, as it does on the client PC. */
+  .gembarq-preview-root > :global(.gembarq-root) { min-height: 100vh; }
   .gembarq-preview-pill {
     position: fixed; right: 8px; bottom: 8px; z-index: 1000; pointer-events: none;
     font: 600 11px/1.6 system-ui, sans-serif; letter-spacing: 0.05em;
