@@ -2,7 +2,7 @@ import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { IrApp } from "@gembarq/ir-types";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { LocalEngineClient } from "../engine/client.js";
-import { loadWasm } from "../test-utils.js";
+import { loadWasm, wasmAvailable } from "../test-utils.js";
 import { PreviewClient, servePreview, type FrameWindow, type PostTarget } from "./frame.js";
 import { PreviewSession, routeLive, type LiveMode, type LiveSend, type PreviewStatus } from "./session.js";
 
@@ -56,6 +56,7 @@ station Main {
 
 let ir: IrApp;
 beforeAll(async () => {
+  if (!wasmAvailable) return;
   const c = new LocalEngineClient(loadWasm());
   const snap = await c.open("file:///p.gembarq", SOURCE);
   expect(snap.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
@@ -78,7 +79,7 @@ async function press(s: PreviewSession, w: string): Promise<unknown> {
   return s.runtime.getLocal("msg");
 }
 
-describe("Live mode (A-52)", () => {
+describe.runIf(wasmAvailable)("Live mode (A-52)", () => {
   it("sends nothing until it is turned on", async () => {
     const send = vi.fn(async () => real);
     const s = start(send);
@@ -111,7 +112,9 @@ describe("Live mode (A-52)", () => {
     expect(send).toHaveBeenCalledTimes(1);
     s.dispose();
   });
+});
 
+describe("where a call goes in Live mode (A-52)", () => {
   it("never sends files", () => {
     const spec = { api: "Erp", method: "GET", responseKind: "file", body: { kind: "none" } } as unknown as HttpRequestSpec;
     const all: LiveMode = { apis: ["Erp"], changes: true };
@@ -122,7 +125,7 @@ describe("Live mode (A-52)", () => {
   });
 });
 
-describe("Live mode over the frame channel", () => {
+describe.runIf(wasmAvailable)("Live mode over the frame channel", () => {
   function pair() {
     type L = (ev: MessageEvent) => void;
     const make = () => {

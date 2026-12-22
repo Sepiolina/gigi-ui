@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { LocalEngineClient } from "../engine/client.js";
-import { loadWasm } from "../test-utils.js";
+import { loadWasm, wasmAvailable } from "../test-utils.js";
 import { alreadyThere, parseOpenApi, pathPrefix, planImport, type ApiDescription } from "./openapi.js";
 
 const URI = "file:///a.gembarq";
@@ -44,7 +44,7 @@ async function importAll(text: string, source = APP) {
 }
 
 describe("OpenAPI file → requests", () => {
-  it("writes requests and types that compile", async () => {
+  it.runIf(wasmAvailable)("writes requests and types that compile", async () => {
     const out = await importAll(
       doc(
         {
@@ -90,7 +90,7 @@ describe("OpenAPI file → requests", () => {
     expect(out.text.match(/type WorkItem =/g)).toHaveLength(1);
   });
 
-  it("reads Swagger 2.0", async () => {
+  it.runIf(wasmAvailable)("reads Swagger 2.0", async () => {
     const out = await importAll(
       JSON.stringify({
         swagger: "2.0", host: "x", basePath: "/api", info: {},
@@ -103,7 +103,7 @@ describe("OpenAPI file → requests", () => {
     expect(out.text).toContain('POST send_lot(lot: Int, data: Lot) "/api/lots/{lot}" -> Unit');
   });
 
-  it("keeps types that contain themselves, or live in another file, as raw JSON", async () => {
+  it.runIf(wasmAvailable)("keeps types that contain themselves, or live in another file, as raw JSON", async () => {
     const out = await importAll(
       doc(
         { "/tree": { get: { responses: answers({ $ref: "#/components/schemas/Node" }) } }, "/far": { get: { responses: answers({ $ref: "https://evil.example/x.json#/Y" }) } }, "/proto": { get: { responses: answers({ $ref: "#/constructor/prototype" }) } } },
@@ -129,7 +129,7 @@ describe("OpenAPI file → requests", () => {
     expect(d.operations[2]!.notes).toEqual(["“page-size” is left out: an app can't send it."]);
   });
 
-  it("does not let names in the file write code", async () => {
+  it.runIf(wasmAvailable)("does not let names in the file write code", async () => {
     const out = await importAll(
       doc({ "/x": { get: { operationId: 'x() "/y" -> Unit\n POST z', responses: answers({ type: "object", required: ['a: Int }\ntype Evil = { "b'], properties: { 'a: Int }\ntype Evil = { "b': { type: "string" } } }) } } }),
     );
@@ -156,7 +156,7 @@ describe("OpenAPI file → requests", () => {
     expect(d.operations[0]!.notes.join()).toContain("very large");
   });
 
-  it("knows the address's own path and requests that are there", async () => {
+  it.runIf(wasmAvailable)("knows the address's own path and requests that are there", async () => {
     const c = new LocalEngineClient(loadWasm());
     const { view } = await c.open(URI, APP.replace("8080\"", '8080/api"').replace("config.mes_url\n", 'config.mes_url\n  GET item(serial: String) "/items/{serial}" -> Json\n'));
     const api = view.apis[0]!;

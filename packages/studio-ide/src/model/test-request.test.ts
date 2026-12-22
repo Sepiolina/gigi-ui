@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IrApp } from "@gembarq/ir-types";
 import { LocalEngineClient } from "../engine/client.js";
 import type { RecordedCall } from "../preview/call-detail.js";
-import { loadWasm } from "../test-utils.js";
+import { loadWasm, wasmAvailable } from "../test-utils.js";
 import { callMatch, sameServer, withRecorded } from "./connections.js";
 import { answerMisfit, startValues, testSpec, testValues, valueProblems } from "./test-request.js";
 
@@ -35,7 +35,7 @@ async function open() {
 }
 
 describe("one request by hand (A-52)", () => {
-  it("builds the request the app would send", async () => {
+  it.runIf(wasmAvailable)("builds the request the app would send", async () => {
     const { api, ir, ep } = await open();
     const values = testValues(ep("item"));
     if (typeof values === "string") throw new Error(values);
@@ -51,7 +51,7 @@ describe("one request by hand (A-52)", () => {
     expect(testValues(ep("upload"))).toContain("files");
   });
 
-  it("says when the app could not read the answer", async () => {
+  it.runIf(wasmAvailable)("says when the app could not read the answer", async () => {
     const { ir } = await open();
     const ok = (body: unknown) => ({ ok: true as const, status: 200, headers: {}, body });
     expect(answerMisfit(ok({ serialNo: "A", qty: 1 }), ir, "Mes", "item")).toBeNull();
