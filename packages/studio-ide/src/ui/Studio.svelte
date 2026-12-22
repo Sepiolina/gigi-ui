@@ -19,7 +19,7 @@
   import { GUIDES, guideById, type GuideAction, type GuideContext } from "../model/guides.js";
   import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
-  import { loadDensity, loadDiagramStyle, loadHelper, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveStrict, type Density } from "./prefs.js";
+  import { loadDensity, loadDiagramStyle, loadHelper, loadHelperOn, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveHelperOn, saveStrict, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
   import { ancestorKeys, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
@@ -703,10 +703,10 @@
   }
 
   /** New project folder (A-33). Resolves to an error message for the dialog, or `null`. */
-  async function createProject(name: string): Promise<string | null> {
+  async function createProject(name: string, aiGuide: boolean): Promise<string | null> {
     if (!host.createProject) return "This host cannot create folders.";
     if (!(await confirmLeave("create a project"))) return null;
-    const sc = scaffoldProject(name);
+    const sc = scaffoldProject(name, { aiGuide });
     try {
       const f = await host.createProject({ folder: sc.folder, files: sc.files, main: sc.main });
       if (!f) return null;
@@ -902,8 +902,10 @@
   let helperSettings = $state<HelperSettings>(loadHelper());
   /** How diagrams and exported docs are drawn (A-37). */
   let diagramStyle = $state<DiagramStyle>(loadDiagramStyle());
+  /** Off by default (A-51): nothing about AI shows until the author turns it on in About. */
+  let helperOn = $state(loadHelperOn());
   /** The helper needs a host that can reach a model server and a file that parses. */
-  const helperReady = $derived(typeof host.chat === "function" && store !== null && !readOnly);
+  const helperReady = $derived(helperOn && typeof host.chat === "function" && store !== null && !readOnly);
 
   function openHelper(span: Span, station: string | null, label: string, request = ""): void {
     if (!store || !helperReady) return;
@@ -1592,7 +1594,16 @@
     <ExplainDialog code={explainCode} load={(c) => engine.explain(c)} onClose={() => (explainCode = null)} />
   {/if}
   {#if aboutOpen}
-    <AboutDialog {host} {version} onClose={() => (aboutOpen = false)} />
+    <AboutDialog
+      {host}
+      {version}
+      {helperOn}
+      onHelperOn={(on) => {
+        helperOn = on;
+        saveHelperOn(on);
+      }}
+      onClose={() => (aboutOpen = false)}
+    />
   {/if}
   {#if templatesOpen}
     <ScreenTemplatesDialog onPick={(t) => void addScreen(t)} onClose={() => (templatesOpen = false)} />

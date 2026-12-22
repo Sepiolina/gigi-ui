@@ -11,8 +11,8 @@ See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[
 **Working with AI coding assistants** (Codex, Antigravity, Claude Code, Cursor, Copilot, Gemini CLI, …):
 
 - To change Gembarq itself, the assistant reads **[AGENTS.md](AGENTS.md)**. `CLAUDE.md`, `GEMINI.md` and `.github/copilot-instructions.md` point to it.
-- To **write a Gembarq app**, use **[templates/project/AGENTS.md](templates/project/AGENTS.md)**: the work loop with `gembarq-c check` and `explain`, the language rules models get wrong, and a complete example that is compiled in CI. Studio's **New project…** puts it into every new app folder, together with `CLAUDE.md` and `GEMINI.md`. For an existing app, copy it next to the `.gembarq` file.
-- To use the AI helper inside Studio, or to train a small model for it, see **[docs/ai-helper.md](docs/ai-helper.md)**.
+- To **write a Gembarq app**, use **[templates/project/AGENTS.md](templates/project/AGENTS.md)**: the work loop with `gembarq-c check` and `explain`, the language rules models get wrong, and a complete example that is compiled in CI. Studio's **New project…** adds it, with `CLAUDE.md` and `GEMINI.md`, when you tick **Add files for AI coding assistants** (off by default). For an existing app, copy it next to the `.gembarq` file.
+- Studio shows nothing about AI by default. To turn on its optional helper (Help → About), or to train a small model for it, see **[docs/ai-helper.md](docs/ai-helper.md)**.
 
 ## Monorepo Layout
 

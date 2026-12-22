@@ -41,7 +41,7 @@
           <span class="loc">line {lineOf(d.span.from)}</span>
         </button>
         {#each d.fixits ?? [] as fix, i (i)}
-          <button class="btn fix" disabled={readOnly} onclick={() => onFix(d, i)}><Icon name="sparkle" size={13} /> {fix}</button>
+          <button class="btn fix" disabled={readOnly} onclick={() => onFix(d, i)}><Icon name="wrench" size={13} /> {fix}</button>
         {/each}
         {#if onExplain && d.code !== "syntax"}
           <button class="btn fix explain-btn" aria-label="What does {d.code} mean?" title="What does {d.code} mean?" onclick={() => onExplain(d)}><Icon name="info" size={13} /> Explain</button>

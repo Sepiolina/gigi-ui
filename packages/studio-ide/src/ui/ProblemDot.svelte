@@ -1,5 +1,6 @@
 <script lang="ts">
   import { countLabel, countOf } from "../model/problems.js";
+  import { floating } from "./floating.js";
   import HelpLine from "./HelpLine.svelte";
   import Icon from "./Icon.svelte";
   import { getProblemsCtx } from "./problems-ctx.js";
@@ -19,27 +20,9 @@
   let open = $state(false);
   let root = $state<HTMLElement | undefined>(undefined);
 
-  $effect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent): void => {
-      if (root && !root.contains(e.target as Node)) open = false;
-    };
-    document.addEventListener("pointerdown", away, true);
-    return () => document.removeEventListener("pointerdown", away, true);
-  });
-
-  /** Fixed position, so scrolling panes and the canvas edge never clip the messages. */
-  let at = $state<{ left: number; top: number } | null>(null);
-
   function toggle(e: MouseEvent): void {
     e.stopPropagation();
     open = !open;
-    if (open) {
-      const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-      const width = 340;
-      const left = Math.max(8, Math.min(r.left - 8, window.innerWidth - width - 8));
-      at = { left, top: r.bottom + 6 };
-    }
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -64,14 +47,15 @@
       onclick={toggle}
     >{list.length > 1 ? list.length : ""}</button>
     {#if open}
-      <div id="{uid}-pop" class="problem-pop" style:left={at ? `${at.left}px` : undefined} style:top={at ? `${at.top}px` : undefined} role="group" aria-label="Problems in {what}">
+      <!-- In the top layer: the canvas is scaled, so a fixed position inside it would be off. -->
+      <div id="{uid}-pop" class="floating problem-pop" use:floating={{ anchor: () => root, onAway: () => (open = false) }} role="group" aria-label="Problems in {what}">
         {#each list as d (d.id)}
           <div class="problem-entry sev-{d.severity}">
             <p class="problem-msg"><Icon name={d.severity === "warning" ? "warning" : "error"} size={13} /> <span>{d.message}</span> <span class="code">{d.code}</span></p>
             {#if d.help}<p class="problem-help"><HelpLine text={d.help} /></p>{/if}
             <div class="problem-actions">
               {#each d.fixits ?? [] as fix, i (i)}
-                <button class="btn small primary" onclick={() => { open = false; ctx?.fix(d, i); }}><Icon name="sparkle" size={12} /> {fix}</button>
+                <button class="btn small primary" onclick={() => { open = false; ctx?.fix(d, i); }}><Icon name="wrench" size={12} /> {fix}</button>
               {/each}
               <button class="btn small" onclick={() => { open = false; ctx?.reveal(d); }}>Show in code</button>
               {#if ctx?.canAskHelper?.(d)}

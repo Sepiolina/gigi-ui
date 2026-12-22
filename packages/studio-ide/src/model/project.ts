@@ -91,7 +91,10 @@ The guide for AI assistants in this folder is AGENTS.md. Read it before changing
 `;
 }
 
-function readme(app: string, main: string, mocks: string): string {
+const AI_ROW = `
+| \`AGENTS.md\` | How AI coding assistants (Codex, Antigravity, Claude Code, Cursor, Copilot, …) should work on this app. \`CLAUDE.md\` and \`GEMINI.md\` point to it. |`;
+
+function readme(app: string, main: string, mocks: string, aiGuide: boolean): string {
   return `# ${app}
 
 A Gembarq station app.
@@ -102,8 +105,7 @@ A Gembarq station app.
 | \`${mocks}\` | Mock API answers for Live Preview. |
 | \`.gitignore\` | Keeps built packages and signing keys out of the repository. |
 | \`.gitattributes\` | Keeps line endings the same on every computer. |
-| \`docs/\` | Generated documentation with diagrams ([start here](docs/README.md)). |
-| \`AGENTS.md\` | How AI coding assistants (Codex, Antigravity, Claude Code, Cursor, Copilot, …) should work on this app. \`CLAUDE.md\` and \`GEMINI.md\` point to it. |
+| \`docs/\` | Generated documentation with diagrams ([start here](docs/README.md)). |${aiGuide ? AI_ROW : ""}
 
 ## Put it under version control
 
@@ -163,8 +165,11 @@ export function projectFileAbout(name: string, main: string): string {
   }
 }
 
-/** Files of a new project for an app called `appName`. */
-export function scaffoldProject(appName: string): ProjectScaffold {
+/**
+ * Files of a new project for an app called `appName`. The guide for AI coding assistants comes
+ * only when asked for (A-51).
+ */
+export function scaffoldProject(appName: string, { aiGuide = false }: { readonly aiGuide?: boolean } = {}): ProjectScaffold {
   const app = cleanAppName(appName) || "New App";
   const folder = projectSlug(app) || "app";
   const main = `${folder}.gembarq`;
@@ -177,10 +182,14 @@ export function scaffoldProject(appName: string): ProjectScaffold {
       { name: mocks, text: `${JSON.stringify(emptyScenarioFile(), null, 2)}\n` },
       { name: ".gitignore", text: GITIGNORE },
       { name: ".gitattributes", text: GITATTRIBUTES },
-      { name: "README.md", text: readme(app, main, mocks) },
-      { name: "AGENTS.md", text: projectGuide(app, main, mocks) },
-      { name: "CLAUDE.md", text: guidePointer("Claude Code") },
-      { name: "GEMINI.md", text: guidePointer("Gemini CLI and Antigravity") },
+      { name: "README.md", text: readme(app, main, mocks, aiGuide) },
+      ...(aiGuide
+        ? [
+            { name: "AGENTS.md", text: projectGuide(app, main, mocks) },
+            { name: "CLAUDE.md", text: guidePointer("Claude Code") },
+            { name: "GEMINI.md", text: guidePointer("Gemini CLI and Antigravity") },
+          ]
+        : []),
     ],
   };
 }

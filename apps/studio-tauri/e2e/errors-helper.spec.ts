@@ -73,7 +73,42 @@ test("problems say how to fix them, explain their code, and strict checks turn w
   await expect(page.getByRole("button", { name: /Problems: 0 errors, 1 warning$/ })).toBeVisible();
 });
 
+/** The helper is off until it is turned on in About (A-51). */
+async function turnHelperOn(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Help", exact: true }).click();
+  await page.getByRole("menuitem", { name: "About Gembarq Studio" }).click();
+  const about = page.getByRole("dialog", { name: "Gembarq Studio" });
+  const box = about.getByRole("checkbox", { name: /^AI helper \(optional\)/ });
+  await expect(box).not.toBeChecked();
+  await box.check();
+  if (shots) await about.screenshot({ path: `${shots}/about.png` });
+  await about.getByRole("button", { name: "Close" }).click();
+}
+
+test("no AI shows until the helper is turned on in About; the choice is kept", async ({ page }) => {
+  const problem = 'set local.message = 3';
+  await replaceText(page, 'set local.message = "Scan a serial number"', problem);
+  await page.evaluate(() => window.__gembarqStudio?.select("station:ShopFloor/events/2"));
+  const inspector = page.getByRole("complementary", { name: "Inspector" });
+  await expect(inspector).toContainText("Every time the banner reset timer ticks");
+  const ask = inspector.getByRole("button", { name: "Ask the helper…" });
+  await expect(ask).toHaveCount(0);
+  await page.getByRole("tab", { name: "Events" }).click();
+  const sheet = page.getByRole("region", { name: "Event Sheet" });
+  await sheet.getByRole("button", { name: /^1 error in / }).first().click();
+  await expect(sheet.getByRole("button", { name: "What does this mean?" }).first()).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Fix with helper" })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("body")).not.toContainText(/\bAI\b/);
+
+  await turnHelperOn(page);
+  await page.evaluate(() => window.__gembarqStudio?.select("station:ShopFloor/events/2"));
+  await expect(ask).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("gembarq.studio.helperOn"))).toBe("1");
+});
+
 test("the helper rewrites one event, sends compiler errors back, and applies as one undo step", async ({ page }) => {
+  await turnHelperOn(page);
   const before = await docText(page);
   expect(before).toContain(TICK);
   await page.evaluate(() => window.__gembarqStudio?.select("station:ShopFloor/events/2"));
@@ -114,6 +149,7 @@ test("the helper rewrites one event, sends compiler errors back, and applies as 
 });
 
 test("Fix with helper starts from a problem and stops after three failed answers", async ({ page }) => {
+  await turnHelperOn(page);
   await replaceText(page, 'set local.message = "Scan a serial number"', "set local.message = 3");
   await page.getByRole("tab", { name: "Events" }).click();
   const sheet = page.getByRole("region", { name: "Event Sheet" });

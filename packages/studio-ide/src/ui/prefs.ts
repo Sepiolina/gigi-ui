@@ -112,6 +112,25 @@ export function loadHelper(storage: Read = store()): HelperSettings {
   return { url: v.url, model: v.model };
 }
 
+export const HELPER_ON_KEY = "gembarq.studio.helperOn";
+
+/** Whether Studio offers the AI helper at all (A-51). Off until the author turns it on in About. */
+export function loadHelperOn(storage: Read = store()): boolean {
+  try {
+    return storage?.getItem(HELPER_ON_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function saveHelperOn(on: boolean, storage: Write = store()): void {
+  try {
+    storage?.setItem(HELPER_ON_KEY, on ? "1" : "0");
+  } catch {
+    // Applies to this window only.
+  }
+}
+
 export function saveHelper(settings: HelperSettings, storage: Write = store()): void {
   writeJson(HELPER_KEY, settings, storage);
 }

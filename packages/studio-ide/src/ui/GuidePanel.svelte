@@ -106,7 +106,7 @@
     </ol>
     <footer class="guide-foot">
       {#if allDone}
-        <span class="guide-finished" role="status"><Icon name="sparkle" size={14} /> All steps done</span>
+        <span class="guide-finished" role="status"><Icon name="check" size={14} /> All steps done</span>
         <button class="link-btn" onclick={restart}>Start over</button>
       {:else}
         <button class="btn small" disabled={viewing === 0} onclick={() => viewing--}>Back</button>

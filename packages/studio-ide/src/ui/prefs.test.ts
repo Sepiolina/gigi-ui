@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { memoryStorage } from "../test-utils.js";
 import { DEFAULT_HELPER } from "../model/helper.js";
-import { DIAGRAM_STYLE_KEY, loadDensity, loadDiagramStyle, loadHelper, saveDiagramStyle, loadRecent, saveHelper, RECENT_KEY, RECENT_MAX, saveDensity, saveRecent, shortFolder, withoutRecent, withRecent } from "./prefs.js";
+import { DIAGRAM_STYLE_KEY, loadDensity, loadDiagramStyle, loadHelper, loadHelperOn, saveHelperOn, saveDiagramStyle, loadRecent, saveHelper, RECENT_KEY, RECENT_MAX, saveDensity, saveRecent, shortFolder, withoutRecent, withRecent } from "./prefs.js";
 
 describe("recent files (A-33)", () => {
   it("keeps the newest first, without duplicates or unsaved files", () => {
@@ -53,6 +53,15 @@ describe("diagram style (A-37)", () => {
 });
 
 describe("helper settings (A-36)", () => {
+  it("is off until it is turned on (A-51)", () => {
+    const s = memoryStorage();
+    expect(loadHelperOn(s)).toBe(false);
+    saveHelperOn(true, s);
+    expect(loadHelperOn(s)).toBe(true);
+    saveHelperOn(false, s);
+    expect(loadHelperOn(s)).toBe(false);
+  });
+
   it("keeps a local server and refuses others", () => {
     const s = memoryStorage();
     expect(loadHelper(s)).toEqual(DEFAULT_HELPER);
