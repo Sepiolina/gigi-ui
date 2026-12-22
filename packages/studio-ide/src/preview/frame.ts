@@ -1,4 +1,5 @@
-import type { LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
+import type { CallDetail } from "./call-detail.js";
+import type { EventRun, LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
 import { PreviewSession } from "./session.js";
 import type { KeyEventSource } from "@gembarq/runtime-core";
 
@@ -19,6 +20,10 @@ export type FromFrame =
   | { readonly gembarqPreview: 1; readonly type: "started"; readonly configErrors: readonly string[] }
   | { readonly gembarqPreview: 1; readonly type: "trace"; readonly rows: readonly TraceRow[] }
   | { readonly gembarqPreview: 1; readonly type: "log"; readonly rows: readonly LogRow[] }
+  /** What calls sent and got back (A-50); before the log lines that name them. */
+  | { readonly gembarqPreview: 1; readonly type: "calls"; readonly calls: readonly CallDetail[] }
+  /** What the last run of each event did (A-50): the whole list, when it changed. */
+  | { readonly gembarqPreview: 1; readonly type: "runs"; readonly runs: readonly EventRun[] }
   | { readonly gembarqPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
   | { readonly gembarqPreview: 1; readonly type: "result"; readonly id: number; readonly error: string | null }
   | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
@@ -55,6 +60,8 @@ export function servePreview(opts: {
   let unmount: (() => void) | null = null;
   let pending: TraceRow[] = [];
   let pendingLog: LogRow[] = [];
+  let pendingCalls: CallDetail[] = [];
+  let sentRuns = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const post = (m: Msg<FromFrame>) => parent.postMessage({ gembarqPreview: 1, ...m }, "*");
 
@@ -62,6 +69,11 @@ export function servePreview(opts: {
     timer = null;
     if (!session) return;
     if (pending.length > 0) post({ type: "trace", rows: pending });
+    if (pendingCalls.length > 0) post({ type: "calls", calls: pendingCalls });
+    pendingCalls = [];
+    const { version, runs } = session.eventRuns();
+    if (version !== sentRuns) post({ type: "runs", runs });
+    sentRuns = version;
     if (pendingLog.length > 0) post({ type: "log", rows: pendingLog });
     pending = [];
     pendingLog = [];
@@ -76,6 +88,8 @@ export function servePreview(opts: {
     timer = null;
     pending = [];
     pendingLog = [];
+    pendingCalls = [];
+    sentRuns = 0;
     unmount?.();
     unmount = null;
     session?.dispose();
@@ -104,6 +118,10 @@ export function servePreview(opts: {
         });
         s.onLog((r) => {
           pendingLog.push(r);
+          schedule();
+        });
+        s.onCall((c) => {
+          pendingCalls.push(c);
           schedule();
         });
         s.onChange(schedule);
@@ -149,6 +167,8 @@ export class PreviewClient {
       readonly onStarted?: (configErrors: readonly string[]) => void;
       readonly onTrace?: (rows: readonly TraceRow[]) => void;
       readonly onLog?: (rows: readonly LogRow[]) => void;
+      readonly onCalls?: (calls: readonly CallDetail[]) => void;
+      readonly onRuns?: (runs: readonly EventRun[]) => void;
       readonly onStatus?: (s: PreviewStatus) => void;
       readonly onFault?: (message: string) => void;
     },
@@ -177,6 +197,12 @@ export class PreviewClient {
           break;
         case "log":
           this.handlers.onLog?.(m.rows);
+          break;
+        case "calls":
+          this.handlers.onCalls?.(m.calls);
+          break;
+        case "runs":
+          this.handlers.onRuns?.(m.runs);
           break;
         case "status":
           this.handlers.onStatus?.(m.status);

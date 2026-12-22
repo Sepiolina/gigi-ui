@@ -376,7 +376,10 @@ export class MockHost implements HostBridge {
         ...(sample ? { sample } : {}),
         ...(tries > 1 ? { attempt: { n, of: tries } } : {}),
       });
-      if (n >= tries) return response;
+      if (n >= tries) {
+        this.emit({ kind: "call", spec, response, tries: n, sample: sample === true });
+        return response;
+      }
       const backoff = Math.min((spec.retry?.backoffMs ?? 0) * 2 ** (n - 1), MAX_BACKOFF_MS);
       if (await this.pause(backoff, signal)) return aborted();
     }

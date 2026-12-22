@@ -5,9 +5,12 @@
   import { mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
   import { withMockAnswer } from "../model/connections.js";
   import type { DocumentStore } from "../document/store.js";
+  import type { ViewModel } from "@gembarq/ir-types/edit";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
-  import type { LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
+  import { ranSteps, type RanSteps } from "../model/ran.js";
+  import type { CallDetail } from "../preview/call-detail.js";
+  import type { EventRun, LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
   import { starterScenarios } from "../preview/sample-mocks.js";
   import ScenarioEditor from "./ScenarioEditor.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
@@ -33,6 +36,10 @@
     rows?: TraceRow[];
     /** Log rows (bindable; the shell's Timeline, A-38, A-40). */
     logs?: LogRow[];
+    /** What calls sent and got back, for the Timeline (bindable, A-50). */
+    calls?: CallDetail[];
+    /** What the last run of each event did, for the Event Sheet (bindable, A-50). */
+    ran?: RanSteps | null;
     /** Simulator / Scenarios side panel shown (bindable). */
     simOpen?: boolean;
     /** Edits reach the running app by themselves (bindable, A-41). */
@@ -50,11 +57,17 @@
     hidden = false,
     rows = $bindable([]),
     logs = $bindable([]),
+    calls = $bindable([]),
+    ran = $bindable(null),
     simOpen = $bindable(true),
     liveApply = $bindable(true),
   }: Props = $props();
 
   const MAX_ROWS = 5000;
+  const MAX_CALLS = 200;
+  /** The source the running app was built from: the runtime names steps by their place in it. */
+  let built: { view: ViewModel; text: string } | null = null;
+  let runs = $state.raw<readonly EventRun[]>([]);
   let frame = $state<HTMLIFrameElement | undefined>(undefined);
   let client: PreviewClient | null = null;
   let status = $state.raw<PreviewStatus | null>(null);
@@ -93,8 +106,9 @@
   }
 
   /** Builds the current text: the IR, or why it does not compile. */
-  async function compile(): Promise<{ ir: IrApp } | { error: string }> {
+  async function compile(): Promise<{ ir: IrApp; from: { view: ViewModel; text: string } } | { error: string }> {
     await store.settled();
+    const from = { view: store.snapshot.view, text: store.text };
     if (!store.snapshot.parseOk) return { error: "The text has errors. Fix them to run the preview." };
     const raw = await store.client.build(store.uri, sourceFile);
     const payload = raw ? (JSON.parse(raw) as { ok: boolean; ir?: IrApp | null; diagnostics?: { severity: string; message: string }[] }) : null;
@@ -102,16 +116,16 @@
       const n = payload?.diagnostics?.filter((d) => d.severity === "error").length ?? 1;
       return { error: `The app does not compile (${n} error${n === 1 ? "" : "s"} in Problems).` };
     }
-    return { ir: payload.ir };
+    return { ir: payload.ir, from };
   }
 
-  async function build(): Promise<IrApp | null> {
+  async function build(): Promise<{ ir: IrApp; from: { view: ViewModel; text: string } } | null> {
     const res = await compile();
     if ("error" in res) {
       problem = res.error;
       return null;
     }
-    return res.ir;
+    return res;
   }
 
   function currentMocks(): MockScenarioFile | null {
@@ -142,6 +156,8 @@
       held = null;
       problem = null;
       ir = res.ir;
+      runs = [];
+      built = res.from;
       runningVersion = version;
       client?.apply({ ir: res.ir, mocks, ...(status?.scenario ? { scenario: status.scenario } : {}) });
       appliedFlash = true;
@@ -191,8 +207,9 @@
     try {
       if (!mocksLoaded) await loadMocks();
       const version = viewVersion;
-      const next = await build();
-      if (!next) return;
+      const made = await build();
+      if (!made) return;
+      const next = made.ir;
       ir = next;
       if (mocksText.trim() === "") {
         mocksText = JSON.stringify(starterScenarios(next), null, 2);
@@ -204,6 +221,7 @@
         simOpen = true;
         return;
       }
+      built = made.from;
       boot(next, parsed.file, version);
     } finally {
       starting = false;
@@ -213,11 +231,18 @@
   function boot(next: IrApp, mocks: MockScenarioFile, version: number): void {
     rows = [];
     logs = [];
+    calls = [];
+    runs = [];
     held = null;
     runningVersion = version;
     const scenario = status?.scenario;
     client?.load({ ir: next, mocks, ...(scenario && scenario in mocks.scenarios ? { scenario } : {}) });
   }
+
+  // The marks fit the text the app was built from: an edit hides them until the app runs it.
+  $effect(() => {
+    ran = runningVersion !== null && runningVersion === viewVersion && built && runs.length ? ranSteps(built.view, built.text, runs) : null;
+  });
 
   function stop(): void {
     client?.stop();
@@ -272,6 +297,8 @@
         const next = logs.concat(batch);
         logs = next.length > MAX_ROWS ? next.slice(next.length - MAX_ROWS) : next;
       },
+      onCalls: (batch) => (calls = calls.concat(batch).slice(-MAX_CALLS)),
+      onRuns: (list) => (runs = list),
       onStatus: (s) => {
         if (runningVersion !== null) status = s;
       },

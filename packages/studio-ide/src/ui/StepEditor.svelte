@@ -5,10 +5,12 @@
   import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt } from "../model/forms.js";
   import { actionLook, triggerLook, type Look } from "../model/look.js";
   import FillForm from "./FillForm.svelte";
+  import { snakeName } from "../model/sample-types.js";
   import { floating } from "./floating.js";
   import HelpNote from "./HelpNote.svelte";
   import HelpToggle from "./HelpToggle.svelte";
   import Icon from "./Icon.svelte";
+  import NewField from "./NewField.svelte";
   import Picker from "./Picker.svelte";
   import type { SheetCtx } from "./sheet-ctx.js";
   import { setShowCode, sheetPrefs } from "./sheet-prefs.svelte.js";
@@ -65,7 +67,7 @@
     const used = usedBefore(view, station, kind, [...scope.vars.map((v) => v.name)])
       .slice(0, 6)
       .map((u) => ({ src: u.src, label: kind === "condition" ? `If ${u.words ?? u.src}` : (describeAction(u.src, kindOf) ?? u.src), group: "Used before", needsInput: false }));
-    return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [...used, ...askChoices(view, scope), ...connectChoice(), ...actionChoices(view, station)];
+    return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [...used, ...askChoices(view, scope), ...connectChoice(), ...newFieldChoice(), ...actionChoices(view, station)];
   }
 
   /** Stands for "open the connection form" in the list; never written to the file. */
@@ -74,11 +76,17 @@
     if (!ctx.connect || !isNew) return [];
     return [{ src: CONNECT, label: view.apis.length ? "Ask a server for something new…" : "Connect to a server…", group: "Ask a server", needsInput: true }];
   }
+  /** Stands for "make a field, then set it" in the list; never written to the file. */
+  const NEW_FIELD = "new field";
+  function newFieldChoice(): PickItem[] {
+    return ctx.readOnly || !isNew ? [] : [{ src: NEW_FIELD, label: "Keep a value in a new field…", group: station ? "This screen's values" : "App values", needsInput: true }];
+  }
   const items = $derived(choices());
 
   const subjects = $derived(new Map(kind === "condition" ? subjectsAt(view, scope).map((s) => [s.src, s.group] as const) : []));
   function lookOf(item: PickItem): Look {
     if (kind === "trigger") return triggerLook(item.src, view, station);
+    if (item.src === NEW_FIELD) return { icon: "plus", tone: "value" };
     if (item.src === CONNECT) return { icon: "server", tone: "server" };
     if (kind === "action") return actionLook(item.src);
     const group = [...subjects].find(([s]) => item.src.includes(s))?.[1];
@@ -90,7 +98,7 @@
   // svelte-ignore state_referenced_locally
   let draft = $state(src);
   // svelte-ignore state_referenced_locally
-  let mode = $state<"pick" | "fill" | "code">(isNew || kind === "trigger" ? "pick" : toForm(src) ? "fill" : "code");
+  let mode = $state<"pick" | "fill" | "code" | "field">(isNew || kind === "trigger" ? "pick" : toForm(src) ? "fill" : "code");
   const form = $derived(mode === "fill" ? toForm(draft) : null);
   const oneLine = $derived(!draft.includes("\n"));
   const ready = $derived(draft.trim() !== "" && isComplete(draft));
@@ -140,8 +148,45 @@
     panel?.querySelector<HTMLElement>("input:not([type='checkbox']), select, button.primary")?.focus();
   }
 
+  /** The field being made, and what the step says once it is there. */
+  let making = $state.raw<{ readonly start: { name?: string; typeSrc?: string }; readonly from: "pick" | "fill"; readonly then: (field: string) => string } | null>(null);
+
+  function makeField(start: { name?: string; typeSrc?: string }, then: (field: string) => string): void {
+    making = { start, from: mode === "fill" ? "fill" : "pick", then };
+    mode = "field";
+    error = null;
+    void tick().then(() => panel?.querySelector<HTMLElement>(".field-editor input")?.focus());
+  }
+
+  /** A blank asked for a field of its type; a list that names fields for any. */
+  function newFor(id: string, ty: string | null, label: string): void {
+    const f = form;
+    if (!f) return;
+    // "New value" and "Words" say nothing about the field; a question's blanks do.
+    const name = ty !== null && draft.startsWith("match await") ? snakeName(label) : "";
+    const fill = f.with.bind(f);
+    makeField({ ...(name ? { name } : {}), ...(ty !== null ? { typeSrc: ty } : {}) }, (field) => (ty !== null ? fill(id, field) : (toForm(draft)?.with(id, field) ?? draft)));
+  }
+
+  async function made(field: string): Promise<void> {
+    await ctx.settled();
+    known = read();
+    const next = making?.then(field) ?? draft;
+    making = null;
+    draft = next;
+    if (toForm(next)) {
+      mode = "fill";
+      await tick();
+      panel?.querySelector<HTMLElement>(".fill-value :is(input, button, select), footer .primary")?.focus();
+    } else void toCode();
+  }
+
   function pick(item: PickItem): void {
     error = null;
+    if (item.src === NEW_FIELD) {
+      makeField({}, (field) => `set ${field} = ${BLANK}`);
+      return;
+    }
     if (item.src === CONNECT) {
       void connect();
       return;
@@ -186,7 +231,7 @@
   /** A press outside keeps finished work and drops the rest. */
   function away(): void {
     if (connecting) return;
-    if (mode !== "pick" && ready && draft.trim() !== src.trim() && !error) void commit();
+    if (mode !== "pick" && mode !== "field" && ready && draft.trim() !== src.trim() && !error) void commit();
     else onClose();
   }
 
@@ -209,18 +254,20 @@
 <div class="floating picker step-panel mode-{mode}" class:connecting bind:this={panel} role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: away }} onkeydown={onKeydown}>
   <header>
     {#if mode !== "pick" && items.length}
-      <button type="button" class="icon back" aria-label="Back to the list" title="Back to the list" onclick={() => { mode = "pick"; error = null; }}><Icon name="arrow-left" size={15} /></button>
+      <button type="button" class="icon back" aria-label={making ? "Back" : "Back to the list"} title={making ? "Back" : "Back to the list"} onclick={() => { mode = making?.from ?? "pick"; making = null; error = null; }}><Icon name="arrow-left" size={15} /></button>
     {/if}
-    <strong>{title}</strong>
+    <strong>{mode === "field" ? "Make a new field" : title}</strong>
     <HelpToggle {topic} />
     <button type="button" class="icon" aria-label="Close" title="Close (Esc)" onclick={onClose}><Icon name="close" size={14} /></button>
   </header>
-  <HelpNote {topic} text={help} />
+  {#if mode === "field"}<HelpNote topic="new-field" text="A field remembers a value, such as the scanned code or a count. Actions can change it, and widgets can show it." />{:else}<HelpNote {topic} text={help} />{/if}
 
   {#if mode === "pick"}
     <Picker {title} {items} {lookOf} onPick={pick} empty={kind === "condition" ? "This screen has no values to check yet. Add a state field first." : undefined} />
+  {:else if mode === "field" && making}
+    <NewField {ctx} start={making.start} onMade={(f) => void made(f)} />
   {:else if form}
-    <FillForm {form} {view} place={at} {scope} onChange={(s) => { draft = s; error = null; }} onEnter={() => void commit()} onEscape={onClose} />
+    <FillForm {form} {view} place={at} {scope} onChange={(s) => { draft = s; error = null; }} onEnter={() => void commit()} onEscape={onClose} onNew={ctx.readOnly ? undefined : newFor} />
     {#if sheetPrefs.showCode}<code class="step-src">{draft.split("\n")[0]}</code>{/if}
   {:else if !oneLine}
     <p class="muted">This has several lines. Change it in the Code view.</p>
@@ -229,7 +276,7 @@
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
-  <footer>
+  <footer hidden={mode === "field"}>
     {#if mode !== "code" && (oneLine || mode === "pick")}
       <button type="button" class="link" onclick={() => { if (mode === "pick") draft = src.includes("\n") ? "" : src; else draft = fillTemplate(draft).text; void toCode(); }}>Write it as code</button>
     {/if}

@@ -50,6 +50,13 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     expect(within(login).getByRole("button", { name: 'Condition: local.badge == ""' }).textContent).toBe("If the badge is empty");
     expect(within(login).getByText("Otherwise")).toBeTruthy();
     expect(within(login).getByRole("button", { name: /^Question: match await Mes\.login/ }).textContent).toBe("Ask Mes for “login”");
+    // What is sent is in the row, and the problems fold into one line (A-50).
+    expect(login.querySelector(".sent")?.textContent).toBe("Sends badge: the badgeline id: the line");
+    const fold = within(login).getByRole("button", { name: /^If something goes wrong \(2 rows\)/ });
+    expect(fold.getAttribute("aria-expanded")).toBe("false");
+    expect(login.querySelector(".problems-list")?.textContent).toBe("the server says 401 (not signed in) · anything else goes wrong");
+    expect(within(login).getAllByRole("button", { name: /^Pattern:/ })).toHaveLength(1);
+    await fireEvent.click(fold);
     expect(within(login).getAllByRole("button", { name: /^Pattern:/ }).map((b) => b.textContent?.trim())).toEqual([
       "If it worked (“s” is the answer)",
       "If the server says 401 (not signed in)",
@@ -150,6 +157,7 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
       await fireEvent.click(within(panel).getByRole("button", { name: "Write it as code" }));
       await edit(within(panel).getByRole("textbox", { name: "Action" }), to);
     };
+    await fireEvent.click(within(sheet).getByRole("button", { name: /^If something goes wrong/ }));
     await change("set local.badge = code", 'set local.badge = "{code}!"');
     await change('set local.error = "Unknown badge"', 'set local.error = "Who is this?"');
     expect(api.store!.text).not.toContain("Who is this?");
@@ -173,6 +181,51 @@ describe.runIf(wasmAvailable)("Event Sheet", () => {
     await fireEvent.click(within(dialog).getByRole("button", { name: "Add" }));
     await waitFor(() => expect(api.store!.text).toContain('match await Mes.login({ badge: local.badge, line_id: "L1" }) {'));
     expect(api.store!.snapshot.diagnostics.filter((d) => d.severity === "error")).toEqual([]);
+  });
+
+  it("adds an answer that does the same as another one (A-50)", async () => {
+    const api = await mount(src);
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const sheet = screen.getByRole("region", { name: "Event Sheet" });
+    await fireEvent.click(within(sheet).getByRole("tab", { name: /^Login/ }));
+    const login = await within(sheet).findByRole("listitem", { name: /on sign_in\.click/ });
+    await fireEvent.click(within(login).getByRole("button", { name: "+ Another answer" }));
+    await fireEvent.click(within(login).getByRole("option", { name: "If it took too long" }));
+    // Err(e) uses `e`, which a timeout does not have, so only the 401 row can be copied.
+    const same = within(login).getByRole("dialog", { name: "Do the same as…" });
+    expect(within(same).getAllByRole("option").map((o) => o.textContent?.trim())).toEqual(["“If the server says 401 (not signed in)” (3 actions)", "Something else: add the actions next"]);
+    await fireEvent.click(within(same).getAllByRole("option")[0]!);
+    await waitFor(() => expect(api.store!.text).toMatch(/Err\(Timeout\) => \{\s+set local\.error = "Unknown badge"/));
+    await api.store!.settled();
+    // Before the row for everything else, or it would never run.
+    expect(api.store!.text.indexOf("Err(Timeout)")).toBeLessThan(api.store!.text.indexOf("Err(e) =>"));
+    expect(api.store!.snapshot.diagnostics.filter((d) => d.severity === "error" || d.code === "W3002")).toEqual([]);
+    expect(await within(login).findByRole("button", { name: "Pattern: Err(Timeout)" })).toBeTruthy();
+    // One undo takes it back.
+    api.store!.undo();
+    await waitFor(() => expect(api.store!.text).toBe(src));
+  });
+
+  it("makes a field while adding an action (A-50)", async () => {
+    const api = await mount(src);
+    await fireEvent.click(screen.getByRole("tab", { name: "Events" }));
+    const sheet = screen.getByRole("region", { name: "Event Sheet" });
+    await fireEvent.click(within(sheet).getByRole("tab", { name: /^Login/ }));
+    const scan = await within(sheet).findByRole("listitem", { name: /on badge_scanner\.scan/ });
+    await fireEvent.click(within(scan).getByRole("button", { name: "+ Action" }));
+    const dialog = within(scan).getByRole("dialog", { name: "Add an action" });
+    await fireEvent.click(within(dialog).getByRole("option", { name: "Keep a value in a new field…" }));
+    // A name that is taken is refused with a reason.
+    await fireEvent.input(within(dialog).getByLabelText("Field name"), { target: { value: "badge" } });
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Add field" }));
+    await waitFor(() => expect(within(dialog).getByRole("alert").textContent).toMatch(/already/));
+    await fireEvent.input(within(dialog).getByLabelText("Field name"), { target: { value: "last_code" } });
+    await fireEvent.click(within(dialog).getByRole("button", { name: "Add field" }));
+    // Back in the sentence, with the new field picked.
+    const words = await within(dialog).findByRole("textbox", { name: "New value" });
+    await edit(words, "none yet");
+    await waitFor(() => expect(api.store!.text).toContain('set local.last_code = "none yet"'));
+    expect(api.store!.text).toMatch(/local \{[^}]*last_code: String = ""/);
   });
 
   it("finds and folds events, and moves between them with the arrow keys", async () => {

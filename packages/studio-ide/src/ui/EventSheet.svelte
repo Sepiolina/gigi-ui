@@ -37,9 +37,11 @@
     onRunEvent?: ((scope: string | null, index: number, values: string[]) => void) | undefined;
     /** Opens the connection forms from an action list (A-49). */
     onConnect?: SheetCtx["connect"];
+    /** What the last run of each event did in Preview (A-50). */
+    ran?: SheetCtx["ran"];
   }
 
-  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect }: Props = $props();
+  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect, ran = null }: Props = $props();
 
   let sheetEl = $state<HTMLElement | undefined>(undefined);
 
@@ -115,6 +117,7 @@
     },
     select: (p: string) => onSelect(p),
     get connect() { return onConnect; },
+    get ran() { return ran; },
     get openIn() { return openIn; },
     set openIn(v) { openIn = v; },
     get editing() { return editing; },
@@ -364,9 +367,11 @@
             <button class="btn small" type="button" onclick={() => (runForm = null)}>Cancel</button>
           </form>
         {/if}
-        {#if ev.label || ev.policyExplicit}
+        {@const times = ran?.events.get(ev.node.path) ?? 0}
+        {#if ev.label || ev.policyExplicit || times}
           <div class="head tags">
             {#if ev.label}<span class="label-tag" title="The event's name in the code">{ev.label}</span>{/if}
+            {#if times}<span class="label-tag ran-tag" title="In Preview since your last edit. The check marks show what the last run did."><Icon name="check" size={11} /> Ran {times === 1 ? "once" : `${times} times`}</span>{/if}
             {#if ev.policyExplicit}<span class="label-tag policy" title={`${policyWords(ev.policy).tip} · ${policyLabel(ev)}`}>{policyWords(ev.policy).label}</span>{/if}
           </div>
         {/if}

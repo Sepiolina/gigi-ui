@@ -1,14 +1,17 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
+  import { armBody, copyable, isProblem, openAnswers, sentValues, withAnswer, withSteps } from "../model/answers.js";
   import { actionParts, describeHead, describePattern } from "../model/catalog.js";
   import { insideBlock, suggestIn, type FieldPlace } from "../model/complete.js";
-  import { actionLook } from "../model/look.js";
+  import { actionLook, countActions } from "../model/look.js";
   import { condWords, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
+  import AnswerPanel from "./AnswerPanel.svelte";
   import Icon from "./Icon.svelte";
   import InlineEdit from "./InlineEdit.svelte";
   import LookIcon from "./LookIcon.svelte";
   import ProblemDot from "./ProblemDot.svelte";
+  import { getProblemsCtx } from "./problems-ctx.js";
   import SheetBlock from "./SheetBlock.svelte";
   import { STEP_HELP, type SheetCtx } from "./sheet-ctx.js";
   import { sheetPrefs } from "./sheet-prefs.svelte.js";
@@ -107,12 +110,56 @@
   }
 
   const kindOf = (name: string): string | undefined => [...(ctx.station?.behaviors ?? []), ...ctx.view.behaviors].find((b) => b.name === name)?.kind;
-  const isErr = (src: string | null | undefined): boolean => /^Err\b/.test((src ?? "").trim());
+  // --- Answers of a question (A-50) ---------------------------------------------------------------
+  const problems = getProblemsCtx();
+  const ran = (path: string): boolean => ctx.ran?.nodes.has(path) ?? false;
+
+  /** Questions whose problem rows the author opened or folded; others fold from two rows on. */
+  let shownProblems = $state<Record<string, boolean>>({});
+  const askKey = (m: StmtView): string => (m.head ?? "").split("(")[0]!;
+
+  /** Whether `arms` may fold: not while one has a mistake to fix or is selected. */
+  function foldsProblems(m: StmtView): boolean {
+    const errs = (m.arms ?? []).filter((a) => isProblem(a.condSrc));
+    if (errs.length === 0) return false;
+    const under = (p: string): boolean => errs.some((a) => p === a.node.path || p.startsWith(`${a.node.path}/`));
+    if ([...(problems?.placed.byPath.keys() ?? [])].some(under) || (ctx.selected !== null && under(ctx.selected)) || (ctx.openIn !== null && under(ctx.openIn))) return false;
+    return !(shownProblems[askKey(m)] ?? errs.length < 2);
+  }
+
+  const patternWords = (arms: readonly BranchView[], k: number): string => describePattern(arms[k]!.condSrc ?? "", arms.slice(0, k).some((a) => isProblem(a.condSrc))) ?? arms[k]!.condSrc ?? "";
+
+  /** The rows that `pattern` can do the same as, in words. */
+  function sameAs(m: StmtView, pattern: string, but?: BranchView): { label: string; body: string }[] {
+    const arms = m.arms ?? [];
+    return copyable(ctx.text, arms.filter((a) => a !== but), pattern).map((a) => {
+      const n = countActions(a.body);
+      return { label: `“${patternWords(arms, arms.indexOf(a))}” (${n} ${n === 1 ? "action" : "actions"})`, body: armBody(ctx.text, a) };
+    });
+  }
+
+  /** The open panel: a new answer for a question, or other steps for one of its rows. */
+  let answering = $state.raw<{ readonly match: string; readonly arm: string | null; readonly anchor: HTMLElement } | null>(null);
+
+  async function addAnswer(m: StmtView, pattern: string, body: string): Promise<string | null> {
+    const next = withAnswer(ctx.text, m, pattern, body);
+    const err = await ctx.run({ kind: "replace_stmt", node: m.node, stmtSrc: next.src });
+    if (!err) {
+      if (isProblem(pattern)) shownProblems[askKey(m)] = true;
+      if (!body) ctx.openIn = `${m.node.path}/arm/${next.index}`;
+    }
+    return err;
+  }
 </script>
+
+{#snippet ranMark(path: string)}
+  {#if ran(path)}<span class="ran-mark" role="img" aria-label="Ran" title="Ran the last time this event happened in Preview"><Icon name="check" size={12} /></span>{/if}
+{/snippet}
 
 {#snippet actionRow(stmt: StmtView, index: number)}
   <div
     class="action"
+    class:ran={ran(stmt.node.path)}
     class:drop-before={isDropAt(index)}
     data-path={stmt.node.path}
     draggable={canDrag}
@@ -135,6 +182,7 @@
       {place}
       onCommit={(src) => ctx.run({ kind: "replace_stmt", node: stmt.node, stmtSrc: src })}
     />
+    {@render ranMark(stmt.node.path)}
     <ProblemDot path={stmt.node.path} what="this action" />
     <button class="del" aria-label="Delete action" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(stmt.node, "action")}><Icon name="close" size={13} /></button>
   </div>
@@ -178,6 +226,7 @@
   class="row {kind}"
   role="group"
   class:selected={ctx.selected === holder.path}
+  class:ran={ran(holder.path)}
   style:--depth={depth}
   data-path={holder.path}
   draggable={dragNode && canDrag ? true : undefined}
@@ -210,6 +259,7 @@
             {@render condChips(splitConditions(b.condSrc ?? ""), b.condWords, (next) => setBranchConds(b, next), b.kind === "else_when", b.kind === "when" ? "If" : "Or if")}
           {/if}
           <span class="tools">
+            {@render ranMark(b.node.path)}
             {#if k === 0}
               <button class="icon del" aria-label="Delete sub-event" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(sub.node, "sub-event")}><Icon name="close" size={13} /></button>
             {:else}
@@ -244,8 +294,13 @@
     {@const m = seg.stmt}
     {@const ask = askSource(m)}
     {@const arms = m.arms ?? []}
+    {@const sent = sentValues(m.head ?? "", ctx.view, ctx.station)}
+    {@const folded = foldsProblems(m)}
+    {@const errs = arms.filter((a) => isProblem(a.condSrc))}
+    {@const choices = openAnswers(m.head ?? "", arms, ctx.view, ctx.station)}
     <div
       class="row match"
+      class:ran={ran(m.node.path)}
       style:--depth={depth + 1}
       data-path={m.node.path}
       draggable={canDrag}
@@ -278,35 +333,67 @@
           </span>
         </div>
       </div>
-      <div class="act-cell"><span class="muted">{ask ? "Waits for the answer, then…" : "Then…"}</span></div>
+      <div class="act-cell">
+        {#if sent?.length}
+          <p class="sent"><span class="muted">Sends</span> {#each sent as v, i (i)}<span class="sent-value"><span class="muted">{v.name}:</span> <b class="val">{v.value}</b></span>{/each}</p>
+        {/if}
+        <span class="muted">{ask ? "Waits for the answer, then…" : "Then…"}</span>
+      </div>
     </div>
     {#each arms as arm, k (arm.node.path)}
+      {#if arm === errs[0] && errs.length > 1}
+        {@const hit = errs.find((a) => ran(a.node.path))}
+        <div class="row problems-row" class:ran={folded && hit !== undefined} style:--depth={depth + 2}>
+          <div class="cond-cell">
+            <button class="problems-fold" aria-expanded={!folded} onclick={() => (shownProblems[askKey(m)] = folded)}>
+              <Icon name={folded ? "chevron-right" : "chevron-down"} size={14} />
+              <LookIcon look={{ icon: "warning", tone: "time" }} size={22} />
+              <span>If something goes wrong <span class="muted">({errs.length} rows)</span></span>
+            </button>
+          </div>
+          <div class="act-cell">
+            {#if folded}
+              <span class="muted problems-list">{errs.map((a) => patternWords(arms, arms.indexOf(a)).replace(/^If /, "")).join(" · ")}</span>
+              {#if hit}<span class="ran-note"><Icon name="check" size={12} /> Last time: {patternWords(arms, arms.indexOf(hit)).replace(/^If /, "")}</span>{/if}
+            {/if}
+          </div>
+        </div>
+      {/if}
       {#snippet armHead()}
         <div class="head">
-          <LookIcon look={isErr(arm.condSrc) ? { icon: "warning", tone: "time" } : { icon: "check", tone: "check" }} size={22} />
+          <LookIcon look={isProblem(arm.condSrc) ? { icon: "warning", tone: "time" } : { icon: "check", tone: "check" }} size={22} />
           <InlineEdit
             value={arm.condSrc ?? ""}
             label="Pattern"
             readOnly={ctx.readOnly}
             chip="pattern"
-            display={sheetPrefs.showCode ? null : describePattern(arm.condSrc ?? "", arms.slice(0, k).some((a) => isErr(a.condSrc)))}
+            display={sheetPrefs.showCode ? null : describePattern(arm.condSrc ?? "", arms.slice(0, k).some((a) => isProblem(a.condSrc)))}
             suggest={(d, at) => suggestIn(ctx.view, { before: ctx.text.slice(0, arm.span.from) }, d, at)}
             onCommit={(src) => ctx.run({ kind: "set_condition", node: arm.node, condSrc: src })}
           />
           <span class="tools">
+            {@render ranMark(arm.node.path)}
+            {#if ask && !ctx.readOnly && isProblem(arm.condSrc) && sameAs(m, arm.condSrc ?? "", arm).length}
+              <button class="icon" aria-label="Do the same as another answer" title="Do the same as…" aria-haspopup="dialog" onclick={(e) => (answering = { match: m.node.path, arm: arm.node.path, anchor: e.currentTarget })}><Icon name="copy" size={13} /></button>
+            {/if}
             <button class="icon del" aria-label="Delete arm" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(arm.node, "answer")}><Icon name="close" size={13} /></button>
           </span>
         </div>
       {/snippet}
-      <SheetBlock {ctx} holder={arm.node} body={arm.body} depth={depth + 2} head={armHead} kind="arm" place={within(arm, arm.condSrc)} />
+      {#if !folded || !isProblem(arm.condSrc)}
+        <SheetBlock {ctx} holder={arm.node} body={arm.body} depth={depth + 2} head={armHead} kind="arm" place={within(arm, arm.condSrc)} />
+      {/if}
     {/each}
     {#if !ctx.readOnly}
       <div class="row more-row" style:--depth={depth + 2}>
         <div class="cond-cell">
+          {#if choices.length}
+            <button class="add quiet" aria-haspopup="dialog" onclick={(e) => (answering = answering ? null : { match: m.node.path, arm: null, anchor: e.currentTarget })}>+ Another answer</button>
+          {/if}
           <InlineEdit
             value=""
             label="New arm pattern"
-            placeholder="+ Another answer"
+            placeholder={choices.length ? "Write one as code" : "+ Another answer"}
             chip="add quiet"
             suggest={(d, at) => suggestIn(ctx.view, { before: ctx.text.slice(0, m.span.to).replace(/\}\s*$/, "") }, d, at)}
             onCommit={(src) => ctx.run({ kind: "add_branch", node: m.node, condSrc: src })}
@@ -314,6 +401,22 @@
         </div>
         <div class="act-cell"></div>
       </div>
+    {/if}
+    {#if answering && answering.match === m.node.path}
+      {@const open = answering}
+      {@const target = arms.find((a) => a.node.path === open.arm)}
+      <AnswerPanel
+        choices={target ? null : choices}
+        pattern={target?.condSrc ?? ""}
+        sameAs={(p) => sameAs(m, p, target)}
+        anchor={() => answering?.anchor}
+        onPick={(p, body) => (target ? ctx.run({ kind: "replace_stmt", node: m.node, stmtSrc: withSteps(ctx.text, m, target, body) }) : addAnswer(m, p, body))}
+        onClose={() => {
+          const from = answering?.anchor;
+          answering = null;
+          if (from?.isConnected) from.focus({ preventScroll: true });
+        }}
+      />
     {/if}
   {:else if seg.stmt.kind === "for"}
     {@const f = seg.stmt}

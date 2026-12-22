@@ -101,7 +101,7 @@ describe("@gembarq/mock-sim", () => {
       sample: (_api, endpoint) => (endpoint === "fresh" ? { status: 200, body: "made up" } : undefined),
     });
     const activity: MockActivity[] = [];
-    host.onActivity((a) => activity.push(a));
+    host.onActivity((a) => a.kind !== "call" && activity.push(a));
     const signal = new AbortController().signal;
     const retry = { max: 2, backoffMs: 250 };
     const get = makeSpec({ endpoint: "items", method: "GET", retry });
@@ -208,7 +208,7 @@ describe("@gembarq/mock-sim", () => {
     ) as MockScenarioFile;
     const host = new MockHost({ scenarioFile: scenarios, schedule: (fn) => fn() });
     const activity: MockActivity[] = [];
-    host.onActivity((a) => activity.push(a));
+    host.onActivity((a) => a.kind !== "call" && activity.push(a));
     const spec: SseSpec = {
       streamId: 7,
       scopeId: "station:Processor#2",
@@ -231,7 +231,7 @@ describe("@gembarq/mock-sim", () => {
     // An aborted request reports `aborted`, not a response.
     const ac = new AbortController();
     const slow = new MockHost({ scenarioFile: scenarios });
-    slow.onActivity((a) => activity.push(a));
+    slow.onActivity((a) => a.kind !== "call" && activity.push(a));
     slow.setExtraLatencyMs(10_000);
     const p = slow.httpRequest(makeSpec({ api: "Tools", endpoint: "upload" }), ac.signal);
     ac.abort();

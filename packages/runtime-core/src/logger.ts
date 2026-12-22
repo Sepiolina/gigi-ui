@@ -31,6 +31,8 @@ export interface LogEntry {
   readonly msg: string;
   /** Context and details (`screen`, `event`, `endpoint`, `status`, `ms`, …). */
   readonly fields: Readonly<Record<string, unknown>>;
+  /** The API request (`HttpRequestSpec.reqId`) an `api` line is about. For listeners only: the host's log does not get it. */
+  readonly req?: number;
 }
 
 /** Levels per category; a missing category logs at `info`. */
@@ -72,9 +74,9 @@ export class RuntimeLogger {
     return RANK[level] <= RANK[this.levelOf(category)];
   }
 
-  log(category: LogCategory, level: LogLevel, msg: string, fields: Readonly<Record<string, unknown>> = {}): void {
+  log(category: LogCategory, level: LogLevel, msg: string, fields: Readonly<Record<string, unknown>> = {}, req?: number): void {
     if (!this.enabled(category, level)) return;
-    const entry: LogEntry = { id: this.nextId++, t: this.clock.now(), level, category, msg, fields };
+    const entry: LogEntry = { id: this.nextId++, t: this.clock.now(), level, category, msg, fields, ...(req !== undefined ? { req } : {}) };
     this.entries.push(entry);
     if (this.entries.length > KEEP) this.entries.splice(0, this.entries.length - KEEP);
     for (const l of this.listeners) l(entry);

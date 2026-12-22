@@ -13,6 +13,8 @@
   interface Props {
     /** Field to edit, or `null` to add a new one. */
     field: FieldView | null;
+    /** What the form for a new field starts with. */
+    start?: { readonly name?: string; readonly typeSrc?: string };
     /** `writable_by` choices (globals only), or `null` for `local` fields. */
     writableOptions: readonly string[] | null;
     /** The app's own enums and record types, offered next to the basic types. */
@@ -21,7 +23,7 @@
     onSave: (spec: StateFieldSpec) => Promise<string | null>;
   }
 
-  let { field, writableOptions, typeChoices = [], readOnly, onSave }: Props = $props();
+  let { field, start = {}, writableOptions, typeChoices = [], readOnly, onSave }: Props = $props();
   const OTHER = "__other__";
   let name = $state("");
   /** Dropdown value: a known type name, or OTHER for a type written as text. */
@@ -40,8 +42,8 @@
   const uid = $props.id();
 
   $effect.pre(() => {
-    const parts = splitFieldType(field?.typeSrc ?? "String");
-    name = field?.name ?? "";
+    const parts = splitFieldType(field?.typeSrc ?? start.typeSrc ?? "String");
+    name = field?.name ?? start.name ?? "";
     // The app's types are read untracked: a new list on every document change must not reset the form.
     const choices = untrack(() => typeChoices);
     const isKnown = [...BASIC_FIELD_TYPES, ...choices.map((c) => c.name)].includes(parts.base);

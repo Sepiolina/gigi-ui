@@ -1,8 +1,11 @@
 <script lang="ts">
   import { tick } from "svelte";
+  import type { CallDetail } from "../preview/call-detail.js";
   import type { LogRow, TraceRow } from "../preview/session.js";
   import { logFieldsText, logLevelShown, type LogFloor } from "../model/log-view.js";
   import { mergeTimeline, type TimelineItem } from "../model/timeline.js";
+  import CallDetails from "./CallDetails.svelte";
+  import Icon from "./Icon.svelte";
 
   /**
    * The preview's timeline (A-40): one list in time order. By default it shows the log, written
@@ -13,6 +16,8 @@
   interface Props {
     logs: readonly LogRow[];
     trace: readonly TraceRow[];
+    /** What calls sent and got back (A-50); an API line opens its own. */
+    calls?: readonly CallDetail[];
     onClear: () => void;
     /** Source node a trace row points at, or `null`. */
     traceTarget?: (row: TraceRow) => string | null;
@@ -26,7 +31,7 @@
     engine?: boolean;
   }
 
-  let { logs, trace, onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, engine = $bindable(false) }: Props = $props();
+  let { logs, trace, calls = [], onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, engine = $bindable(false) }: Props = $props();
   let filter = $state("");
   let floor = $state<LogFloor>("info");
   let category = $state<"all" | LogRow["category"]>("all");
@@ -76,6 +81,19 @@
     return `${t} ms  ${r.level.toUpperCase().padEnd(5)}  [${r.category}] ${logText(r)}${fields}`;
   }
 
+  /** Lines whose call is open, by their key. */
+  let opened = $state<ReadonlySet<string>>(new Set());
+  const callOf = (r: LogRow): CallDetail | undefined => (r.call === undefined ? undefined : calls.find((c) => c.id === r.call));
+
+  function toggleCall(key: string): void {
+    const next = new Set(opened);
+    if (!next.delete(key)) next.add(key);
+    opened = next;
+    // Reading an answer: new lines must not pull the list away.
+    if (next.size > 0) follow = false;
+  }
+
+  // Without the calls' contents: they stay in Preview.
   function copy(): void {
     void navigator.clipboard?.writeText(shown.map(line).join("\n"));
   }
@@ -116,11 +134,16 @@
       {@const target = onJump ? targetOf(item) : null}
       {#if item.type === "log"}
         {@const r = item.row}
+        {@const call = callOf(r)}
         <li class="row log-row lvl-{r.level}" data-level={r.level} data-category={r.category}>
           <span class="t">{r.t} ms</span>
           <span class="lvl">{r.level}</span>
           <span class="cat">{CATEGORY_WORDS[r.category]}</span>
-          {#if target && onJump}
+          {#if call}
+            {@const isOpen = opened.has(item.key)}
+            <button class="detail link call-link" title={isOpen ? "Close" : "Show what was sent and what came back"} aria-expanded={isOpen} onclick={() => toggleCall(item.key)}><Icon name={isOpen ? "chevron-down" : "chevron-right"} size={13} />{logText(r)}<span class="fields">{logFieldsText(r.fields)}</span></button>
+            {#if isOpen}<CallDetails {call} onShow={target && onJump ? () => onJump(target) : undefined} />{/if}
+          {:else if target && onJump}
             <button class="detail link" title="Show in the editor" onclick={() => onJump(target)}>{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
           {:else}
             <span class="detail">{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</span>

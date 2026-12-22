@@ -14,7 +14,9 @@ import {
   type LogEntry,
   type LogLevel,
   type RunHandlerResult,
+  type RunStep,
 } from "@gembarq/runtime-core";
+import { callDetail, type CallDetail } from "./call-detail.js";
 import { sampleAnswer } from "./sample-mocks.js";
 
 /**
@@ -148,7 +150,24 @@ export interface LogRow {
   readonly category: LogCategory;
   readonly msg: string;
   readonly fields: Readonly<Record<string, unknown>>;
+  /** The call an API line is about ({@link CallDetail.id}, A-50). */
+  readonly call?: number;
 }
+
+/**
+ * What the last run of one event did (A-50). Spans are byte offsets in the source the app was
+ * built from.
+ */
+export interface EventRun {
+  readonly event: readonly [number, number];
+  /** Runs of this event since the app started or took an edit. */
+  readonly times: number;
+  /** Start and end of each action that ran, and the branch or answer it took (`-1` for none). */
+  readonly steps: readonly (readonly [from: number, to: number, part: number])[];
+}
+
+/** Calls whose details are kept. */
+const KEEP_CALLS = 200;
 
 /** The preview logs every level; the Timeline filters. */
 const PREVIEW_LOG_LEVELS = { app: "debug", screen: "debug", event: "debug", api: "debug" } as const;
@@ -165,6 +184,13 @@ export class PreviewSession {
   private readonly logRows: LogRow[] = [];
   private readonly logListeners = new Set<(r: LogRow) => void>();
   private readonly changeListeners = new Set<() => void>();
+  private readonly callList: CallDetail[] = [];
+  private readonly callListeners = new Set<(c: CallDetail) => void>();
+  private nextCall = 1;
+  /** Call numbers by the current runtime's request number. */
+  private readonly callOf = new Map<number, number>();
+  private readonly runs = new Map<string, { runId: number; event: readonly [number, number]; times: number; steps: Map<string, readonly [number, number, number]> }>();
+  private runsVersion = 0;
   private readonly unsub: Array<() => void> = [];
   /** Listeners on the current runtime (replaced with it). */
   private runtimeUnsub: Array<() => void> = [];
@@ -210,6 +236,7 @@ export class PreviewSession {
     this.runtimeUnsub = [
       runtime.trace.onRecord((e) => this.push("runtime", e)),
       runtime.logger.onEntry((e) => this.pushLog(e)),
+      runtime.onStep((s) => this.pushStep(s)),
       runtime.onFlush(() => this.changed()),
     ];
     return { runtime, errors };
@@ -239,6 +266,9 @@ export class PreviewSession {
       if (!known.has(name)) this.host.registerVirtualFile(name, text);
     }
     this.load = load;
+    this.callOf.clear();
+    this.runs.clear();
+    this.runsVersion++;
     const made = this.makeRuntime(load, this.runtime.clock, keep);
     this.runtime = made.runtime;
     this.configErrors = made.errors;
@@ -272,7 +302,39 @@ export class PreviewSession {
     return () => this.logListeners.delete(listener);
   }
 
+  /** The newest calls with what was sent and what came back. */
+  calls(): readonly CallDetail[] {
+    return this.callList;
+  }
+
+  onCall(listener: (c: CallDetail) => void): () => void {
+    this.callListeners.add(listener);
+    return () => this.callListeners.delete(listener);
+  }
+
+  /** What the last run of each event did, and a number that changes with it. */
+  eventRuns(): { readonly version: number; readonly runs: readonly EventRun[] } {
+    return { version: this.runsVersion, runs: [...this.runs.values()].map((r) => ({ event: r.event, times: r.times, steps: [...r.steps.values()] })) };
+  }
+
+  private pushStep(s: RunStep): void {
+    const key = s.event.join("-");
+    let r = this.runs.get(key);
+    if (!r || s.action === null) {
+      r = { runId: s.runId, event: s.event, times: (r?.times ?? 0) + 1, steps: new Map() };
+      this.runs.set(key, r);
+    }
+    // A run that was restarted may still end a step: only the newest one counts.
+    if (s.runId === r.runId && s.action) {
+      const step = [s.action[0], s.action[1], s.part ?? -1] as const;
+      r.steps.set(step.join("-"), step);
+    }
+    this.runsVersion++;
+    this.changed();
+  }
+
   private pushLog(e: LogEntry): void {
+    const call = e.req === undefined ? undefined : this.callOf.get(e.req);
     const row: LogRow = {
       seq: this.logRows.length,
       t: Math.max(0, e.t - this.t0),
@@ -280,6 +342,7 @@ export class PreviewSession {
       category: e.category,
       msg: e.msg,
       fields: e.fields,
+      ...(call !== undefined ? { call } : {}),
     };
     this.logRows.push(row);
     for (const l of this.logListeners) l(row);
@@ -316,6 +379,14 @@ export class PreviewSession {
           detail: `${a.api}.${a.endpoint} → ${a.outcome}${a.latencyMs ? ` after ${a.latencyMs} ms` : ""}${a.attempt ? `, try ${a.attempt.n} of ${a.attempt.of}` : ""}${a.forced ? " (forced)" : ""}${a.sample ? " (sample answer: no scenario mentions this call)" : ""}`,
         });
         break;
+      case "call": {
+        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample);
+        this.callOf.set(a.spec.reqId, c.id);
+        this.callList.push(c);
+        if (this.callList.length > KEEP_CALLS) this.callList.shift();
+        for (const l of this.callListeners) l(c);
+        break;
+      }
       case "aborted":
         this.push("mock", { kind: "mock:aborted", detail: `${a.api}.${a.endpoint}` });
         break;

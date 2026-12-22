@@ -26,6 +26,7 @@ import type {
   ScopeRuntime,
   StepOutcome,
   TriggerEvent,
+  RunStep,
 } from "./engine-state.js";
 import {
   describeTriggerEvent,
@@ -132,6 +133,7 @@ export class GembarqRuntime {
   private readonly configValues: RuntimeValue[] = [];
   private readonly globalValues: RuntimeValue[] = [];
   private readonly flushListeners = new Set<() => void>();
+  private readonly stepListeners = new Set<(step: RunStep) => void>();
   private readonly toastListeners = new Set<(toast: ToastMessage) => void>();
   readonly toasts: ToastMessage[] = [];
 
@@ -284,6 +286,20 @@ export class GembarqRuntime {
     return () => {
       this.flushListeners.delete(listener);
     };
+  }
+
+  /** Calls `listener` for every step a run takes (Studio's marks in the sheet, A-50). */
+  onStep(listener: (step: RunStep) => void): () => void {
+    this.stepListeners.add(listener);
+    return () => {
+      this.stepListeners.delete(listener);
+    };
+  }
+
+  private step(run: RunContext, action: readonly [number, number] | null, part?: number): void {
+    if (this.stepListeners.size === 0) return;
+    const s: RunStep = { runId: run.runId, event: run.handlerState.handler.src, action, ...(part !== undefined ? { part } : {}) };
+    for (const l of this.stepListeners) l(s);
   }
 
   /** Subscribes to toast notifications. Returns an unsubscribe function. */
@@ -1148,6 +1164,7 @@ export class GembarqRuntime {
       segmentWrites: new Map(),
     };
     const bindings = new Map<string, RuntimeValue>();
+    this.step(run, null);
     try {
       const result = this.execActionList(hs.handler.body, run, bindings, true);
       if (isPromise(result)) {
@@ -1184,6 +1201,8 @@ export class GembarqRuntime {
 
     hs.activeRun = run;
     this.logger.log("event", "debug", `Event started: ${hs.eventName}`, this.runFields(run));
+
+    this.step(run, null);
 
     const bindings = new Map<string, RuntimeValue>(guardBindings);
     for (let i = 0; i < hs.handler.binders.length; i++) {
@@ -1395,6 +1414,7 @@ export class GembarqRuntime {
 
     const stationForEnv = run.scope.kind === "station" ? run.scope : this.stationScope;
     const env = this.makePureEnv(stationForEnv, bindings);
+    this.step(run, action.src);
 
     switch (action.act) {
       case "set": {
@@ -1493,9 +1513,10 @@ export class GembarqRuntime {
       }
 
       case "when": {
-        for (const branch of action.branches) {
+        for (const [part, branch] of action.branches.entries()) {
           const branchBindings = new Map(bindings);
           if (branch.conditions == null) {
+            this.step(run, action.src, part);
             return this.execActionList(branch.body, run, branchBindings, allowExiting);
           }
           let allMatch = true;
@@ -1507,6 +1528,7 @@ export class GembarqRuntime {
             }
           }
           if (allMatch) {
+            this.step(run, action.src, part);
             return this.execActionList(branch.body, run, branchBindings, allowExiting);
           }
         }
@@ -1517,9 +1539,10 @@ export class GembarqRuntime {
         const scrut = this.evalMaybeAwait(action.scrutinee, run, bindings, allowExiting);
         const dispatchMatch = (scrutVal: RuntimeValue): StepOutcome | Promise<StepOutcome> => {
           if (!this.isRunLive(run, allowExiting)) return { kind: "aborted" };
-          for (const arm of action.arms) {
+          for (const [part, arm] of action.arms.entries()) {
             const armBindings = new Map(bindings);
             if (matchPattern(arm.pat, scrutVal, armBindings)) {
+              this.step(run, action.src, part);
               return this.execActionList(arm.body, run, armBindings, allowExiting);
             }
           }
@@ -1681,19 +1704,20 @@ export class GembarqRuntime {
       const decoded = resp.ok && !refused ? decodeWireValue(resp.body, ep.response, this.ir, api.json_case) : null;
 
       if (refused) {
-        this.logger.log("api", "warn", `${callName} answered ${refused.code} in ${ms} ms`, apiFields({ status: refused.code }));
+        this.logger.log("api", "warn", `${callName} answered ${refused.code} in ${ms} ms`, apiFields({ status: refused.code }), reqId);
       } else if (!resp.ok) {
         const why = "message" in resp.error ? resp.error.message : resp.error.tag === "Timeout" ? "timed out" : resp.error.tag;
-        this.logger.log("api", "warn", `${callName} failed: ${why}`, apiFields({ error: resp.error.tag }));
+        this.logger.log("api", "warn", `${callName} failed: ${why}`, apiFields({ error: resp.error.tag }), reqId);
       } else if (decoded && !decoded.ok) {
         this.logger.log(
           "api",
           "warn",
           `${callName} answered ${resp.status}, but the answer does not fit its type: ${withoutValues(decoded.message)}`,
           apiFields({ status: resp.status, error: "Decode" }),
+          reqId,
         );
       } else {
-        this.logger.log("api", "info", `${callName} answered ${resp.status} in ${ms} ms`, apiFields({ status: resp.status }));
+        this.logger.log("api", "info", `${callName} answered ${resp.status} in ${ms} ms`, apiFields({ status: resp.status }), reqId);
       }
       // Cooperative cancellation + epoch guard (RFC-001 §9.1, §9.2).
       if (

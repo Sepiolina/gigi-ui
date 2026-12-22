@@ -51,6 +51,20 @@ export interface RunContext {
   segmentWrites: Map<string, SegmentWriteRecord>;
 }
 
+/**
+ * One thing a run did, for Studio's marks in the Event Sheet (A-50). The spans are the source
+ * byte spans of the IR.
+ */
+export interface RunStep {
+  readonly runId: number;
+  /** Span of the event that is running. */
+  readonly event: readonly [number, number];
+  /** Span of the action, or `null` when the run starts. */
+  readonly action: readonly [number, number] | null;
+  /** The branch (`when`) or answer (`match`) of `action` that was taken, from 0. */
+  readonly part?: number;
+}
+
 export interface SegmentWriteRecord {
   readonly place: IrPlace;
   readonly epoch: number;

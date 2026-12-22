@@ -488,7 +488,7 @@ export function describeAction(src: string, kindOf?: (name: string) => string | 
 }
 
 /** A value as read aloud: `local.badge` → `the badge`, `true` → `yes`; anything longer as written. */
-function valueWords(src: string): string {
+export function valueWords(src: string): string {
   const v = src.trim();
   if (v === "true") return "yes";
   if (v === "false") return "no";
@@ -551,6 +551,10 @@ export function describePattern(pattern: string, afterErr = false): string | nul
   if ((m = /^Err\(\s*Status\(\s*(\d+)\s*,.*\)\s*\)$/.exec(p))) return `If the server says ${m[1]}${HTTP_STATUS_WORDS[Number(m[1])] ? ` (${HTTP_STATUS_WORDS[Number(m[1])]})` : ""}`;
   if (/^Err\(\s*Status\(.*\)\s*\)$/.test(p)) return "If the server says no";
   if (/^Err(?:\(\s*\w*\s*\))?$/.test(p)) return afterErr ? "If anything else goes wrong" : "If something goes wrong";
+  if (/^Err\(\s*NotFound\(.*\)\s*\)$/.test(p)) return "If the file is not there";
+  if (/^Err\(\s*Permission\(.*\)\s*\)$/.test(p)) return "If the file may not be opened";
+  if (/^Err\(\s*TooLarge\(.*\)\s*\)$/.test(p)) return "If the file is too large";
+  if (/^Err\(\s*Io\(.*\)\s*\)$/.test(p)) return "If the disk has a problem";
   if ((m = /^Some\(\s*(\w+)\s*\)$/.exec(p))) return `If there is one${m[1]!.startsWith("_") ? "" : ` (called “${m[1]}”)`}`;
   if (/^(none|None)$/.test(p)) return "If there is none";
   if (p === "_") return "Otherwise";
