@@ -32,7 +32,13 @@ test("welcome screen: new project folder, examples and recent files", async ({ p
   const dialog = page.getByRole("dialog", { name: "New project" });
   await dialog.getByLabel("App name").fill("Line 7 Packing");
   await expect(dialog.getByText(".gitattributes")).toBeVisible();
-  await expect(dialog.getByText("guide for AI coding assistants")).toBeVisible();
+  // Files for AI assistants only when asked for (A-51).
+  await expect(dialog.getByText("AGENTS.md", { exact: true })).toHaveCount(0);
+  const ai = dialog.getByRole("checkbox", { name: "Add files for AI coding assistants" });
+  await ai.check();
+  await expect(dialog.getByText("AGENTS.md", { exact: true })).toBeVisible();
+  await ai.uncheck();
+  await expect(dialog.getByText("AGENTS.md", { exact: true })).toHaveCount(0);
   if (shots) await dialog.screenshot({ path: `${shots}/new-project.png` });
   await dialog.getByRole("button", { name: "Create folder…" }).click();
   await expect(page.locator(".doc-name")).toHaveText("line-7-packing");
@@ -57,7 +63,12 @@ test("problems show on the widget, the sheet row and the outline", async ({ page
   await expect(dot).toBeVisible();
   await expect(page.getByRole("tree").getByRole("img", { name: "1 error" })).toBeVisible();
   await dot.click();
-  await expect(canvas.getByRole("group", { name: "Problems in Button #sign_in" })).toContainText("start_label");
+  const pop = canvas.getByRole("group", { name: "Problems in Button #sign_in" });
+  await expect(pop).toContainText("start_label");
+  // Next to its dot, although the canvas is scaled.
+  const [d, p] = [(await dot.boundingBox())!, (await pop.boundingBox())!];
+  expect(Math.abs(p.x - d.x)).toBeLessThan(20);
+  expect(Math.abs(p.y - (d.y + d.height))).toBeLessThan(30);
   if (shots) await page.screenshot({ path: `${shots}/problem-dot.png` });
   await canvas.getByRole("button", { name: "Show in code" }).click();
   await expect(page.getByRole("region", { name: "Text view" })).toBeVisible();

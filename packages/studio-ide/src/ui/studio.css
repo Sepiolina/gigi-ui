@@ -1176,6 +1176,10 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 .about-facts { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 4px 0 0; font-size: 12.5px; }
 .about-facts dt { color: var(--st-muted); }
 .about-facts dd { margin: 0; word-break: break-word; }
+.about-option { display: flex; align-items: flex-start; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--st-border); font-size: 12.5px; cursor: pointer; }
+.about-option input { align-self: flex-start; margin: 2px 0 0; }
+.about-option small { display: block; margin-top: 2px; font-size: 11.5px; }
+.project-option { display: flex !important; flex-direction: row !important; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12.5px; cursor: pointer; }
 .guide-list { margin-bottom: 4px; }
 .trust-step .wrote { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; color: var(--st-ok); }
 .trust-step .wrote code { color: var(--st-fg); }

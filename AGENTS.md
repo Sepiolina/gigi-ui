@@ -8,8 +8,8 @@ too: it is the shortest route into the project.
 | You want to | Read |
 | --- | --- |
 | Change Gembarq itself (compiler, runtime, Studio, Instancer) | this file |
-| Write a Gembarq **app** (a `.gembarq` file) with an AI assistant | [templates/project/AGENTS.md](templates/project/AGENTS.md). Studio's New project copies it into every app folder; copy it into an existing app folder yourself. |
-| Use the **AI helper inside Studio** (a small local model that rewrites one event) | [docs/ai-helper.md](docs/ai-helper.md) |
+| Write a Gembarq **app** (a `.gembarq` file) with an AI assistant | [templates/project/AGENTS.md](templates/project/AGENTS.md). Studio's New project adds it when the author ticks **Add files for AI coding assistants**; copy it into an existing app folder yourself. |
+| Use the optional **AI helper inside Studio** (off by default; a small local model that rewrites one event) | [docs/ai-helper.md](docs/ai-helper.md) |
 
 Which file each tool reads: Codex, Cursor, Windsurf, Copilot's coding agent and Antigravity read
 `AGENTS.md`. Claude Code reads `CLAUDE.md`, Gemini CLI (and older Antigravity) reads `GEMINI.md`,
@@ -109,6 +109,9 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
 - **Svelte 5 runes** (`$state`, `$derived`, `$props`). In happy-dom tests, `<select bind:value>`
   doesn't follow `fireEvent.change`, so use `value=` plus `onchange`.
 - **The repository uses SHA-256 object IDs.** CI clones by hand, so don't add `actions/checkout`.
+- **AI is opt-in in Studio** (A-51). Nothing about it shows until the author turns the helper on in
+  Help → About, and a new project gets AI files only when asked. Keep new AI features behind that
+  switch, and use the `sparkle` icon for them only.
 - **The Studio helper only talks to a model server on this computer** (`localhost`, `127.0.0.1`).
   Keep it that way.
 - Public Rust and TS APIs get doc comments. New diagnostics get a failing and a passing fixture.

@@ -6,10 +6,13 @@
   interface Props {
     host: StudioHost;
     version?: string;
+    /** Whether the AI helper is offered (A-51); off unless the author turned it on. */
+    helperOn?: boolean;
+    onHelperOn?: (on: boolean) => void;
     onClose: () => void;
   }
 
-  let { host, version, onClose }: Props = $props();
+  let { host, version, helperOn = false, onHelperOn, onClose }: Props = $props();
   const uid = $props.id();
   let closeBtn = $state<HTMLButtonElement | undefined>(undefined);
   let keyFolder = $state<string | null>(null);
@@ -47,6 +50,12 @@
       <dt>Language and design</dt><dd><code>docs/rfc/RFC-001-GEMBARQ.md</code> in the Gembarq repository</dd>
       <dt>Command line</dt><dd><code>gembarq-c check</code>, <code>build</code>, <code>pack</code>, <code>verify</code>, <code>keygen</code></dd>
     </dl>
+    {#if onHelperOn && typeof host.chat === "function"}
+      <label class="about-option">
+        <input type="checkbox" checked={helperOn} onchange={(e) => onHelperOn(e.currentTarget.checked)} />
+        <span>AI helper (optional)<small class="muted">Adds “Ask the helper…” to events and problems. It needs a language model that you run on this computer.</small></span>
+      </label>
+    {/if}
     <div class="actions">
       <button class="primary" bind:this={closeBtn} onclick={onClose}>Close</button>
     </div>

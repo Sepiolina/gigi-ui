@@ -82,7 +82,7 @@
       <p class="menu-label" id="{uid}-guides">Step-by-step guides</p>
       {#each guides as g (g.id)}
         <button role="menuitem" tabindex="-1" onclick={() => choose(() => onGuide(g.id))}>
-          <Icon name="sparkle" size={14} /><span><b>{g.title}</b><small>{g.blurb}</small></span>
+          <Icon name="guide" size={14} /><span><b>{g.title}</b><small>{g.blurb}</small></span>
         </button>
       {/each}
       <hr />

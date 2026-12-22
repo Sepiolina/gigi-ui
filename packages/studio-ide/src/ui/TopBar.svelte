@@ -174,7 +174,7 @@
     >
     <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onExample} {onAbout} />
     <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={onTheme}>
-      <Icon name={themePref === "system" ? "sparkle" : theme === "dark" ? "moon" : "sun"} />
+      <Icon name={themePref === "system" ? "half-moon" : theme === "dark" ? "moon" : "sun"} />
     </button>
     {#if hasDoc}
       <button class="btn primary publish-btn" aria-label="Publish…" onclick={onPublish} title="Build, sign and publish a package"><Icon name="publish" size={15} /><span class="btn-label">Publish…</span></button>

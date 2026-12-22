@@ -5,8 +5,8 @@
   interface Props {
     /** The host can write a project folder; otherwise only "without a folder" is offered. */
     canCreateFolder: boolean;
-    /** Creates the folder (host dialog follows). Resolves to an error message, or `null`. */
-    onCreate: (appName: string) => Promise<string | null>;
+    /** Creates the folder, with the guide for AI assistants if `aiGuide` (host dialog follows). Resolves to an error message, or `null`. */
+    onCreate: (appName: string, aiGuide: boolean) => Promise<string | null>;
     /** Starts an unsaved app with this name instead. */
     onBlank: (appName: string) => void;
     onClose: () => void;
@@ -15,13 +15,15 @@
   let { canCreateFolder, onCreate, onBlank, onClose }: Props = $props();
   const uid = $props.id();
   let name = $state("New App");
+  /** Off each time (A-51): the files are only for authors who use an AI coding assistant. */
+  let aiGuide = $state(false);
   let busy = $state(false);
   let error = $state<string | null>(null);
   let input = $state<HTMLInputElement | undefined>(undefined);
   let dialog = $state<HTMLElement | undefined>(undefined);
 
   const problem = $derived(projectNameProblem(name));
-  const scaffold = $derived(scaffoldProject(name));
+  const scaffold = $derived(scaffoldProject(name, { aiGuide }));
 
   onMount(() => {
     input?.focus();
@@ -36,7 +38,7 @@
       return;
     }
     busy = true;
-    error = await onCreate(name);
+    error = await onCreate(name, aiGuide);
     busy = false;
   }
 
@@ -73,6 +75,7 @@
               <li><span class="mono">{f.name}</span><span class="muted">{projectFileAbout(f.name, scaffold.main)}</span></li>
             {/each}
           </ul>
+          <label class="project-option"><input type="checkbox" bind:checked={aiGuide} /> Add files for AI coding assistants</label>
           <p class="muted small">Ready for Git: run <code>git init</code> in the folder (the README shows how).</p>
         </div>
       {:else}

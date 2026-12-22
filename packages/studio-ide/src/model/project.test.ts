@@ -29,10 +29,9 @@ describe("new project scaffold (A-33)", () => {
       ".gitignore",
       ".gitattributes",
       "README.md",
-      "AGENTS.md",
-      "CLAUDE.md",
-      "GEMINI.md",
     ]);
+    // Nothing about AI unless it is asked for (A-51).
+    for (const f of sc.files) expect(f.text, f.name).not.toMatch(/\bAI\b|AGENTS|CLAUDE|GEMINI|assistant/i);
     expect(byName["line-7-packing.gembarq"]).toContain('app "Line 7 Packing"');
     expect(parseScenarioFile(byName["line-7-packing.mocks.json"]!).ok).toBe(true);
     expect(byName[".gitignore"]).toContain("*.gembarq.pkg");
@@ -44,8 +43,8 @@ describe("new project scaffold (A-33)", () => {
     expect(projectRequestProblem({ folder: sc.folder, files: sc.files, main: sc.main })).toBeNull();
   });
 
-  it("gives AI assistants a guide with this app's names (A-43)", () => {
-    const sc = scaffoldProject("Line 7 Packing");
+  it("gives AI assistants a guide with this app's names when asked for (A-43, A-51)", () => {
+    const sc = scaffoldProject("Line 7 Packing", { aiGuide: true });
     const byName = Object.fromEntries(sc.files.map((f) => [f.name, f.text]));
     const guide = byName["AGENTS.md"]!;
     expect(guide).toMatch(/^# Line 7 Packing: guide for AI coding assistants/);

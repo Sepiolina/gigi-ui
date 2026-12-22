@@ -2,7 +2,8 @@
 
 Studio has a small helper that rewrites **one event** from a sentence: "go to Done after ten
 presses", "show an error toast when the API fails". It runs a language model **on your own
-computer**. Nothing leaves the machine, and nothing changes in your app until you accept the diff.
+computer**. It is **off by default**: turn it on in **Help → About Gembarq Studio** with **AI helper
+(optional)**. Until then Studio shows no helper buttons. Nothing leaves the machine, and nothing changes in your app until you accept the diff.
 
 This page covers using it, choosing a model, and training a smaller one. For working on the
 Gembarq code base with an AI coding assistant, see [AGENTS.md](../AGENTS.md).
@@ -46,7 +47,7 @@ llama-server -m qwen2.5-coder-3b-instruct-q4_k_m.gguf --port 8080
 In Studio, use the address `http://127.0.0.1:8080/v1`. LM Studio and other local servers work the
 same way: give their `/v1` address.
 
-In Studio: select an event (Events, or a box in Diagrams), open the Inspector and click
+In Studio: turn the helper on (Help → About Gembarq Studio), select an event (Events, or a box in Diagrams), open the Inspector and click
 **Ask the helper…**. The dialog shows which model it uses ("Model: … at …"); click that line to
 change **Address** (default `http://localhost:11434/v1`) and **Model** (default
 `qwen2.5-coder:3b`). The settings are saved per user.
