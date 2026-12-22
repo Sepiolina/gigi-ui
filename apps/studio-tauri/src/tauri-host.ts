@@ -1,4 +1,5 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import { chatBody, replyText } from "@gembarq/studio-ide";
 import type {
   ChatRequest,
@@ -12,6 +13,8 @@ import type {
   SigningKey,
   StudioFile,
   StudioHost,
+  TestServer,
+  TestServerInput,
   TrustFileWrite,
 } from "@gembarq/studio-ide";
 
@@ -28,6 +31,33 @@ export class TauriStudioHost implements StudioHost {
   async chat(req: ChatRequest): Promise<string> {
     const body = await invoke<string>(cmd("helper_chat"), { url: req.url, body: chatBody(req, req.messages) });
     return replyText(JSON.parse(body));
+  }
+
+  testServers(sourcePath: string): Promise<TestServer[]> {
+    return invoke<TestServer[]>(cmd("test_servers"), { sourcePath });
+  }
+
+  setTestServer(sourcePath: string, server: TestServerInput): Promise<TestServer> {
+    return invoke<TestServer>(cmd("set_test_server"), { sourcePath, server });
+  }
+
+  removeTestServer(sourcePath: string, api: string): Promise<void> {
+    return invoke<void>(cmd("remove_test_server"), { sourcePath, api });
+  }
+
+  private nextLive = 1;
+
+  /** Through the `live_request` command: the address and the key come from the desktop side (A-52). */
+  async liveRequest(sourcePath: string, spec: HttpRequestSpec, changes: boolean, signal: AbortSignal): Promise<HttpResponse> {
+    // The app numbers its calls from 1 after every restart; cancelling needs a number of its own.
+    const reqId = this.nextLive++;
+    const cancel = (): void => void invoke(cmd("live_cancel"), { reqId });
+    signal.addEventListener("abort", cancel, { once: true });
+    try {
+      return await invoke<HttpResponse>(cmd("live_request"), { sourcePath, spec: { ...spec, reqId }, allowChanges: changes });
+    } finally {
+      signal.removeEventListener("abort", cancel);
+    }
   }
 
   initialFile(): Promise<StudioFile | null> {

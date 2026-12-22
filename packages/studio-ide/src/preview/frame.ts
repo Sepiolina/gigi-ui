@@ -1,3 +1,4 @@
+import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { CallDetail } from "./call-detail.js";
 import type { EventRun, LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
 import { PreviewSession } from "./session.js";
@@ -13,6 +14,8 @@ export type ToFrame =
   /** An edit: the running session takes the new app on the same screen (A-41). */
   | { readonly gembarqPreview: 1; readonly type: "apply"; readonly load: PreviewLoad }
   | { readonly gembarqPreview: 1; readonly type: "command"; readonly id: number; readonly cmd: PreviewCommand }
+  /** The test server's answer to a `live` message (A-52). */
+  | { readonly gembarqPreview: 1; readonly type: "live_answer"; readonly id: number; readonly response: HttpResponse }
   | { readonly gembarqPreview: 1; readonly type: "stop" };
 
 export type FromFrame =
@@ -26,6 +29,9 @@ export type FromFrame =
   | { readonly gembarqPreview: 1; readonly type: "runs"; readonly runs: readonly EventRun[] }
   | { readonly gembarqPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
   | { readonly gembarqPreview: 1; readonly type: "result"; readonly id: number; readonly error: string | null }
+  /** Live mode (A-52): asks Studio to send a call to the test server, or to stop one. */
+  | { readonly gembarqPreview: 1; readonly type: "live"; readonly id: number; readonly spec: HttpRequestSpec }
+  | { readonly gembarqPreview: 1; readonly type: "live_cancel"; readonly id: number }
   | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
 
 type Msg<T> = T extends { type: infer K } ? Omit<Extract<T, { type: K }>, "gembarqPreview"> : never;
@@ -64,6 +70,27 @@ export function servePreview(opts: {
   let sentRuns = 0;
   let timer: ReturnType<typeof setTimeout> | null = null;
   const post = (m: Msg<FromFrame>) => parent.postMessage({ gembarqPreview: 1, ...m }, "*");
+
+  // --- Live mode (A-52): this page has no network, so Studio sends the call ---
+  let nextLive = 1;
+  const liveWaiting = new Map<number, (r: HttpResponse) => void>();
+  const sendLive = (spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> =>
+    new Promise((resolve) => {
+      const id = nextLive++;
+      const done = (r: HttpResponse): void => {
+        liveWaiting.delete(id);
+        signal.removeEventListener("abort", onAbort);
+        resolve(r);
+      };
+      const onAbort = (): void => {
+        post({ type: "live_cancel", id });
+        done({ ok: false, error: { tag: "Network", message: "aborted" } });
+      };
+      if (signal.aborted) return resolve({ ok: false, error: { tag: "Network", message: "aborted" } });
+      signal.addEventListener("abort", onAbort, { once: true });
+      liveWaiting.set(id, done);
+      post({ type: "live", id, spec });
+    });
 
   const flush = () => {
     timer = null;
@@ -110,7 +137,7 @@ export function servePreview(opts: {
         schedule();
       } else if (m.type === "load" || m.type === "apply") {
         stop();
-        const s = new PreviewSession(m.load, opts.keySource ? { keySource: opts.keySource() } : {});
+        const s = new PreviewSession(m.load, { sendLive, ...(opts.keySource ? { keySource: opts.keySource() } : {}) });
         session = s;
         s.onTrace((r) => {
           pending.push(r);
@@ -134,6 +161,8 @@ export function servePreview(opts: {
         const error = session ? session.run(m.cmd) : "The preview is not running.";
         post({ type: "result", id: m.id, error });
         schedule();
+      } else if (m.type === "live_answer") {
+        liveWaiting.get(m.id)?.(m.response);
       } else if (m.type === "stop") {
         stop();
       }
@@ -157,6 +186,7 @@ export class PreviewClient {
   private ready = false;
   private queued: ToFrame[] = [];
   private lastLoad: ToFrame | null = null;
+  private readonly liveCalls = new Map<number, AbortController>();
 
   constructor(
     private readonly self: FrameWindow,
@@ -170,6 +200,8 @@ export class PreviewClient {
       readonly onCalls?: (calls: readonly CallDetail[]) => void;
       readonly onRuns?: (runs: readonly EventRun[]) => void;
       readonly onStatus?: (s: PreviewStatus) => void;
+      /** Sends a call to the test server (A-52). Without it every live call is refused. */
+      readonly onLive?: (spec: HttpRequestSpec, signal: AbortSignal) => Promise<HttpResponse>;
       readonly onFault?: (message: string) => void;
     },
   ) {
@@ -211,12 +243,40 @@ export class PreviewClient {
           this.waiting.get(m.id)?.(m.error);
           this.waiting.delete(m.id);
           break;
+        case "live":
+          void this.answerLive(m.id, m.spec);
+          break;
+        case "live_cancel":
+          this.liveCalls.get(m.id)?.abort();
+          break;
         case "fault":
           this.handlers.onFault?.(m.message);
           break;
       }
     };
     self.addEventListener("message", this.onMessage);
+  }
+
+  private async answerLive(id: number, spec: HttpRequestSpec): Promise<void> {
+    const ctl = new AbortController();
+    this.liveCalls.set(id, ctl);
+    let response: HttpResponse;
+    try {
+      response = this.handlers.onLive
+        ? await this.handlers.onLive(spec, ctl.signal)
+        : { ok: false, error: { tag: "Denied", message: "Live mode is not available here." } };
+    } catch (e) {
+      response = { ok: false, error: { tag: "Network", message: e instanceof Error ? e.message : String(e) } };
+    }
+    // A stopped call may share its id with one of the next app: only the latest answers.
+    if (this.liveCalls.get(id) !== ctl) return;
+    this.liveCalls.delete(id);
+    if (!ctl.signal.aborted) this.frame()?.postMessage({ gembarqPreview: 1, type: "live_answer", id, response } satisfies ToFrame, "*");
+  }
+
+  private stopLive(): void {
+    for (const c of this.liveCalls.values()) c.abort();
+    this.liveCalls.clear();
   }
 
   private failWaiting(): void {
@@ -233,6 +293,7 @@ export class PreviewClient {
   load(load: PreviewLoad): void {
     this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
     this.failWaiting();
+    this.stopLive();
     const m: ToFrame = { gembarqPreview: 1, type: "load", load };
     this.lastLoad = m;
     this.send(m);
@@ -248,6 +309,7 @@ export class PreviewClient {
 
   stop(): void {
     this.lastLoad = null;
+    this.stopLive();
     this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
     this.send({ gembarqPreview: 1, type: "stop" });
   }
@@ -264,6 +326,7 @@ export class PreviewClient {
   dispose(): void {
     this.self.removeEventListener("message", this.onMessage);
     this.failWaiting();
+    this.stopLive();
     this.queued = [];
     this.lastLoad = null;
   }

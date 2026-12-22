@@ -22,7 +22,7 @@
   import { suggestIn } from "../model/complete.js";
   import { triggerLook } from "../model/look.js";
   import type { ConnectTarget } from "./ConnectDialog.svelte";
-  import ConnectionPanel from "./ConnectionPanel.svelte";
+  import ConnectionPanel, { type ConnectionTool } from "./ConnectionPanel.svelte";
   import FieldEditor from "./FieldEditor.svelte";
   import HelpTip from "./HelpTip.svelte";
   import LookIcon from "./LookIcon.svelte";
@@ -49,10 +49,13 @@
     onCancelAdd?: () => void;
     /** Opens the forms for a server connection and its requests (A-49). */
     onConnect?: ((t: ConnectTarget) => void) | undefined;
+    /** Opens the test server tools (A-52). */
+    onTool?: ((t: ConnectionTool) => void) | undefined;
+    canTest?: boolean;
     onSelect?: ((path: string) => void) | undefined;
   }
 
-  let { view, text = "", selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd, onConnect, onSelect }: Props = $props();
+  let { view, text = "", selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd, onConnect, onTool, canTest = false, onSelect }: Props = $props();
 
   let newBehaviorKind = $state("");
   let newBehaviorName = $state("");
@@ -341,7 +344,7 @@
       <HelpTip topic="the helper" text="Describe a change in a sentence; a model on this computer rewrites this event and the compiler checks it." />
     {/if}
   {:else if selection.kind === "decl" && connection}
-    <ConnectionPanel {view} api={connection.api} endpoint={connection.endpoint} {readOnly} {run} {onConnect} {onSelect} />
+    <ConnectionPanel {view} api={connection.api} endpoint={connection.endpoint} {readOnly} {run} {onConnect} {onTool} {canTest} {onSelect} />
   {:else if selection.kind === "decl"}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name="type" /></span>

@@ -32,10 +32,12 @@ function errorOffset(text: string, e: unknown): number | null {
 }
 
 /** What one place of the sample holds. `unknown` is a `null` or the inside of an empty list. */
-type Shape =
+export type Shape =
   | { readonly k: "unknown" | "bool" | "int" | "float" | "text" | "time" | "any" }
   | { readonly k: "list"; readonly of: Shape; readonly none?: boolean }
-  | { readonly k: "record"; readonly fields: ReadonlyMap<string, Shape>; readonly none?: boolean }
+  /** `name` = what the server's description calls it (A-52). */
+  | { readonly k: "record"; readonly fields: ReadonlyMap<string, Shape>; readonly none?: boolean; readonly name?: string }
+  | { readonly k: "map"; readonly of: Shape }
   | { readonly k: "opt"; readonly of: Shape };
 
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
@@ -101,13 +103,18 @@ export function singular(name: string): string {
 }
 
 function keysOf(s: Shape): string[] {
-  if (s.k === "opt" || s.k === "list") return keysOf(s.of);
+  if (s.k === "opt" || s.k === "list" || s.k === "map") return keysOf(s.of);
   return s.k === "record" ? [...s.fields].flatMap(([k, x]) => [k, ...keysOf(x)]) : [];
 }
 
 /** The spelling most names of the samples follow. */
 export function detectCase(samples: readonly unknown[]): JsonCase {
-  const keys = samples.flatMap((v) => keysOf(shapeOf(v)));
+  return caseOf(samples.map(shapeOf));
+}
+
+/** {@link detectCase} for shapes. */
+export function caseOf(shapes: readonly Shape[]): JsonCase {
+  const keys = shapes.flatMap(keysOf);
   const misses = (c: JsonCase): number => keys.filter((k) => applyJsonCase(snakeName(k), c) !== k).length;
   let best: JsonCase = null;
   for (const c of ["camel", "pascal", "kebab"] as const) if (misses(c) < misses(best)) best = c;
@@ -141,6 +148,11 @@ const sameFields = (a: readonly RecordField[], b: readonly RecordField[]): boole
  * `sent` = the app sends it, so every name must be written exactly as the sample has it.
  */
 export function typesFor(value: unknown, name: string, jsonCase: JsonCase, taken: Set<string>, known: Map<string, readonly RecordField[]>, sent = false): SampleTypes {
+  return typesOf(shapeOf(value), name, jsonCase, taken, known, sent);
+}
+
+/** {@link typesFor} for a shape. */
+export function typesOf(shape: Shape, name: string, jsonCase: JsonCase, taken: Set<string>, known: Map<string, readonly RecordField[]>, sent = false): SampleTypes {
   const whole = sent ? "The request" : "The answer";
   const decls: string[] = [];
   const notes: string[] = [];
@@ -177,7 +189,10 @@ export function typesFor(value: unknown, name: string, jsonCase: JsonCase, taken
       }
       case "list":
         return `List<${write(s.of, singular(called), `An item of ${at === whole ? whole.toLowerCase() : at}`, parent)}>`;
+      case "map":
+        return `Map<String, ${write(s.of, singular(called), `An entry of ${at === whole ? whole.toLowerCase() : at}`, parent)}>`;
       case "record": {
+        if (s.name) called = s.name;
         const used = new Set<string>();
         const fields = [...s.fields].map(([key, x]): RecordField => {
           const base = snakeName(key);
@@ -196,14 +211,17 @@ export function typesFor(value: unknown, name: string, jsonCase: JsonCase, taken
     }
   };
 
-  const shape = shapeOf(value);
   const typeSrc = write(shape, name, whole);
   const top = /^(?:List<)?(\w+)/.exec(typeSrc)?.[1] ?? "";
   return { typeSrc, decls, notes, fields: known.get(top) ?? [] };
 }
 
 /** A key as the text after `as`. */
-const wireText = (key: string): string => `"${key.replace(/[\\"]/g, "\\$&").replace(/[{}]/g, "$&$&")}"`;
+const wireText = (key: string): string =>
+  `"${key
+    .replace(/[\\"]/g, "\\$&")
+    .replace(/[{}]/g, "$&$&")
+    .replace(/[\p{Cc}\u2028\u2029]/gu, (c) => `\\u{${c.charCodeAt(0).toString(16)}}`)}"`;
 
 /** The app's record types with their fields, to use again when a sample fits one. */
 export function knownTypes(view: ViewModel): Map<string, readonly RecordField[]> {

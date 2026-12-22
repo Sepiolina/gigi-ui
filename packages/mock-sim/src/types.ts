@@ -56,6 +56,15 @@ export interface MockScenarioFile {
   readonly records?: Readonly<Record<string, readonly unknown[]>>;
 }
 
+/** Why a call was answered by the simulator although Live mode is on (A-52). */
+export type NotSent = "changes" | "files" | "server";
+
+/**
+ * Takes a call to a real test server (A-52): its answer, why the simulator should answer it
+ * after all, or `null` when Live mode is off.
+ */
+export type LiveRoute = (spec: HttpRequestSpec, signal: AbortSignal) => Promise<HttpResponse> | NotSent | null;
+
 /** Something the simulator did, for Studio's trace viewer (RFC-001 §8.5). */
 export type MockActivity =
   | {
@@ -69,11 +78,13 @@ export type MockActivity =
       readonly forced: boolean;
       /** `true` when no scenario mentions the endpoint and the answer was made from its type. */
       readonly sample?: boolean;
+      /** `true` when a real test server answered (A-52). */
+      readonly live?: boolean;
       /** Which try this was, when the endpoint retries: `{ n: 1, of: 3 }`. */
       readonly attempt?: { readonly n: number; readonly of: number };
     }
   /** A call that got its final answer, with what was sent and what came back (A-50). */
-  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean }
+  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean; readonly live?: boolean; readonly notSent?: NotSent }
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
   | { readonly kind: "dialog"; readonly detail: string }
@@ -90,6 +101,8 @@ export interface MockHostOptions {
    * call fails with "No mock rule".
    */
   readonly sample?: (api: string, endpoint: string) => MockResponseRule | undefined;
+  /** Asked for every call that has no forced answer (A-52). */
+  readonly live?: LiveRoute;
   /** Default files returned when `dialogOpen` is called without an override. */
   readonly defaultDialogFiles?: readonly FileHandle[];
   /** Default outcome returned when `dialogSaveAs` is called without an override. */

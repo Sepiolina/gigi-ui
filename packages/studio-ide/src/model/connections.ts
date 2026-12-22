@@ -3,6 +3,7 @@
  * they send. Pure; the forms are `ConnectDialog.svelte` and the Inspector.
  */
 import type { ApiView, EditCommand, EndpointView, ParamSpec, PropView, SettingSpec, ViewModel } from "@gembarq/ir-types/edit";
+import type { RecordedCall } from "../preview/call-detail.js";
 import { emptyScenarioFile, parseScenarioFile, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
 import { textOf, textSource } from "./forms.js";
 import { detectCase, knownTypes, parseSample, pascalName, singular, snakeName, takenNames, typesFor, type JsonCase, type SampleTypes } from "./sample-types.js";
@@ -176,6 +177,15 @@ const durationSrc = (seconds: string): string => {
 
 /** An address without the slashes at its end: paths start with one. */
 const cleanAddress = (a: string): string => a.trim().replace(/\/+$/, "");
+
+/** Whether two addresses are the same server (scheme, host and port). */
+export function sameServer(a: string, b: string): boolean {
+  try {
+    return new URL(a).origin === new URL(b).origin;
+  } catch {
+    return false;
+  }
+}
 
 /** Text for a `"…"` literal that must not be read as a template. */
 const plainSource = (s: string): string => textSource(s.replace(/[{}]/g, "$&$&"));
@@ -451,4 +461,31 @@ export function withMockAnswer(mocksText: string | null, key: string, value: unk
   if (at >= 0) rules[at] = { ...rules[at], ...rule, status: rules[at]!.status ?? 200 };
   else rules.push(rule);
   return `${JSON.stringify({ ...file, scenarios: { ...file.scenarios, [name]: { ...scenario, [key]: rules } } }, null, 2)}\n`;
+}
+
+/** What tells one call of a request from another: its path when it has a changing part, and what follows `?`. */
+export function callMatch(call: RecordedCall, pathPattern: string): Record<string, string> {
+  return {
+    ...(pathPattern.includes("{") ? { path: call.path } : {}),
+    ...Object.fromEntries(Object.entries(call.query).map(([k, v]) => [`query.${k}`, v])),
+  };
+}
+
+/**
+ * Keeps a test server's answer as mock data in `scenario` (A-52): only for calls that fit `match`,
+ * or for every call when it is empty. `null` = the mocks file has errors, so it is left alone.
+ */
+export function withRecorded(mocksText: string, scenario: string, call: RecordedCall, match: Readonly<Record<string, string>>): string | null {
+  const parsed = mocksText.trim() ? parseScenarioFile(mocksText) : null;
+  if (parsed && !parsed.ok) return null;
+  const file = parsed?.file ?? emptyScenarioFile();
+  const now = file.scenarios[scenario]?.[call.key] ?? [];
+  const old: MockResponseRule[] = Array.isArray(now) ? [...(now as MockResponseRule[])] : [now as MockResponseRule];
+  const only = Object.keys(match).length > 0;
+  const same = (r: MockResponseRule): boolean => JSON.stringify(Object.entries(r.match ?? {}).sort()) === JSON.stringify(Object.entries(match).sort());
+  const rest = old.filter((r) => !same(r));
+  const rule: MockResponseRule = only ? { match, ...call.rule } : call.rule;
+  // The first rule that fits answers: the ones for certain calls go first.
+  const rules = only ? [rule, ...rest] : [...rest, rule];
+  return `${JSON.stringify({ ...file, scenarios: { ...file.scenarios, [scenario]: { ...file.scenarios[scenario], [call.key]: rules } } }, null, 2)}\n`;
 }

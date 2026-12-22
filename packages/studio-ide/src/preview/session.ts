@@ -1,7 +1,7 @@
-import type { FileHandle } from "@gembarq/host-bridge";
+import type { FileHandle, HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { IrApp, IrBehavior, IrHandler, IrWidget } from "@gembarq/ir-types";
 import type { RuntimeResume } from "@gembarq/runtime-core";
-import { MockHost, type MockActivity, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
+import { MockHost, type LiveRoute, type MockActivity, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
 import {
   GembarqRuntime,
   decodeWireValue,
@@ -22,7 +22,8 @@ import { sampleAnswer } from "./sample-mocks.js";
 /**
  * Live Preview session (RFC-001 §8.5): the app's IR running on `GembarqRuntime` with a
  * {@link MockHost}, plus the injection commands of the simulator panel. It runs inside the
- * preview iframe; Studio talks to it through `preview/frame.ts`. Nothing here touches the network.
+ * preview iframe; Studio talks to it through `preview/frame.ts`. Nothing here touches the network:
+ * in Live mode (A-52) it asks Studio, and Studio asks the desktop host.
  */
 
 /** What the preview needs to boot. */
@@ -31,6 +32,27 @@ export interface PreviewLoad {
   readonly mocks: MockScenarioFile;
   /** Scenario to start with (default: the first). */
   readonly scenario?: string | undefined;
+  /** Start in Live mode (a restart keeps it, A-52). */
+  readonly live?: LiveMode | undefined;
+}
+
+/** Which calls go to a real test server (A-52). */
+export interface LiveMode {
+  /** Connections that have a test server; the others stay simulated. */
+  readonly apis: readonly string[];
+  /** Send requests that can change data too, not only reads. */
+  readonly changes: boolean;
+}
+
+/** Sends one call to the test server, through Studio. */
+export type LiveSend = (spec: HttpRequestSpec, signal: AbortSignal) => Promise<HttpResponse>;
+
+/** Where a call goes in Live mode. */
+export function routeLive(mode: LiveMode, spec: HttpRequestSpec): "send" | "changes" | "files" | "server" {
+  if (!mode.apis.includes(spec.api)) return "server";
+  if (spec.method !== "GET" && spec.method !== "HEAD" && !mode.changes) return "changes";
+  // Files in Preview are made up, and Studio does not download any.
+  return spec.responseKind === "file" || (spec.body.kind === "multipart" && spec.body.parts.some((p) => p.kind !== "json")) ? "files" : "send";
 }
 
 /** A command from the simulator panel. */
@@ -56,6 +78,8 @@ export type PreviewCommand =
   /** Extra latency for every response. */
   | { readonly kind: "latency"; readonly ms: number }
   | { readonly kind: "scenario"; readonly name: string }
+  /** Turns Live mode on, changes it, or turns it off (`null`) (A-52). */
+  | { readonly kind: "live"; readonly mode: LiveMode | null }
   /** Adds a mock file (files pick and drop by name; the first with a name wins). */
   | { readonly kind: "add_file"; readonly name: string; readonly text: string }
   /**
@@ -96,6 +120,8 @@ export interface PreviewStatus {
   readonly streams: readonly string[];
   readonly watches: readonly string[];
   readonly audio: readonly string[];
+  /** Live mode, or `null` while everything is simulated (A-52). */
+  readonly live: LiveMode | null;
 }
 
 const KEY_NAMES = [
@@ -196,20 +222,31 @@ export class PreviewSession {
   private runtimeUnsub: Array<() => void> = [];
   private readonly t0: number;
   private latencyMs = 0;
+  private live: LiveMode | null;
+  /** Told when Live mode changes, for the badge over the app (A-52). */
+  onLive: ((mode: LiveMode | null) => void) | null = null;
   private readonly keySource: KeyEventSource | undefined;
 
   constructor(
     load: PreviewLoad,
-    opts: { readonly keySource?: KeyEventSource; readonly clock?: Clock } = {},
+    opts: { readonly keySource?: KeyEventSource; readonly clock?: Clock; readonly sendLive?: LiveSend } = {},
   ) {
     this.load = load;
     this.keySource = opts.keySource;
+    const send = opts.sendLive;
+    this.live = send ? (load.live ?? null) : null;
+    const route: LiveRoute = (spec, signal) => {
+      if (!this.live || !send) return null;
+      const to = routeLive(this.live, spec);
+      return to === "send" ? send(spec, signal) : to;
+    };
     this.host = new MockHost({
       scenarioFile: load.mocks,
       ...(load.scenario !== undefined && load.scenario in load.mocks.scenarios
         ? { initialScenario: load.scenario }
         : {}),
       sample: (api, endpoint) => sampleAnswer(this.load.ir, api, endpoint),
+      ...(send ? { live: route } : {}),
     });
     const made = this.makeRuntime(load, opts.clock);
     this.runtime = made.runtime;
@@ -376,11 +413,11 @@ export class PreviewSession {
       case "response":
         this.push("mock", {
           kind: "mock:response",
-          detail: `${a.api}.${a.endpoint} → ${a.outcome}${a.latencyMs ? ` after ${a.latencyMs} ms` : ""}${a.attempt ? `, try ${a.attempt.n} of ${a.attempt.of}` : ""}${a.forced ? " (forced)" : ""}${a.sample ? " (sample answer: no scenario mentions this call)" : ""}`,
+          detail: `${a.api}.${a.endpoint} → ${a.outcome}${a.latencyMs ? ` after ${a.latencyMs} ms` : ""}${a.attempt ? `, try ${a.attempt.n} of ${a.attempt.of}` : ""}${a.forced ? " (forced)" : ""}${a.live ? " (test server)" : ""}${a.sample ? " (sample answer: no scenario mentions this call)" : ""}`,
         });
         break;
       case "call": {
-        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample);
+        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample, { live: a.live, notSent: a.notSent });
         this.callOf.set(a.spec.reqId, c.id);
         this.callList.push(c);
         if (this.callList.length > KEEP_CALLS) this.callList.shift();
@@ -451,6 +488,7 @@ export class PreviewSession {
       streams: this.host.openStreams().map((s) => s.label),
       watches: this.host.openWatches().map((w) => w.label),
       audio: [...this.host.audioCues],
+      live: this.live,
     };
   }
 
@@ -567,6 +605,11 @@ export class PreviewSession {
         if (!cmd.name || !this.host.listScenarios().includes(cmd.name)) return `Unknown scenario ${cmd.name}.`;
         this.host.setScenario(cmd.name);
         note(`scenario ${cmd.name}`);
+        return null;
+      case "live":
+        this.live = cmd.mode;
+        this.onLive?.(cmd.mode);
+        note(cmd.mode ? `live: ${cmd.mode.apis.join(", ")} (${cmd.mode.changes ? "reads and changes" : "reads only"})` : "live off");
         return null;
       case "add_file": {
         this.host.registerVirtualFile(cmd.name, cmd.text);

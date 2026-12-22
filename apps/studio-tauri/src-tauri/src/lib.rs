@@ -9,6 +9,7 @@ pub mod files;
 pub mod helper;
 pub mod publish;
 pub mod signing;
+pub mod testserver;
 
 use std::path::PathBuf;
 
@@ -16,6 +17,7 @@ use tauri::Runtime;
 use tauri::plugin::TauriPlugin;
 
 use crate::commands::StudioState;
+use crate::testserver::TestServers;
 
 /// Name of the internal plugin; commands are `plugin:gembarq-studio|<name>`.
 pub const PLUGIN_NAME: &str = "gembarq-studio";
@@ -45,10 +47,16 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::export_file,
             commands::write_docs,
             commands::helper_chat,
+            commands::test_servers,
+            commands::set_test_server,
+            commands::remove_test_server,
+            commands::live_request,
+            commands::live_cancel,
         ])
         .setup(move |app, _api| {
             use tauri::Manager as _;
             app.manage(StudioState::new(initial));
+            app.manage(TestServers::new(TestServers::default_file()));
             Ok(())
         })
         .build()

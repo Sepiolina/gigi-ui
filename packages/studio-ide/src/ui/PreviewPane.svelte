@@ -3,21 +3,23 @@
   import Icon from "./Icon.svelte";
   import type { IrApp } from "@gembarq/ir-types";
   import { mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
-  import { withMockAnswer } from "../model/connections.js";
+  import { addressWords } from "../model/connections.js";
   import type { DocumentStore } from "../document/store.js";
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
   import { ranSteps, type RanSteps } from "../model/ran.js";
   import type { CallDetail } from "../preview/call-detail.js";
-  import type { EventRun, LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
+  import { routeLive, type EventRun, type LiveMode, type LogRow, type PreviewCommand, type PreviewStatus, type TraceRow } from "../preview/session.js";
   import { starterScenarios } from "../preview/sample-mocks.js";
+  import LiveDialog from "./LiveDialog.svelte";
   import ScenarioEditor from "./ScenarioEditor.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
 
   /**
    * Live Preview (RFC-001 §8.5): one click builds the IR in the worker and boots the runtime in
-   * an iframe with `MockHost`. No network. The simulator panel sits beside it; the trace rows
+   * an iframe with `MockHost`. Nothing leaves this computer unless the author turns on Live mode
+   * (A-52): then reads go to the test servers they saved, through the desktop host. The simulator panel sits beside it; the trace rows
    * are bound out to the shell, which shows them in its bottom panel.
    */
   interface Props {
@@ -85,6 +87,22 @@
   let mocksText = $state("");
   let savedMocksText = $state<string | null>(null);
   let mocksLoaded = $state(false);
+
+  /** Live mode: always off at first, and off again after Stop. */
+  let live = $state.raw<LiveMode | null>(null);
+  let choosingLive = $state(false);
+  const canLive = $derived(typeof host.liveRequest === "function" && typeof host.testServers === "function");
+  const liveApis = $derived.by(() => {
+    const v = store.snapshot.view;
+    void viewVersion;
+    return v.apis.map((a) => ({ name: a.name, address: addressWords(v, a).replace(/, unless.*$/, "") }));
+  });
+
+  function setLive(mode: LiveMode | null): void {
+    live = mode;
+    choosingLive = false;
+    if (runningVersion !== null) void runCmd({ kind: "live", mode });
+  }
 
   const mocksName = $derived(mocksFileName(sourceFile));
   const stale = $derived(runningVersion !== null && runningVersion !== viewVersion);
@@ -236,7 +254,7 @@
     held = null;
     runningVersion = version;
     const scenario = status?.scenario;
-    client?.load({ ir: next, mocks, ...(scenario && scenario in mocks.scenarios ? { scenario } : {}) });
+    client?.load({ ir: next, mocks, ...(scenario && scenario in mocks.scenarios ? { scenario } : {}), ...(live ? { live } : {}) });
   }
 
   // The marks fit the text the app was built from: an edit hides them until the app runs it.
@@ -246,6 +264,7 @@
 
   function stop(): void {
     client?.stop();
+    live = null;
     runningVersion = null;
     status = null;
   }
@@ -268,15 +287,22 @@
   }
 
   /**
-   * Gives a pasted answer to the scenarios being edited (A-49). `saved` is the mocks file with
-   * the answer in it as just written, or `null` if it could not be written.
+   * Studio added an answer to the mocks file (A-49, A-52): `change` does the same to the scenarios
+   * being edited. `saved` is the file as just written, or `null` if it could not be written.
    */
-  export function mockAnswered(key: string, value: unknown, saved: string | null): void {
+  export function mocksChanged(change: (text: string) => string | null, saved: string | null, now = false): void {
     if (!mocksLoaded) return;
     const unchanged = mocksText === (savedMocksText ?? "");
-    const next = unchanged && saved !== null ? saved : withMockAnswer(mocksText, key, value);
+    const next = unchanged && saved !== null ? saved : change(mocksText);
     if (next !== null) mocksText = next;
     if (saved !== null) savedMocksText = saved;
+    const mocks = now && runningVersion !== null ? currentMocks() : null;
+    if (mocks) apply(mocks);
+  }
+
+  /** The scenarios of the running preview, and the one it uses. */
+  export function scenarios(): { names: readonly string[]; now: string } | null {
+    return status ? { names: status.scenarios, now: status.scenario } : null;
   }
 
   function runCmd(cmd: PreviewCommand): Promise<string | null> {
@@ -301,6 +327,11 @@
       onRuns: (list) => (runs = list),
       onStatus: (s) => {
         if (runningVersion !== null) status = s;
+      },
+      // This side decides, whatever the page asks for.
+      onLive: async (spec, signal) => {
+        if (!live || !host.liveRequest || routeLive(live, spec) !== "send") return { ok: false, error: { tag: "Denied", message: "Live mode is off for this request." } };
+        return host.liveRequest(filePath, $state.snapshot(spec) as typeof spec, live.changes, signal);
       },
       onFault: (m) => (problem = `Preview stopped: ${m}`),
     });
@@ -343,6 +374,13 @@
       <span class="applied-chip" role="status">Edits applied</span>
     {/if}
     <span class="spacer"></span>
+    {#if live}
+      <span class="live-pill" role="status" title="Requests of {live.apis.join(', ')} go to test servers. {live.changes ? 'Changes are sent too.' : 'Only reads are sent.'}">LIVE{live.changes ? "" : " · reads only"}</span>
+      <button class="btn" onclick={() => (choosingLive = true)}>Live mode…</button>
+      <button class="btn" onclick={() => setLive(null)}>Turn Live off</button>
+    {:else if canLive && liveApis.length}
+      <button class="btn" disabled={filePath === "" || readOnly} title={filePath === "" ? "Save the app first. Test servers belong to the app's file." : "Ask your test servers instead of the simulator"} onclick={() => (choosingLive = true)}>Live mode…</button>
+    {/if}
     <label class="live-apply" title="Apply edits to the running app as you type. It stays on the same screen and keeps values whose type did not change.">
       <input type="checkbox" bind:checked={liveApply} />Apply edits live
     </label>
@@ -354,7 +392,7 @@
       onclick={() => (simOpen = !simOpen)}><Icon name="panel-right" size={15} /><span>Simulator</span></button>
   </div>
   {#if problem}<p class="preview-problem" role="alert">{problem}</p>{/if}
-  <div class="preview-body" class:sim-closed={!simOpen}>
+  <div class="preview-body" class:sim-closed={!simOpen} class:live={live !== null}>
     <iframe
       bind:this={frame}
       src={previewUrl}
@@ -382,3 +420,7 @@
     </aside>
   </div>
 </div>
+
+{#if choosingLive}
+  <LiveDialog {host} {filePath} apis={liveApis} now={live} onStart={setLive} onClose={() => (choosingLive = false)} />
+{/if}

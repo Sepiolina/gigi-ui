@@ -18,6 +18,7 @@ const base: PreviewStatus = {
   streams: [],
   watches: [],
   audio: [],
+  live: null,
 };
 
 describe("SimulatorPanel", () => {

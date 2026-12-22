@@ -1,3 +1,11 @@
+<script lang="ts" module>
+  /** What the Inspector asks Studio to open for a connection (A-52). */
+  export type ConnectionTool =
+    | { readonly kind: "server"; readonly api: string }
+    | { readonly kind: "try"; readonly api: string; readonly endpoint: string }
+    | { readonly kind: "import"; readonly api: string };
+</script>
+
 <script lang="ts">
   import type { ApiView, EditCommand, EndpointView, ViewModel } from "@gembarq/ir-types/edit";
   import { nameWords } from "../model/catalog.js";
@@ -16,9 +24,12 @@
     /** Opens the connection forms. */
     onConnect?: ((t: ConnectTarget) => void) | undefined;
     onSelect?: ((path: string) => void) | undefined;
+    /** Test servers and the OpenAPI import (A-52); test servers need the desktop app. */
+    onTool?: ((t: ConnectionTool) => void) | undefined;
+    canTest?: boolean;
   }
 
-  let { view, api, endpoint, readOnly, run, onConnect, onSelect }: Props = $props();
+  let { view, api, endpoint, readOnly, run, onConnect, onSelect, onTool, canTest = false }: Props = $props();
   const form = $derived(serverForm(view, api));
   const wait = $derived(waitOf(api, endpoint));
   const setup = $derived(pcSetup(view, api));
@@ -64,6 +75,9 @@
   {#if wait !== null && endpoint?.method !== "SSE"}<dt>Longest wait</dt><dd><b>{waitWords(wait)}</b></dd>{/if}
 </dl>
 
+{#if endpoint && onTool && canTest && endpoint.method !== "SSE"}
+  <div class="add-buttons"><button class="btn small" onclick={() => onTool({ kind: "try", api: api.name, endpoint: endpoint.name })}><Icon name="play" size={12} /> Try it on a test server…</button></div>
+{/if}
 {#if onConnect}
   {#if endpoint}
     {#if requestForm(endpoint)}
@@ -75,7 +89,7 @@
       <p class="hint">This request uses something the form does not show. Change it in the Code view.</p>
     {/if}
   {:else}
-    <div class="add-buttons"><button class="btn small" disabled={readOnly} onclick={() => onConnect({ kind: "settings", api: api.name })}>Change server…</button></div>
+    <div class="add-buttons"><button class="btn small" disabled={readOnly} onclick={() => onConnect({ kind: "settings", api: api.name })}>Change server…</button>{#if onTool && canTest}<button class="btn small" onclick={() => onTool({ kind: "server", api: api.name })}>Test server…</button>{/if}</div>
     <h4>Requests</h4>
     <ul class="request-list">
       {#each api.endpoints as ep (ep.node.path)}
@@ -84,7 +98,7 @@
         <li class="muted">None yet.</li>
       {/each}
     </ul>
-    <div class="add-buttons"><button class="btn small" disabled={readOnly} onclick={() => onConnect({ kind: "request", api: api.name })}><Icon name="plus" size={12} /> Add a request</button></div>
+    <div class="add-buttons"><button class="btn small" disabled={readOnly} onclick={() => onConnect({ kind: "request", api: api.name })}><Icon name="plus" size={12} /> Add a request</button>{#if onTool}<button class="btn small" disabled={readOnly} onclick={() => onTool({ kind: "import", api: api.name })}>From an OpenAPI file…</button>{/if}</div>
   {/if}
 {/if}
 {#if !endpoint && setup}

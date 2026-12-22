@@ -81,6 +81,9 @@ export {
   type SaveResult,
   type StudioFile,
   type StudioHost,
+  type TestServer,
+  type TestServerInput,
+  type TestSignIn,
 } from "./host.js";
 export {
   DEFAULT_HELPER,
