@@ -1,0 +1,55 @@
+{
+  "kind": "Folder",
+  "version": 1,
+  "singleton": null,
+  "scopes": ["app", "station"],
+  "noun": { "word": "folder", "also": ["files", "logs", "dir"] },
+  "props": {
+    "folder": { "ty": "String", "required": true, "doc": "Name of the folder, such as \"tester_logs\". Each client PC says where it is, under [folders] in instancer.toml. Letters, digits, - and _ only." },
+    "pattern": { "ty": "String", "required": false, "doc": "Only files whose names match, such as \"*.csv\". Put ; between several: \"*.csv;*.txt\"." },
+    "subfolders": { "ty": "Bool", "required": false, "default": false, "doc": "Looks in the folders inside it too." },
+    "show": { "ty": "Int", "required": false, "default": 200, "doc": "How many of the newest files to list." },
+    "every": { "ty": "Duration", "required": false, "doc": "Looks for new files again and again, such as 10s. Without it the list is read when the screen opens and when you refresh it." }
+  },
+  "triggers": {
+    "error": { "binders": [{ "name": "err", "ty": "FileError" }] }
+  },
+  "actions": {
+    "refresh": { "args": [], "return_ty": "Result<Unit, FileError>", "async": true, "idempotent": true },
+    "choose": { "args": [], "return_ty": "Bool", "async": true, "idempotent": true },
+    "use_default": { "args": [], "return_ty": "Unit", "async": true, "idempotent": true },
+    "read_text": {
+      "args": [{ "name": "file", "ty": "File" }],
+      "return_ty": "Result<String, FileError>",
+      "async": true,
+      "idempotent": true
+    },
+    "save": {
+      "args": [
+        { "name": "file", "ty": "File" },
+        { "name": "name", "ty": "String" }
+      ],
+      "return_ty": "Result<String, FileError>",
+      "async": true,
+      "idempotent": false
+    },
+    "save_text": {
+      "args": [
+        { "name": "text", "ty": "String" },
+        { "name": "name", "ty": "String" }
+      ],
+      "return_ty": "Result<String, FileError>",
+      "async": true,
+      "idempotent": false
+    }
+  },
+  "expressions": {
+    "files": { "ty": "List<File>" },
+    "count": { "ty": "Int" },
+    "path": { "ty": "String" },
+    "chosen": { "ty": "Bool" },
+    "busy": { "ty": "Bool" },
+    "problem": { "ty": "String" }
+  },
+  "host_capabilities": ["files", "dialog"]
+}

@@ -290,7 +290,7 @@ async fn downloads_go_to_scope_temp_dir_and_are_deleted_on_close() {
     let (path, handle) = h.scopes.file_path(&id).unwrap();
     assert!(path.starts_with(h.temp.path().join("scopes")));
     assert_eq!(handle.size, ok.body["size"].as_u64().unwrap());
-    let text = h.scopes.read_text(&id, 1024).await.unwrap();
+    let text = h.scopes.read_text(&id, 1024, None).await.unwrap();
     assert!(text.starts_with("serial,result\n"));
 
     h.scopes.close("run:1");

@@ -84,6 +84,8 @@ export function typeWords(ty: string): string {
   if (t.endsWith("?")) return `${typeWords(t.slice(0, -1))}, can be empty`;
   const list = /^List<(.+)>$/.exec(t);
   if (list) return `list of ${typeWords(list[1]!)}`;
+  const named = /^Behavior<(\w+)>$/.exec(t);
+  if (named) return `a ${named[1]!.toLowerCase()} of the app`;
   return BASIC_TYPES.find(([n]) => n === t)?.[1] ?? t;
 }
 

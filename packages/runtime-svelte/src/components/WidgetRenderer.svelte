@@ -21,8 +21,13 @@
     spanStyleVars,
   } from "../widget-utils.js";
   import { windowShare, type HeightRule } from "../fill-window.js";
+  import { sentence } from "../file-tools.js";
   import { useScale } from "../scale.js";
   import DataTableWidget from "./DataTableWidget.svelte";
+  import FileFieldWidget from "./FileFieldWidget.svelte";
+  import FileListWidget from "./FileListWidget.svelte";
+  import FileViewWidget from "./FileViewWidget.svelte";
+  import FolderBar from "./FolderBar.svelte";
   import LogViewWidget from "./LogViewWidget.svelte";
   import PdfViewWidget from "./PdfViewWidget.svelte";
   import PictureWidget from "./PictureWidget.svelte";
@@ -170,7 +175,7 @@
     return flow.index >= flow.count - 1 ? "done" : "next";
   }
 
-  function handleHtml5Drop(ev: DragEvent) {
+  async function handleHtml5Drop(ev: DragEvent) {
     ev.preventDefault();
     dragOver = false;
     if (designMode || !enabled) return;
@@ -183,17 +188,19 @@
       : [];
     const multiple = asBool(evalProp("multiple"), true);
 
+    // Read here: the browser empties the drop once the handler has returned.
+    const dropped = Array.from(rawFiles).filter((f) => matchesAcceptExtensions(f.name, accept));
+    const keep = runtime.host.fileKeep?.bind(runtime.host);
     const handles: FileHandle[] = [];
-    for (let i = 0; i < rawFiles.length; i++) {
-      const f = rawFiles.item(i);
-      if (!f || !matchesAcceptExtensions(f.name, accept)) continue;
-      handles.push({
+    for (const [i, f] of (multiple ? dropped : dropped.slice(0, 1)).entries()) {
+      // With its content, so the app can show and read it (Studio's Preview, A-60).
+      if (keep) handles.push(keep(f.name, new Uint8Array(await f.arrayBuffer()), f.type || undefined));
+      else handles.push({
         id: `html5-drop-${Date.now()}-${i}`,
         name: f.name,
         size: f.size,
         ...(f.type ? { mime: f.type } : {}),
       });
-      if (!multiple) break;
     }
     if (handles.length > 0) {
       runtime.emitWidgetEvent(widget.id, "dropped", [handles.map(makeFileValue)]);
@@ -556,6 +563,25 @@
 
     {:else if widget.kind === "LogView"}
       <LogViewWidget {widget} {runtime} {rev} rule={heightRule ?? { px: (fixedHeight || 240) * scale() }} />
+
+    {:else if widget.kind === "FileList"}
+      <FileListWidget {widget} {runtime} {rev} {designMode} {enabled} rule={heightRule ?? { px: (fixedHeight || 320) * scale() }} />
+
+    {:else if widget.kind === "FileView"}
+      <FileViewWidget {widget} {runtime} {rev} {designMode} rule={heightRule ?? { px: (fixedHeight || 320) * scale() }} />
+
+    {:else if widget.kind === "FileField"}
+      <FileFieldWidget {widget} {runtime} {rev} {designMode} {enabled} />
+
+    {:else if widget.kind === "FolderField"}
+      {@const label = asText(evalProp("label"), "")}
+      {@const folder = (void rev, runtime.folder(widget.props["folder"]))}
+      {@const view = (void rev, folder?.view() ?? null)}
+      <div class="gembarq-field">
+        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
+        <FolderBar {folder} {view} choose {designMode} disabled={designMode || !enabled} />
+        {#if view?.problem}<span class="gembarq-field-hint" data-tone="danger">{sentence(view.problem)}</span>{/if}
+      </div>
 
     {:else if widget.kind === "FileDropZone"}
       {@const hint = asText(evalProp("hint"), "Drop files here")}

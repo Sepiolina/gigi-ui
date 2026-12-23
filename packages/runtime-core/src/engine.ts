@@ -1,4 +1,4 @@
-import type { HostBridge } from "@gembarq/host-bridge";
+import type { FileFilter, FileHandle, HostBridge } from "@gembarq/host-bridge";
 import type {
   IrAction,
   IrApp,
@@ -39,6 +39,7 @@ import {
   matchesTrigger,
   placeKey,
 } from "./engine-triggers.js";
+import type { FolderAccess } from "./behaviors/folder.js";
 import type { FlowConfirmResult, FlowStepInfo, WidgetInteraction } from "./behaviors/input-flow.js";
 import { AlertQueue, type AlertKind, type AlertView } from "./alerts.js";
 import { SystemClock, type Clock } from "./clock.js";
@@ -537,6 +538,26 @@ export class GembarqRuntime {
     });
   }
 
+  // ---- Folders and files (A-60) ----
+
+  /** The `Folder` that a widget's `folder` setting names, while its scope is open. */
+  folder(expr: IrExpr | undefined): FolderAccess | null {
+    if (expr?.op !== "behavior_ref") return null;
+    const target = expr.scope === "app" ? this.appScope : this.stationScope;
+    return target?.behaviors.get(expr.behavior)?.folder ?? null;
+  }
+
+  /**
+   * Lets the operator pick files in the system's dialog, for the open screen. `null` when they
+   * closed it, or left the screen before it answered.
+   */
+  async pickFiles(filters: readonly FileFilter[], multiple: boolean): Promise<readonly FileHandle[] | null> {
+    const st = this.stationScope;
+    if (!st || st.state !== "active") return null;
+    const files = await this.host.dialogOpen({ scopeId: st.scopeId, epoch: st.epoch, filters, multiple }, st.controller.signal);
+    return this.stationScope === st && files !== null && files.length > 0 ? files : null;
+  }
+
   // ---- Input flows & focus (A-31) ----
 
   /** Flow facts for a widget of the active station, or `null` when it is in no flow. */
@@ -953,6 +974,9 @@ export class GembarqRuntime {
           // A local can only be written while its station is the open one.
           if (place.scope === "local" && this.stationScope !== scope) return;
           this.writeTwoWayBind(place, value);
+        },
+        changed: () => {
+          if (this.isScopeLive(scope)) this.flushUi();
         },
         emit: (event, binders = []) => {
           if (scope.controller.signal.aborted || scope.state !== "active") return;

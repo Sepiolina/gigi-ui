@@ -168,6 +168,10 @@ allowed_dirs = {{ drop_dir = "inbox" }}
 [records]
 dir = "records"
 
+[folders]
+logs = {{ path = "logs", choose = false }}
+archive = {{ path = "archive", write = true }}
+
 [log]
 level = "warn"
 
@@ -178,6 +182,11 @@ api = "debug"
         ),
     )
     .unwrap();
+    for dir in ["logs", "archive"] {
+        std::fs::create_dir_all(temp.path().join(dir)).unwrap();
+    }
+    std::fs::write(temp.path().join("logs/run.csv"), b"12 \xB0C").unwrap();
+    std::fs::write(temp.path().join("logs/notes.txt"), "x").unwrap();
     let (_app, window) = app(temp.path().join("instancer.toml"), temp.path());
 
     let info = call(&window, "boot", json!({})).unwrap();
@@ -328,6 +337,35 @@ api = "debug"
     )
     .unwrap();
     assert_eq!(text, "a,b\r\n");
+
+    // Folders (A-60): listed by name, read by handle, copied where `write` is on.
+    let spec =
+        json!({ "scopeId": "app", "epoch": 0, "folder": "logs", "pattern": "*.csv", "limit": 10 });
+    let page = call(&window, "folder_list", json!({ "spec": spec })).unwrap();
+    assert_eq!(
+        (&page["total"], &page["canChoose"]),
+        (&json!(1), &json!(false))
+    );
+    let log = &page["files"][0];
+    assert_eq!(log["name"], "run.csv");
+    assert!(log["modified"].is_number());
+    let text = call(
+        &window,
+        "file_read_text",
+        json!({ "fileId": log["id"], "maxBytes": 100, "oldPage": "windows-1252" }),
+    )
+    .unwrap();
+    assert_eq!(text, "12 °C");
+    let save = |folder: &str| {
+        let body = json!({ "folder": folder, "fileId": log["id"], "name": "run.csv" });
+        call(&window, "folder_save", body)
+    };
+    assert_eq!(save("archive").unwrap(), "run.csv");
+    assert_eq!(save("archive").unwrap(), "run (2).csv");
+    assert!(save("logs").is_err(), "no write = true");
+    // The PC forbids another folder, so no dialog opens.
+    assert!(call(&window, "folder_choose", json!({ "folder": "logs" })).is_err());
+    call(&window, "folder_default", json!({ "folder": "logs" })).unwrap();
 
     // Documents (A-56): opened by name, read as raw bytes.
     let doc = call(

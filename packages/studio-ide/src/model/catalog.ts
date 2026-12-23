@@ -37,12 +37,16 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
   ProgressBar: { icon: "▰", label: "Progress bar", blurb: "Shows how far along something is", group: "show", mainProps: ["value", "max", "label", "tone"] },
   Image: { icon: "▣", label: "Picture", blurb: "A photo, drawing or logo that comes with the app", group: "show", mainProps: ["src", "alt"] },
   PdfView: { icon: "▤", label: "PDF viewer", blurb: "Shows a PDF, like a work instruction. Operators zoom, drag and search it", group: "show", common: true, mainProps: ["src", "file", "page"] },
+  FileList: { icon: "☰", label: "File list", blurb: "The newest files of a folder, to pick one or tick several", group: "ask", common: true, mainProps: ["folder", "bind", "checked", "choose"] },
+  FileView: { icon: "¶", label: "File viewer", blurb: "Shows what a log or text file says, with search. Lines with words you name stand out", group: "show", mainProps: ["file", "highlight", "follow"] },
   LogView: { icon: "≣", label: "Log", blurb: "A scrolling list of messages", group: "show", mainProps: ["rows", "text"] },
   Button: { icon: "⏺", label: "Button", blurb: "Something to press", group: "ask", common: true, mainProps: ["text", "variant", "tone", "size"] },
   TextInput: { icon: "⌨", label: "Text box", blurb: "The operator types or scans text", group: "ask", common: true, mainProps: ["label", "bind", "placeholder", "pattern"] },
   NumberInput: { icon: "#", label: "Number box", blurb: "The operator enters a number", group: "ask", mainProps: ["label", "bind", "min", "max"] },
   Select: { icon: "▾", label: "Dropdown", blurb: "Pick one option from a list", group: "ask", mainProps: ["label", "bind", "options"] },
   Toggle: { icon: "◐", label: "Switch", blurb: "On or off", group: "ask", mainProps: ["label", "bind"] },
+  FileField: { icon: "▯", label: "File field", blurb: "A Browse button to pick a file from anywhere", group: "ask", mainProps: ["label", "bind", "accept", "placeholder"] },
+  FolderField: { icon: "🗀", label: "Folder field", blurb: "Shows which folder is used, and lets the operator point at another", group: "ask", mainProps: ["label", "folder"] },
   FileDropZone: { icon: "⇩", label: "File drop area", blurb: "Drop files here", group: "ask", mainProps: ["hint", "accept", "multiple"] },
   Grid: { icon: "⊞", label: "Grid", blurb: "Places items in rows of 12 columns", group: "arrange", common: true, mainProps: ["cols", "gap", "padding"] },
   Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side (a row) or stacked (a column)", group: "arrange", mainProps: ["direction", "gap", "align"] },
@@ -251,6 +255,9 @@ const ACTION_WORDS: Readonly<Record<string, string>> = {
   back: "Go back one step in",
   add: "Save a record in",
   export: "Export to CSV:",
+  refresh: "Look for new files in",
+  choose: "Let the operator pick another place for",
+  use_default: "Go back to the usual place of",
 };
 
 /** Actions a new row can do, in the app scope or a station. Calls that wait for an answer are in `forms.ts::askChoices`. */
@@ -485,7 +492,7 @@ export function actionParts(src: string, kindOf: (name: string) => string | unde
       { text: " sound", value: false },
     ];
   }
-  if ((m = /^(\w+)\.(\w+)\(\s*\)$/.exec(s))) {
+  if ((m = /^(?:(?:let\s+_\w*\s*=\s*)?await\s+)?(\w+)\.(\w+)\(\s*\)$/.exec(s))) {
     const verb = ACTION_WORDS[m[2]!];
     if (verb) return [{ text: `${verb} ${nounWords(m[1]!, kindOf(m[1]!))}`, value: false }];
   }
@@ -531,6 +538,18 @@ export function wordParts(words: string): WordPart[] {
   return out;
 }
 
+/** Waiting for a `Folder` or a `CsvReader` (A-60), read before its name. */
+const FILE_WORDS: Readonly<Record<string, string>> = {
+  read: "Read a file with",
+  read_text: "Read the text of a file in",
+  save: "Save a copy of a file in",
+  save_text: "Save text as a file in",
+  refresh: "Look for new files in",
+};
+
+const kindOfName = (view: ViewModel, name: string): string | undefined =>
+  [...view.behaviors, ...view.stations.flatMap((s) => s.behaviors)].find((b) => b.name === name)?.kind;
+
 /** The head of an answer block in words: `match await Mes.login({ … })` → `Ask Mes for “login”`. */
 export function describeHead(head: string, view: ViewModel): string {
   const s = head.trim();
@@ -542,6 +561,8 @@ export function describeHead(head: string, view: ViewModel): string {
     if (view.apis.some((a) => a.name === obj)) return `Ask ${obj} for “${nameWords(name)}”`;
     if (name === "add") return `Save a record in ${nameWords(obj)}`;
     if (name === "export") return `Export ${nameWords(obj)} to a file`;
+    const file = FILE_WORDS[name];
+    if (file) return `${file} ${nounWords(obj, kindOfName(view, obj))}`;
     return `${nameWords(obj)}: “${nameWords(name)}”`;
   }
   m = /^match\s+([\w.]+)$/.exec(s);

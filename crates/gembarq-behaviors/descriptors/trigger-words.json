@@ -10,6 +10,8 @@
   "message": "When {name} gets a message",
   "closed": "When {name} closes",
   "error": "When {name} fails",
+  "picked": "When a file is picked in {name}",
+  "file_opened": "When a file in {name} is double-clicked",
   "file_ready": "When {name} sees a new file",
   "completed": "When {name} is finished",
   "step_changed": "When {name} moves to another step",

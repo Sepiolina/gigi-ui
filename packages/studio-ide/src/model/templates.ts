@@ -7,7 +7,7 @@
 import type { ViewModel } from "@gembarq/ir-types/edit";
 
 export interface ScreenTemplate {
-  readonly id: "counter" | "sign_in" | "scan_confirm" | "list_detail";
+  readonly id: "counter" | "sign_in" | "scan_confirm" | "list_detail" | "log_files";
   readonly title: string;
   readonly blurb: string;
   /** Station name to start from (`SignIn`, then `SignIn2`, …). */
@@ -174,6 +174,53 @@ station $S {
       set local.picked_id = row.id
       set local.picked_name = row.name
       set local.picked_qty = "{row.qty}"
+    }
+  }
+}
+`,
+  },
+  {
+    id: "log_files",
+    title: "Log files",
+    blurb: "Find a log in a folder on the PC and look inside it",
+    station: "LogFiles",
+    source: `station $S {
+  title = "Log files"
+
+  local {
+    file: File? = none
+  }
+
+  behaviors {
+    Folder logs {
+      folder: "logs",
+      pattern: "*.log;*.txt;*.csv",
+      every: 10s,
+    }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 24) {
+      Heading(text: "Log files", span: 12)
+      FileList#files(
+        folder: logs,
+        bind: local.file,
+        choose: true,
+        fill: true,
+        span: { sm: 12, lg: 5 },
+      )
+      FileView#text(
+        file: local.file,
+        highlight: ["ERROR", "FAIL"],
+        fill: true,
+        span: { sm: 12, lg: 7 },
+      )
+    }
+  }
+
+  events {
+    on logs.error(err) {
+      toast.error("The logs cannot be read: {err.message}")
     }
   }
 }

@@ -1,10 +1,13 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
+import { oldCodePage } from "./code-page.js";
 import type {
   DialogOpenSpec,
   DialogSaveAsSpec,
   DocumentInfo,
   DocumentSource,
   FileHandle,
+  FolderListSpec,
+  FolderPage,
   HostBridge,
   HttpErrorValue,
   HttpRequestSpec,
@@ -259,7 +262,7 @@ export class TauriHost implements HostBridge {
   async fileReadText(fileId: string, maxBytes: number, signal: AbortSignal): Promise<string> {
     await this.queue;
     if (signal.aborted) throw new Error("cancelled");
-    return this.call<string>("file_read_text", { fileId, maxBytes });
+    return this.call<string>("file_read_text", { fileId, maxBytes, oldPage: oldCodePage() });
   }
 
   async documentOpen(source: DocumentSource, signal: AbortSignal): Promise<DocumentInfo> {
@@ -315,7 +318,7 @@ export class TauriHost implements HostBridge {
     this.call<void>("log", { level, fields }).catch(() => undefined);
   }
 
-  /** Runs a records command; host errors (plain strings over IPC) become `Error`s. */
+  /** Runs a records or folder command; host errors (plain strings over IPC) become `Error`s. */
   private async records<T>(
     cmd: string,
     args: Record<string, unknown>,
@@ -344,5 +347,21 @@ export class TauriHost implements HostBridge {
 
   fileCreateText(spec: TextFileSpec, signal: AbortSignal): Promise<FileHandle> {
     return this.records<FileHandle>("file_create_text", { spec }, signal);
+  }
+
+  folderList(spec: FolderListSpec, signal: AbortSignal): Promise<FolderPage> {
+    return this.records<FolderPage>("folder_list", { spec }, signal);
+  }
+
+  folderChoose(folder: string, signal: AbortSignal): Promise<boolean> {
+    return this.records<boolean>("folder_choose", { folder }, signal);
+  }
+
+  folderDefault(folder: string, signal: AbortSignal): Promise<void> {
+    return this.records<void>("folder_default", { folder }, signal);
+  }
+
+  folderSave(folder: string, fileId: string, name: string, signal: AbortSignal): Promise<string> {
+    return this.records<string>("folder_save", { folder, fileId, name }, signal);
   }
 }

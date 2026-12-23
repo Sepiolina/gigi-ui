@@ -107,6 +107,9 @@ pub enum DiagnosticCode {
     /// texts written in place, `alert.unlock` at least one code, and a `match` on the answer can
     /// only name buttons the alert has (A-54).
     E2051,
+    /// A `Folder` or `CsvReader` is set up wrong: the folder is not a plain name, or `rows` is not
+    /// a state list of records that cells can fill (A-60).
+    E2053,
     /// `theme = "…"` names a look that does not exist; the app runs with the standard one (A-55).
     W2052,
 
@@ -198,6 +201,7 @@ impl DiagnosticCode {
             Self::W2045 => "W2045",
             Self::E2050 => "E2050",
             Self::E2051 => "E2051",
+            Self::E2053 => "E2053",
             Self::W2052 => "W2052",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
@@ -264,6 +268,7 @@ impl DiagnosticCode {
         Self::W2045,
         Self::E2050,
         Self::E2051,
+        Self::E2053,
         Self::W2052,
         Self::E3001,
         Self::W3002,

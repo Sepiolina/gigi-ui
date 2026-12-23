@@ -1573,6 +1573,7 @@ dependencies = [
  "async-trait",
  "base64 0.23.1",
  "bytes",
+ "encoding_rs",
  "futures-util",
  "gembarq-behaviors",
  "gembarq-ir",

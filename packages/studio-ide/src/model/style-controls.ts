@@ -48,8 +48,17 @@ const TEXT_ALIGN: readonly StyleOption[] = [
   { label: "Right", src: '"right"', glyph: "⇥" },
 ];
 
+/** Which files a folder shows (A-60). */
+const FILE_PATTERNS: readonly StyleOption[] = [
+  { label: "CSV files", src: '"*.csv"' },
+  { label: "Logs and text", src: '"*.log;*.txt"' },
+  { label: "Logs, text and CSV", src: '"*.log;*.txt;*.csv"' },
+  { label: "PDF files", src: '"*.pdf"' },
+];
+
 /** The visual control for setting `name` of type `ty` on a `kind` widget, or `null` for a text field only. */
 export function styleControl(name: string, ty: string | undefined, kind?: string): StyleControl | null {
+  if (name === "pattern" && (kind === "Folder" || kind === "FileWatcher")) return { kind: "list", options: FILE_PATTERNS };
   if (name === "pattern") return { kind: "list", options: PATTERN_PRESETS };
   const bare = (ty ?? "").replace(/^Expr<(.*)>$/, "$1");
   if (kind === "Flex" && name === "direction") {

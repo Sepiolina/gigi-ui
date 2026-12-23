@@ -50,6 +50,11 @@ export interface MockScenarioFile {
   /** Optional `config` values for the preview (keys of the app's `config` block). */
   readonly config?: Readonly<Record<string, unknown>>;
   /**
+   * Optional files of the app's folders, newest first (A-60). A `/` puts a file in a folder inside:
+   * `{ "tester_logs": { "SN-1.csv": "Step,Value\n…", "line2/SN-2.csv": "…" } }`.
+   */
+  readonly folders?: Readonly<Record<string, Readonly<Record<string, string>>>>;
+  /**
    * Optional rows a `RecordStore` file starts with in Preview, oldest first:
    * `{ "torque_checks": [{ "serial": "A1", "torque": 1.2 }] }` (A-44).
    */
@@ -88,6 +93,7 @@ export type MockActivity =
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
   | { readonly kind: "dialog"; readonly detail: string }
+  | { readonly kind: "folder"; readonly detail: string }
   | { readonly kind: "records"; readonly detail: string };
 
 /** Options for constructing [`MockHost`]. */
@@ -103,6 +109,8 @@ export interface MockHostOptions {
   readonly sample?: (api: string, endpoint: string) => MockResponseRule | undefined;
   /** Asked for every call that has no forced answer (A-52). */
   readonly live?: LiveRoute;
+  /** Text for a made-up file with this name, for folders the scenario file does not mention (A-60). */
+  readonly sampleFile?: (name: string) => string;
   /** Bytes of a file in the project's `assets` folder, or `null` if it is not there (A-56). */
   readonly asset?: (path: string) => Promise<Uint8Array | null>;
   /** Default files returned when `dialogOpen` is called without an override. */

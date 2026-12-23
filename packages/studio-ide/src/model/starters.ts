@@ -3,8 +3,9 @@
  * click, and pieces that come ready to use: a button has a name events can use, a text box
  * keeps what is typed.
  */
-import type { StateFieldSpec, StationView, ViewModel, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
+import type { BehaviorSpec, StateFieldSpec, StationView, ViewModel, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
 import { eachWidget } from "./catalog.js";
+import { behaviorsOf } from "./folders.js";
 import { cleanAppName } from "./project.js";
 import { freeName, instantiate, type ScreenTemplate } from "./templates.js";
 
@@ -22,6 +23,10 @@ const PIECE_NAMES: Readonly<Record<string, string>> = {
   FileDropZone: "drop_zone",
   Tabs: "tabs",
   PdfView: "pdf_viewer",
+  FileList: "files",
+  FileField: "file_box",
+  FolderField: "folder_box",
+  FileView: "file_viewer",
 };
 
 /** The value an input keeps, by widget kind: its type and what it starts as. */
@@ -29,6 +34,7 @@ const INPUT_VALUES: Readonly<Record<string, { readonly typeSrc: string; readonly
   TextInput: { typeSrc: "String", initSrc: '""', label: "Text box" },
   NumberInput: { typeSrc: "Float", initSrc: "0.0", label: "Number box" },
   Toggle: { typeSrc: "Bool", initSrc: "false", label: "Switch" },
+  FileField: { typeSrc: "File?", initSrc: "none", label: "File" },
 };
 
 /** Source of a new app whose only screen is `t`. */
@@ -62,10 +68,49 @@ export function pieceName(kind: string, view: ViewModel, s: StationView): string
   return base ? freeName(base, namesTaken(view, s)) : null;
 }
 
-/** A new piece ready to insert, and the value to add first so an input keeps what is typed. */
-export function readyPiece(spec: WidgetSpec, view: ViewModel, s: StationView): { widget: WidgetSpec; field: StateFieldSpec | null } {
+/** A new piece with what it needs to work at once: a value to keep, a folder to look in. */
+export interface ReadyPiece {
+  readonly widget: WidgetSpec;
+  readonly field: StateFieldSpec | null;
+  readonly behavior?: BehaviorSpec;
+}
+
+/** A file piece (A-60), tied to a folder and to the picked file of the screen, both made if missing. */
+function filePiece(spec: WidgetSpec, name: string, view: ViewModel, s: StationView): ReadyPiece {
+  const taken = namesTaken(view, s);
+  taken.add(name);
+  const props = [...(spec.props ?? [])].filter((p) => !["folder", "bind", "file"].includes(p.name));
+  let field: StateFieldSpec | null = null;
+  let behavior: BehaviorSpec | undefined;
+  if (spec.kind === "FolderField") props.unshift({ name: "label", exprSrc: '"Folder"' });
+  if (spec.kind !== "FileView") {
+    let folder = behaviorsOf(view, s, "Folder")[0]?.name;
+    if (!folder) {
+      folder = freeName("logs", taken);
+      taken.add(folder);
+      behavior = { kind: "Folder", name: folder, props: [{ name: "folder", exprSrc: '"logs"' }] };
+    }
+    props.unshift({ name: "folder", exprSrc: folder });
+  }
+  if (spec.kind !== "FolderField") {
+    // A list and a viewer on one screen share the file, so picking one shows it.
+    const used = spec.kind === "FileList" ? new Set(eachWidget(s.widgets).filter((w) => w.kind === "FileList").flatMap((w) => w.props.filter((p) => p.name === "bind").map((p) => p.exprSrc))) : new Set<string>();
+    let src = s.locals.filter((f) => f.typeSrc.replace(/\s/g, "") === "File?").map((f) => `local.${f.name}`).find((x) => !used.has(x));
+    if (!src) {
+      const file = freeName("file", taken);
+      src = `local.${file}`;
+      field = { name: file, typeSrc: "File?", initSrc: "none" };
+    }
+    props.push({ name: spec.kind === "FileView" ? "file" : "bind", exprSrc: src });
+  }
+  return { widget: { ...spec, id: name, props }, field, ...(behavior ? { behavior } : {}) };
+}
+
+/** A new piece ready to insert, and what to add with it so that it works. */
+export function readyPiece(spec: WidgetSpec, view: ViewModel, s: StationView): ReadyPiece {
   const name = spec.id ? null : pieceName(spec.kind, view, s);
   if (!name) return { widget: spec, field: null };
+  if (spec.kind === "FileList" || spec.kind === "FolderField" || spec.kind === "FileView") return filePiece(spec, name, view, s);
   const value = INPUT_VALUES[spec.kind];
   if (!value) return { widget: { ...spec, id: name }, field: null };
   const own = (spec.props ?? []).filter((p) => p.name !== "label" && p.name !== "bind");
@@ -76,7 +121,7 @@ export function readyPiece(spec: WidgetSpec, view: ViewModel, s: StationView): {
 }
 
 /** How many of a grid's 12 columns a new piece takes; without this it would get just one. */
-const PIECE_SPAN: Readonly<Record<string, number>> = { Button: 4, Badge: 4, Toggle: 4, TextInput: 6, NumberInput: 6, Select: 6 };
+const PIECE_SPAN: Readonly<Record<string, number>> = { Button: 4, Badge: 4, Toggle: 4, TextInput: 6, NumberInput: 6, Select: 6, FileField: 6 };
 
 /** `spec` with a width that suits it, for a piece put in a grid. */
 export function withSpan(spec: WidgetSpec): WidgetSpec {
@@ -110,6 +155,8 @@ export function wordsProp(kind: string): "text" | "label" | "title" | null {
     case "NumberInput":
     case "Select":
     case "Toggle":
+    case "FileField":
+    case "FolderField":
       return "label";
     case "Panel":
       return "title";
@@ -126,6 +173,8 @@ export const MAIN_TRIGGER: Readonly<Record<string, { readonly trigger: string; r
   Select: { trigger: "changed", binders: "(value)", label: "When it changes…" },
   Toggle: { trigger: "changed", binders: "(value)", label: "When it changes…" },
   DataTable: { trigger: "row_selected", binders: "(row)", label: "When a row is picked…" },
+  FileList: { trigger: "picked", binders: "(file)", label: "When a file is picked…" },
+  FileField: { trigger: "picked", binders: "(file)", label: "When a file is picked…" },
   FileDropZone: { trigger: "dropped", binders: "(files)", label: "When files are dropped…" },
 };
 

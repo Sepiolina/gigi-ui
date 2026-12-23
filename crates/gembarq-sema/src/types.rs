@@ -202,6 +202,9 @@ pub enum Ty {
     /// Reference to a named widget of the enclosing station (valid only where a descriptor
     /// expects `Widget`, e.g. `InputFlow { steps: [badge, line] }`).
     Widget,
+    /// Reference to a behavior of this kind (valid only where a descriptor expects
+    /// `Behavior<Kind>`, e.g. `FileList(folder: logs)`, A-60).
+    Behavior(String),
     /// Type error / unresolved placeholder (suppresses cascading diagnostics).
     Error,
 }
@@ -276,6 +279,7 @@ impl Ty {
             Self::Auth => "Auth".to_string(),
             Self::Span => "Int | { sm?: Int, md?: Int, lg?: Int }".to_string(),
             Self::Widget => "Widget".to_string(),
+            Self::Behavior(kind) => kind.clone(),
             Self::Error => "<error>".to_string(),
         }
     }
@@ -453,6 +457,12 @@ pub fn parse_descriptor_ty(raw: &str) -> Ty {
     }
     if s.starts_with("Map<") && s.ends_with('>') {
         return Ty::Map(Box::new(parse_descriptor_ty(&s[4..s.len() - 1])));
+    }
+    if let Some(kind) = s
+        .strip_prefix("Behavior<")
+        .and_then(|k| k.strip_suffix('>'))
+    {
+        return Ty::Behavior(kind.trim().to_string());
     }
     if s.starts_with("Result<") && s.ends_with('>') {
         let inner = &s[7..s.len() - 1];

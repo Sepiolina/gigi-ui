@@ -214,6 +214,9 @@
   const scale = $derived(zoom === "fit" ? fitScale : zoom);
 
   /** The app draws its sizes this much larger or smaller on this screen (A-58). */
+  /** How tall the app draws itself; a screen with more on it than fits is shown whole (A-60). */
+  let appHeight = $state(0);
+  const frameHeight = $derived(Math.max(bp.height, appHeight));
   const drawn = $derived(screenScale(bp.width, bp.height));
 
   function zoomBy(dir: 1 | -1): void {
@@ -375,7 +378,7 @@
     // Each choice changes the piece's size; the panel under the pointer stays where it is.
     if (setupOpen) return barWas;
     const picked = { left: selBox.left, top: selBox.top, right: selBox.left + selBox.width, bottom: selBox.top + selBox.height };
-    return (barWas = barSpot(picked, otherBoxes, { width: barSize.width || 360, height: barSize.height || 38 }, { width: bp.width * scale, height: bp.height * scale }));
+    return (barWas = barSpot(picked, otherBoxes, { width: barSize.width || 360, height: barSize.height || 38 }, { width: bp.width * scale, height: frameHeight * scale }));
   });
 
   function measureOthers(picked: WidgetView): void {
@@ -418,10 +421,27 @@
     const el = elFor(selectedWidget.id);
     measureOthers(selectedWidget.w);
     selBox = el ? rel(el.getBoundingClientRect()) : null;
+    if (el && selected !== revealed) {
+      revealed = selected;
+      reveal(el);
+    }
+  }
+
+  /** The piece the canvas was scrolled to last. */
+  let revealed: string | null = null;
+
+  /** Scrolls a piece picked in the outline, or added further down, into view. */
+  function reveal(el: HTMLElement): void {
+    if (!stageEl) return;
+    const stage = stageEl.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    const seen = Math.min(box.bottom, stage.bottom) - Math.max(box.top, stage.top);
+    if (stage.height === 0 || seen >= Math.min(box.height, 80)) return;
+    stageEl.scrollBy({ top: box.top - stage.top - Math.max(24, (stage.height - box.height) / 2) });
   }
 
   $effect(() => {
-    void [rev, scale, bp, allScreens, selectedWidget, runtime, flows, problems?.placed, looseIds];
+    void [rev, scale, bp, appHeight, allScreens, selectedWidget, runtime, flows, problems?.placed, looseIds];
     void tick().then(() => requestAnimationFrame(measure));
   });
 
@@ -551,7 +571,8 @@
     const first = s.widgets.length === 0 && !DROP_CONTAINERS.has(widget.kind);
     notice = await store.asOneStep(`Add ${widgetInfo(spec.kind).label.toLowerCase()}`, async () => {
       const err = await run({ kind: "insert_widget", parent, index, widget: first ? firstGrid(widget) : widget });
-      return err ?? (field ? await run({ kind: "upsert_state_field", scope: { station: s.name }, field }) : null);
+      const kept = err ?? (field ? await run({ kind: "upsert_state_field", scope: { station: s.name }, field }) : null);
+      return kept ?? (ready.behavior ? await run({ kind: "upsert_behavior", scope: { station: s.name }, behavior: ready.behavior }) : null);
     });
     if (notice) return;
     const now = store.snapshot.view.stations.find((x) => x.name === s.name);
@@ -795,26 +816,33 @@
       onpointerenter={() => (overStage = true)}
       onpointerleave={() => (overStage = false)}
     >
-      <div class="stage-content" bind:this={contentEl} style:width="{bp.width * scale}px" style:height="{bp.height * scale}px">
+      <div class="stage-content" bind:this={contentEl} style:width="{bp.width * scale}px" style:height="{frameHeight * scale}px">
         <div
           class="frame"
           bind:this={frameEl}
           style:width="{bp.width}px"
-          style:height="{bp.height}px"
+          style:height="{frameHeight}px"
           style:transform="scale({scale})"
           data-breakpoint={bp.id}
-          data-gembarq-window
           onpointerdowncapture={onFramePointerDown}
           role="presentation"
         >
           {#if runtime}
-            {#key runtime}
-              <GembarqApp {runtime} designMode={true} />
-            {/key}
+            <!-- The window keeps the size of the screen, so heights that follow it are as on the PC. -->
+            <div class="frame-window" style:height="{bp.height}px" data-gembarq-window>
+              <div class="frame-app" bind:offsetHeight={appHeight}>
+                {#key runtime}
+                  <GembarqApp {runtime} designMode={true} />
+                {/key}
+              </div>
+            </div>
           {:else if !ir}
             <p class="canvas-empty muted">Building…</p>
           {/if}
         </div>
+        {#if frameHeight > bp.height + 1}
+          <div class="fold" style:top="{bp.height * scale}px"><span>The {bp.width} × {bp.height} screen ends here</span></div>
+        {/if}
         {#if !dragging}
           {#each stepBadges as b (b.key)}
             <span class="step-badge" data-flow-index={b.flowIndex % 3} style:left="{b.left}px" style:top="{b.top}px" title={b.title} aria-label={b.title}>{b.label}</span>

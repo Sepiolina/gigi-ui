@@ -4,6 +4,7 @@ import type { AlertKind } from "./alerts.js";
 import type { Clock } from "./clock.js";
 import type { TraceLog } from "./trace.js";
 import type { RuntimeValue } from "./value.js";
+import type { FolderAccess } from "./behaviors/folder.js";
 import type { WidgetInteraction } from "./behaviors/input-flow.js";
 
 /**
@@ -157,6 +158,8 @@ export interface BehaviorContext {
    * and `change` events fire. Ignored once the behavior's scope has closed.
    */
   writeBind(prop: string, value: RuntimeValue): void;
+  /** Draws the screen again, because one of the behavior's expressions changed by itself (A-60). */
+  changed?(): void;
   /** Emits a behavior trigger into the runtime dispatcher FIFO. */
   emit(event: string, binders?: readonly RuntimeValue[]): void;
 }
@@ -171,6 +174,8 @@ export interface BehaviorInstance {
   dispose?(): void;
   /** Widget interaction hooks offered to renderers (`InputFlow`). */
   readonly interaction?: WidgetInteraction;
+  /** What `FileList` and `FolderField` use of a `Folder` (A-60). */
+  readonly folder?: FolderAccess;
 }
 
 /** Plugin contract for a behavior kind (`Timer`, `KeyInput`, `HttpStream`, …). */

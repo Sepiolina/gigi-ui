@@ -1,0 +1,33 @@
+app "Folder errors" version "0.1.0" start Main
+
+type Line = { serial: String, tags: List<String> }
+
+station Main {
+  local {
+    lines: List<Line> = []
+    names: List<String> = []
+    text: String = "x"
+  }
+
+  behaviors {
+    Folder path { folder: "D:/Logs" }
+    Folder moving { folder: "logs_{local.text}" }
+    CsvReader tagged { rows: local.lines }
+    CsvReader plain { rows: local.names }
+    CsvReader fixed { rows: [] }
+    Timer clock { every: 5s }
+  }
+
+  layout {
+    FileList(folder: clock)
+    FileList(folder: "logs")
+    FolderField(folder: path)
+    Text(text: "{len(local.lines)} {len(local.names)} {moving.path} {tagged.count} {plain.count} {fixed.count}")
+  }
+
+  events {
+    on clock.tick {
+      log.info("tick")
+    }
+  }
+}

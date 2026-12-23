@@ -251,6 +251,70 @@
       }
     },
     {
+      "kind": "FileField",
+      "noun": { "word": "file field", "also": ["file"] },
+      "container": false,
+      "provides_row": false,
+      "host_capabilities": ["files", "dialog"],
+      "props": {
+        "label": { "ty": "String", "required": false, "doc": "Text shown with the field." },
+        "bind": { "ty": "File?", "required": false, "writes": true, "doc": "Where the picked file goes, such as local.report. Its type is File?." },
+        "accept": { "ty": "List<String>", "required": false, "doc": "File types it takes, such as [\".csv\", \".xlsx\"]." },
+        "placeholder": { "ty": "String", "required": false, "doc": "Text shown while no file is picked." }
+      },
+      "triggers": {
+        "picked": { "binders": [{ "name": "file", "ty": "File" }] }
+      }
+    },
+    {
+      "kind": "FolderField",
+      "noun": { "word": "folder field", "also": ["folder"] },
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "label": { "ty": "String", "required": false, "doc": "Text shown with the field." },
+        "folder": { "ty": "Behavior<Folder>", "required": true, "doc": "The Folder it is for, by its name in behaviors." }
+      },
+      "triggers": {}
+    },
+    {
+      "kind": "FileList",
+      "noun": { "word": "file list", "also": ["files", "list"] },
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "folder": { "ty": "Behavior<Folder>", "required": true, "doc": "The Folder whose files it lists, by its name in behaviors." },
+        "bind": { "ty": "File?", "required": false, "writes": true, "doc": "Where the picked file goes, such as local.file. Its type is File?. A FileView can show it." },
+        "checked": { "ty": "List<File>", "required": false, "writes": true, "doc": "Adds boxes to tick several files, such as local.files. Its type is List<File>." },
+        "choose": { "ty": "Bool", "required": false, "default": false, "doc": "Lets the operator point at another folder. A button brings the usual one back." },
+        "search": { "ty": "Bool", "required": false, "default": true, "doc": "Shows a box to search by name, and buttons for today and the last 7 days." },
+        "empty": { "ty": "String", "required": false, "doc": "Text shown when there are no files." },
+        "fill": { "ty": "Bool", "required": false, "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it." },
+        "size": { "ty": "Size", "required": false, "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it." },
+        "height": { "ty": "Int", "required": false, "doc": "A fixed height in pixels. It is used instead of fill and size." }
+      },
+      "triggers": {
+        "picked": { "binders": [{ "name": "file", "ty": "File" }] },
+        "file_opened": { "binders": [{ "name": "file", "ty": "File" }] }
+      }
+    },
+    {
+      "kind": "FileView",
+      "noun": { "word": "file viewer", "also": ["text", "viewer"] },
+      "container": false,
+      "provides_row": false,
+      "host_capabilities": ["files"],
+      "props": {
+        "file": { "ty": "File?", "required": true, "doc": "The text file to show, such as local.file. Works for .log, .txt, .csv and other text." },
+        "highlight": { "ty": "List<String>", "required": false, "doc": "Lines with one of these words stand out in red, such as [\"FAIL\", \"ERROR\"]." },
+        "follow": { "ty": "Bool", "required": false, "default": false, "doc": "Stays at the end and shows new lines while the file grows." },
+        "fill": { "ty": "Bool", "required": false, "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it." },
+        "size": { "ty": "Size", "required": false, "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it." },
+        "height": { "ty": "Int", "required": false, "doc": "A fixed height in pixels. It is used instead of fill and size." }
+      },
+      "triggers": {}
+    },
+    {
       "kind": "ProgressBar",
       "container": false,
       "provides_row": false,

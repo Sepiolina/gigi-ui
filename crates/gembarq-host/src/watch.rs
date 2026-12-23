@@ -343,9 +343,15 @@ fn can_open_exclusively(path: &Path) -> bool {
     std::fs::File::open(path).is_ok()
 }
 
-/// Case-insensitive glob with `*` and `?` (file names only).
+/// Case-insensitive glob with `*` and `?` (file names only). `;` separates several patterns, as in
+/// `*.csv;*.txt` (A-60).
 #[must_use]
-pub fn glob_match(pattern: &str, name: &str) -> bool {
+pub fn glob_match(patterns: &str, name: &str) -> bool {
+    let mut all = patterns.split(';').map(str::trim).filter(|p| !p.is_empty());
+    all.any(|p| glob_one(p, name))
+}
+
+fn glob_one(pattern: &str, name: &str) -> bool {
     let p: Vec<char> = pattern.to_lowercase().chars().collect();
     let n: Vec<char> = name.to_lowercase().chars().collect();
     let (mut pi, mut ni) = (0, 0);

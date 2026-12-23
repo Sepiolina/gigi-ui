@@ -3,6 +3,7 @@ import { DocumentStore } from "../document/store.js";
 import { LocalEngineClient } from "../engine/client.js";
 import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
 import { barSpot } from "./canvas.js";
+import { behaviorsOf, behaviorType, folderName, folderSetup, savesIn } from "./folders.js";
 import { addableToApp } from "./outline.js";
 import { eventOf, fillScreen, firstGrid, isBlank, plainWords, readyPiece, starterAppSource, withSpan, wordsSrc } from "./starters.js";
 import { SCREEN_TEMPLATES } from "./templates.js";
@@ -100,6 +101,34 @@ describe.runIf(wasmAvailable)("ready-made screens and pieces compile (A-53)", ()
     store.undo();
     await store.settled();
     expect(store.text).toBe(BLANK);
+  });
+
+  it("adds a file list with its folder, and a viewer that shows the picked file (A-60)", async () => {
+    const store = await DocumentStore.open(engine(), "file:///f.gembarq", BLANK);
+    const at = () => store.snapshot.view.stations[0]!;
+    for (const kind of ["FileList", "FileView", "FolderField"]) {
+      const { widget, field, behavior } = readyPiece({ kind }, store.snapshot.view, at());
+      expect([field !== null, behavior !== undefined], kind).toEqual(kind === "FileList" ? [true, true] : [false, false]);
+      if (field) await store.command({ kind: "upsert_state_field", scope: { station: "Main" }, field });
+      if (behavior) await store.command({ kind: "upsert_behavior", scope: { station: "Main" }, behavior });
+      await store.command({ kind: "insert_widget", parent: at().node, index: at().widgets.length, widget });
+    }
+    expect(store.text).toContain('Folder logs { folder: "logs" }');
+    expect(store.text).toContain("FileList#files(folder: logs, bind: local.file)");
+    expect(store.text).toContain("file: local.file");
+    expect(problems(store.snapshot).filter((p) => p.startsWith("error"))).toEqual([]);
+    // A second list keeps its own file.
+    expect(readyPiece({ kind: "FileList" }, store.snapshot.view, at()).field).toEqual({ name: "file2", typeSrc: "File?", initSrc: "none" });
+  });
+
+  it("writes the lines each client PC needs for a folder (A-60)", async () => {
+    const source = readRepoFile("examples/log_files.gembarq");
+    const { view } = await engine().open("file:///l.gembarq", source);
+    const [logs, archive] = behaviorsOf(view, view.stations[0]!, "Folder");
+    expect([folderName(logs!), savesIn(source, logs!), savesIn(source, archive!)]).toEqual(["tester_logs", false, true]);
+    expect(folderSetup("tester_logs", false)).toBe("[folders]\ntester_logs = 'D:\\tester_logs'");
+    expect(folderSetup("log_archive", true)).toBe("[folders]\nlog_archive = { path = 'D:\\log_archive', write = true }");
+    expect([behaviorType("Behavior<Folder>"), behaviorType("String")]).toEqual(["Folder", null]);
   });
 
   it("finds the event of a button, and what an app does not have yet", async () => {

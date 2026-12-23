@@ -197,6 +197,17 @@ export type IrExpr =
     }
   | {
       /**
+       * Behavior ID within `scope`.
+       */
+      behavior: number;
+      op: "behavior_ref";
+      /**
+       * Behavior owning scope.
+       */
+      scope: IrBehaviorScope;
+    }
+  | {
+      /**
        * API ID.
        */
       api: number;

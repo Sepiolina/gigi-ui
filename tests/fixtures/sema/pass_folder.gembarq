@@ -1,0 +1,82 @@
+app "Folder" version "0.1.0" start Main {
+  lang = 1
+}
+
+type Line = { at as "Time": Timestamp, serial as "Serial": String, torque: Float?, ok: Bool }
+
+global {
+  report: String = ""
+}
+
+behaviors {
+  Folder logs {
+    folder: "tester_logs",
+    pattern: "*.csv;*.txt",
+    subfolders: true,
+    show: 50,
+    every: 10s,
+  }
+}
+
+events {
+  on logs.error(err) {
+    toast.warn(err.message)
+  }
+}
+
+station Main {
+  local {
+    file: File? = none
+    other: File? = none
+    ticked: List<File> = []
+    lines: List<Line> = []
+  }
+
+  behaviors {
+    CsvReader csv { rows: local.lines, separator: ";", show: 100 }
+  }
+
+  layout {
+    FolderField(label: "Folder", folder: logs)
+    FileList#files(folder: logs, bind: local.file, checked: local.ticked, choose: true, fill: true)
+    FileField#extra(label: "Another file", bind: local.other, accept: [".csv"])
+    FileView(file: local.file ?? local.other, highlight: ["FAIL"], follow: true, height: 200)
+    Text(
+      text: "{logs.count} files in {logs.path}, {len(local.lines)} lines, {len(local.ticked)} ticked {logs.problem}",
+      visible: not logs.busy and not logs.chosen,
+    )
+    Button#save(text: "Save report")
+    Text(text: global.report)
+  }
+
+  events {
+    on files.picked(file) drop_if_busy {
+      match await csv.read(file) {
+        Ok(n) => log.info("{file.folder}/{file.name}: {n} lines, {csv.count}")
+        Err(e) => toast.error(e.message)
+      }
+    }
+
+    on files.file_opened(file) drop_if_busy {
+      match await logs.read_text(file) {
+        Ok(text) => set global.report = text
+        Err(e) => toast.error(e.message)
+      }
+    }
+
+    on extra.picked(file) {
+      set global.report = format_time(file.modified ?? now(), "HH:mm")
+    }
+
+    on save.click drop_if_busy {
+      let changed = await logs.choose()
+      when not changed {
+        await logs.use_default()
+      }
+      match await logs.save_text(global.report, "report.txt") {
+        Ok(name) => toast.success("Saved as {name}")
+        Err(e) => toast.error(e.message)
+      }
+    }
+  }
+}

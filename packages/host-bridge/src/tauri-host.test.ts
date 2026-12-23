@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { clearMocks, mockIPC } from "@tauri-apps/api/mocks";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { oldCodePage } from "./code-page.js";
 import { TauriHost, type OsDropEvent, type PkgUpdate } from "./tauri-host.js";
 import type { HttpRequestSpec, SseEvent, WatchEvent } from "./types.js";
 
@@ -48,6 +49,10 @@ function spec(reqId: number): HttpRequestSpec {
 }
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
+
+it("knows the old code page of a PC by its language (A-60)", () => {
+  expect(["th-TH", "ja", "zh-CN", "zh-TW", "en-US", ""].map((l) => oldCodePage(l))).toEqual(["windows-874", "shift_jis", "gbk", "big5", "windows-1252", "windows-1252"]);
+});
 
 describe("TauriHost", () => {
   let calls: Call[];
@@ -198,7 +203,23 @@ describe("TauriHost", () => {
       ),
     ).toEqual({ tag: "Saved", name: "out.csv" });
     expect(await host.fileReadText("f-9", 1024, signal)).toBe("a,b");
-    expect(calls.at(-1)?.args).toEqual({ fileId: "f-9", maxBytes: 1024 });
+    expect(calls.at(-1)?.args).toEqual({ fileId: "f-9", maxBytes: 1024, oldPage: "windows-1252" });
+
+    // Folders (A-60).
+    const page = { path: "D:\\Logs", chosen: false, canChoose: true, total: 1, files: [file] };
+    handlers.folder_list = () => page;
+    handlers.folder_choose = () => true;
+    handlers.folder_save = () => "report (2).csv";
+    const list = { scopeId: "app", epoch: 0, folder: "logs", subfolders: false, limit: 200 };
+    expect(await host.folderList(list, signal)).toEqual(page);
+    expect(calls.at(-1)?.args).toEqual({ spec: list });
+    expect(await host.folderChoose("logs", signal)).toBe(true);
+    await host.folderDefault("logs", signal);
+    expect(calls.at(-1)).toEqual({ cmd: "plugin:gembarq-host|folder_default", args: { folder: "logs" } });
+    expect(await host.folderSave("archive", "f-9", "report.csv", signal)).toBe("report (2).csv");
+    expect(calls.at(-1)?.args).toEqual({ folder: "archive", fileId: "f-9", name: "report.csv" });
+    handlers.folder_save = () => Promise.reject("the folder is read-only");
+    await expect(host.folderSave("archive", "f-9", "report.csv", signal)).rejects.toThrow("the folder is read-only");
 
     // Documents (A-56).
     handlers.document_open = () => ({ id: "asset:wi/a.pdf", name: "a.pdf", size: 3 });

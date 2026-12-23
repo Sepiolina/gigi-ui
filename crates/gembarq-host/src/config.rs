@@ -10,6 +10,7 @@ use std::time::Duration;
 use serde::Deserialize;
 
 use crate::duration::parse_duration;
+use crate::folders::FolderConfig;
 use crate::logging::{LogConfig, RawLog};
 
 /// Configuration error with a message suitable for the Instancer boot error screen.
@@ -43,6 +44,8 @@ pub struct InstancerConfig {
     pub profiles: BTreeMap<String, ProfileConfig>,
     /// Folders that `FileWatcher` may watch, by `config` key.
     pub watch: WatchConfig,
+    /// Folders the app may list, by name (`[folders]`, A-60).
+    pub folders: BTreeMap<String, FolderConfig>,
     /// Logging (`[log]`, A-38).
     pub log: LogConfig,
     /// Where `RecordStore` keeps its files (`[records] dir`, A-44).
@@ -210,6 +213,8 @@ struct RawConfig {
     #[serde(default)]
     watch: RawWatch,
     #[serde(default)]
+    folders: BTreeMap<String, RawFolder>,
+    #[serde(default)]
     log: RawLog,
     #[serde(default)]
     records: RawRecords,
@@ -251,6 +256,31 @@ struct RawProfile {
     bearer: Option<String>,
     ca_file: Option<String>,
     proxy: Option<String>,
+}
+
+/// `name = 'D:\Logs'`, or a table to also set what is allowed there.
+#[derive(Deserialize)]
+#[serde(
+    untagged,
+    expecting = "a folder in quotes, or { path = '…', write = true, choose = false }"
+)]
+enum RawFolder {
+    Path(String),
+    Full(RawFolderTable),
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFolderTable {
+    path: String,
+    #[serde(default)]
+    write: bool,
+    #[serde(default = "yes")]
+    choose: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 #[derive(Deserialize, Default)]
@@ -439,6 +469,26 @@ impl InstancerConfig {
                 .collect(),
         };
 
+        let mut folders = BTreeMap::new();
+        for (name, f) in raw.folders {
+            let (path, write, choose) = match f {
+                RawFolder::Path(p) => (p, false, true),
+                RawFolder::Full(t) => (t.path, t.write, t.choose),
+            };
+            if path.trim().is_empty() {
+                return Err(ConfigError(format!("[folders] {name}: the path is empty")));
+            }
+            let path = resolve(&path);
+            folders.insert(
+                name,
+                FolderConfig {
+                    path,
+                    write,
+                    choose,
+                },
+            );
+        }
+
         Ok(Self {
             instancer_id: raw.instancer_id,
             kiosk: raw.kiosk,
@@ -448,6 +498,7 @@ impl InstancerConfig {
             config: raw.config,
             profiles,
             watch,
+            folders,
             log,
             records_dir: non_empty(raw.records.dir)
                 .map(|p| resolve(&p))
@@ -546,6 +597,26 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
         assert_eq!(mes.headers["X-Api-Key"], "env:GEMBARQ_MES_KEY");
         assert!(c.watch.allowed_dirs.contains_key("drop_dir"));
         assert_eq!(c.config_json()["refresh_every"], "5s");
+    }
+
+    #[test]
+    fn folders_are_a_path_or_a_table() {
+        let base = Path::new("/etc/gembarq");
+        let with =
+            |section: &str| InstancerConfig::parse(&format!("{RFC_EXAMPLE}\n{section}"), base);
+        assert!(with("").unwrap().folders.is_empty());
+        let c = with(
+            "[folders]\nlogs = 'logs'\narchive = { path = '/srv/archive', write = true, choose = false }",
+        )
+        .unwrap();
+        let logs = &c.folders["logs"];
+        assert_eq!((logs.write, logs.choose), (false, true));
+        assert!(logs.path.starts_with(base), "relative to the config file");
+        let archive = &c.folders["archive"];
+        assert_eq!((archive.write, archive.choose), (true, false));
+        let err = with("[folders]\nlogs = ' '").unwrap_err().to_string();
+        assert!(err.contains("[folders] logs: the path is empty"), "{err}");
+        assert!(with("[folders]\nlogs = { path = 'x', writes = true }").is_err());
     }
 
     #[test]

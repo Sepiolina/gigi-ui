@@ -915,6 +915,7 @@ While the text has parse errors, the visual panes show the **last good snapshot 
 - **Studio's own look** (A-55): **Appearance** in the top bar has Light, Dark and Automatic, and seven colours. They are kept on this computer and never touch the app being made.
 - **Window frame** (A-55): the desktop shell has no system title bar. The top bar moves the window, a double press on it maximizes, and minimize, maximize and close stand at its right end, above any dialog. The panels are cards on one tinted frame. In a browser tab there are no window buttons.
 - **PDFs and pictures** (A-56): a `PdfView` or `Image` has a **Choose a PDF…** (or picture) button in the quick bar and the Inspector. It lists the files of the app's `assets` folder and adds one from this computer: Studio copies it there, never over another file, and writes its name. Files added to an app that was not saved yet are written with its first Save. The Preview shows the real file; a PDF that a server would send is a made-up sample. A missing file is named next to the setting and before publishing. **Size and view** in the quick bar and the Inspector holds the height (Fill, Third, Half, Most, Whole, or pixels), how a document opens and the bar with buttons; the lower edge can also be dragged. Each choice is one step to undo (A-57). Other pieces have the same panel under **Size**: a width for small, medium and large screens, and a height for tables, logs and pictures. **All screens** shows the layout on all eight sizes at once and names what does not fit, with a button that fixes it where one change can (A-58).
+- **Files and folders** (A-60): a file list, viewer or folder field works as soon as it is added: Studio adds the `Folder` and the value for the picked file, and pieces on one screen share them. The Inspector of a folder shows the lines each client PC needs in `instancer.toml`, ready to copy. **Log files** is a finished screen to start from. The canvas shows a screen that is taller than the display as a whole, with a line where the display ends, and scrolls to a piece that is added or picked.
 - **Publish** (desktop) = build + pack + sign → a folder or the LAN share (`LanFolder`). It signs with a dev key from the user's key folder (or leaves the package unsigned for dev stations), picks the next sequence for the package name in the target, refuses a rollback on the share, and writes `<name>-<sequence>.gembarq.pkg` atomically. Keys never reach the webview (A-25).
 
 ---
@@ -1118,7 +1119,7 @@ An `alert` call stops its event until the operator has closed the popup. There a
 | `sse_open` / `sse_close` | `SseSpec` / `{ stream_id }` | `Channel<SseEvent>` (`message`, `error`, `closed`) |
 | `dialog_open` | `{ scope_id, filters, multiple }` → `Option<Vec<FileHandle>>` | — |
 | `dialog_save_as` | `{ scope_id, file: HandleId, suggested_name, filters }` → `SaveOutcome` | — |
-| `file_read_text` | `{ file: HandleId, max_bytes }` → `String` | — |
+| `file_read_text` | `{ file: HandleId, max_bytes, old_page? }` → `String`; `old_page` names the code page for text that is not Unicode (A-60) | — |
 | `watch_start` / `watch_stop` | `{ scope_id, watch_key, pattern, stable_ms, mode }` | `Channel<WatchEvent>` (`file_ready(FileHandle)`, `error`) |
 | `audio_play` | `{ cue }` → `()` | — |
 | `log` | `{ level, fields }` → `()`; `fields.category` is `app`, `screen`, `event` or `api` (anything else is `app`), `fields.msg` is the line; the rest are written as key=value pairs, secrets redacted (A-38) | — |
@@ -1129,6 +1130,9 @@ An `alert` call stops its event until the operator has closed the popup. There a
 | `records_append` | `{ file, row }` → row count (A-44) | — |
 | `records_read_all` | `{ file }` → rows, oldest first (A-44) | — |
 | `file_create_text` | `{ scope_id, name, text }` → `FileHandle` in the scope temp dir, for `dialog_save_as` (A-44) | — |
+| `folder_list` | `{ scope_id, folder, pattern?, subfolders, limit }` → `{ path, chosen, can_choose, total, files, problem? }`, newest files first (A-60) | — |
+| `folder_choose` / `folder_default` | `{ folder }` → `true` when the operator chose a folder in the native dialog / `()` (A-60) | — |
+| `folder_save` | `{ folder, file: HandleId, name }` → the name the copy got (A-60) | — |
 | `document_open` | `{ scope_id, source }`, a file handle or a name in the package's `assets/` → `{ id, name, size }` (A-56) | — |
 | `document_read` | `{ id, offset, length }` → raw bytes, at most 4 MB at a time (A-56) | — |
 
@@ -1210,6 +1214,20 @@ An app is written once and runs on an 800 × 600 panel PC as well as on a 2560 �
 - **Heights.** `DataTable`, `LogView` and `Image` have what `PdfView` has: `fill: true` takes what is left of the window, `size: Size.…` a share of it, `height` pixels. Pieces that fill below each other share what is left. Without any of them they are as tall as before.
 - **Words** break onto another line instead of running out of their button, badge or box, tabs wrap, and popups and messages stay inside the window.
 - **Studio's check** (`checkFit`) looks at the real layout for pieces that run off the window, stick out over their neighbour, have words cut off, are too narrow to type in, or are tables that must be moved sideways. It sees the texts on the canvas, not the ones a server will send.
+
+### 10.5d Folder, CsvReader and the file widgets (A-60)
+
+For apps that find a tester's log, look inside it and keep a copy, with no server.
+
+- **`Folder`** names a folder (`folder: "tester_logs"`; letters, digits, `-` and `_`, E2053). Where it is stands under `[folders]` in `instancer.toml` of each client PC (§10.11), so one package works on every PC. A PC without the entry shows what is missing instead of an empty list. The newest `show` files (200) are listed when the screen opens, on `refresh()`, and again and again with `every`; `pattern` and `subfolders` choose which.
+- **Another folder is optional twice.** The app offers it (`choose: true` on a `FileList`, a `FolderField`, or `logs.choose()`), and the PC allows it unless its entry says `choose = false`. The operator picks it in the native dialog; it is used until **Usual folder** is pressed or the app starts again, so the next shift finds the usual one.
+- **The webview never gets access by path.** It names a folder and gets file handles (§10.5); `path` is text to show. Listing never follows links, goes at most 8 folders deep and looks at no more than 200,000 entries, so a wrong folder cannot hang the app.
+- **Saving** (`save(file, name)`, `save_text(text, name)`) needs `write = true` on the PC. Nothing is ever replaced: a second `run.csv` becomes `run (2).csv`, and the name used is the answer. Characters that Windows does not allow in names are turned into `_`.
+- **`CsvReader`** reads a file into a list of a record type. The fields' names (`time as "Time"`) are looked up in the title line, wherever that line is: testers often write a few lines above it. It finds the separator (`,` `;` tab `|`), and reads decimal commas and the usual ways to write dates. When a column is missing or a value does not fit, the answer is `Err` that names the line and the column, and the rows stay as they were.
+- **Text:** UTF-8 and UTF-16 (with its mark) are recognised. Other bytes are read as the code page that Windows used before, by the language of the PC (`windows-874` for Thai).
+- **Widgets:** `FileList` (search, today, last 7 days, ticks for several files, arrow keys; `picked(file)` on a press and `file_opened(file)` on a double press or Enter), `FileView` (any text file with line numbers, search, `highlight` words in red, `follow` for a file that grows; of a long file the end), `FileField` (a Browse button) and `FolderField` (which folder is used).
+- `File` has `modified: Timestamp?` and `folder: String` (inside the listed folder).
+- In Studio's Preview the folders are in memory. `"folders": { "tester_logs": { "SN-1.csv": "…" } }` in the mocks file fills them; a folder without an entry has made-up files, whose columns fit the app's `CsvReader`.
 
 ### 10.6 FileWatcher
 
@@ -1304,6 +1322,10 @@ ca_file   = ""                              # optional extra CA
 
 [watch]
 allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
+
+[folders]                                   # A-60; the folders that `Folder` names
+tester_logs = 'D:\Tester\Logs'              # the app reads here; operators may point at another one
+log_archive = { path = '\\fileserver\logs', write = true, choose = false }
 
 [records]                                   # A-44; optional
 dir = 'D:\Gembarq\records'                 # default: %ProgramData%\Gembarq\records, /var/lib/gembarq/records

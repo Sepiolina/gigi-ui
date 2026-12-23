@@ -69,6 +69,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
         ("examples/guided_entry.gembarq", 2),
         ("examples/torque_log.gembarq", 1),
         ("examples/packing_alerts.gembarq", 1),
+        ("examples/log_files.gembarq", 1),
         ("examples/work_instructions/work_instructions.gembarq", 1),
     ] {
         let src = fs::read_to_string(repo_root().join(rel))
@@ -313,6 +314,19 @@ fn fixture_fail_e2051_alert() {
             DiagnosticCode::E2003,
             DiagnosticCode::E2005,
         ],
+    );
+}
+
+#[test]
+fn fixture_pass_folder() {
+    run_sema_fixture("pass_folder", &[]);
+}
+
+#[test]
+fn fixture_fail_e2053_folder() {
+    run_sema_fixture(
+        "fail_e2053_folder",
+        &[DiagnosticCode::E2053, DiagnosticCode::E2001],
     );
 }
 

@@ -18,6 +18,7 @@ use tokio_util::sync::CancellationToken;
 
 use crate::audio::{AudioService, AudioSink};
 use crate::config::InstancerConfig;
+use crate::folders::FolderService;
 use crate::http::{HttpEngine, HttpLimits};
 use crate::net::NetworkPolicy;
 use crate::package::{
@@ -33,11 +34,13 @@ use crate::watch::WatchService;
 pub const SUPPORTED_IR_VERSION: u32 = 1;
 
 /// Behavior contracts compiled into this Instancer (§10.9: static linking only).
-pub const SUPPORTED_BEHAVIORS: [&str; 12] = [
+pub const SUPPORTED_BEHAVIORS: [&str; 14] = [
     "Alert@1",
     "AudioCue@1",
+    "CsvReader@1",
     "FilePicker@1",
     "FileWatcher@1",
+    "Folder@1",
     "HttpClient@1",
     "HttpStream@1",
     "InputFlow@1",
@@ -49,8 +52,9 @@ pub const SUPPORTED_BEHAVIORS: [&str; 12] = [
 ];
 
 /// Host capabilities this Instancer provides.
-pub const SUPPORTED_CAPABILITIES: [&str; 6] =
-    ["audio", "dialog", "http", "pdf", "records", "watch"];
+pub const SUPPORTED_CAPABILITIES: [&str; 7] = [
+    "audio", "dialog", "files", "http", "pdf", "records", "watch",
+];
 
 /// Start of a [`DocumentInfo::id`] that names a package asset.
 const ASSET_ID: &str = "asset:";
@@ -290,6 +294,8 @@ pub struct Instancer {
     pub audio: AudioService,
     /// `RecordStore` files of the running app (A-44).
     pub records: RecordFiles,
+    /// `Folder` listings and saving (A-60).
+    pub folders: FolderService,
     info: BootInfo,
     payload: BTreeMap<String, Vec<u8>>,
     source: Box<dyn PackageSource>,
@@ -369,17 +375,14 @@ impl Instancer {
             profiles,
             opts.limits,
         ));
-        let watch = WatchService::new(
-            Arc::clone(&scopes),
-            config.watch.allowed_dirs.clone(),
-            opts.watch_poll,
-        );
+        let watch = WatchService::new(Arc::clone(&scopes), watched_dirs(&config), opts.watch_poll);
         let audio = AudioService::new(Arc::clone(&opts.audio)).with_package_assets(&payload);
         let app_name = ir
             .pointer("/app/name")
             .and_then(Value::as_str)
             .unwrap_or(&pkg.manifest.name)
             .to_string();
+        let folders = FolderService::new(Arc::clone(&scopes), config.folders.clone());
         let records = RecordFiles::new(&config.records_dir, &app_name);
         let (origin, cache_reason) = match loaded.origin {
             LoadOrigin::Source(o) => (o, None),
@@ -424,6 +427,7 @@ impl Instancer {
             watch,
             audio,
             records,
+            folders,
             info,
             payload,
             source,
@@ -528,9 +532,10 @@ impl Instancer {
     pub async fn save_copy(&self, file_id: &str, dest: &Path) -> Result<SaveOutcome, ScopeError> {
         let (src, _) = self.scopes.file_path(file_id)?;
         let tmp = dest.with_extension("gembarq-partial");
-        tokio::fs::copy(&src, &tmp)
-            .await
-            .map_err(|e| ScopeError::Io(format!("cannot save file: {e}")))?;
+        tokio::fs::copy(&src, &tmp).await.map_err(|e| {
+            let _ = std::fs::remove_file(&tmp);
+            ScopeError::Io(format!("cannot save file: {e}"))
+        })?;
         tokio::fs::rename(&tmp, dest).await.map_err(|e| {
             let _ = std::fs::remove_file(&tmp);
             ScopeError::Io(format!("cannot save file: {e}"))
@@ -742,6 +747,18 @@ impl InstancerHost {
             st.shutdown();
         }
     }
+}
+
+/// Folders `FileWatcher` may watch: `[watch] allowed_dirs`, and those of `[folders]`, so a folder
+/// the app lists and watches is set up once (A-60).
+fn watched_dirs(config: &InstancerConfig) -> std::collections::BTreeMap<String, PathBuf> {
+    let mut dirs: std::collections::BTreeMap<_, _> = config
+        .folders
+        .iter()
+        .map(|(k, f)| (k.clone(), f.path.clone()))
+        .collect();
+    dirs.extend(config.watch.allowed_dirs.clone());
+    dirs
 }
 
 /// Checks `requires` (runtime range, IR version, behaviors, capabilities, profiles, config keys).

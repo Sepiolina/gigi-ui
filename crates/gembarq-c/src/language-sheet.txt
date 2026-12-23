@@ -13,6 +13,7 @@ Popups wait for the operator: await alert.show("title", "message")   await alert
   match await alert.ask("title", "message", ["Yes", "No"]) { "Yes" => ...  "No" => ... }
 API calls take time: match await Api.endpoint(args) { Ok(r) => ...  Err(e) => ... }
 Saved records (RecordStore): match await records.add({ field: v, ... }) { Ok(_) => ...  Err(e) => ... }
+Files: match await csv.read(file) { Ok(count) => ...  Err(e) => ... }   match await archive.save(file, file.name) { Ok(name) => ...  Err(e) => ... }
 Values: local.x, global.x, config.x, "text {local.x}", 3, 2.5, true, none, Enum.Value, [a, b], { field: v }
 Optional values (T?): x ?? fallback, or match x { Some(v) => ...  None => ... }
 Operators: + - * / == != < <= > >= and or not. Keywords such as start, title, type cannot be names.

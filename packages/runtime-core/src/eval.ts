@@ -84,6 +84,9 @@ export function evalExpr(expr: IrExpr, env: EvalEnv): RuntimeValue {
       );
     case "sse_endpoint":
       return { $kind: "sse_endpoint", api: expr.api, endpoint: expr.endpoint };
+    case "behavior_ref":
+      // Only widgets take one, through `GembarqRuntime.folder` (A-60).
+      return null;
     case "widget_ref":
       return expr.widget;
     case "behavior_expr":
@@ -97,6 +100,8 @@ export function evalExpr(expr: IrExpr, env: EvalEnv): RuntimeValue {
         if (expr.field === "name") return base.handle.name;
         if (expr.field === "size") return base.handle.size;
         if (expr.field === "mime") return base.handle.mime ?? null;
+        if (expr.field === "modified") return base.handle.modified === undefined ? null : new Date(base.handle.modified).toISOString();
+        if (expr.field === "folder") return base.handle.folder ?? "";
         return null;
       }
       if (isTaggedValue(base)) {

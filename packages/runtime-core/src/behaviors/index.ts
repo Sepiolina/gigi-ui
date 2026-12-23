@@ -2,8 +2,10 @@ import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import { BehaviorRegistry } from "../behavior.js";
 import { alertBehavior } from "./alert.js";
 import { audioCueBehavior } from "./audio-cue.js";
+import { csvReaderBehavior } from "./csv-reader.js";
 import { filePickerBehavior } from "./file-picker.js";
 import { fileWatcherBehavior } from "./file-watcher.js";
+import { folderBehavior } from "./folder.js";
 import { httpClientBehavior } from "./http-client.js";
 import { httpStreamBehavior } from "./http-stream.js";
 import { inputFlowBehavior } from "./input-flow.js";
@@ -15,8 +17,10 @@ import { toastBehavior } from "./toast.js";
 
 export * from "./alert.js";
 export * from "./audio-cue.js";
+export * from "./csv-reader.js";
 export * from "./file-picker.js";
 export * from "./file-watcher.js";
+export * from "./folder.js";
 export * from "./http-client.js";
 export * from "./http-stream.js";
 export * from "./input-flow.js";
@@ -26,13 +30,15 @@ export * from "./record-store.js";
 export * from "./timer.js";
 export * from "./toast.js";
 
-/** Creates a [`BehaviorRegistry`] populated with every built-in v1 behavior (RFC-001 §10.9, A-31, A-38, A-44, A-54). */
+/** Creates a [`BehaviorRegistry`] populated with every built-in v1 behavior (RFC-001 §10.9, A-31, A-38, A-44, A-54, A-60). */
 export function createDefaultBehaviorRegistry(): BehaviorRegistry {
   return new BehaviorRegistry()
     .register(alertBehavior)
     .register(audioCueBehavior)
+    .register(csvReaderBehavior)
     .register(filePickerBehavior)
     .register(fileWatcherBehavior)
+    .register(folderBehavior)
     .register(httpClientBehavior)
     .register(httpStreamBehavior)
     .register(inputFlowBehavior)

@@ -1019,6 +1019,14 @@ impl<'a> LowerCtx<'a> {
                     Some(&widget) => IrExpr::WidgetRef { widget },
                     None => IrExpr::Null,
                 },
+                ResolvedSymbol::AppBehavior(bid) => IrExpr::BehaviorRef {
+                    scope: IrBehaviorScope::App,
+                    behavior: self.app_behavior_idx[bid],
+                },
+                ResolvedSymbol::StationBehavior(bid) => IrExpr::BehaviorRef {
+                    scope: IrBehaviorScope::Station,
+                    behavior: self.station_behavior_idx[bid],
+                },
                 _ => IrExpr::Null,
             },
             ExprKind::Field { base, field } => match &self.hir.exprs[*base].kind {

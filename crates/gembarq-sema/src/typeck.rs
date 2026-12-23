@@ -618,6 +618,13 @@ impl<'a> TypeChecker<'a> {
             self.check_record_store(owner, bid, bdef);
             return;
         }
+        if bdef.kind == "CsvReader" {
+            self.check_csv_reader(bdef);
+            return;
+        }
+        if bdef.kind == "Folder" {
+            self.check_folder_name(bdef);
+        }
 
         for (pname, eid, prange) in &bdef.props {
             // Special handling for HttpStream.source (must reference an SSE endpoint)
@@ -767,6 +774,77 @@ impl<'a> TypeChecker<'a> {
             }
         }
         self.store_row_tys.insert((owner, bid), row);
+    }
+
+    /// `Folder.folder` (A-60): a plain name, so every client PC can say where that folder is.
+    fn check_folder_name(&mut self, bdef: &BehaviorDef) {
+        let Some((_, eid, prange)) = bdef.props.iter().find(|(n, _, _)| n == "folder") else {
+            return;
+        };
+        if let ExprKind::StringLit { raw, interps, .. } = &self.hir.exprs[*eid].kind
+            && interps.is_empty()
+            && is_plain_store_name(raw)
+        {
+            return;
+        }
+        self.diagnostics.push(
+            Diagnostic::error(
+                DiagnosticCode::E2053,
+                *prange,
+                "'folder' must be a plain name in quotes, such as \"tester_logs\"",
+            )
+            .with_help(
+                "It is a name, not a path. Each client PC says where the folder is, under [folders] in instancer.toml.",
+            ),
+        );
+    }
+
+    /// `CsvReader` (A-60): `rows` is a state list of records whose fields a cell can fill.
+    fn check_csv_reader(&mut self, bdef: &BehaviorDef) {
+        let ctx = CheckCtx::pure_reactive();
+        for (pname, eid, prange) in &bdef.props {
+            if pname != "rows" {
+                let expected = self
+                    .registry
+                    .behavior(&bdef.kind)
+                    .and_then(|d| d.props.get(pname))
+                    .map(|p| parse_descriptor_ty(&p.ty));
+                let ty = self.check_expr(*eid, expected.as_ref(), &ctx);
+                if let Some(exp) = expected {
+                    self.expect_assignable(&ty, &exp, self.hir.exprs[*eid].range);
+                }
+                continue;
+            }
+            let ty = self.check_expr(*eid, None, &ctx);
+            let message = match &ty {
+                Ty::Error => continue,
+                _ if !self.is_state_place(*eid) => {
+                    "'rows' must be a 'local' or 'global' field that holds a list of records, such as local.results".to_string()
+                }
+                Ty::List(elem) => match &**elem {
+                    Ty::Record(fields) => {
+                        match fields.iter().find(|(_, t)| !fits_in_a_cell(t)) {
+                            None => continue,
+                            Some((name, t)) => format!(
+                                "the field '{name}' cannot come from a column: a cell is text, a number, yes or no, a time or one word of an enum, not '{}'",
+                                t.display(self.hir)
+                            ),
+                        }
+                    }
+                    Ty::Error => continue,
+                    _ => format!(
+                        "'rows' must hold a list of records (List<{{ ... }}>), found '{}'",
+                        ty.display(self.hir)
+                    ),
+                },
+                _ => format!(
+                    "'rows' must hold a list of records (List<{{ ... }}>), found '{}'",
+                    ty.display(self.hir)
+                ),
+            };
+            self.diagnostics
+                .push(Diagnostic::error(DiagnosticCode::E2053, *prange, message));
+        }
     }
 
     /// Whether `eid` is a writable state place (`local.x`, `global.x`, or a field path under one).
@@ -1359,6 +1437,17 @@ impl<'a> TypeChecker<'a> {
                 ResolvedSymbol::Widget(_) if matches!(unwrap_opt(expected), Some(Ty::Widget)) => {
                     Ty::Widget
                 }
+                // So is a behavior, where a descriptor expects `Behavior<Kind>` (A-60).
+                ResolvedSymbol::AppBehavior(bid)
+                    if matches!(unwrap_opt(expected), Some(Ty::Behavior(_))) =>
+                {
+                    Ty::Behavior(self.hir.app_behaviors[*bid].kind.clone())
+                }
+                ResolvedSymbol::StationBehavior(bid)
+                    if matches!(unwrap_opt(expected), Some(Ty::Behavior(_))) =>
+                {
+                    Ty::Behavior(self.hir.station_behaviors[*bid].kind.clone())
+                }
                 _ => Ty::Error,
             },
             ExprKind::Field { base, field } => self.check_field_expr(*base, field, range, ctx),
@@ -1682,6 +1771,8 @@ impl<'a> TypeChecker<'a> {
                 "name" => Ty::String,
                 "size" => Ty::Int,
                 "mime" => Ty::Opt(Box::new(Ty::String)),
+                "modified" => Ty::Opt(Box::new(Ty::Timestamp)),
+                "folder" => Ty::String,
                 _ => {
                     self.diagnostics.push(Diagnostic::error(
                         DiagnosticCode::E2002,
@@ -2666,7 +2757,18 @@ struct ActionOwner<'a> {
     row_ty: Option<&'a Ty>,
 }
 
-/// `RecordStore.file` names: 1–64 letters, digits, `-` and `_` (A-44). The station uses the
+/// Whether the text of one CSV cell can become a value of this type.
+fn fits_in_a_cell(ty: &Ty) -> bool {
+    match ty {
+        Ty::Opt(inner) => fits_in_a_cell(inner),
+        Ty::String | Ty::Int | Ty::Float | Ty::Bool | Ty::Timestamp | Ty::Enum(_) | Ty::Error => {
+            true
+        }
+        _ => false,
+    }
+}
+
+/// `RecordStore.file` and `Folder.folder` names: 1–64 letters, digits, `-` and `_` (A-44). The station uses the
 /// name as a file name, so nothing that could leave the records folder is allowed.
 fn is_plain_store_name(name: &str) -> bool {
     !name.is_empty()

@@ -1,0 +1,47 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2053]: 'folder' must be a plain name in quotes, such as "tester_logs"
+  --> 13:19
+   |
+13 |     Folder path { folder: "D:/Logs" }
+   |                   ^^^^^^^^^^^^^^^^^
+   = help: It is a name, not a path. Each client PC says where the folder is, under [folders] in instancer.toml.
+
+error[E2053]: 'folder' must be a plain name in quotes, such as "tester_logs"
+  --> 14:21
+   |
+14 |     Folder moving { folder: "logs_{local.text}" }
+   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: It is a name, not a path. Each client PC says where the folder is, under [folders] in instancer.toml.
+
+error[E2053]: the field 'tags' cannot come from a column: a cell is text, a number, yes or no, a time or one word of an enum, not 'List<String>'
+  --> 15:24
+   |
+15 |     CsvReader tagged { rows: local.lines }
+   |                        ^^^^^^^^^^^^^^^^^
+
+error[E2053]: 'rows' must hold a list of records (List<{ ... }>), found 'List<String>'
+  --> 16:23
+   |
+16 |     CsvReader plain { rows: local.names }
+   |                       ^^^^^^^^^^^^^^^^^
+
+error[E2053]: 'rows' must be a 'local' or 'global' field that holds a list of records, such as local.results
+  --> 17:23
+   |
+17 |     CsvReader fixed { rows: [] }
+   |                       ^^^^^^^^
+
+error[E2001]: type mismatch: expected 'Folder', found 'Timer'
+  --> 22:22
+   |
+22 |     FileList(folder: clock)
+   |                      ^^^^^
+
+error[E2001]: type mismatch: expected 'Folder', found 'String' (text)
+  --> 23:22
+   |
+23 |     FileList(folder: "logs")
+   |                      ^^^^^^
