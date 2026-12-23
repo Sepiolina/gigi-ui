@@ -4,6 +4,7 @@
 //! compiler and edit engine run in the webview's worker (`gembarq-wasm`), so the same app also
 //! runs in a plain browser in dev mode.
 
+pub mod assets;
 pub mod commands;
 pub mod files;
 pub mod helper;
@@ -36,6 +37,9 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::unwatch,
             commands::read_companion,
             commands::write_companion,
+            commands::list_assets,
+            commands::read_asset,
+            commands::add_asset,
             commands::signing_keys,
             commands::pick_folder,
             commands::publish,

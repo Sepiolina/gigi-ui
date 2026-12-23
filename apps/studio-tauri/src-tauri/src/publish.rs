@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+use gembarq_pkg::assets::{MAX_ASSETS, read_assets};
 use gembarq_pkg::{
     DevKeyPair, PackOptions, PackageFile, PackageLimits, build_package, sign_package,
 };
@@ -42,6 +43,10 @@ impl PublishTarget {
 pub struct PublishRequest {
     /// Current source text (saved or not).
     pub source: String,
+    /// Where the app is saved; its `assets` folder goes into the package (A-56). `None` or empty for an
+    /// app that is not saved yet.
+    #[serde(default)]
+    pub source_path: Option<PathBuf>,
     /// Source file name (`line7.gembarq`), recorded under `source/` in the payload.
     pub source_name: String,
     /// Package name (`[a-z0-9][a-z0-9._-]*`).
@@ -228,6 +233,12 @@ fn run(
         return Err(format!("{} already exists.", out.display()));
     }
 
+    let assets = match &req.source_path {
+        None => BTreeMap::new(),
+        Some(p) if p.as_os_str().is_empty() => BTreeMap::new(),
+        Some(p) => read_assets(&crate::assets::dir(p), MAX_ASSETS)
+            .map_err(|e| format!("Cannot pack the assets folder: {e}"))?,
+    };
     let opts = PackOptions {
         name: req.name.clone(),
         sequence,
@@ -237,7 +248,7 @@ fn run(
         source: req
             .include_source
             .then(|| (req.source_name.clone(), req.source.clone())),
-        assets: BTreeMap::new(),
+        assets,
     };
     let (manifest, mut pkg) = build_package(ir, canonical, &opts).map_err(|e| e.to_string())?;
 
@@ -319,6 +330,7 @@ mod tests {
     fn req(dir: &Path, lan: bool, sequence: Option<u64>, key: Option<&str>) -> PublishRequest {
         PublishRequest {
             source: SRC.to_string(),
+            source_path: None,
             source_name: "mes_station_rest.gembarq".into(),
             name: "mes-line7".into(),
             target: if lan {
@@ -425,6 +437,21 @@ mod tests {
                 "mes-line7-9.gembarq.pkg"
             ]
         );
+    }
+
+    /// A-56: the documents and pictures of the app go with it.
+    #[test]
+    fn packs_the_assets_folder_next_to_the_app() {
+        let (app, out) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let source = app.path().join("line7.gembarq");
+        crate::assets::add(&source, "wi/a100.pdf", b"%PDF-1.7").unwrap();
+        let mut r = req(out.path(), false, None, None);
+        r.source_path = Some(source);
+        ok(publish(&r, None, "2026-12-18T08:00:00Z"));
+        let bytes = std::fs::read(out.path().join("mes-line7-1.gembarq.pkg")).unwrap();
+        let pkg = PackageFile::parse(&bytes, &PackageLimits::default()).unwrap();
+        let payload = gembarq_pkg::tar::read(&pkg.payload).unwrap();
+        assert_eq!(payload["assets/wi/a100.pdf"], b"%PDF-1.7");
     }
 
     #[test]

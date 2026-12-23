@@ -64,6 +64,8 @@ export interface WidgetDescriptor {
   readonly props: Readonly<Record<string, PropDescriptor>>;
   readonly triggers: Readonly<Record<string, TriggerDescriptor>>;
   readonly noun?: NounDescriptor;
+  /** What the Instancer must be able to do for this widget (A-56). */
+  readonly host_capabilities?: readonly string[];
 }
 
 export type ThemeScheme = "dark" | "light";
@@ -1309,7 +1311,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
-          "doc": "Path or URL of the picture."
+          "doc": "File name of the picture in the app's assets folder, such as \"parts/a100.png\"."
         }
       },
       "triggers": {}
@@ -1481,6 +1483,92 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         }
       },
       "triggers": {}
+    },
+    "PdfView": {
+      "kind": "PdfView",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "file": {
+          "ty": "File?",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "A PDF from a server, a watched folder or a file dialog. While it has one, it is shown instead of src."
+        },
+        "fit": {
+          "ty": "String",
+          "required": false,
+          "default": "width",
+          "writes": false,
+          "doc": "How a document opens: \"width\" fills the width, \"page\" shows a whole page."
+        },
+        "height": {
+          "ty": "Int",
+          "required": false,
+          "default": 640,
+          "writes": false,
+          "doc": "Height in pixels."
+        },
+        "page": {
+          "ty": "Int",
+          "required": false,
+          "default": null,
+          "writes": true,
+          "doc": "Page shown, from 1. Bind it to turn pages from events and to know the page the operator is on."
+        },
+        "src": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "File name of the PDF in the app's assets folder, such as \"wi/a100.pdf\". Use {braces} to pick it by a value."
+        },
+        "toolbar": {
+          "ty": "Bool",
+          "required": false,
+          "default": true,
+          "writes": false,
+          "doc": "Shows the bar with page, zoom and search buttons."
+        }
+      },
+      "triggers": {
+        "failed": {
+          "binders": [
+            {
+              "name": "message",
+              "ty": "String"
+            }
+          ]
+        },
+        "opened": {
+          "binders": [
+            {
+              "name": "pages",
+              "ty": "Int"
+            }
+          ]
+        },
+        "page_changed": {
+          "binders": [
+            {
+              "name": "page",
+              "ty": "Int"
+            }
+          ]
+        }
+      },
+      "noun": {
+        "word": "PDF viewer",
+        "also": [
+          "pdf",
+          "document",
+          "viewer"
+        ]
+      },
+      "host_capabilities": [
+        "pdf"
+      ]
     },
     "ProgressBar": {
       "kind": "ProgressBar",
@@ -1848,9 +1936,12 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     "completed": "When {name} is finished",
     "dropped": "When files are dropped on {name}",
     "error": "When {name} fails",
+    "failed": "When {name} cannot open the document",
     "file_ready": "When {name} sees a new file",
     "hotkey": "When a key is pressed",
     "message": "When {name} gets a message",
+    "opened": "When {name} has opened a document",
+    "page_changed": "When {name} shows another page",
     "row_selected": "When a row of {name} is picked",
     "scan": "When {name} reads a code",
     "step_changed": "When {name} moves to another step",

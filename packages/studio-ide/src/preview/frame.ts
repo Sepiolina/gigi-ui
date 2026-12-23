@@ -16,6 +16,8 @@ export type ToFrame =
   | { readonly gembarqPreview: 1; readonly type: "command"; readonly id: number; readonly cmd: PreviewCommand }
   /** The test server's answer to a `live` message (A-52). */
   | { readonly gembarqPreview: 1; readonly type: "live_answer"; readonly id: number; readonly response: HttpResponse }
+  /** Bytes of a file of the app, or `null` if there is none (A-56). */
+  | { readonly gembarqPreview: 1; readonly type: "asset_answer"; readonly id: number; readonly bytes: Uint8Array | null }
   | { readonly gembarqPreview: 1; readonly type: "stop" };
 
 export type FromFrame =
@@ -32,6 +34,8 @@ export type FromFrame =
   /** Live mode (A-52): asks Studio to send a call to the test server, or to stop one. */
   | { readonly gembarqPreview: 1; readonly type: "live"; readonly id: number; readonly spec: HttpRequestSpec }
   | { readonly gembarqPreview: 1; readonly type: "live_cancel"; readonly id: number }
+  /** Asks Studio for a file from the app's `assets` folder (A-56). */
+  | { readonly gembarqPreview: 1; readonly type: "asset"; readonly id: number; readonly path: string }
   | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
 
 type Msg<T> = T extends { type: infer K } ? Omit<Extract<T, { type: K }>, "gembarqPreview"> : never;
@@ -92,6 +96,16 @@ export function servePreview(opts: {
       post({ type: "live", id, spec });
     });
 
+  // --- Files of the app (A-56): this page cannot read them, so Studio does ---
+  let nextAsset = 1;
+  const assetWaiting = new Map<number, (bytes: Uint8Array | null) => void>();
+  const asset = (path: string): Promise<Uint8Array | null> =>
+    new Promise((resolve) => {
+      const id = nextAsset++;
+      assetWaiting.set(id, resolve);
+      post({ type: "asset", id, path });
+    });
+
   const flush = () => {
     timer = null;
     if (!session) return;
@@ -137,7 +151,7 @@ export function servePreview(opts: {
         schedule();
       } else if (m.type === "load" || m.type === "apply") {
         stop();
-        const s = new PreviewSession(m.load, { sendLive, ...(opts.keySource ? { keySource: opts.keySource() } : {}) });
+        const s = new PreviewSession(m.load, { sendLive, asset, ...(opts.keySource ? { keySource: opts.keySource() } : {}) });
         session = s;
         s.onTrace((r) => {
           pending.push(r);
@@ -163,6 +177,9 @@ export function servePreview(opts: {
         schedule();
       } else if (m.type === "live_answer") {
         liveWaiting.get(m.id)?.(m.response);
+      } else if (m.type === "asset_answer") {
+        assetWaiting.get(m.id)?.(m.bytes);
+        assetWaiting.delete(m.id);
       } else if (m.type === "stop") {
         stop();
       }
@@ -202,6 +219,8 @@ export class PreviewClient {
       readonly onStatus?: (s: PreviewStatus) => void;
       /** Sends a call to the test server (A-52). Without it every live call is refused. */
       readonly onLive?: (spec: HttpRequestSpec, signal: AbortSignal) => Promise<HttpResponse>;
+      /** Reads a file from the app's `assets` folder (A-56). */
+      readonly onAsset?: (path: string) => Promise<Uint8Array | null>;
       readonly onFault?: (message: string) => void;
     },
   ) {
@@ -249,6 +268,9 @@ export class PreviewClient {
         case "live_cancel":
           this.liveCalls.get(m.id)?.abort();
           break;
+        case "asset":
+          void this.answerAsset(m.id, m.path);
+          break;
         case "fault":
           this.handlers.onFault?.(m.message);
           break;
@@ -272,6 +294,11 @@ export class PreviewClient {
     if (this.liveCalls.get(id) !== ctl) return;
     this.liveCalls.delete(id);
     if (!ctl.signal.aborted) this.frame()?.postMessage({ gembarqPreview: 1, type: "live_answer", id, response } satisfies ToFrame, "*");
+  }
+
+  private async answerAsset(id: number, path: string): Promise<void> {
+    const bytes = await (this.handlers.onAsset?.(path) ?? Promise.resolve(null)).catch(() => null);
+    this.frame()?.postMessage({ gembarqPreview: 1, type: "asset_answer", id, bytes } satisfies ToFrame, "*");
   }
 
   private stopLive(): void {

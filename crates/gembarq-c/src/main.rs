@@ -40,6 +40,7 @@ pub(crate) fn usage() -> &'static str {
         "  gembarq-c keygen [--namespace dev] [--name <name>] [--out-dir <dir>] [--force]\n",
         "  gembarq-c pack --sequence <n> [--name <name>] [--out <pkg>] [--key <file>]... [--assets <dir>]\n",
         "                [--no-source] [--created-at <rfc3339>] [--expires-at <rfc3339>] [--deny-warnings] <file.gembarq>\n",
+        "                (files in `assets` next to the app are packed with it; --assets names another folder)\n",
         "  gembarq-c sign --key <file> [--key <file>]... [--out <pkg>] <pkg>\n",
         "  gembarq-c verify (--trusted-keys <toml> | --dev-unsigned) [--sequence-store <file> [--record]]\n",
         "                  [--allow-downgrade] [--max-payload <bytes>] [--now <rfc3339>] <pkg>\n",

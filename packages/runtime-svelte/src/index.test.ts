@@ -45,7 +45,7 @@ describe("@gembarq/runtime-svelte primitives", () => {
     });
   });
 
-  it("supports all 22 built-in v1 widgets with 1:1 Rust descriptor parity", () => {
+  it("supports every built-in v1 widget with 1:1 Rust descriptor parity", () => {
     expect(checkWidgetParity()).toEqual([]);
   });
 

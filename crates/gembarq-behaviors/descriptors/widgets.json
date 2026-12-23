@@ -271,11 +271,31 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "src": { "ty": "String", "required": true, "doc": "Path or URL of the picture." },
+        "src": { "ty": "String", "required": true, "doc": "File name of the picture in the app's assets folder, such as \"parts/a100.png\"." },
         "alt": { "ty": "String", "required": false, "doc": "Text read out when the picture cannot be seen." },
         "height": { "ty": "Int", "required": false, "doc": "Height in pixels." }
       },
       "triggers": {}
+    },
+    {
+      "kind": "PdfView",
+      "noun": { "word": "PDF viewer", "also": ["pdf", "document", "viewer"] },
+      "container": false,
+      "provides_row": false,
+      "host_capabilities": ["pdf"],
+      "props": {
+        "src": { "ty": "String", "required": false, "doc": "File name of the PDF in the app's assets folder, such as \"wi/a100.pdf\". Use {braces} to pick it by a value." },
+        "file": { "ty": "File?", "required": false, "doc": "A PDF from a server, a watched folder or a file dialog. While it has one, it is shown instead of src." },
+        "page": { "ty": "Int", "required": false, "writes": true, "doc": "Page shown, from 1. Bind it to turn pages from events and to know the page the operator is on." },
+        "fit": { "ty": "String", "required": false, "default": "width", "doc": "How a document opens: \"width\" fills the width, \"page\" shows a whole page." },
+        "height": { "ty": "Int", "required": false, "default": 640, "doc": "Height in pixels." },
+        "toolbar": { "ty": "Bool", "required": false, "default": true, "doc": "Shows the bar with page, zoom and search buttons." }
+      },
+      "triggers": {
+        "opened": { "binders": [{ "name": "pages", "ty": "Int" }] },
+        "page_changed": { "binders": [{ "name": "page", "ty": "Int" }] },
+        "failed": { "binders": [{ "name": "message", "ty": "String" }] }
+      }
     },
     {
       "kind": "Spacer",

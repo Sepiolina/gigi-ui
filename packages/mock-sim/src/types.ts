@@ -103,6 +103,8 @@ export interface MockHostOptions {
   readonly sample?: (api: string, endpoint: string) => MockResponseRule | undefined;
   /** Asked for every call that has no forced answer (A-52). */
   readonly live?: LiveRoute;
+  /** Bytes of a file in the project's `assets` folder, or `null` if it is not there (A-56). */
+  readonly asset?: (path: string) => Promise<Uint8Array | null>;
   /** Default files returned when `dialogOpen` is called without an override. */
   readonly defaultDialogFiles?: readonly FileHandle[];
   /** Default outcome returned when `dialogSaveAs` is called without an override. */

@@ -39,6 +39,8 @@ pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
             commands::dialog_open,
             commands::dialog_save_as,
             commands::file_read_text,
+            commands::document_open,
+            commands::document_read,
             commands::watch_start,
             commands::watch_stop,
             commands::audio_play,
@@ -59,7 +61,7 @@ pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
         .register_asynchronous_uri_scheme_protocol("gembarq-asset", |ctx, request, responder| {
             let host = ctx.app_handle().state::<Arc<InstancerHost>>();
             let asset = host.current().and_then(|st| {
-                st.asset(request.uri().path())
+                st.asset(&gembarq_host::percent_decode(request.uri().path())?)
                     .map(|(bytes, mime)| (bytes.to_vec(), mime))
             });
             let response = match asset {

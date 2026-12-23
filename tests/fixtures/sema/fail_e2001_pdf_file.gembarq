@@ -1,0 +1,12 @@
+app "Pdf" version "0.1.0" start S {
+  lang = 1
+}
+
+station S {
+  title = "S"
+
+  layout {
+    // `file` takes a File from a request, a watched folder or a file dialog, not a name.
+    PdfView(file: "wi/a100.pdf")
+  }
+}

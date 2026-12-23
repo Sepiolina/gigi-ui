@@ -38,7 +38,9 @@
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  padding: 6px 14px;
+  box-sizing: border-box;
+  height: 28px;
+  padding: 0 14px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -786,5 +788,273 @@
   .gembarq-alert-back,
   .gembarq-alert {
     animation: none;
+  }
+}
+
+/* Picture that is not there (A-56) */
+.gembarq-picture-gap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 72px;
+  padding: 10px;
+  color: var(--gembarq-text-muted);
+  background: var(--gembarq-surface-alt);
+  border: 1px dashed var(--gembarq-border);
+  border-radius: var(--gembarq-radius);
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+/* PDF viewer (A-56). The page layers are styled in pdf/pdf-view.css. */
+.gembarq-pdf {
+  display: flex;
+  flex-direction: column;
+  height: var(--pdf-height, 640px);
+  overflow: hidden;
+  background: var(--gembarq-surface);
+  border: 2px solid var(--gembarq-border);
+  border-radius: var(--gembarq-radius);
+  container-type: inline-size;
+}
+
+.gembarq-pdf.large {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  height: auto;
+  border: 0;
+  border-radius: 0;
+}
+
+/* The trust bar stays in view above it (see .gembarq-trust-pill). */
+.gembarq-trust-pill ~ main .gembarq-pdf.large {
+  top: 28px;
+}
+
+.gembarq-pdf-bar,
+.gembarq-pdf-find {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--gembarq-border);
+}
+
+.gembarq-pdf-bar {
+  justify-content: space-between;
+}
+
+.gembarq-pdf-group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.gembarq-pdf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 42px;
+  height: 42px;
+  padding: 0;
+  color: var(--gembarq-text);
+  background: transparent;
+  border: 0;
+  border-radius: calc(var(--gembarq-radius) - 2px);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.gembarq-pdf-button:hover:not(:disabled, [aria-pressed="true"]) {
+  background: color-mix(in srgb, var(--gembarq-text) 12%, transparent);
+}
+
+.gembarq-pdf-button:active:not(:disabled) {
+  background: color-mix(in srgb, var(--gembarq-text) 20%, transparent);
+}
+
+.gembarq-pdf-button[aria-pressed="true"] {
+  color: var(--gembarq-primary-text);
+  background: var(--gembarq-primary);
+}
+
+.gembarq-pdf-button:disabled {
+  opacity: 0.38;
+  cursor: default;
+}
+
+.gembarq-pdf :is(button, input, .gembarq-pdf-box):focus-visible {
+  outline: 3px solid var(--gembarq-primary);
+  outline-offset: -2px;
+}
+
+.gembarq-pdf-percent {
+  min-width: 62px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.gembarq-pdf-page,
+.gembarq-pdf-find input {
+  height: 38px;
+  padding: 0 10px;
+  color: var(--gembarq-text);
+  background: var(--gembarq-bg);
+  border: 1px solid var(--gembarq-border);
+  border-radius: calc(var(--gembarq-radius) - 2px);
+  font: inherit;
+}
+
+.gembarq-pdf-page {
+  width: 54px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.gembarq-pdf-find input {
+  flex: 1;
+  min-width: 0;
+}
+
+.gembarq-pdf-of {
+  padding: 0 4px;
+  color: var(--gembarq-text-muted);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.gembarq-pdf-count {
+  min-width: 84px;
+  text-align: center;
+  color: var(--gembarq-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gembarq-pdf-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  background: var(--gembarq-surface-alt);
+}
+
+.gembarq-pdf-box {
+  position: absolute;
+  inset: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-x pan-y;
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.gembarq-pdf-box.dragging,
+.gembarq-pdf-box.dragging * {
+  cursor: grabbing !important;
+}
+
+.gembarq-pdf-box.off {
+  visibility: hidden;
+}
+
+.gembarq-pdf-note {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  color: var(--gembarq-text-muted);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.gembarq-pdf-note[data-phase="failed"] {
+  color: var(--gembarq-text);
+  font-weight: 600;
+}
+
+.gembarq-pdf-note[data-phase="failed"] svg {
+  color: var(--gembarq-tone-warn-solid);
+}
+
+.gembarq-pdf-note svg {
+  width: 40px;
+  height: 40px;
+}
+
+.gembarq-pdf-spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid var(--gembarq-border);
+  border-top-color: var(--gembarq-primary);
+  border-radius: 50%;
+  animation: gembarq-pdf-turn 0.8s linear infinite;
+}
+
+@keyframes gembarq-pdf-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gembarq-pdf-spinner {
+    animation-duration: 3s;
+  }
+}
+
+.gembarq-pdf-mock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
+  padding: 16px 16px 0;
+}
+
+.gembarq-pdf-paper {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: min(100%, 460px);
+  padding: 28px;
+  color: #1b1f24;
+  background: #fff;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+  overflow-wrap: anywhere;
+}
+
+.gembarq-pdf-paper i {
+  height: 10px;
+  background: #dfe3e8;
+  border-radius: 3px;
+}
+
+@container (max-width: 620px) {
+  .gembarq-pdf-extra {
+    display: none;
+  }
+
+  .gembarq-pdf-button {
+    min-width: 36px;
+  }
+
+  .gembarq-pdf-percent {
+    min-width: 52px;
+  }
+}
+
+@container (max-width: 500px) {
+  .gembarq-pdf-bar {
+    flex-wrap: wrap;
+    justify-content: center;
   }
 }

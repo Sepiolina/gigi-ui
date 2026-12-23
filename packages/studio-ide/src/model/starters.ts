@@ -21,6 +21,7 @@ const PIECE_NAMES: Readonly<Record<string, string>> = {
   DataTable: "table",
   FileDropZone: "drop_zone",
   Tabs: "tabs",
+  PdfView: "pdf_viewer",
 };
 
 /** The value an input keeps, by widget kind: its type and what it starts as. */

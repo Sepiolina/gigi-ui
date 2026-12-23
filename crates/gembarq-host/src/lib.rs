@@ -47,6 +47,28 @@ pub fn expected_envelope_context() -> &'static str {
     gembarq_pkg::ENVELOPE_CONTEXT
 }
 
+/// Undoes `encodeURIComponent` (asset addresses and header values from the page, A-56). `None`
+/// when the result is not text.
+#[must_use]
+pub fn percent_decode(s: &str) -> Option<String> {
+    let mut out = Vec::with_capacity(s.len());
+    let mut rest = s.as_bytes();
+    while let Some((&b, tail)) = rest.split_first() {
+        let hex = tail.get(..2).and_then(|h| std::str::from_utf8(h).ok());
+        match hex.and_then(|h| u8::from_str_radix(h, 16).ok()) {
+            Some(v) if b == b'%' => {
+                out.push(v);
+                rest = &tail[2..];
+            }
+            _ => {
+                out.push(b);
+                rest = tail;
+            }
+        }
+    }
+    String::from_utf8(out).ok()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -54,5 +76,14 @@ mod tests {
     #[test]
     fn host_uses_gembarq_pkg_v1_context() {
         assert_eq!(expected_envelope_context(), "gembarq-pkg-v1");
+    }
+
+    #[test]
+    fn percent_decoding() {
+        let d = percent_decode;
+        assert_eq!(d("wi/a%20b%E0%B8%81.pdf").unwrap(), "wi/a b\u{e01}.pdf");
+        assert_eq!(d("50%").unwrap(), "50%");
+        assert_eq!(d("%zz%2").unwrap(), "%zz%2");
+        assert_eq!(d("%ff"), None);
     }
 }

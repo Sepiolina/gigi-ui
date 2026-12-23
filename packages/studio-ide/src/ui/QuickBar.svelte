@@ -9,6 +9,8 @@
   import { widgetInfo } from "../model/catalog.js";
   import { MAIN_TRIGGER, plainWords, wordsProp, wordsSrc } from "../model/starters.js";
   import { TONED_WIDGETS, toneSwatches } from "../model/looks.js";
+  import { assetProp } from "../model/assets.js";
+  import AssetButton from "./AssetButton.svelte";
   import Icon from "./Icon.svelte";
   import PopButton from "./PopButton.svelte";
 
@@ -39,6 +41,8 @@
   /** Only plain words are edited here; anything worked out from values stays in the Inspector. */
   const plain = $derived(src === "" || plainWords(src) !== null);
   const words = $derived(plainWords(src) ?? "");
+  /** Which kind of file the piece shows, if it shows one (A-56). */
+  const asset = $derived(assetProp(widget.kind, "src"));
   const event = $derived(MAIN_TRIGGER[widget.kind]);
   let draft = $state("");
   $effect.pre(() => {
@@ -88,6 +92,7 @@
       }}
     />
   {/if}
+  {#if asset}<AssetButton short kind={asset} src={widget.props.find((p) => p.name === "src")?.exprSrc ?? null} onPick={(s) => onWords("src", s)} />{/if}
   {#if event}
     <button class="quick-event" class:has={hasEvent} data-tour="quick-event" title={hasEvent ? "See what happens" : "Say what should happen"} onclick={onEvent}>
       <Icon name="events" size={14} />{event.label}

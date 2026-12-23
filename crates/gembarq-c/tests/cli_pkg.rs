@@ -161,6 +161,43 @@ fn pack_is_reproducible_and_respects_no_source() {
 }
 
 #[cfg(feature = "dev-unsigned")]
+/// A-56: the `assets` folder next to the app goes along without asking; `--assets` names another.
+#[test]
+fn pack_takes_the_assets_folder_next_to_the_app() {
+    let dir = temp_dir("assets");
+    let app = "examples/work_instructions/work_instructions.gembarq";
+    let pkg = dir.join("a.gembarq.pkg");
+    let out = ok(&["pack", "--sequence", "1", "--out", s(&pkg), app]);
+    assert!(out.contains(" assets=2 "), "{out}");
+    let other = dir.join("other");
+    std::fs::create_dir_all(&other).unwrap();
+    std::fs::write(other.join("logo.png"), b"x").unwrap();
+    std::fs::write(other.join(".hidden"), b"x").unwrap();
+    let out = ok(&[
+        "pack",
+        "--sequence",
+        "1",
+        "--assets",
+        s(&other),
+        "--out",
+        s(&pkg),
+        app,
+    ]);
+    assert!(out.contains(" assets=1 "), "{out}");
+    let missing = dir.join("nowhere");
+    let out = run(&[
+        "pack",
+        "--sequence",
+        "1",
+        "--assets",
+        s(&missing),
+        "--out",
+        s(&pkg),
+        app,
+    ]);
+    assert!(!out.status.success());
+}
+
 #[test]
 fn verify_dev_unsigned_is_refused_in_production() {
     let dir = temp_dir("prod");

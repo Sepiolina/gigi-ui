@@ -338,6 +338,7 @@
         if (!live || !host.liveRequest || routeLive(live, spec) !== "send") return { ok: false, error: { tag: "Denied", message: "Live mode is off for this request." } };
         return host.liveRequest(filePath, $state.snapshot(spec) as typeof spec, live.changes, signal);
       },
+      onAsset: async (path) => (await host.readAsset?.(filePath, path)) ?? null,
       onFault: (m) => (problem = `Preview stopped: ${m}`),
     });
     if (!readOnly) void start();

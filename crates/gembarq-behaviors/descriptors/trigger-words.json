@@ -12,5 +12,8 @@
   "error": "When {name} fails",
   "file_ready": "When {name} sees a new file",
   "completed": "When {name} is finished",
-  "step_changed": "When {name} moves to another step"
+  "step_changed": "When {name} moves to another step",
+  "opened": "When {name} has opened a document",
+  "page_changed": "When {name} shows another page",
+  "failed": "When {name} cannot open the document"
 }

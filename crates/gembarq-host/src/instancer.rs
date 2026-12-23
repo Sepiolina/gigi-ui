@@ -49,7 +49,43 @@ pub const SUPPORTED_BEHAVIORS: [&str; 12] = [
 ];
 
 /// Host capabilities this Instancer provides.
-pub const SUPPORTED_CAPABILITIES: [&str; 5] = ["audio", "dialog", "http", "records", "watch"];
+pub const SUPPORTED_CAPABILITIES: [&str; 6] =
+    ["audio", "dialog", "http", "pdf", "records", "watch"];
+
+/// Start of a [`DocumentInfo::id`] that names a package asset.
+const ASSET_ID: &str = "asset:";
+
+/// What to open for reading in pieces (A-56).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(
+    tag = "kind",
+    rename_all = "snake_case",
+    rename_all_fields = "camelCase"
+)]
+pub enum DocumentSource {
+    /// A file packed with the app, by its path under `assets/`.
+    Asset {
+        /// Such as `wi/a100.pdf`.
+        path: String,
+    },
+    /// A file handle of an open scope.
+    File {
+        /// Handle id.
+        file_id: String,
+    },
+}
+
+/// An opened document: pass `id` to `document_read`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentInfo {
+    /// Id for reads.
+    pub id: String,
+    /// File name without folders.
+    pub name: String,
+    /// Size in bytes.
+    pub size: u64,
+}
 
 /// Runtime version checked against the manifest's `requires.runtime` range.
 pub const RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -510,15 +546,71 @@ impl Instancer {
     pub fn asset(&self, request_path: &str) -> Option<(&[u8], &'static str)> {
         let (digest, path) = request_path.trim_start_matches('/').split_once('/')?;
         let own = self.info.package.digest.strip_prefix("blake3:")?;
-        if digest != own
-            || path
-                .split('/')
-                .any(|s| s.is_empty() || s == "." || s == "..")
+        if digest != own {
+            return None;
+        }
+        Some((self.asset_bytes(path)?, asset_mime(path)))
+    }
+
+    /// Bytes of a package asset by its path under `assets/`.
+    fn asset_bytes(&self, path: &str) -> Option<&[u8]> {
+        if path
+            .split('/')
+            .any(|s| s.is_empty() || s == "." || s == "..")
         {
             return None;
         }
-        let bytes = self.payload.get(&format!("assets/{path}"))?;
-        Some((bytes, asset_mime(path)))
+        self.payload
+            .get(&format!("assets/{path}"))
+            .map(Vec::as_slice)
+    }
+
+    /// Opens a package asset or a file handle for reading in pieces (A-56). The id of an asset is
+    /// `asset:<path>`, which no file handle can have.
+    pub async fn document_open(&self, source: &DocumentSource) -> Result<DocumentInfo, ScopeError> {
+        match source {
+            DocumentSource::Asset { path } => {
+                let bytes = self
+                    .asset_bytes(path)
+                    .ok_or_else(|| ScopeError::UnknownFile(path.clone()))?;
+                Ok(DocumentInfo {
+                    id: format!("{ASSET_ID}{path}"),
+                    name: path.rsplit('/').next().unwrap_or(path).to_string(),
+                    size: bytes.len() as u64,
+                })
+            }
+            DocumentSource::File { file_id } => {
+                let size = self.scopes.file_size(file_id).await?;
+                let (_, handle) = self.scopes.file_path(file_id)?;
+                Ok(DocumentInfo {
+                    id: handle.id,
+                    name: handle.name,
+                    size,
+                })
+            }
+        }
+    }
+
+    /// Up to `length` bytes from `offset` of what [`Self::document_open`] opened.
+    pub async fn document_read(
+        &self,
+        id: &str,
+        offset: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, ScopeError> {
+        let Some(path) = id.strip_prefix(ASSET_ID) else {
+            return self.scopes.read_range(id, offset, length).await;
+        };
+        let bytes = self
+            .asset_bytes(path)
+            .ok_or_else(|| ScopeError::UnknownFile(path.to_string()))?;
+        let size = bytes.len() as u64;
+        let from = offset.min(size);
+        let to = from
+            .saturating_add(length.min(crate::scope::MAX_READ_PIECE))
+            .min(size);
+        // Both are at most the length of a slice in memory.
+        Ok(bytes[from as usize..to as usize].to_vec())
     }
 
     /// `pkg_status` updates: watches the source and reports newer verified packages. Ends on
@@ -777,6 +869,7 @@ fn asset_mime(path: &str) -> &'static str {
         Some("svg") => "image/svg+xml",
         Some("gif") => "image/gif",
         Some("webp") => "image/webp",
+        Some("pdf") => "application/pdf",
         Some("wav") => "audio/wav",
         Some("woff2") => "font/woff2",
         Some("ttf") => "font/ttf",

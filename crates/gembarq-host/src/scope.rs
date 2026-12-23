@@ -259,6 +259,38 @@ impl ScopeRegistry {
             .ok_or_else(|| ScopeError::UnknownFile(handle_id.to_string()))
     }
 
+    /// Size of a handle's file right now (it may have been replaced since it was registered).
+    pub async fn file_size(&self, handle_id: &str) -> Result<u64, ScopeError> {
+        let (path, _) = self.file_path(handle_id)?;
+        let meta = tokio::fs::metadata(&path)
+            .await
+            .map_err(|e| ScopeError::Io(format!("cannot read file: {e}")))?;
+        Ok(meta.len())
+    }
+
+    /// Up to `length` bytes of a handle's file from `offset` (at most [`MAX_READ_PIECE`]); fewer
+    /// at its end. Lets a viewer open a large document without loading all of it (A-56).
+    pub async fn read_range(
+        &self,
+        handle_id: &str,
+        offset: u64,
+        length: u64,
+    ) -> Result<Vec<u8>, ScopeError> {
+        use tokio::io::{AsyncReadExt, AsyncSeekExt};
+        let (path, _) = self.file_path(handle_id)?;
+        let io = |e: std::io::Error| ScopeError::Io(format!("cannot read file: {e}"));
+        let mut file = tokio::fs::File::open(&path).await.map_err(io)?;
+        file.seek(std::io::SeekFrom::Start(offset))
+            .await
+            .map_err(io)?;
+        let mut out = Vec::new();
+        file.take(length.min(MAX_READ_PIECE))
+            .read_to_end(&mut out)
+            .await
+            .map_err(io)?;
+        Ok(out)
+    }
+
     /// `file_read_text`: reads a handle as UTF-8 (lossy), failing if larger than `max_bytes`.
     pub async fn read_text(&self, handle_id: &str, max_bytes: u64) -> Result<String, ScopeError> {
         let (path, _) = self.file_path(handle_id)?;
@@ -282,6 +314,9 @@ impl ScopeRegistry {
         Ok(String::from_utf8_lossy(&bytes).into_owned())
     }
 }
+
+/// Largest piece one [`ScopeRegistry::read_range`] or asset read returns.
+pub const MAX_READ_PIECE: u64 = 4 * 1024 * 1024;
 
 /// A random, unguessable handle id (`f-<32 hex>`).
 fn new_handle_id() -> String {

@@ -20,3 +20,4 @@ export function createMockSimInfo(): MockSimInfo {
     host: createHostBridgeInfo("mock"),
   };
 }
+export { samplePdf } from "./sample-pdf.js";

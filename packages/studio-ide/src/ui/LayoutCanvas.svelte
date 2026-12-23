@@ -1,6 +1,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
   import { FakeHost } from "@gembarq/host-bridge";
+  import { pictureUrl } from "@gembarq/mock-sim";
   import type { IrApp } from "@gembarq/ir-types";
   import type { EditCommand, NodeRef, StationView, ViewModel, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
   import { GembarqRuntime } from "@gembarq/runtime-core";
@@ -52,6 +53,8 @@
     selected: string | null;
     readOnly: boolean;
     sourceFile: string;
+    /** Reads a file of the app, so its pictures show here too (A-56). */
+    asset?: ((path: string) => Promise<Uint8Array | null>) | undefined;
     run: (cmd: EditCommand) => Promise<string | null>;
     onSelect: (path: string) => void;
     onStation: (name: string) => void;
@@ -77,6 +80,7 @@
     selected,
     readOnly,
     sourceFile,
+    asset,
     run,
     onSelect,
     onStation,
@@ -134,6 +138,16 @@
 
   // ---- design runtime + state preview ----------------------------------------------------
 
+  /** Nothing runs on the canvas, but the app's pictures show as they are (A-56). */
+  function designHost(read: typeof asset): FakeHost {
+    const h = new FakeHost();
+    h.assetUrl = async (path) => {
+      const bytes = await read?.(path);
+      return bytes ? pictureUrl(path, bytes) : null;
+    };
+    return h;
+  }
+
   let runtime = $state.raw<GembarqRuntime | null>(null);
   let rev = $state(0);
   let previewOn = $state(false);
@@ -148,7 +162,7 @@
       runtime = null;
       return;
     }
-    const rt = new GembarqRuntime({ ir: app, host: new FakeHost() });
+    const rt = new GembarqRuntime({ ir: app, host: designHost(untrack(() => asset)) });
     rt.start();
     const fields = new Map(previewFields(app, station).map((f) => [f.key, f]));
     for (const [key, wire] of ovr) {

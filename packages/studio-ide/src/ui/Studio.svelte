@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onDestroy, tick } from "svelte";
+  import { onDestroy, tick, untrack } from "svelte";
   import { UNKNOWN_WINDOW, type WindowFrame, type WindowState } from "@gembarq/host-bridge";
   import type { IrApp } from "@gembarq/ir-types";
   import { windowDrag } from "@gembarq/runtime-svelte";
@@ -58,6 +58,7 @@
   import TestRequestDialog from "./TestRequestDialog.svelte";
   import type { RecordedCall } from "../preview/call-detail.js";
   import ConnectDialog, { type Connected, type ConnectTarget } from "./ConnectDialog.svelte";
+  import { AssetShelf, setAssetShelf } from "./asset-shelf.svelte.js";
   import { setProblemsCtx } from "./problems-ctx.js";
   import {
     LIMITS,
@@ -116,6 +117,8 @@
    * Preview). Save As writes them next to the new file.
    */
   let scratch = new Map<string, string>();
+  /** PDFs and pictures of that document (A-56), written with it. */
+  let scratchAssets = new Map<string, Uint8Array>();
   /** Opened from New app or an example: no file on disk yet, so Save asks where. */
   const untitled = $derived(file !== null && file.path === "");
   const docHost = $derived<StudioHost>(untitled ? scratchHost(host) : host);
@@ -127,9 +130,22 @@
         scratch.set(name, text);
         return { ok: true, hash: textHash(text) };
       },
+      listAssets: async () => [...scratchAssets].map(([path, b]) => ({ path, size: b.length })).sort((a, b) => a.path.localeCompare(b.path)),
+      readAsset: async (_src, path) => scratchAssets.get(path) ?? null,
+      addAsset: async (_src, path, bytes) => {
+        scratchAssets.set(path, bytes);
+      },
     };
     return Object.assign(Object.create(h) as StudioHost, over);
   }
+
+  /** PDFs and pictures of the open app (A-56). */
+  const shelf = new AssetShelf(() => (file ? { host: docHost, path: file.path } : null));
+  setAssetShelf(shelf);
+  $effect(() => {
+    void [docHost, file?.path];
+    void untrack(() => shelf.refresh());
+  });
 
   // --- Crash recovery (A-33) ---------------------------------------------------------------
   /** A kept draft of the open file that differs from the disk, offered for restore. */
@@ -599,11 +615,12 @@
     canRedo = s.canRedo;
   }
 
-  async function open(f: StudioFile, companions: Readonly<Record<string, string>> = {}): Promise<void> {
+  async function open(f: StudioFile, companions: Readonly<Record<string, string>> = {}, assets: Readonly<Record<string, Uint8Array>> = {}): Promise<void> {
     // The engine knows a document by its address: opening the same file again must wait until the
     // old copy is closed, or that would close the new one.
     await teardown();
     scratch = new Map(Object.entries(companions));
+    scratchAssets = new Map(Object.entries(assets));
     const uri = f.path === "" ? `file:///untitled/${encodeURI(f.name)}` : `file:///${encodeURI(f.path.replace(/\\/g, "/").replace(/^\//, ""))}`;
     const s = await DocumentStore.open(engine, uri, f.text, { strict });
     store = s;
@@ -817,9 +834,9 @@
 
   async function openExample(ex: StudioExample): Promise<void> {
     if (!(await confirmLeave("open an example"))) return;
-    const { source, mocks } = await ex.load();
+    const { source, mocks, assets } = await ex.load();
     const name = `${ex.id}.gembarq`;
-    await open({ path: "", name, text: source }, mocks ? { [mocksFileName(name)]: mocks } : {});
+    await open({ path: "", name, text: source }, mocks ? { [mocksFileName(name)]: mocks } : {}, assets);
     notice = { kind: "info", text: `${ex.title} is open as a copy. Save keeps it as your own file.` };
   }
 
@@ -940,8 +957,28 @@
       }
     }
     scratch = new Map();
-    notice = { kind: "info", text: `Saved ${f.name}` };
+    const lost = wasUntitled ? await saveScratchAssets(f.path) : [];
+    void shelf.refresh();
+    notice = lost.length > 0 ? { kind: "error", text: `Saved ${f.name}, but not its files: ${lost.join("; ")}` } : { kind: "info", text: `Saved ${f.name}` };
     return true;
+  }
+
+  /** Copies the PDFs and pictures of an app saved for the first time next to it (A-56). */
+  async function saveScratchAssets(path: string): Promise<string[]> {
+    const lost: string[] = [];
+    const there = scratchAssets.size > 0 ? ((await host.listAssets?.(path).catch(() => null)) ?? []) : [];
+    for (const [name, bytes] of scratchAssets) {
+      // A file of that name in the folder stays; it is most likely the same one.
+      if (there.some((f) => f.path === name)) continue;
+      try {
+        if (!host.addAsset) throw new Error("files can't be added here");
+        await host.addAsset(path, name, bytes);
+      } catch (e) {
+        lost.push(`${name} (${e instanceof Error ? e.message : String(e)})`);
+      }
+    }
+    scratchAssets = new Map();
+    return lost;
   }
 
   /** External edits (VS Code, `git pull`) go through the store as one undoable step (§8.4). */
@@ -1487,6 +1524,7 @@
                 selected={selectedPath}
                 {readOnly}
                 sourceFile={file?.name ?? "app.gembarq"}
+                asset={async (path) => (await docHost.readAsset?.(file?.path ?? "", path)) ?? null}
                 {run}
                 onSelect={(p) => pick(p)}
                 onStation={(n) => {
@@ -1699,6 +1737,8 @@
       <PublishDialog
         {host}
         sourceName={file?.name ?? "app.gembarq"}
+        sourcePath={file?.path ?? ""}
+        assets={shelf.files}
         source={async () => {
           await store?.settled();
           return store?.text ?? "";

@@ -2,6 +2,8 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type {
   DialogOpenSpec,
   DialogSaveAsSpec,
+  DocumentInfo,
+  DocumentSource,
   FileHandle,
   HostBridge,
   HttpErrorValue,
@@ -121,6 +123,8 @@ export class TauriHost implements HostBridge {
   readonly kind = "tauri" as const;
   private queue: Promise<void> = Promise.resolve();
   private inflight = 0;
+  /** Where the running package's assets are served; known after {@link boot}. */
+  private assetsBase: string | null = null;
 
   constructor(private readonly ipc: TauriIpc = tauriIpc) {}
 
@@ -149,7 +153,9 @@ export class TauriHost implements HostBridge {
   /** `boot` → `BootInfo` or a structured error for the error screen. */
   async boot(): Promise<BootResult> {
     try {
-      return { ok: true, info: await this.call<BootInfo>("boot") };
+      const info = await this.call<BootInfo>("boot");
+      this.assetsBase = info.assetsBase;
+      return { ok: true, info };
     } catch (e) {
       if (isBootError(e)) return { ok: false, error: e };
       return { ok: false, error: { stage: "ipc", message: errorMessage(e) } };
@@ -252,6 +258,22 @@ export class TauriHost implements HostBridge {
     await this.queue;
     if (signal.aborted) throw new Error("cancelled");
     return this.call<string>("file_read_text", { fileId, maxBytes });
+  }
+
+  async documentOpen(source: DocumentSource, signal: AbortSignal): Promise<DocumentInfo> {
+    await this.queue;
+    if (signal.aborted) throw new Error("cancelled");
+    return this.call<DocumentInfo>("document_open", { source });
+  }
+
+  async documentRead(id: string, offset: number, length: number, signal: AbortSignal): Promise<Uint8Array> {
+    if (signal.aborted) throw new Error("cancelled");
+    return new Uint8Array(await this.call<ArrayBuffer>("document_read", { id, offset, length }));
+  }
+
+  assetUrl(path: string): Promise<string | null> {
+    const file = path.split("/").map(encodeURIComponent).join("/");
+    return Promise.resolve(this.assetsBase === null ? null : this.assetsBase + file);
   }
 
   watchStart(

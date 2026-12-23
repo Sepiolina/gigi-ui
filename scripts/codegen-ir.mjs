@@ -164,6 +164,8 @@ export interface WidgetDescriptor {
   readonly props: Readonly<Record<string, PropDescriptor>>;
   readonly triggers: Readonly<Record<string, TriggerDescriptor>>;
   readonly noun?: NounDescriptor;
+  /** What the Instancer must be able to do for this widget (A-56). */
+  readonly host_capabilities?: readonly string[];
 }
 
 export type ThemeScheme = "dark" | "light";

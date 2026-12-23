@@ -1,0 +1,9 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2001]: type mismatch: expected 'File?' (can be empty), found 'String' (text)
+  --> 10:19
+   |
+10 |     PdfView(file: "wi/a100.pdf")
+   |                   ^^^^^^^^^^^^^

@@ -32,6 +32,16 @@ A small example of **popups** (Amendment A-54): the event waits until the operat
 - **A wrong part** (scan anything but `A-100`) opens an alert that is hard to close: its button must be held for three seconds.
 - **Every third wrong part** needs the line leader's code (`leader_code` in the config, `LEAD-7` here), scanned or typed.
 
+## `work_instructions/`
+
+A small example of the **PDF viewer** (Amendment A-56), with its PDFs in `work_instructions/assets/`.
+
+- **Scan a part** (`A-100` or `B-200`), or press its button, to see its PDF: `src: "wi/{local.part}.pdf"`. A part without one says so.
+- Operators zoom (Ctrl + wheel, pinch, buttons), drag the page, turn pages, search, and open a larger view. **F7** and **F8** turn pages too, through the `page` binding.
+- **Start the job** stays off until the last page was shown (`on instruction.page_changed(page) when page == local.pages`).
+
+`gembarq-c pack` and Studio's Publish pack the `assets` folder next to the app. The two PDFs were made for this example.
+
 ## `mock-server/`
 
 `gembarq-mock-server` is a small axum server used by the `gembarq-host` integration tests (PR-11). It serves JSON echo, multipart, flaky/slow/status routes, downloads, an SSE stream that honors `Last-Event-ID`, and a package route with `ETag`. Run it by hand with `cargo run -p gembarq-mock-server -- 8080`.

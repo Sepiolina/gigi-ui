@@ -960,7 +960,8 @@ button.add.big:hover:not(:disabled) { background: var(--st-accent-soft); }
 .preview-problem { margin: 0; padding: 6px 14px; background: var(--st-error-soft); color: var(--st-fg); border-bottom: 1px solid var(--st-border); }
 .preview-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; flex: 1 1 0; }
 .preview-body.sim-closed { grid-template-columns: minmax(0, 1fr); }
-.preview-frame { width: 100%; height: 100%; border: none; background: #0f1114; }
+/* As a block: inline, it leaves a gap below that lets the pane scroll. */
+.preview-frame { display: block; width: 100%; height: 100%; border: none; background: #0f1114; }
 .preview-stage { position: relative; min-width: 0; min-height: 0; }
 .preview-blank { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--st-bg); text-align: center; }
 .preview-blank p { margin: 0; }
@@ -1512,3 +1513,22 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .look-fold .theme-grid { margin-top: 10px; }
 @container topbar (max-width: 1180px) { .topbar { gap: 8px; } }
 .studio button.swatch.none[aria-checked="true"]:not(:where(.gembarq-root *)) { background: var(--st-raised); }
+
+/* Choosing a PDF or picture (A-56) */
+.asset-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.studio button.asset-btn:not(:where(.gembarq-root *)) { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 0 10px; font-size: 12.5px; font-weight: 600; }
+.studio button.asset-btn.small:not(:where(.gembarq-root *)) { max-width: 190px; }
+.asset-btn .icon-svg, .asset-item .icon-svg { flex: none; }
+.asset-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.missing .asset-btn { color: var(--st-warn); }
+.asset-missing { color: var(--st-warn); font-size: 12px; }
+.prop > .asset-pick { grid-column: 1 / -1; margin-top: 6px; }
+.floating.asset-panel { display: flex; flex-direction: column; gap: 8px; width: 320px; padding: 12px; }
+.asset-panel p { margin: 0; font-size: 12.5px; }
+.asset-panel .asset-title { font-size: 13.5px; font-weight: 650; color: var(--st-fg-strong); }
+.asset-panel > .btn { justify-content: center; }
+.asset-list { list-style: none; margin: 0 -6px; padding: 0; max-height: 240px; overflow: auto; }
+.studio button.asset-item:not(:where(.gembarq-root *)) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 8px; border: none; background: transparent; border-radius: 8px; text-align: left; font-weight: 500; }
+.studio button.asset-item:hover:not(:where(.gembarq-root *)) { background: var(--st-hover); }
+.studio button.asset-item[aria-pressed="true"]:not(:where(.gembarq-root *)) { background: var(--st-accent-soft); color: var(--st-accent); }
+.asset-item small { margin-left: auto; flex: none; color: var(--st-muted); }

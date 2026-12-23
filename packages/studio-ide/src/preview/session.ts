@@ -47,6 +47,9 @@ export interface LiveMode {
 /** Sends one call to the test server, through Studio. */
 export type LiveSend = (spec: HttpRequestSpec, signal: AbortSignal) => Promise<HttpResponse>;
 
+/** Reads a file of the app's `assets` folder, through Studio (A-56). */
+export type AssetRead = (path: string) => Promise<Uint8Array | null>;
+
 /** Where a call goes in Live mode. */
 export function routeLive(mode: LiveMode, spec: HttpRequestSpec): "send" | "changes" | "files" | "server" {
   if (!mode.apis.includes(spec.api)) return "server";
@@ -229,7 +232,7 @@ export class PreviewSession {
 
   constructor(
     load: PreviewLoad,
-    opts: { readonly keySource?: KeyEventSource; readonly clock?: Clock; readonly sendLive?: LiveSend } = {},
+    opts: { readonly keySource?: KeyEventSource; readonly clock?: Clock; readonly sendLive?: LiveSend; readonly asset?: AssetRead } = {},
   ) {
     this.load = load;
     this.keySource = opts.keySource;
@@ -247,6 +250,7 @@ export class PreviewSession {
         : {}),
       sample: (api, endpoint) => sampleAnswer(this.load.ir, api, endpoint),
       ...(send ? { live: route } : {}),
+      ...(opts.asset ? { asset: opts.asset } : {}),
     });
     const made = this.makeRuntime(load, opts.clock);
     this.runtime = made.runtime;

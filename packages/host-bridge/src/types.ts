@@ -186,6 +186,20 @@ export interface TextFileSpec {
   readonly mime?: string;
 }
 
+/** What to open for reading in pieces (A-56): a file packed with the app, or a file handle. */
+export type DocumentSource =
+  /** `path` is under the app's `assets` folder, such as `wi/a100.pdf`. */
+  | { readonly kind: "asset"; readonly path: string }
+  | { readonly kind: "file"; readonly fileId: string };
+
+/** An opened document; pass `id` to `documentRead`. */
+export interface DocumentInfo {
+  readonly id: string;
+  /** File name without folders. */
+  readonly name: string;
+  readonly size: number;
+}
+
 /** Host capability seam implemented by `TauriHost`, `MockHost`, and `FakeHost`. */
 export interface HostBridge {
   readonly kind: "tauri" | "mock" | "fake";
@@ -209,6 +223,12 @@ export interface HostBridge {
   recordsAppend(file: string, row: unknown, signal: AbortSignal): Promise<number>;
   /** Every row of a record file, oldest first (A-44). */
   recordsReadAll(file: string, signal: AbortSignal): Promise<readonly unknown[]>;
+  /** Opens a document so a viewer can read it piece by piece (A-56). Rejects with the reason. */
+  documentOpen(source: DocumentSource, signal: AbortSignal): Promise<DocumentInfo>;
+  /** Up to `length` bytes from `offset`; fewer at the end, and at most 4 MiB a call (A-56). */
+  documentRead(id: string, offset: number, length: number, signal: AbortSignal): Promise<Uint8Array>;
+  /** Address of a picture in the app's `assets` folder, or `null` if there is none (A-56). */
+  assetUrl(path: string): Promise<string | null>;
   /** Keeps `text` as a host-managed file of the scope and returns its handle (A-44). */
   fileCreateText(spec: TextFileSpec, signal: AbortSignal): Promise<FileHandle>;
 }

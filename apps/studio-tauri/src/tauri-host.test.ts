@@ -67,6 +67,20 @@ describe("TauriStudioHost", () => {
     ]);
   });
 
+  it("adds and reads files of the assets folder as raw bytes (A-56)", async () => {
+    const calls: Array<[string, unknown]> = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd, args]);
+      return cmd.endsWith("read_asset") ? new Uint8Array([1, 2]).buffer : cmd.endsWith("list_assets") ? [{ path: "a.pdf", size: 2 }] : null;
+    });
+    const host = new TauriStudioHost();
+    expect(await host.listAssets("/w/a.gembarq")).toEqual([{ path: "a.pdf", size: 2 }]);
+    expect(await host.readAsset("/w/a.gembarq", "a.pdf")).toEqual(new Uint8Array([1, 2]));
+    await host.addAsset("/w/a.gembarq", "b.pdf", new Uint8Array([3]));
+    expect(calls.map(([c]) => c.split("|")[1])).toEqual(["list_assets", "read_asset", "add_asset"]);
+    expect(calls[2]![1]).toEqual(new Uint8Array([3]));
+  });
+
   it("reports save errors instead of throwing", async () => {
     mockIPC(() => {
       throw new Error("disk full");

@@ -3,5 +3,6 @@
   "examples/tool_batch_processor.gembarq": "blake3:571bb7dc06451182832601c83f5e01bd2bed31564be73f3d54ad9fe94f4c4802",
   "examples/guided_entry.gembarq": "blake3:8634d29be3053c20d94584901fe33d25fa64058b4433ba4c68e8fdfba4e02870",
   "examples/torque_log.gembarq": "blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8",
-  "examples/packing_alerts.gembarq": "blake3:fbac8245edda267487d8e0388dd9b35187a4f7a312a2b5a07fd80b60afd785a0"
+  "examples/packing_alerts.gembarq": "blake3:fbac8245edda267487d8e0388dd9b35187a4f7a312a2b5a07fd80b60afd785a0",
+  "examples/work_instructions/work_instructions.gembarq": "blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed"
 }

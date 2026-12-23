@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { pdfAssets } from "@gembarq/runtime-svelte/pdf-assets";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
 
@@ -10,7 +11,7 @@ const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.
 // (D-01) use the dev server. The engine worker imports the `wasm-bindgen --target web` build of
 // `gembarq-wasm` from `target/wasm-web` (`node scripts/build-wasm.mjs`).
 export default defineConfig({
-  plugins: [svelte()],
+  plugins: [svelte(), pdfAssets()],
   // Shown in Help → About (A-34).
   define: { __STUDIO_VERSION__: JSON.stringify(version) },
   clearScreen: false,

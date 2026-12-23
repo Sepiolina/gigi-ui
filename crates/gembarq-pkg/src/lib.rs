@@ -9,6 +9,7 @@
 //! - [`rollback`]: anti-rollback `sequence` high-water-mark store (§11.6).
 
 pub mod alg;
+pub mod assets;
 pub mod b64;
 pub mod framing;
 pub mod keys;
