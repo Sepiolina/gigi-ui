@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use common::{Collector, package_with, test_key};
 use gembarq_host::instancer::{
-    BootOptions, BootStage, InstancerHost, PkgUpdate, SUPPORTED_BEHAVIORS, SUPPORTED_CAPABILITIES,
-    SUPPORTED_IR_VERSION, SaveOutcome,
+    BootOptions, BootStage, DocumentSource, InstancerHost, PkgUpdate, SUPPORTED_BEHAVIORS,
+    SUPPORTED_CAPABILITIES, SUPPORTED_IR_VERSION, SaveOutcome,
 };
 use gembarq_host::{HttpLimits, NullSink};
 use gembarq_pkg::TrustedKeys;
@@ -272,6 +272,46 @@ async fn assets_need_the_running_digest() {
     assert!(st.asset(&format!("{digest}/img/../img/logo.png")).is_none());
     assert!(st.asset(&format!("{digest}/missing.png")).is_none());
     assert!(st.asset(&format!("{digest}/../ir.json")).is_none());
+}
+
+/// A-56: a viewer reads a packed document or a file handle piece by piece.
+#[tokio::test]
+async fn documents_are_read_in_pieces() {
+    let dir = instancer_dir("");
+    std::fs::write(dir.path().join("pkgs/app.gembarq.pkg"), pkg(1)).unwrap();
+    let st = host(dir.path()).boot().await.unwrap();
+    let asset = |path: &str| DocumentSource::Asset { path: path.into() };
+    let doc = st.document_open(&asset("img/logo.png")).await.unwrap();
+    assert_eq!((doc.name.as_str(), doc.size), ("logo.png", 2));
+    assert_eq!(st.document_read(&doc.id, 1, 100).await.unwrap(), b"1");
+    assert!(st.document_read(&doc.id, 9, 1).await.unwrap().is_empty());
+    assert_eq!(st.document_read(&doc.id, 0, u64::MAX).await.unwrap(), b"v1");
+    for bad in ["missing.pdf", "../ir.json", "img/../img/logo.png", ""] {
+        assert!(st.document_open(&asset(bad)).await.is_err(), "{bad}");
+    }
+    assert!(st.document_read("asset:../ir.json", 0, 9).await.is_err());
+
+    st.scopes.open("app", None).unwrap();
+    let path = dir.path().join("wi.pdf");
+    std::fs::write(&path, b"%PDF-1.7 body").unwrap();
+    let handle = st.register_paths("app", &[path]).unwrap().remove(0);
+    let doc = st
+        .document_open(&DocumentSource::File {
+            file_id: handle.id.clone(),
+        })
+        .await
+        .unwrap();
+    assert_eq!((doc.name.as_str(), doc.size), ("wi.pdf", 13));
+    assert_eq!(st.document_read(&doc.id, 9, 4).await.unwrap(), b"body");
+    // The handle goes with its scope.
+    st.scopes.close("app");
+    assert!(st.document_read(&doc.id, 0, 1).await.is_err());
+    assert_eq!(
+        serde_json::from_str::<DocumentSource>(r#"{"kind":"file","fileId":"f-1"}"#).unwrap(),
+        DocumentSource::File {
+            file_id: "f-1".into()
+        }
+    );
 }
 
 #[tokio::test]

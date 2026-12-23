@@ -4,6 +4,8 @@
   import { typeWords, type SuggestResult } from "../model/complete.js";
   import type { PropRow } from "../model/inspector.js";
   import { styleControl } from "../model/style-controls.js";
+  import { assetProp } from "../model/assets.js";
+  import AssetButton from "./AssetButton.svelte";
   import HelpTip from "./HelpTip.svelte";
   import SuggestInput from "./SuggestInput.svelte";
 
@@ -23,6 +25,8 @@
   let error = $state<string | null>(null);
   let busy = $state(false);
   const control = $derived(styleControl(row.name, row.ty, kind));
+  /** The setting names a PDF or picture of the app (A-56). */
+  const asset = $derived(assetProp(kind, row.name));
   /** The written value when it is not one of the buttons (an expression, a custom number). */
   const custom = $derived(row.exprSrc !== null && control !== null && !control.options.some((o) => o.src === row.exprSrc));
   let sample = $state("");
@@ -71,6 +75,7 @@
       onBlur={() => void commit()}
     />
   </label>
+  {#if asset}<AssetButton kind={asset} src={row.exprSrc} disabled={readOnly || busy} onPick={(src) => void choose(src)} />{/if}
   {#if control?.kind === "list"}
     <select
       class="quick"

@@ -171,6 +171,10 @@ pub struct WidgetDescriptor {
     /// Plain-word noun for widgets of this kind (A-42).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noun: Option<NounDescriptor>,
+    /// What the Instancer must be able to do for this widget (A-56). One that cannot refuses the
+    /// package instead of leaving a gap on the screen.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub host_capabilities: Vec<String>,
 }
 
 #[derive(Debug, Deserialize)]

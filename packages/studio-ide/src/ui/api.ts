@@ -26,5 +26,10 @@ export interface StudioExample {
   /** One line on what it shows. */
   readonly blurb: string;
   /** Source text and, if it has one, its `<id>.mocks.json`. */
-  load(): Promise<{ readonly source: string; readonly mocks?: string | undefined }>;
+  load(): Promise<{
+    readonly source: string;
+    readonly mocks?: string | undefined;
+    /** Files of its `assets` folder, by path (A-56). */
+    readonly assets?: Readonly<Record<string, Uint8Array>> | undefined;
+  }>;
 }

@@ -5,6 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use gembarq_pkg::assets::{MAX_ASSETS, read_assets};
 use gembarq_pkg::keys::{DevKeyPair, TrustedKeys, default_key_dir, is_valid_namespace};
 use gembarq_pkg::manifest::{PackOptions, build_package, is_valid_name, sign_package};
 use gembarq_pkg::rollback::{FileSequenceStore, MemorySequenceStore, SequenceStore};
@@ -260,12 +261,32 @@ pub fn cmd_pack(raw: &[String]) -> ExitCode {
         .and_then(|f| f.to_str())
         .unwrap_or("app");
     let name = args.one("--name").unwrap_or(stem).to_string();
-    let mut assets = BTreeMap::new();
-    if let Some(dir) = args.one("--assets")
-        && let Err(e) = collect_assets(Path::new(dir), Path::new(dir), &mut assets)
-    {
-        return fail("pack", format!("cannot read assets `{dir}`: {e}"));
+    // The `assets` folder next to the app goes in by itself, as Studio's Publish does (A-56).
+    let assets_dir = args.one("--assets").map_or_else(
+        || {
+            Path::new(&input)
+                .parent()
+                .unwrap_or(Path::new(""))
+                .join("assets")
+        },
+        PathBuf::from,
+    );
+    if args.one("--assets").is_some() && !assets_dir.is_dir() {
+        return fail(
+            "pack",
+            format!("no assets folder `{}`", assets_dir.display()),
+        );
     }
+    let assets = match read_assets(&assets_dir, MAX_ASSETS) {
+        Ok(a) => a,
+        Err(e) => {
+            return fail(
+                "pack",
+                format!("cannot read assets `{}`: {e}", assets_dir.display()),
+            );
+        }
+    };
+    let asset_count = assets.len();
     let opts = PackOptions {
         name: name.clone(),
         sequence,
@@ -298,37 +319,20 @@ pub fn cmd_pack(raw: &[String]) -> ExitCode {
         return code;
     }
     println!(
-        "packed {} {} sequence={} payload={} signatures={} -> {}",
+        "packed {} {} sequence={} payload={}{} signatures={} -> {}",
         manifest.name,
         manifest.version,
         manifest.sequence,
         manifest.payload.digest,
+        if asset_count > 0 {
+            format!(" assets={asset_count}")
+        } else {
+            String::new()
+        },
         pkg.signatures.len(),
         out.display()
     );
     ExitCode::SUCCESS
-}
-
-fn collect_assets(
-    root: &Path,
-    dir: &Path,
-    out: &mut BTreeMap<String, Vec<u8>>,
-) -> std::io::Result<()> {
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-        if entry.file_type()?.is_dir() {
-            collect_assets(root, &path, out)?;
-        } else {
-            let rel = path.strip_prefix(root).expect("walked under root");
-            let rel: Vec<String> = rel
-                .components()
-                .map(|c| c.as_os_str().to_string_lossy().into_owned())
-                .collect();
-            out.insert(rel.join("/"), fs::read(&path)?);
-        }
-    }
-    Ok(())
 }
 
 /// `gembarq-c sign --key <file> [--key <file>...] [--out <path>] <pkg>`

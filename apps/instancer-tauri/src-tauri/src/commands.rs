@@ -5,7 +5,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use gembarq_host::http::result_to_wire;
-use gembarq_host::instancer::{DropEvent, Instancer, PackageInfo, PkgUpdate, SaveOutcome};
+use gembarq_host::instancer::{
+    DocumentInfo, DocumentSource, DropEvent, Instancer, PackageInfo, PkgUpdate, SaveOutcome,
+};
 use gembarq_host::logging::{AppEntry, LogLevel};
 use gembarq_host::records::{RecordsLoadSpec, RecordsPage};
 use gembarq_host::scope::FileHandle;
@@ -235,6 +237,30 @@ pub async fn file_read_text(
     st.scopes
         .read_text(&file_id, max_bytes)
         .await
+        .map_err(|e| e.to_string())
+}
+
+/// Opens a package asset or a file handle for reading in pieces (A-56).
+#[tauri::command]
+pub async fn document_open(host: Host<'_>, source: DocumentSource) -> Result<DocumentInfo, String> {
+    instancer(&host)?
+        .document_open(&source)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+/// One piece of an opened document, as raw bytes (an `ArrayBuffer` in the page).
+#[tauri::command]
+pub async fn document_read(
+    host: Host<'_>,
+    id: String,
+    offset: u64,
+    length: u64,
+) -> Result<tauri::ipc::Response, String> {
+    instancer(&host)?
+        .document_read(&id, offset, length)
+        .await
+        .map(tauri::ipc::Response::new)
         .map_err(|e| e.to_string())
 }
 

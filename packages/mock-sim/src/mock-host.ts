@@ -2,6 +2,8 @@ import { MemoryRecords } from "@gembarq/host-bridge";
 import type {
   DialogOpenSpec,
   DialogSaveAsSpec,
+  DocumentInfo,
+  DocumentSource,
   FileHandle,
   HostBridge,
   HttpRequestSpec,
@@ -17,6 +19,7 @@ import type {
   WatchSpec,
   WatchSubscription,
 } from "@gembarq/host-bridge";
+import { samplePdf } from "./sample-pdf.js";
 import type {
   MockActivity,
   MockHostOptions,
@@ -95,6 +98,19 @@ function isRetryable(r: HttpResponse): boolean {
   return r.error.tag === "Timeout" || r.error.tag === "Network" || (r.error.tag === "Status" && r.error.code >= 502 && r.error.code <= 504);
 }
 
+/** Media type of a picture, by its file name. */
+function pictureType(path: string): string {
+  const ext = path.split(".").pop()?.toLowerCase() ?? "";
+  return ext === "svg" ? "image/svg+xml" : ext === "jpg" ? "image/jpeg" : `image/${ext || "png"}`;
+}
+
+/** A `data:` address for a picture's bytes (A-56). */
+export function pictureUrl(path: string, bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return `data:${pictureType(path)};base64,${btoa(binary)}`;
+}
+
 interface ActiveSse {
   readonly spec: SseSpec;
   readonly onEvent: (ev: SseEvent) => void;
@@ -163,6 +179,7 @@ export class MockHost implements HostBridge {
   private nextSaveOutcome: SaveOutcome | undefined;
   private readonly sample: MockHostOptions["sample"];
   private readonly live: MockHostOptions["live"];
+  private readonly asset: MockHostOptions["asset"];
   private readonly defaultDialogFiles: readonly FileHandle[];
   private readonly defaultSaveOutcome: SaveOutcome;
 
@@ -173,6 +190,7 @@ export class MockHost implements HostBridge {
     this.scheduleFn = options.schedule ?? defaultSchedule;
     this.sample = options.sample;
     this.live = options.live;
+    this.asset = options.asset;
     this.defaultDialogFiles = options.defaultDialogFiles ?? [];
     this.defaultSaveOutcome = options.defaultSaveOutcome ?? { tag: "Saved", name: "export.xlsx" };
 
@@ -533,6 +551,42 @@ export class MockHost implements HostBridge {
   fileReadText(fileId: string, maxBytes: number, _signal: AbortSignal): Promise<string> {
     const entry = this.fileStore.get(fileId);
     return Promise.resolve(entry ? entry.content.slice(0, maxBytes) : "");
+  }
+
+  private readonly opened = new Map<string, Uint8Array>();
+
+  /**
+   * A packed file comes from the project's `assets` folder. A file handle is one of the mock
+   * files when it holds a PDF, the asset its id names (`"id": "asset:wi/a100.pdf"` in a mock
+   * answer), or else a made-up document, since Preview downloads nothing (A-56).
+   */
+  async documentOpen(source: DocumentSource, _signal: AbortSignal): Promise<DocumentInfo> {
+    const path = source.kind === "asset" ? source.path : source.fileId.startsWith("asset:") ? source.fileId.slice(6) : null;
+    let id: string;
+    let bytes: Uint8Array | null;
+    let name: string;
+    if (path !== null) {
+      id = `asset:${path}`;
+      name = path.split("/").pop() ?? path;
+      bytes = (await this.asset?.(path)) ?? null;
+      if (!bytes) throw new Error(`unknown file handle \`${path}\``);
+    } else {
+      id = (source as { readonly fileId: string }).fileId;
+      const file = this.fileStore.get(id);
+      name = file?.handle.name ?? "document.pdf";
+      bytes = file?.content.startsWith("%PDF-") ? Uint8Array.from(file.content, (c) => c.charCodeAt(0) & 0xff) : samplePdf(name);
+    }
+    this.opened.set(id, bytes);
+    return { id, name, size: bytes.length };
+  }
+
+  documentRead(id: string, offset: number, length: number, _signal: AbortSignal): Promise<Uint8Array> {
+    return Promise.resolve((this.opened.get(id) ?? new Uint8Array()).slice(offset, offset + length));
+  }
+
+  async assetUrl(path: string): Promise<string | null> {
+    const bytes = await this.asset?.(path);
+    return bytes ? pictureUrl(path, bytes) : null;
   }
 
   async recordsLoad(spec: RecordsLoadSpec, _signal: AbortSignal): Promise<RecordsPage> {

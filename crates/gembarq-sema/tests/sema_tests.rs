@@ -69,6 +69,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
         ("examples/guided_entry.gembarq", 2),
         ("examples/torque_log.gembarq", 1),
         ("examples/packing_alerts.gembarq", 1),
+        ("examples/work_instructions/work_instructions.gembarq", 1),
     ] {
         let src = fs::read_to_string(repo_root().join(rel))
             .expect("read reference app")
@@ -370,4 +371,14 @@ fn exhaustiveness_fixit_adds_missing_arms_and_makes_match_exhaustive() {
         "patched source still has diagnostics:\n{}\npatched:\n{patched}",
         render_diagnostics(&patched, &rechecked.diagnostics)
     );
+}
+
+#[test]
+fn fixture_pass_pdf_view() {
+    run_sema_fixture("pass_pdf_view", &[]);
+}
+
+#[test]
+fn fixture_fail_pdf_view_file_is_not_a_name() {
+    run_sema_fixture("fail_e2001_pdf_file", &[DiagnosticCode::E2001]);
 }

@@ -68,8 +68,18 @@ export interface TrustFileWrite {
   readonly keys: number;
 }
 
+/** A file in the app's `assets` folder (A-56). */
+export interface AssetFile {
+  /** Path in the folder, with forward slashes (`wi/a100.pdf`). */
+  readonly path: string;
+  /** Size in bytes. */
+  readonly size: number;
+}
+
 /** Build + pack + sign. */
 export interface PublishRequest {
+  /** Where the app is saved, so its `assets` folder goes along (A-56); empty if it is not. */
+  readonly sourcePath?: string;
   /** Current source text and its file name (`line7.gembarq`). */
   readonly source: string;
   readonly sourceName: string;
@@ -173,6 +183,15 @@ export interface StudioHost {
   readCompanion?(sourcePath: string, fileName: string): Promise<string | null>;
   /** Writes a file next to `sourcePath`. */
   writeCompanion?(sourcePath: string, fileName: string, text: string): Promise<SaveResult>;
+  /**
+   * PDFs and pictures in the `assets` folder next to `sourcePath` (A-56); empty if there is no
+   * folder yet, `null` where the host cannot reach it.
+   */
+  listAssets?(sourcePath: string): Promise<AssetFile[] | null>;
+  /** Bytes of one of them, or `null` if it is not there. */
+  readAsset?(sourcePath: string, path: string): Promise<Uint8Array | null>;
+  /** Adds a file to that folder. Rejects when there is one with that path already. */
+  addAsset?(sourcePath: string, path: string, bytes: Uint8Array): Promise<void>;
   /** Dev signing keys found in the user's key folder. Hosts that cannot publish leave it out. */
   signingKeys?(): Promise<SigningKey[]>;
   /** The user's key folder, or `null` if there is none (A-34). */
@@ -400,6 +419,27 @@ export class MemoryStudioHost implements StudioHost {
     return { ok: true, hash: textHash(text) };
   }
 
+  /** Files in `assets` folders, by full path (A-56). */
+  readonly assets = new Map<string, Uint8Array>();
+
+  async listAssets(sourcePath: string): Promise<AssetFile[]> {
+    const dir = `${joinPath(dirOf(sourcePath), "assets")}/`;
+    return [...this.assets]
+      .filter(([k]) => k.startsWith(dir))
+      .map(([k, v]) => ({ path: k.slice(dir.length), size: v.length }))
+      .sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  async readAsset(sourcePath: string, path: string): Promise<Uint8Array | null> {
+    return this.assets.get(`${joinPath(dirOf(sourcePath), "assets")}/${path}`) ?? null;
+  }
+
+  async addAsset(sourcePath: string, path: string, bytes: Uint8Array): Promise<void> {
+    const at = `${joinPath(dirOf(sourcePath), "assets")}/${path}`;
+    if (this.assets.has(at)) throw new Error(`${path} is already in the assets folder.`);
+    this.assets.set(at, bytes);
+  }
+
   /** Keys {@link signingKeys} reports. */
   keys: SigningKey[] = [{ name: "dev", keyId: "dev:0123456789abcdef" }];
   /** Requests {@link publish} received (the memory host writes nothing real). */
@@ -526,8 +566,8 @@ export function projectRequestProblem(req: CreateProjectRequest): string | null 
 interface FsFileHandle {
   readonly kind?: "file";
   readonly name: string;
-  getFile(): Promise<{ text(): Promise<string>; lastModified: number }>;
-  createWritable(): Promise<{ write(data: string): Promise<void>; close(): Promise<void> }>;
+  getFile(): Promise<{ text(): Promise<string>; arrayBuffer(): Promise<ArrayBuffer>; size: number; lastModified: number }>;
+  createWritable(): Promise<{ write(data: string | Uint8Array<ArrayBuffer>): Promise<void>; close(): Promise<void> }>;
 }
 
 interface FsDirHandle {
@@ -536,6 +576,7 @@ interface FsDirHandle {
   getDirectoryHandle(name: string, opts?: { create?: boolean }): Promise<FsDirHandle>;
   getFileHandle(name: string, opts?: { create?: boolean }): Promise<FsFileHandle>;
   keys(): AsyncIterableIterator<string>;
+  values(): AsyncIterableIterator<FsFileHandle | FsDirHandle>;
 }
 
 interface FsWindow {
@@ -715,6 +756,46 @@ export class BrowserStudioHost implements StudioHost {
     } catch {
       return null;
     }
+  }
+
+  /** The `assets` folder of a project created here; other files come without their folder. */
+  async listAssets(sourcePath: string): Promise<AssetFile[] | null> {
+    const dir = this.dirs.get(sourcePath);
+    if (!dir) return null;
+    const out: AssetFile[] = [];
+    const walk = async (d: FsDirHandle, prefix: string): Promise<void> => {
+      for await (const h of d.values()) {
+        if (h.name.startsWith(".")) continue;
+        if ("getFile" in h) out.push({ path: prefix + h.name, size: (await h.getFile()).size });
+        else await walk(h, `${prefix}${h.name}/`);
+      }
+    };
+    const assets = await dir.getDirectoryHandle("assets").catch(() => null);
+    if (assets) await walk(assets, "");
+    return out.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  async readAsset(sourcePath: string, path: string): Promise<Uint8Array | null> {
+    const names = path.split("/");
+    try {
+      let dir = await this.dirs.get(sourcePath)?.getDirectoryHandle("assets");
+      for (const n of names.slice(0, -1)) dir = await dir?.getDirectoryHandle(n);
+      const file = await (await dir?.getFileHandle(names.at(-1) ?? ""))?.getFile();
+      return file ? new Uint8Array(await file.arrayBuffer()) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async addAsset(sourcePath: string, path: string, bytes: Uint8Array): Promise<void> {
+    const dir = this.dirs.get(sourcePath);
+    if (!dir) throw new Error("This browser has only the one file open, so nothing can be added next to it.");
+    if (path.includes("/")) throw new Error(`"${path}" cannot be used as a file name.`);
+    if (await this.readAsset(sourcePath, path)) throw new Error(`${path} is already in the assets folder.`);
+    const h = await (await dir.getDirectoryHandle("assets", { create: true })).getFileHandle(path, { create: true });
+    const w = await h.createWritable();
+    await w.write(new Uint8Array(bytes));
+    await w.close();
   }
 
   async exportFile(suggestedName: string, data: string | Uint8Array): Promise<string | null> {

@@ -15,6 +15,8 @@ const COMMANDS: &[&str] = &[
     "dialog_open",
     "dialog_save_as",
     "file_read_text",
+    "document_open",
+    "document_read",
     "watch_start",
     "watch_stop",
     "audio_play",

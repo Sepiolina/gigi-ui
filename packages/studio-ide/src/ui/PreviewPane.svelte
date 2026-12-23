@@ -8,6 +8,8 @@
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
+  import { ALL_SCREENS, type Breakpoint } from "../model/canvas.js";
+  import ScreenSizeMenu from "./ScreenSizeMenu.svelte";
   import { ranSteps, type RanSteps } from "../model/ran.js";
   import type { CallDetail } from "../preview/call-detail.js";
   import { routeLive, type EventRun, type LiveMode, type LogRow, type PreviewCommand, type PreviewStatus, type TraceRow } from "../preview/session.js";
@@ -22,6 +24,12 @@
    * (A-52): then reads go to the test servers they saved, through the desktop host. The simulator panel sits beside it; the trace rows
    * are bound out to the shell, which shows them in its bottom panel.
    */
+  /** The whole window of a client PC, made to fit; or `null` to use the space there is (A-56). */
+  let screen = $state.raw<Breakpoint | null>(null);
+  let stageWidth = $state(0);
+  let stageHeight = $state(0);
+  const screenScale = $derived(screen ? Math.min(1, (stageWidth - 24) / screen.width, (stageHeight - 24) / screen.height) : 1);
+
   interface Props {
     store: DocumentStore;
     host: StudioHost;
@@ -338,6 +346,7 @@
         if (!live || !host.liveRequest || routeLive(live, spec) !== "send") return { ok: false, error: { tag: "Denied", message: "Live mode is off for this request." } };
         return host.liveRequest(filePath, $state.snapshot(spec) as typeof spec, live.changes, signal);
       },
+      onAsset: async (path) => (await host.readAsset?.(filePath, path)) ?? null,
       onFault: (m) => (problem = `Preview stopped: ${m}`),
     });
     if (!readOnly) void start();
@@ -379,6 +388,7 @@
       <span class="applied-chip" role="status">Edits applied</span>
     {/if}
     <span class="spacer"></span>
+    <ScreenSizeMenu label="Screen to try it on" screens={ALL_SCREENS} current={screen} onPick={(b) => (screen = b)} onFree={() => (screen = null)} />
     {#if live}
       <span class="live-pill" role="status" title="Requests of {live.apis.join(', ')} go to test servers. {live.changes ? 'Changes are sent too.' : 'Only reads are sent.'}">LIVE{live.changes ? "" : " · reads only"}</span>
       <button class="btn" onclick={() => (choosingLive = true)}>Live mode…</button>
@@ -398,12 +408,17 @@
   </div>
   {#if problem}<p class="preview-problem" role="alert">{problem}</p>{/if}
   <div class="preview-body" class:sim-closed={!simOpen} class:live={live !== null}>
-    <div class="preview-stage">
+    <div class="preview-stage" class:sized={screen !== null} bind:clientWidth={stageWidth} bind:clientHeight={stageHeight}>
       <iframe
         bind:this={frame}
         src={previewUrl}
         title="Live preview"
         class="preview-frame"
+        style:width={screen ? `${screen.width}px` : undefined}
+        style:height={screen ? `${screen.height}px` : undefined}
+        style:left={screen ? `${Math.max(0, (stageWidth - screen.width * screenScale) / 2)}px` : undefined}
+        style:top={screen ? `${Math.max(0, (stageHeight - screen.height * screenScale) / 2)}px` : undefined}
+        style:transform={screen ? `scale(${screenScale})` : undefined}
       ></iframe>
       {#if blank}
         <div class="preview-blank">

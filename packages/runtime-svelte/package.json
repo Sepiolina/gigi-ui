@@ -6,12 +6,14 @@
   "exports": {
     ".": "./src/index.ts",
     "./svelte": "./src/components/index.ts",
-    "./themes.css": "./src/themes.css"
+    "./themes.css": "./src/themes.css",
+    "./pdf-assets": "./vite/pdf-assets.js"
   },
   "dependencies": {
     "@gembarq/host-bridge": "workspace:*",
     "@gembarq/ir-types": "workspace:*",
     "@gembarq/runtime-core": "workspace:*",
+    "pdfjs-dist": "6.5.438",
     "svelte": "^5.61.1"
   },
   "scripts": {

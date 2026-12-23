@@ -9,6 +9,7 @@ use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
+use crate::assets::{self, AssetFile};
 use crate::files::{
     self, ExternalChange, FileWatch, KnownHash, OpenedFile, ProjectFile, SaveOutcome,
 };
@@ -174,6 +175,43 @@ pub fn write_companion(
         ok: true,
         hash: files::hash(text.as_bytes()),
     })
+}
+
+/// Files in the `assets` folder next to the source (A-56).
+#[tauri::command]
+pub fn list_assets(source_path: PathBuf) -> Result<Vec<AssetFile>, String> {
+    assets::list(&source_path)
+}
+
+/// Bytes of one file in the `assets` folder; empty when it is not there (A-56).
+#[tauri::command]
+pub async fn read_asset(
+    source_path: PathBuf,
+    path: String,
+) -> Result<tauri::ipc::Response, String> {
+    assets::read(&source_path, &path).map(|b| tauri::ipc::Response::new(b.unwrap_or_default()))
+}
+
+/// Adds a file to the `assets` folder (A-56). The body is the file itself; the headers say where
+/// it goes, percent-encoded.
+#[tauri::command]
+pub async fn add_asset(request: tauri::ipc::Request<'_>) -> Result<(), String> {
+    let header = |name: &str| {
+        let v = request.headers().get(name).and_then(|v| v.to_str().ok());
+        v.and_then(gembarq_host::percent_decode)
+            .ok_or_else(|| format!("missing {name}"))
+    };
+    let (source, path) = (header("x-source")?, header("x-path")?);
+    let bytes = match request.body() {
+        tauri::ipc::InvokeBody::Raw(b) => b.clone(),
+        // Where the webview cannot send raw bytes, Tauri sends an array of numbers.
+        tauri::ipc::InvokeBody::Json(v) => {
+            serde_json::from_value(v.clone()).map_err(|e| e.to_string())?
+        }
+    };
+    assets::add(Path::new(&source), &path, &bytes)?;
+    log::info!("added {path} to the assets folder");
+    Ok(())
 }
 
 /// Dev keys in the user's key folder (`gembarq-c keygen`).

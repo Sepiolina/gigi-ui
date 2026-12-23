@@ -2,6 +2,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import { chatBody, replyText } from "@gembarq/studio-ide";
 import type {
+  AssetFile,
   ChatRequest,
   CreateProjectRequest,
   DocFile,
@@ -117,6 +118,20 @@ export class TauriStudioHost implements StudioHost {
     } catch (e) {
       return { ok: false, message: String(e) };
     }
+  }
+
+  listAssets(sourcePath: string): Promise<AssetFile[]> {
+    return invoke<AssetFile[]>(cmd("list_assets"), { sourcePath });
+  }
+
+  async readAsset(sourcePath: string, path: string): Promise<Uint8Array | null> {
+    const bytes = new Uint8Array(await invoke<ArrayBuffer>(cmd("read_asset"), { sourcePath, path }));
+    return bytes.length > 0 ? bytes : null;
+  }
+
+  /** The file goes over as raw bytes; headers carry only Latin letters, so the names are encoded. */
+  addAsset(sourcePath: string, path: string, bytes: Uint8Array): Promise<void> {
+    return invoke<void>(cmd("add_asset"), bytes, { headers: { "x-source": encodeURIComponent(sourcePath), "x-path": encodeURIComponent(path) } });
   }
 
   signingKeys(): Promise<SigningKey[]> {

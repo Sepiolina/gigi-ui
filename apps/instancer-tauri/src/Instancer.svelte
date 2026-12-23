@@ -161,7 +161,7 @@
   {/if}
   <!-- The app stays inside this box, its popups too: it can never cover the title bar. -->
   <div class="view">
-    <div class="scroll">
+    <div class="scroll" data-gembarq-window>
       {#if view.kind === "booting"}
         <div class="instancer-screen" data-testid="booting">
           <div class="spinner" aria-hidden="true"></div>

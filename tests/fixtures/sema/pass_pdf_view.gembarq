@@ -1,0 +1,50 @@
+app "Pdf" version "0.1.0" start S {
+  lang = 1
+}
+
+config {
+  mes_url: String = "http://mes.local"
+}
+
+api Mes {
+  base_url = config.mes_url
+
+  GET document(part: String) "/documents/{part}" -> File
+}
+
+station S {
+  title = "S"
+
+  local {
+    part: String = "a100"
+    page: Int = 1
+    pages: Int = 0
+    doc: File? = none
+    message: String = ""
+  }
+
+  layout {
+    PdfView#wi(src: "wi/{local.part}.pdf", file: local.doc, page: local.page, fit: "page", height: 500, toolbar: false)
+    PdfView(src: "wi/safety.pdf", page: 2, size: Size.Medium)
+    Button#get(text: "Get")
+    Text(text: local.message)
+  }
+
+  events {
+    on get.click {
+      match await Mes.document(local.part) {
+        Ok(file) => { set local.doc = file }
+        Err(e) => { set local.message = e.message }
+      }
+    }
+    on wi.opened(pages) {
+      set local.pages = pages
+    }
+    on wi.page_changed(page) when page == local.pages {
+      set local.message = "read"
+    }
+    on wi.failed(message) {
+      set local.message = message
+    }
+  }
+}

@@ -35,6 +35,25 @@ fn app(
 }
 
 fn call(window: &WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> Result<Value, Value> {
+    respond(window, cmd, body).map(|b| match b {
+        InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
+        InvokeResponseBody::Raw(r) => serde_json::from_slice(&r).unwrap_or(Value::Null),
+    })
+}
+
+/// A command that answers with raw bytes.
+fn call_raw(window: &WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> Vec<u8> {
+    match respond(window, cmd, body).unwrap() {
+        InvokeResponseBody::Raw(r) => r,
+        InvokeResponseBody::Json(s) => panic!("not raw: {s}"),
+    }
+}
+
+fn respond(
+    window: &WebviewWindow<MockRuntime>,
+    cmd: &str,
+    body: Value,
+) -> Result<InvokeResponseBody, Value> {
     get_ipc_response(
         window,
         InvokeRequest {
@@ -54,10 +73,6 @@ fn call(window: &WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> Result<V
             invoke_key: INVOKE_KEY.to_string(),
         },
     )
-    .map(|b| match b {
-        InvokeResponseBody::Json(s) => serde_json::from_str(&s).unwrap(),
-        InvokeResponseBody::Raw(r) => serde_json::from_slice(&r).unwrap_or(Value::Null),
-    })
 }
 
 #[test]
@@ -313,6 +328,25 @@ api = "debug"
     )
     .unwrap();
     assert_eq!(text, "a,b\r\n");
+
+    // Documents (A-56): opened by name, read as raw bytes.
+    let doc = call(
+        &window,
+        "document_open",
+        json!({ "source": { "kind": "asset", "path": "img/logo.png" } }),
+    )
+    .unwrap();
+    assert_eq!(doc["size"], 3);
+    let piece = json!({ "id": doc["id"], "offset": 1, "length": 9 });
+    assert_eq!(call_raw(&window, "document_read", piece), b"ng");
+    assert!(
+        call(
+            &window,
+            "document_open",
+            json!({ "source": { "kind": "file", "fileId": "f-x" } })
+        )
+        .is_err()
+    );
     call(&window, "scope_close", json!({ "scopeId": "app" })).unwrap();
 
     // Reload, then boot again.

@@ -45,6 +45,65 @@ fn call(window: &WebviewWindow<MockRuntime>, cmd: &str, body: Value) -> Result<V
     })
 }
 
+/// A-56: the file goes over as raw bytes, its names percent-encoded in headers.
+#[test]
+fn adds_and_reads_files_of_the_assets_folder() {
+    let dir = tempfile::tempdir().unwrap();
+    let source = dir.path().join("app.gembarq");
+    let (_app, w) = app(None);
+    let request = |cmd: &str, body: InvokeBody, headers: &[(&str, String)]| {
+        let mut h = tauri::http::HeaderMap::new();
+        for (k, v) in headers {
+            h.insert(
+                tauri::http::HeaderName::from_bytes(k.as_bytes()).unwrap(),
+                v.parse().unwrap(),
+            );
+        }
+        get_ipc_response(
+            &w,
+            InvokeRequest {
+                cmd: format!("plugin:gembarq-studio|{cmd}"),
+                callback: CallbackFn(0),
+                error: CallbackFn(1),
+                url: if cfg!(windows) {
+                    "http://tauri.localhost"
+                } else {
+                    "tauri://localhost"
+                }
+                .parse()
+                .unwrap(),
+                body,
+                headers: h,
+                invoke_key: INVOKE_KEY.to_string(),
+            },
+        )
+    };
+    let encoded: String = source
+        .to_str()
+        .unwrap()
+        .bytes()
+        .map(|b| format!("%{b:02X}"))
+        .collect();
+    let headers = [("x-source", encoded), ("x-path", "a%20100.pdf".to_string())];
+    let pdf = InvokeBody::Raw(b"%PDF-1.7".to_vec());
+    request("add_asset", pdf.clone(), &headers).unwrap();
+    assert!(request("add_asset", pdf.clone(), &headers).is_err());
+    assert!(request("add_asset", pdf, &headers[..1]).is_err());
+    assert_eq!(
+        std::fs::read(dir.path().join("assets/a 100.pdf")).unwrap(),
+        b"%PDF-1.7"
+    );
+    assert_eq!(
+        call(&w, "list_assets", json!({ "sourcePath": source })).unwrap(),
+        json!([{ "path": "a 100.pdf", "size": 8 }])
+    );
+    let args = json!({ "sourcePath": source, "path": "a 100.pdf" });
+    match request("read_asset", InvokeBody::Json(args), &[]).unwrap() {
+        InvokeResponseBody::Raw(b) => assert_eq!(b, b"%PDF-1.7"),
+        InvokeResponseBody::Json(j) => panic!("expected raw bytes, got {j}"),
+    }
+}
+
 #[test]
 fn opens_the_command_line_file_once_and_saves_with_conflict_checks() {
     let dir = tempfile::tempdir().unwrap();

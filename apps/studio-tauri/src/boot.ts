@@ -16,6 +16,16 @@ export function startEngine(): EngineClient {
   return new WorkerEngineClient(worker as unknown as Endpoint, () => worker.terminate());
 }
 
+/** Files of the work instruction example, read when it is opened (A-56). */
+async function instructionPdfs(): Promise<Record<string, Uint8Array>> {
+  const urls = {
+    "wi/A-100.pdf": (await import("../../../examples/work_instructions/assets/wi/A-100.pdf?no-inline")).default,
+    "wi/B-200.pdf": (await import("../../../examples/work_instructions/assets/wi/B-200.pdf?no-inline")).default,
+  };
+  const read = async (url: string): Promise<Uint8Array> => new Uint8Array(await (await fetch(url)).arrayBuffer());
+  return Object.fromEntries(await Promise.all(Object.entries(urls).map(async ([path, url]) => [path, await read(url)] as const)));
+}
+
 /**
  * Picks the host: the Tauri shell, or browser dev mode (D-01). `?example=<name>` opens a
  * reference app from `examples/` (or `new_app`, a one-station template) in memory (no disk
@@ -31,6 +41,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       guided_entry: (await import("../../../examples/guided_entry.gembarq?raw")).default,
       torque_log: (await import("../../../examples/torque_log.gembarq?raw")).default,
       packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
+      work_instructions: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
     const files: Record<string, string> = Object.fromEntries(
@@ -41,7 +52,9 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["tool_batch_processor.mocks.json"] = (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default;
     files["torque_log.mocks.json"] = (await import("../../../examples/torque_log.mocks.json?raw")).default;
     const name = `${example}.gembarq`;
-    return new MemoryStudioHost(files, name in files ? name : null);
+    const host = new MemoryStudioHost(files, name in files ? name : null);
+    if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
+    return host;
   }
   return new BrowserStudioHost();
 }
@@ -116,5 +129,14 @@ export const EXAMPLES: readonly StudioExample[] = [
     title: "Packing alerts",
     blurb: "Popups with buttons, and alerts that are hard to close by accident",
     load: async () => ({ source: (await import("../../../examples/packing_alerts.gembarq?raw")).default }),
+  },
+  {
+    id: "work_instructions",
+    title: "Work instructions",
+    blurb: "Scan a part and read its PDF: zoom, drag and turn pages",
+    load: async () => ({
+      source: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
+      assets: await instructionPdfs(),
+    }),
   },
 ];

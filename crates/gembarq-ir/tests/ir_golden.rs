@@ -215,6 +215,20 @@ fn record_store_rows_lower_to_a_bind() {
     });
 }
 
+/// A-56: the document is asked of the host, so a client PC that cannot show one refuses the app.
+#[test]
+fn pdf_view_asks_for_the_pdf_capability() {
+    let (ir, _canonical, digest) =
+        compile_example("examples/work_instructions/work_instructions.gembarq");
+    assert_eq!(ir.requires.behaviors, ["KeyInput@1", "Log@1", "Toast@1"]);
+    assert!(ir.requires.host_capabilities.iter().any(|c| c == "pdf"));
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("work_instructions", doc);
+    });
+}
+
 #[test]
 fn alerts_lower_to_awaited_singleton_calls() {
     let (ir, _canonical, digest) = compile_example("examples/packing_alerts.gembarq");

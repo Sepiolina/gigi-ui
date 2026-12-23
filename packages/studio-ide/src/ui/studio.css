@@ -616,7 +616,7 @@ button.tree-chip:hover:not(:disabled) { color: var(--st-accent); border-color: v
 .sel-label { position: absolute; top: -21px; left: -2px; background: var(--st-accent-bg); color: #fff; font: 600 11px/1 var(--st-font); padding: 4px 6px; border-radius: 4px 4px 0 0; white-space: nowrap; }
 /* The bar on a picked piece (A-53): it keeps its size whatever the zoom. */
 .quick-bar { position: absolute; z-index: 4; display: flex; align-items: center; gap: 8px; padding: 5px; background: var(--st-panel); border-radius: 11px; box-shadow: var(--st-shadow-lg); cursor: default; animation: st-pop var(--st-t) var(--st-ease); }
-.quick-bar input { width: 168px; min-height: 28px; font-family: var(--st-font); }
+.quick-bar input:not(.pop-panel *) { width: 168px; min-height: 28px; font-family: var(--st-font); }
 .quick-bar button.quick-event { min-height: 28px; padding: 0 10px; gap: 6px; border: none; background: var(--st-accent-bg); color: var(--st-accent-fg); font-weight: 600; font-size: 12.5px; white-space: nowrap; }
 .quick-bar button.quick-event:hover { background: var(--st-accent-hover); }
 .quick-bar button.quick-event.has { background: var(--st-accent-soft); color: var(--st-accent); }
@@ -960,7 +960,8 @@ button.add.big:hover:not(:disabled) { background: var(--st-accent-soft); }
 .preview-problem { margin: 0; padding: 6px 14px; background: var(--st-error-soft); color: var(--st-fg); border-bottom: 1px solid var(--st-border); }
 .preview-body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; min-height: 0; flex: 1 1 0; }
 .preview-body.sim-closed { grid-template-columns: minmax(0, 1fr); }
-.preview-frame { width: 100%; height: 100%; border: none; background: #0f1114; }
+/* As a block: inline, it leaves a gap below that lets the pane scroll. */
+.preview-frame { display: block; width: 100%; height: 100%; border: none; background: #0f1114; }
 .preview-stage { position: relative; min-width: 0; min-height: 0; }
 .preview-blank { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; background: var(--st-bg); text-align: center; }
 .preview-blank p { margin: 0; }
@@ -1512,3 +1513,58 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .look-fold .theme-grid { margin-top: 10px; }
 @container topbar (max-width: 1180px) { .topbar { gap: 8px; } }
 .studio button.swatch.none[aria-checked="true"]:not(:where(.gembarq-root *)) { background: var(--st-raised); }
+
+/* Choosing a PDF or picture (A-56) */
+.asset-pick { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.studio button.asset-btn:not(:where(.gembarq-root *)) { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; min-height: 28px; padding: 0 10px; font-size: 12.5px; font-weight: 600; }
+.studio button.asset-btn.small:not(:where(.gembarq-root *)) { max-width: 190px; }
+.asset-btn .icon-svg, .asset-item .icon-svg { flex: none; }
+.asset-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.missing .asset-btn { color: var(--st-warn); }
+.asset-missing { color: var(--st-warn); font-size: 12px; }
+.prop > .asset-pick { grid-column: 1 / -1; margin-top: 6px; }
+.floating.asset-panel { display: flex; flex-direction: column; gap: 8px; width: 320px; padding: 12px; }
+.asset-panel p { margin: 0; font-size: 12.5px; }
+.asset-panel .asset-title { font-size: 13.5px; font-weight: 650; color: var(--st-fg-strong); }
+.asset-panel > .btn { justify-content: center; }
+.asset-list { list-style: none; margin: 0 -6px; padding: 0; max-height: 240px; overflow: auto; }
+.studio button.asset-item:not(:where(.gembarq-root *)) { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 0 8px; border: none; background: transparent; border-radius: 8px; text-align: left; font-weight: 500; }
+.studio button.asset-item:hover:not(:where(.gembarq-root *)) { background: var(--st-hover); }
+.studio button.asset-item[aria-pressed="true"]:not(:where(.gembarq-root *)) { background: var(--st-accent-soft); color: var(--st-accent); }
+.asset-item small { margin-left: auto; flex: none; color: var(--st-muted); }
+
+/* ---- PDF viewer set-up and screen sizes (A-56) ---- */
+.preview-stage.sized { overflow: hidden; background: var(--st-stage); }
+.preview-stage.sized .preview-frame { position: absolute; transform-origin: top left; box-shadow: 0 0 0 1px var(--st-border-strong), 0 12px 32px rgb(0 0 0 / 0.3); }
+.resize-handle.tall { right: auto; top: auto; left: 50%; bottom: -6px; width: 34px; height: 10px; margin: 0 0 0 -17px; cursor: ns-resize; }
+.floating.setup-panel { width: 316px; }
+.viewer-setup { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.viewer-setup p { margin: 0; }
+.vs-h { font-weight: 600; color: var(--st-fg-strong); }
+.vs-h:not(:first-child) { padding-top: 8px; }
+.vs-hint { color: var(--st-muted); font-size: 11.5px; min-height: 1.4em; }
+.vs-heights { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.studio .vs-heights button { flex-direction: column; gap: 6px; min-height: 0; padding: 8px 2px 6px; border: 1px solid var(--st-border); border-radius: 9px; background: var(--st-panel); color: var(--st-fg); font-size: 11.5px; font-weight: 550; }
+.studio .vs-heights button:hover:not(:disabled) { border-color: var(--st-accent); }
+.studio .vs-heights button[aria-checked="true"] { border-color: var(--st-accent); box-shadow: 0 0 0 2px var(--st-accent-soft); color: var(--st-fg-strong); }
+.vs-screen { position: relative; display: block; width: 34px; height: 26px; border-radius: 4px; background: var(--st-raised); box-shadow: inset 0 0 0 1px var(--st-border-strong); overflow: hidden; }
+.vs-screen i { position: absolute; inset: auto 0 0; background: var(--st-accent); opacity: 0.75; }
+/* What is above it keeps its place; it takes the rest. */
+.vs-screen.rest i { top: 9px; }
+.vs-screen.rest::before { content: ""; position: absolute; left: 5px; right: 11px; top: 4px; height: 2px; background: var(--st-subtle); }
+.vs-exact { display: flex; align-items: center; gap: 8px; color: var(--st-muted); }
+.vs-exact.on { color: var(--st-fg-strong); }
+.vs-exact input { width: 82px; }
+.vs-check { display: flex; align-items: center; gap: 8px; padding-top: 6px; cursor: pointer; }
+.viewer-setup .segmented.wide button { padding: 0 4px; white-space: nowrap; }
+.screen-btn { gap: 6px; padding: 0 8px; white-space: nowrap; }
+.floating.screen-panel { width: 272px; }
+.screen-list { display: flex; flex-direction: column; gap: 2px; }
+.studio .screen-list button { justify-content: space-between; gap: 12px; min-height: 32px; padding: 0 10px; border: none; background: none; color: var(--st-fg); font-size: 12.5px; }
+.studio .screen-list button:hover { background: var(--st-hover); }
+.studio .screen-list button[aria-checked="true"] { background: var(--st-accent-soft); color: var(--st-fg-strong); }
+.screen-list b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.screen-list span { color: var(--st-muted); font-size: 11.5px; }
+.own-screen { display: flex; align-items: center; gap: 6px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--st-border); }
+.own-screen input { width: 68px; }
+.own-screen .btn { margin-left: auto; white-space: nowrap; }

@@ -3,6 +3,7 @@ import { createRuntimeStatus, type RuntimeStatus } from "@gembarq/runtime-core";
 
 export * from "./dom-key-source.js";
 export * from "./drop-hit-test.js";
+export { assetPath } from "./pdf/source.js";
 export * from "./virtualize.js";
 export * from "./widget-utils.js";
 export * from "./window-drag.js";

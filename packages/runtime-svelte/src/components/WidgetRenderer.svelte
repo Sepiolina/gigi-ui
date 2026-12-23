@@ -22,6 +22,8 @@
   } from "../widget-utils.js";
   import DataTableWidget from "./DataTableWidget.svelte";
   import LogViewWidget from "./LogViewWidget.svelte";
+  import PdfViewWidget from "./PdfViewWidget.svelte";
+  import PictureWidget from "./PictureWidget.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
 
   interface Props {
@@ -597,11 +599,10 @@
       {@const src = asText(evalProp("src"), "")}
       {@const alt = asText(evalProp("alt"), "")}
       {@const height = asNumber(evalProp("height"), 0)}
-      <img
-        {src}
-        {alt}
-        style={height > 0 ? `height:${height}px;object-fit:contain;` : "max-width:100%;"}
-      />
+      <PictureWidget {src} {alt} {height} {runtime} />
+
+    {:else if widget.kind === "PdfView"}
+      <PdfViewWidget {widget} {runtime} {rev} {designMode} {enabled} write={writeBound} read={readBound} />
 
     {:else if widget.kind === "Spacer"}
       {@const size = asNumber(evalProp("size"), 16)}

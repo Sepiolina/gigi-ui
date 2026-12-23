@@ -28,7 +28,7 @@ See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[
   - `gembarq-wasm` — WASM facade for Gembarq Studio
 - `packages/` — TypeScript & Svelte 5 packages (`@gembarq/ir-types`, `@gembarq/host-bridge`, `@gembarq/runtime-core`, `@gembarq/runtime-svelte`, `@gembarq/mock-sim`, `@gembarq/studio-ide`)
 - `apps/` — Desktop shells (`instancer-tauri`, `studio-tauri`; Rust `src-tauri` added in PR-12 / PR-14)
-- `examples/` — Reference `.gembarq` applications ([MES station](examples/mes_station_rest.gembarq), [Batch processor](examples/tool_batch_processor.gembarq), [Guided entry](examples/guided_entry.gembarq) with `InputFlow`, [Torque log](examples/torque_log.gembarq) with records saved on the client PC, [Packing alerts](examples/packing_alerts.gembarq) with popups)
+- `examples/` — Reference `.gembarq` applications ([MES station](examples/mes_station_rest.gembarq), [Batch processor](examples/tool_batch_processor.gembarq), [Guided entry](examples/guided_entry.gembarq) with `InputFlow`, [Torque log](examples/torque_log.gembarq) with records saved on the client PC, [Packing alerts](examples/packing_alerts.gembarq) with popups, [Work instructions](examples/work_instructions/work_instructions.gembarq) with PDFs)
 - `tests/` — Shared parser/formatter/sema/IR golden fixtures and runtime conformance scenarios
 
 ## Local Prerequisites

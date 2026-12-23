@@ -34,7 +34,8 @@
         "img-src": "'self' gembarq-asset: http://gembarq-asset.localhost data:",
         "media-src": "'self' gembarq-asset: http://gembarq-asset.localhost",
         "font-src": "'self' gembarq-asset: http://gembarq-asset.localhost data:",
-        "connect-src": "ipc: http://ipc.localhost"
+        "worker-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost"
       }
     }
   },

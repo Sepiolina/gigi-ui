@@ -1,3 +1,7 @@
 packages:
   - "packages/*"
   - "apps/*"
+
+# pdf.js draws in the browser's own canvas; its optional native canvas is for Node only.
+overrides:
+  "pdfjs-dist>@napi-rs/canvas": "-"

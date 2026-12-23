@@ -79,6 +79,7 @@ export {
   type DocFile,
   type ExternalChange,
   type SaveResult,
+  type AssetFile,
   type StudioFile,
   type StudioHost,
   type TestServer,

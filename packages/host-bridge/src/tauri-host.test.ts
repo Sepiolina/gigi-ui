@@ -200,6 +200,13 @@ describe("TauriHost", () => {
     expect(await host.fileReadText("f-9", 1024, signal)).toBe("a,b");
     expect(calls.at(-1)?.args).toEqual({ fileId: "f-9", maxBytes: 1024 });
 
+    // Documents (A-56).
+    handlers.document_open = () => ({ id: "asset:wi/a.pdf", name: "a.pdf", size: 3 });
+    handlers.document_read = () => new Uint8Array([1, 2]).buffer;
+    const doc = await host.documentOpen({ kind: "asset", path: "wi/a.pdf" }, signal);
+    expect(await host.documentRead(doc.id, 1, 2, signal)).toEqual(new Uint8Array([1, 2]));
+    expect(calls.at(-1)).toEqual({ cmd: "plugin:gembarq-host|document_read", args: { id: "asset:wi/a.pdf", offset: 1, length: 2 } });
+
     const drops: OsDropEvent[] = [];
     await host.onOsDrop((d) => drops.push(d));
     const sub = calls.find((c) => c.cmd.endsWith("|drop_subscribe"))!;

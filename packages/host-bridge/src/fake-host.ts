@@ -2,6 +2,8 @@ import { MemoryRecords } from "./memory-records.js";
 import type {
   DialogOpenSpec,
   DialogSaveAsSpec,
+  DocumentInfo,
+  DocumentSource,
   FileHandle,
   HostBridge,
   HttpErrorValue,
@@ -98,6 +100,7 @@ export class FakeHost implements HostBridge {
   private readonly pendingSaves: PendingDialogSaveAs[] = [];
   private readonly queuedSaves: SaveOutcome[] = [];
   private readonly fileContents = new Map<string, string>();
+  private readonly documents = new Map<string, Uint8Array>();
 
   scopeOpen(scopeId: string, parentScopeId?: string): void {
     this.openScopes.add(scopeId);
@@ -154,6 +157,12 @@ export class FakeHost implements HostBridge {
   /** Registers mock UTF-8 text content for `fileReadText(fileId)`. */
   setFileText(fileId: string, content: string): void {
     this.fileContents.set(fileId, content);
+  }
+
+  /** Bytes of a document (A-56): a file handle's id, or `asset:<path>` for a packed file. */
+  setDocument(id: string, bytes: Uint8Array | null): void {
+    if (bytes) this.documents.set(id, bytes);
+    else this.documents.delete(id);
   }
 
   /** Returns all currently tracked HTTP requests (including cancelled ones not yet settled). */
@@ -356,6 +365,22 @@ export class FakeHost implements HostBridge {
   fileReadText(fileId: string, maxBytes: number, _signal: AbortSignal): Promise<string> {
     const text = this.fileContents.get(fileId) ?? "";
     return Promise.resolve(text.slice(0, maxBytes));
+  }
+
+  documentOpen(source: DocumentSource, _signal: AbortSignal): Promise<DocumentInfo> {
+    const id = source.kind === "asset" ? `asset:${source.path}` : source.fileId;
+    const bytes = this.documents.get(id);
+    if (!bytes) return Promise.reject(new Error(`no such document: ${id}`));
+    return Promise.resolve({ id, name: id.split(/[/:]/).pop() ?? id, size: bytes.length });
+  }
+
+  documentRead(id: string, offset: number, length: number, _signal: AbortSignal): Promise<Uint8Array> {
+    return Promise.resolve((this.documents.get(id) ?? new Uint8Array()).slice(offset, offset + length));
+  }
+
+  /** Pictures given with {@link setDocument} have an address; others are missing. */
+  assetUrl(path: string): Promise<string | null> {
+    return Promise.resolve(this.documents.has(`asset:${path}`) ? `fake-asset:${path}` : null);
   }
 
   watchStart(

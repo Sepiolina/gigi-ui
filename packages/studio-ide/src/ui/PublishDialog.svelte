@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import type { ViewModel } from "@gembarq/ir-types/edit";
-  import { packageNameFor, type PublishResult, type SigningKey, type StudioHost } from "../host.js";
+  import { packageNameFor, type AssetFile, type PublishResult, type SigningKey, type StudioHost } from "../host.js";
   import {
     appVersion,
     changesSince,
@@ -14,6 +14,7 @@
     undescribed,
     recordPublish,
   } from "../model/publish-check.js";
+  import { assetRefs, missingAssets } from "../model/assets.js";
   import Icon from "./Icon.svelte";
 
   /**
@@ -23,6 +24,10 @@
   interface Props {
     host: StudioHost;
     sourceName: string;
+    /** Where the app is saved, or `""`. */
+    sourcePath?: string;
+    /** Files in its `assets` folder; `null` when they are not known (A-56). */
+    assets?: readonly AssetFile[] | null;
     /** Current text (the dialog publishes exactly this, saved or not). */
     source: () => Promise<string>;
     /** `true` when the text has errors (Publish is refused). */
@@ -41,7 +46,7 @@
     onPublished?: () => void;
   }
 
-  let { host, sourceName, source, hasErrors, onClose, view = null, errorCount, mocks, onBump, onSetupSigning, onPublished }: Props = $props();
+  let { host, sourceName, sourcePath = "", assets = null, source, hasErrors, onClose, view = null, errorCount, mocks, onBump, onSetupSigning, onPublished }: Props = $props();
 
   const supported = typeof host.publish === "function";
   let name = $state(packageNameFor(sourceName));
@@ -64,9 +69,13 @@
   let records = $state(0);
   const last = $derived((void records, nameOk ? lastPublish(name) : null));
   const version = $derived(view ? appVersion(view) : "");
+  const assetCheck = $derived.by(() => {
+    const used = view ? assetRefs(view).length : 0;
+    return view && used > 0 && assets ? { used, missing: missingAssets(view, assets), saved: sourcePath !== "" } : undefined;
+  });
   const checks = $derived(
     view
-      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText, undescribed: undescribed(view) })
+      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText, undescribed: undescribed(view), assets: assetCheck })
       : [],
   );
   const changes = $derived(view && last ? changesSince(last.inventory, inventoryOf(view)) : []);
@@ -100,6 +109,7 @@
       result = await host.publish({
         source: await source(),
         sourceName,
+        sourcePath,
         name,
         target: { kind: targetKind, dir: dir.trim() },
         sequence: autoSequence ? null : Math.max(0, Math.floor(sequence)),

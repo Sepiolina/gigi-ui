@@ -19,3 +19,8 @@ declare module "*?worker" {
   const WorkerCtor: { new (): Worker };
   export default WorkerCtor;
 }
+
+declare module "*.pdf?no-inline" {
+  const url: string;
+  export default url;
+}

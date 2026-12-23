@@ -20,6 +20,7 @@
 
 # Binary files.
 *.pkg binary
+*.pdf binary
 *.wasm binary
 *.png binary
 *.ico binary

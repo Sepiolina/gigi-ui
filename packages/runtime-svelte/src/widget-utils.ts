@@ -6,7 +6,7 @@ import {
   type RuntimeValue,
 } from "@gembarq/runtime-core";
 
-/** Complete list of all 22 built-in v1 widget kinds rendered by `@gembarq/runtime-svelte`. */
+/** Complete list of all built-in v1 widget kinds rendered by `@gembarq/runtime-svelte`. */
 export const SUPPORTED_WIDGETS = [
   "Badge",
   "Button",
@@ -21,6 +21,7 @@ export const SUPPORTED_WIDGETS = [
   "LogView",
   "NumberInput",
   "Panel",
+  "PdfView",
   "ProgressBar",
   "Select",
   "Spacer",

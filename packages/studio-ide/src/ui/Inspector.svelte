@@ -27,8 +27,11 @@
   import HelpTip from "./HelpTip.svelte";
   import LookIcon from "./LookIcon.svelte";
   import PropEditor from "./PropEditor.svelte";
+  import type { PropChange } from "../model/set-props.js";
+  import { VIEWER_SETUP_PROPS } from "../model/viewer-setup.js";
   import { setThemeCommand, themeOf } from "../model/looks.js";
   import Icon from "./Icon.svelte";
+  import ViewerSetup from "./ViewerSetup.svelte";
   import ThemeGrid from "./ThemeGrid.svelte";
 
   interface Props {
@@ -41,6 +44,8 @@
     readOnly: boolean;
     /** Sends a command; resolves to an error message or `null`. */
     run: (cmd: EditCommand) => Promise<string | null>;
+    /** Changes several settings of a piece as one step to undo. */
+    setProps?: ((node: NodeRef, changes: readonly PropChange[], title: string) => Promise<string | null>) | undefined;
     /** Opens the helper on an event (A-36); absent when no model server can be reached. */
     onAskHelper?: ((ev: EventView, scope: string) => void) | undefined;
     /** A form opened from an outline heading's + button or the buttons here (A-39). */
@@ -57,7 +62,7 @@
     onSelect?: ((path: string) => void) | undefined;
   }
 
-  let { view, text = "", selection, readOnly, run, onAskHelper, adding = null, onAdd, onCancelAdd, onConnect, onTool, canTest = false, onSelect }: Props = $props();
+  let { view, text = "", selection, readOnly, run, setProps, onAskHelper, adding = null, onAdd, onCancelAdd, onConnect, onTool, canTest = false, onSelect }: Props = $props();
 
   let newBehaviorKind = $state("");
   let newBehaviorName = $state("");
@@ -248,7 +253,7 @@
   {:else if selection.kind === "widget"}
     {@const w = selection.widget}
     {@const info = widgetInfo(w.kind)}
-    {@const split = splitPropRows(widgetPropRows(w), info.mainProps ?? [])}
+    {@const split = splitPropRows(widgetPropRows(w), info.mainProps ?? [], w.kind === "PdfView" ? VIEWER_SETUP_PROPS : [])}
     <div class="insp-head">
       <span class="insp-icon glyph" aria-hidden="true">{info.icon}</span>
       <div class="insp-title">
@@ -263,6 +268,10 @@
         <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
       {/each}
     </section>
+    {#if w.kind === "PdfView" && setProps}
+      <h4>Size and view</h4>
+      <ViewerSetup widget={w} disabled={readOnly} onChange={(changes) => void setProps(w.node, changes, "Set up the PDF viewer")} />
+    {/if}
     {#if split.more.length}
       <details class="more-props">
         <summary>More settings ({split.more.length})</summary>

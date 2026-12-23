@@ -9,7 +9,7 @@ import { unquote } from "./outline.js";
 export type CheckState = "ok" | "warn" | "fail";
 
 export interface CheckItem {
-  readonly id: "errors" | "version" | "mocks" | "docs";
+  readonly id: "errors" | "version" | "mocks" | "docs" | "assets";
   readonly state: CheckState;
   readonly label: string;
   readonly detail?: string;
@@ -152,6 +152,11 @@ export interface CheckInput {
   readonly mocks: string | null;
   /** The app and screens with no description (A-35); see {@link undescribed}. */
   readonly undescribed?: readonly string[];
+  /**
+   * PDFs and pictures the screens name that will not be in the package, and how many they name
+   * (A-56). Left out when they name none.
+   */
+  readonly assets?: { readonly used: number; readonly missing: readonly string[]; readonly saved: boolean } | undefined;
 }
 
 /** The app and the screens that have no `///` description (A-35). */
@@ -193,6 +198,17 @@ export function publishChecks(c: CheckInput): CheckItem[] {
       items.push({ id: "mocks", state: "warn", label: `${missing.length} endpoint${missing.length === 1 ? " has" : "s have"} no mock`, detail: missing.join(", ") });
     } else {
       items.push({ id: "mocks", state: "ok", label: `Every API endpoint has a mock (${c.endpoints.length})` });
+    }
+  }
+
+  if (c.assets) {
+    const { used, missing, saved } = c.assets;
+    if (!saved) {
+      items.push({ id: "assets", state: "warn", label: "PDFs and pictures would be left out", detail: "Save the app first. Its files are packed from the assets folder next to it." });
+    } else if (missing.length > 0) {
+      items.push({ id: "assets", state: "warn", label: `${missing.length} missing file${missing.length === 1 ? "" : "s"}`, detail: `${missing.join(", ")}. Put ${missing.length === 1 ? "it" : "them"} in the assets folder, or choose another file.` });
+    } else {
+      items.push({ id: "assets", state: "ok", label: `PDFs and pictures go with the app (${used})` });
     }
   }
 

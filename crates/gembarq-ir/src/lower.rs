@@ -588,6 +588,9 @@ impl<'a> LowerCtx<'a> {
     fn lower_widget(&mut self, wid: WidgetId) -> IrWidget {
         let wdef = &self.hir.widgets[wid];
         let id = self.station_widget_idx[&wid];
+        if let Some(desc) = self.registry.widget(&wdef.kind) {
+            self.req_caps.extend(desc.host_capabilities.iter().cloned());
+        }
         let mut props = BTreeMap::new();
         let mut binds = BTreeMap::new();
         for (k, eid, _) in &wdef.args {

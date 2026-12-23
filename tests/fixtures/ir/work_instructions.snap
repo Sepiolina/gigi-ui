@@ -1,0 +1,1110 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:16e5fb9f38095cac1f269ca847e4140a1157263f9edb86a898707ab589fbaa18
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Work Instructions",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": "industrial-light",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "KeyInput@1",
+      "Log@1",
+      "Toast@1"
+    ],
+    "host_capabilities": [
+      "pdf"
+    ]
+  },
+  "config": [],
+  "types": [],
+  "enums": [],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Bench",
+      "title": {
+        "op": "string",
+        "value": "Assembly bench"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "part",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "A-100"
+          }
+        },
+        {
+          "slot": 1,
+          "name": "page",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 1
+          }
+        },
+        {
+          "slot": 2,
+          "name": "pages",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 0
+          }
+        },
+        {
+          "slot": 3,
+          "name": "seen_all",
+          "ty": {
+            "k": "bool"
+          },
+          "init": {
+            "op": "bool",
+            "value": false
+          }
+        },
+        {
+          "slot": 4,
+          "name": "problem",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "KeyInput",
+          "name": "scanner",
+          "props": {
+            "hotkeys": {
+              "op": "list",
+              "items": [
+                {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F7"
+                },
+                {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F8"
+                }
+              ]
+            },
+            "wedge": {
+              "op": "record",
+              "fields": {
+                "min_length": {
+                  "op": "int",
+                  "value": 3
+                },
+                "prefix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F9"
+                },
+                "suffix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "Enter"
+                }
+              }
+            }
+          },
+          "src": [
+            543,
+            667
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 16
+            },
+            "padding": {
+              "op": "int",
+              "value": 20
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Flex",
+              "name": null,
+              "props": {
+                "direction": {
+                  "op": "string",
+                  "value": "column"
+                },
+                "gap": {
+                  "op": "int",
+                  "value": 14
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 3
+                    },
+                    "md": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 2,
+                  "kind": "Heading",
+                  "name": null,
+                  "props": {
+                    "text": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "lit",
+                          "text": "Part "
+                        },
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "local",
+                            "slot": 0
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    810,
+                    844
+                  ]
+                },
+                {
+                  "id": 3,
+                  "kind": "Text",
+                  "name": null,
+                  "props": {
+                    "muted": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "text": {
+                      "op": "string",
+                      "value": "Scan a part to see how it is built."
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    853,
+                    915
+                  ]
+                },
+                {
+                  "id": 4,
+                  "kind": "Button",
+                  "name": "lamp",
+                  "props": {
+                    "text": {
+                      "op": "string",
+                      "value": "A-100 Desk lamp"
+                    },
+                    "variant": {
+                      "op": "builtin_variant",
+                      "enum_name": "Variant",
+                      "variant": "Secondary"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    924,
+                    988
+                  ]
+                },
+                {
+                  "id": 5,
+                  "kind": "Button",
+                  "name": "stand",
+                  "props": {
+                    "text": {
+                      "op": "string",
+                      "value": "B-200 Tablet stand"
+                    },
+                    "variant": {
+                      "op": "builtin_variant",
+                      "enum_name": "Variant",
+                      "variant": "Secondary"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    997,
+                    1065
+                  ]
+                },
+                {
+                  "id": 6,
+                  "kind": "StatusBanner",
+                  "name": null,
+                  "props": {
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Medium"
+                    },
+                    "text": {
+                      "op": "if",
+                      "cond": {
+                        "op": "bin_op",
+                        "operator": "!=",
+                        "lhs": {
+                          "op": "local",
+                          "slot": 4
+                        },
+                        "rhs": {
+                          "op": "string",
+                          "value": ""
+                        },
+                        "numeric": null
+                      },
+                      "then_expr": {
+                        "op": "local",
+                        "slot": 4
+                      },
+                      "else_expr": {
+                        "op": "if",
+                        "cond": {
+                          "op": "local",
+                          "slot": 3
+                        },
+                        "then_expr": {
+                          "op": "string",
+                          "value": "All pages read"
+                        },
+                        "else_expr": {
+                          "op": "string",
+                          "value": "Read every page"
+                        }
+                      }
+                    },
+                    "tone": {
+                      "op": "if",
+                      "cond": {
+                        "op": "bin_op",
+                        "operator": "!=",
+                        "lhs": {
+                          "op": "local",
+                          "slot": 4
+                        },
+                        "rhs": {
+                          "op": "string",
+                          "value": ""
+                        },
+                        "numeric": null
+                      },
+                      "then_expr": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Danger"
+                      },
+                      "else_expr": {
+                        "op": "if",
+                        "cond": {
+                          "op": "local",
+                          "slot": 3
+                        },
+                        "then_expr": {
+                          "op": "builtin_variant",
+                          "enum_name": "Tone",
+                          "variant": "Success"
+                        },
+                        "else_expr": {
+                          "op": "builtin_variant",
+                          "enum_name": "Tone",
+                          "variant": "Info"
+                        }
+                      }
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1074,
+                    1366
+                  ]
+                },
+                {
+                  "id": 7,
+                  "kind": "Button",
+                  "name": "begin",
+                  "props": {
+                    "enabled": {
+                      "op": "local",
+                      "slot": 3
+                    },
+                    "text": {
+                      "op": "string",
+                      "value": "Start the job"
+                    },
+                    "variant": {
+                      "op": "builtin_variant",
+                      "enum_name": "Variant",
+                      "variant": "Primary"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1375,
+                    1461
+                  ]
+                },
+                {
+                  "id": 8,
+                  "kind": "Text",
+                  "name": null,
+                  "props": {
+                    "muted": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "text": {
+                      "op": "string",
+                      "value": "F7 turns back a page, F8 goes on."
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1470,
+                    1530
+                  ]
+                }
+              ],
+              "src": [
+                733,
+                1538
+              ]
+            },
+            {
+              "id": 9,
+              "kind": "PdfView",
+              "name": "instruction",
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 9
+                    },
+                    "md": {
+                      "op": "int",
+                      "value": 8
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "src": {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "wi/"
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "local",
+                        "slot": 0
+                      }
+                    },
+                    {
+                      "part": "lit",
+                      "text": ".pdf"
+                    }
+                  ]
+                }
+              },
+              "binds": {
+                "page": {
+                  "scope": "local",
+                  "slot": 1,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                1545,
+                1675
+              ]
+            }
+          ],
+          "src": [
+            688,
+            1681
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "scan"
+          },
+          "binders": [
+            "code"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "binder",
+                "name": "code"
+              },
+              "src": [
+                1732,
+                1753
+              ]
+            }
+          ],
+          "src": [
+            1702,
+            1759
+          ]
+        },
+        {
+          "id": 1,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 4,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "string",
+                "value": "A-100"
+              },
+              "src": [
+                1787,
+                1811
+              ]
+            }
+          ],
+          "src": [
+            1765,
+            1817
+          ]
+        },
+        {
+          "id": 2,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 5,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "string",
+                "value": "B-200"
+              },
+              "src": [
+                1846,
+                1870
+              ]
+            }
+          ],
+          "src": [
+            1823,
+            1876
+          ]
+        },
+        {
+          "id": 3,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 9,
+            "event": "opened"
+          },
+          "binders": [
+            "pages"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 2,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "binder",
+                "name": "pages"
+              },
+              "src": [
+                1978,
+                2001
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "bin_op",
+                "operator": "==",
+                "lhs": {
+                  "op": "binder",
+                  "name": "pages"
+                },
+                "rhs": {
+                  "op": "int",
+                  "value": 1
+                },
+                "numeric": null
+              },
+              "src": [
+                2008,
+                2039
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 4,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "string",
+                "value": ""
+              },
+              "src": [
+                2046,
+                2068
+              ]
+            }
+          ],
+          "src": [
+            1882,
+            2074
+          ]
+        },
+        {
+          "id": 4,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 9,
+            "event": "page_changed"
+          },
+          "binders": [
+            "page"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "bin_op",
+                "operator": "==",
+                "lhs": {
+                  "op": "binder",
+                  "name": "page"
+                },
+                "rhs": {
+                  "op": "local",
+                  "slot": 2
+                },
+                "numeric": null
+              },
+              "pattern": null
+            }
+          ],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "bool",
+                "value": true
+              },
+              "src": [
+                2147,
+                2172
+              ]
+            }
+          ],
+          "src": [
+            2080,
+            2178
+          ]
+        },
+        {
+          "id": 5,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 9,
+            "event": "failed"
+          },
+          "binders": [
+            "message"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "bool",
+                "value": false
+              },
+              "src": [
+                2223,
+                2249
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 4,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "interp",
+                "parts": [
+                  {
+                    "part": "lit",
+                    "text": "No instruction for "
+                  },
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "local",
+                      "slot": 0
+                    }
+                  }
+                ]
+              },
+              "src": [
+                2256,
+                2309
+              ]
+            },
+            {
+              "act": "call_singleton",
+              "singleton": "log",
+              "action": "warn",
+              "args": [
+                {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Instruction for "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "local",
+                        "slot": 0
+                      }
+                    },
+                    {
+                      "part": "lit",
+                      "text": ": "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "binder",
+                        "name": "message"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2316,
+                2367
+              ]
+            }
+          ],
+          "src": [
+            2184,
+            2373
+          ]
+        },
+        {
+          "id": 6,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "hotkey"
+          },
+          "binders": [
+            "key"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "bin_op",
+                "operator": "and",
+                "lhs": {
+                  "op": "bin_op",
+                  "operator": "==",
+                  "lhs": {
+                    "op": "binder",
+                    "name": "key"
+                  },
+                  "rhs": {
+                    "op": "builtin_variant",
+                    "enum_name": "Key",
+                    "variant": "F7"
+                  },
+                  "numeric": null
+                },
+                "rhs": {
+                  "op": "bin_op",
+                  "operator": ">",
+                  "lhs": {
+                    "op": "local",
+                    "slot": 1
+                  },
+                  "rhs": {
+                    "op": "int",
+                    "value": 1
+                  },
+                  "numeric": null
+                },
+                "numeric": null
+              },
+              "pattern": null
+            }
+          ],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 1,
+                "fields": []
+              },
+              "op": "-=",
+              "value": {
+                "op": "int",
+                "value": 1
+              },
+              "src": [
+                2448,
+                2467
+              ]
+            }
+          ],
+          "src": [
+            2379,
+            2473
+          ]
+        },
+        {
+          "id": 7,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "hotkey"
+          },
+          "binders": [
+            "key"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "bin_op",
+                "operator": "and",
+                "lhs": {
+                  "op": "bin_op",
+                  "operator": "==",
+                  "lhs": {
+                    "op": "binder",
+                    "name": "key"
+                  },
+                  "rhs": {
+                    "op": "builtin_variant",
+                    "enum_name": "Key",
+                    "variant": "F8"
+                  },
+                  "numeric": null
+                },
+                "rhs": {
+                  "op": "bin_op",
+                  "operator": "<",
+                  "lhs": {
+                    "op": "local",
+                    "slot": 1
+                  },
+                  "rhs": {
+                    "op": "local",
+                    "slot": 2
+                  },
+                  "numeric": null
+                },
+                "numeric": null
+              },
+              "pattern": null
+            }
+          ],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 1,
+                "fields": []
+              },
+              "op": "+=",
+              "value": {
+                "op": "int",
+                "value": 1
+              },
+              "src": [
+                2558,
+                2577
+              ]
+            }
+          ],
+          "src": [
+            2479,
+            2583
+          ]
+        },
+        {
+          "id": 8,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 7,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "call_singleton",
+              "singleton": "toast",
+              "action": "success",
+              "args": [
+                {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Job for "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "local",
+                        "slot": 0
+                      }
+                    },
+                    {
+                      "part": "lit",
+                      "text": " started"
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2612,
+                2657
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "bool",
+                "value": false
+              },
+              "src": [
+                2664,
+                2690
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 1,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "int",
+                "value": 1
+              },
+              "src": [
+                2697,
+                2715
+              ]
+            }
+          ],
+          "src": [
+            2589,
+            2721
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/work_instructions/work_instructions.gembarq"
+  }
+}

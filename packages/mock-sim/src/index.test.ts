@@ -37,6 +37,29 @@ function makeSpec(overrides: Partial<HttpRequestSpec> = {}): HttpRequestSpec {
   };
 }
 
+describe("documents in Preview (A-56)", () => {
+  const read = async (h: MockHost, source: Parameters<MockHost["documentOpen"]>[0]): Promise<string> => {
+    const signal = new AbortController().signal;
+    const info = await h.documentOpen(source, signal);
+    const bytes = await h.documentRead(info.id, 0, info.size, signal);
+    expect(bytes.length).toBe(info.size);
+    return `${info.name}: ${new TextDecoder("latin1").decode(bytes)}`;
+  };
+
+  it("shows the app's own files, and a made-up one for what a server would send", async () => {
+    const h = new MockHost({
+      scenarioFile: { scenarios: { default: {} } },
+      asset: async (p) => (p === "wi/a.pdf" ? new TextEncoder().encode("%PDF-real") : null),
+    });
+    expect(await read(h, { kind: "asset", path: "wi/a.pdf" })).toBe("a.pdf: %PDF-real");
+    expect(await read(h, { kind: "file", fileId: "asset:wi/a.pdf" })).toBe("a.pdf: %PDF-real");
+    await expect(read(h, { kind: "asset", path: "b.pdf" })).rejects.toThrow("b.pdf");
+    expect(await read(h, { kind: "file", fileId: "from-server" })).toContain("Sample page 1 of 3");
+    expect(await h.assetUrl("x.png")).toBeNull();
+    expect(await h.assetUrl("wi/a.pdf")).toMatch(/^data:.*;base64,JVBERi1yZWFs$/);
+  });
+});
+
 describe("@gembarq/mock-sim", () => {
   it("creates mock simulator metadata linked to IR version", () => {
     expect(createMockSimInfo()).toEqual({

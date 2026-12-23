@@ -1,0 +1,164 @@
+/*
+ * Page, text and annotation layers of the PDF viewer (A-56).
+ * Taken from pdf.js 6.5.438 `web/pdf_viewer.css`, keeping only what `PdfView` uses.
+ *
+ * Copyright 2014 Mozilla Foundation, licensed under the Apache License, Version 2.0
+ * (http://www.apache.org/licenses/LICENSE-2.0).
+ */
+.gembarq-pdf .pdfViewer {
+  --scale-factor: 1;
+  padding-bottom: 0;
+}
+
+.gembarq-pdf .pdfViewer .canvasWrapper {
+  overflow: hidden;
+  width: 100%;
+  height: 100%;
+}
+
+.gembarq-pdf .pdfViewer .canvasWrapper canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  margin: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  contain: content;
+}
+
+.gembarq-pdf .pdfViewer .canvasWrapper canvas .structTree {
+  contain: strict;
+}
+
+.gembarq-pdf .pdfViewer .canvasWrapper canvas.detailView {
+  image-rendering: pixelated;
+}
+
+.gembarq-pdf .pdfViewer .page {
+  --user-unit: 1;
+  --total-scale-factor: calc(var(--scale-factor) * var(--user-unit));
+  --scale-round-x: 1px;
+  --scale-round-y: 1px;
+  direction: ltr;
+  width: 816px;
+  height: 1056px;
+  margin: 0 auto 10px;
+  position: relative;
+  overflow: visible;
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.35);
+}
+
+.gembarq-pdf .pdfViewer .page:last-child {
+  margin-bottom: 0;
+}
+
+.gembarq-pdf .pdfViewer .dummyPage {
+  position: relative;
+  width: 0;
+  height: var(--viewer-container-height);
+}
+
+.gembarq-pdf .textLayer {
+  --min-font-size: 1;
+  --text-scale-factor: calc(var(--total-scale-factor) * var(--min-font-size));
+  --min-font-size-inv: calc(1 / var(--min-font-size));
+  color-scheme: only light;
+  position: absolute;
+  text-align: initial;
+  inset: 0;
+  overflow: clip;
+  line-height: 1;
+  letter-spacing: normal;
+  word-spacing: normal;
+  -webkit-text-size-adjust: none;
+  text-size-adjust: none;
+  forced-color-adjust: none;
+  transform-origin: 0 0;
+  z-index: 0;
+}
+
+.gembarq-pdf .textLayer :is(span, br) {
+  color: transparent;
+  position: absolute;
+  white-space: pre;
+  transform-origin: 0% 0%;
+}
+
+.gembarq-pdf .textLayer > :not(.markedContent),
+.gembarq-pdf .textLayer .markedContent span:not(.markedContent) {
+  --font-height: 0;
+  --scale-x: 1;
+  --rotate: 0deg;
+  z-index: 1;
+  font-size: calc(var(--text-scale-factor) * var(--font-height));
+  transform: rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv));
+}
+
+.gembarq-pdf .textLayer .markedContent {
+  display: contents;
+}
+
+.gembarq-pdf .textLayer .highlight {
+  margin: -1px;
+  padding: 1px;
+  background: rgb(255 196 0 / 0.42);
+  border-radius: 4px;
+}
+
+.gembarq-pdf .textLayer .highlight.appended {
+  position: initial;
+}
+
+.gembarq-pdf .textLayer .highlight.begin {
+  border-radius: 4px 0 0 4px;
+}
+
+.gembarq-pdf .textLayer .highlight.end {
+  border-radius: 0 4px 4px 0;
+}
+
+.gembarq-pdf .textLayer .highlight.middle {
+  border-radius: 0;
+}
+
+.gembarq-pdf .textLayer .highlight.selected {
+  background: rgb(255 98 0 / 0.55);
+  scroll-margin-top: 50px;
+}
+
+.gembarq-pdf .textLayer .endOfContent {
+  display: none;
+}
+
+.gembarq-pdf .annotationLayer {
+  color-scheme: only light;
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+
+.gembarq-pdf .annotationLayer section {
+  position: absolute;
+  text-align: initial;
+  pointer-events: auto;
+  box-sizing: border-box;
+  transform-origin: 0 0;
+}
+
+.gembarq-pdf .annotationLayer .linkAnnotation > a {
+  position: absolute;
+  inset: 0;
+  font-size: 1em;
+}
+
+.gembarq-pdf .annotationLayer .linkAnnotation > a:hover {
+  background: rgb(255 255 0 / 0.2);
+}
+
+.gembarq-pdf .annotationLayer :is(.popupAnnotation, .overlaidText) {
+  display: none;
+}

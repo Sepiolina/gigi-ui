@@ -3,10 +3,12 @@ import type { StationView, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit
 
 /** Canvas breakpoints (RFC-001 §8.1): the station is laid out at the real window size. */
 export interface Breakpoint {
-  readonly id: "1024" | "1366" | "1920";
+  readonly id: string;
   readonly label: string;
   readonly width: number;
   readonly height: number;
+  /** Where such a screen is found, in a few words. */
+  readonly note?: string;
 }
 
 export const BREAKPOINTS: readonly Breakpoint[] = [
@@ -14,6 +16,28 @@ export const BREAKPOINTS: readonly Breakpoint[] = [
   { id: "1366", label: "1366 × 768", width: 1366, height: 768 },
   { id: "1920", label: "1920 × 1080", width: 1920, height: 1080 },
 ];
+
+/** More screens to try a layout on (A-56). */
+export const MORE_SCREENS: readonly Breakpoint[] = [
+  { id: "800", label: "800 × 600", width: 800, height: 600, note: "Small panel PC" },
+  { id: "1280w", label: "1280 × 800", width: 1280, height: 800, note: "Tablet, small laptop" },
+  { id: "1280", label: "1280 × 1024", width: 1280, height: 1024, note: "Older square screen" },
+  { id: "1080", label: "1080 × 1920", width: 1080, height: 1920, note: "Standing upright" },
+  { id: "2560", label: "2560 × 1440", width: 2560, height: 1440, note: "Large screen" },
+];
+
+/** Every screen offered in the Preview, small to large. */
+export const ALL_SCREENS: readonly Breakpoint[] = [MORE_SCREENS[0]!, BREAKPOINTS[0]!, ...MORE_SCREENS.slice(1, 4), BREAKPOINTS[1]!, BREAKPOINTS[2]!, MORE_SCREENS[4]!];
+
+/** Smallest and largest side of a screen of one's own, in pixels. */
+export const SCREEN_LIMITS = { min: 320, max: 7680 } as const;
+
+/** A screen size of one's own, or `null` while the numbers make none. */
+export function ownScreen(width: number | null | undefined, height: number | null | undefined): Breakpoint | null {
+  const ok = (n: number | null | undefined): n is number => typeof n === "number" && Number.isInteger(n) && n >= SCREEN_LIMITS.min && n <= SCREEN_LIMITS.max;
+  if (!ok(width) || !ok(height)) return null;
+  return { id: "own", label: `${width} × ${height}`, width, height };
+}
 
 /**
  * The IR the canvas renders: the station is entered directly and nothing reacts. Handler

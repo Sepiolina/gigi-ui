@@ -1,0 +1,94 @@
+/// Reference App 6 — work instructions at an assembly bench, with no server (A-56).
+/// Validates: PDFs packed with the app and picked by part, page turning from hotkeys, and a
+/// "Start" button that waits until the operator has seen the last page.
+app "Work Instructions" version "0.1.0" start Bench {
+  lang = 1
+  theme = "industrial-light"
+}
+
+station Bench {
+  title = "Assembly bench"
+
+  local {
+    part: String = "A-100"
+    page: Int = 1
+    pages: Int = 0
+    seen_all: Bool = false
+    problem: String = ""
+  }
+
+  behaviors {
+    KeyInput scanner {
+      hotkeys: [Key.F7, Key.F8],
+      wedge: { prefix: Key.F9, suffix: Key.Enter, min_length: 3 },
+    }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 20) {
+      Flex(direction: "column", gap: 14, span: { sm: 12, md: 4, lg: 3 }) {
+        Heading(text: "Part {local.part}")
+        Text(text: "Scan a part to see how it is built.", muted: true)
+        Button#lamp(text: "A-100 Desk lamp", variant: Variant.Secondary)
+        Button#stand(text: "B-200 Tablet stand", variant: Variant.Secondary)
+        StatusBanner(
+          text: if local.problem != "" then local.problem else if local.seen_all then "All pages read" else "Read every page",
+          tone: if local.problem != "" then Tone.Danger else if local.seen_all then Tone.Success else Tone.Info,
+          size: Size.Medium,
+        )
+        Button#begin(text: "Start the job", variant: Variant.Primary, enabled: local.seen_all)
+        Text(text: "F7 turns back a page, F8 goes on.", muted: true)
+      }
+      PdfView#instruction(
+        src: "wi/{local.part}.pdf",
+        page: local.page,
+        span: { sm: 12, md: 8, lg: 9 },
+      )
+    }
+  }
+
+  events {
+    on scanner.scan(code) {
+      set local.part = code
+    }
+
+    on lamp.click {
+      set local.part = "A-100"
+    }
+
+    on stand.click {
+      set local.part = "B-200"
+    }
+
+    /// A new document is on screen: reading starts again.
+    on instruction.opened(pages) {
+      set local.pages = pages
+      set local.seen_all = pages == 1
+      set local.problem = ""
+    }
+
+    on instruction.page_changed(page) when page == local.pages {
+      set local.seen_all = true
+    }
+
+    on instruction.failed(message) {
+      set local.seen_all = false
+      set local.problem = "No instruction for {local.part}"
+      log.warn("Instruction for {local.part}: {message}")
+    }
+
+    on scanner.hotkey(key) when key == Key.F7 and local.page > 1 {
+      set local.page -= 1
+    }
+
+    on scanner.hotkey(key) when key == Key.F8 and local.page < local.pages {
+      set local.page += 1
+    }
+
+    on begin.click {
+      toast.success("Job for {local.part} started")
+      set local.seen_all = false
+      set local.page = 1
+    }
+  }
+}

@@ -119,7 +119,7 @@ flowchart LR
 ### 3.1 Key architectural choices
 
 1. **IR interpretation, not code generation.** `gembarq-c` lowers `.gembarq` to a versioned JSON IR. The TS `runtime-core` interprets that IR. Why: no `eval` (strict CSP), a package carries no executable code, Studio preview and Gembarq Instancer run the exact same interpreter, and the IR is easy to sign and diff.
-2. **Rust host owns every side effect.** HTTP, files, dialogs, folder watching and audio all go through IPC to `gembarq-host`. The webview cannot reach the network (CSP `connect-src` is limited to IPC). It also cannot reach any API the package did not declare (§10.4).
+2. **Rust host owns every side effect.** HTTP, files, dialogs, folder watching and audio all go through IPC to `gembarq-host`. The webview cannot reach the network (CSP `connect-src` is limited to IPC and the app's own files). It also cannot reach any API the package did not declare (§10.4).
 3. **Framework-agnostic runtime core.** The scheduler, the concurrency policies and the lifecycle live in `packages/runtime-core` (plain TS). It can be tested in Node with a fake clock and a fake host. Svelte is only the renderer.
 4. **One grammar implementation.** Parsing, formatting, highlighting (semantic tokens), diagnostics and visual edits all come from the same Rust crate, compiled to WASM for Studio.
 
@@ -444,7 +444,7 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 
 **Triggers** (all scopes): `app.start`, `app.error(err)`, `station.enter`, `station.exit`, `change <place>(old, new)`, plus behavior triggers (below) and widget triggers (`<widget>.click`, `.submit(value)`, `.changed(value)`, `.row_selected(row)`, `.dropped(files)`).
 
-**Widgets:** `Grid`, `Flex`, `Panel`, `Tabs/Tab`, `Heading`, `Text`, `StatusBanner`, `Badge`, `Button`, `TextInput`, `NumberInput`, `Select`, `Toggle`, `DataTable` (+ `Column`, with an implicit typed `row` binding), `LogView`, `FileDropZone`, `ProgressBar`, `KeyValue`, `Image`, `Spacer`. Every widget has the common props `span` (number or `{ sm, md, lg }`), `visible`, `enabled` and `tone`.
+**Widgets:** `Grid`, `Flex`, `Panel`, `Tabs/Tab`, `Heading`, `Text`, `StatusBanner`, `Badge`, `Button`, `TextInput`, `NumberInput`, `Select`, `Toggle`, `DataTable` (+ `Column`, with an implicit typed `row` binding), `LogView`, `FileDropZone`, `ProgressBar`, `KeyValue`, `Image`, `PdfView` (A-56, §10.5b), `Spacer`. Every widget has the common props `span` (number or `{ sm, md, lg }`), `visible`, `enabled` and `tone`.
 
 **Behaviors:**
 
@@ -701,7 +701,7 @@ flowchart LR
   RT <--> MH
 ```
 
-- **Layout Canvas** renders the station through the real `runtime-svelte` renderer in *design mode*: handlers are not bound, and state comes from the **state-preview** panel. The state-preview toggle lets an author set `local.phase = Phase.Fail` and see the giant red banner. Breakpoint switcher: 1024×768 / 1366×768 / 1920×1080. Grid and Flex drag-and-drop produce `insert_widget` / `move_node` / `set_prop span` commands. There are no absolute coordinates, so diffs stay clean. The canvas renders the IR of the worker's last successful `build` with every handler body and guard emptied and every behavior dropped, so nothing runs; IR widgets map to view widgets by tree position, so the canvas edits only while that IR was built from the current text and otherwise shows the last version that compiled, read-only. Widgets with `visible: false` stay on the canvas, dimmed. The renderer's breakpoints are container queries on `.gembarq-root`, so a scaled frame of the real width shows the real layout. Span edits change the key that applies at the shown width (`sm` at 1024, or `md` if written; `lg` from 1366) and collapse to one number when all widths agree. State-preview values live in Studio memory per station and are never written to the source (A-21, A-22).
+- **Layout Canvas** renders the station through the real `runtime-svelte` renderer in *design mode*: handlers are not bound, and state comes from the **state-preview** panel. The state-preview toggle lets an author set `local.phase = Phase.Fail` and see the giant red banner. Breakpoint switcher: 1024×768 / 1366×768 / 1920×1080, and a menu with more screens (800×600 to 2560×1440, one standing upright) and a size of one's own; the Preview has the same menu and shows the app in a window of that size, scaled to fit (A-57). Grid and Flex drag-and-drop produce `insert_widget` / `move_node` / `set_prop span` commands. There are no absolute coordinates, so diffs stay clean. The canvas renders the IR of the worker's last successful `build` with every handler body and guard emptied and every behavior dropped, so nothing runs; IR widgets map to view widgets by tree position, so the canvas edits only while that IR was built from the current text and otherwise shows the last version that compiled, read-only. Widgets with `visible: false` stay on the canvas, dimmed. The renderer's breakpoints are container queries on `.gembarq-root`, so a scaled frame of the real width shows the real layout. Span edits change the key that applies at the shown width (`sm` at 1024, or `md` if written; `lg` from 1366) and collapse to one number when all widths agree. State-preview values live in Studio memory per station and are never written to the source (A-21, A-22).
 - **Inspector** edits widget props (as expressions, validated by WASM), `global`/`local` fields (type, initializer, `writable_by`) and behavior instances (props from descriptors).
 - **Event Sheet editor** shows Construct-style rows. The left column holds the trigger and conditions, the right column holds the actions. Sub-events are nested; `else`/`else when` rows; a policy chip per event (`drop_if_busy` default); `match` renders as a "result row" whose arms are sub-rows. **Ordering note:** unlike C3 (where all parent actions run before sub-events), `.gembarq` keeps **textual order**, and the editor renders action groups between sub-event rows exactly where they occur. Rows edit through `insert_event`, `insert_stmt`, `replace_stmt`, `set_trigger`, `set_condition` (each condition is a chip; `,` joins them), `add_branch`, `set_policy`, `move_node` (drag an action or sub-event to another block) and `delete_node` (A-20).
 - **Shell layout** (A-27): an activity bar toggles the project tree (outline), Problems and the Inspector. The outline and Inspector collapse and resize; Code, Problems and the preview Trace share one resizable bottom panel. **Design / Split / Code** view modes choose between the visual panes, both, or the text view alone. A status bar shows the file, saved state, error and warning counts, the station and the host. The layout is saved per user in `localStorage`.
@@ -914,6 +914,7 @@ While the text has parse errors, the visual panes show the **last good snapshot 
 - **Looks and colours** (A-55): **Look** in the Layout toolbar (and in the Inspector of the app) shows every theme (§10.8) as a small picture; one press changes the app's `theme`, and the standard look removes the line. The quick bar of a widget that has a `tone` offers its colours as dots.
 - **Studio's own look** (A-55): **Appearance** in the top bar has Light, Dark and Automatic, and seven colours. They are kept on this computer and never touch the app being made.
 - **Window frame** (A-55): the desktop shell has no system title bar. The top bar moves the window, a double press on it maximizes, and minimize, maximize and close stand at its right end, above any dialog. The panels are cards on one tinted frame. In a browser tab there are no window buttons.
+- **PDFs and pictures** (A-56): a `PdfView` or `Image` has a **Choose a PDF…** (or picture) button in the quick bar and the Inspector. It lists the files of the app's `assets` folder and adds one from this computer: Studio copies it there, never over another file, and writes its name. Files added to an app that was not saved yet are written with its first Save. The Preview shows the real file; a PDF that a server would send is a made-up sample. A missing file is named next to the setting and before publishing. **Size and view** in the quick bar and the Inspector holds the height (Fill, Third, Half, Most, Whole, or pixels), how a document opens and the bar with buttons; the lower edge can also be dragged. Each choice is one step to undo (A-57).
 - **Publish** (desktop) = build + pack + sign → a folder or the LAN share (`LanFolder`). It signs with a dev key from the user's key folder (or leaves the package unsigned for dev stations), picks the next sequence for the package name in the target, refuses a rollback on the share, and writes `<name>-<sequence>.gembarq.pkg` atomically. Keys never reach the webview (A-25).
 
 ---
@@ -1128,6 +1129,8 @@ An `alert` call stops its event until the operator has closed the popup. There a
 | `records_append` | `{ file, row }` → row count (A-44) | — |
 | `records_read_all` | `{ file }` → rows, oldest first (A-44) | — |
 | `file_create_text` | `{ scope_id, name, text }` → `FileHandle` in the scope temp dir, for `dialog_save_as` (A-44) | — |
+| `document_open` | `{ scope_id, source }`, a file handle or a name in the package's `assets/` → `{ id, name, size }` (A-56) | — |
+| `document_read` | `{ id, offset, length }` → raw bytes, at most 4 MB at a time (A-56) | — |
 
 **ScopeRegistry (Rust):** `HashMap<ScopeId, ScopeEntry { cancel: CancellationToken, children: Vec<ScopeId>, resources: Vec<ResourceId>, temp_dir: PathBuf }>`. Every request, stream, watcher and file handle is registered under the scope id that created it. `scope_close` cancels the token (all in-flight futures `select!` on it), closes streams, stops watchers and deletes the scope temp dir. Closing the app scope closes everything.
 
@@ -1167,6 +1170,35 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 - `rows: local.records` binds a `local` or `global` `List` of a record type. That type sets the saved fields (by wire name, so `as "Column"` names a field) and the CSV columns. When the scope opens, the newest `show` rows (default 100) fill the list, newest first; `count` is how many the file holds.
 - `add(row)` appends one line and syncs it to disk before it returns `Ok(())`, then puts the row at the top of the list. A half-written last line (power loss) is skipped and closed off by the next append. `export(name)` reads every row, builds a CSV in the runtime (UTF-8 with BOM, CRLF, timestamps as local `YYYY-MM-DD HH:mm:ss`, values that start with `=`, `+`, `-` or `@` prefixed with `'`), keeps it as a scope file (`file_create_text`) and opens the Save dialog.
 - Rows saved before a field was added decode with that field's starting value (`""`, `0`, `false`, first enum variant). In Studio's Preview, `MockHost` keeps record files in memory for the session; `"records"` in the mocks file starts them.
+
+### 10.5b PdfView: documents on the screen (A-56)
+
+`PdfView` shows a PDF, such as a work instruction. It is drawn by Mozilla's pdf.js, the viewer of Firefox, which is part of the Instancer and needs no network.
+
+```text
+PdfView#instruction(src: "wi/{local.part}.pdf", page: local.page)
+```
+
+| Setting | Meaning |
+|---|---|
+| `src: String` | Name of a PDF in the app's `assets` folder. It can be made from values. Paths outside the folder and web addresses are refused. |
+| `file: File?` | A PDF from a server (`-> File`), a watched folder or a file dialog. While it has one, it is shown instead of `src`. |
+| `page: Int` | The page shown, from 1. A binding works both ways: events can turn pages, and the app knows the page the operator is on. Another document starts on page 1. |
+| `fit: String` | How a document opens. `"auto"` (standard) shows a whole page where it stays readable and fills the width on smaller screens; `"width"` and `"page"` always do the one (A-57). |
+| `size: Size` | Height as a share of the window: `Size.Small` a third, `Size.Medium` half, `Size.Large` three quarters, `Size.Giant` all of it. Without `size` and `height` the viewer fills what is left of the window (A-57). |
+| `height: Int` | A fixed height in pixels, the same on every screen. It wins over `size`. |
+| `toolbar: Bool` | Shows the bar with page, zoom, search, turn and larger view. `true` unless set. |
+
+Triggers: `opened(pages)`, `page_changed(page)` and `failed(message)`.
+
+- **Moving around.** Ctrl + wheel, a pinch, the buttons, `Ctrl` with `+`, `-` or `0`, and a double press zoom, up to 800 %, and keep the spot under the pointer in place. Dragging with the mouse, a pen or a finger moves the page; the wheel scrolls. `Ctrl+F` searches the whole document while the viewer has the focus. The larger view fills the app's area, below the trust bar and below popups.
+- **One layout for every screen (A-57).** Without a height the viewer takes the rest of the window, below or beside the other widgets, and follows when the window or anything on the screen changes size. Where less than half of the window is left, as when a small screen stacks everything, it gets half and the app scrolls. A fit follows too, until the operator zooms; a double press or `Ctrl+0` goes back to how the document opened.
+- **Sharp at every zoom.** Pages are drawn at the screen's own resolution. When a zoomed page would need too large a picture, pdf.js keeps a coarse one of the page and draws the part in view again at full resolution. Only pages near the view are kept.
+- **Reading in pieces.** The host opens the document and hands out the bytes pdf.js asks for (§10.3), so a large file does not cross over as a whole. The document belongs to the scope of the screen and closes with it.
+- **Nothing in a document runs.** Scripts, forms (XFA) and links to other sites are off. pdf.js runs in a worker from the Instancer's own files, without `eval` and without WebAssembly, so the CSP gains only `worker-src 'self'` and `connect-src 'self'` (§10.10).
+- **Compatibility.** The widget asks for the host capability `pdf`; an Instancer from before A-56 refuses the package, so update the client PCs first.
+
+`gembarq-c pack` and Studio's Publish pack the `assets` folder next to the app (250 MB at most, without hidden files and links); `--assets` names another folder. `Image(src: …)` reads the same folder.
 
 ### 10.6 FileWatcher
 
@@ -1220,7 +1252,7 @@ A behavior is **three coordinated artifacts**, versioned together:
 ### 10.10 Tauri security & platform configuration
 
 - **Capabilities:** one capability file granting only `gembarq-host:*` and minimal `core:window` permissions to the main window (its own title bar, A-55: move, minimize, maximize, close and read their state, with `core:event` listening). No `fs`, `shell`, `http` or `dialog` permissions for the webview.
-- **CSP:** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' gembarq-asset: http://gembarq-asset.localhost data:; media-src 'self' gembarq-asset: http://gembarq-asset.localhost; font-src 'self' gembarq-asset: http://gembarq-asset.localhost data:; connect-src ipc: http://ipc.localhost` (the `http://gembarq-asset.localhost` form is the Windows spelling of the asset scheme, A-10). No remote origins. The runtime never uses `eval`.
+- **CSP:** `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' gembarq-asset: http://gembarq-asset.localhost data:; media-src 'self' gembarq-asset: http://gembarq-asset.localhost; font-src 'self' gembarq-asset: http://gembarq-asset.localhost data:; worker-src 'self'; connect-src 'self' ipc: http://ipc.localhost` (`'self'` in the last two is for pdf.js, A-56; the `http://gembarq-asset.localhost` form is the Windows spelling of the asset scheme, A-10). No remote origins. The runtime never uses `eval`.
 - **Release hardening:** devtools disabled (`devtools` feature off). `tauri-plugin-single-instance` on. Optional kiosk mode (fullscreen, no decorations, close needs an admin hotkey).
 - **Background throttling:** an Instancer window that is occluded or minimized must keep polling. Use the Tauri `backgroundThrottling: disabled` window option where supported, plus the WebView2 flags `--disable-background-timer-throttling --disable-renderer-backgrounding` through `additionalBrowserArgs`. Verify on WebKitGTK (D-19).
 - **Linux:** WebKitGTK 4.1 (Ubuntu 22.04+/Debian 12+). Known workaround: `WEBKIT_DISABLE_DMABUF_RENDERER=1` on some GPU/driver combinations, settable from `instancer.toml`. Thai fonts must be installed (`fonts-thai-tlwg` / Noto Sans Thai), or bundled as package assets (D-13).
@@ -1232,6 +1264,11 @@ A behavior is **three coordinated artifacts**, versioned together:
 # Windows: %ProgramData%\Gembarq\instancer.toml   Linux: /etc/gembarq/instancer.toml
 instancer_id = "LINE01-ST07"       # this PC; `station_id` (before A-46) is still read
 kiosk      = false
+
+[window]                                    # A-57; optional, ignored in kiosk mode
+width     = 1280                            # the size the program opens with, at least 480 x 360
+height    = 800                             # never larger than the screen; centred
+maximized = false                           # true: fills the screen, the taskbar stays
 
 [package]
 source = "lan_folder"                       # local_file | lan_folder | static_http | (ceci_hub later)
@@ -1339,7 +1376,7 @@ host = "warn"
 
 ```text
 ir.json               # JCS-canonical IR
-assets/…              # audio cues, images, fonts (optional)
+assets/…              # PDFs, images, audio cues, fonts (optional): the folder next to the app
 source/<app>.gembarq   # optional, see D-16
 source_map.json       # optional
 ```
