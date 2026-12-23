@@ -5,10 +5,10 @@
   /** About Gembarq Studio (A-34): version, where things live, and where to read more. */
   interface Props {
     host: StudioHost;
-    version?: string;
+    version?: string | undefined;
     /** Whether the AI helper is offered (A-51); off unless the author turned it on. */
-    helperOn?: boolean;
-    onHelperOn?: (on: boolean) => void;
+    helperOn?: boolean | undefined;
+    onHelperOn?: ((on: boolean) => void) | undefined;
     onClose: () => void;
   }
 
@@ -22,7 +22,7 @@
     keyFolder = (await host.keyFolder?.().catch(() => null)) ?? null;
   });
 
-  const mode = host.kind === "tauri" ? "Desktop app" : host.kind === "browser" ? "Browser dev mode" : "In memory (tests)";
+  const mode = $derived(host.kind === "tauri" ? "Desktop app" : host.kind === "browser" ? "Browser dev mode" : "In memory (tests)");
 
   function onKeydown(e: KeyboardEvent): void {
     if (e.key === "Escape") {

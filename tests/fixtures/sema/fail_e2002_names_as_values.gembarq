@@ -1,0 +1,39 @@
+/// Names of pieces where a value or an action is wanted (A-60 review).
+app "Names" version "0.1.0" start Main
+
+type Part = { serial: String, qty: Int }
+
+station Main {
+  local {
+    at: Timestamp? = none
+    note: String = ""
+    part: Part = { serial: "", qty: 0 }
+    spare: Part? = none
+  }
+
+  behaviors {
+    Timer clock { every: 5s, autostart: true }
+  }
+
+  layout {
+    Text(text: note_box, muted: true, muted: false)
+    Text(text: clock)
+    Text(text: "{local.note} {local.part.serial} {local.at ?? now()}")
+    TextInput#note_box(bind: local.note)
+    Button#go(text: "Go")
+  }
+
+  events {
+    on go.click as save {
+      set local.at = now
+      set local.note = note_box.text
+      set local.note = save
+      note_box.clear()
+      toast.success
+      clock.start
+      set local.part.qyt = 1
+      set local.spare.qty = 1
+      reset local.part.colour
+    }
+  }
+}

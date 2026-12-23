@@ -10,6 +10,11 @@ export interface PropDescriptor {
   readonly required: boolean;
   readonly default: unknown;
   readonly writes: boolean;
+  /** The texts this setting takes, when it is not free text. */
+  readonly values?: readonly string[];
+  /** Smallest and largest number that make sense; milliseconds for a Duration. */
+  readonly min?: number;
+  readonly max?: number;
   /** One-line help Studio shows next to the setting (A-33). */
   readonly doc?: string;
 }
@@ -279,6 +284,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": "auto",
           "writes": false,
+          "values": [
+            "auto",
+            ",",
+            ";",
+            "tab",
+            "|"
+          ],
           "doc": "What stands between the columns: \"auto\" finds out, or \",\", \";\", \"tab\" or \"|\"."
         },
         "show": {
@@ -286,6 +298,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 5000,
           "writes": false,
+          "min": 1,
           "doc": "Most lines to read."
         }
       },
@@ -412,6 +425,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": "auto",
           "writes": false,
+          "values": [
+            "auto",
+            "native",
+            "poll"
+          ],
           "doc": "\"auto\" (polls network shares, else operating system events), \"native\" or \"poll\"."
         },
         "pattern": {
@@ -486,6 +504,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1000,
           "doc": "Looks for new files again and again, such as 10s. Without it the list is read when the screen opens and when you refresh it."
         },
         "folder": {
@@ -507,6 +526,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 200,
           "writes": false,
+          "min": 1,
+          "max": 5000,
           "doc": "How many of the newest files to list."
         },
         "subfolders": {
@@ -991,6 +1012,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 100,
           "writes": false,
+          "min": 1,
           "doc": "How many of the newest records the list holds (the file keeps all of them)."
         }
       },
@@ -1060,6 +1082,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 50,
           "doc": "Fires again and again at this interval."
         },
         "immediate": {
@@ -1212,6 +1235,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "required": false,
       "default": null,
       "writes": false,
+      "min": 1,
+      "max": 24,
       "doc": "Columns this widget takes in a Grid (1–12), or per screen size: { sm: 12, lg: 6 }."
     },
     "tone": {
@@ -1298,6 +1323,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
           "doc": "\"left\", \"center\" or \"right\" (numbers read best right-aligned)."
         },
         "title": {
@@ -1319,6 +1349,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "Width in pixels; leave it out to share the rest."
         }
       },
@@ -1341,6 +1372,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels; longer lists scroll. It is used instead of fill and size."
         },
         "row_key": {
@@ -1527,6 +1559,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels. It is used instead of fill and size."
         },
         "search": {
@@ -1601,6 +1634,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels. It is used instead of fill and size."
         },
         "highlight": {
@@ -1640,6 +1674,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "flex-start",
+            "center",
+            "flex-end",
+            "stretch",
+            "baseline",
+            "start",
+            "end"
+          ],
           "doc": "Cross-axis alignment, as in CSS: \"center\", \"flex-start\", \"flex-end\" or \"stretch\"."
         },
         "direction": {
@@ -1647,6 +1690,10 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": "row",
           "writes": false,
+          "values": [
+            "row",
+            "column"
+          ],
           "doc": "\"row\" puts children side by side, \"column\" stacks them."
         },
         "gap": {
@@ -1654,6 +1701,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 8,
           "writes": false,
+          "min": 0,
           "doc": "Space between children, in pixels."
         },
         "justify": {
@@ -1661,6 +1709,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "flex-start",
+            "center",
+            "flex-end",
+            "space-between",
+            "space-around",
+            "space-evenly",
+            "start",
+            "end"
+          ],
           "doc": "Main-axis alignment, as in CSS: \"center\", \"flex-end\" or \"space-between\"."
         },
         "padding": {
@@ -1668,6 +1726,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 0,
           "writes": false,
+          "min": 0,
           "doc": "Space inside the edge, in pixels."
         },
         "wrap": {
@@ -1718,6 +1777,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 12,
           "writes": false,
+          "min": 1,
+          "max": 24,
           "doc": "Number of columns children are laid out in."
         },
         "gap": {
@@ -1725,6 +1786,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 12,
           "writes": false,
+          "min": 0,
           "doc": "Space between children, in pixels."
         },
         "padding": {
@@ -1732,6 +1794,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 0,
           "writes": false,
+          "min": 0,
           "doc": "Space inside the edge, in pixels."
         }
       },
@@ -1747,6 +1810,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
           "doc": "Where the text sits: \"left\", \"center\" or \"right\"."
         },
         "level": {
@@ -1754,6 +1822,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 1,
           "writes": false,
+          "min": 1,
           "doc": "Size: 1 is the largest."
         },
         "text": {
@@ -1790,6 +1859,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels. It is used instead of fill and size. Without any of them the picture has its own height."
         },
         "size": {
@@ -1848,6 +1918,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels. It is used instead of fill and size."
         },
         "level": {
@@ -1979,6 +2050,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 16,
           "writes": false,
+          "min": 0,
           "doc": "Space inside the edge, in pixels."
         },
         "title": {
@@ -2008,6 +2080,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": "auto",
           "writes": false,
+          "values": [
+            "auto",
+            "width",
+            "page"
+          ],
           "doc": "How a document opens: \"auto\" shows a whole page where it stays readable and fills the width on smaller screens, \"width\" always fills the width, \"page\" always shows a whole page."
         },
         "height": {
@@ -2015,6 +2092,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels, the same on every screen. It is used instead of size."
         },
         "page": {
@@ -2266,6 +2344,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
           "doc": "Where the text sits: \"left\", \"center\" or \"right\"."
         },
         "muted": {
@@ -2344,6 +2427,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "Most characters the operator can type."
         },
         "pattern": {

@@ -588,6 +588,10 @@ Every diagnostic carries a code, severity, primary span, secondary labels, notes
 | W5003 | An event handler has an empty body. |
 | W5004 | A `let` or `for` name hides a trigger binder or an earlier `let` / `for` name. |
 | W5005 | A condition is always true or always false (a literal `true`/`false`, or `==` / `!=` between two literals). |
+| W5006 | A statement works something out and then throws it away (`qty + 1` on its own line). |
+
+- **Settings that do nothing** (A-61) are warnings in every check, not only the strict ones. W2054: the value is not one the setting takes (`align: "middle"`), is outside its limits, or `row_key` names no field of the row. W2055: a setting the piece needs is missing (a `PdfView` with neither `src` nor `file`), or a `Timer` has neither `every` nor `once` and no event starts it. What a setting takes is written once, in the descriptors (`values`, `min`, `max`); the checks, the suggestions in the Code editor and the buttons in the Inspector all read it there.
+- **A setting written twice** in one widget or behavior is an error (E1002): before, the last one won without a word.
 
 ---
 
@@ -981,6 +985,8 @@ stateDiagram-v2
 
 - `busy` is true from the start of a run until it completes, stops, faults or is aborted. `label.busy` exposes it to widgets (e.g. `Button(busy: process.busy)` shows a spinner and blocks the click visually; the policy still protects against a click storm before re-render).
 - Handlers with no suspension point finish within their first segment, so the policy is irrelevant for them.
+
+**Values on the screen (A-61).** A value shown by a widget that cannot be worked out (a division by zero, an index past the end) shows as "–", only that part of the text, and the rest of the screen keeps working. The reason is logged once per visit of the screen as an `error` of the kind `screen`. In an event the same fault still stops the event.
 
 ### 9.5 Action semantics
 

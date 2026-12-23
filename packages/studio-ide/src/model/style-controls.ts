@@ -3,6 +3,7 @@
  * buttons (a look, a colour, a size, a direction, an alignment) or spacing presets in place of a
  * bare text field. The text field stays for any other value. Pure: no DOM.
  */
+import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import { BUILTIN_ENUMS, PATTERN_PRESETS } from "./catalog.js";
 
 /** One button of a choice control. */
@@ -56,6 +57,12 @@ const FILE_PATTERNS: readonly StyleOption[] = [
   { label: "PDF files", src: '"*.pdf"' },
 ];
 
+const SIGNS: Readonly<Record<string, string>> = { ",": "Comma", ";": "Semicolon", "|": "Bar" };
+
+function wordFor(value: string): string {
+  return SIGNS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
+}
+
 /** The visual control for setting `name` of type `ty` on a `kind` widget, or `null` for a text field only. */
 export function styleControl(name: string, ty: string | undefined, kind?: string): StyleControl | null {
   if (name === "pattern" && (kind === "Folder" || kind === "FileWatcher")) return { kind: "list", options: FILE_PATTERNS };
@@ -72,7 +79,7 @@ export function styleControl(name: string, ty: string | undefined, kind?: string
     };
   }
   if (kind === "Flex" && name === "align") return { kind: "choice", look: "plain", options: ALIGN };
-  if ((kind === "Text" || kind === "Heading") && name === "align") return { kind: "choice", look: "plain", options: TEXT_ALIGN };
+  if ((kind === "Text" || kind === "Heading" || kind === "Column") && name === "align") return { kind: "choice", look: "plain", options: TEXT_ALIGN };
   if (kind === "Flex" && name === "justify") return { kind: "choice", look: "plain", options: JUSTIFY };
   if ((name === "gap" || name === "padding") && bare === "Int") {
     return { kind: "space", options: SPACE.map((n) => ({ label: String(n), src: String(n) })) };
@@ -86,6 +93,8 @@ export function styleControl(name: string, ty: string | undefined, kind?: string
   if (bare === "Bool") {
     return { kind: "choice", look: "plain", options: [{ label: "Yes", src: "true" }, { label: "No", src: "false" }] };
   }
+  const listed = kind ? (BUILTIN_DESCRIPTORS.widgets[kind] ?? BUILTIN_DESCRIPTORS.behaviors[kind])?.props[name]?.values : undefined;
+  if (listed) return { kind: "choice", look: "plain", options: listed.map((v) => ({ label: wordFor(v), src: `"${v}"` })) };
   const values = BUILTIN_ENUMS[bare];
   if (values) {
     const look = bare === "Variant" ? "variant" : bare === "Tone" ? "tone" : bare === "Size" ? "size" : "plain";

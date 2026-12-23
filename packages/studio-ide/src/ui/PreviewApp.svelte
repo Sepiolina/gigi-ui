@@ -31,6 +31,9 @@
     position: fixed; right: 8px; bottom: 8px; z-index: 1000; pointer-events: none;
     font: 600 11px/1.6 system-ui, sans-serif; letter-spacing: 0.05em;
     color: #0b2540; background: #8cc4ff; border-radius: 10px; padding: 0 10px; opacity: 0.9;
+    transition: opacity 0.15s;
   }
+  /* Out of the way while the app is used. Test servers are real, so that one stays. */
+  .gembarq-preview-root:hover .gembarq-preview-pill:not(.live) { opacity: 0; }
   .gembarq-preview-pill.live { color: #1c1208; background: #f08030; }
 </style>

@@ -34,6 +34,13 @@ error[E2053]: 'rows' must be a 'local' or 'global' field that holds a list of re
 17 |     CsvReader fixed { rows: [] }
    |                       ^^^^^^^^
 
+warning[W2055]: nothing starts the timer 'clock'
+  --> 18:5
+   |
+18 |     Timer clock { every: 5s }
+   |     ^^^^^
+   = help: Add `autostart: true`, or call `clock.start()` in an event.
+
 error[E2001]: type mismatch: expected 'Folder', found 'Timer'
   --> 22:22
    |

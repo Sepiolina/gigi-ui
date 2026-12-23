@@ -33,6 +33,21 @@ export interface EvalEnv {
   readRow(): RuntimeValue;
   readBehaviorExpr(scope: IrBehaviorScope, behavior: number, prop: string): RuntimeValue;
   readLabelBusy(scope: IrScopeRef, handler: number): boolean;
+  /**
+   * Set for what is shown on the screen: a part of a text that cannot be worked out, such as a
+   * division by zero, is reported here and shown as "–". Without it the fault is thrown.
+   */
+  onDisplayFault?(fault: unknown): void;
+}
+
+function displayPart(expr: IrExpr, env: EvalEnv): string {
+  if (!env.onDisplayFault) return formatValue(evalExpr(expr, env));
+  try {
+    return formatValue(evalExpr(expr, env));
+  } catch (fault) {
+    env.onDisplayFault(fault);
+    return "–";
+  }
 }
 
 /** Evaluates a pure [`IrExpr`] deterministically against `env`. */
@@ -175,7 +190,7 @@ export function evalExpr(expr: IrExpr, env: EvalEnv): RuntimeValue {
         if (part.part === "lit") {
           acc += part.text;
         } else {
-          acc += formatValue(evalExpr(part.expr, env));
+          acc += displayPart(part.expr, env);
         }
       }
       return acc;
@@ -210,6 +225,7 @@ export function extendEvalEnv(
     readLocal: (slot) => parent.readLocal(slot),
     readBinder: (name) => (bindings.has(name) ? bindings.get(name)! : parent.readBinder(name)),
     readRow: () => parent.readRow(),
+    ...(parent.onDisplayFault ? { onDisplayFault: (f: unknown) => parent.onDisplayFault?.(f) } : {}),
     readBehaviorExpr: (scope, behavior, prop) => parent.readBehaviorExpr(scope, behavior, prop),
     readLabelBusy: (scope, handler) => parent.readLabelBusy(scope, handler),
   };

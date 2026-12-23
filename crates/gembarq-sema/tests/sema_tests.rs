@@ -318,6 +318,31 @@ fn fixture_fail_e2051_alert() {
 }
 
 #[test]
+fn fixture_pass_names() {
+    run_sema_fixture("pass_names", &[]);
+}
+
+#[test]
+fn fixture_fail_e2002_names_as_values() {
+    run_sema_fixture(
+        "fail_e2002_names_as_values",
+        &[
+            DiagnosticCode::E1002,
+            DiagnosticCode::E2001,
+            DiagnosticCode::E2002,
+        ],
+    );
+}
+
+#[test]
+fn fixture_warn_w205x_settings() {
+    run_sema_fixture(
+        "warn_w205x_settings",
+        &[DiagnosticCode::W2054, DiagnosticCode::W2055],
+    );
+}
+
+#[test]
 fn fixture_pass_folder() {
     run_sema_fixture("pass_folder", &[]);
 }

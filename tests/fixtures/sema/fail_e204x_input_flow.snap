@@ -2,6 +2,13 @@
 source: crates/gembarq-sema/tests/sema_tests.rs
 expression: rendered
 ---
+warning[W2055]: nothing starts the timer 'tick'
+  --> 12:5
+   |
+12 |     Timer tick { every: 1s }
+   |     ^^^^^
+   = help: Add `autostart: true`, or call `tick.start()` in an event.
+
 error[E2040]: 'empty.steps' needs at least one input widget
   --> 13:23
    |
@@ -15,11 +22,12 @@ error[E2041]: 'heading' is a Heading, which cannot be a flow step
    |                               ^^^^^^^
    = note: steps can be TextInput, NumberInput, Select, Toggle, or a Button as the last step
 
-error[E2040]: a flow step must name an input widget of this station by its '#id'
+error[E2001]: 'tick' is a Timer, not a value
   --> 14:40
    |
 14 |     InputFlow wrong { steps: [heading, tick, go, a_in] }
    |                                        ^^^^
+   = help: It has these values: `tick.running`.
 
 error[E2041]: button 'go' can only be the last step of a flow
   --> 14:46

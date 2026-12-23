@@ -7,7 +7,7 @@
     "dir": { "ty": "String", "required": true, "doc": "Folder to watch." },
     "pattern": { "ty": "String?", "required": false, "doc": "Only files whose names match, such as \"*.csv\"." },
     "stable_ms": { "ty": "Int", "required": false, "default": 250, "doc": "Waits until a file has not changed for this long before reporting it." },
-    "mode": { "ty": "String", "required": false, "default": "auto", "doc": "\"auto\" (polls network shares, else operating system events), \"native\" or \"poll\"." }
+    "mode": { "ty": "String", "required": false, "default": "auto", "values": ["auto", "native", "poll"], "doc": "\"auto\" (polls network shares, else operating system events), \"native\" or \"poll\"." }
   },
   "triggers": {
     "file_ready": { "binders": [{ "name": "file", "ty": "File" }] },

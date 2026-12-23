@@ -30,6 +30,11 @@ test("an operator finds a log, looks inside, points at another folder and copies
   await expect(viewer.getByRole("button", { name: "1 marked" })).toBeVisible();
   await viewer.getByLabel("Search in the file").fill("pass");
   await expect(viewer.locator(".gembarq-textfile-hits")).toHaveText("1 of 3");
+  if (shots) {
+    // Without the side panel the list and the log stand next to each other.
+    await page.locator("button[aria-label]", { hasText: "Simulator" }).click();
+    await app.locator(".gembarq-file").first().scrollIntoViewIfNeeded();
+  }
   await shot(page, "log-files");
 
   await app.getByRole("button", { name: "Other folder…" }).click();

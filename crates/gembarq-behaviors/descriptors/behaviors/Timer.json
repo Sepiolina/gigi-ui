@@ -5,7 +5,7 @@
   "singleton": null,
   "scopes": ["app", "station"],
   "props": {
-    "every": { "ty": "Duration?", "required": false, "doc": "Fires again and again at this interval." },
+    "every": { "ty": "Duration?", "required": false, "min": 50, "doc": "Fires again and again at this interval." },
     "once": { "ty": "Duration?", "required": false, "doc": "Fires one time after this delay." },
     "autostart": { "ty": "Bool", "required": false, "default": false, "doc": "Starts when the screen opens." },
     "immediate": { "ty": "Bool", "required": false, "default": false, "doc": "Also fires right away when started." }

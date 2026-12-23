@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { IrWidget } from "@gembarq/ir-types";
-  import type { GembarqRuntime } from "@gembarq/runtime-core";
+  import type { GembarqRuntime, RuntimeValue } from "@gembarq/runtime-core";
   import { fillWindow, type HeightRule } from "../fill-window.js";
   import { asBool, asText } from "../widget-utils.js";
 
@@ -27,6 +27,13 @@
       : true;
   });
 
+  /** A line may use values of the screen, so it is worked out again at every change. */
+  function part(prop: string, row: RuntimeValue): string {
+    void rev;
+    const expr = widget.props[prop];
+    return expr ? asText(runtime.evalExprWithRow(expr, row)) : "";
+  }
+
   $effect(() => {
     void rows.length;
     if (follow && containerEl) {
@@ -44,9 +51,9 @@
   role="log"
 >
   {#each rows as row, idx (idx)}
-    {@const ts = widget.props["time"] ? asText(runtime.evalExprWithRow(widget.props["time"], row)) : ""}
-    {@const level = widget.props["level"] ? asText(runtime.evalExprWithRow(widget.props["level"], row)) : ""}
-    {@const text = widget.props["text"] ? asText(runtime.evalExprWithRow(widget.props["text"], row)) : ""}
+    {@const ts = part("time", row)}
+    {@const level = part("level", row)}
+    {@const text = part("text", row)}
     <div class="gembarq-log-line">
       {#if ts}<span class="gembarq-log-ts">[{ts}]</span>{/if}
       {#if level}<span class="gembarq-log-level">[{level}]</span>{/if}

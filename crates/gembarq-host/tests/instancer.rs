@@ -199,7 +199,10 @@ async fn os_drops_go_to_the_current_station_scope() {
         "station:Main#1"
     );
     assert_eq!(
-        st.scopes.read_text(&ev.files[0].id, 1024, None).await.unwrap(),
+        st.scopes
+            .read_text(&ev.files[0].id, 1024, None)
+            .await
+            .unwrap(),
         "a,b\n1,2\n"
     );
 

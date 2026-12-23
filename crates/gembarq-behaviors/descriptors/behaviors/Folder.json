@@ -8,8 +8,8 @@
     "folder": { "ty": "String", "required": true, "doc": "Name of the folder, such as \"tester_logs\". Each client PC says where it is, under [folders] in instancer.toml. Letters, digits, - and _ only." },
     "pattern": { "ty": "String", "required": false, "doc": "Only files whose names match, such as \"*.csv\". Put ; between several: \"*.csv;*.txt\"." },
     "subfolders": { "ty": "Bool", "required": false, "default": false, "doc": "Looks in the folders inside it too." },
-    "show": { "ty": "Int", "required": false, "default": 200, "doc": "How many of the newest files to list." },
-    "every": { "ty": "Duration", "required": false, "doc": "Looks for new files again and again, such as 10s. Without it the list is read when the screen opens and when you refresh it." }
+    "show": { "ty": "Int", "required": false, "default": 200, "min": 1, "max": 5000, "doc": "How many of the newest files to list." },
+    "every": { "ty": "Duration", "required": false, "min": 1000, "doc": "Looks for new files again and again, such as 10s. Without it the list is read when the screen opens and when you refresh it." }
   },
   "triggers": {
     "error": { "binders": [{ "name": "err", "ty": "FileError" }] }

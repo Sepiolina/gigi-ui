@@ -166,6 +166,7 @@ select: station:Main/behaviors/scanner
 +    on change local.phase when local.phase == Phase.Done {
 +      audio.play(Cue.Pass)
 +    }
++
 select: station:Main/events/1
 
 ### insert event creates the events block

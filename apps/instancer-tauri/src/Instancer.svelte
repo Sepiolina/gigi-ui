@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type {
     BootError,
     BootInfo,
@@ -57,7 +58,7 @@
   const framed = $derived(frame !== undefined && !win.fullscreen && !(view.kind === "running" && view.info.kiosk));
   const look = $derived(view.kind === "running" ? barColors((view.info.ir as IrApp).app.theme) : barColors(null));
   const dropRegistry = new FileDropZoneRegistry();
-  const gate = new SafePointGate(reloadIdleMs);
+  const gate = new SafePointGate(untrack(() => reloadIdleMs));
 
   async function start(): Promise<void> {
     view = { kind: "booting" };

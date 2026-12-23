@@ -130,6 +130,7 @@ export class GembarqRuntime {
   readonly behaviors: BehaviorRegistry;
   /** Log entries of the app and the runtime (A-38). */
   readonly logger: RuntimeLogger;
+  private readonly shownFaults = new Set<string>();
   private readonly keySource: KeyEventSource | undefined;
 
   private readonly configValues: RuntimeValue[] = [];
@@ -472,25 +473,52 @@ export class GembarqRuntime {
 
   /** Evaluates a pure [`IrExpr`] against the active station and global state. */
   evalPureExpr(expr: IrExpr): RuntimeValue {
-    const env = this.makePureEnv(this.stationScope, new Map());
-    return evalExpr(expr, env);
+    return this.evalShown(expr, this.makeShownEnv());
   }
 
   /** Evaluates a row-scoped [`IrExpr`] (for `DataTable` `Column` and `LogView` rows). */
   evalExprWithRow(expr: IrExpr, row: RuntimeValue): RuntimeValue {
-    const base = this.makePureEnv(this.stationScope, new Map());
-    const rowEnv: EvalEnv = {
-      ...base,
-      readRow: () => row,
+    return this.evalShown(expr, { ...this.makeShownEnv(), readRow: () => row });
+  }
+
+  /**
+   * A value of the screen. One that cannot be worked out is `null`, so the setting falls back to
+   * its default and the rest of the screen stays usable.
+   */
+  private evalShown(expr: IrExpr, env: EvalEnv): RuntimeValue {
+    try {
+      return evalExpr(expr, env);
+    } catch (fault) {
+      this.displayFault(fault);
+      return null;
+    }
+  }
+
+  private makeShownEnv(): EvalEnv {
+    return {
+      ...this.makePureEnv(this.stationScope, new Map()),
+      onDisplayFault: (fault) => this.displayFault(fault),
     };
-    return evalExpr(expr, rowEnv);
+  }
+
+  /** Logged once per screen visit: the screen is drawn again at every change. */
+  private displayFault(fault: unknown): void {
+    const message = fault instanceof Error ? fault.message : String(fault);
+    const scope = this.stationScope;
+    const key = `${scope?.epoch ?? 0}:${message}`;
+    if (this.shownFaults.has(key)) return;
+    this.shownFaults.add(key);
+    this.logger.log("screen", "error", `A value on the screen cannot be worked out: ${message}`, {
+      ...(scope ? this.screenField(scope) : {}),
+      fault: fault instanceof RuntimeFault ? fault.kind : "runtime_error",
+    });
   }
 
   /** Evaluates the current station's layout widget tree against current stores and reactive state. */
   evaluateLayout(): EvaluatedWidget[] {
     const st = this.stationScope;
     if (!st || !st.stationDef) return [];
-    const env = this.makePureEnv(st, new Map());
+    const env = this.makeShownEnv();
     return st.stationDef.layout.map((w) => this.evalWidget(w, env));
   }
 
@@ -2050,7 +2078,7 @@ export class GembarqRuntime {
   private evalWidget(widget: IrWidget, env: EvalEnv): EvaluatedWidget {
     const props: Record<string, RuntimeValue> = {};
     for (const [k, expr] of Object.entries(widget.props)) {
-      props[k] = evalExpr(expr, env);
+      props[k] = this.evalShown(expr, env);
     }
     const children = widget.children.map((c) => this.evalWidget(c, env));
     return {

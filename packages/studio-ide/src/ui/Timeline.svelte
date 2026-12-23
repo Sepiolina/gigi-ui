@@ -5,6 +5,7 @@
   import { logFieldsText, logLevelShown, type LogFloor } from "../model/log-view.js";
   import { mergeTimeline, type TimelineItem } from "../model/timeline.js";
   import CallDetails from "./CallDetails.svelte";
+  import { copyText } from "./clipboard.js";
   import Icon from "./Icon.svelte";
 
   /**
@@ -96,8 +97,10 @@
   }
 
   // Without the calls' contents: they stay in Preview.
-  function copy(): void {
-    void navigator.clipboard?.writeText(shown.map(line).join("\n"));
+  let copied = $state<"yes" | "no" | null>(null);
+  async function copy(): Promise<void> {
+    copied = (await copyText(shown.map(line).join("\n"))) ? "yes" : "no";
+    setTimeout(() => (copied = null), 1600);
   }
 </script>
 
@@ -128,7 +131,7 @@
     </label>
     <label><input type="checkbox" bind:checked={follow} /> Follow</label>
     <span class="count">{shown.length}/{total}</span>
-    <button onclick={copy} disabled={shown.length === 0}>Copy</button>
+    <button onclick={() => void copy()} disabled={shown.length === 0}>{copied === "yes" ? "Copied" : copied === "no" ? "Can't copy here" : "Copy"}</button>
     <button onclick={onClear} disabled={logs.length + trace.length === 0}>Clear</button>
   </header>
   <ol bind:this={list} data-testid="timeline">

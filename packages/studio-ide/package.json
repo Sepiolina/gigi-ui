@@ -26,7 +26,7 @@
     "svelte": "^5.61.1"
   },
   "scripts": {
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.svelte.json --fail-on-warnings",
     "lint": "eslint src",
     "test": "vitest run"
   },

@@ -1299,7 +1299,7 @@ impl<'a> LowerCtx<'a> {
 
     fn eval_duration_ms(&self, eid: ExprId) -> Option<u64> {
         if let ExprKind::Literal(raw) = &self.hir.exprs[eid].kind {
-            parse_duration_ms(raw)
+            gembarq_sema::parse_duration_ms(raw)
         } else {
             None
         }
@@ -1329,7 +1329,7 @@ fn lower_scalar_literal(raw: &str) -> IrExpr {
     if raw == "false" {
         return IrExpr::Bool { value: false };
     }
-    if let Some(ms) = parse_duration_ms(raw) {
+    if let Some(ms) = gembarq_sema::parse_duration_ms(raw) {
         return IrExpr::DurationMs { ms };
     }
     if let Some(i) = parse_int_literal(raw) {
@@ -1367,43 +1367,6 @@ fn lower_pattern_literal(raw: &str) -> IrPattern {
     IrPattern::String {
         value: raw.to_string(),
     }
-}
-
-/// Parses a `.gembarq` duration literal (`250ms`, `5s`, `1m30s`, `2h`) into milliseconds.
-pub(crate) fn parse_duration_ms(raw: &str) -> Option<u64> {
-    if raw.is_empty() {
-        return None;
-    }
-    let bytes = raw.as_bytes();
-    let mut i = 0usize;
-    let mut total: u64 = 0;
-    let mut saw_part = false;
-    while i < bytes.len() {
-        let num_start = i;
-        while i < bytes.len() && bytes[i].is_ascii_digit() {
-            i += 1;
-        }
-        if i == num_start {
-            return None;
-        }
-        let val: u64 = raw[num_start..i].parse().ok()?;
-        let rest = &raw[i..];
-        let (unit_len, mult) = if rest.starts_with("ms") {
-            (2, 1u64)
-        } else if rest.starts_with('s') {
-            (1, 1_000u64)
-        } else if rest.starts_with('m') {
-            (1, 60_000u64)
-        } else if rest.starts_with('h') {
-            (1, 3_600_000u64)
-        } else {
-            return None;
-        };
-        total = total.checked_add(val.checked_mul(mult)?)?;
-        i += unit_len;
-        saw_part = true;
-    }
-    saw_part.then_some(total)
 }
 
 /// Parses a decimal or `0x`-prefixed `.gembarq` integer literal (with optional leading `-` and `_`).
@@ -1456,15 +1419,6 @@ fn parse_path_segments(path: &str) -> Vec<IrPathSegment> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn parses_durations_to_ms() {
-        assert_eq!(parse_duration_ms("250ms"), Some(250));
-        assert_eq!(parse_duration_ms("5s"), Some(5_000));
-        assert_eq!(parse_duration_ms("1m30s"), Some(90_000));
-        assert_eq!(parse_duration_ms("2h"), Some(7_200_000));
-        assert_eq!(parse_duration_ms("123"), None);
-    }
 
     #[test]
     fn parses_path_segments() {

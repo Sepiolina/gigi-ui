@@ -1,0 +1,16 @@
+/// A widget and an event with the name of a built-in do not hide it (A-60 review).
+app "Names" version "0.1.0" start Main
+
+station Main {
+  layout {
+    Text#toast(text: "Messages")
+    Button#go(text: "Go", busy: log.busy)
+  }
+
+  events {
+    on go.click as log {
+      toast.success("Done")
+      log.info("Pressed")
+    }
+  }
+}

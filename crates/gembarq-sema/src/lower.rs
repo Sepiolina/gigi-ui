@@ -1046,6 +1046,17 @@ impl Lowerer {
         }
     }
 
+    fn repeated_setting(&mut self, name: &str, range: TextRange) {
+        self.diagnostics.push(
+            Diagnostic::error(
+                DiagnosticCode::E1002,
+                range,
+                format!("`{name}` is set twice here"),
+            )
+            .with_help("Keep one of them."),
+        );
+    }
+
     fn lower_behavior_props(
         &mut self,
         bhv_id: BehaviorId,
@@ -1072,6 +1083,9 @@ impl Lowerer {
                 if let Some(val) = entry.value() {
                     let expr_id = self.lower_expr(&val, env);
                     let erange = entry.syntax().text_range();
+                    if !pname.is_empty() && lowered_props.iter().any(|(n, _, _)| *n == pname) {
+                        self.repeated_setting(&pname, erange);
+                    }
                     // Check descriptor-declared `writes` behavior props against R7
                     if let Some(desc) = self.registry.behavior(&kind)
                         && desc.props.get(&pname).is_some_and(|p| p.writes)
@@ -1155,6 +1169,9 @@ impl Lowerer {
             for arg in arg_list.args() {
                 let pname = arg.name().map(|t| t.text().to_string()).unwrap_or_default();
                 let arange = arg.syntax().text_range();
+                if !pname.is_empty() && args_out.iter().any(|(n, _, _)| *n == pname) {
+                    self.repeated_setting(&pname, arange);
+                }
                 if let Some(val) = arg.value() {
                     // For row-providing widgets (e.g. LogView), `rows:` itself is in station scope,
                     // while sibling props (`time: row.ts`, `text: row.text`) have `row` in scope.
@@ -2005,6 +2022,20 @@ impl Lowerer {
         }
 
         let base = self.lower_expr(&base_ast, env);
+        // A widget or an event called `toast` has nothing to call, so `toast.success(…)` still means
+        // the built-in.
+        if field_name != "busy"
+            && let Expr::Ident(id) = &base_ast
+            && let Some(tok) = id.name()
+            && matches!(
+                self.hir.exprs[base].kind,
+                ExprKind::Symbol(ResolvedSymbol::Widget(_) | ResolvedSymbol::EventLabel(..))
+            )
+            && self.registry.singleton(tok.text()).is_some()
+        {
+            self.hir.exprs[base].kind =
+                ExprKind::Symbol(ResolvedSymbol::Singleton(tok.text().to_string()));
+        }
 
         // Validate user enum variant names & API endpoint names when statically known
         match &self.hir.exprs[base].kind {

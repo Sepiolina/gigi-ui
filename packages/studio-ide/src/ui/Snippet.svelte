@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { copyText, NO_CLIPBOARD } from "./clipboard.js";
   import Icon from "./Icon.svelte";
 
   /** Lines for a file on the client PC, with a button that copies them. */
@@ -7,14 +8,9 @@
   let error = $state<string | null>(null);
 
   async function copy(): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(text);
-      error = null;
-      copied = true;
-      setTimeout(() => (copied = false), 1600);
-    } catch {
-      error = "The clipboard is not available here. Select the text and copy it.";
-    }
+    copied = await copyText(text);
+    error = copied ? null : NO_CLIPBOARD;
+    if (copied) setTimeout(() => (copied = false), 1600);
   }
 </script>
 

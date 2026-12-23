@@ -164,11 +164,19 @@
     return parsed.ok ? parsed.file : null;
   }
 
+  let applyJob: Promise<boolean> | null = null;
+
+  /** Only one at a time: who asks meanwhile gets the result of the running one. */
+  function applyEdits(): Promise<boolean> {
+    applyJob ??= doApply().finally(() => (applyJob = null));
+    return applyJob;
+  }
+
   /**
    * Sends the newest text to the running app without a restart (A-41): same screen, the values
    * that still fit. Text that does not compile leaves the last good version running.
    */
-  async function applyEdits(): Promise<boolean> {
+  async function doApply(): Promise<boolean> {
     if (applying || starting || runningVersion === null) return false;
     applying = true;
     try {
@@ -217,9 +225,12 @@
     if (runningVersion === null || startJob) {
       await start();
       if (runningVersion === null) return problem ?? "The preview did not start.";
-    } else if (runningVersion !== viewVersion) {
-      await applyEdits();
-      if (held) return held;
+    } else {
+      // An older edit may still be on its way to the app; then the newest needs another turn.
+      for (let turn = 0; turn < 3 && runningVersion !== null && runningVersion !== viewVersion; turn++) {
+        await applyEdits();
+        if (held) return held;
+      }
     }
     return runCmd({ kind: "run_event", scope, index, binders: [...binders] });
   }

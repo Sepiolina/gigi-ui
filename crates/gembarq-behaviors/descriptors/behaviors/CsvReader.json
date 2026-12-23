@@ -6,8 +6,8 @@
   "noun": { "word": "CSV reader", "also": ["csv", "reader"] },
   "props": {
     "rows": { "ty": "List<Row>", "required": true, "writes": true, "doc": "The list the lines go into, such as local.results. The fields of its type name the columns to read." },
-    "separator": { "ty": "String", "required": false, "default": "auto", "doc": "What stands between the columns: \"auto\" finds out, or \",\", \";\", \"tab\" or \"|\"." },
-    "show": { "ty": "Int", "required": false, "default": 5000, "doc": "Most lines to read." }
+    "separator": { "ty": "String", "required": false, "default": "auto", "values": ["auto", ",", ";", "tab", "|"], "doc": "What stands between the columns: \"auto\" finds out, or \",\", \";\", \"tab\" or \"|\"." },
+    "show": { "ty": "Int", "required": false, "default": 5000, "min": 1, "doc": "Most lines to read." }
   },
   "triggers": {},
   "actions": {

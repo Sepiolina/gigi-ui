@@ -48,6 +48,8 @@ const PAGES: &[(&str, &str)] = &[
     ("E2051", include_str!("../explain/E2051.md")),
     ("E2053", include_str!("../explain/E2053.md")),
     ("W2052", include_str!("../explain/W2052.md")),
+    ("W2054", include_str!("../explain/W2054.md")),
+    ("W2055", include_str!("../explain/W2055.md")),
     ("E3001", include_str!("../explain/E3001.md")),
     ("W3002", include_str!("../explain/W3002.md")),
     ("E4001", include_str!("../explain/E4001.md")),
@@ -66,6 +68,7 @@ const PAGES: &[(&str, &str)] = &[
     ("W5003", include_str!("../explain/W5003.md")),
     ("W5004", include_str!("../explain/W5004.md")),
     ("W5005", include_str!("../explain/W5005.md")),
+    ("W5006", include_str!("../explain/W5006.md")),
 ];
 
 /// The Markdown page for a code, if there is one.

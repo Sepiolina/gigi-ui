@@ -112,6 +112,11 @@ pub enum DiagnosticCode {
     E2053,
     /// `theme = "…"` names a look that does not exist; the app runs with the standard one (A-55).
     W2052,
+    /// A setting has a value it does not take: an unknown word, or a number that is too small or
+    /// too large.
+    W2054,
+    /// A widget or behavior lacks a setting it needs, or nothing starts a timer.
+    W2055,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -154,6 +159,8 @@ pub enum DiagnosticCode {
     W5004,
     /// A condition is always true or always false.
     W5005,
+    /// A line works something out and does nothing with it.
+    W5006,
 }
 
 impl DiagnosticCode {
@@ -203,6 +210,8 @@ impl DiagnosticCode {
             Self::E2051 => "E2051",
             Self::E2053 => "E2053",
             Self::W2052 => "W2052",
+            Self::W2054 => "W2054",
+            Self::W2055 => "W2055",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",
@@ -221,6 +230,7 @@ impl DiagnosticCode {
             Self::W5003 => "W5003",
             Self::W5004 => "W5004",
             Self::W5005 => "W5005",
+            Self::W5006 => "W5006",
         }
     }
 }
@@ -270,6 +280,8 @@ impl DiagnosticCode {
         Self::E2051,
         Self::E2053,
         Self::W2052,
+        Self::W2054,
+        Self::W2055,
         Self::E3001,
         Self::W3002,
         Self::E4001,
@@ -288,6 +300,7 @@ impl DiagnosticCode {
         Self::W5003,
         Self::W5004,
         Self::W5005,
+        Self::W5006,
     ];
 
     /// The code for a string like `"E2001"` (case-insensitive).

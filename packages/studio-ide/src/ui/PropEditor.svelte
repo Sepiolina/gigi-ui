@@ -47,13 +47,21 @@
     error = null;
   });
 
+  /** The setting last shown here. A field that goes away while typing still saves to that one. */
+  let shown: Pick<Props, "row" | "onCommit"> | null = null;
+  $effect.pre(() => {
+    shown = { row, onCommit };
+  });
+
   async function commit(): Promise<void> {
+    if (!shown) return;
+    const { row: to, onCommit: send } = shown;
     const value = draft.trim();
-    const current = row.exprSrc ?? "";
+    const current = to.exprSrc ?? "";
     if (value === current || busy) return;
-    if (value === "" && row.exprSrc === null) return;
+    if (value === "" && to.exprSrc === null) return;
     busy = true;
-    error = await onCommit(row.name, value === "" ? null : value);
+    error = await send(to.name, value === "" ? null : value);
     busy = false;
   }
 </script>

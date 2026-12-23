@@ -82,8 +82,6 @@
   const current = $derived(scopes.find((s) => s.id === scope) ?? scopes[0]!);
   const station = $derived(current.station ?? null);
   const events = $derived(current.events);
-  /** The `events { … }` block every event of this sheet is in. */
-  const block = $derived({ path: `${current.station ? `station:${current.station.name}/` : ""}events` });
   const scopeArg = $derived(current.station ? { station: current.station.name } : ("app" as const));
   let error = $state<string | null>(null);
 
@@ -208,7 +206,8 @@
     menu = null;
     const to = i + by;
     if (to < 0 || to >= events.length) return;
-    if (!(await exec({ kind: "move_node", node: ev.node, newParent: block, index: to }))) arriving = { index: to, count: events.length, openActions: false };
+    const newParent = { path: `${station ? `station:${station.name}/` : ""}events`, version: ev.node.version };
+    if (!(await exec({ kind: "move_node", node: ev.node, newParent, index: to }))) arriving = { index: to, count: events.length, openActions: false };
   }
 
   async function removeEvent(ev: EventView): Promise<void> {

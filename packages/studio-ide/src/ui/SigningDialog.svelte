@@ -9,6 +9,7 @@
     instancerTrustToml,
     suggestKeyName,
   } from "../model/signing.js";
+  import { copyText, NO_CLIPBOARD } from "./clipboard.js";
   import Icon from "./Icon.svelte";
 
   /**
@@ -19,14 +20,14 @@
   interface Props {
     host: StudioHost;
     /** File name of the open app, for the CLI commands. */
-    sourceName?: string;
+    sourceName?: string | undefined;
     onClose: () => void;
     /** Opens Publish (only when an app is open). */
-    onPublish?: () => void;
+    onPublish?: (() => void) | undefined;
     /** Number of keys after a change. */
-    onKeys?: (count: number) => void;
+    onKeys?: ((count: number) => void) | undefined;
     /** A PC trust file was written. */
-    onTrustSaved?: () => void;
+    onTrustSaved?: (() => void) | undefined;
   }
 
   let { host, sourceName = "app.gembarq", onClose, onPublish, onKeys, onTrustSaved }: Props = $props();
@@ -115,8 +116,11 @@
     }
   }
 
-  function copy(id: string, text: string): void {
-    void navigator.clipboard?.writeText(text);
+  async function copy(id: string, text: string): Promise<void> {
+    if (!(await copyText(text))) {
+      error = NO_CLIPBOARD;
+      return;
+    }
     copied = id;
     setTimeout(() => {
       if (copied === id) copied = null;
@@ -203,7 +207,7 @@
             <p class="hint">Write it to a USB stick or a shared folder and copy it over. If the folder already has a <code>trusted_keys.toml</code>, Studio adds the key and keeps the others. The file holds only the public half, so it is safe to share.</p>
             <div class="row">
               {#if host.saveTrustFile}<button class="btn" onclick={saveTrust}><Icon name="save" size={14} /> Save trusted_keys.toml to a folder…</button>{/if}
-              <button class="btn" onclick={() => trust && copy("keys", trust.trustedKeysToml)}><Icon name="copy" size={14} /> {copied === "keys" ? "Copied" : "Copy the text"}</button>
+              <button class="btn" onclick={() => trust && void copy("keys", trust.trustedKeysToml)}><Icon name="copy" size={14} /> {copied === "keys" ? "Copied" : "Copy the text"}</button>
             </div>
             {#if wrote}
               <p class="hint wrote" role="status"><Icon name="check" size={13} /> {wrote.added ? "Added the key to" : "Already listed in"} <code>{wrote.path}</code> ({wrote.keys} key{wrote.keys === 1 ? "" : "s"}).</p>
@@ -213,7 +217,7 @@
           <div class="trust-step">
             <h4>b. Turn on signed packages in <code>instancer.toml</code></h4>
             <p class="hint">Replace its <code>[trust]</code> table with this. To trust more than one key, list every key id.</p>
-            <div class="row"><button class="btn" onclick={() => copy("instancer", instancerToml)}><Icon name="copy" size={14} /> {copied === "instancer" ? "Copied" : "Copy the lines"}</button></div>
+            <div class="row"><button class="btn" onclick={() => void copy("instancer", instancerToml)}><Icon name="copy" size={14} /> {copied === "instancer" ? "Copied" : "Copy the lines"}</button></div>
             <pre class="snippet" aria-label="instancer.toml [trust]">{instancerToml}</pre>
           </div>
           <p class="hint">Restart Gembarq Instancer after changing these files.</p>

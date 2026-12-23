@@ -241,6 +241,16 @@ pub(crate) fn plan_insert(
     }
 }
 
+/// Whether the author keeps a blank line between all items of a block, as many do for events. A new
+/// or moved item then gets one too.
+fn spaced_out(text: &str, items: &[SyntaxNode]) -> bool {
+    items.len() > 1
+        && items.windows(2).all(|w| {
+            let (from, to) = (off(w[0].text_range().end()), attached_start(text, &w[1]));
+            from <= to && text[from..to].matches('\n').count() > 1
+        })
+}
+
 fn insert_existing(
     text: &str,
     c: &SyntaxNode,
@@ -250,7 +260,8 @@ fn insert_existing(
     let items = container_items(c);
     let index = index.min(items.len());
     let level = item_level(text, c);
-    let blank = matches!(c.kind(), SyntaxKind::SOURCE_FILE | SyntaxKind::STATION_DECL);
+    let blank = matches!(c.kind(), SyntaxKind::SOURCE_FILE | SyntaxKind::STATION_DECL)
+        || spaced_out(text, &items);
     let ind = indent(level);
     let select_kind = SyntaxKind::WIDGET; // patched by callers via `with_kind`
 

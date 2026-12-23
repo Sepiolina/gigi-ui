@@ -7,6 +7,7 @@
 //! - `W5003` an event does nothing
 //! - `W5004` a `let`, `for` or trigger name hides another name in the same handler
 //! - `W5005` a condition is always true or always false
+//! - `W5006` a line works something out and does nothing with it
 
 use std::collections::HashSet;
 
@@ -54,6 +55,7 @@ pub const fn is_strict_code(code: DiagnosticCode) -> bool {
             | DiagnosticCode::W5003
             | DiagnosticCode::W5004
             | DiagnosticCode::W5005
+            | DiagnosticCode::W5006
     )
 }
 
@@ -113,6 +115,23 @@ fn unused_fields(hir: &HirApp, diags: &mut Vec<Diagnostic>) {
     }
 }
 
+/// A value that is worked out and dropped. Names alone are errors of their own.
+fn no_effect(hir: &HirApp, e: ExprId) -> bool {
+    match &hir.exprs[e].kind {
+        ExprKind::Error | ExprKind::ScopeRoot(_) | ExprKind::Symbol(_) | ExprKind::Await(_) => {
+            false
+        }
+        ExprKind::Field { base, .. } => !matches!(hir.exprs[*base].kind, ExprKind::Symbol(_)),
+        ExprKind::Call { callee, .. } => matches!(
+            hir.exprs[*callee].kind,
+            ExprKind::Symbol(
+                ResolvedSymbol::BuiltinFunction(_) | ResolvedSymbol::BuiltinConstructor(_)
+            )
+        ),
+        _ => true,
+    }
+}
+
 fn block(hir: &HirApp, stmts: &[StmtId], names: &mut Vec<String>, diags: &mut Vec<Diagnostic>) {
     let depth = names.len();
     for (i, &id) in stmts.iter().enumerate() {
@@ -141,6 +160,10 @@ fn block(hir: &HirApp, stmts: &[StmtId], names: &mut Vec<String>, diags: &mut Ve
                     );
                 }
             }
+            StmtKind::Expr(e) if no_effect(hir, *e) => diags.push(
+                Diagnostic::warning(DiagnosticCode::W5006, s.range, "this line does nothing")
+                    .with_help("Keep the result with `let` or `set`, or remove the line."),
+            ),
             StmtKind::Let { name, .. } => {
                 shadow(name, s.range, names, diags);
                 names.push(name.clone());

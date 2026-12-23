@@ -171,6 +171,15 @@ describe.runIf(wasmAvailable)("canvas model with the engine", () => {
     expect(design.stations.every((s) => s.behaviors.length === 0 && s.handlers.every((h) => h.body.length === 0 && h.guard.length === 0))).toBe(true);
     expect(design.app_scope.behaviors).toEqual([]);
     expect(designIr(ir, "Nope")).toBeNull();
+
+    // "{checks.count} saved" says 0 on the canvas, not "none".
+    const client = new LocalEngineClient(loadWasm());
+    await client.open("file:///torque.gembarq", readRepoFile("examples/torque_log.gembarq"));
+    const torque = (JSON.parse((await client.build("file:///torque.gembarq", "torque.gembarq"))!) as { ir: IrApp }).ir;
+    expect(JSON.stringify(torque.stations[0]!.layout)).toContain("behavior_expr");
+    const still = JSON.stringify(designIr(torque, torque.stations[0]!.name)!.stations[0]!.layout);
+    expect(still).not.toContain("behavior_expr");
+    expect(still).toContain('{"op":"int","value":0}');
   });
 
   it("decodes state-preview values against the field types", async () => {

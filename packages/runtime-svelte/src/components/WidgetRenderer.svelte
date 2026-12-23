@@ -38,7 +38,7 @@
     runtime: GembarqRuntime;
     rev: number;
     designMode: boolean;
-    dropRegistry?: FileDropZoneRegistry;
+    dropRegistry?: FileDropZoneRegistry | undefined;
   }
 
   let { widget, runtime, rev, designMode, dropRegistry }: Props = $props();
@@ -68,8 +68,27 @@
     return share !== null || asBool(evalProp("fill"), false) ? { share } : null;
   });
 
-  // Tabs local active key fallback when no `active` two-way bind is attached.
-  let localActiveTab = $state("");
+  /** The tab the operator picked, by its widget id: a title such as "Open (5)" may change. */
+  let pickedTab = $state<number | null>(null);
+  let tabs = $derived.by(() => {
+    void rev;
+    const shown = (tab: IrWidget, prop: string) =>
+      tab.props[prop] ? asText(runtime.evalPureExpr(tab.props[prop])) : "";
+    return widget.children
+      .filter((c) => c.kind === "Tab")
+      .map((tab, idx) => {
+        const title = shown(tab, "title") || `Tab ${idx + 1}`;
+        return { tab, title, key: shown(tab, "key") || title };
+      });
+  });
+  let activeTab = $derived.by(() => {
+    const bound = asText(readBound("active"), "");
+    return (
+      (bound !== "" ? tabs.find((t) => t.key === bound) : undefined) ??
+      tabs.find((t) => t.tab.id === pickedTab) ??
+      tabs[0]
+    );
+  });
   let dragOver = $state(false);
   let dropZoneEl: HTMLDivElement | undefined = $state();
 
@@ -282,42 +301,34 @@
       </section>
 
     {:else if widget.kind === "Tabs"}
-      {@const tabs = widget.children.filter((c) => c.kind === "Tab")}
-      {@const boundKey = asText(readBound("active"), "")}
-      {@const firstKey = tabs[0] ? asText(tabs[0].props["key"] ? runtime.evalPureExpr(tabs[0].props["key"]) : tabs[0].props["title"] ? runtime.evalPureExpr(tabs[0].props["title"]) : undefined, "0") : ""}
-      {@const currentKey = boundKey || localActiveTab || firstKey}
       <div class="gembarq-tabs">
         <div role="tablist" class="gembarq-tablist">
-          {#each tabs as tab, idx (tab.id)}
-            {@const tabTitle = tab.props["title"] ? asText(runtime.evalPureExpr(tab.props["title"]), `Tab ${idx + 1}`) : `Tab ${idx + 1}`}
-            {@const tabKey = tab.props["key"] ? asText(runtime.evalPureExpr(tab.props["key"]), tabTitle) : tabTitle}
+          {#each tabs as t (t.tab.id)}
             <button
               type="button"
               role="tab"
-              aria-selected={currentKey === tabKey}
+              aria-selected={activeTab === t}
               class="gembarq-btn"
-              data-variant={currentKey === tabKey ? "primary" : "secondary"}
+              data-variant={activeTab === t ? "primary" : "secondary"}
               onclick={() => {
-                localActiveTab = tabKey;
-                writeBound("active", tabKey);
-                if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [tabKey]);
+                pickedTab = t.tab.id;
+                writeBound("active", t.key);
+                if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [t.key]);
               }}
             >
-              {tabTitle}
+              {t.title}
             </button>
           {/each}
         </div>
-        {#each tabs as tab, idx (tab.id)}
-          {@const tabTitle = tab.props["title"] ? asText(runtime.evalPureExpr(tab.props["title"]), `Tab ${idx + 1}`) : `Tab ${idx + 1}`}
-          {@const tabKey = tab.props["key"] ? asText(runtime.evalPureExpr(tab.props["key"]), tabTitle) : tabTitle}
-          {#if currentKey === tabKey}
+        {#if activeTab}
+          {#key activeTab.tab.id}
             <div role="tabpanel" class="gembarq-tabpanel">
-              {#each tab.children as child (child.id)}
+              {#each activeTab.tab.children as child (child.id)}
                 <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
               {/each}
             </div>
-          {/if}
-        {/each}
+          {/key}
+        {/if}
       </div>
 
     {:else if widget.kind === "Tab"}
@@ -416,7 +427,7 @@
             writeBound("bind", next);
             if (designMode) return;
             runtime.emitWidgetEvent(widget.id, "changed", [next]);
-            if ((ev as InputEvent).isComposing) invalid = false;
+            if (ev instanceof InputEvent && ev.isComposing) invalid = false;
             else flowInput();
           }}
           oncompositionend={() => {
