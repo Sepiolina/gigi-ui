@@ -24,6 +24,7 @@ tokio-util.workspace = true
 async-trait.workspace = true
 futures-util.workspace = true
 bytes.workspace = true
+encoding_rs.workspace = true
 url.workspace = true
 reqwest.workspace = true
 notify.workspace = true

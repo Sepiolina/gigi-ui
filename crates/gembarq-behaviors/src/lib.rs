@@ -45,6 +45,15 @@ pub struct PropDescriptor {
     /// Whether this property performs two-way writes back to a bound state place (`bind:`).
     #[serde(default)]
     pub writes: bool,
+    /// The texts this setting takes, when it is not free text. Others get a warning (W2054).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub values: Vec<String>,
+    /// Smallest number that makes sense; milliseconds for a `Duration` (W2054).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min: Option<i64>,
+    /// Largest number that makes sense; milliseconds for a `Duration` (W2054).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max: Option<i64>,
     /// One-line help Studio shows next to the setting (A-33). Not used by the compiler.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,

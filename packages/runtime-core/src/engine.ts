@@ -1,4 +1,4 @@
-import type { HostBridge } from "@gembarq/host-bridge";
+import type { FileFilter, FileHandle, HostBridge } from "@gembarq/host-bridge";
 import type {
   IrAction,
   IrApp,
@@ -39,6 +39,7 @@ import {
   matchesTrigger,
   placeKey,
 } from "./engine-triggers.js";
+import type { FolderAccess } from "./behaviors/folder.js";
 import type { FlowConfirmResult, FlowStepInfo, WidgetInteraction } from "./behaviors/input-flow.js";
 import { AlertQueue, type AlertKind, type AlertView } from "./alerts.js";
 import { SystemClock, type Clock } from "./clock.js";
@@ -129,6 +130,7 @@ export class GembarqRuntime {
   readonly behaviors: BehaviorRegistry;
   /** Log entries of the app and the runtime (A-38). */
   readonly logger: RuntimeLogger;
+  private readonly shownFaults = new Set<string>();
   private readonly keySource: KeyEventSource | undefined;
 
   private readonly configValues: RuntimeValue[] = [];
@@ -471,25 +473,52 @@ export class GembarqRuntime {
 
   /** Evaluates a pure [`IrExpr`] against the active station and global state. */
   evalPureExpr(expr: IrExpr): RuntimeValue {
-    const env = this.makePureEnv(this.stationScope, new Map());
-    return evalExpr(expr, env);
+    return this.evalShown(expr, this.makeShownEnv());
   }
 
   /** Evaluates a row-scoped [`IrExpr`] (for `DataTable` `Column` and `LogView` rows). */
   evalExprWithRow(expr: IrExpr, row: RuntimeValue): RuntimeValue {
-    const base = this.makePureEnv(this.stationScope, new Map());
-    const rowEnv: EvalEnv = {
-      ...base,
-      readRow: () => row,
+    return this.evalShown(expr, { ...this.makeShownEnv(), readRow: () => row });
+  }
+
+  /**
+   * A value of the screen. One that cannot be worked out is `null`, so the setting falls back to
+   * its default and the rest of the screen stays usable.
+   */
+  private evalShown(expr: IrExpr, env: EvalEnv): RuntimeValue {
+    try {
+      return evalExpr(expr, env);
+    } catch (fault) {
+      this.displayFault(fault);
+      return null;
+    }
+  }
+
+  private makeShownEnv(): EvalEnv {
+    return {
+      ...this.makePureEnv(this.stationScope, new Map()),
+      onDisplayFault: (fault) => this.displayFault(fault),
     };
-    return evalExpr(expr, rowEnv);
+  }
+
+  /** Logged once per screen visit: the screen is drawn again at every change. */
+  private displayFault(fault: unknown): void {
+    const message = fault instanceof Error ? fault.message : String(fault);
+    const scope = this.stationScope;
+    const key = `${scope?.epoch ?? 0}:${message}`;
+    if (this.shownFaults.has(key)) return;
+    this.shownFaults.add(key);
+    this.logger.log("screen", "error", `A value on the screen cannot be worked out: ${message}`, {
+      ...(scope ? this.screenField(scope) : {}),
+      fault: fault instanceof RuntimeFault ? fault.kind : "runtime_error",
+    });
   }
 
   /** Evaluates the current station's layout widget tree against current stores and reactive state. */
   evaluateLayout(): EvaluatedWidget[] {
     const st = this.stationScope;
     if (!st || !st.stationDef) return [];
-    const env = this.makePureEnv(st, new Map());
+    const env = this.makeShownEnv();
     return st.stationDef.layout.map((w) => this.evalWidget(w, env));
   }
 
@@ -535,6 +564,26 @@ export class GembarqRuntime {
       binders,
       cascadeDepth: 0,
     });
+  }
+
+  // ---- Folders and files (A-60) ----
+
+  /** The `Folder` that a widget's `folder` setting names, while its scope is open. */
+  folder(expr: IrExpr | undefined): FolderAccess | null {
+    if (expr?.op !== "behavior_ref") return null;
+    const target = expr.scope === "app" ? this.appScope : this.stationScope;
+    return target?.behaviors.get(expr.behavior)?.folder ?? null;
+  }
+
+  /**
+   * Lets the operator pick files in the system's dialog, for the open screen. `null` when they
+   * closed it, or left the screen before it answered.
+   */
+  async pickFiles(filters: readonly FileFilter[], multiple: boolean): Promise<readonly FileHandle[] | null> {
+    const st = this.stationScope;
+    if (!st || st.state !== "active") return null;
+    const files = await this.host.dialogOpen({ scopeId: st.scopeId, epoch: st.epoch, filters, multiple }, st.controller.signal);
+    return this.stationScope === st && files !== null && files.length > 0 ? files : null;
   }
 
   // ---- Input flows & focus (A-31) ----
@@ -953,6 +1002,9 @@ export class GembarqRuntime {
           // A local can only be written while its station is the open one.
           if (place.scope === "local" && this.stationScope !== scope) return;
           this.writeTwoWayBind(place, value);
+        },
+        changed: () => {
+          if (this.isScopeLive(scope)) this.flushUi();
         },
         emit: (event, binders = []) => {
           if (scope.controller.signal.aborted || scope.state !== "active") return;
@@ -2026,7 +2078,7 @@ export class GembarqRuntime {
   private evalWidget(widget: IrWidget, env: EvalEnv): EvaluatedWidget {
     const props: Record<string, RuntimeValue> = {};
     for (const [k, expr] of Object.entries(widget.props)) {
-      props[k] = evalExpr(expr, env);
+      props[k] = this.evalShown(expr, env);
     }
     const children = widget.children.map((c) => this.evalWidget(c, env));
     return {

@@ -23,4 +23,12 @@ describe("Inspector style controls (A-45)", () => {
     expect(styleControl("busy", "Expr<Bool>", "Button")?.options.map((o) => o.label)).toEqual(["Yes", "No"]);
     expect(styleControl("pattern", "String", "TextInput")?.kind).toBe("list");
   });
+
+  it("offers the texts a setting takes, from its descriptor", () => {
+    const labels = (name: string, kind: string) => styleControl(name, "String", kind)?.options.map((o) => o.label);
+    expect(labels("separator", "CsvReader")).toEqual(["Auto", "Comma", "Semicolon", "Tab", "Bar"]);
+    expect(labels("fit", "PdfView")).toEqual(["Auto", "Width", "Page"]);
+    expect(labels("align", "Column")).toEqual(["Left", "Center", "Right"]);
+    expect(labels("title", "Panel")).toBeUndefined();
+  });
 });

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { onMount } from "svelte";
   import { SCREEN_TEMPLATES, type ScreenTemplate } from "../model/templates.js";
-  import Icon from "./Icon.svelte";
+  import Icon, { type IconName } from "./Icon.svelte";
 
   interface Props {
     onPick: (t: ScreenTemplate) => void;
@@ -27,7 +27,13 @@
     }
   }
 
-  const ICONS = { sign_in: "keyboard", scan_confirm: "zoom", list_detail: "layout" } as const;
+  const ICONS: Record<ScreenTemplate["id"], IconName> = {
+    counter: "press",
+    sign_in: "keyboard",
+    scan_confirm: "scan",
+    list_detail: "layout",
+    log_files: "folder",
+  };
 </script>
 
 <div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>

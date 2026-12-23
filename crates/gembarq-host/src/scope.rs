@@ -22,6 +22,12 @@ pub struct FileHandle {
     /// MIME type guessed from the extension.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mime: Option<String>,
+    /// When the file was last changed, in milliseconds since 1970, if the system says so (A-60).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub modified: Option<u64>,
+    /// Folder inside a listed `Folder`, such as `line2/shift1`; none at its top (A-60).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub folder: Option<String>,
 }
 
 /// Scope or file handle error.
@@ -70,6 +76,8 @@ struct FileEntry {
 struct Inner {
     scopes: HashMap<String, ScopeEntry>,
     files: HashMap<String, FileEntry>,
+    /// Handles given out by folder listings, so the same file keeps its handle (A-60).
+    listed: HashMap<(String, PathBuf), String>,
     next_dir: u64,
 }
 
@@ -146,6 +154,7 @@ impl ScopeRegistry {
                 for f in &entry.files {
                     inner.files.remove(f);
                 }
+                inner.listed.retain(|(scope, _), _| *scope != id);
                 dirs.extend(entry.temp_dir);
                 stack.extend(entry.children);
             }
@@ -223,6 +232,8 @@ impl ScopeRegistry {
             mime: guess_mime(&name).map(str::to_string),
             name,
             size: meta.len(),
+            modified: modified_ms(&meta),
+            folder: None,
         };
         let mut inner = self.lock();
         let entry = inner
@@ -239,6 +250,56 @@ impl ScopeRegistry {
             },
         );
         Ok(handle)
+    }
+
+    /// Registers the files of one folder listing, as `(path, name, folder inside)` (A-60). A file
+    /// that was listed before under this scope keeps its handle, so what the operator picked stays
+    /// picked and listing again and again does not pile up handles. Files that are gone by now are
+    /// left out.
+    pub fn register_listing(
+        &self,
+        scope_id: &str,
+        files: &[(PathBuf, String, String)],
+    ) -> Result<Vec<FileHandle>, ScopeError> {
+        let mut out = Vec::with_capacity(files.len());
+        for (path, name, inside) in files {
+            // Outside the lock: a slow network share must not hold up everything else.
+            let Ok(meta) = std::fs::metadata(path) else {
+                continue;
+            };
+            let mut inner = self.lock();
+            let inner = &mut *inner;
+            let entry = inner
+                .scopes
+                .get_mut(scope_id)
+                .ok_or_else(|| ScopeError::UnknownScope(scope_id.to_string()))?;
+            let id = inner
+                .listed
+                .entry((scope_id.to_string(), path.clone()))
+                .or_insert_with(|| {
+                    let id = new_handle_id();
+                    entry.files.push(id.clone());
+                    id
+                });
+            let handle = FileHandle {
+                id: id.clone(),
+                name: name.clone(),
+                size: meta.len(),
+                mime: guess_mime(name).map(str::to_string),
+                modified: modified_ms(&meta),
+                folder: Some(inside.clone()).filter(|f| !f.is_empty()),
+            };
+            inner.files.insert(
+                handle.id.clone(),
+                FileEntry {
+                    scope: scope_id.to_string(),
+                    path: path.clone(),
+                    handle: handle.clone(),
+                },
+            );
+            out.push(handle);
+        }
+        Ok(out)
     }
 
     /// Host-side path and metadata of a handle. Never send the path to the webview.
@@ -291,8 +352,14 @@ impl ScopeRegistry {
         Ok(out)
     }
 
-    /// `file_read_text`: reads a handle as UTF-8 (lossy), failing if larger than `max_bytes`.
-    pub async fn read_text(&self, handle_id: &str, max_bytes: u64) -> Result<String, ScopeError> {
+    /// `file_read_text`: reads a handle as text, failing if larger than `max_bytes`. `old_page`
+    /// names the code page for text that is not Unicode (see [`crate::text::decode`]).
+    pub async fn read_text(
+        &self,
+        handle_id: &str,
+        max_bytes: u64,
+        old_page: Option<&str>,
+    ) -> Result<String, ScopeError> {
         let (path, _) = self.file_path(handle_id)?;
         let meta = tokio::fs::metadata(&path)
             .await
@@ -311,12 +378,21 @@ impl ScopeRegistry {
                 "file grew beyond {max_bytes} bytes"
             )));
         }
-        Ok(String::from_utf8_lossy(&bytes).into_owned())
+        Ok(crate::text::decode(&bytes, old_page))
     }
 }
 
 /// Largest piece one [`ScopeRegistry::read_range`] or asset read returns.
 pub const MAX_READ_PIECE: u64 = 4 * 1024 * 1024;
+
+fn modified_ms(meta: &std::fs::Metadata) -> Option<u64> {
+    let since = meta
+        .modified()
+        .ok()?
+        .duration_since(std::time::UNIX_EPOCH)
+        .ok()?;
+    u64::try_from(since.as_millis()).ok()
+}
 
 /// A random, unguessable handle id (`f-<32 hex>`).
 fn new_handle_id() -> String {
@@ -412,8 +488,8 @@ mod tests {
         std::fs::write(&f, "hello").unwrap();
         let h = reg.register_file("app", &f, Some("shown.txt")).unwrap();
         assert_eq!(h.name, "shown.txt");
-        assert_eq!(reg.read_text(&h.id, 5).await.unwrap(), "hello");
-        assert!(reg.read_text(&h.id, 4).await.is_err());
+        assert_eq!(reg.read_text(&h.id, 5, None).await.unwrap(), "hello");
+        assert!(reg.read_text(&h.id, 4, None).await.is_err());
         let other = new_handle_id();
         assert_ne!(other, h.id);
         assert_eq!(other.len(), 34);

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import { packageNameFor, type AssetFile, type PublishResult, type SigningKey, type StudioHost } from "../host.js";
   import {
@@ -48,8 +48,9 @@
 
   let { host, sourceName, sourcePath = "", assets = null, source, hasErrors, onClose, view = null, errorCount, mocks, onBump, onSetupSigning, onPublished }: Props = $props();
 
-  const supported = typeof host.publish === "function";
-  let name = $state(packageNameFor(sourceName));
+  const supported = $derived(typeof host.publish === "function");
+  // The dialog opens for one file; the name can be changed from there.
+  let name = $state(untrack(() => packageNameFor(sourceName)));
   let targetKind = $state<"lan" | "folder">("lan");
   let dir = $state("");
   let autoSequence = $state(true);

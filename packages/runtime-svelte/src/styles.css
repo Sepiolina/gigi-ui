@@ -15,7 +15,7 @@
   --down: color-mix(in srgb, var(--gembarq-surface) 50%, black);
 }
 
-.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-panel, .gembarq-kv, .gembarq-dropzone, .gembarq-pdf) {
+.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-panel, .gembarq-kv, .gembarq-dropzone, .gembarq-pdf, .gembarq-files, .gembarq-textfile) {
   border: 2px solid;
   border-color: var(--up) var(--down) var(--down) var(--up);
 }
@@ -121,7 +121,7 @@
 }
 
 .gembarq-root[data-gembarq-style="terminal"]
-  :is(.gembarq-panel, .gembarq-kv, .gembarq-table-wrap, .gembarq-logview, .gembarq-input, .gembarq-btn, .gembarq-badge, .gembarq-pdf, .gembarq-toast) {
+  :is(.gembarq-panel, .gembarq-kv, .gembarq-table-wrap, .gembarq-logview, .gembarq-input, .gembarq-btn, .gembarq-badge, .gembarq-pdf, .gembarq-files, .gembarq-textfile, .gembarq-toast) {
   border-width: 1px;
 }
 
@@ -247,7 +247,7 @@
   border: 0;
 }
 
-.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-logview, .gembarq-pdf, .gembarq-dropzone) {
+.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-logview, .gembarq-pdf, .gembarq-dropzone, .gembarq-files, .gembarq-textfile) {
   border-width: 1px;
 }
 
@@ -258,7 +258,7 @@
 
 /* ---- Signs: solid bars, thick lines, bold letters ---- */
 
-.gembarq-root[data-gembarq-style="sign"] :is(.gembarq-panel, .gembarq-kv, .gembarq-table-wrap, .gembarq-logview, .gembarq-pdf, .gembarq-dropzone, .gembarq-input) {
+.gembarq-root[data-gembarq-style="sign"] :is(.gembarq-panel, .gembarq-kv, .gembarq-table-wrap, .gembarq-logview, .gembarq-pdf, .gembarq-files, .gembarq-textfile, .gembarq-dropzone, .gembarq-input) {
   border-width: 3px;
 }
 

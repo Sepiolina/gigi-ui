@@ -1,6 +1,9 @@
 import type { BehaviorDefinition } from "../behavior.js";
 import type { TimerHandle } from "../clock.js";
 
+/** A timer of 0 s would keep the client PC busy with nothing else. */
+const SHORTEST_MS = 50;
+
 /** Built-in `Timer@1` behavior (interval & oneshot timers bound strictly to `ctx.signal`). */
 export const timerBehavior: BehaviorDefinition = {
   kind: "Timer",
@@ -9,7 +12,7 @@ export const timerBehavior: BehaviorDefinition = {
   actions: ["start", "stop", "restart"],
   expressions: ["running"],
   create(ctx) {
-    const everyMs = typeof ctx.props["every"] === "number" ? ctx.props["every"] : null;
+    const everyMs = typeof ctx.props["every"] === "number" ? Math.max(SHORTEST_MS, ctx.props["every"]) : null;
     const onceMs = typeof ctx.props["once"] === "number" ? ctx.props["once"] : null;
     const autostart = ctx.props["autostart"] === true;
     const immediate = ctx.props["immediate"] === true;

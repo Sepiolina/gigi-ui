@@ -1,10 +1,12 @@
-import { MemoryRecords } from "@gembarq/host-bridge";
+import { MemoryFolders, MemoryRecords } from "@gembarq/host-bridge";
 import type {
   DialogOpenSpec,
   DialogSaveAsSpec,
   DocumentInfo,
   DocumentSource,
   FileHandle,
+  FolderListSpec,
+  FolderPage,
   HostBridge,
   HttpRequestSpec,
   HttpResponse,
@@ -147,6 +149,13 @@ function sseRequestSpec(spec: SseSpec): HttpRequestSpec {
   };
 }
 
+/** Three made-up files that fit `pattern`, so a new app shows something before anyone wrote example files (A-60). */
+export function sampleFolder(pattern: string | undefined, text: (name: string) => string = (n) => `Made-up content of ${n}\n`): Record<string, string> {
+  const some = (pattern ?? "").split(";").map((p) => p.trim()).filter((p) => p !== "");
+  const names = [1, 2, 3].map((n) => (some[(n - 1) % Math.max(1, some.length)] ?? "*.log").replace(/^\*$|\.\*$/, (m) => (m === "*" ? "*.log" : ".log")).replace(/\*/g, `sample-${n}`).replace(/\?/g, "0"));
+  return Object.fromEntries(names.map((n) => [n, text(n)]));
+}
+
 interface ActiveWatch {
   readonly spec: WatchSpec;
   readonly onEvent: (ev: WatchEvent) => void;
@@ -165,6 +174,10 @@ export class MockHost implements HostBridge {
   readonly openScopes = new Set<string>();
   /** Record files of this Preview session (`RecordStore`, A-44); kept across hot applies. */
   readonly records = new MemoryRecords();
+  /** Folders of this Preview session (`Folder`, A-60); kept across hot applies. */
+  readonly folders = new MemoryFolders();
+  /** Files of a folder keep the times they got when Preview started. */
+  private readonly startedAt = Date.now();
 
   private scenarioFile: MockScenarioFile;
   private activeScenario: string;
@@ -180,6 +193,7 @@ export class MockHost implements HostBridge {
   private readonly sample: MockHostOptions["sample"];
   private readonly live: MockHostOptions["live"];
   private readonly asset: MockHostOptions["asset"];
+  private readonly sampleFile: MockHostOptions["sampleFile"];
   private readonly defaultDialogFiles: readonly FileHandle[];
   private readonly defaultSaveOutcome: SaveOutcome;
 
@@ -191,10 +205,12 @@ export class MockHost implements HostBridge {
     this.sample = options.sample;
     this.live = options.live;
     this.asset = options.asset;
+    this.sampleFile = options.sampleFile;
     this.defaultDialogFiles = options.defaultDialogFiles ?? [];
     this.defaultSaveOutcome = options.defaultSaveOutcome ?? { tag: "Saved", name: "export.xlsx" };
 
     this.seedRecords();
+    this.seedFolders();
     if (this.scenarioFile.files) {
       let idx = 1;
       for (const [name, content] of Object.entries(this.scenarioFile.files)) {
@@ -212,6 +228,10 @@ export class MockHost implements HostBridge {
     for (const [file, rows] of Object.entries(this.scenarioFile.records ?? {})) {
       if (this.records.rows(file).length === 0) this.records.seed(file, rows);
     }
+  }
+
+  private seedFolders(): void {
+    for (const [name, files] of Object.entries(this.scenarioFile.folders ?? {})) this.folders.seed(name, files, this.startedAt - 60_000);
   }
 
   /** Text of a file made by `fileCreateText` (a record export), for a download in Preview. */
@@ -273,8 +293,11 @@ export class MockHost implements HostBridge {
 
   /** Replaces the entire scenario file (e.g. when user edits `<app>.mocks.json` in Studio). */
   loadScenarioFile(file: MockScenarioFile, scenarioName?: string): void {
+    const folders = JSON.stringify(this.scenarioFile.folders);
     this.scenarioFile = file;
     this.seedRecords();
+    // An edit of other answers must not undo what the app saved in its folders.
+    if (JSON.stringify(file.folders) !== folders) this.seedFolders();
     const names = Object.keys(file.scenarios);
     this.activeScenario = scenarioName ?? names[0] ?? "default";
   }
@@ -549,8 +572,11 @@ export class MockHost implements HostBridge {
   }
 
   fileReadText(fileId: string, maxBytes: number, _signal: AbortSignal): Promise<string> {
-    const entry = this.fileStore.get(fileId);
-    return Promise.resolve(entry ? entry.content.slice(0, maxBytes) : "");
+    return Promise.resolve((this.contentOf(fileId) ?? "").slice(0, maxBytes));
+  }
+
+  private contentOf(fileId: string): string | undefined {
+    return this.fileStore.get(fileId)?.content ?? this.folders.file(fileId)?.text ?? this.records.text(fileId)?.text;
   }
 
   private readonly opened = new Map<string, Uint8Array>();
@@ -572,9 +598,10 @@ export class MockHost implements HostBridge {
       if (!bytes) throw new Error(`unknown file handle \`${path}\``);
     } else {
       id = (source as { readonly fileId: string }).fileId;
-      const file = this.fileStore.get(id);
-      name = file?.handle.name ?? "document.pdf";
-      bytes = file?.content.startsWith("%PDF-") ? Uint8Array.from(file.content, (c) => c.charCodeAt(0) & 0xff) : samplePdf(name);
+      name = this.fileStore.get(id)?.handle.name ?? this.folders.file(id)?.handle.name ?? "document.pdf";
+      const text = this.contentOf(id);
+      if (text?.startsWith("%PDF-")) bytes = Uint8Array.from(text, (c) => c.charCodeAt(0) & 0xff);
+      else bytes = name.toLowerCase().endsWith(".pdf") ? samplePdf(name) : new TextEncoder().encode(text ?? "");
     }
     this.opened.set(id, bytes);
     return { id, name, size: bytes.length };
@@ -607,6 +634,40 @@ export class MockHost implements HostBridge {
 
   fileCreateText(spec: TextFileSpec, _signal: AbortSignal): Promise<FileHandle> {
     return this.records.createText(spec);
+  }
+
+  folderList(spec: FolderListSpec, _signal: AbortSignal): Promise<FolderPage> {
+    if (!this.folders.has(spec.folder)) this.folders.seed(spec.folder, sampleFolder(spec.pattern, this.sampleFile), this.startedAt - 60_000);
+    return Promise.resolve(this.folders.list(spec));
+  }
+
+  folderChoose(folder: string, _signal: AbortSignal): Promise<boolean> {
+    return Promise.resolve().then(() => {
+      const done = this.folders.choose(folder);
+      this.emit({ kind: "folder", detail: done ? `${folder}: the operator points at another folder (Preview shows the same files)` : `${folder}: no other folder chosen` });
+      return done;
+    });
+  }
+
+  folderDefault(folder: string, _signal: AbortSignal): Promise<void> {
+    this.folders.useDefault(folder);
+    this.emit({ kind: "folder", detail: `${folder}: back to the usual folder` });
+    return Promise.resolve();
+  }
+
+  folderSave(folder: string, fileId: string, name: string, _signal: AbortSignal): Promise<string> {
+    const text = this.contentOf(fileId);
+    if (text === undefined) return Promise.reject(new Error("the file is not there any more"));
+    const got = this.folders.save(folder, name, text, Date.now());
+    this.emit({ kind: "folder", detail: `${folder}: saved ${got}` });
+    return Promise.resolve(got);
+  }
+
+  fileKeep(name: string, bytes: Uint8Array, mime?: string): FileHandle {
+    const pdf = bytes[0] === 0x25 && bytes[1] === 0x50;
+    // One character a byte keeps a PDF whole; everything else is text.
+    const text = pdf ? Array.from(bytes, (b) => String.fromCharCode(b)).join("") : new TextDecoder().decode(bytes);
+    return this.registerVirtualFile(name, text, mime);
   }
 
   watchStart(

@@ -250,3 +250,21 @@ fn alerts_lower_to_awaited_singleton_calls() {
         insta::assert_snapshot!("alerts", doc);
     });
 }
+
+/// A-60: a client PC that knows no folders refuses the app, and widgets name the folder they show.
+#[test]
+fn folders_ask_for_the_files_capability() {
+    let (ir, _canonical, digest) = compile_example("examples/log_files.gembarq");
+    for b in ["CsvReader@1", "Folder@1"] {
+        assert!(ir.requires.behaviors.iter().any(|x| x == b), "{b}");
+    }
+    assert!(ir.requires.host_capabilities.iter().any(|c| c == "files"));
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    assert!(pretty.contains("\"op\": \"behavior_ref\""));
+
+    // Golden IR consumed by the TypeScript runtime tests (`log-files.test.ts`).
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("log_files", doc);
+    });
+}

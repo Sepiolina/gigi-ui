@@ -2,7 +2,9 @@ import { IR_VERSION } from "@gembarq/ir-types";
 import type { HostBridgeInfo } from "./types.js";
 
 export * from "./types.js";
+export * from "./code-page.js";
 export * from "./fake-host.js";
+export * from "./memory-folders.js";
 export * from "./memory-records.js";
 export * from "./tauri-host.js";
 export * from "./window-frame.js";

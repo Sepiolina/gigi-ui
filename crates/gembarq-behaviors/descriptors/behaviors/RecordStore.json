@@ -7,7 +7,7 @@
   "props": {
     "file": { "ty": "String", "required": true, "doc": "Name of the file on the PC that keeps the records, such as \"torque_checks\". Letters, digits, - and _ only." },
     "rows": { "ty": "List<Row>", "required": true, "writes": true, "doc": "The list that shows the newest records, such as local.records. Its type sets the record's fields." },
-    "show": { "ty": "Int", "required": false, "default": 100, "doc": "How many of the newest records the list holds (the file keeps all of them)." }
+    "show": { "ty": "Int", "required": false, "default": 100, "min": 1, "doc": "How many of the newest records the list holds (the file keeps all of them)." }
   },
   "triggers": {},
   "actions": {

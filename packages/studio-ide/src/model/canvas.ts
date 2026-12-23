@@ -1,4 +1,4 @@
-import { BUILTIN_DESCRIPTORS, type DescriptorCatalog, type IrApp, type IrWidget } from "@gembarq/ir-types";
+import { BUILTIN_DESCRIPTORS, type DescriptorCatalog, type IrApp, type IrBehavior, type IrExpr, type IrWidget } from "@gembarq/ir-types";
 import { SPAN_FROM } from "@gembarq/runtime-svelte";
 import type { StationView, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
 
@@ -42,6 +42,24 @@ export function ownScreen(width: number | null | undefined, height: number | nul
   return { id: "own", label: `${width} × ${height}`, width, height };
 }
 
+/** What a behavior says before anything runs: 0 records and an empty path, not "none". */
+function idleValue(ty: string | undefined): IrExpr {
+  if (ty === "Int" || ty === "Float") return { op: "int", value: 0 };
+  if (ty === "Bool") return { op: "bool", value: false };
+  if (ty === "String") return { op: "string", value: "" };
+  return ty?.startsWith("List<") ? { op: "list", items: [] } : { op: "null" };
+}
+
+/** The layout with the values of behaviors written in place. */
+function idleLayout(layout: readonly IrWidget[], app: readonly IrBehavior[], own: readonly IrBehavior[]): IrWidget[] {
+  return JSON.parse(JSON.stringify(layout), (_, v: unknown) => {
+    const e = v as Extract<IrExpr, { op: "behavior_expr" }> | null;
+    if (typeof e !== "object" || e?.op !== "behavior_expr") return v;
+    const kind = (e.scope === "app" ? app : own).find((b) => b.id === e.behavior)?.kind;
+    return idleValue(kind ? BUILTIN_DESCRIPTORS.behaviors[kind]?.expressions[e.prop]?.ty : undefined);
+  }) as IrWidget[];
+}
+
 /**
  * The IR the canvas renders: the station is entered directly and nothing reacts. Handler
  * bodies and guards are emptied (labels stay, so `login.busy` still evaluates) and behaviors are
@@ -55,7 +73,12 @@ export function designIr(ir: IrApp, station: string): IrApp | null {
     ...ir,
     app: { ...ir.app, start_station: target.id },
     app_scope: { ...ir.app_scope, behaviors: [], handlers: ir.app_scope.handlers.map(quiet) },
-    stations: ir.stations.map((s) => ({ ...s, behaviors: [], handlers: s.handlers.map(quiet) })),
+    stations: ir.stations.map((s) => ({
+      ...s,
+      behaviors: [],
+      handlers: s.handlers.map(quiet),
+      layout: idleLayout(s.layout, ir.app_scope.behaviors, s.behaviors),
+    })),
   };
 }
 

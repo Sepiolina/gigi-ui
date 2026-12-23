@@ -192,6 +192,7 @@ describe("@gembarq/mock-sim", () => {
       "mes_station_rest.mocks.json",
       "tool_batch_processor.mocks.json",
       "torque_log.mocks.json",
+      "log_files.mocks.json",
     ]) {
       const res = parseScenarioFile(fs.readFileSync(path.join(repoRoot, "examples", f), "utf8"));
       expect(res.ok ? [] : res.errors).toEqual([]);
@@ -278,4 +279,17 @@ describe("@gembarq/mock-sim", () => {
     expect(host.emitSse({ kind: "message", data: 2 })).toBe(0);
     expect(events.map((e) => e.kind)).toEqual(["open", "message", "closed"]);
   });
+});
+
+it("mocks folders with their files, and says what is wrong in them (A-60)", async () => {
+  const signal = new AbortController().signal;
+  const host = new MockHost({ scenarioFile: { scenarios: { default: {} }, folders: { logs: { "a.csv": "x,1", "line2/b.log": "ERROR" } } } });
+  const list = (subfolders: boolean) => host.folderList({ scopeId: "app", epoch: 0, folder: "logs", subfolders, limit: 10 }, signal);
+  expect((await list(false)).files.map((f) => f.name)).toEqual(["a.csv"]);
+  const all = await list(true);
+  expect(all.files.map((f) => [f.folder ?? "", f.name]).sort()).toEqual([["", "a.csv"], ["line2", "b.log"]]);
+  const b = all.files.find((f) => f.name === "b.log")!;
+  expect(await host.fileReadText(b.id, 100, signal)).toBe("ERROR");
+  const bad = parseScenarioFile(JSON.stringify({ scenarios: { default: {} }, folders: { logs: { "a.csv": 1 } } }));
+  expect(bad.ok ? [] : bad.errors).toHaveLength(1);
 });

@@ -84,6 +84,8 @@ export function typeWords(ty: string): string {
   if (t.endsWith("?")) return `${typeWords(t.slice(0, -1))}, can be empty`;
   const list = /^List<(.+)>$/.exec(t);
   if (list) return `list of ${typeWords(list[1]!)}`;
+  const named = /^Behavior<(\w+)>$/.exec(t);
+  if (named) return `a ${named[1]!.toLowerCase()} of the app`;
   return BASIC_TYPES.find(([n]) => n === t)?.[1] ?? t;
 }
 
@@ -391,6 +393,11 @@ function requestCall(s: Scope, api: string, name: string): string {
   return `${name}(${args.join(", ")})`;
 }
 
+/** The texts a setting takes, such as `"left"` and `"center"` for `align`. */
+function listed(prop: { readonly values?: readonly string[] } | undefined): Suggestion[] {
+  return (prop?.values ?? []).map((v, i) => ({ label: `"${v}"`, insert: `"${v}"`, kind: "choice", detail: "choice", boost: 50 - i / 100 }));
+}
+
 /** Everything that can be a value here; what fits `want` comes first. */
 function values(s: Scope, want: string, waits: boolean): Suggestion[] {
   const w = want.replace(/^Expr<(.*)>$/, "$1").trim();
@@ -545,7 +552,7 @@ const STATION_BLOCKS: readonly [string, string, string][] = [
   ["behaviors", "behaviors {\n  …\n}", "devices and timers"],
 ];
 
-function settings(props: Readonly<Record<string, { ty: string; required: boolean; doc?: string }>>, used: string): Suggestion[] {
+function settings(props: Readonly<Record<string, { ty: string; required: boolean; doc?: string; values?: readonly string[] }>>, used: string): Suggestion[] {
   return Object.entries(props)
     .filter(([n]) => !new RegExp(`\\b${n}\\s*:`).test(used))
     .map(([n, d]) => ({ label: n, insert: `${n}: …`, kind: "setting", detail: typeWords(d.ty), boost: d.required ? 20 : 0, ...(d.doc ? { info: d.doc } : {}) }));
@@ -567,7 +574,7 @@ function inside(s: Scope): string {
   return s.text.slice(from, s.pos);
 }
 
-function propsOf(s: Scope, head: string): Readonly<Record<string, { ty: string; required: boolean; doc?: string }>> | null {
+function propsOf(s: Scope, head: string): Readonly<Record<string, { ty: string; required: boolean; doc?: string; values?: readonly string[] }>> | null {
   const widget = /^(\w+)(?:#\w*)?$/.exec(head)?.[1];
   if (widget && s.catalog.widgets[widget]) return { ...s.catalog.widgets[widget].props, ...s.catalog.common_widget_props };
   const behavior = /^(\w+)\s+\w+$/.exec(head)?.[1];
@@ -667,7 +674,7 @@ export function suggestAt(
     const props = propsOf(s, h);
     if (props) {
       const key = /^(\w+)\s*:/.exec(lead)?.[1];
-      return key ? result(values(s, props[key]?.ty ?? "", false)) : result(settings(props, inside(s)));
+      return key ? result([...listed(props[key]), ...values(s, props[key]?.ty ?? "", false)]) : result(settings(props, inside(s)));
     }
     // A record: `{ serial: …, line_id: … }`.
     if (h === "" || /:$/.test(h)) {
@@ -705,7 +712,7 @@ export function suggestAt(
       const key = /^(\w+)\s*:/.exec(lead)?.[1];
       if (!key) return result(settings(props, inside(s)));
       if (props[key]?.ty && s.catalog.widgets[h.split("#")[0]!]?.props[key] && key === "bind") return result(places(s));
-      return result(/(==|!=|[<>]=?)\s*$/.test(lead) ? forValue(s, before, false) : values(s, props[key]?.ty ?? "", false));
+      return result(/(==|!=|[<>]=?)\s*$/.test(lead) ? forValue(s, before, false) : [...listed(props[key]), ...values(s, props[key]?.ty ?? "", false)]);
     }
     if (/^on\s/.test(h)) return null;
   }

@@ -1716,6 +1716,37 @@
           "type": "object"
         },
         {
+          "description": "Reference to a behavior passed to a widget prop typed `Behavior<Kind>` (`FileList(folder: logs)`, A-60).",
+          "properties": {
+            "behavior": {
+              "description": "Behavior ID within `scope`.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "op": {
+              "enum": [
+                "behavior_ref"
+              ],
+              "type": "string"
+            },
+            "scope": {
+              "allOf": [
+                {
+                  "$ref": "#/definitions/IrBehaviorScope"
+                }
+              ],
+              "description": "Behavior owning scope."
+            }
+          },
+          "required": [
+            "behavior",
+            "op",
+            "scope"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Reference to an SSE endpoint passed as `HttpStream.source`.",
           "properties": {
             "api": {

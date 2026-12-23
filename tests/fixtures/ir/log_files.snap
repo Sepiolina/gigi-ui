@@ -1,0 +1,1344 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:1ccdab8b166783225ccdf3ca2426f7a75e99b78bc9f35bc47262b488b92e6c00
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Log Files",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": "industrial-light",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "CsvReader@1",
+      "Folder@1",
+      "KeyInput@1",
+      "Log@1",
+      "Toast@1"
+    ],
+    "host_capabilities": [
+      "dialog",
+      "files"
+    ]
+  },
+  "config": [],
+  "types": [
+    {
+      "id": 0,
+      "name": "Reading",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "time",
+            "wire": "Time",
+            "ty": {
+              "k": "timestamp"
+            }
+          },
+          {
+            "name": "step",
+            "wire": "Step",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "value",
+            "wire": "Value",
+            "ty": {
+              "k": "float"
+            }
+          },
+          {
+            "name": "unit",
+            "wire": "Unit",
+            "ty": {
+              "k": "opt",
+              "of": {
+                "k": "string"
+              }
+            }
+          },
+          {
+            "name": "result",
+            "wire": "Result",
+            "ty": {
+              "k": "enum",
+              "id": 0
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "enums": [
+    {
+      "id": 0,
+      "name": "Verdict",
+      "variants": [
+        {
+          "name": "Pass",
+          "wire": "Pass"
+        },
+        {
+          "name": "Fail",
+          "wire": "Fail"
+        }
+      ]
+    }
+  ],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Find",
+      "title": {
+        "op": "string",
+        "value": "Tester logs"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "file",
+          "ty": {
+            "k": "opt",
+            "of": {
+              "k": "file"
+            }
+          },
+          "init": {
+            "op": "null"
+          }
+        },
+        {
+          "slot": 1,
+          "name": "ticked",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "file"
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": []
+          }
+        },
+        {
+          "slot": 2,
+          "name": "readings",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "type_ref",
+              "id": 0
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": []
+          }
+        },
+        {
+          "slot": 3,
+          "name": "message",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "Pick a log file on the left"
+          }
+        },
+        {
+          "slot": 4,
+          "name": "failed",
+          "ty": {
+            "k": "bool"
+          },
+          "init": {
+            "op": "bool",
+            "value": false
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "Folder",
+          "name": "logs",
+          "props": {
+            "every": {
+              "op": "duration_ms",
+              "ms": 10000
+            },
+            "folder": {
+              "op": "string",
+              "value": "tester_logs"
+            },
+            "pattern": {
+              "op": "string",
+              "value": "*.csv;*.log"
+            },
+            "subfolders": {
+              "op": "bool",
+              "value": true
+            }
+          },
+          "src": [
+            923,
+            1043
+          ]
+        },
+        {
+          "id": 1,
+          "kind": "Folder",
+          "name": "archive",
+          "props": {
+            "folder": {
+              "op": "string",
+              "value": "log_archive"
+            }
+          },
+          "src": [
+            1048,
+            1088
+          ]
+        },
+        {
+          "id": 2,
+          "kind": "CsvReader",
+          "name": "csv",
+          "props": {},
+          "binds": {
+            "rows": {
+              "scope": "local",
+              "slot": 2,
+              "fields": []
+            }
+          },
+          "src": [
+            1093,
+            1131
+          ]
+        },
+        {
+          "id": 3,
+          "kind": "KeyInput",
+          "name": "keys",
+          "props": {
+            "hotkeys": {
+              "op": "list",
+              "items": [
+                {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F5"
+                }
+              ]
+            }
+          },
+          "src": [
+            1136,
+            1171
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 12
+            },
+            "padding": {
+              "op": "int",
+              "value": 16
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "md": {
+                      "op": "int",
+                      "value": 5
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "Files"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 2,
+                  "kind": "FileList",
+                  "name": "files",
+                  "props": {
+                    "choose": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "empty": {
+                      "op": "string",
+                      "value": "No logs yet. Finish a test, or point at another folder."
+                    },
+                    "folder": {
+                      "op": "behavior_ref",
+                      "scope": "station",
+                      "behavior": 0
+                    },
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Large"
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 0,
+                      "fields": []
+                    },
+                    "checked": {
+                      "scope": "local",
+                      "slot": 1,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1294,
+                    1532
+                  ]
+                },
+                {
+                  "id": 3,
+                  "kind": "Button",
+                  "name": "keep",
+                  "props": {
+                    "busy": {
+                      "op": "label_busy",
+                      "scope": {
+                        "scope": "station",
+                        "station": 0
+                      },
+                      "handler": 2
+                    },
+                    "enabled": {
+                      "op": "bin_op",
+                      "operator": ">",
+                      "lhs": {
+                        "op": "call_builtin",
+                        "name": "len",
+                        "args": [
+                          {
+                            "op": "local",
+                            "slot": 1
+                          }
+                        ]
+                      },
+                      "rhs": {
+                        "op": "int",
+                        "value": 0
+                      },
+                      "numeric": null
+                    },
+                    "text": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "lit",
+                          "text": "Copy "
+                        },
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "call_builtin",
+                            "name": "len",
+                            "args": [
+                              {
+                                "op": "local",
+                                "slot": 1
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "part": "lit",
+                          "text": " to the archive"
+                        }
+                      ]
+                    },
+                    "variant": {
+                      "op": "builtin_variant",
+                      "enum_name": "Variant",
+                      "variant": "Primary"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1541,
+                    1727
+                  ]
+                }
+              ],
+              "src": [
+                1237,
+                1735
+              ]
+            },
+            {
+              "id": 4,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "md": {
+                      "op": "int",
+                      "value": 7
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "What the log says"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 5,
+                  "kind": "StatusBanner",
+                  "name": null,
+                  "props": {
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Small"
+                    },
+                    "text": {
+                      "op": "local",
+                      "slot": 3
+                    },
+                    "tone": {
+                      "op": "if",
+                      "cond": {
+                        "op": "local",
+                        "slot": 4
+                      },
+                      "then_expr": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Danger"
+                      },
+                      "else_expr": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Neutral"
+                      }
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1811,
+                    1961
+                  ]
+                },
+                {
+                  "id": 6,
+                  "kind": "DataTable",
+                  "name": "lines",
+                  "props": {
+                    "row_key": {
+                      "op": "string",
+                      "value": "step"
+                    },
+                    "rows": {
+                      "op": "local",
+                      "slot": 2
+                    },
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Small"
+                    },
+                    "visible": {
+                      "op": "bin_op",
+                      "operator": ">",
+                      "lhs": {
+                        "op": "call_builtin",
+                        "name": "len",
+                        "args": [
+                          {
+                            "op": "local",
+                            "slot": 2
+                          }
+                        ]
+                      },
+                      "rhs": {
+                        "op": "int",
+                        "value": 0
+                      },
+                      "numeric": null
+                    }
+                  },
+                  "binds": {},
+                  "children": [
+                    {
+                      "id": 7,
+                      "kind": "Column",
+                      "name": null,
+                      "props": {
+                        "title": {
+                          "op": "string",
+                          "value": "Time"
+                        },
+                        "value": {
+                          "op": "call_builtin",
+                          "name": "format_time",
+                          "args": [
+                            {
+                              "op": "field",
+                              "base": {
+                                "op": "row"
+                              },
+                              "field": "time"
+                            },
+                            {
+                              "op": "string",
+                              "value": "HH:mm:ss"
+                            }
+                          ]
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2140,
+                        2203
+                      ]
+                    },
+                    {
+                      "id": 8,
+                      "kind": "Column",
+                      "name": null,
+                      "props": {
+                        "title": {
+                          "op": "string",
+                          "value": "Step"
+                        },
+                        "value": {
+                          "op": "field",
+                          "base": {
+                            "op": "row"
+                          },
+                          "field": "step"
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2214,
+                        2252
+                      ]
+                    },
+                    {
+                      "id": 9,
+                      "kind": "Column",
+                      "name": null,
+                      "props": {
+                        "align": {
+                          "op": "string",
+                          "value": "right"
+                        },
+                        "title": {
+                          "op": "string",
+                          "value": "Value"
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "row"
+                                },
+                                "field": "value"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "coalesce",
+                                "lhs": {
+                                  "op": "field",
+                                  "base": {
+                                    "op": "row"
+                                  },
+                                  "field": "unit"
+                                },
+                                "rhs": {
+                                  "op": "string",
+                                  "value": ""
+                                }
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2263,
+                        2340
+                      ]
+                    },
+                    {
+                      "id": 10,
+                      "kind": "Column",
+                      "name": null,
+                      "props": {
+                        "title": {
+                          "op": "string",
+                          "value": "Result"
+                        },
+                        "tone": {
+                          "op": "if",
+                          "cond": {
+                            "op": "bin_op",
+                            "operator": "==",
+                            "lhs": {
+                              "op": "field",
+                              "base": {
+                                "op": "row"
+                              },
+                              "field": "result"
+                            },
+                            "rhs": {
+                              "op": "variant",
+                              "enum_id": 0,
+                              "variant": 0
+                            },
+                            "numeric": null
+                          },
+                          "then_expr": {
+                            "op": "builtin_variant",
+                            "enum_name": "Tone",
+                            "variant": "Success"
+                          },
+                          "else_expr": {
+                            "op": "builtin_variant",
+                            "enum_name": "Tone",
+                            "variant": "Danger"
+                          }
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "row"
+                                },
+                                "field": "result"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2351,
+                        2518
+                      ]
+                    }
+                  ],
+                  "src": [
+                    1970,
+                    2528
+                  ]
+                },
+                {
+                  "id": 11,
+                  "kind": "FileView",
+                  "name": "text",
+                  "props": {
+                    "file": {
+                      "op": "local",
+                      "slot": 0
+                    },
+                    "highlight": {
+                      "op": "list",
+                      "items": [
+                        {
+                          "op": "string",
+                          "value": "FAIL"
+                        },
+                        {
+                          "op": "string",
+                          "value": "ERROR"
+                        }
+                      ]
+                    },
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Small"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2537,
+                    2616
+                  ]
+                }
+              ],
+              "src": [
+                1742,
+                2624
+              ]
+            }
+          ],
+          "src": [
+            1192,
+            2630
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 3,
+            "event": "hotkey"
+          },
+          "binders": [
+            "key"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "let",
+              "name": "_done",
+              "value": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "refresh",
+                "args": []
+              },
+              "src": [
+                2692,
+                2724
+              ]
+            }
+          ],
+          "src": [
+            2651,
+            2730
+          ]
+        },
+        {
+          "id": 1,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 2,
+            "event": "picked"
+          },
+          "binders": [
+            "file"
+          ],
+          "policy": {
+            "kind": "cancel_previous"
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "call_behavior",
+              "scope": "station",
+              "behavior": 2,
+              "action": "clear",
+              "args": [],
+              "src": [
+                2850,
+                2861
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 4,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "bool",
+                "value": false
+              },
+              "src": [
+                2868,
+                2892
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "interp",
+                "parts": [
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "field",
+                      "base": {
+                        "op": "binder",
+                        "name": "file"
+                      },
+                      "field": "name"
+                    }
+                  },
+                  {
+                    "part": "lit",
+                    "text": " from "
+                  },
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "call_builtin",
+                      "name": "format_time",
+                      "args": [
+                        {
+                          "op": "coalesce",
+                          "lhs": {
+                            "op": "field",
+                            "base": {
+                              "op": "binder",
+                              "name": "file"
+                            },
+                            "field": "modified"
+                          },
+                          "rhs": {
+                            "op": "call_builtin",
+                            "name": "now",
+                            "args": []
+                          }
+                        },
+                        {
+                          "op": "string",
+                          "value": "YYYY-MM-DD HH:mm"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              },
+              "src": [
+                2899,
+                2995
+              ]
+            },
+            {
+              "act": "when",
+              "branches": [
+                {
+                  "conditions": [
+                    {
+                      "expr": {
+                        "op": "un_op",
+                        "operator": "not",
+                        "expr": {
+                          "op": "call_builtin",
+                          "name": "ends_with",
+                          "args": [
+                            {
+                              "op": "call_builtin",
+                              "name": "lower",
+                              "args": [
+                                {
+                                  "op": "field",
+                                  "base": {
+                                    "op": "binder",
+                                    "name": "file"
+                                  },
+                                  "field": "name"
+                                }
+                              ]
+                            },
+                            {
+                              "op": "string",
+                              "value": ".csv"
+                            }
+                          ]
+                        }
+                      },
+                      "pattern": null
+                    }
+                  ],
+                  "body": [
+                    {
+                      "act": "stop",
+                      "src": [
+                        3057,
+                        3061
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                3002,
+                3069
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 2,
+                "action": "read",
+                "args": [
+                  {
+                    "op": "binder",
+                    "name": "file"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "count"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "interp",
+                        "parts": [
+                          {
+                            "part": "expr",
+                            "expr": {
+                              "op": "field",
+                              "base": {
+                                "op": "binder",
+                                "name": "file"
+                              },
+                              "field": "name"
+                            }
+                          },
+                          {
+                            "part": "lit",
+                            "text": ": "
+                          },
+                          {
+                            "part": "expr",
+                            "expr": {
+                              "op": "binder",
+                              "name": "count"
+                            }
+                          },
+                          {
+                            "part": "lit",
+                            "text": " lines"
+                          }
+                        ]
+                      },
+                      "src": [
+                        3126,
+                        3174
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 4,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "bool",
+                        "value": true
+                      },
+                      "src": [
+                        3205,
+                        3228
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "field",
+                        "base": {
+                          "op": "binder",
+                          "name": "e"
+                        },
+                        "field": "message"
+                      },
+                      "src": [
+                        3239,
+                        3268
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                3076,
+                3286
+              ]
+            }
+          ],
+          "src": [
+            2804,
+            3292
+          ]
+        },
+        {
+          "id": 2,
+          "label": "copy",
+          "trigger": {
+            "kind": "widget",
+            "widget": 3,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "let",
+              "name": "files",
+              "value": {
+                "op": "local",
+                "slot": 1
+              },
+              "src": [
+                3341,
+                3365
+              ]
+            },
+            {
+              "act": "for",
+              "binder": "f",
+              "iterable": {
+                "op": "binder",
+                "name": "files"
+              },
+              "body": [
+                {
+                  "act": "match",
+                  "scrutinee": {
+                    "op": "await_behavior",
+                    "scope": "station",
+                    "behavior": 1,
+                    "action": "save",
+                    "args": [
+                      {
+                        "op": "binder",
+                        "name": "f"
+                      },
+                      {
+                        "op": "field",
+                        "base": {
+                          "op": "binder",
+                          "name": "f"
+                        },
+                        "field": "name"
+                      }
+                    ]
+                  },
+                  "arms": [
+                    {
+                      "pat": {
+                        "pat": "construct",
+                        "ctor": "Ok",
+                        "args": [
+                          {
+                            "pat": "bind",
+                            "name": "name"
+                          }
+                        ]
+                      },
+                      "body": [
+                        {
+                          "act": "call_singleton",
+                          "singleton": "log",
+                          "action": "info",
+                          "args": [
+                            {
+                              "op": "interp",
+                              "parts": [
+                                {
+                                  "part": "lit",
+                                  "text": "Copied "
+                                },
+                                {
+                                  "part": "expr",
+                                  "expr": {
+                                    "op": "field",
+                                    "base": {
+                                      "op": "binder",
+                                      "name": "f"
+                                    },
+                                    "field": "name"
+                                  }
+                                },
+                                {
+                                  "part": "lit",
+                                  "text": " as "
+                                },
+                                {
+                                  "part": "expr",
+                                  "expr": {
+                                    "op": "binder",
+                                    "name": "name"
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "src": [
+                            3457,
+                            3494
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "pat": {
+                        "pat": "construct",
+                        "ctor": "Err",
+                        "args": [
+                          {
+                            "pat": "bind",
+                            "name": "e"
+                          }
+                        ]
+                      },
+                      "body": [
+                        {
+                          "act": "call_singleton",
+                          "singleton": "toast",
+                          "action": "error",
+                          "args": [
+                            {
+                              "op": "interp",
+                              "parts": [
+                                {
+                                  "part": "expr",
+                                  "expr": {
+                                    "op": "field",
+                                    "base": {
+                                      "op": "binder",
+                                      "name": "f"
+                                    },
+                                    "field": "name"
+                                  }
+                                },
+                                {
+                                  "part": "lit",
+                                  "text": " was not copied: "
+                                },
+                                {
+                                  "part": "expr",
+                                  "expr": {
+                                    "op": "field",
+                                    "base": {
+                                      "op": "binder",
+                                      "name": "e"
+                                    },
+                                    "field": "message"
+                                  }
+                                }
+                              ]
+                            }
+                          ],
+                          "src": [
+                            3529,
+                            3580
+                          ]
+                        },
+                        {
+                          "act": "stop",
+                          "src": [
+                            3593,
+                            3597
+                          ]
+                        }
+                      ]
+                    }
+                  ],
+                  "src": [
+                    3397,
+                    3619
+                  ]
+                }
+              ],
+              "src": [
+                3372,
+                3627
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 1,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "list",
+                "items": []
+              },
+              "src": [
+                3634,
+                3655
+              ]
+            },
+            {
+              "act": "call_singleton",
+              "singleton": "toast",
+              "action": "success",
+              "args": [
+                {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Copied to the archive: "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "call_builtin",
+                        "name": "len",
+                        "args": [
+                          {
+                            "op": "binder",
+                            "name": "files"
+                          }
+                        ]
+                      }
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                3662,
+                3714
+              ]
+            }
+          ],
+          "src": [
+            3298,
+            3720
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/log_files.gembarq"
+  }
+}

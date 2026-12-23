@@ -388,7 +388,8 @@ button.tree-chip:hover:not(:disabled) { color: var(--st-accent); border-color: v
 .project-tree .twisty:hover:not(:disabled) { background: none; color: var(--st-fg); }
 .project-tree .label { flex: 1; min-width: 0; height: 26px; min-height: 0; border: none; background: none; padding: 0 6px 0 2px; justify-content: flex-start; gap: 7px; text-align: left; overflow: hidden; color: var(--st-fg); font-size: 12.5px; }
 .project-tree .label:hover:not(:disabled) { background: none; }
-.project-tree .label .text { overflow: hidden; text-overflow: ellipsis; }
+/* A long name first takes the room of the type behind it. */
+.project-tree .label .text { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .project-tree .tree-icon { display: inline-grid; place-items: center; width: 16px; color: var(--st-subtle); flex-shrink: 0; }
 .project-tree .tree-icon.glyph { font-size: 11px; color: var(--st-accent); opacity: 0.85; }
 .project-tree .kind-station > .label .tree-icon { color: var(--st-accent); }
@@ -399,7 +400,7 @@ button.tree-chip:hover:not(:disabled) { color: var(--st-accent); border-color: v
 .project-tree .heading .count { font-size: 10px; font-weight: 600; letter-spacing: 0; color: var(--st-subtle); background: var(--st-raised); border-radius: 8px; padding: 0 5px; line-height: 15px; }
 .project-tree .tree-add { margin-left: auto; margin-right: 4px; width: 22px; height: 22px; opacity: 0.55; }
 .project-tree .row:hover .tree-add, .project-tree .tree-add:focus-visible { opacity: 1; }
-.project-tree .detail { color: var(--st-subtle); margin-left: auto; padding-left: 8px; font-family: var(--st-mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; flex-shrink: 1; }
+.project-tree .detail { color: var(--st-subtle); margin-left: auto; padding-left: 8px; font-family: var(--st-mono); font-size: 11px; overflow: hidden; text-overflow: ellipsis; flex: 0 1000 auto; min-width: 5em; text-align: right; }
 
 /* ---------------------------------------------------------------- code view */
 .text-pane { min-width: 0; min-height: 0; overflow: hidden; }
@@ -609,7 +610,10 @@ button.tree-chip:hover:not(:disabled) { color: var(--st-accent); border-color: v
 .stage.can-pan .frame { pointer-events: none; }
 .stage.zoomed { padding: 120px; }
 .frame { transform-origin: top left; overflow: hidden; border-radius: 4px; box-shadow: 0 0 0 1px var(--st-border-strong), 0 12px 32px rgb(0 0 0 / 0.35); }
-.frame .gembarq-root { min-height: 100%; }
+.frame-app { display: grid; min-height: 100%; }
+.frame .gembarq-root { min-height: 100%; min-width: 0; }
+.fold { position: absolute; left: 0; right: 0; height: 0; border-top: 2px dashed var(--st-accent); pointer-events: none; }
+.fold > span { position: absolute; right: 0; bottom: 0; padding: 2px 8px; border-radius: 6px 0 0; background: var(--st-accent); color: #fff; font-size: 11px; font-weight: 600; }
 .frame [data-widget-id] { cursor: default; }
 .frame .gembarq-grid:empty, .frame .gembarq-flex:empty, .frame .gembarq-panel:empty { min-height: 48px; outline: 1px dashed #5c6470; }
 .sel-box { position: absolute; pointer-events: none; outline: 2px solid var(--st-accent); outline-offset: 0; border-radius: 2px; }
@@ -636,7 +640,7 @@ button.blank-piece:hover:not(:disabled) { border-color: var(--st-accent); backgr
 button.blank-piece.first { border-color: var(--st-accent); background: var(--st-accent-soft); }
 .blank-or { display: flex; align-items: center; gap: 12px; width: 100%; margin: 20px 0 10px !important; color: var(--st-muted); font-size: 12px !important; }
 .blank-or::before, .blank-or::after { content: ""; flex: 1; height: 1px; background: var(--st-border); }
-.blank-screen .pic-cards { width: 100%; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.blank-screen .pic-cards { width: 100%; grid-template-columns: repeat(auto-fit, minmax(108px, 1fr)); }
 .blank-screen .pic-card b { text-align: center; }
 
 /* The ring that shows where to click (A-53). It never takes a click. */

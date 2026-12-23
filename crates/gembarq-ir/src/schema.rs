@@ -884,6 +884,14 @@ pub enum IrExpr {
         /// Station-local widget ID.
         widget: u32,
     },
+    /// Reference to a behavior passed to a widget prop typed `Behavior<Kind>`
+    /// (`FileList(folder: logs)`, A-60).
+    BehaviorRef {
+        /// Behavior owning scope.
+        scope: IrBehaviorScope,
+        /// Behavior ID within `scope`.
+        behavior: u32,
+    },
     /// Reference to an SSE endpoint passed as `HttpStream.source`.
     SseEndpoint {
         /// API ID.

@@ -51,6 +51,24 @@
     return String(idx);
   }
 
+  /** Titles and cells may use values of the screen, so they are worked out again at every change. */
+  function shown(col: IrWidget, prop: string): RuntimeValue | undefined {
+    void rev;
+    const expr = col.props[prop];
+    return expr ? runtime.evalPureExpr(expr) : undefined;
+  }
+
+  function cell(col: IrWidget, prop: string, row: RuntimeValue): RuntimeValue | undefined {
+    void rev;
+    const expr = col.props[prop];
+    return expr ? runtime.evalExprWithRow(expr, row) : undefined;
+  }
+
+  function alignStyle(col: IrWidget): string {
+    const align = asText(shown(col, "align"));
+    return align ? `text-align:${align};` : "";
+  }
+
   function handleScroll(ev: Event) {
     const el = ev.currentTarget as HTMLElement;
     scrollTop = el.scrollTop;
@@ -74,9 +92,9 @@
     <thead>
       <tr>
         {#each columns as col (col.id)}
-          {@const title = col.props["title"] ? asText(runtime.evalPureExpr(col.props["title"])) : ""}
-          {@const width = col.props["width"] ? asNumber(runtime.evalPureExpr(col.props["width"]), 0) : 0}
-          <th style={width > 0 ? `width:calc(${width}px * var(--gembarq-scale));` : undefined}>{title}</th>
+          {@const title = asText(shown(col, "title"))}
+          {@const width = asNumber(shown(col, "width"), 0)}
+          <th style={`${alignStyle(col)}${width > 0 ? `width:calc(${width}px * var(--gembarq-scale));` : ""}` || undefined}>{title}</th>
         {/each}
       </tr>
     </thead>
@@ -94,10 +112,9 @@
           onclick={() => handleRowClick(row)}
         >
           {#each columns as col (col.id)}
-            {@const cellVal = col.props["value"] ? asText(runtime.evalExprWithRow(col.props["value"], row)) : ""}
-            {@const cellTone = col.props["tone"] ? enumVariantLower(runtime.evalExprWithRow(col.props["tone"], row), "neutral") : "neutral"}
-            {@const align = col.props["align"] ? asText(runtime.evalPureExpr(col.props["align"])) : undefined}
-            <td style={align ? `text-align:${align};` : undefined}>
+            {@const cellVal = asText(cell(col, "value", row))}
+            {@const cellTone = enumVariantLower(cell(col, "tone", row), "neutral")}
+            <td style={alignStyle(col) || undefined}>
               <span class="gembarq-cell-tone" data-tone={cellTone}>{cellVal}</span>
             </td>
           {/each}

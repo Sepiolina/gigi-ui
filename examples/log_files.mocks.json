@@ -1,0 +1,15 @@
+{
+  "scenarios": {
+    "default": {}
+  },
+  "folders": {
+    "tester_logs": {
+      "SN-0007.csv": "Tester,TB-03\nOperator,1042\n\nTime,Step,Value,Unit,Result\n2026-12-01 08:41:02,Supply voltage,12.08,V,Pass\n2026-12-01 08:41:05,Idle current,0.52,A,Pass\n2026-12-01 08:41:09,Contact resistance,48.1,mOhm,Fail\n2026-12-01 08:41:13,Insulation,512,MOhm,Pass\n",
+      "SN-0006.csv": "Tester,TB-03\nOperator,1042\n\nTime,Step,Value,Unit,Result\n2026-12-01 08:21:02,Supply voltage,12.11,V,Pass\n2026-12-01 08:21:05,Idle current,0.49,A,Pass\n2026-12-01 08:21:09,Contact resistance,8.4,mOhm,Pass\n2026-12-01 08:21:13,Insulation,498,MOhm,Pass\n",
+      "tester.log": "08:15:00 Tester TB-03 ready\n08:21:01 SN-0006 started\n08:21:14 SN-0006 PASS\n08:41:01 SN-0007 started\n08:41:09 ERROR contact resistance above 20 mOhm\n08:41:14 SN-0007 FAIL\n",
+      "line2/SN-0101.csv": "Time;Step;Value;Unit;Result\n2026-12-01 07:55:02;Supply voltage;11,98;V;Pass\n2026-12-01 07:55:05;Idle current;0,55;A;Pass\n",
+      "line2/SN-0100.csv": "Serial;Verdict\nSN-0100;Pass\n"
+    },
+    "log_archive": {}
+  }
+}

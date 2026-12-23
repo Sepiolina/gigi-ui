@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "include": ["src/**/*.ts", "src/**/*.d.ts", "src/**/*.svelte", "../../packages/studio-ide/src/gembarq-wasm-web.d.ts"],
+  "exclude": ["src/**/*.test.ts", "src/test-utils.ts"]
+}

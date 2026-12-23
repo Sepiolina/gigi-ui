@@ -30,15 +30,17 @@ export function triggerLook(src: string, view: ViewModel, station: StationView |
   if (trig === "scan") return look("scan", "device");
   if (trig === "hotkey") return look("keyboard", "press");
   if (kind === "HttpStream") return look("server", "server");
+  if (kind === "Folder" || kind === "FileWatcher") return look("folder", "device");
   if (kind) return look("behavior", "device");
   const widget = station ? eachWidget(station.widgets).find((w) => w.id === target)?.kind : undefined;
   if (widget === "FileDropZone") return look("download", "device");
+  if (widget === "FileList" || widget === "FileField") return look("folder", "press");
   return trig === "click" ? look("press", "press") : widget ? look("field", "press") : look("events", "flow");
 }
 
 /** What an action does, from its source. */
 export function actionLook(src: string): Look {
-  const s = src.trim().replace(/^await\s+/, "");
+  const s = src.trim().replace(/^(?:let\s+_\w*\s*=\s*)?await\s+/, "");
   if (/^set\b|^[\w.]+\s*[+-]=/.test(s)) return look("pencil", "value");
   if (/^reset\b/.test(s)) return look("restart", "value");
   if (/^goto\b/.test(s)) return look("goto", "screen");
@@ -50,7 +52,10 @@ export function actionLook(src: string): Look {
   const popup = alertCall(src)?.action;
   if (popup) return popup === "show" || popup === "ask" ? look("popup", "message") : look("lock", "message");
   if (/^let\b/.test(s)) return look("type", "value");
-  if (/^match\s+await\s+\w+\.(add|export)\(/.test(s) || /^\w+\.(add|export)\(/.test(s)) return look("disk", "device");
+  // Servers start with a capital: `Mes.add(…)` is not a record saved on the PC.
+  if (/^(?:match\s+await\s+)?[a-z_]\w*\.(add|export|save|save_text)\(/.test(s)) return look("disk", "device");
+  if (/^(?:match\s+await\s+)?[a-z_]\w*\.(refresh|choose|use_default|read|read_text)\(/.test(s)) return look("folder", "device");
+  if (/^match\s+await\s+[a-z_]\w*\./.test(s)) return look("behavior", "device");
   if (/^match\s+await/.test(s)) return look("server", "server");
   return look("behavior", "device");
 }

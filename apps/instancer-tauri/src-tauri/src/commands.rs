@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use gembarq_host::folders::{FolderListSpec, FolderPage};
 use gembarq_host::http::result_to_wire;
 use gembarq_host::instancer::{
     DocumentInfo, DocumentSource, DropEvent, Instancer, PackageInfo, PkgUpdate, SaveOutcome,
@@ -226,16 +227,18 @@ pub async fn dialog_save_as<R: Runtime>(
     }
 }
 
-/// Reads a handle as text, capped at `max_bytes`.
+/// Reads a handle as text, capped at `max_bytes`. `old_page` names the code page for text that is
+/// not Unicode.
 #[tauri::command]
 pub async fn file_read_text(
     host: Host<'_>,
     file_id: String,
     max_bytes: u64,
+    old_page: Option<String>,
 ) -> Result<String, String> {
     let st = instancer(&host)?;
     st.scopes
-        .read_text(&file_id, max_bytes)
+        .read_text(&file_id, max_bytes, old_page.as_deref())
         .await
         .map_err(|e| e.to_string())
 }
@@ -377,6 +380,67 @@ pub struct TextFileSpec {
     scope_id: String,
     name: String,
     text: String,
+}
+
+/// The newest files of a folder from `[folders]`, or of the one the operator chose (A-60).
+#[tauri::command]
+pub async fn folder_list(host: Host<'_>, spec: FolderListSpec) -> Result<FolderPage, String> {
+    let st = instancer(&host)?;
+    tokio::task::spawn_blocking(move || st.folders.list(&spec))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Lets the operator point at another folder in the native dialog. `false` when they closed it
+/// without choosing.
+#[tauri::command]
+pub async fn folder_choose<R: Runtime>(
+    app: AppHandle<R>,
+    host: Host<'_>,
+    folder: String,
+) -> Result<bool, String> {
+    let st = instancer(&host)?;
+    if !st.folders.can_choose(&folder) {
+        return Err("this PC does not allow another folder here".into());
+    }
+    let mut dialog = app.dialog().file();
+    if let Some(dir) = st.folders.start_dir(&folder) {
+        dialog = dialog.set_directory(dir);
+    }
+    let (tx, rx) = tokio::sync::oneshot::channel();
+    dialog.pick_folder(move |p| {
+        let _ = tx.send(p.and_then(into_path));
+    });
+    let Some(path) = rx.await.ok().flatten() else {
+        return Ok(false);
+    };
+    st.folders
+        .set_chosen(&folder, path)
+        .map(|()| true)
+        .map_err(|e| e.to_string())
+}
+
+/// Goes back to the folder from `instancer.toml`.
+#[tauri::command]
+pub fn folder_default(host: Host<'_>, folder: String) -> Result<(), String> {
+    instancer(&host)?.folders.use_default(&folder);
+    Ok(())
+}
+
+/// Copies a file handle into a folder and returns the name it got. Never replaces a file.
+#[tauri::command]
+pub async fn folder_save(
+    host: Host<'_>,
+    folder: String,
+    file_id: String,
+    name: String,
+) -> Result<String, String> {
+    let st = instancer(&host)?;
+    tokio::task::spawn_blocking(move || st.folders.save(&folder, &file_id, &name))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
 }
 
 /// Keeps `text` as a file of the scope for a later `dialog_save_as` (record exports, A-44).

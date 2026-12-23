@@ -62,7 +62,7 @@ After cloning, run `pnpm install`.
 | Run Studio in a browser | `pnpm dev` (http://localhost:1430; rebuilds the WASM when Rust changes) |
 | Build the WASM engine | `pnpm wasm` |
 | Everything CI checks | `pnpm run ci` (pick jobs: `pnpm run ci -- rust web`; list: `pnpm run ci -- --list`) |
-| TypeScript checks | `pnpm typecheck`, `pnpm lint`, `pnpm test` |
+| TypeScript and Svelte checks | `pnpm typecheck` (`tsc` and `svelte-check`), `pnpm lint`, `pnpm test` |
 | One package's tests | `pnpm --filter @gembarq/studio-ide test` (or `cd packages/<pkg> && npx vitest run <file>`) |
 | Rust | `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test -p <crate>` |
 | Playwright | `pnpm e2e` (stop any `vite preview` on port 1430 first) |

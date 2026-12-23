@@ -17,7 +17,7 @@ import {
   type RunStep,
 } from "@gembarq/runtime-core";
 import { callDetail, type CallDetail } from "./call-detail.js";
-import { sampleAnswer } from "./sample-mocks.js";
+import { sampleFile, sampleAnswer } from "./sample-mocks.js";
 
 /**
  * Live Preview session (RFC-001 §8.5): the app's IR running on `GembarqRuntime` with a
@@ -249,6 +249,7 @@ export class PreviewSession {
         ? { initialScenario: load.scenario }
         : {}),
       sample: (api, endpoint) => sampleAnswer(this.load.ir, api, endpoint),
+      sampleFile: (name) => sampleFile(this.load.ir, name),
       ...(send ? { live: route } : {}),
       ...(opts.asset ? { asset: opts.asset } : {}),
     });
@@ -437,6 +438,9 @@ export class PreviewSession {
       case "dialog":
         this.push("mock", { kind: "mock:dialog", detail: a.detail });
         break;
+      case "folder":
+        this.push("mock", { kind: "mock:folder", detail: a.detail });
+        break;
       case "records":
         this.push("mock", { kind: "mock:records", detail: a.detail });
         break;
@@ -508,6 +512,7 @@ export class PreviewSession {
       const names = text.split(",").map((n) => n.trim()).filter(Boolean);
       return names.map((n) => makeFileValue(this.file(n))) as unknown as RuntimeValue;
     }
+    if (trigger.kind === "widget" && (trigger.event === "picked" || trigger.event === "file_opened") && i === 0) return makeFileValue(this.file(text.trim()));
     const t = text.trim();
     if (t === "") return null;
     try {
@@ -534,7 +539,7 @@ export class PreviewSession {
   }
 
   private file(name: string): FileHandle {
-    return this.host.listFiles().find((f) => f.name === name) ?? this.host.registerVirtualFile(name, "");
+    return this.host.listFiles().find((f) => f.name === name) ?? this.host.folders.named(name) ?? this.host.registerVirtualFile(name, "");
   }
 
   /** Runs a simulator command. Returns why nothing happened, or `null`. */

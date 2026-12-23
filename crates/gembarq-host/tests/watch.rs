@@ -84,7 +84,7 @@ async fn reports_stable_files(mode: WatchMode) {
     assert_eq!(ready.size, 24);
     assert_eq!(
         scopes
-            .read_text(&ready.id, 100)
+            .read_text(&ready.id, 100, None)
             .await
             .unwrap()
             .lines()

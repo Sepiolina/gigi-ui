@@ -618,6 +618,13 @@ impl<'a> TypeChecker<'a> {
             self.check_record_store(owner, bid, bdef);
             return;
         }
+        if bdef.kind == "CsvReader" {
+            self.check_csv_reader(bdef);
+            return;
+        }
+        if bdef.kind == "Folder" {
+            self.check_folder_name(bdef);
+        }
 
         for (pname, eid, prange) in &bdef.props {
             // Special handling for HttpStream.source (must reference an SSE endpoint)
@@ -767,6 +774,77 @@ impl<'a> TypeChecker<'a> {
             }
         }
         self.store_row_tys.insert((owner, bid), row);
+    }
+
+    /// `Folder.folder` (A-60): a plain name, so every client PC can say where that folder is.
+    fn check_folder_name(&mut self, bdef: &BehaviorDef) {
+        let Some((_, eid, prange)) = bdef.props.iter().find(|(n, _, _)| n == "folder") else {
+            return;
+        };
+        if let ExprKind::StringLit { raw, interps, .. } = &self.hir.exprs[*eid].kind
+            && interps.is_empty()
+            && is_plain_store_name(raw)
+        {
+            return;
+        }
+        self.diagnostics.push(
+            Diagnostic::error(
+                DiagnosticCode::E2053,
+                *prange,
+                "'folder' must be a plain name in quotes, such as \"tester_logs\"",
+            )
+            .with_help(
+                "It is a name, not a path. Each client PC says where the folder is, under [folders] in instancer.toml.",
+            ),
+        );
+    }
+
+    /// `CsvReader` (A-60): `rows` is a state list of records whose fields a cell can fill.
+    fn check_csv_reader(&mut self, bdef: &BehaviorDef) {
+        let ctx = CheckCtx::pure_reactive();
+        for (pname, eid, prange) in &bdef.props {
+            if pname != "rows" {
+                let expected = self
+                    .registry
+                    .behavior(&bdef.kind)
+                    .and_then(|d| d.props.get(pname))
+                    .map(|p| parse_descriptor_ty(&p.ty));
+                let ty = self.check_expr(*eid, expected.as_ref(), &ctx);
+                if let Some(exp) = expected {
+                    self.expect_assignable(&ty, &exp, self.hir.exprs[*eid].range);
+                }
+                continue;
+            }
+            let ty = self.check_expr(*eid, None, &ctx);
+            let message = match &ty {
+                Ty::Error => continue,
+                _ if !self.is_state_place(*eid) => {
+                    "'rows' must be a 'local' or 'global' field that holds a list of records, such as local.results".to_string()
+                }
+                Ty::List(elem) => match &**elem {
+                    Ty::Record(fields) => {
+                        match fields.iter().find(|(_, t)| !fits_in_a_cell(t)) {
+                            None => continue,
+                            Some((name, t)) => format!(
+                                "the field '{name}' cannot come from a column: a cell is text, a number, yes or no, a time or one word of an enum, not '{}'",
+                                t.display(self.hir)
+                            ),
+                        }
+                    }
+                    Ty::Error => continue,
+                    _ => format!(
+                        "'rows' must hold a list of records (List<{{ ... }}>), found '{}'",
+                        ty.display(self.hir)
+                    ),
+                },
+                _ => format!(
+                    "'rows' must hold a list of records (List<{{ ... }}>), found '{}'",
+                    ty.display(self.hir)
+                ),
+            };
+            self.diagnostics
+                .push(Diagnostic::error(DiagnosticCode::E2053, *prange, message));
+        }
     }
 
     /// Whether `eid` is a writable state place (`local.x`, `global.x`, or a field path under one).
@@ -973,7 +1051,7 @@ impl<'a> TypeChecker<'a> {
                 }
             },
             TriggerTarget::Change(place) => {
-                let ty = self.place_type(place);
+                let ty = self.place_type(place, range);
                 vec![ty.clone(), ty]
             }
             TriggerTarget::AppBehavior { behavior, event } => {
@@ -1100,7 +1178,7 @@ impl<'a> TypeChecker<'a> {
                 false
             }
             StmtKind::Set { place, op, value } => {
-                let place_ty = self.place_type(place);
+                let place_ty = self.place_type(place, stmt.range);
                 match op.as_str() {
                     "=" => {
                         let val_ty = self.check_expr(*value, Some(&place_ty), ctx);
@@ -1155,7 +1233,10 @@ impl<'a> TypeChecker<'a> {
                 }
                 false
             }
-            StmtKind::Reset { .. } => false,
+            StmtKind::Reset { place } => {
+                self.place_type(place, stmt.range);
+                false
+            }
             StmtKind::Let { name, ty, value } => {
                 let declared = ty.as_ref().map(|tr| resolve_type_ref(self.hir, tr));
                 let val_ty = self.check_expr(*value, declared.as_ref(), ctx);
@@ -1257,7 +1338,7 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
-    fn place_type(&mut self, place: &PlaceTarget) -> Ty {
+    fn place_type(&mut self, place: &PlaceTarget, range: TextRange) -> Ty {
         let (mut cur_ty, fields) = match place {
             PlaceTarget::Global { slot, fields } => {
                 (self.table.global_tys[slot.as_usize()].clone(), fields)
@@ -1268,17 +1349,45 @@ impl<'a> TypeChecker<'a> {
             PlaceTarget::Error => return Ty::Error,
         };
         for f in fields {
-            match cur_ty {
-                Ty::Record(ref map) => {
-                    if let Some(ft) = map.get(f) {
-                        cur_ty = ft.clone();
-                    } else {
+            cur_ty = match cur_ty {
+                Ty::Record(map) => match map.get(f) {
+                    Some(ft) => ft.clone(),
+                    None => {
+                        let help =
+                            match crate::diag::did_you_mean(f, map.keys().map(String::as_str)) {
+                                Some(best) => format!("Did you mean `.{best}`?"),
+                                None => {
+                                    let known: Vec<&str> = map.keys().map(String::as_str).collect();
+                                    format!("Its fields are: {}.", known.join(", "))
+                                }
+                            };
+                        self.diagnostics.push(
+                            Diagnostic::error(
+                                DiagnosticCode::E2002,
+                                range,
+                                format!("record has no field '{f}'"),
+                            )
+                            .with_help(help),
+                        );
                         return Ty::Error;
                     }
-                }
+                },
                 Ty::Error => return Ty::Error,
-                _ => return Ty::Error,
-            }
+                other => {
+                    let mut d = Diagnostic::error(
+                        DiagnosticCode::E2002,
+                        range,
+                        format!("type '{}' has no field '{f}'", other.display(self.hir)),
+                    );
+                    if matches!(other, Ty::Opt(_)) {
+                        d = d.with_help(
+                            "It can be empty. Set the whole record instead, or `match` it first.",
+                        );
+                    }
+                    self.diagnostics.push(d);
+                    return Ty::Error;
+                }
+            };
         }
         cur_ty
     }
@@ -1359,7 +1468,22 @@ impl<'a> TypeChecker<'a> {
                 ResolvedSymbol::Widget(_) if matches!(unwrap_opt(expected), Some(Ty::Widget)) => {
                     Ty::Widget
                 }
-                _ => Ty::Error,
+                // So is a behavior, where a descriptor expects `Behavior<Kind>` (A-60).
+                ResolvedSymbol::AppBehavior(bid)
+                    if matches!(unwrap_opt(expected), Some(Ty::Behavior(_))) =>
+                {
+                    Ty::Behavior(self.hir.app_behaviors[*bid].kind.clone())
+                }
+                ResolvedSymbol::StationBehavior(bid)
+                    if matches!(unwrap_opt(expected), Some(Ty::Behavior(_))) =>
+                {
+                    Ty::Behavior(self.hir.station_behaviors[*bid].kind.clone())
+                }
+                ResolvedSymbol::Error => Ty::Error,
+                other => {
+                    self.not_a_value(other, range);
+                    Ty::Error
+                }
             },
             ExprKind::Field { base, field } => self.check_field_expr(*base, field, range, ctx),
             ExprKind::Call { callee, args } => {
@@ -1651,6 +1775,23 @@ impl<'a> TypeChecker<'a> {
                 let kind = &self.hir.station_behaviors[*bid].kind;
                 return self.behavior_expr_ty(kind, field, range);
             }
+            ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => {
+                self.widget_has_no(*wid, field, range);
+                return Ty::Error;
+            }
+            ExprKind::Symbol(ResolvedSymbol::Singleton(name)) => {
+                self.diagnostics.push(
+                    Diagnostic::error(
+                        DiagnosticCode::E2002,
+                        range,
+                        format!("'{name}.{field}' is something to do, not a value"),
+                    )
+                    .with_help(format!(
+                        "Write what to say in brackets: `{name}.{field}(…)`."
+                    )),
+                );
+                return Ty::Error;
+            }
             _ => {}
         }
 
@@ -1682,6 +1823,8 @@ impl<'a> TypeChecker<'a> {
                 "name" => Ty::String,
                 "size" => Ty::Int,
                 "mime" => Ty::Opt(Box::new(Ty::String)),
+                "modified" => Ty::Opt(Box::new(Ty::Timestamp)),
+                "folder" => Ty::String,
                 _ => {
                     self.diagnostics.push(Diagnostic::error(
                         DiagnosticCode::E2002,
@@ -1703,16 +1846,100 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
+    /// A name that cannot stand where a value is wanted, such as `now` without its brackets.
+    fn not_a_value(&mut self, sym: &ResolvedSymbol, range: TextRange) {
+        let (what, help) = match sym {
+            ResolvedSymbol::BuiltinFunction(name) => (
+                format!("'{name}' is a function"),
+                format!("Call it with brackets: `{name}(…)`."),
+            ),
+            ResolvedSymbol::BuiltinConstructor(name) => (
+                format!("'{name}' needs a value"),
+                format!("Write it in brackets: `{name}(…)`."),
+            ),
+            ResolvedSymbol::Widget(wid) => {
+                let w = &self.hir.widgets[*wid];
+                (
+                    format!(
+                        "'{}' is a {} on the screen",
+                        w.id.as_deref().unwrap_or(""),
+                        w.kind
+                    ),
+                    "Use the value it is bound to, such as `local.name`.".to_string(),
+                )
+            }
+            ResolvedSymbol::EventLabel(..) => (
+                "this is the name of an event".to_string(),
+                "Events only have `.busy`.".to_string(),
+            ),
+            ResolvedSymbol::AppBehavior(bid) => self.behavior_words(&self.hir.app_behaviors[*bid]),
+            ResolvedSymbol::StationBehavior(bid) => {
+                self.behavior_words(&self.hir.station_behaviors[*bid])
+            }
+            ResolvedSymbol::Singleton(name) => (
+                format!("'{name}' is something to use"),
+                format!("Say what it should do, such as `{name}.…(…)`."),
+            ),
+            ResolvedSymbol::Api(_) => (
+                "this is the name of a server".to_string(),
+                "Name one of its requests: `await Api.request(…)`.".to_string(),
+            ),
+            _ => return,
+        };
+        self.diagnostics.push(
+            Diagnostic::error(DiagnosticCode::E2001, range, format!("{what}, not a value"))
+                .with_help(help),
+        );
+    }
+
+    fn behavior_words(&self, b: &BehaviorDef) -> (String, String) {
+        let known: Vec<String> = self
+            .registry
+            .behavior(&b.kind)
+            .map(|d| d.expressions.keys())
+            .into_iter()
+            .flatten()
+            .map(|e| format!("`{}.{e}`", b.name))
+            .collect();
+        (
+            format!("'{}' is a {}", b.name, b.kind),
+            if known.is_empty() {
+                "It has no values to read.".to_string()
+            } else {
+                format!("It has these values: {}.", known.join(", "))
+            },
+        )
+    }
+
+    fn widget_has_no(&mut self, wid: WidgetId, field: &str, range: TextRange) {
+        let w = &self.hir.widgets[wid];
+        let kind = &w.kind;
+        self.diagnostics.push(
+            Diagnostic::error(
+                DiagnosticCode::E2002,
+                range,
+                format!("a {kind} has no '{field}' to use here"),
+            )
+            .with_help(
+                "Widgets show values and start events. Change the value the widget shows, such as `local.name`.",
+            ),
+        );
+    }
+
     fn behavior_expr_ty(&mut self, kind: &str, field: &str, range: TextRange) -> Ty {
         if let Some(desc) = self.registry.behavior(kind) {
             if let Some(expr_desc) = desc.expressions.get(field) {
                 return parse_descriptor_ty(&expr_desc.ty);
             }
-            self.diagnostics.push(Diagnostic::error(
+            let mut d = Diagnostic::error(
                 DiagnosticCode::E2002,
                 range,
                 format!("behavior '{kind}' has no readable property '{field}'"),
-            ));
+            );
+            if desc.actions.contains_key(field) {
+                d = d.with_help(format!("`{field}` is an action: write `{field}(…)`."));
+            }
+            self.diagnostics.push(d);
         }
         Ty::Error
     }
@@ -1891,6 +2118,13 @@ impl<'a> TypeChecker<'a> {
                             is_awaited,
                             ctx,
                         )
+                    }
+                    ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => {
+                        self.widget_has_no(*wid, &method_name, range);
+                        for &a in args {
+                            self.check_expr(a, None, ctx);
+                        }
+                        Ty::Error
                     }
                     _ => {
                         // Value method calls (e.g. `Json.get`, `Json.as_string`)
@@ -2666,7 +2900,18 @@ struct ActionOwner<'a> {
     row_ty: Option<&'a Ty>,
 }
 
-/// `RecordStore.file` names: 1–64 letters, digits, `-` and `_` (A-44). The station uses the
+/// Whether the text of one CSV cell can become a value of this type.
+fn fits_in_a_cell(ty: &Ty) -> bool {
+    match ty {
+        Ty::Opt(inner) => fits_in_a_cell(inner),
+        Ty::String | Ty::Int | Ty::Float | Ty::Bool | Ty::Timestamp | Ty::Enum(_) | Ty::Error => {
+            true
+        }
+        _ => false,
+    }
+}
+
+/// `RecordStore.file` and `Folder.folder` names: 1–64 letters, digits, `-` and `_` (A-44). The station uses the
 /// name as a file name, so nothing that could leave the records folder is allowed.
 fn is_plain_store_name(name: &str) -> bool {
     !name.is_empty()

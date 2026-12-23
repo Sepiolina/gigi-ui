@@ -10,6 +10,11 @@ export interface PropDescriptor {
   readonly required: boolean;
   readonly default: unknown;
   readonly writes: boolean;
+  /** The texts this setting takes, when it is not free text. */
+  readonly values?: readonly string[];
+  /** Smallest and largest number that make sense; milliseconds for a Duration. */
+  readonly min?: number;
+  readonly max?: number;
   /** One-line help Studio shows next to the setting (A-33). */
   readonly doc?: string;
 }
@@ -258,6 +263,81 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "audio"
       ]
     },
+    "CsvReader": {
+      "kind": "CsvReader",
+      "version": 1,
+      "singleton": null,
+      "scopes": [
+        "app",
+        "station"
+      ],
+      "props": {
+        "rows": {
+          "ty": "List<Row>",
+          "required": true,
+          "default": null,
+          "writes": true,
+          "doc": "The list the lines go into, such as local.results. The fields of its type name the columns to read."
+        },
+        "separator": {
+          "ty": "String",
+          "required": false,
+          "default": "auto",
+          "writes": false,
+          "values": [
+            "auto",
+            ",",
+            ";",
+            "tab",
+            "|"
+          ],
+          "doc": "What stands between the columns: \"auto\" finds out, or \",\", \";\", \"tab\" or \"|\"."
+        },
+        "show": {
+          "ty": "Int",
+          "required": false,
+          "default": 5000,
+          "writes": false,
+          "min": 1,
+          "doc": "Most lines to read."
+        }
+      },
+      "triggers": {},
+      "actions": {
+        "clear": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "read": {
+          "args": [
+            {
+              "name": "file",
+              "ty": "File"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<Int, FileError>",
+          "async": true,
+          "idempotent": true
+        }
+      },
+      "expressions": {
+        "count": {
+          "ty": "Int"
+        }
+      },
+      "host_capabilities": [],
+      "noun": {
+        "word": "CSV reader",
+        "also": [
+          "csv",
+          "reader"
+        ]
+      }
+    },
     "FilePicker": {
       "kind": "FilePicker",
       "version": 1,
@@ -345,6 +425,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": "auto",
           "writes": false,
+          "values": [
+            "auto",
+            "native",
+            "poll"
+          ],
           "doc": "\"auto\" (polls network shares, else operating system events), \"native\" or \"poll\"."
         },
         "pattern": {
@@ -404,6 +489,164 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "host_capabilities": [
         "watch"
       ]
+    },
+    "Folder": {
+      "kind": "Folder",
+      "version": 1,
+      "singleton": null,
+      "scopes": [
+        "app",
+        "station"
+      ],
+      "props": {
+        "every": {
+          "ty": "Duration",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "min": 1000,
+          "doc": "Looks for new files again and again, such as 10s. Without it the list is read when the screen opens and when you refresh it."
+        },
+        "folder": {
+          "ty": "String",
+          "required": true,
+          "default": null,
+          "writes": false,
+          "doc": "Name of the folder, such as \"tester_logs\". Each client PC says where it is, under [folders] in instancer.toml. Letters, digits, - and _ only."
+        },
+        "pattern": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Only files whose names match, such as \"*.csv\". Put ; between several: \"*.csv;*.txt\"."
+        },
+        "show": {
+          "ty": "Int",
+          "required": false,
+          "default": 200,
+          "writes": false,
+          "min": 1,
+          "max": 5000,
+          "doc": "How many of the newest files to list."
+        },
+        "subfolders": {
+          "ty": "Bool",
+          "required": false,
+          "default": false,
+          "writes": false,
+          "doc": "Looks in the folders inside it too."
+        }
+      },
+      "triggers": {
+        "error": {
+          "binders": [
+            {
+              "name": "err",
+              "ty": "FileError"
+            }
+          ]
+        }
+      },
+      "actions": {
+        "choose": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Bool",
+          "async": true,
+          "idempotent": true
+        },
+        "read_text": {
+          "args": [
+            {
+              "name": "file",
+              "ty": "File"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<String, FileError>",
+          "async": true,
+          "idempotent": true
+        },
+        "refresh": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Result<Unit, FileError>",
+          "async": true,
+          "idempotent": true
+        },
+        "save": {
+          "args": [
+            {
+              "name": "file",
+              "ty": "File"
+            },
+            {
+              "name": "name",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<String, FileError>",
+          "async": true,
+          "idempotent": false
+        },
+        "save_text": {
+          "args": [
+            {
+              "name": "text",
+              "ty": "String"
+            },
+            {
+              "name": "name",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<String, FileError>",
+          "async": true,
+          "idempotent": false
+        },
+        "use_default": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": true,
+          "idempotent": true
+        }
+      },
+      "expressions": {
+        "busy": {
+          "ty": "Bool"
+        },
+        "chosen": {
+          "ty": "Bool"
+        },
+        "count": {
+          "ty": "Int"
+        },
+        "files": {
+          "ty": "List<File>"
+        },
+        "path": {
+          "ty": "String"
+        },
+        "problem": {
+          "ty": "String"
+        }
+      },
+      "host_capabilities": [
+        "files",
+        "dialog"
+      ],
+      "noun": {
+        "word": "folder",
+        "also": [
+          "files",
+          "logs",
+          "dir"
+        ]
+      }
     },
     "HttpClient": {
       "kind": "HttpClient",
@@ -769,6 +1012,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 100,
           "writes": false,
+          "min": 1,
           "doc": "How many of the newest records the list holds (the file keeps all of them)."
         }
       },
@@ -838,6 +1082,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 50,
           "doc": "Fires again and again at this interval."
         },
         "immediate": {
@@ -990,6 +1235,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "required": false,
       "default": null,
       "writes": false,
+      "min": 1,
+      "max": 24,
       "doc": "Columns this widget takes in a Grid (1–12), or per screen size: { sm: 12, lg: 6 }."
     },
     "tone": {
@@ -1076,6 +1323,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
           "doc": "\"left\", \"center\" or \"right\" (numbers read best right-aligned)."
         },
         "title": {
@@ -1097,6 +1349,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "Width in pixels; leave it out to share the rest."
         }
       },
@@ -1119,6 +1372,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels; longer lists scroll. It is used instead of fill and size."
         },
         "row_key": {
@@ -1198,6 +1452,218 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "word": "drop zone"
       }
     },
+    "FileField": {
+      "kind": "FileField",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "accept": {
+          "ty": "List<String>",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "File types it takes, such as [\".csv\", \".xlsx\"]."
+        },
+        "bind": {
+          "ty": "File?",
+          "required": false,
+          "default": null,
+          "writes": true,
+          "doc": "Where the picked file goes, such as local.report. Its type is File?."
+        },
+        "label": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Text shown with the field."
+        },
+        "placeholder": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Text shown while no file is picked."
+        }
+      },
+      "triggers": {
+        "picked": {
+          "binders": [
+            {
+              "name": "file",
+              "ty": "File"
+            }
+          ]
+        }
+      },
+      "noun": {
+        "word": "file field",
+        "also": [
+          "file"
+        ]
+      },
+      "host_capabilities": [
+        "files",
+        "dialog"
+      ]
+    },
+    "FileList": {
+      "kind": "FileList",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "bind": {
+          "ty": "File?",
+          "required": false,
+          "default": null,
+          "writes": true,
+          "doc": "Where the picked file goes, such as local.file. Its type is File?. A FileView can show it."
+        },
+        "checked": {
+          "ty": "List<File>",
+          "required": false,
+          "default": null,
+          "writes": true,
+          "doc": "Adds boxes to tick several files, such as local.files. Its type is List<File>."
+        },
+        "choose": {
+          "ty": "Bool",
+          "required": false,
+          "default": false,
+          "writes": false,
+          "doc": "Lets the operator point at another folder. A button brings the usual one back."
+        },
+        "empty": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Text shown when there are no files."
+        },
+        "fill": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it."
+        },
+        "folder": {
+          "ty": "Behavior<Folder>",
+          "required": true,
+          "default": null,
+          "writes": false,
+          "doc": "The Folder whose files it lists, by its name in behaviors."
+        },
+        "height": {
+          "ty": "Int",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "min": 1,
+          "doc": "A fixed height in pixels. It is used instead of fill and size."
+        },
+        "search": {
+          "ty": "Bool",
+          "required": false,
+          "default": true,
+          "writes": false,
+          "doc": "Shows a box to search by name, and buttons for today and the last 7 days."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it."
+        }
+      },
+      "triggers": {
+        "file_opened": {
+          "binders": [
+            {
+              "name": "file",
+              "ty": "File"
+            }
+          ]
+        },
+        "picked": {
+          "binders": [
+            {
+              "name": "file",
+              "ty": "File"
+            }
+          ]
+        }
+      },
+      "noun": {
+        "word": "file list",
+        "also": [
+          "files",
+          "list"
+        ]
+      }
+    },
+    "FileView": {
+      "kind": "FileView",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "file": {
+          "ty": "File?",
+          "required": true,
+          "default": null,
+          "writes": false,
+          "doc": "The text file to show, such as local.file. Works for .log, .txt, .csv and other text."
+        },
+        "fill": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it."
+        },
+        "follow": {
+          "ty": "Bool",
+          "required": false,
+          "default": false,
+          "writes": false,
+          "doc": "Stays at the end and shows new lines while the file grows."
+        },
+        "height": {
+          "ty": "Int",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "min": 1,
+          "doc": "A fixed height in pixels. It is used instead of fill and size."
+        },
+        "highlight": {
+          "ty": "List<String>",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Lines with one of these words stand out in red, such as [\"FAIL\", \"ERROR\"]."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it."
+        }
+      },
+      "triggers": {},
+      "noun": {
+        "word": "file viewer",
+        "also": [
+          "text",
+          "viewer"
+        ]
+      },
+      "host_capabilities": [
+        "files"
+      ]
+    },
     "Flex": {
       "kind": "Flex",
       "container": true,
@@ -1208,6 +1674,15 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "flex-start",
+            "center",
+            "flex-end",
+            "stretch",
+            "baseline",
+            "start",
+            "end"
+          ],
           "doc": "Cross-axis alignment, as in CSS: \"center\", \"flex-start\", \"flex-end\" or \"stretch\"."
         },
         "direction": {
@@ -1215,6 +1690,10 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": "row",
           "writes": false,
+          "values": [
+            "row",
+            "column"
+          ],
           "doc": "\"row\" puts children side by side, \"column\" stacks them."
         },
         "gap": {
@@ -1222,6 +1701,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 8,
           "writes": false,
+          "min": 0,
           "doc": "Space between children, in pixels."
         },
         "justify": {
@@ -1229,6 +1709,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "flex-start",
+            "center",
+            "flex-end",
+            "space-between",
+            "space-around",
+            "space-evenly",
+            "start",
+            "end"
+          ],
           "doc": "Main-axis alignment, as in CSS: \"center\", \"flex-end\" or \"space-between\"."
         },
         "padding": {
@@ -1236,6 +1726,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 0,
           "writes": false,
+          "min": 0,
           "doc": "Space inside the edge, in pixels."
         },
         "wrap": {
@@ -1248,6 +1739,34 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       },
       "triggers": {}
     },
+    "FolderField": {
+      "kind": "FolderField",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "folder": {
+          "ty": "Behavior<Folder>",
+          "required": true,
+          "default": null,
+          "writes": false,
+          "doc": "The Folder it is for, by its name in behaviors."
+        },
+        "label": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Text shown with the field."
+        }
+      },
+      "triggers": {},
+      "noun": {
+        "word": "folder field",
+        "also": [
+          "folder"
+        ]
+      }
+    },
     "Grid": {
       "kind": "Grid",
       "container": true,
@@ -1258,6 +1777,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 12,
           "writes": false,
+          "min": 1,
+          "max": 24,
           "doc": "Number of columns children are laid out in."
         },
         "gap": {
@@ -1265,6 +1786,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 12,
           "writes": false,
+          "min": 0,
           "doc": "Space between children, in pixels."
         },
         "padding": {
@@ -1272,6 +1794,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 0,
           "writes": false,
+          "min": 0,
           "doc": "Space inside the edge, in pixels."
         }
       },
@@ -1287,6 +1810,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
           "doc": "Where the text sits: \"left\", \"center\" or \"right\"."
         },
         "level": {
@@ -1294,6 +1822,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 1,
           "writes": false,
+          "min": 1,
           "doc": "Size: 1 is the largest."
         },
         "text": {
@@ -1330,6 +1859,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels. It is used instead of fill and size. Without any of them the picture has its own height."
         },
         "size": {
@@ -1388,6 +1918,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels. It is used instead of fill and size."
         },
         "level": {
@@ -1519,6 +2050,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": 16,
           "writes": false,
+          "min": 0,
           "doc": "Space inside the edge, in pixels."
         },
         "title": {
@@ -1548,6 +2080,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": "auto",
           "writes": false,
+          "values": [
+            "auto",
+            "width",
+            "page"
+          ],
           "doc": "How a document opens: \"auto\" shows a whole page where it stays readable and fills the width on smaller screens, \"width\" always fills the width, \"page\" always shows a whole page."
         },
         "height": {
@@ -1555,6 +2092,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "A fixed height in pixels, the same on every screen. It is used instead of size."
         },
         "page": {
@@ -1806,6 +2344,11 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "values": [
+            "left",
+            "center",
+            "right"
+          ],
           "doc": "Where the text sits: \"left\", \"center\" or \"right\"."
         },
         "muted": {
@@ -1884,6 +2427,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "min": 1,
           "doc": "Most characters the operator can type."
         },
         "pattern": {
@@ -1991,11 +2535,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     "dropped": "When files are dropped on {name}",
     "error": "When {name} fails",
     "failed": "When {name} cannot open the document",
+    "file_opened": "When a file in {name} is double-clicked",
     "file_ready": "When {name} sees a new file",
     "hotkey": "When a key is pressed",
     "message": "When {name} gets a message",
     "opened": "When {name} has opened a document",
     "page_changed": "When {name} shows another page",
+    "picked": "When a file is picked in {name}",
     "row_selected": "When a row of {name} is picked",
     "scan": "When {name} reads a code",
     "step_changed": "When {name} moves to another step",

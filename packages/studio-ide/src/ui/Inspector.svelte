@@ -13,6 +13,7 @@
     behaviorPropRows,
     isIdentifier,
     splitPropRows,
+    type PropRow,
     widgetPropRows,
     writableByOptions,
     fieldTypeChoices,
@@ -29,9 +30,11 @@
   import PropEditor from "./PropEditor.svelte";
   import type { PropChange } from "../model/set-props.js";
   import { VIEWER_SETUP_PROPS } from "../model/viewer-setup.js";
+  import { behaviorType, behaviorsOf, folderName, folderSetup, savesIn } from "../model/folders.js";
   import { HEIGHT_PROPS, TALL_PIECES } from "../model/size-setup.js";
   import { setThemeCommand, themeOf } from "../model/looks.js";
   import Icon from "./Icon.svelte";
+  import Snippet from "./Snippet.svelte";
   import SizeSetup from "./SizeSetup.svelte";
   import ThemeGrid from "./ThemeGrid.svelte";
 
@@ -77,6 +80,13 @@
   /** Suggestions for a setting, as if typed in the file: `open` is what stands before its name. */
   const suggestProp = (from: number, open: string, sep = ": ") => (name: string, draft: string, at: number) =>
     suggestIn(view, { before: `${text.slice(0, from)}${open}${name}${sep}` }, draft, at);
+
+  /** The behaviors a setting such as `folder: logs` can name (A-60). */
+  function namedParts(row: PropRow, station: string): { label: string; src: string }[] | undefined {
+    const kind = behaviorType(row.ty);
+    if (!kind) return undefined;
+    return behaviorsOf(view, view.stations.find((s) => s.name === station) ?? null, kind).map((b) => ({ label: b.name, src: b.name }));
+  }
 
   const upsertField = (scope: Scope) => (field: StateFieldSpec) =>
     run({ kind: "upsert_state_field", scope, field });
@@ -266,7 +276,7 @@
     <h4>Properties</h4>
     <section class="props">
       {#each split.main as row (row.name)}
-        <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
+        <PropEditor {row} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
       {/each}
     </section>
     {#if TALL_PIECES.has(w.kind) && setProps}
@@ -278,7 +288,7 @@
         <summary>More settings ({split.more.length})</summary>
         <section class="props">
           {#each split.more as row (row.name)}
-            <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
+            <PropEditor {row} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
           {/each}
         </section>
       </details>
@@ -295,9 +305,14 @@
     <h4>Properties</h4>
     <section class="props">
       {#each behaviorPropRows(b) as row (row.name)}
-        <PropEditor {row} {readOnly} onCommit={setProp(b.node)} suggest={suggestProp(b.span.from, `${b.kind} ${b.name} { `)} />
+        <PropEditor {row} {readOnly} kind={b.kind} onCommit={setProp(b.node)} suggest={suggestProp(b.span.from, `${b.kind} ${b.name} { `)} />
       {/each}
     </section>
+    {#if b.kind === "Folder" && folderName(b)}
+      <h4>On each PC</h4>
+      <p class="hint">Say where this folder is in <code>instancer.toml</code>. Add <code>choose = false</code> where operators must not point at another one.</p>
+      <Snippet text={folderSetup(folderName(b), savesIn(text, b))} />
+    {/if}
   {:else if selection.kind === "field"}
     {@const f = selection.field}
     {@const scope = selection.scope}

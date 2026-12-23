@@ -8,6 +8,13 @@ warning[W4011]: more than one wedge-enabled 'KeyInput' can be active simultaneou
 17 |     KeyInput station_wedge { wedge: { suffix: Key.Enter } }
    |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+warning[W2055]: nothing starts the timer 'poll'
+  --> 18:5
+   |
+18 |     Timer poll { every: 5s }
+   |     ^^^^^
+   = help: Add `autostart: true`, or call `poll.start()` in an event.
+
 error[E4007]: 'await' is only allowed inside event actions
   --> 23:18
    |

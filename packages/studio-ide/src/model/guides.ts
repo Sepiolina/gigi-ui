@@ -385,6 +385,57 @@ export const GUIDES: readonly Guide[] = [
       },
     ],
   },
+  {
+    id: "log_files",
+    title: "Read logs from a folder",
+    blurb: "List a tester's files, look inside them and keep copies",
+    steps: [
+      {
+        id: "example",
+        title: "See it working",
+        body: ["The log files example lists a tester's logs, reads a CSV log into a table and copies ticked logs to an archive."],
+        action: { label: "Open the example", run: "example:log_files" },
+      },
+      {
+        id: "template",
+        title: "Start from a template",
+        body: ["“Log files” adds a screen with a file list and a viewer. You can also add a File list from the Widgets to your own screen: it brings its folder with it."],
+        action: { label: "Add a screen…", run: "add-screen" },
+        done: (c) => hasBehavior(c.view, "Folder"),
+      },
+      {
+        id: "folder",
+        title: "Name the folder",
+        body: [
+          "Your app only knows a name, such as tester_logs, because the folder can be somewhere else on each PC. Select the Folder in the outline: below its settings are the lines to put in each PC's instancer.toml.",
+          "A pattern such as *.csv;*.log lists only those files, and every: 10s looks for new ones by itself.",
+        ],
+        action: { label: "Open Layout", run: "show-layout" },
+      },
+      {
+        id: "other",
+        title: "Fixed folder, or the operator's choice",
+        body: [
+          "With choose turned on, the file list gets an “Other folder…” button, for a USB stick or a colleague's share. It lasts until the app closes, and “Usual folder” goes back at once. Leave it off where the folder must stay the same. A PC can forbid it too, with choose = false.",
+        ],
+      },
+      {
+        id: "read",
+        title: "Use what is in the file",
+        body: [
+          "A File viewer shows any text file and marks lines with the words you name. To work with the numbers, add a CSV reader: it fills a table from a CSV log and says which line does not fit.",
+          "To keep a copy, save the file into a second Folder. A copy never replaces a file, and the PC must allow it with write = true.",
+        ],
+      },
+      {
+        id: "try",
+        title: "Try it in Preview",
+        body: ["Preview has made-up files. For your own, open the scenario editor and write them under \"folders\": a folder name, then file names with their text."],
+        action: { label: "Open Preview", run: "show-preview" },
+        done: (c) => c.visited.has("preview"),
+      },
+    ],
+  },
 ];
 
 export function guideById(id: string): Guide | undefined {

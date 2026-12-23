@@ -15,6 +15,10 @@ export interface FileHandle {
   readonly name: string;
   readonly size: number;
   readonly mime?: string;
+  /** When the file was last changed, in milliseconds since 1970 (A-60). */
+  readonly modified?: number;
+  /** Folder inside the listed one, such as `line2/shift1`; absent at its top (A-60). */
+  readonly folder?: string;
 }
 
 /** Built-in `HttpError` union matching DSL `HttpError` variants. */
@@ -200,6 +204,33 @@ export interface DocumentInfo {
   readonly size: number;
 }
 
+/** Asks for the newest files of a folder (A-60). `folder` is a name from `instancer.toml`. */
+export interface FolderListSpec {
+  readonly scopeId: string;
+  readonly epoch: number;
+  readonly folder: string;
+  /** `*.csv`, or several as `*.csv;*.txt`; all files when absent. */
+  readonly pattern?: string;
+  readonly subfolders: boolean;
+  readonly limit: number;
+}
+
+/** The newest files of a folder (A-60). */
+export interface FolderPage {
+  /** Where the files are, as text to show. It gives no access. */
+  readonly path: string;
+  /** The operator pointed at this folder; it is not the usual one. */
+  readonly chosen: boolean;
+  /** Whether this PC lets the operator point at another folder. */
+  readonly canChoose: boolean;
+  /** How many files match, also those not in `files`. */
+  readonly total: number;
+  /** Newest first. */
+  readonly files: readonly FileHandle[];
+  /** Why the files could not be listed. */
+  readonly problem?: string;
+}
+
 /** Host capability seam implemented by `TauriHost`, `MockHost`, and `FakeHost`. */
 export interface HostBridge {
   readonly kind: "tauri" | "mock" | "fake";
@@ -231,4 +262,14 @@ export interface HostBridge {
   assetUrl(path: string): Promise<string | null>;
   /** Keeps `text` as a host-managed file of the scope and returns its handle (A-44). */
   fileCreateText(spec: TextFileSpec, signal: AbortSignal): Promise<FileHandle>;
+  /** The newest files of a folder. A folder that cannot be read is told in `problem` (A-60). */
+  folderList(spec: FolderListSpec, signal: AbortSignal): Promise<FolderPage>;
+  /** Lets the operator point at another folder; `false` when they changed their mind (A-60). */
+  folderChoose(folder: string, signal: AbortSignal): Promise<boolean>;
+  /** Goes back to the usual folder (A-60). */
+  folderDefault(folder: string, signal: AbortSignal): Promise<void>;
+  /** Copies a file into a folder, under another name if that one is taken; returns the name (A-60). */
+  folderSave(folder: string, fileId: string, name: string, signal: AbortSignal): Promise<string>;
+  /** Hosts without file drops of their own keep the content of a file dropped in the page (A-60). */
+  fileKeep?(name: string, bytes: Uint8Array, mime?: string): FileHandle;
 }

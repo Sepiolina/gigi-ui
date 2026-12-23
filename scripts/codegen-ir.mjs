@@ -110,6 +110,11 @@ export interface PropDescriptor {
   readonly required: boolean;
   readonly default: unknown;
   readonly writes: boolean;
+  /** The texts this setting takes, when it is not free text. */
+  readonly values?: readonly string[];
+  /** Smallest and largest number that make sense; milliseconds for a Duration. */
+  readonly min?: number;
+  readonly max?: number;
   /** One-line help Studio shows next to the setting (A-33). */
   readonly doc?: string;
 }

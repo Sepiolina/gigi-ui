@@ -1,3 +1,4 @@
+import { MemoryFolders } from "./memory-folders.js";
 import { MemoryRecords } from "./memory-records.js";
 import type {
   DialogOpenSpec,
@@ -5,6 +6,8 @@ import type {
   DocumentInfo,
   DocumentSource,
   FileHandle,
+  FolderListSpec,
+  FolderPage,
   HostBridge,
   HttpErrorValue,
   HttpRequestSpec,
@@ -38,6 +41,9 @@ export type FakeHostLogEntry =
   | { readonly op: "records_load"; readonly spec: RecordsLoadSpec }
   | { readonly op: "records_append"; readonly file: string; readonly row: unknown }
   | { readonly op: "records_read_all"; readonly file: string }
+  | { readonly op: "folder_list"; readonly spec: FolderListSpec }
+  | { readonly op: "folder_choose" | "folder_default"; readonly folder: string }
+  | { readonly op: "folder_save"; readonly folder: string; readonly fileId: string; readonly name: string }
   | { readonly op: "file_create_text"; readonly spec: TextFileSpec };
 
 /** Pending in-flight HTTP request tracked by [`FakeHost`]. */
@@ -90,6 +96,8 @@ export class FakeHost implements HostBridge {
   readonly audioCues: string[] = [];
   /** Record files kept in memory (`RecordStore`, A-44). */
   readonly records = new MemoryRecords();
+  /** Folders kept in memory (`Folder`, A-60). */
+  readonly folders = new MemoryFolders();
 
   private readonly pendingHttp = new Map<number, PendingHttpRequest>();
   private readonly queuedHttp = new Map<string, HttpResponse[]>();
@@ -363,12 +371,14 @@ export class FakeHost implements HostBridge {
   }
 
   fileReadText(fileId: string, maxBytes: number, _signal: AbortSignal): Promise<string> {
-    const text = this.fileContents.get(fileId) ?? "";
+    const text = this.fileContents.get(fileId) ?? this.folders.file(fileId)?.text ?? "";
     return Promise.resolve(text.slice(0, maxBytes));
   }
 
   documentOpen(source: DocumentSource, _signal: AbortSignal): Promise<DocumentInfo> {
     const id = source.kind === "asset" ? `asset:${source.path}` : source.fileId;
+    const text = this.folders.file(id)?.text;
+    if (text !== undefined) this.documents.set(id, new TextEncoder().encode(text));
     const bytes = this.documents.get(id);
     if (!bytes) return Promise.reject(new Error(`no such document: ${id}`));
     return Promise.resolve({ id, name: id.split(/[/:]/).pop() ?? id, size: bytes.length });
@@ -437,5 +447,28 @@ export class FakeHost implements HostBridge {
       this.fileContents.set(handle.id, spec.text);
       return handle;
     });
+  }
+
+  folderList(spec: FolderListSpec, _signal: AbortSignal): Promise<FolderPage> {
+    this.logEntries.push({ op: "folder_list", spec });
+    return Promise.resolve(this.folders.list(spec));
+  }
+
+  folderChoose(folder: string, _signal: AbortSignal): Promise<boolean> {
+    this.logEntries.push({ op: "folder_choose", folder });
+    return Promise.resolve().then(() => this.folders.choose(folder));
+  }
+
+  folderDefault(folder: string, _signal: AbortSignal): Promise<void> {
+    this.logEntries.push({ op: "folder_default", folder });
+    this.folders.useDefault(folder);
+    return Promise.resolve();
+  }
+
+  folderSave(folder: string, fileId: string, name: string, _signal: AbortSignal): Promise<string> {
+    this.logEntries.push({ op: "folder_save", folder, fileId, name });
+    const text = this.fileContents.get(fileId) ?? this.folders.file(fileId)?.text;
+    if (text === undefined) return Promise.reject(new Error(`unknown file handle \`${fileId}\``));
+    return Promise.resolve(this.folders.save(folder, name, text, 0));
   }
 }

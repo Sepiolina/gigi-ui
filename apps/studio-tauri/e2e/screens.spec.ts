@@ -19,7 +19,7 @@ async function write(page: Page, layout: string): Promise<void> {
   }, layout);
 }
 
-for (const example of ["torque_log", "guided_entry", "packing_alerts", "work_instructions", "mes_station_rest", "tool_batch_processor"]) {
+for (const example of ["torque_log", "guided_entry", "packing_alerts", "log_files", "work_instructions", "mes_station_rest", "tool_batch_processor"]) {
   test(`${example} fits on every screen`, async ({ page }) => {
     await page.goto(`/?example=${example}`);
     await page.getByRole("button", { name: "All screens" }).click();

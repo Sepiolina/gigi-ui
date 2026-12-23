@@ -3,7 +3,7 @@
   import { nameWords, testPattern } from "../model/catalog.js";
   import { typeWords, type SuggestResult } from "../model/complete.js";
   import type { PropRow } from "../model/inspector.js";
-  import { styleControl } from "../model/style-controls.js";
+  import { styleControl, type StyleControl, type StyleOption } from "../model/style-controls.js";
   import { assetProp } from "../model/assets.js";
   import AssetButton from "./AssetButton.svelte";
   import HelpTip from "./HelpTip.svelte";
@@ -16,15 +16,17 @@
     onCommit: (name: string, exprSrc: string | null) => Promise<string | null>;
     /** Widget kind the setting belongs to: picks direction, alignment and size controls (A-45). */
     kind?: string;
+    /** Names to pick from, for settings that name a part of the app (`folder: logs`, A-60). */
+    choices?: readonly StyleOption[] | undefined;
     /** Suggestions for the value while typing (A-47). */
     suggest?: ((name: string, draft: string, at: number) => SuggestResult | null) | undefined;
   }
 
-  let { row, readOnly, onCommit, kind, suggest }: Props = $props();
+  let { row, readOnly, onCommit, kind, suggest, choices }: Props = $props();
   let draft = $state("");
   let error = $state<string | null>(null);
   let busy = $state(false);
-  const control = $derived(styleControl(row.name, row.ty, kind));
+  const control = $derived<StyleControl | null>(choices ? { kind: "list", options: choices } : styleControl(row.name, row.ty, kind));
   /** The setting names a PDF or picture of the app (A-56). */
   const asset = $derived(assetProp(kind, row.name));
   /** The written value when it is not one of the buttons (an expression, a custom number). */
@@ -45,13 +47,21 @@
     error = null;
   });
 
+  /** The setting last shown here. A field that goes away while typing still saves to that one. */
+  let shown: Pick<Props, "row" | "onCommit"> | null = null;
+  $effect.pre(() => {
+    shown = { row, onCommit };
+  });
+
   async function commit(): Promise<void> {
+    if (!shown) return;
+    const { row: to, onCommit: send } = shown;
     const value = draft.trim();
-    const current = row.exprSrc ?? "";
+    const current = to.exprSrc ?? "";
     if (value === current || busy) return;
-    if (value === "" && row.exprSrc === null) return;
+    if (value === "" && to.exprSrc === null) return;
     busy = true;
-    error = await onCommit(row.name, value === "" ? null : value);
+    error = await send(to.name, value === "" ? null : value);
     busy = false;
   }
 </script>
@@ -115,7 +125,7 @@
     <button class="remove" title="Remove {row.name}" aria-label="Remove {row.name}" onclick={() => onCommit(row.name, null).then((e) => (error = e))}>×</button>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if row.name === "pattern" && row.exprSrc !== null}
+  {#if row.name === "pattern" && kind !== "Folder" && kind !== "FileWatcher" && row.exprSrc !== null}
     <label class="try">
       <span>Try a value</span>
       <input type="text" spellcheck="false" aria-label="Try a value for pattern" bind:value={sample} />

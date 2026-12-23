@@ -17,7 +17,7 @@
     "dev": "vite",
     "build": "vite build",
     "tauri": "tauri",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && svelte-check --tsconfig ./tsconfig.svelte.json --fail-on-warnings",
     "lint": "eslint src",
     "test": "vitest run"
   },

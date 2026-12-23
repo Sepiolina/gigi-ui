@@ -1,0 +1,107 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+warning[W5001]: local field 'spare' is never read
+  --> 11:5
+   |
+11 |     spare: Part? = none
+   |     ^^^^^^^^^^^^^^^^^^^
+   = help: Show it on the screen or use it in an event; if nothing needs it, remove it.
+
+error[E2001]: 'note_box' is a TextInput on the screen, not a value
+  --> 19:16
+   |
+19 |     Text(text: note_box, muted: true, muted: false)
+   |                ^^^^^^^^
+   = help: Use the value it is bound to, such as `local.name`.
+
+error[E1002]: `muted` is set twice here
+  --> 19:39
+   |
+19 |     Text(text: note_box, muted: true, muted: false)
+   |                                       ^^^^^^^^^^^^
+   = help: Keep one of them.
+
+error[E2001]: 'clock' is a Timer, not a value
+  --> 20:16
+   |
+20 |     Text(text: clock)
+   |                ^^^^^
+   = help: It has these values: `clock.running`.
+
+error[E2013]: 'now()' is impure and is only allowed in event actions, not reactive props or initializers
+  --> 21:63
+   |
+21 |     Text(text: "{local.note} {local.part.serial} {local.at ?? now()}")
+   |                                                               ^^^^^
+
+error[E2001]: 'now' is a function, not a value
+  --> 28:22
+   |
+28 |       set local.at = now
+   |                      ^^^
+   = help: Call it with brackets: `now(…)`.
+
+warning[W5002]: this value is replaced by the next line before anything reads it
+  --> 29:7
+   |
+29 |       set local.note = note_box.text
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Remove this `set`, or keep only the one you mean.
+
+error[E2002]: a TextInput has no 'text' to use here
+  --> 29:24
+   |
+29 |       set local.note = note_box.text
+   |                        ^^^^^^^^^^^^^
+   = help: Widgets show values and start events. Change the value the widget shows, such as `local.name`.
+
+error[E2001]: this is the name of an event, not a value
+  --> 30:24
+   |
+30 |       set local.note = save
+   |                        ^^^^
+   = help: Events only have `.busy`.
+
+error[E2002]: a TextInput has no 'clear' to use here
+  --> 31:7
+   |
+31 |       note_box.clear()
+   |       ^^^^^^^^^^^^^^^^
+   = help: Widgets show values and start events. Change the value the widget shows, such as `local.name`.
+
+error[E2002]: 'toast.success' is something to do, not a value
+  --> 32:7
+   |
+32 |       toast.success
+   |       ^^^^^^^^^^^^^
+   = help: Write what to say in brackets: `toast.success(…)`.
+
+error[E2002]: behavior 'Timer' has no readable property 'start'
+  --> 33:7
+   |
+33 |       clock.start
+   |       ^^^^^^^^^^^
+   = help: `start` is an action: write `start(…)`.
+
+error[E2002]: record has no field 'qyt'
+  --> 34:7
+   |
+34 |       set local.part.qyt = 1
+   |       ^^^^^^^^^^^^^^^^^^^^^^
+   = help: Did you mean `.qty`?
+
+error[E2002]: type '{ qty: Int, serial: String }?' has no field 'qty'
+  --> 35:7
+   |
+35 |       set local.spare.qty = 1
+   |       ^^^^^^^^^^^^^^^^^^^^^^^
+   = help: It can be empty. Set the whole record instead, or `match` it first.
+
+error[E2002]: record has no field 'colour'
+  --> 36:7
+   |
+36 |       reset local.part.colour
+   |       ^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Its fields are: qty, serial.

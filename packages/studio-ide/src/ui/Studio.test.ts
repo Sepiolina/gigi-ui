@@ -47,6 +47,42 @@ describe("Studio shell", () => {
 describe.runIf(wasmAvailable)("Studio shell with the engine", () => {
   const src = readRepoFile("examples/mes_station_rest.gembarq");
 
+  it("moves an event up and down from its menu", async () => {
+    const two = `app "T" version "0.1.0" start M
+
+station M {
+  local {
+    n: Int = 0
+  }
+  layout {
+    Text(text: "{local.n}")
+    Button#up(text: "Up")
+    Button#down(text: "Down")
+  }
+  events {
+    on up.click {
+      set local.n += 1
+    }
+
+    on down.click {
+      set local.n -= 1
+    }
+  }
+}
+`;
+    const { api } = await mount(new MemoryStudioHost({ "t.gembarq": two }, "t.gembarq"));
+    await waitFor(() => expect(api.store).toBeTruthy());
+    await fireEvent.click(await screen.findByRole("tab", { name: /^Events/ }));
+    const menus = await screen.findAllByRole("button", { name: "More for this event" });
+    expect(menus).toHaveLength(2);
+    await fireEvent.click(menus[0]!);
+    await fireEvent.click(await screen.findByRole("button", { name: /^Move down/ }));
+    await waitFor(() => expect(api.store!.text.indexOf("down.click")).toBeLessThan(api.store!.text.indexOf("up.click")));
+    await fireEvent.click((await screen.findAllByRole("button", { name: "More for this event" }))[1]!);
+    await fireEvent.click(await screen.findByRole("button", { name: /^Move up/ }));
+    await waitFor(() => expect(api.store!.text).toBe(two));
+  });
+
   it("keeps a file that is opened again while it is open", async () => {
     const { api } = await mount(new MemoryStudioHost({ "mes.gembarq": src }, "mes.gembarq"));
     await waitFor(() => expect(api.store).toBeTruthy());

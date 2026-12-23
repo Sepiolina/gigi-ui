@@ -72,9 +72,15 @@
     if (src !== tone) onTone(src);
   }
 
+  /** What the words belong to. The bar may close while typing, and then its own values are gone. */
+  let target: { prop: string | null; words: string | null; onWords: Props["onWords"] } | null = null;
+  $effect.pre(() => {
+    target = { prop, words, onWords };
+  });
+
   function commit(): void {
-    if (!prop || draft === words) return;
-    onWords(prop, wordsSrc(draft));
+    if (!target?.prop || draft === target.words) return;
+    target.onWords(target.prop, wordsSrc(draft));
   }
 </script>
 

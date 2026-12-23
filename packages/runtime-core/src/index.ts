@@ -7,6 +7,7 @@ export * from "./behaviors/index.js";
 export * from "./behaviors/conformance-kit.js";
 export * from "./clock.js";
 export * from "./conformance.js";
+export * from "./csv.js";
 export * from "./engine.js";
 export type { RunStep } from "./engine-state.js";
 export * from "./eval.js";

@@ -100,6 +100,10 @@ describe.runIf(wasmAvailable)("suggestions", () => {
     expect(at("value: row.operation", "tone: row.|, ")).toEqual(["serial", "status", "operation", "updated_at"]);
   });
 
+  it("offers the texts a setting takes", () => {
+    expect(at("value: row.operation", "align: |, ").slice(0, 3)).toEqual(['"left"', '"center"', '"right"']);
+  });
+
   it("serves a small field as if its text stood in the file", () => {
     const ev = view.stations[1]!.events[1]!;
     const place = { before: src.slice(0, ev.span.to - 1) + "\nwhen " };

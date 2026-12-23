@@ -10,6 +10,7 @@
 //! - [`http`]: the HttpClient engine (auth, retries, timeouts, multipart, downloads).
 //! - [`sse`]: server-sent events with reconnect and `Last-Event-ID`.
 //! - [`watch`]: `FileWatcher` (`auto`/`native`/`poll` + stability; D-20).
+//! - [`folders`]: `Folder`: the files of `[folders]` and of folders the operator points at (A-60).
 //! - [`audio`]: `AudioCue` (`rodio` behind the `audio-rodio` feature, null sink otherwise; D-11).
 //! - [`package`]: `PackageSource` impls, trust policy from config, last-known-good cache (§11.6).
 //! - [`instancer`]: boot sequence, `BootInfo`, OS drops, Save As, package updates (§10.2, §9.9).
@@ -17,6 +18,7 @@
 pub mod audio;
 pub mod config;
 pub mod duration;
+pub mod folders;
 pub mod http;
 pub mod instancer;
 pub mod logging;
@@ -25,11 +27,13 @@ pub mod package;
 pub mod records;
 pub mod scope;
 pub mod sse;
+pub mod text;
 pub mod transport;
 pub mod watch;
 
 pub use crate::audio::{AudioService, AudioSink, NullSink};
 pub use crate::config::InstancerConfig;
+pub use crate::folders::{FolderConfig, FolderListSpec, FolderPage, FolderService};
 pub use crate::http::{HttpEngine, HttpError, HttpLimits, HttpOk, HttpRequestSpec, HttpResult};
 pub use crate::instancer::{BootError, BootInfo, BootOptions, Instancer, InstancerHost};
 pub use crate::net::NetworkPolicy;

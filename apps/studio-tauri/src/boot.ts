@@ -41,6 +41,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       guided_entry: (await import("../../../examples/guided_entry.gembarq?raw")).default,
       torque_log: (await import("../../../examples/torque_log.gembarq?raw")).default,
       packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
+      log_files: (await import("../../../examples/log_files.gembarq?raw")).default,
       work_instructions: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
@@ -51,6 +52,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["mes_station_rest.mocks.json"] = (await import("../../../examples/mes_station_rest.mocks.json?raw")).default;
     files["tool_batch_processor.mocks.json"] = (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default;
     files["torque_log.mocks.json"] = (await import("../../../examples/torque_log.mocks.json?raw")).default;
+    files["log_files.mocks.json"] = (await import("../../../examples/log_files.mocks.json?raw")).default;
     const name = `${example}.gembarq`;
     const host = new MemoryStudioHost(files, name in files ? name : null);
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
@@ -129,6 +131,15 @@ export const EXAMPLES: readonly StudioExample[] = [
     title: "Packing alerts",
     blurb: "Popups with buttons, and alerts that are hard to close by accident",
     load: async () => ({ source: (await import("../../../examples/packing_alerts.gembarq?raw")).default }),
+  },
+  {
+    id: "log_files",
+    title: "Log files",
+    blurb: "Find a tester's log in a folder, look inside it and keep a copy",
+    load: async () => ({
+      source: (await import("../../../examples/log_files.gembarq?raw")).default,
+      mocks: (await import("../../../examples/log_files.mocks.json?raw")).default,
+    }),
   },
   {
     id: "work_instructions",

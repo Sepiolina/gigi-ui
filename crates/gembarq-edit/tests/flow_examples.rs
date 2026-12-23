@@ -33,6 +33,7 @@ fn every_example_builds_every_diagram() {
         "guided_entry",
         "torque_log",
         "packing_alerts",
+        "log_files",
         "work_instructions/work_instructions",
     ] {
         let m = flow_model(&example(name));
@@ -312,6 +313,7 @@ fn official_flowcharts_ask_only_yes_no_questions() {
         "guided_entry",
         "torque_log",
         "packing_alerts",
+        "log_files",
         "work_instructions/work_instructions",
     ] {
         let m = flow_model(&example(name));

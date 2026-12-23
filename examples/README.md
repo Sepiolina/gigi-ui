@@ -32,6 +32,24 @@ A small example of **popups** (Amendment A-54): the event waits until the operat
 - **A wrong part** (scan anything but `A-100`) opens an alert that is hard to close: its button must be held for three seconds.
 - **Every third wrong part** needs the line leader's code (`leader_code` in the config, `LEAD-7` here), scanned or typed.
 
+## `log_files.gembarq`
+
+A small example of the **folder and file tools** (Amendment A-60): finding a tester's log, with no server.
+
+- **Files** lists the newest logs of the folder that the client PC calls `tester_logs`, with search and a "changed today" filter. **Other folder…** lets the operator point at a USB stick or another share until the app closes; leave `choose: true` out and the path is fixed.
+- **Pick a CSV log** to read it into the table: `CsvReader` finds the column titles below the lines about the tester. A log that does not fit says which line and column. The viewer shows every kind of text file and marks lines with `FAIL` or `ERROR`.
+- **Tick logs and press Copy** to keep copies in `log_archive`. A copy never replaces a file.
+
+Each client PC sets the folders in `instancer.toml`:
+
+```toml
+[folders]
+tester_logs = 'D:\Tester\Logs'
+log_archive = { path = '\\server\archive\logs', write = true }
+```
+
+`log_files.mocks.json` fills `tester_logs` in Preview.
+
 ## `work_instructions/`
 
 A small example of the **PDF viewer** (Amendment A-56), with its PDFs in `work_instructions/assets/`.

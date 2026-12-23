@@ -13,6 +13,7 @@
   import { addressWords, pcSetup, requestForm, requestWords, serverForm, triesAgain, waitOf, waitWords } from "../model/connections.js";
   import type { ConnectTarget } from "./ConnectDialog.svelte";
   import Icon from "./Icon.svelte";
+  import Snippet from "./Snippet.svelte";
 
   /** The Inspector's page for a server connection, or for one of its requests (A-49). */
   interface Props {
@@ -33,19 +34,7 @@
   const form = $derived(serverForm(view, api));
   const wait = $derived(waitOf(api, endpoint));
   const setup = $derived(pcSetup(view, api));
-  let copied = $state(false);
   let error = $state<string | null>(null);
-
-  async function copy(): Promise<void> {
-    if (!setup) return;
-    try {
-      await navigator.clipboard.writeText(setup);
-      copied = true;
-      setTimeout(() => (copied = false), 1600);
-    } catch {
-      error = "The clipboard is not available here. Select the text and copy it.";
-    }
-  }
 
   async function remove(ep: EndpointView): Promise<void> {
     error = await run({ kind: "delete_node", node: ep.node });
@@ -104,7 +93,6 @@
 {#if !endpoint && setup}
   <h4>On each PC</h4>
   <p class="hint">Write this in <code>instancer.toml</code>. {#if form.profile}The key goes into the environment variable it names; the header is the one your server asks for.{/if}</p>
-  <pre class="pc-setup">{setup}</pre>
-  <button class="btn small" onclick={() => void copy()}><Icon name={copied ? "check" : "copy"} size={12} /> {copied ? "Copied" : "Copy"}</button>
+  <Snippet text={setup} />
 {/if}
 {#if error}<p class="error" role="alert">{error}</p>{/if}

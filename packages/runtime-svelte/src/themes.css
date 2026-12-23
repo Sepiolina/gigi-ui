@@ -921,8 +921,398 @@ h3.gembarq-heading {
   height: var(--gembarq-fill, 360px);
 }
 
-.gembarq-fill-slot > :is(.gembarq-table-wrap, .gembarq-logview, .gembarq-pdf) {
+.gembarq-fill-slot > :is(.gembarq-table-wrap, .gembarq-logview, .gembarq-pdf, .gembarq-files, .gembarq-textfile) {
   height: var(--gembarq-fill, 360px);
+}
+
+/* Files and folders (A-60) */
+
+.gembarq-files,
+.gembarq-textfile {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--gembarq-surface);
+  border: 2px solid var(--gembarq-border);
+  border-radius: var(--gembarq-radius);
+  container-type: inline-size;
+}
+
+.gembarq-folder-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--gembarq-scale));
+  padding: calc(6px * var(--gembarq-scale)) calc(8px * var(--gembarq-scale)) calc(6px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale));
+  background: var(--gembarq-surface-alt);
+  color: var(--gembarq-text);
+}
+
+.gembarq-files > .gembarq-folder-bar {
+  border-bottom: 1px solid var(--gembarq-border);
+}
+
+.gembarq-field > .gembarq-folder-bar {
+  border: 2px solid var(--gembarq-border);
+  border-radius: var(--gembarq-radius);
+}
+
+.gembarq-folder-bar[data-chosen="true"] {
+  background: var(--gembarq-tone-info-bg);
+}
+
+.gembarq-folder-path {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--gembarq-scale));
+  font-size: calc(14px * var(--gembarq-scale));
+  font-weight: 600;
+}
+
+/* Cut at the start: the folder's own name is the useful end of a long path. */
+.gembarq-folder-path > span {
+  direction: rtl;
+  text-align: left;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gembarq-folder-path > svg,
+.gembarq-mini-btn > svg {
+  flex: none;
+  width: calc(18px * var(--gembarq-scale));
+  height: calc(18px * var(--gembarq-scale));
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.gembarq-mini-btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: max(34px, calc(34px * var(--gembarq-scale)));
+  padding: 0 calc(10px * var(--gembarq-scale));
+  border: 1px solid var(--gembarq-border);
+  border-radius: var(--gembarq-radius);
+  background: var(--gembarq-surface);
+  color: var(--gembarq-text);
+  font-family: inherit;
+  font-size: calc(13px * var(--gembarq-scale));
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.gembarq-mini-btn.icon {
+  width: max(34px, calc(34px * var(--gembarq-scale)));
+  padding: 0;
+}
+
+.gembarq-mini-btn:hover:not(:disabled) {
+  border-color: var(--gembarq-primary);
+}
+
+.gembarq-mini-btn[aria-pressed="true"] {
+  background: var(--gembarq-primary);
+  border-color: var(--gembarq-primary);
+  color: var(--gembarq-primary-text);
+}
+
+.gembarq-mini-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gembarq-mini-btn[data-busy="true"] > svg {
+    animation: gembarq-turn 0.8s linear infinite;
+  }
+}
+
+@keyframes gembarq-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gembarq-files-search {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(6px * var(--gembarq-scale));
+  padding: calc(8px * var(--gembarq-scale));
+  border-bottom: 1px solid var(--gembarq-border);
+}
+
+.gembarq-files-search > .gembarq-input {
+  flex: 1 1 calc(160px * var(--gembarq-scale));
+}
+
+.gembarq-files-periods {
+  display: flex;
+  gap: calc(4px * var(--gembarq-scale));
+}
+
+.gembarq-files-periods > .gembarq-mini-btn {
+  min-height: 100%;
+}
+
+.gembarq-files-list,
+.gembarq-textfile-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.gembarq-files-list:focus-visible,
+.gembarq-textfile-text:focus-visible {
+  outline: 3px solid var(--gembarq-primary);
+  outline-offset: -3px;
+}
+
+/* The list draws only the rows in view, so it must know how tall one is (FileListWidget). */
+.gembarq-file {
+  box-sizing: border-box;
+  height: calc(44px * var(--gembarq-scale));
+  display: flex;
+  align-items: center;
+  gap: calc(12px * var(--gembarq-scale));
+  padding: 0 calc(12px * var(--gembarq-scale));
+  border-bottom: 1px solid var(--gembarq-border);
+  font-size: calc(15px * var(--gembarq-scale));
+  cursor: pointer;
+  user-select: none;
+}
+
+.gembarq-files-list[aria-disabled="true"] .gembarq-file {
+  cursor: default;
+}
+
+.gembarq-files-list:not([aria-disabled="true"]) .gembarq-file:hover {
+  background: var(--gembarq-surface-alt);
+}
+
+.gembarq-file[aria-selected="true"],
+.gembarq-files-list:not([aria-disabled="true"]) .gembarq-file[aria-selected="true"]:hover {
+  background: var(--gembarq-primary);
+  color: var(--gembarq-primary-text);
+}
+
+.gembarq-files input[type="checkbox"] {
+  flex: none;
+  width: calc(20px * var(--gembarq-scale));
+  height: calc(20px * var(--gembarq-scale));
+  margin: 0;
+  accent-color: var(--gembarq-primary);
+}
+
+.gembarq-file-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-weight: 600;
+}
+
+.gembarq-file-name small {
+  font-size: inherit;
+  font-weight: 400;
+  opacity: 0.75;
+}
+
+.gembarq-file-when,
+.gembarq-file-size {
+  flex: none;
+  font-size: calc(13px * var(--gembarq-scale));
+  font-variant-numeric: tabular-nums;
+  opacity: 0.8;
+}
+
+.gembarq-file-size {
+  min-width: 5em;
+  text-align: right;
+}
+
+@container (max-width: 420px) {
+  .gembarq-file-size,
+  .gembarq-textfile-hits {
+    display: none;
+  }
+}
+
+.gembarq-files-note {
+  margin: 0;
+  padding: calc(20px * var(--gembarq-scale));
+  text-align: center;
+  color: var(--gembarq-text-muted);
+  font-family: var(--gembarq-font-sans);
+  font-size: calc(15px * var(--gembarq-scale));
+  white-space: normal;
+}
+
+.gembarq-files-note[data-tone="danger"],
+.gembarq-field-hint[data-tone="danger"] {
+  color: var(--gembarq-text);
+  background: var(--gembarq-tone-danger-bg);
+}
+
+.gembarq-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.gembarq-files-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: calc(12px * var(--gembarq-scale));
+  padding: calc(6px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale));
+  border-top: 1px solid var(--gembarq-border);
+  background: var(--gembarq-surface-alt);
+  color: var(--gembarq-text-muted);
+  font-size: calc(13px * var(--gembarq-scale));
+}
+
+.gembarq-files-foot > label {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(8px * var(--gembarq-scale));
+  color: var(--gembarq-text);
+  font-weight: 600;
+}
+
+.gembarq-file-field {
+  display: flex;
+  align-items: center;
+  gap: calc(6px * var(--gembarq-scale));
+  padding: calc(3px * var(--gembarq-scale)) calc(4px * var(--gembarq-scale));
+}
+
+.gembarq-file-pick {
+  flex: 1;
+  min-width: 0;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(12px * var(--gembarq-scale));
+  padding: 0 calc(6px * var(--gembarq-scale)) 0 calc(8px * var(--gembarq-scale));
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gembarq-file-pick:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.gembarq-file-pick > span {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.gembarq-file-field[data-empty="true"] .gembarq-file-pick > span,
+.gembarq-file-pick small {
+  color: var(--gembarq-text-muted);
+}
+
+.gembarq-file-pick > b {
+  flex: none;
+  font-size: calc(14px * var(--gembarq-scale));
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.gembarq-textfile-bar {
+  display: flex;
+  align-items: center;
+  gap: calc(8px * var(--gembarq-scale));
+  padding: calc(6px * var(--gembarq-scale)) calc(8px * var(--gembarq-scale)) calc(6px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale));
+  border-bottom: 1px solid var(--gembarq-border);
+  background: var(--gembarq-surface-alt);
+}
+
+.gembarq-textfile-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: calc(14px * var(--gembarq-scale));
+  font-weight: 700;
+}
+
+.gembarq-textfile-bar > .gembarq-input {
+  flex: 0 1 calc(180px * var(--gembarq-scale));
+  min-width: calc(80px * var(--gembarq-scale));
+  min-height: max(34px, calc(34px * var(--gembarq-scale)));
+  padding-block: 0;
+  font-size: calc(14px * var(--gembarq-scale));
+}
+
+.gembarq-textfile-hits {
+  flex: none;
+  font-size: calc(13px * var(--gembarq-scale));
+  color: var(--gembarq-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.gembarq-textfile-text {
+  font-family: var(--gembarq-font-mono);
+  font-size: calc(13px * var(--gembarq-scale));
+  color: var(--gembarq-text);
+}
+
+/* Lines do not wrap and are whole pixels tall, so the viewer knows where each one is. */
+.gembarq-textline {
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 100%;
+  height: round(calc(20px * var(--gembarq-scale)), 1px);
+  line-height: round(calc(20px * var(--gembarq-scale)), 1px);
+  padding: 0 calc(12px * var(--gembarq-scale));
+  white-space: pre;
+  tab-size: 4;
+}
+
+.gembarq-textline[data-marked="true"] {
+  background: var(--gembarq-tone-danger-bg);
+  font-weight: 700;
+}
+
+.gembarq-textline[data-hit="true"] {
+  outline: 2px solid var(--gembarq-primary);
+  outline-offset: -2px;
+}
+
+.gembarq-textline-no {
+  display: inline-block;
+  margin-right: calc(14px * var(--gembarq-scale));
+  text-align: right;
+  color: var(--gembarq-text-muted);
+  user-select: none;
+}
+
+.gembarq-textline mark {
+  background: #ffd54a;
+  color: #1a1a1a;
 }
 
 /* PDF viewer (A-56). The page layers are styled in pdf/pdf-view.css. */

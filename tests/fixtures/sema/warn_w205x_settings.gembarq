@@ -1,0 +1,38 @@
+/// Settings that are missing or have a value they do not take (A-60 review).
+app "Settings" version "0.1.0" start Main
+
+type Part = { serial: String }
+
+station Main {
+  local {
+    parts: List<Part> = []
+  }
+
+  behaviors {
+    Timer idle { every: 5s }
+    Timer never { autostart: true }
+    Timer busy { every: 0s, autostart: true }
+    Timer waits { once: 3s }
+    CsvReader csv { rows: local.parts, separator: "x" }
+  }
+
+  layout {
+    Grid(cols: 0) {
+      Text(text: "Ready", align: "middle", span: { sm: 12, lg: 40 })
+      Text(text: "Ready", align: if len(local.parts) > 0 then "centre" else "left")
+      DataTable(row_key: "serial")
+      DataTable(rows: local.parts, row_key: "serail") {
+        Column(title: "Serial", value: row.serial)
+      }
+      PdfView(fit: "page")
+      Button#go(text: "Go")
+    }
+  }
+
+  events {
+    on go.click {
+      waits.start()
+      csv.clear()
+    }
+  }
+}

@@ -35,6 +35,8 @@ const FOLLOWING: readonly HeightChoice[] = [
 const OWN: Readonly<Record<string, string>> = {
   DataTable: "About nine rows, longer lists scroll",
   LogView: "About twelve lines, longer logs scroll",
+  FileList: "About five files, longer lists scroll",
+  FileView: "About twelve lines, longer files scroll",
   Image: "As tall as the picture",
 };
 

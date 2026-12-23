@@ -21,6 +21,13 @@ error[E1101]: 'local' is not available in app scope
 13 |   headers = { "X-Bad": local.secret }
    |                        ^^^^^
 
+warning[W2055]: nothing starts the timer 'app_t'
+  --> 17:3
+   |
+17 |   Timer app_t { every: local.interval }
+   |   ^^^^^
+   = help: Add `autostart: true`, or call `app_t.start()` in an event.
+
 error[E1101]: 'local' is not available in app scope
   --> 17:24
    |

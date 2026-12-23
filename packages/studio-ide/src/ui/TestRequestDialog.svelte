@@ -22,9 +22,9 @@
     /** The app's IR, or `null` while it does not compile. */
     ir: () => Promise<IrApp | null>;
     /** Keeps an answer as mock data. */
-    onRecord?: (call: CallDetail) => void;
+    onRecord?: ((call: CallDetail) => void) | undefined;
     /** Takes a real answer as the example that describes the request. */
-    onUseAnswer?: (answer: string) => void;
+    onUseAnswer?: ((answer: string) => void) | undefined;
     onClose: () => void;
   }
 

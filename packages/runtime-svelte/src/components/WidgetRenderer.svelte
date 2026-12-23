@@ -21,8 +21,13 @@
     spanStyleVars,
   } from "../widget-utils.js";
   import { windowShare, type HeightRule } from "../fill-window.js";
+  import { sentence } from "../file-tools.js";
   import { useScale } from "../scale.js";
   import DataTableWidget from "./DataTableWidget.svelte";
+  import FileFieldWidget from "./FileFieldWidget.svelte";
+  import FileListWidget from "./FileListWidget.svelte";
+  import FileViewWidget from "./FileViewWidget.svelte";
+  import FolderBar from "./FolderBar.svelte";
   import LogViewWidget from "./LogViewWidget.svelte";
   import PdfViewWidget from "./PdfViewWidget.svelte";
   import PictureWidget from "./PictureWidget.svelte";
@@ -33,7 +38,7 @@
     runtime: GembarqRuntime;
     rev: number;
     designMode: boolean;
-    dropRegistry?: FileDropZoneRegistry;
+    dropRegistry?: FileDropZoneRegistry | undefined;
   }
 
   let { widget, runtime, rev, designMode, dropRegistry }: Props = $props();
@@ -63,8 +68,27 @@
     return share !== null || asBool(evalProp("fill"), false) ? { share } : null;
   });
 
-  // Tabs local active key fallback when no `active` two-way bind is attached.
-  let localActiveTab = $state("");
+  /** The tab the operator picked, by its widget id: a title such as "Open (5)" may change. */
+  let pickedTab = $state<number | null>(null);
+  let tabs = $derived.by(() => {
+    void rev;
+    const shown = (tab: IrWidget, prop: string) =>
+      tab.props[prop] ? asText(runtime.evalPureExpr(tab.props[prop])) : "";
+    return widget.children
+      .filter((c) => c.kind === "Tab")
+      .map((tab, idx) => {
+        const title = shown(tab, "title") || `Tab ${idx + 1}`;
+        return { tab, title, key: shown(tab, "key") || title };
+      });
+  });
+  let activeTab = $derived.by(() => {
+    const bound = asText(readBound("active"), "");
+    return (
+      (bound !== "" ? tabs.find((t) => t.key === bound) : undefined) ??
+      tabs.find((t) => t.tab.id === pickedTab) ??
+      tabs[0]
+    );
+  });
   let dragOver = $state(false);
   let dropZoneEl: HTMLDivElement | undefined = $state();
 
@@ -170,7 +194,7 @@
     return flow.index >= flow.count - 1 ? "done" : "next";
   }
 
-  function handleHtml5Drop(ev: DragEvent) {
+  async function handleHtml5Drop(ev: DragEvent) {
     ev.preventDefault();
     dragOver = false;
     if (designMode || !enabled) return;
@@ -183,17 +207,19 @@
       : [];
     const multiple = asBool(evalProp("multiple"), true);
 
+    // Read here: the browser empties the drop once the handler has returned.
+    const dropped = Array.from(rawFiles).filter((f) => matchesAcceptExtensions(f.name, accept));
+    const keep = runtime.host.fileKeep?.bind(runtime.host);
     const handles: FileHandle[] = [];
-    for (let i = 0; i < rawFiles.length; i++) {
-      const f = rawFiles.item(i);
-      if (!f || !matchesAcceptExtensions(f.name, accept)) continue;
-      handles.push({
+    for (const [i, f] of (multiple ? dropped : dropped.slice(0, 1)).entries()) {
+      // With its content, so the app can show and read it (Studio's Preview, A-60).
+      if (keep) handles.push(keep(f.name, new Uint8Array(await f.arrayBuffer()), f.type || undefined));
+      else handles.push({
         id: `html5-drop-${Date.now()}-${i}`,
         name: f.name,
         size: f.size,
         ...(f.type ? { mime: f.type } : {}),
       });
-      if (!multiple) break;
     }
     if (handles.length > 0) {
       runtime.emitWidgetEvent(widget.id, "dropped", [handles.map(makeFileValue)]);
@@ -275,42 +301,34 @@
       </section>
 
     {:else if widget.kind === "Tabs"}
-      {@const tabs = widget.children.filter((c) => c.kind === "Tab")}
-      {@const boundKey = asText(readBound("active"), "")}
-      {@const firstKey = tabs[0] ? asText(tabs[0].props["key"] ? runtime.evalPureExpr(tabs[0].props["key"]) : tabs[0].props["title"] ? runtime.evalPureExpr(tabs[0].props["title"]) : undefined, "0") : ""}
-      {@const currentKey = boundKey || localActiveTab || firstKey}
       <div class="gembarq-tabs">
         <div role="tablist" class="gembarq-tablist">
-          {#each tabs as tab, idx (tab.id)}
-            {@const tabTitle = tab.props["title"] ? asText(runtime.evalPureExpr(tab.props["title"]), `Tab ${idx + 1}`) : `Tab ${idx + 1}`}
-            {@const tabKey = tab.props["key"] ? asText(runtime.evalPureExpr(tab.props["key"]), tabTitle) : tabTitle}
+          {#each tabs as t (t.tab.id)}
             <button
               type="button"
               role="tab"
-              aria-selected={currentKey === tabKey}
+              aria-selected={activeTab === t}
               class="gembarq-btn"
-              data-variant={currentKey === tabKey ? "primary" : "secondary"}
+              data-variant={activeTab === t ? "primary" : "secondary"}
               onclick={() => {
-                localActiveTab = tabKey;
-                writeBound("active", tabKey);
-                if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [tabKey]);
+                pickedTab = t.tab.id;
+                writeBound("active", t.key);
+                if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [t.key]);
               }}
             >
-              {tabTitle}
+              {t.title}
             </button>
           {/each}
         </div>
-        {#each tabs as tab, idx (tab.id)}
-          {@const tabTitle = tab.props["title"] ? asText(runtime.evalPureExpr(tab.props["title"]), `Tab ${idx + 1}`) : `Tab ${idx + 1}`}
-          {@const tabKey = tab.props["key"] ? asText(runtime.evalPureExpr(tab.props["key"]), tabTitle) : tabTitle}
-          {#if currentKey === tabKey}
+        {#if activeTab}
+          {#key activeTab.tab.id}
             <div role="tabpanel" class="gembarq-tabpanel">
-              {#each tab.children as child (child.id)}
+              {#each activeTab.tab.children as child (child.id)}
                 <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
               {/each}
             </div>
-          {/if}
-        {/each}
+          {/key}
+        {/if}
       </div>
 
     {:else if widget.kind === "Tab"}
@@ -409,7 +427,7 @@
             writeBound("bind", next);
             if (designMode) return;
             runtime.emitWidgetEvent(widget.id, "changed", [next]);
-            if ((ev as InputEvent).isComposing) invalid = false;
+            if (ev instanceof InputEvent && ev.isComposing) invalid = false;
             else flowInput();
           }}
           oncompositionend={() => {
@@ -556,6 +574,25 @@
 
     {:else if widget.kind === "LogView"}
       <LogViewWidget {widget} {runtime} {rev} rule={heightRule ?? { px: (fixedHeight || 240) * scale() }} />
+
+    {:else if widget.kind === "FileList"}
+      <FileListWidget {widget} {runtime} {rev} {designMode} {enabled} rule={heightRule ?? { px: (fixedHeight || 320) * scale() }} />
+
+    {:else if widget.kind === "FileView"}
+      <FileViewWidget {widget} {runtime} {rev} {designMode} rule={heightRule ?? { px: (fixedHeight || 320) * scale() }} />
+
+    {:else if widget.kind === "FileField"}
+      <FileFieldWidget {widget} {runtime} {rev} {designMode} {enabled} />
+
+    {:else if widget.kind === "FolderField"}
+      {@const label = asText(evalProp("label"), "")}
+      {@const folder = (void rev, runtime.folder(widget.props["folder"]))}
+      {@const view = (void rev, folder?.view() ?? null)}
+      <div class="gembarq-field">
+        {#if label}<span class="gembarq-field-label">{label}</span>{/if}
+        <FolderBar {folder} {view} choose {designMode} disabled={designMode || !enabled} />
+        {#if view?.problem}<span class="gembarq-field-hint" data-tone="danger">{sentence(view.problem)}</span>{/if}
+      </div>
 
     {:else if widget.kind === "FileDropZone"}
       {@const hint = asText(evalProp("hint"), "Drop files here")}

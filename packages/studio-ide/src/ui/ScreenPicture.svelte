@@ -37,6 +37,14 @@
       <g class="p-line"><rect x="23" y="35" width="40" height="4" rx="2" /><rect x="23" y="61" width="48" height="4" rx="2" /><rect x="23" y="73" width="34" height="4" rx="2" /></g>
       <rect class="p-box" x="98" y="30" width="46" height="54" rx="4" />
       <g class="p-line"><rect x="105" y="38" width="22" height="4" rx="2" /><rect x="105" y="50" width="31" height="4" rx="2" /><rect x="105" y="62" width="26" height="4" rx="2" /></g>
+    {:else if name === "log_files"}
+      <rect class="p-title" x="16" y="14" width="48" height="7" rx="3.5" />
+      <rect class="p-box" x="16" y="30" width="52" height="54" rx="4" />
+      <rect class="p-main" x="16" y="43" width="52" height="13" />
+      <g class="p-line"><rect x="23" y="35" width="30" height="4" rx="2" /><rect x="23" y="61" width="36" height="4" rx="2" /><rect x="23" y="73" width="26" height="4" rx="2" /></g>
+      <rect class="p-box" x="76" y="30" width="68" height="54" rx="4" />
+      <rect class="p-ok" x="80" y="56" width="60" height="9" rx="2" />
+      <g class="p-line"><rect x="83" y="37" width="44" height="3" rx="1.5" /><rect x="83" y="44" width="30" height="3" rx="1.5" /><rect x="83" y="51" width="50" height="3" rx="1.5" /><rect x="83" y="59" width="38" height="3" rx="1.5" /><rect x="83" y="68" width="46" height="3" rx="1.5" /><rect x="83" y="75" width="24" height="3" rx="1.5" /></g>
     {:else}
       <rect class="p-dash" x="30" y="20" width="100" height="56" rx="6" />
       <path class="p-plus" d="M80 38v20M70 48h20" />

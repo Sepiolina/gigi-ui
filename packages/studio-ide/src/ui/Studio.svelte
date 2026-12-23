@@ -1598,7 +1598,7 @@
         </div>
         {#if previewing && !layout.bottomOpen}
           <!-- The last line the Timeline shows by default (info and up). -->
-          {@const last = logRows.findLast((r) => r.level !== "debug")}
+          {@const last = logRows.filter((r) => r.level !== "debug").at(-1)}
           <div class="preview-strip">
             <div class="bottom-tabs strip-tabs" role="tablist" aria-label="Preview output">
               <button role="tab" aria-selected="false" title="Open the panel on Problems" onclick={() => openTab("problems")}>

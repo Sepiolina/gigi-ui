@@ -138,6 +138,10 @@ refer to it. Arguments are `name: value`.
   to the app, which is packed with it (`Image(src)` reads it too); `file: local.doc` shows a `File?`
   from a server or a file dialog instead. `page` is a two-way binding. Triggers:
   `on wi.opened(pages)`, `on wi.page_changed(page)`, `on wi.failed(message)`.
+- **Files:** `FileList#files(folder: logs, bind: local.file, fill: true)` lists the files of a `Folder`
+  behavior and `FileView(file: local.file, highlight: ["FAIL"], fill: true)` shows the picked one as
+  text. See *Files in a folder* below. `FileField(label, bind: local.file, accept: [".csv"])` is a
+  Browse button for one file (`File?`).
 - **Input:** `TextInput`, `NumberInput`, `Select(options: [...])` and `Toggle`, each with
   `bind: local.x` for two-way binding. `Button(text, variant: Variant.Primary, busy)`,
   `FileDropZone`.
@@ -175,6 +179,8 @@ Declare behaviors in `behaviors { Kind name { settings } }`, at app level or in 
 | `HttpStream` | server-sent events from an `SSE` endpoint (`source: Api.endpoint`) | `message(v)`, `error(e)`, `closed` | `open(args)`, `close()` |
 | `FilePicker` | open and save files (station only) | | `open()`, `save_as(file, name)`, `read_text(file)` |
 | `FileWatcher` | new files in a folder (`dir: config.x`, `pattern`) | `file_ready(file)`, `error(e)` | `start()`, `stop()` |
+| `Folder` | the files of a folder on the client PC (`folder: "tester_logs"`, `pattern: "*.csv;*.txt"`, `subfolders`, `every: 10s`) | `error(e)` | `refresh()`, `choose()`, `use_default()`, `read_text(file)`, `save(file, name)`, `save_text(text, name)`; `files`, `count`, `path` |
+| `CsvReader` | a CSV or text table into a list (`rows: local.readings`) | | `read(file)`, `clear()`; `count` |
 | `RecordStore` | records kept on the client PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `export(name)`; `count` |
 
 `toast`, `audio`, `alert` and `log` are always available; don't declare them.
@@ -261,6 +267,54 @@ station Check {
   `%ProgramData%\Gembarq\records\<app>\`). In Preview they live in memory; start them with a
   `"records": { "torque_checks": [ … ] }` entry in the mocks file.
 - Adding a field later is safe: older records show the field as empty (`""`, `0`, `false`).
+
+### Files in a folder
+
+For logs that a tester or another program writes. `folder` is a name; each client PC says where it
+is under `[folders]` in `instancer.toml` (`tester_logs = 'D:\Tester\Logs'`), so never write a path in
+the app.
+
+```gembarq
+type Reading = {
+  step as "Step": String,
+  value as "Value": Float,
+}
+
+station Logs {
+  local {
+    file: File? = none
+    readings: List<Reading> = []
+  }
+  behaviors {
+    Folder logs { folder: "tester_logs", pattern: "*.csv", every: 10s }
+    CsvReader csv { rows: local.readings }
+  }
+  layout {
+    FileList#files(folder: logs, bind: local.file, choose: true)
+    DataTable(rows: local.readings, row_key: "step") {
+      Column(title: "Step", value: row.step)
+    }
+  }
+  events {
+    on files.picked(file) cancel_previous {
+      match await csv.read(file) {
+        Ok(count) => toast.success("{count} lines")
+        Err(e) => toast.error(e.message)
+      }
+    }
+  }
+}
+```
+
+- `choose: true` lets the operator point at another folder. Leave it out when the folder is fixed. A
+  PC can forbid it with `choose = false`.
+- The text in `as "…"` is the column title in the file. Lines above the titles, `;` between columns
+  and decimal commas are fine.
+- `checked: local.files` (a `List<File>`) adds boxes to tick several files.
+- `await archive.save(file, file.name)` copies a file into a folder whose entry has `write = true`
+  and returns `Ok(name)`. It never replaces a file: the copy may be called `run (2).csv`.
+- A `File` has `name`, `size`, `modified` (`Timestamp?`) and `folder`.
+- In Preview, fill folders in the mocks file: `"folders": { "tester_logs": { "a.csv": "Step,Value\n…" } }`.
 
 ## APIs and mock answers
 

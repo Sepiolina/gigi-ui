@@ -23,10 +23,10 @@
   interface Props {
     widget: WidgetView;
     /** Columns of the grid it stands in; `null` when it does not stand in one. */
-    cols?: number | null;
+    cols?: number | null | undefined;
     /** The group of the screen shown next to it, which is marked. */
-    shown?: ScreenGroup["key"] | null;
-    disabled?: boolean;
+    shown?: ScreenGroup["key"] | null | undefined;
+    disabled?: boolean | undefined;
     onChange: (changes: PropChange[]) => void;
   }
 
