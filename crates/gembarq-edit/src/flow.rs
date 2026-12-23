@@ -464,6 +464,23 @@ fn action_verb(action: &str) -> Option<&'static str> {
     })
 }
 
+/// A call that shows a popup, in words (A-54): `alert.hold("Machine stopped", …)` →
+/// `Alert "Machine stopped" (hold to close)`.
+#[must_use]
+pub fn alert_words(call: &str) -> Option<String> {
+    let (action, args) = call.trim().strip_prefix("alert.")?.split_once('(')?;
+    let title = crate::words::split_all(args.trim_end().strip_suffix(')')?, &[","])
+        .first()?
+        .trim();
+    Some(match action {
+        "show" => format!("Show the popup {title}"),
+        "ask" => format!("Ask {title}"),
+        "hold" => format!("Alert {title} (hold to close)"),
+        "unlock" => format!("Alert {title} (needs a code)"),
+        _ => return None,
+    })
+}
+
 /// A leaf action in words, or `None` when it reads best as code. Matches `describeAction`.
 #[must_use]
 pub fn action_words(src: &str) -> Option<String> {
@@ -505,6 +522,10 @@ pub fn action_words(src: &str) -> Option<String> {
         if let Some(r) = s.strip_prefix(&format!("toast.{svc}(")) {
             return Some(format!("{words} {}", r.strip_suffix(')')?.trim()));
         }
+    }
+    // `await alert.show("Title", …)`: the title says which popup it is (A-54).
+    if let Some(r) = s.strip_prefix("await ").and_then(alert_words) {
+        return Some(r);
     }
     for (level, words) in [
         ("info", "Log"),
@@ -1018,7 +1039,7 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
                 "api"
             } else if scope.behavior_kind(root).is_some() {
                 "behavior"
-            } else if matches!(root, "audio" | "toast") {
+            } else if matches!(root, "audio" | "toast" | "alert") {
                 "service"
             } else {
                 continue;
@@ -1123,6 +1144,10 @@ mod tests {
             action_words("audio.play(if local.fail_count == 0 then Cue.Pass else Cue.Fail)")
                 .as_deref(),
             Some("Play the Pass sound if local.fail_count is 0, otherwise the Fail sound")
+        );
+        assert_eq!(
+            action_words("await alert.hold(\"Stop, now\", \"\", \"OK\")").as_deref(),
+            Some("Alert \"Stop, now\" (hold to close)")
         );
         assert_eq!(
             action_words("toast.error(\"x\")").as_deref(),

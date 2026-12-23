@@ -29,6 +29,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       tool_batch_processor: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
       guided_entry: (await import("../../../examples/guided_entry.gembarq?raw")).default,
       torque_log: (await import("../../../examples/torque_log.gembarq?raw")).default,
+      packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
     const files: Record<string, string> = Object.fromEntries(
@@ -78,5 +79,11 @@ export const EXAMPLES: readonly StudioExample[] = [
       source: (await import("../../../examples/torque_log.gembarq?raw")).default,
       mocks: (await import("../../../examples/torque_log.mocks.json?raw")).default,
     }),
+  },
+  {
+    id: "packing_alerts",
+    title: "Packing alerts",
+    blurb: "Popups with buttons, and alerts that are hard to close by accident",
+    load: async () => ({ source: (await import("../../../examples/packing_alerts.gembarq?raw")).default }),
   },
 ];

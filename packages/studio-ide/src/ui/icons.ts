@@ -69,6 +69,8 @@ export const ICONS = {
   clock: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18ZM12 7v5l3.5 2",
   sound: "M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4ZM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11",
   message: "M4 5h16v11H10l-4 4v-4H4V5ZM8 9h8M8 12h5",
+  popup: "M3 5h18v14H3zM7 9h10M13 15h4",
+  lock: "M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3M12 14.5v2",
   goto: "M13 5l7 7-7 7M20 12H4",
   pencil: "M4 20l1-4L16.5 4.5a2 2 0 0 1 3 3L8 19l-4 1ZM14.5 6.5l3 3",
   server: "M4 4h16v6H4zM4 14h16v6H4zM7.5 7v.01M7.5 17v.01",

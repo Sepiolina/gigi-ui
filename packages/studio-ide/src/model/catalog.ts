@@ -6,6 +6,7 @@
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
+import { alertChoices, alertParts, buttonWords } from "./alerts.js";
 
 export type WidgetGroup = "show" | "ask" | "arrange";
 
@@ -265,6 +266,7 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
   add("Show a message", 'toast.info("…")', "Messages and sounds");
   add("Show good news", 'toast.success("…")', "Messages and sounds");
   add("Show a problem", 'toast.error("…")', "Messages and sounds");
+  out.push(...alertChoices());
   for (const cue of BUILTIN_ENUMS["Cue"]!) add(`Play the ${cue} sound`, `audio.play(Cue.${cue})`, "Messages and sounds");
   for (const p of places) {
     add(`Set ${placeNoun(p.src)} to…`, `set ${p.src} = …`, p.group);
@@ -467,6 +469,8 @@ export function actionParts(src: string, kindOf: (name: string) => string | unde
   if ((m = /^set\s+([\w.]+)\s*=\s*([\s\S]+)$/.exec(s))) return then(`Set ${placeNoun(m[1]!)} to `, valueWords(m[2]!));
   if ((m = /^reset\s+([\w.]+)$/.exec(s))) return [{ text: `Put ${placeNoun(m[1]!)} back to how it started`, value: false }];
   if ((m = /^goto\s+(\w+)$/.exec(s))) return then("Go to the ", nameWords(m[1]!), " screen");
+  const popup = alertParts(s);
+  if (popup) return popup;
   if (s === "stop") return [{ text: "Stop here", value: false }];
   if ((m = /^wait\s+(.+)$/.exec(s))) return then("Wait ", timeWords(m[1]!.trim()));
   if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return then(`${TOAST_WORDS[m[1]!]} `, m[2]!.trim());
@@ -529,6 +533,8 @@ export function wordParts(words: string): WordPart[] {
 /** The head of an answer block in words: `match await Mes.login({ … })` → `Ask Mes for “login”`. */
 export function describeHead(head: string, view: ViewModel): string {
   const s = head.trim();
+  const popup = alertParts(s);
+  if (popup) return popup.map((p) => p.text).join("");
   let m = /^match\s+await\s+(\w+)\.(\w+)\(/.exec(s);
   if (m) {
     const [, obj, name] = m as unknown as [string, string, string];
@@ -543,9 +549,14 @@ export function describeHead(head: string, view: ViewModel): string {
   return m ? `For each “${m[1]}” in ${placeNoun(m[2]!)}` : s;
 }
 
-/** An answer's pattern in words: `Ok(r)` → `If it worked`, `Err(Timeout)` → `If it took too long`. */
-export function describePattern(pattern: string, afterErr = false): string | null {
+/**
+ * An answer's pattern in words: `Ok(r)` → `If it worked`, `Err(Timeout)` → `If it took too long`.
+ * `head` is the question it answers: under a popup, a text is a button (A-54).
+ */
+export function describePattern(pattern: string, afterErr = false, head = ""): string | null {
   const p = pattern.trim();
+  const button = buttonWords(head, p);
+  if (button) return button;
   let m: RegExpExecArray | null;
   const kept = (n: string | undefined): string => (n && !n.startsWith("_") ? ` (“${n}” is the answer)` : "");
   if ((m = /^Ok(?:\(\s*(\w+)?\s*\))?$/.exec(p))) return `If it worked${kept(m[1])}`;

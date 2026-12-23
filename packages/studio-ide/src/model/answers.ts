@@ -6,6 +6,7 @@
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { BranchView, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
+import { openButtons } from "./alerts.js";
 import { describePattern, nameWords, valueWords } from "./catalog.js";
 import { splitArgs } from "./forms.js";
 
@@ -65,19 +66,23 @@ export function binders(pattern: string): string[] {
 export interface AnswerChoice {
   readonly pattern: string;
   readonly label: string;
+  /** The heading it is listed under, when it is not about success or trouble. */
+  readonly group?: string;
 }
 
 const FILE_PROBLEMS = ["Err(NotFound(_))", "Err(Permission(_))", "Err(TooLarge(_))", "Err(Io(_))"];
 const SERVER_PROBLEMS = ["Err(Timeout)", "Err(Network(_))", ...Object.keys(HTTP_STATUS_WORDS).map((c) => `Err(Status(${c}, _))`), "Err(Status(_, _))", "Err(Denied(_))", "Err(Decode(_))"];
 
 /** Names given away do not matter for whether two patterns catch the same: `Err(e)` = `Err(_)`. */
-const shape = (p: string): string => p.replace(/\s+/g, "").replace(/(?<![\w.])[a-z_]\w*/g, "_");
+const shape = (p: string): string => p.trim().startsWith('"') ? p.trim() : p.replace(/\s+/g, "").replace(/(?<![\w.])[a-z_]\w*/g, "_");
 const REST = "Err(_)";
 
 /** Answers of the question `head` without a row in `arms`, in words; empty for other `match`es. */
 export function openAnswers(head: string, arms: readonly BranchView[], view: ViewModel, station: StationView | null, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): AnswerChoice[] {
   const ask = askParts(head);
   if (!ask) return [];
+  const buttons = openButtons(head, arms);
+  if (buttons.length) return buttons.map((b) => ({ ...b, group: "Buttons" }));
   const have = new Set(arms.map((a) => shape(a.condSrc ?? "")));
   if (have.has("_")) return [];
   const isApi = view.apis.some((a) => a.name === ask[0]);

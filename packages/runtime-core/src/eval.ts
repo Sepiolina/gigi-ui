@@ -183,6 +183,7 @@ export function evalExpr(expr: IrExpr, env: EvalEnv): RuntimeValue {
       );
     case "await_endpoint":
     case "await_behavior":
+    case "await_singleton":
       throw new RuntimeFault(
         "unexpected_await",
         `Await expression '${expr.op}' cannot be evaluated in a pure expression context`,

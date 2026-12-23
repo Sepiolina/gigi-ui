@@ -214,3 +214,25 @@ fn record_store_rows_lower_to_a_bind() {
         insta::assert_snapshot!("record_store", doc);
     });
 }
+
+#[test]
+fn alerts_lower_to_awaited_singleton_calls() {
+    let (ir, _canonical, digest) = compile_example("examples/packing_alerts.gembarq");
+    assert_eq!(
+        ir.requires.behaviors,
+        ["Alert@1", "AudioCue@1", "KeyInput@1", "Log@1", "Toast@1"]
+    );
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    for action in ["show", "ask", "hold", "unlock"] {
+        assert!(
+            pretty.contains(&format!("\"action\": \"{action}\"")),
+            "{action}"
+        );
+    }
+
+    // Golden IR consumed by the TypeScript runtime tests (`alerts.test.ts`).
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("alerts", doc);
+    });
+}

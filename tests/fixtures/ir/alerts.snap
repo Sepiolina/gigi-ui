@@ -1,0 +1,1110 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:fbac8245edda267487d8e0388dd9b35187a4f7a312a2b5a07fd80b60afd785a0
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Packing Alerts",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": "industrial-dark",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "Alert@1",
+      "AudioCue@1",
+      "KeyInput@1",
+      "Log@1",
+      "Toast@1"
+    ],
+    "host_capabilities": [
+      "audio"
+    ]
+  },
+  "config": [
+    {
+      "slot": 0,
+      "key": "leader_code",
+      "ty": {
+        "k": "string"
+      },
+      "default": {
+        "op": "string",
+        "value": "LEAD-7"
+      }
+    }
+  ],
+  "types": [],
+  "enums": [],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Packing",
+      "title": {
+        "op": "string",
+        "value": "Packing"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "order_part",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "A-100"
+          }
+        },
+        {
+          "slot": 1,
+          "name": "packed",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 0
+          }
+        },
+        {
+          "slot": 2,
+          "name": "wrong",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 0
+          }
+        },
+        {
+          "slot": 3,
+          "name": "last",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "Nothing scanned yet"
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "KeyInput",
+          "name": "scanner",
+          "props": {
+            "hotkeys": {
+              "op": "list",
+              "items": [
+                {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F2"
+                }
+              ]
+            },
+            "wedge": {
+              "op": "record",
+              "fields": {
+                "min_length": {
+                  "op": "int",
+                  "value": 3
+                },
+                "prefix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F9"
+                },
+                "suffix": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "Enter"
+                }
+              }
+            }
+          },
+          "src": [
+            646,
+            762
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 16
+            },
+            "padding": {
+              "op": "int",
+              "value": 24
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Heading",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Pack part "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "local",
+                        "slot": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                828,
+                883
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "StatusBanner",
+              "name": null,
+              "props": {
+                "size": {
+                  "op": "builtin_variant",
+                  "enum_name": "Size",
+                  "variant": "Large"
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "local",
+                  "slot": 3
+                },
+                "tone": {
+                  "op": "builtin_variant",
+                  "enum_name": "Tone",
+                  "variant": "Neutral"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                890,
+                968
+              ]
+            },
+            {
+              "id": 3,
+              "kind": "KeyValue",
+              "name": null,
+              "props": {
+                "items": {
+                  "op": "list",
+                  "items": [
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "Packed"
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 1
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "Wrong parts"
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 2
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                975,
+                1154
+              ]
+            },
+            {
+              "id": 4,
+              "kind": "Button",
+              "name": "pack_right",
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Scan the right part"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1161,
+                1232
+              ]
+            },
+            {
+              "id": 5,
+              "kind": "Button",
+              "name": "pack_wrong",
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Scan a wrong part"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1239,
+                1308
+              ]
+            },
+            {
+              "id": 6,
+              "kind": "Button",
+              "name": "clear",
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Clear the box…"
+                },
+                "variant": {
+                  "op": "builtin_variant",
+                  "enum_name": "Variant",
+                  "variant": "Danger"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1315,
+                1403
+              ]
+            },
+            {
+              "id": 7,
+              "kind": "Button",
+              "name": "help",
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "How to pack"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1410,
+                1467
+              ]
+            }
+          ],
+          "src": [
+            783,
+            1473
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": "check",
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "scan"
+          },
+          "binders": [
+            "code"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "when",
+              "branches": [
+                {
+                  "conditions": [
+                    {
+                      "expr": {
+                        "op": "bin_op",
+                        "operator": "==",
+                        "lhs": {
+                          "op": "binder",
+                          "name": "code"
+                        },
+                        "rhs": {
+                          "op": "local",
+                          "slot": 0
+                        },
+                        "numeric": null
+                      },
+                      "pattern": null
+                    }
+                  ],
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 1,
+                        "fields": []
+                      },
+                      "op": "+=",
+                      "value": {
+                        "op": "int",
+                        "value": 1
+                      },
+                      "src": [
+                        1586,
+                        1607
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "interp",
+                        "parts": [
+                          {
+                            "part": "expr",
+                            "expr": {
+                              "op": "binder",
+                              "name": "code"
+                            }
+                          },
+                          {
+                            "part": "lit",
+                            "text": " packed"
+                          }
+                        ]
+                      },
+                      "src": [
+                        1616,
+                        1648
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "audio",
+                      "action": "play",
+                      "args": [
+                        {
+                          "op": "builtin_variant",
+                          "enum_name": "Cue",
+                          "variant": "Pass"
+                        }
+                      ],
+                      "src": [
+                        1657,
+                        1677
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "conditions": null,
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "+=",
+                      "value": {
+                        "op": "int",
+                        "value": 1
+                      },
+                      "src": [
+                        1701,
+                        1721
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "interp",
+                        "parts": [
+                          {
+                            "part": "expr",
+                            "expr": {
+                              "op": "binder",
+                              "name": "code"
+                            }
+                          },
+                          {
+                            "part": "lit",
+                            "text": " is the wrong part"
+                          }
+                        ]
+                      },
+                      "src": [
+                        1730,
+                        1773
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "audio",
+                      "action": "play",
+                      "args": [
+                        {
+                          "op": "builtin_variant",
+                          "enum_name": "Cue",
+                          "variant": "Fail"
+                        }
+                      ],
+                      "src": [
+                        1782,
+                        1802
+                      ]
+                    },
+                    {
+                      "act": "await_singleton",
+                      "singleton": "alert",
+                      "action": "hold",
+                      "args": [
+                        {
+                          "op": "string",
+                          "value": "Wrong part"
+                        },
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "code"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " does not belong in this box. Put it in the red bin."
+                            }
+                          ]
+                        },
+                        {
+                          "op": "string",
+                          "value": "It is in the red bin"
+                        }
+                      ],
+                      "src": [
+                        1811,
+                        1967
+                      ]
+                    },
+                    {
+                      "act": "when",
+                      "branches": [
+                        {
+                          "conditions": [
+                            {
+                              "expr": {
+                                "op": "bin_op",
+                                "operator": ">=",
+                                "lhs": {
+                                  "op": "local",
+                                  "slot": 2
+                                },
+                                "rhs": {
+                                  "op": "int",
+                                  "value": 3
+                                },
+                                "numeric": null
+                              },
+                              "pattern": null
+                            }
+                          ],
+                          "body": [
+                            {
+                              "act": "let",
+                              "name": "leader",
+                              "value": {
+                                "op": "await_singleton",
+                                "singleton": "alert",
+                                "action": "unlock",
+                                "args": [
+                                  {
+                                    "op": "string",
+                                    "value": "Line leader needed"
+                                  },
+                                  {
+                                    "op": "string",
+                                    "value": "Three wrong parts. The line leader scans their code to go on."
+                                  },
+                                  {
+                                    "op": "list",
+                                    "items": [
+                                      {
+                                        "op": "config",
+                                        "slot": 0,
+                                        "key": "leader_code"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              },
+                              "src": [
+                                2071,
+                                2259
+                              ]
+                            },
+                            {
+                              "act": "call_singleton",
+                              "singleton": "log",
+                              "action": "info",
+                              "args": [
+                                {
+                                  "op": "interp",
+                                  "parts": [
+                                    {
+                                      "part": "lit",
+                                      "text": "Released by "
+                                    },
+                                    {
+                                      "part": "expr",
+                                      "expr": {
+                                        "op": "binder",
+                                        "name": "leader"
+                                      }
+                                    }
+                                  ]
+                                }
+                              ],
+                              "src": [
+                                2270,
+                                2302
+                              ]
+                            },
+                            {
+                              "act": "reset",
+                              "place": {
+                                "scope": "local",
+                                "slot": 2,
+                                "fields": []
+                              },
+                              "src": [
+                                2313,
+                                2330
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        2037,
+                        2340
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "string",
+                        "value": "Scan the next part"
+                      },
+                      "src": [
+                        2349,
+                        2386
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                1546,
+                2394
+              ]
+            }
+          ],
+          "src": [
+            1494,
+            2400
+          ]
+        },
+        {
+          "id": 1,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 4,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 1,
+                "fields": []
+              },
+              "op": "+=",
+              "value": {
+                "op": "int",
+                "value": 1
+              },
+              "src": [
+                2434,
+                2455
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "interp",
+                "parts": [
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "local",
+                      "slot": 0
+                    }
+                  },
+                  {
+                    "part": "lit",
+                    "text": " packed"
+                  }
+                ]
+              },
+              "src": [
+                2462,
+                2506
+              ]
+            }
+          ],
+          "src": [
+            2406,
+            2512
+          ]
+        },
+        {
+          "id": 2,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 5,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "await_singleton",
+              "singleton": "alert",
+              "action": "hold",
+              "args": [
+                {
+                  "op": "string",
+                  "value": "Wrong part"
+                },
+                {
+                  "op": "string",
+                  "value": "Put it in the red bin."
+                },
+                {
+                  "op": "string",
+                  "value": "It is in the red bin"
+                },
+                {
+                  "op": "builtin_variant",
+                  "enum_name": "Tone",
+                  "variant": "Danger"
+                }
+              ],
+              "src": [
+                2559,
+                2652
+              ]
+            }
+          ],
+          "src": [
+            2518,
+            2658
+          ]
+        },
+        {
+          "id": 3,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 6,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_singleton",
+                "singleton": "alert",
+                "action": "ask",
+                "args": [
+                  {
+                    "op": "string",
+                    "value": "Clear the box?"
+                  },
+                  {
+                    "op": "interp",
+                    "parts": [
+                      {
+                        "part": "expr",
+                        "expr": {
+                          "op": "local",
+                          "slot": 1
+                        }
+                      },
+                      {
+                        "part": "lit",
+                        "text": " packed parts go back to zero."
+                      }
+                    ]
+                  },
+                  {
+                    "op": "list",
+                    "items": [
+                      {
+                        "op": "string",
+                        "value": "Clear the box"
+                      },
+                      {
+                        "op": "string",
+                        "value": "Keep packing"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Warn"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "string",
+                    "value": "Clear the box"
+                  },
+                  "body": [
+                    {
+                      "act": "reset",
+                      "place": {
+                        "scope": "local",
+                        "slot": 1,
+                        "fields": []
+                      },
+                      "src": [
+                        2915,
+                        2933
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "success",
+                      "args": [
+                        {
+                          "op": "string",
+                          "value": "The box is empty"
+                        }
+                      ],
+                      "src": [
+                        2944,
+                        2977
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "string",
+                    "value": "Keep packing"
+                  },
+                  "body": [
+                    {
+                      "act": "stop",
+                      "src": [
+                        3014,
+                        3018
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2700,
+                3026
+              ]
+            }
+          ],
+          "src": [
+            2664,
+            3032
+          ]
+        },
+        {
+          "id": 4,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 7,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "await_singleton",
+              "singleton": "alert",
+              "action": "show",
+              "args": [
+                {
+                  "op": "string",
+                  "value": "How to pack"
+                },
+                {
+                  "op": "string",
+                  "value": "Scan each part before it goes in the box. A wrong part goes in the red bin."
+                }
+              ],
+              "src": [
+                3073,
+                3207
+              ]
+            }
+          ],
+          "src": [
+            3038,
+            3213
+          ]
+        },
+        {
+          "id": 5,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "hotkey"
+          },
+          "binders": [
+            "key"
+          ],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "bin_op",
+                "operator": "==",
+                "lhs": {
+                  "op": "binder",
+                  "name": "key"
+                },
+                "rhs": {
+                  "op": "builtin_variant",
+                  "enum_name": "Key",
+                  "variant": "F2"
+                },
+                "numeric": null
+              },
+              "pattern": null
+            }
+          ],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "string",
+                "value": "Scan the next part"
+              },
+              "src": [
+                3269,
+                3306
+              ]
+            }
+          ],
+          "src": [
+            3219,
+            3312
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/packing_alerts.gembarq"
+  }
+}

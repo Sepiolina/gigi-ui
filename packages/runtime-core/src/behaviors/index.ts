@@ -1,5 +1,6 @@
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import { BehaviorRegistry } from "../behavior.js";
+import { alertBehavior } from "./alert.js";
 import { audioCueBehavior } from "./audio-cue.js";
 import { filePickerBehavior } from "./file-picker.js";
 import { fileWatcherBehavior } from "./file-watcher.js";
@@ -12,6 +13,7 @@ import { recordStoreBehavior } from "./record-store.js";
 import { timerBehavior } from "./timer.js";
 import { toastBehavior } from "./toast.js";
 
+export * from "./alert.js";
 export * from "./audio-cue.js";
 export * from "./file-picker.js";
 export * from "./file-watcher.js";
@@ -24,9 +26,10 @@ export * from "./record-store.js";
 export * from "./timer.js";
 export * from "./toast.js";
 
-/** Creates a [`BehaviorRegistry`] populated with every built-in v1 behavior (RFC-001 §10.9, A-31, A-38, A-44). */
+/** Creates a [`BehaviorRegistry`] populated with every built-in v1 behavior (RFC-001 §10.9, A-31, A-38, A-44, A-54). */
 export function createDefaultBehaviorRegistry(): BehaviorRegistry {
   return new BehaviorRegistry()
+    .register(alertBehavior)
     .register(audioCueBehavior)
     .register(filePickerBehavior)
     .register(fileWatcherBehavior)

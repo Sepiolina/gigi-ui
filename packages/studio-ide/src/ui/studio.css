@@ -840,6 +840,8 @@ button.add.big:hover:not(:disabled) { background: var(--st-accent-soft); }
 
 /* A step as a sentence with blanks. */
 .fill-form { display: flex; flex-wrap: wrap; align-items: baseline; gap: 10px 8px; padding: 4px 2px 6px; font-size: 14px; overflow: auto; }
+/* A long form scrolls by itself: the title and the Add button stay in sight. */
+.picker > .fill-form { flex-shrink: 1; min-height: 60px; }
 .fill-form select, .fill-form input { font: 13.5px var(--st-font); min-height: 32px; }
 .fill-form > select { font-weight: 600; max-width: 100%; }
 .fill-value { display: inline-flex; flex: 1 1 240px; flex-direction: column; gap: 4px; min-width: 0; }

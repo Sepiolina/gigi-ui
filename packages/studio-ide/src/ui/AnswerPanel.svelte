@@ -32,7 +32,7 @@
   let busy = $state(false);
 
   const problem = (p: string): boolean => p.startsWith("Err");
-  const answers = $derived((choices ?? []).map((c): PickItem => ({ src: c.pattern, label: c.label, group: problem(c.pattern) ? "Something went wrong" : "It worked", needsInput: true })));
+  const answers = $derived((choices ?? []).map((c): PickItem => ({ src: c.pattern, label: c.label, group: c.group ?? (problem(c.pattern) ? "Something went wrong" : "It worked"), needsInput: true })));
   const rows = $derived(chosen ? sameAs(chosen.pattern) : []);
   const steps = $derived<PickItem[]>([
     ...rows.map((r, i) => ({ src: String(i), label: r.label, group: "Do the same as", needsInput: false })),
@@ -79,7 +79,7 @@
     <button type="button" class="icon" aria-label="Close" title="Close (Esc)" onclick={onClose}><Icon name="close" size={14} /></button>
   </header>
   {#if chosen?.label}<p class="muted answer-for">{chosen.label}…</p>{/if}
-  <HelpNote topic="answers" text={chosen ? "The steps are copied, so you can change them here without changing the other row." : "Each row says what to do for one answer. “Any other problem” covers everything without a row of its own."} />
+  <HelpNote topic="answers" text={chosen ? "The steps are copied, so you can change them here without changing the other row." : `Each row says what to do for one answer.${choices?.some((c) => c.group) ? "" : " “Any other problem” covers everything without a row of its own."}`} />
   {#key chosen}
     <Picker {title} items={chosen ? steps : answers} {lookOf} onPick={pick} empty={chosen ? "No other answer has steps that fit here." : "Every answer has a row already."} />
   {/key}

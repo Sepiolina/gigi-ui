@@ -1225,9 +1225,11 @@ impl<'a> TypeChecker<'a> {
             StmtKind::Match { scrutinee, arms } => {
                 let scrut_ty = self.check_expr(*scrutinee, None, ctx);
                 let pat_ids: Vec<PatId> = arms.iter().map(|(p, _)| *p).collect();
+                let buttons = self.check_alert_answers(*scrutinee, &pat_ids);
                 exhaustiveness::check_match(
                     self.hir,
                     &scrut_ty,
+                    buttons.as_deref(),
                     &pat_ids,
                     stmt.range,
                     false,
@@ -1489,9 +1491,11 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Match { scrutinee, arms } => {
                 let scrut_ty = self.check_expr(*scrutinee, None, ctx);
                 let pat_ids: Vec<PatId> = arms.iter().map(|(p, _)| *p).collect();
+                let buttons = self.check_alert_answers(*scrutinee, &pat_ids);
                 exhaustiveness::check_match(
                     self.hir,
                     &scrut_ty,
+                    buttons.as_deref(),
                     &pat_ids,
                     range,
                     true,
@@ -1974,13 +1978,19 @@ impl<'a> TypeChecker<'a> {
             ));
         }
 
-        if !act.variadic && args.len() != act.args.len() {
+        let most = act.args.len();
+        let least = act.args.iter().filter(|a| !a.optional).count();
+        if !act.variadic && !(least..=most).contains(&args.len()) {
+            let expected = if least == most {
+                most.to_string()
+            } else {
+                format!("{least} to {most}")
+            };
             self.diagnostics.push(Diagnostic::error(
                 DiagnosticCode::E2003,
                 range,
                 format!(
-                    "action '{kind}.{action_name}' expects {} argument(s), got {}",
-                    act.args.len(),
+                    "action '{kind}.{action_name}' expects {expected} argument(s), got {}",
                     args.len()
                 ),
             ));
@@ -1999,7 +2009,134 @@ impl<'a> TypeChecker<'a> {
             }
         }
 
+        if kind == "Alert"
+            && let Some(&list) = args.get(2)
+        {
+            match action_name {
+                "ask" => self.check_alert_buttons(list),
+                "unlock" => self.check_alert_codes(list),
+                _ => {}
+            }
+        }
+
         resolve(&act.return_ty)
+    }
+
+    /// `alert.ask` (A-54): one to three different buttons with fixed text, so the compiler can
+    /// tell whether every button has an answer.
+    fn check_alert_buttons(&mut self, list: ExprId) {
+        let expr = &self.hir.exprs[list];
+        let ExprKind::List(items) = &expr.kind else {
+            self.diagnostics.push(Diagnostic::error(
+                DiagnosticCode::E2051,
+                expr.range,
+                "write the buttons here as a list, such as [\"Yes\", \"No\"]",
+            ));
+            return;
+        };
+        if items.is_empty() || items.len() > 3 {
+            self.diagnostics.push(Diagnostic::error(
+                DiagnosticCode::E2051,
+                expr.range,
+                format!("an alert has one to three buttons, found {}", items.len()),
+            ));
+        }
+        let mut seen: Vec<&str> = Vec::new();
+        for &item in items {
+            let button = &self.hir.exprs[item];
+            let problem = match &button.kind {
+                ExprKind::StringLit { interps, .. } if !interps.is_empty() => {
+                    "a button needs fixed text without '{…}'; put values in the message".to_string()
+                }
+                ExprKind::StringLit { raw, .. } if raw.trim().is_empty() => {
+                    "a button needs a text".to_string()
+                }
+                ExprKind::StringLit { raw, .. } if seen.contains(&raw.as_str()) => {
+                    format!("two buttons say \"{raw}\"; give each its own text")
+                }
+                ExprKind::StringLit { raw, .. } => {
+                    seen.push(raw);
+                    continue;
+                }
+                _ => "a button needs its text in quotes, such as \"Yes\"".to_string(),
+            };
+            self.diagnostics.push(Diagnostic::error(
+                DiagnosticCode::E2051,
+                button.range,
+                problem,
+            ));
+        }
+    }
+
+    /// `alert.unlock` (A-54): a list written in place must hold a code, or nothing opens it.
+    fn check_alert_codes(&mut self, list: ExprId) {
+        let expr = &self.hir.exprs[list];
+        let ExprKind::List(items) = &expr.kind else {
+            return;
+        };
+        let blank = |&e: &ExprId| matches!(&self.hir.exprs[e].kind, ExprKind::StringLit { raw, interps, .. } if interps.is_empty() && raw.trim().is_empty());
+        if items.iter().all(blank) {
+            self.diagnostics.push(Diagnostic::error(
+                DiagnosticCode::E2051,
+                expr.range,
+                "this alert needs at least one code that opens it, such as [config.leader_code]",
+            ));
+        }
+    }
+
+    /// The buttons of `await alert.ask(…)`, if that is what a `match` looks at. Rows for a button
+    /// the alert does not have are reported (A-54).
+    fn check_alert_answers(&mut self, scrutinee: ExprId, arms: &[PatId]) -> Option<Vec<String>> {
+        let hir = self.hir;
+        let ExprKind::Await(call) = &hir.exprs[scrutinee].kind else {
+            return None;
+        };
+        let ExprKind::Call { callee, args } = &hir.exprs[*call].kind else {
+            return None;
+        };
+        let ExprKind::Field { base, field } = &hir.exprs[*callee].kind else {
+            return None;
+        };
+        if field != "ask"
+            || !matches!(&hir.exprs[*base].kind, ExprKind::Symbol(ResolvedSymbol::Singleton(s)) if s == "alert")
+        {
+            return None;
+        }
+        let ExprKind::List(items) = &hir.exprs[*args.get(2)?].kind else {
+            return None;
+        };
+        let buttons: Vec<String> = items
+            .iter()
+            .filter_map(|&i| match &hir.exprs[i].kind {
+                ExprKind::StringLit { raw, interps, .. } if interps.is_empty() => Some(raw.clone()),
+                _ => None,
+            })
+            .collect();
+        // Wrong buttons are reported at the buttons; the rows cannot be judged then.
+        if buttons.is_empty() || buttons.len() != items.len() {
+            return None;
+        }
+        let mut pats: Vec<PatId> = arms.to_vec();
+        while let Some(p) = pats.pop() {
+            match &hir.pats[p].kind {
+                PatKind::Or(subs) => pats.extend(subs),
+                PatKind::Literal(raw) => {
+                    let text =
+                        &raw[raw.len().min(1)..raw.len().saturating_sub(1).max(raw.len().min(1))];
+                    if raw.starts_with('"') && !buttons.iter().any(|b| b == text) {
+                        let names: Vec<String> =
+                            buttons.iter().map(|b| format!("\"{b}\"")).collect();
+                        self.diagnostics.push(Diagnostic::error(
+                            DiagnosticCode::E2051,
+                            hir.pats[p].range,
+                            format!("no button says {raw}; the buttons are {}", names.join(", ")),
+                        ));
+                    }
+                }
+                _ => {}
+            }
+        }
+        Some(buttons)
     }
 
     fn check_builtin_call(

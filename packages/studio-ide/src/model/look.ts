@@ -4,6 +4,7 @@
  * violet, devices teal, time amber, values orange, messages green, sounds pink, servers indigo.
  */
 import type { EventView, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
+import { alertCall } from "./alerts.js";
 import { eachWidget } from "./catalog.js";
 import type { IconName } from "../ui/icons.js";
 
@@ -46,6 +47,8 @@ export function actionLook(src: string): Look {
   if (/^log\./.test(s)) return look("log", "log");
   if (/^wait\b/.test(s)) return look("clock", "time");
   if (s === "stop") return look("stop", "flow");
+  const popup = alertCall(src)?.action;
+  if (popup) return popup === "show" || popup === "ask" ? look("popup", "message") : look("lock", "message");
   if (/^let\b/.test(s)) return look("type", "value");
   if (/^match\s+await\s+\w+\.(add|export)\(/.test(s) || /^\w+\.(add|export)\(/.test(s)) return look("disk", "device");
   if (/^match\s+await/.test(s)) return look("server", "server");

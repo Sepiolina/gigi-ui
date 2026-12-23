@@ -2129,7 +2129,16 @@ impl Lowerer {
         let range = pat.syntax().text_range();
         let kind = match pat {
             Pattern::Wildcard(_) => PatKind::Wildcard,
-            Pattern::Literal(l) => PatKind::Literal(l.syntax().text().to_string()),
+            Pattern::Literal(l) => {
+                let raw = l.syntax().text().to_string();
+                // Text compares by what it says, so `\"` and `{{` read as in any other string.
+                PatKind::Literal(
+                    match raw.strip_prefix('"').and_then(|s| s.strip_suffix('"')) {
+                        Some(inner) => format!("\"{}\"", unescape_string_segment(inner)),
+                        None => raw,
+                    },
+                )
+            }
             Pattern::Range(r) => PatKind::Range {
                 start: r
                     .start_token()

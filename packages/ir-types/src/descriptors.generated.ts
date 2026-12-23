@@ -17,6 +17,8 @@ export interface PropDescriptor {
 export interface ParamDescriptor {
   readonly name: string;
   readonly ty: string;
+  /** May be left out of a call (A-54). */
+  readonly optional?: boolean;
 }
 
 export interface TriggerDescriptor {
@@ -75,6 +77,116 @@ export interface DescriptorCatalog {
 
 export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
   "behaviors": {
+    "Alert": {
+      "kind": "Alert",
+      "version": 1,
+      "singleton": "alert",
+      "scopes": [
+        "app"
+      ],
+      "props": {},
+      "triggers": {},
+      "actions": {
+        "ask": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "buttons",
+              "ty": "List<String>"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "String",
+          "async": true,
+          "idempotent": true
+        },
+        "hold": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "button",
+              "ty": "String"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": true,
+          "idempotent": true
+        },
+        "show": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": true,
+          "idempotent": true
+        },
+        "unlock": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "codes",
+              "ty": "List<String>"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "String",
+          "async": true,
+          "idempotent": true
+        }
+      },
+      "expressions": {},
+      "host_capabilities": []
+    },
     "AudioCue": {
       "kind": "AudioCue",
       "version": 1,
@@ -825,6 +937,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     }
   },
   "singletons": {
+    "alert": "Alert",
     "audio": "AudioCue",
     "log": "Log",
     "toast": "Toast"

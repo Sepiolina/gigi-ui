@@ -52,6 +52,9 @@ pub struct ParamDescriptor {
     pub name: String,
     /// Type signature string.
     pub ty: String,
+    /// May be left out of a call (A-54). Only the last arguments of an action can be.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
 }
 
 /// Trigger descriptor for a behavior or widget.
@@ -110,7 +113,7 @@ pub struct BehaviorDescriptor {
     pub kind: String,
     /// Descriptor contract version.
     pub version: u32,
-    /// Optional singleton instance name exposed in app scope (`audio`, `toast`).
+    /// Optional singleton instance name exposed in app scope (`audio`, `toast`, `alert`).
     #[serde(default)]
     pub singleton: Option<String>,
     /// Scopes where this behavior may be instantiated.

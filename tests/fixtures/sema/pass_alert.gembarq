@@ -1,0 +1,40 @@
+app "Alerts" version "0.1.0" start Main
+
+config {
+  leader_code: String
+}
+
+station Main {
+  local {
+    scrapped: Int = 0
+    leader: String = ""
+  }
+  layout {
+    Button#scrap(text: "Scrap ({local.scrapped}) {local.leader}")
+  }
+  events {
+    on scrap.click drop_if_busy {
+      match await alert.ask(
+        "Scrap this part?",
+        "It cannot be undone.",
+        ["Scrap \"it\"", "Keep it", "{{ask}}"],
+        Tone.Warn
+      ) {
+        "Scrap \"it\"" => set local.scrapped += 1
+        "Keep it" | "{{ask}}" => stop
+      }
+      await alert.show("Scrapped", "")
+      await alert.hold("Red bin", "Put the part in the red bin.", "It is in the bin", Tone.Danger)
+      set local.leader = await alert.unlock(
+        "Leader check",
+        "A line leader scans their badge.",
+        [config.leader_code, "1234"]
+      )
+      let again = match await alert.ask("Again?", "", ["Yes", "No"]) {
+        "Yes" => true,
+        _ => false,
+      }
+      log.info("{again}")
+    }
+  }
+}

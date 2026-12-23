@@ -1,0 +1,31 @@
+app "Alerts" version "0.1.0" start Main
+
+station Main {
+  local {
+    n: Int = 0
+    labels: List<String> = []
+  }
+  layout {
+    Button#go(text: "Go {local.n} {len(local.labels)}")
+  }
+  events {
+    on go.click {
+      match await alert.ask("Typo", "", ["Yes", "No"]) {
+        "Yess" => set local.n = 1
+        _ => stop
+      }
+      match await alert.ask("No row for No", "", ["Yes", "No"]) {
+        "Yes" => set local.n = 1
+      }
+      let a = await alert.ask("Too many", "", ["1", "2", "3", "4"])
+      let b = await alert.ask("Twice, empty, moving", "", ["A", "A", "", "{local.n}"])
+      let c = await alert.ask("Not written here", "", local.labels)
+      let d = await alert.unlock("No code", "", [""])
+      let e = await alert.unlock("No code", "", [])
+      await alert.show("Too few")
+      await alert.hold("Wrong tone", "", "OK", "red")
+      alert.show("Not awaited", "")
+      log.info("{a}{b}{c}{d}{e}")
+    }
+  }
+}

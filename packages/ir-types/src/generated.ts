@@ -331,6 +331,21 @@ export type IrExpr =
        * Positional argument expressions.
        */
       args: IrExpr[];
+      op: "await_singleton";
+      /**
+       * Singleton name (`alert`).
+       */
+      singleton: string;
+    }
+  | {
+      /**
+       * Action name.
+       */
+      action: string;
+      /**
+       * Positional argument expressions.
+       */
+      args: IrExpr[];
       /**
        * Behavior ID within `scope`.
        */
@@ -824,6 +839,28 @@ export type IrAction =
        * Endpoint ID within `api`.
        */
       endpoint: number;
+      /**
+       * Source byte span.
+       *
+       * @minItems 2
+       * @maxItems 2
+       */
+      src: [number, number];
+    }
+  | {
+      act: "await_singleton";
+      /**
+       * Action name.
+       */
+      action: string;
+      /**
+       * Positional argument expressions.
+       */
+      args: IrExpr[];
+      /**
+       * Singleton name (`alert`).
+       */
+      singleton: string;
       /**
        * Source byte span.
        *

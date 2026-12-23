@@ -458,6 +458,7 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 | `KeyInput` | app / station | `hotkeys: [Key…]`, `wedge: { prefix?, suffix, min_length, max_gap }` | `hotkey(key)`, `scan(code)` | `clear()` | — |
 | `audio` (singleton `AudioCue`) | app | `volume` | — | `play(Cue)` | — |
 | `toast` (singleton `Toast`) | app | `position`, `duration` | — | `info/success/warn/error(msg)` | — |
+| `alert` (singleton `Alert`, A-54) | app | — | — | *`show(title, message, tone?)`*, *`ask(title, message, [buttons], tone?)` → `String`*, *`hold(title, message, button, tone?)`*, *`unlock(title, message, codes, tone?)` → `String`* (§9.12) | — |
 | `log` (singleton `Log`, A-38) | app | — | — | `info/warn/error/debug(msg)`, written to the instancer log (§10.11) | — |
 | `InputFlow` (A-31) | station | `steps: [widget…]`, `auto_advance`, `back_on_empty`, `reopen_done` | `completed`, `step_changed(step)` | `next()`, `back()`, `restart()` | `step: Int`, `done: Bool` |
 | `RecordStore` (A-44) | app / station | `file: "plain_name"`, `rows: local.records` (a `List` of a record type), `show` | — | *`add(row)` → `Result<Unit, FileError>`*, *`export(name)` → `Result<SaveOutcome, FileError>`* | `count: Int` |
@@ -523,7 +524,7 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 ### 6.4 Exhaustiveness
 
 - `match` (statement and expression) over `enum`, `Bool`, `T?` and `Result<T, E>` (including the nested built-in error enums) must cover every case. The algorithm is the standard pattern-usefulness matrix (Maranget), which is small here because v1 patterns are only variants, literals, int ranges, bindings, `|` and `_`.
-- `Int` and `String` scrutinees require a `_` arm.
+- `Int` and `String` scrutinees require a `_` arm. One exception (A-54): `match await alert.ask(…, ["A", "B"])` knows its buttons, so it needs one arm per button and no `_`, and an arm that names no button is **E2051**.
 - **E3001** non-exhaustive match. The message lists the missing patterns, e.g. `missing Err(Network(_)), Err(Decode(_))`, and offers a machine-applicable fix-it ("add missing arms") that Studio shows as a quick fix.
 - **W3002** unreachable arm. **W3003** (opt-in `strict_enums`) warns on `_` over user enums, so that adding a variant breaks the build everywhere it matters (e.g. the giant `StatusBanner` tone mapping).
 
@@ -909,6 +910,7 @@ While the text has parse errors, the visual panes show the **last good snapshot 
   - **Ready pieces:** a new piece gets a name events can use (`button`, `text_box`), a width when it goes in a grid, and an input also gets a label and a value that keeps what is typed. Adding it is one undo step. The first piece of a blank screen is put in a `Grid`.
   - **Quick bar:** a picked widget shows a small bar with its words, its main event (**When pressed…** opens the sheet and asks what should happen), its width in a grid, and **Remove it**. The bar never covers another widget. Words worked out from values are edited in the Inspector only.
   - **Less on the screen:** the outline starts with Screens, uses plain headings (App values, Servers, On the screen, What happens) and leaves out empty groups; **Add to the app** offers what is missing. The simulator shows the controls the app uses and keeps the rest under **More to try**. **Compact** and **Shortcuts** are in the status bar. The Event Sheet opens on the screen when the app has no events of its own.
+- **Popups** (A-54): the action list offers **Show a popup with an OK button**, **Ask with a popup and buttons**, **Show an alert that is hard to close** and **Show an alert that needs a code** (§9.12). Each is a fill-in form: how it closes, its colour, title, message and buttons. An ask has one row per button in the sheet ("If “Scrap it” is pressed"); renaming a button renames its row, and adding or dropping a button adds or drops one. In Preview popups work as on a client PC, simulated scans included.
 - **Publish** (desktop) = build + pack + sign → a folder or the LAN share (`LanFolder`). It signs with a dev key from the user's key folder (or leaves the package unsigned for dev stations), picks the next sequence for the package name in the target, refuses a rollback on the share, and writes `<name>-<sequence>.gembarq.pkg` atomically. Keys never reach the webview (A-25).
 
 ---
@@ -1027,7 +1029,7 @@ sequenceDiagram
 |---|---|---|---|
 | App `behaviors {}` | `app.start` (before the start station enters) | App shutdown or package reload | App handlers: session lifetime. Station handlers subscribing to app behaviors: bound at station enter, **unbound at station exit**. |
 | Station `behaviors {}` | Step 8 of each entry | Step 5 of exit | Own station handlers only |
-| Singletons (`audio`, `toast`) | App start | App shutdown | — (actions only) |
+| Singletons (`audio`, `toast`, `alert`, `log`) | App start | App shutdown | — (actions only) |
 
 A station-local `Timer` can never fire after exit: it is cleared in step 3, and any tick already queued is dropped by the liveness check.
 
@@ -1055,6 +1057,29 @@ An `InputFlow` walks the operator through its `steps` in order. Exactly one step
 - **Scanners.** A `KeyInput` wedge scan can fill a step (`set local.badge = code`) and call `flow.next()`; with `auto_advance` a scan typed into the field moves on by itself.
 
 The renderer shows the step number in a chip before the label (a lock when locked, ✓ when done), the `hint` or a default hint under the active field, `enterkeyhint="next"` / `"done"` and a numeric keyboard for digit-only patterns. Studio shows numbered step badges on the canvas and a "Try a value" tester for `pattern`.
+
+### 9.12 Popups (`alert`, A-54)
+
+An `alert` call stops its event until the operator has closed the popup. There are four, by what closes them:
+
+| Call | Closes with | Gives back |
+|---|---|---|
+| `await alert.show("Title", "Message")` | one press on **OK** (or Escape) | — |
+| `await alert.ask("Title", "Message", ["Scrap it", "Keep it"])` | a press on one of its buttons | the text of that button |
+| `await alert.hold("Title", "Message", "Button")` | holding the button for 3 seconds without a break | — |
+| `await alert.unlock("Title", "Message", [config.leader_code])` | a code from the list, scanned or typed | the code |
+
+`hold` and `unlock` are the **hard** ones: no single press, key, scan or press beside the popup closes them. A last argument `Tone.…` sets the colour (`Info` for `show` and `ask`, `Danger` for the hard ones). The rules, implemented by `AlertQueue` in `runtime-core`:
+
+- **Buttons.** `ask` has one to three buttons with different, fixed texts, because the event's rows name them (E2051).
+- **The app waits, the machine does not.** While a popup is open, widget events, hotkeys and scans do not reach the app. Timers, answers from servers, file events and `change` triggers still run.
+- **Scans.** A scan goes to `unlock` as a code. On any other popup it is not used, and the popup says so and shakes. A focused popup has no button selected, so the Enter a scanner types presses nothing; its buttons rest for 350 ms, so a double tap on the button that opened it presses nothing either.
+- **One at a time.** Popups from several events queue; a hard one stands in front of the others.
+- **The event decides.** When its event stops (the screen is left, `cancel_previous`, the app closes), the popup goes away and the event does not go on. While a popup is open its event is running, so a new package waits (§9.9).
+- **No code set up.** `unlock` with an empty list, or only empty codes, would lock the PC for good. It then closes like `hold` and writes an error to the log.
+- **Log.** Opening and closing are logged with the kind and the time it took. Titles and codes are not: a title can hold a value from the app.
+
+`unlock` keeps people from closing an alert out of habit. It is not a login: the codes are in the app's config on the PC, and anyone who has a code can use it. An Instancer from before A-54 refuses a package that uses `alert` (`Alert@1` in `requires`), so update the client PCs first.
 
 ---
 
@@ -1155,10 +1180,11 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
   - **Layout independence:** decoding uses `KeyboardEvent.code` (physical key), mapped through a US layout table, **not** `KeyboardEvent.key`. A scanner on a PC whose active input language is **Thai** would otherwise produce Thai characters instead of `SN-123` (D-09).
   - The buffer is cleared on station exit, on window blur and on timeout.
 
-### 10.8 AudioCue & Toast
+### 10.8 AudioCue, Toast & Alert
 
 - **AudioCue plays in Rust (`rodio`)** (D-11). Built-in `pass`, `fail`, `warn` and `info` cues are compiled into Gembarq Instancer; packages can override them with assets. Playback is non-blocking and the latest cue pre-empts the previous one. This avoids webview autoplay policies (WebView2 requires a user gesture; WebKitGTK depends on GStreamer plugins).
 - **Toast** is webview-only (`runtime-svelte`): a queue with a maximum of 3 visible, severity colors plus icons (not color alone), and long-lived errors that need a click to dismiss.
+- **Alert** (A-54) is webview-only too: `AlertDialog.svelte` draws `runtime.alert` as a modal `alertdialog` over the station, which is `inert` meanwhile. It stands under the trust pill, which app code cannot cover, and under toasts. The rules are in §9.12.
 
 ### 10.9 Behavior plugin architecture
 

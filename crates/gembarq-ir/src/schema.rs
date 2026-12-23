@@ -693,6 +693,17 @@ pub enum IrAction {
         /// Source byte span.
         src: SrcSpan,
     },
+    /// Discarded `await` of a singleton action (`await alert.show(...)`, A-54).
+    AwaitSingleton {
+        /// Singleton name (`alert`).
+        singleton: String,
+        /// Action name.
+        action: String,
+        /// Positional argument expressions.
+        args: Vec<IrExpr>,
+        /// Source byte span.
+        src: SrcSpan,
+    },
     /// Discarded `await` of an async behavior action.
     AwaitBehavior {
         /// Behavior owning scope (`app` or `station`).
@@ -951,6 +962,15 @@ pub enum IrExpr {
         api: u32,
         /// Endpoint ID within `api`.
         endpoint: u32,
+        /// Positional argument expressions.
+        args: Vec<IrExpr>,
+    },
+    /// Await a singleton action (`await alert.ask(...)`, A-54).
+    AwaitSingleton {
+        /// Singleton name (`alert`).
+        singleton: String,
+        /// Action name.
+        action: String,
         /// Positional argument expressions.
         args: Vec<IrExpr>,
     },

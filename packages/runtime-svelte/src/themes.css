@@ -585,3 +585,239 @@
   clip: rect(0 0 0 0);
   white-space: nowrap;
 }
+
+/* ---- Popups (A-54). Under the trust pill (900), which app code cannot cover. ---- */
+.gembarq-alert-back {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background: rgba(4, 9, 14, 0.62);
+  animation: gembarq-alert-fade 140ms ease-out;
+}
+
+.gembarq-alert-back.hard {
+  background: rgba(4, 9, 14, 0.86);
+}
+
+.gembarq-alert {
+  --alert-line: var(--gembarq-tone-info-border);
+  --alert-bg: var(--gembarq-tone-info-bg);
+  --alert-text: var(--gembarq-tone-info-text);
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  padding: 28px;
+  border: 2px solid var(--gembarq-border);
+  border-radius: 14px;
+  background: var(--gembarq-surface);
+  color: var(--gembarq-text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  outline: none;
+  animation: gembarq-alert-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.gembarq-alert.hard {
+  width: min(720px, 100%);
+  border: 5px solid var(--alert-line);
+}
+
+.gembarq-alert[data-tone="neutral"] {
+  --alert-line: var(--gembarq-tone-neutral-border);
+  --alert-bg: var(--gembarq-tone-neutral-bg);
+  --alert-text: var(--gembarq-tone-neutral-text);
+}
+
+.gembarq-alert[data-tone="success"] {
+  --alert-line: var(--gembarq-tone-success-border);
+  --alert-bg: var(--gembarq-tone-success-bg);
+  --alert-text: var(--gembarq-tone-success-text);
+}
+
+.gembarq-alert[data-tone="warn"] {
+  --alert-line: var(--gembarq-tone-warn-border);
+  --alert-bg: var(--gembarq-tone-warn-bg);
+  --alert-text: var(--gembarq-tone-warn-text);
+}
+
+.gembarq-alert[data-tone="danger"] {
+  --alert-line: var(--gembarq-tone-danger-border);
+  --alert-bg: var(--gembarq-tone-danger-bg);
+  --alert-text: var(--gembarq-tone-danger-text);
+}
+
+.gembarq-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.gembarq-alert-head h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.gembarq-alert.hard .gembarq-alert-head h2 {
+  font-size: 34px;
+}
+
+.gembarq-alert-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--alert-line);
+  border-radius: 50%;
+  background: var(--alert-bg);
+  color: var(--alert-text);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.gembarq-alert-message {
+  margin: 16px 0 24px;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gembarq-alert-message:empty {
+  margin: 0 0 24px;
+}
+
+.gembarq-alert.hard .gembarq-alert-message {
+  font-size: 21px;
+}
+
+.gembarq-alert-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.gembarq-alert .gembarq-btn {
+  min-height: 60px;
+  font-size: 18px;
+}
+
+/* The buttons rest for a moment when the popup opens; greying them would only flicker. */
+.gembarq-alert-buttons .gembarq-btn:disabled,
+.gembarq-alert-hold:disabled {
+  opacity: 1;
+}
+
+.gembarq-alert-buttons .gembarq-btn {
+  flex: 1 1 150px;
+}
+
+.gembarq-alert .gembarq-btn:focus-visible {
+  outline: 3px solid var(--gembarq-text);
+  outline-offset: 3px;
+}
+
+.gembarq-alert-hold.gembarq-btn {
+  position: relative;
+  width: 100%;
+  min-height: 88px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  border: 3px solid var(--alert-line);
+  background: var(--alert-bg);
+  color: var(--alert-text);
+  font-size: 22px;
+  touch-action: none;
+  user-select: none;
+}
+
+.gembarq-alert-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--alert-line);
+  opacity: 0.55;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms ease-out;
+}
+
+.gembarq-alert-hold.holding .gembarq-alert-fill {
+  transform: scaleX(1);
+  transition: transform var(--gembarq-hold, 3000ms) linear;
+}
+
+.gembarq-alert-hold-text,
+.gembarq-alert-hold-hint {
+  position: relative;
+  pointer-events: none;
+}
+
+.gembarq-alert-hold-hint {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.gembarq-alert-code label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.gembarq-alert-code > div {
+  display: flex;
+  gap: 12px;
+}
+
+.gembarq-alert-code .gembarq-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  -webkit-text-security: disc;
+}
+
+.gembarq-alert-note {
+  min-height: 1.4em;
+  margin: 14px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* A plain popup keeps no empty line for it. */
+.gembarq-alert:not(.hard) .gembarq-alert-note:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+.gembarq-alert-more {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--gembarq-text-muted);
+}
+
+@keyframes gembarq-alert-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes gembarq-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gembarq-alert-back,
+  .gembarq-alert {
+    animation: none;
+  }
+}

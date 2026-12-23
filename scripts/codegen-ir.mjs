@@ -117,6 +117,8 @@ export interface PropDescriptor {
 export interface ParamDescriptor {
   readonly name: string;
   readonly ty: string;
+  /** May be left out of a call (A-54). */
+  readonly optional?: boolean;
 }
 
 export interface TriggerDescriptor {

@@ -1,0 +1,114 @@
+// Popups and alerts that are hard to close (Amendment A-54).
+//
+// `alert.show` waits for OK, `alert.ask` for one of its buttons, `alert.hold` for a button that
+// is held for three seconds, and `alert.unlock` for a code that is scanned or typed. While one
+// is open the screen behind it takes no presses and no scans.
+app "Packing Alerts" version "0.1.0" start Packing {
+  lang = 1
+  theme = "industrial-dark"
+}
+
+config {
+  leader_code: String = "LEAD-7"
+}
+
+station Packing {
+  title = "Packing"
+
+  local {
+    order_part: String = "A-100"
+    packed: Int = 0
+    wrong: Int = 0
+    last: String = "Nothing scanned yet"
+  }
+
+  behaviors {
+    KeyInput scanner {
+      hotkeys: [Key.F2],
+      wedge: { prefix: Key.F9, suffix: Key.Enter, min_length: 3 },
+    }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 24) {
+      Heading(text: "Pack part {local.order_part}", span: 12)
+      StatusBanner(text: local.last, tone: Tone.Neutral, size: Size.Large, span: 12)
+      KeyValue(
+        items: [
+          { label: "Packed", value: "{local.packed}" },
+          { label: "Wrong parts", value: "{local.wrong}" },
+        ],
+        span: 12,
+      )
+      Button#pack_right(text: "Scan the right part", span: { sm: 12, lg: 4 })
+      Button#pack_wrong(text: "Scan a wrong part", span: { sm: 12, lg: 4 })
+      Button#clear(text: "Clear the box…", variant: Variant.Danger, span: { sm: 12, lg: 4 })
+      Button#help(text: "How to pack", span: { sm: 12, lg: 4 })
+    }
+  }
+
+  events {
+    on scanner.scan(code) as check drop_if_busy {
+      when code == local.order_part {
+        set local.packed += 1
+        set local.last = "{code} packed"
+        audio.play(Cue.Pass)
+      } else {
+        set local.wrong += 1
+        set local.last = "{code} is the wrong part"
+        audio.play(Cue.Fail)
+        await alert.hold(
+          "Wrong part",
+          "{code} does not belong in this box. Put it in the red bin.",
+          "It is in the red bin"
+        )
+        // Every third wrong part brings in the line leader.
+        when local.wrong >= 3 {
+          let leader = await alert.unlock(
+            "Line leader needed",
+            "Three wrong parts. The line leader scans their code to go on.",
+            [config.leader_code]
+          )
+          log.info("Released by {leader}")
+          reset local.wrong
+        }
+        set local.last = "Scan the next part"
+      }
+    }
+
+    on pack_right.click {
+      set local.packed += 1
+      set local.last = "{local.order_part} packed"
+    }
+
+    on pack_wrong.click drop_if_busy {
+      await alert.hold("Wrong part", "Put it in the red bin.", "It is in the red bin", Tone.Danger)
+    }
+
+    on clear.click drop_if_busy {
+      match await alert.ask(
+        "Clear the box?",
+        "{local.packed} packed parts go back to zero.",
+        ["Clear the box", "Keep packing"],
+        Tone.Warn
+      ) {
+        "Clear the box" => {
+          reset local.packed
+          toast.success("The box is empty")
+        }
+        "Keep packing" => stop
+      }
+    }
+
+    on help.click drop_if_busy {
+      await alert.show(
+        "How to pack",
+        "Scan each part before it goes in the box. A wrong part goes in the red bin."
+      )
+    }
+
+    on scanner.hotkey(key) when key == Key.F2 {
+      set local.last = "Scan the next part"
+    }
+  }
+}
