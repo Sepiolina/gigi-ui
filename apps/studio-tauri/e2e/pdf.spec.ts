@@ -132,6 +132,8 @@ test("the viewer fills the window on every screen size, and opens to suit it", a
   const heights: number[] = [];
   for (const [size, fit] of [["1366 × 768", "width"], ["1920 × 1080", "page"], ["2560 × 1440", "page"]] as const) {
     await pick(size);
+    // The window has its new size before anything in it is read.
+    await expect.poll(() => viewer.evaluate(() => `${innerWidth} × ${innerHeight}`)).toBe(size);
     // Not a pixel left over or too many, on any of them.
     await expect.poll(async () => { const f = await fits(viewer); return [f.scrolls, Math.abs(f.left) <= 1]; }, { message: size }).toEqual([false, true]);
     heights.push((await fits(viewer)).height);
@@ -143,6 +145,7 @@ test("the viewer fills the window on every screen size, and opens to suit it", a
   expect(heights[1]!).toBeLessThan(heights[2]!);
   // Stacked on a small screen little is left, so it gets half of the window and the app scrolls.
   await pick("800 × 600");
+  await expect.poll(() => viewer.evaluate(() => innerWidth)).toBe(800);
   await expect.poll(async () => (await fits(viewer)).height).toBeGreaterThanOrEqual(300);
   await shot(page, "7-screen-800x600");
   // A size of one's own.
