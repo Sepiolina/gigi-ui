@@ -4,7 +4,7 @@ import { MockHost } from "@gembarq/mock-sim";
 import type { IrApp } from "@gembarq/ir-types";
 import { cleanup, render } from "@testing-library/svelte";
 import { tick } from "svelte";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { LocalEngineClient } from "./engine/client.js";
 import { appendTemplate, instantiate, SCREEN_TEMPLATES } from "./model/templates.js";
 import { loadWasm, readRepoFile, wasmAvailable } from "./test-utils.js";
@@ -26,7 +26,11 @@ const BLANK = 'app "Try" version "0.1.0" start Main\n\nstation Main {\n  layout 
 afterEach(cleanup);
 
 describe.runIf(wasmAvailable)("any app survives any operator", () => {
-  const engine = new LocalEngineClient(loadWasm());
+  // Vitest runs this body even when the tests are skipped, so the engine loads later.
+  let engine: LocalEngineClient;
+  beforeAll(() => {
+    engine = new LocalEngineClient(loadWasm());
+  });
 
   async function compile(name: string, source: string): Promise<IrApp> {
     await engine.open(name, source);
