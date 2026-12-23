@@ -157,7 +157,8 @@ refer to it. Arguments are `name: value`.
 - **The look of the whole app** is `theme` in the app header: `app "Name" version "0.1.0" start Main
   { theme = "midnight" }`. Themes: `industrial-dark` (standard), `midnight`, `forest`, `ember`,
   `plum`, `graphite`, `industrial-light`, `sky`, `mint`, `paper`, `contrast-dark`,
-  `contrast-light`. An app names colours by meaning only; it cannot set its own hex values.
+  `contrast-light`; minimalist `minimal-light`, `minimal-dark`; like the signs in a station
+  `sign-black`, `sign-blue`, `sign-yellow`; retro `retro-grey`, `retro-green`, `retro-amber`. An app names colours by meaning only; it cannot set its own hex values.
 
 Run `gembarq-c schema --descriptors-out catalog.json` to get every widget and behavior with each
 setting's type and a one-line description. It is the exact list the compiler checks against.

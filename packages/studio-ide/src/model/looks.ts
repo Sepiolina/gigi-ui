@@ -2,7 +2,7 @@
  * The looks an app can choose and the colours a widget can take (A-55), as Studio offers them.
  * Names and colours come from the compiler's catalog (`themes.json`). Pure: no DOM.
  */
-import { BUILTIN_DESCRIPTORS, type ThemeDescriptor, type ThemeScheme } from "@gembarq/ir-types";
+import { BUILTIN_DESCRIPTORS, type ThemeDescriptor, type ThemeScheme, type ThemeStyle } from "@gembarq/ir-types";
 import type { EditCommand, ViewModel } from "@gembarq/ir-types/edit";
 import { BUILTIN_ENUMS } from "./catalog.js";
 
@@ -15,12 +15,17 @@ export function themeOf(id: string | null | undefined): ThemeDescriptor {
   return THEMES.find((t) => t.id === id) ?? THEMES.find((t) => t.id === STANDARD_THEME)!;
 }
 
-/** Themes as the look picker groups them. */
+/** Themes as the look picker groups them: by colour, then those with a style of their own (A-59). */
 export const THEME_GROUPS: readonly { readonly label: string; readonly themes: readonly ThemeDescriptor[] }[] = (() => {
   const strong = (t: ThemeDescriptor): boolean => t.id.startsWith("contrast-");
+  const plain = THEMES.filter((t) => t.style === "standard" && !strong(t));
+  const styled = (...styles: ThemeStyle[]): ThemeDescriptor[] => THEMES.filter((t) => styles.includes(t.style));
   return [
-    { label: "Dark", themes: THEMES.filter((t) => t.scheme === "dark" && !strong(t)) },
-    { label: "Light", themes: THEMES.filter((t) => t.scheme === "light" && !strong(t)) },
+    { label: "Dark", themes: plain.filter((t) => t.scheme === "dark") },
+    { label: "Light", themes: plain.filter((t) => t.scheme === "light") },
+    { label: "Minimalist: no boxes, only what matters", themes: styled("minimal") },
+    { label: "Signs: bold and plain, clear from far away", themes: styled("sign") },
+    { label: "Retro: like the computers of the past", themes: styled("retro", "terminal") },
     { label: "Easiest to read", themes: THEMES.filter(strong) },
   ];
 })();

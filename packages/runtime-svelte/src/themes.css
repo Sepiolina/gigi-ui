@@ -1,4 +1,5 @@
 @import "./themes.generated.css";
+@import "./styles.css";
 
 /*
  * Widgets and the responsive 12-column grid for @gembarq/runtime-svelte (RFC-001 §5.5, §10.8,

@@ -21,7 +21,7 @@
     <p class="theme-group">{g.label}</p>
     {#each g.themes as t (t.id)}
       <button type="button" role="radio" class="theme-card" class:on={current === t.id} aria-checked={current === t.id} aria-label={t.label} title={t.doc} data-theme-id={t.id} {disabled} onclick={() => onPick(t.id)}>
-        <span class="theme-pic" style={css(t)} aria-hidden="true">
+        <span class="theme-pic" data-style={t.style} style={css(t)} aria-hidden="true">
           <i class="t-title"></i>
           <span class="t-box"><i class="t-line"></i><i class="t-line short"></i></span>
           <span class="t-row"><i class="t-main"></i><i class="t-side"></i></span>

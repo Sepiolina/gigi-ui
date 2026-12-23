@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
   import type { AlertView, GembarqRuntime, ToastMessage } from "@gembarq/runtime-core";
   import { FileDropZoneRegistry } from "../drop-hit-test.js";
   import { provideScale, watchScale } from "../scale.js";
@@ -67,13 +68,15 @@
   });
 
   let theme = $derived(runtime.ir.app.theme ?? "industrial-dark");
+  /** Shapes and lettering of the theme (A-59); a name this version does not know gets the standard ones. */
+  let look = $derived(BUILTIN_DESCRIPTORS.themes.find((t) => t.id === theme)?.style ?? "standard");
 
   function dismissToast(id: number) {
     toasts = toasts.filter((t) => t.id !== id);
   }
 </script>
 
-<div class="gembarq-root" bind:this={rootEl} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-station={stationDef?.name ?? ""}>
+<div class="gembarq-root" bind:this={rootEl} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""}>
   {#if trustLevel === "dev_unsigned"}
     <div class="gembarq-trust-pill" role="status" data-testid="trust-pill">
       <span aria-hidden="true">⚠</span>

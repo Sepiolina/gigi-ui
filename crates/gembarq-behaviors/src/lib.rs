@@ -195,6 +195,23 @@ pub enum ThemeScheme {
     Light,
 }
 
+/// How a theme draws things: shapes, lines and lettering (A-59). The renderer's `styles.css` has one
+/// part for each.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeStyle {
+    /// Outlined boxes and filled buttons.
+    Standard,
+    /// Raised buttons, sunken fields and title bars, like the computers of the nineties.
+    Retro,
+    /// Typewriter letters and thin lines, like an old control terminal.
+    Terminal,
+    /// No boxes: thin lines and space.
+    Minimal,
+    /// Solid bars, thick lines and bold letters, like the signs in a station.
+    Sign,
+}
+
 /// The four colours of one `Tone` (A-55), as `#rrggbb`.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ToneColors {
@@ -219,6 +236,8 @@ pub struct ThemeDescriptor {
     pub doc: String,
     /// Dark or light.
     pub scheme: ThemeScheme,
+    /// Shapes, lines and lettering (A-59).
+    pub style: ThemeStyle,
     /// Corner radius of panels, fields and buttons, in pixels.
     pub radius: u32,
     /// Colours by part (`bg`, `surface`, `primary`, …) as `#rrggbb`.
@@ -497,6 +516,15 @@ mod tests {
                 ("text-muted", "surface-alt"),
                 ("primary-text", "primary"),
                 ("secondary-text", "secondary"),
+                // The bars of the signs style wear the colour of the lines.
+                (
+                    "primary-text",
+                    if t.style == ThemeStyle::Sign {
+                        "border"
+                    } else {
+                        "primary"
+                    },
+                ),
             ] {
                 let c = contrast(&t.colors[text], &t.colors[under]);
                 assert!(c >= 4.5, "{}: {text} on {under} is only {c:.2}", t.id);
@@ -508,6 +536,14 @@ mod tests {
                 }
                 let c = contrast(&tone.border, &t.colors["surface"]);
                 assert!(c >= 4.0, "{}: {name} text is only {c:.2}", t.id);
+                // Headings and texts also stand on the page itself; retro takes the darker shade.
+                let ink = if t.style == ThemeStyle::Retro {
+                    &tone.text
+                } else {
+                    &tone.border
+                };
+                let c = contrast(ink, &t.colors["bg"]);
+                assert!(c >= 4.0, "{}: {name} on the page is only {c:.2}", t.id);
             }
         }
         for (scheme, tones) in reg.tones() {

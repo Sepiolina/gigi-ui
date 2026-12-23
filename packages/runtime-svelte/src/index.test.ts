@@ -229,6 +229,10 @@ describe("@gembarq/runtime-svelte component & playground smoke tests (happy-dom)
     for (const t of BUILTIN_DESCRIPTORS.themes) {
       if (t.id !== "industrial-dark") expect(css).toContain(`[data-gembarq-theme="${t.id}"]`);
     }
+    const styles = fs.readFileSync(path.join(__dirname, "styles.css"), "utf8");
+    for (const t of BUILTIN_DESCRIPTORS.themes) {
+      if (t.style !== "standard") expect(styles, t.id).toContain(`[data-gembarq-style="${t.style}"]`);
+    }
     for (const name of Object.keys(BUILTIN_DESCRIPTORS.tones.dark)) expect(css).toContain(`[data-tone="${name}"]`);
   });
 

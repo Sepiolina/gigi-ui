@@ -1,0 +1,358 @@
+/*
+ * The styles of a theme (A-59): shapes, lines and lettering. `style` in descriptors/themes.json
+ * picks one; "standard" is themes.css alone. A style changes no sizes that decide the layout, so an
+ * app fits the same screens in all of them.
+ *
+ * The long selectors win over the plain ones in themes.css, and lose to those for a state (an
+ * active input step, a hard alert), which must look the same in every style.
+ */
+
+/* ---- Retro: raised buttons, sunken fields, title bars ---- */
+
+.gembarq-root[data-gembarq-style="retro"] {
+  --gembarq-font-sans: Tahoma, Verdana, "Inter", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+  --up: color-mix(in srgb, var(--gembarq-surface) 15%, white);
+  --down: color-mix(in srgb, var(--gembarq-surface) 50%, black);
+}
+
+.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-panel, .gembarq-kv, .gembarq-dropzone, .gembarq-pdf) {
+  border: 2px solid;
+  border-color: var(--up) var(--down) var(--down) var(--up);
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-panel-title {
+  margin: calc(3px - var(--gembarq-padding, 16px) * var(--gembarq-scale)) calc(3px - var(--gembarq-padding, 16px) * var(--gembarq-scale))
+    calc(12px * var(--gembarq-scale));
+  padding: calc(5px * var(--gembarq-scale)) calc(10px * var(--gembarq-scale));
+  border: 0;
+  background: linear-gradient(90deg, var(--gembarq-primary), color-mix(in srgb, var(--gembarq-primary) 35%, #3a6ea5));
+  color: var(--gembarq-primary-text);
+  font-size: calc(15px * var(--gembarq-scale));
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-panel[data-tone]:not([data-tone="neutral"]) > .gembarq-panel-title {
+  background: var(--tone-solid);
+  color: #ffffff;
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-btn {
+  --face: var(--gembarq-secondary);
+  border: 2px solid;
+  border-color: color-mix(in srgb, var(--face) 35%, white) color-mix(in srgb, var(--face) 50%, black) color-mix(in srgb, var(--face) 50%, black)
+    color-mix(in srgb, var(--face) 35%, white);
+  background: var(--face);
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-btn[data-variant="primary"] {
+  --face: var(--gembarq-primary);
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-btn[data-variant="danger"] {
+  --face: var(--gembarq-tone-danger-solid);
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-btn[data-tone]:not([data-variant="ghost"]) {
+  --face: var(--tone-solid);
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-btn[data-variant="ghost"] {
+  --face: transparent;
+  border: 1px solid var(--tone-border, var(--gembarq-border));
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-btn:not([data-variant="ghost"]):active:not(:disabled) {
+  border-color: color-mix(in srgb, var(--face) 50%, black) color-mix(in srgb, var(--face) 35%, white) color-mix(in srgb, var(--face) 35%, white)
+    color-mix(in srgb, var(--face) 50%, black);
+  filter: none;
+}
+
+.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-input, .gembarq-table-wrap, .gembarq-logview, .gembarq-progress-track) {
+  border: 2px solid;
+  border-color: var(--down) var(--up) var(--up) var(--down);
+}
+
+.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-input, .gembarq-table-wrap, .gembarq-progress-track) {
+  background: #ffffff;
+}
+
+.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-field-label, .gembarq-kv-label, .gembarq-table th) {
+  color: var(--gembarq-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-table th {
+  border: 1px solid;
+  border-color: var(--up) var(--down) var(--down) var(--up);
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-banner {
+  border-style: ridge;
+}
+
+/* The bar fills in blocks. */
+.gembarq-root[data-gembarq-style="retro"] .gembarq-progress-track {
+  border-radius: 0;
+  padding: 1px;
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-progress-fill {
+  mask-image: repeating-linear-gradient(90deg, #000 0 9px, transparent 9px 11px);
+}
+
+/* The dark shade of a colour, because the surfaces here are not white. */
+.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-heading, .gembarq-text)[data-tone]:not([data-tone="neutral"]) {
+  color: var(--tone-text);
+}
+
+.gembarq-root[data-gembarq-style="retro"] :is(.gembarq-alert, .gembarq-toast) {
+  border-radius: 0;
+  box-shadow: 4px 4px 0 rgb(0 0 0 / 0.45);
+}
+
+.gembarq-root[data-gembarq-style="retro"] .gembarq-alert:not(.hard) {
+  border-color: var(--up) var(--down) var(--down) var(--up);
+}
+
+/* ---- Terminal: typewriter letters, thin lines, a soft glow ---- */
+
+.gembarq-root[data-gembarq-style="terminal"] {
+  --gembarq-font-sans: "JetBrains Mono", "Cascadia Mono", "Noto Sans Thai", ui-monospace, monospace;
+}
+
+.gembarq-root[data-gembarq-style="terminal"]
+  :is(.gembarq-panel, .gembarq-kv, .gembarq-table-wrap, .gembarq-logview, .gembarq-input, .gembarq-btn, .gembarq-badge, .gembarq-pdf, .gembarq-toast) {
+  border-width: 1px;
+}
+
+.gembarq-root[data-gembarq-style="terminal"] :is(.gembarq-heading, .gembarq-panel-title, .gembarq-banner, .gembarq-kv-value) {
+  text-shadow: 0 0 10px color-mix(in srgb, currentColor 45%, transparent);
+}
+
+.gembarq-root[data-gembarq-style="terminal"] .gembarq-panel-title {
+  border-bottom-style: dashed;
+  font-size: calc(16px * var(--gembarq-scale));
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+/* The empty text after the slash keeps it out of what a screen reader says. */
+.gembarq-root[data-gembarq-style="terminal"] .gembarq-panel-title::before {
+  content: "> ";
+  content: "> " / "";
+  color: var(--gembarq-primary);
+}
+
+/* These letters are wider than the usual ones. */
+.gembarq-root[data-gembarq-style="terminal"] .gembarq-btn {
+  letter-spacing: -0.04em;
+}
+
+.gembarq-root[data-gembarq-style="terminal"] .gembarq-btn:not([data-variant="primary"], [data-variant="danger"], [data-tone]) {
+  border-color: var(--gembarq-primary);
+}
+
+.gembarq-root[data-gembarq-style="terminal"] .gembarq-input {
+  background: var(--gembarq-bg);
+  caret-color: var(--gembarq-primary);
+}
+
+.gembarq-root[data-gembarq-style="terminal"] .gembarq-banner {
+  border-style: double;
+  border-width: 4px;
+}
+
+.gembarq-root[data-gembarq-style="terminal"] :is(.gembarq-progress-track, .gembarq-alert) {
+  border-radius: 0;
+}
+
+/* ---- Minimal: no boxes, thin lines and space ---- */
+
+.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-panel, .gembarq-kv):not([data-tone]) {
+  padding-inline: 0;
+  border: 0;
+  border-top: 1px solid var(--gembarq-border);
+  border-radius: 0;
+  background: none;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-panel, .gembarq-kv)[data-tone] {
+  border-color: transparent;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-panel-title {
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: calc(17px * var(--gembarq-scale));
+  font-weight: 600;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-heading, .gembarq-banner, .gembarq-btn, .gembarq-badge, .gembarq-kv-value) {
+  font-weight: 600;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-heading {
+  letter-spacing: -0.01em;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-field-label, .gembarq-kv-label, .gembarq-table th) {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-input {
+  border: 0;
+  border-bottom: 2px solid var(--gembarq-text-muted);
+  border-radius: 3px 3px 0 0;
+  background: var(--gembarq-surface-alt);
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-btn:not([data-variant="primary"], [data-variant="danger"], [data-tone]) {
+  border-color: transparent;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-btn[data-variant="ghost"] {
+  text-decoration: underline;
+  text-decoration-color: var(--gembarq-border);
+  text-underline-offset: 5px;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-banner {
+  border-color: transparent;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-badge {
+  border-color: transparent;
+  border-radius: 999px;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-table-wrap {
+  border-width: 1px 0;
+  border-radius: 0;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-table th {
+  border-bottom-width: 1px;
+  background: var(--gembarq-surface);
+  color: var(--gembarq-text-muted);
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-table td {
+  border-bottom-color: var(--gembarq-surface-alt);
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-progress-track {
+  height: calc(8px * var(--gembarq-scale));
+  border: 0;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-logview, .gembarq-pdf, .gembarq-dropzone) {
+  border-width: 1px;
+}
+
+.gembarq-root[data-gembarq-style="minimal"] .gembarq-toast {
+  border-width: 1px;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.16);
+}
+
+/* ---- Signs: solid bars, thick lines, bold letters ---- */
+
+.gembarq-root[data-gembarq-style="sign"] :is(.gembarq-panel, .gembarq-kv, .gembarq-table-wrap, .gembarq-logview, .gembarq-pdf, .gembarq-dropzone, .gembarq-input) {
+  border-width: 3px;
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-panel-title {
+  margin: calc(-1 * var(--gembarq-padding, 16px) * var(--gembarq-scale)) calc(-1 * var(--gembarq-padding, 16px) * var(--gembarq-scale))
+    calc(14px * var(--gembarq-scale));
+  padding: calc(8px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale));
+  border: 0;
+  border-radius: max(0px, var(--gembarq-radius) - 3px) max(0px, var(--gembarq-radius) - 3px) 0 0;
+  background: var(--gembarq-border);
+  color: var(--gembarq-primary-text);
+  font-size: calc(19px * var(--gembarq-scale));
+  font-weight: 800;
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-panel[data-tone]:not([data-tone="neutral"]) {
+  border-color: var(--tone-solid);
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-panel[data-tone]:not([data-tone="neutral"]) > .gembarq-panel-title {
+  background: var(--tone-solid);
+  color: #ffffff;
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-heading {
+  font-weight: 900;
+  letter-spacing: -0.01em;
+}
+
+.gembarq-root[data-gembarq-style="sign"] :is(.gembarq-banner, .gembarq-badge) {
+  border-color: var(--tone-solid);
+  background: var(--tone-solid);
+  color: #ffffff;
+}
+
+.gembarq-root[data-gembarq-style="sign"] :is(.gembarq-banner, .gembarq-badge)[data-tone="neutral"] {
+  border-color: var(--gembarq-border);
+  background: var(--gembarq-surface);
+  color: var(--gembarq-text);
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-btn {
+  border-width: 3px;
+  font-weight: 800;
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-btn[data-variant="ghost"]:not([data-tone]) {
+  border-color: transparent;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.gembarq-root[data-gembarq-style="sign"] :is(.gembarq-field-label, .gembarq-kv-label) {
+  color: var(--gembarq-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-table th {
+  border-bottom: 0;
+  background: var(--gembarq-border);
+  color: var(--gembarq-primary-text);
+  letter-spacing: 0;
+  text-transform: none;
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-table td {
+  border-bottom-color: color-mix(in srgb, var(--gembarq-border) 35%, var(--gembarq-surface));
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-progress-track {
+  border-width: 2px;
+  border-radius: 0;
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-alert {
+  border-radius: var(--gembarq-radius);
+}
+
+.gembarq-root[data-gembarq-style="sign"] .gembarq-alert:not(.hard) {
+  border-width: 4px;
+}
+
+/* ---- Minimal and signs: black and white cannot get brighter, so a button under the pointer takes
+   a little of the other colour. ---- */
+
+.gembarq-root:is([data-gembarq-style="minimal"], [data-gembarq-style="sign"])
+  .gembarq-btn:not([data-variant="danger"], [data-tone]):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gembarq-text) 14%, var(--gembarq-secondary));
+  filter: none;
+}
+
+.gembarq-root:is([data-gembarq-style="minimal"], [data-gembarq-style="sign"])
+  .gembarq-btn[data-variant="primary"]:not([data-tone]):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--gembarq-primary) 84%, var(--gembarq-bg));
+}
