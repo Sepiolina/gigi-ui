@@ -7,4 +7,4 @@ warning[W2052]: there is no theme called `midnigt`
   |
 2 |   theme = "midnigt"
   |           ^^^^^^^^^
-  = help: the app will use the standard look. Choose one of: industrial-dark, midnight, forest, ember, plum, graphite, industrial-light, sky, mint, paper, contrast-dark, contrast-light
+  = help: the app will use the standard look. Choose one of: industrial-dark, midnight, forest, ember, plum, graphite, industrial-light, sky, mint, paper, retro-grey, retro-green, retro-amber, minimal-light, minimal-dark, sign-black, sign-blue, sign-yellow, contrast-dark, contrast-light

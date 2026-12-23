@@ -557,7 +557,9 @@ button.tree-chip:hover:not(:disabled) { color: var(--st-accent); border-color: v
 
 /* ---------------------------------------------------------------- pane toolbars */
 .layout-canvas { container-type: inline-size; container-name: canvas; }
-@container canvas (max-width: 960px) { .pane-toolbar .btn-label, .bp-high, .span-stepper .of-12 { display: none; } .layout-canvas .field-inline select { min-width: 96px; max-width: 120px; } .layout-canvas .pane-toolbar { gap: 6px; } }
+/* The toolbar stays on one line: first the screen heights go, then the words on buttons. */
+@container canvas (max-width: 1290px) { .bp-high { display: none; } }
+@container canvas (max-width: 1100px) { .pane-toolbar .btn-label, .span-stepper .of-12 { display: none; } .layout-canvas .field-inline select { min-width: 96px; max-width: 120px; } .layout-canvas .pane-toolbar { gap: 6px; } }
 @container canvas (max-width: 790px) { .segmented[aria-label="Breakpoint"] button { padding: 0 6px; font-size: 11px; } .zoom-ctl .zoom { display: none; } }
 .pane-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--st-border); background: var(--st-panel); }
 .pane-toolbar label { display: inline-flex; gap: 6px; align-items: center; }
@@ -1491,8 +1493,8 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .look-dots { display: inline-flex; }
 .look-dots i { width: 14px; height: 14px; border-radius: 50%; box-shadow: 0 0 0 1.5px var(--st-raised), inset 0 0 0 1px rgb(128 128 128 / 0.5); }
 .look-dots i + i { margin-left: -5px; }
-.floating.look-panel { width: 452px; overflow: auto; }
-.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.floating.look-panel { width: 664px; overflow: auto; }
+.theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 9px; }
 .theme-group { grid-column: 1 / -1; margin: 4px 0 -4px; font-size: 11px; font-weight: 600; color: var(--st-muted); }
 .studio button.theme-card:not(:where(.gembarq-root *)) { flex-direction: column; gap: 6px; padding: 0; border: none; background: none; font-size: 11.5px; color: var(--st-muted); }
 .studio button.theme-card:hover:not(:disabled):not(:where(.gembarq-root *)) { background: none; color: var(--st-fg); }
@@ -1509,6 +1511,13 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .t-row i { width: 26px; height: 9px; border-radius: var(--t-radius); }
 .t-main { background: var(--t-primary); }
 .t-side { background: var(--t-secondary); box-shadow: inset 0 0 0 1px var(--t-border); }
+.theme-pic[data-style="retro"] .t-box { border: 1px solid; border-color: #fff var(--t-border) var(--t-border) #fff; border-top: 5px solid var(--t-primary); }
+.theme-pic[data-style="retro"] .t-row i { box-shadow: inset 1px 1px 0 rgb(255 255 255 / 0.65), inset -1px -1px 0 rgb(0 0 0 / 0.45); }
+.theme-pic[data-style="terminal"] :is(.t-title, .t-line) { background: repeating-linear-gradient(90deg, var(--t-text) 0 3px, transparent 3px 5px); }
+.theme-pic[data-style="minimal"] .t-box { padding: 0; border-width: 1px 0 0; border-radius: 0; }
+.theme-pic[data-style="minimal"] .t-side { box-shadow: none; }
+.theme-pic[data-style="sign"] .t-box { border-width: 2px; border-top-width: 7px; }
+.theme-pic[data-style="sign"] .t-side { box-shadow: inset 0 0 0 2px var(--t-border); }
 .t-check { position: absolute; right: 5px; top: 5px; display: grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--st-accent-bg); color: #fff; }
 .look-fold .theme-grid { margin-top: 10px; }
 @container topbar (max-width: 1180px) { .topbar { gap: 8px; } }

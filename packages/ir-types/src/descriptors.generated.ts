@@ -70,6 +70,9 @@ export interface WidgetDescriptor {
 
 export type ThemeScheme = "dark" | "light";
 
+/** How a theme draws things; `styles.css` of the renderer has one part for each (A-59). */
+export type ThemeStyle = "standard" | "retro" | "terminal" | "minimal" | "sign";
+
 /** The four colours of one `Tone` (A-55), as `#rrggbb`. */
 export interface ToneColors {
   readonly bg: string;
@@ -86,6 +89,8 @@ export interface ThemeDescriptor {
   readonly label: string;
   readonly doc: string;
   readonly scheme: ThemeScheme;
+  /** Shapes, lines and lettering (A-59). */
+  readonly style: ThemeStyle;
   /** Corner radius in pixels. */
   readonly radius: number;
   /** Colours by part (`bg`, `surface`, `primary`, …). */
@@ -2003,6 +2008,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Steel dark",
       "doc": "The standard look. Calm in dim halls.",
       "scheme": "dark",
+      "style": "standard",
       "radius": 6,
       "colors": {
         "bg": "#0f1419",
@@ -2022,6 +2028,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Midnight",
       "doc": "Deep navy with an indigo main button.",
       "scheme": "dark",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#0b1026",
@@ -2041,6 +2048,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Forest",
       "doc": "Dark green, easy on the eyes on night shift.",
       "scheme": "dark",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#0c1512",
@@ -2060,6 +2068,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Ember",
       "doc": "Warm brown with an orange main button.",
       "scheme": "dark",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#17110e",
@@ -2079,6 +2088,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Plum",
       "doc": "Dark purple with a magenta main button.",
       "scheme": "dark",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#17101c",
@@ -2098,6 +2108,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Graphite",
       "doc": "Black, white and grey: only your own colours stand out.",
       "scheme": "dark",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#121212",
@@ -2117,6 +2128,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Steel light",
       "doc": "The standard light look, for bright halls.",
       "scheme": "light",
+      "style": "standard",
       "radius": 6,
       "colors": {
         "bg": "#f1f5f9",
@@ -2136,6 +2148,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Sky",
       "doc": "Light blue and airy.",
       "scheme": "light",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#eaf4fc",
@@ -2155,6 +2168,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Mint",
       "doc": "Light green, clean like a lab.",
       "scheme": "light",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#ebf7f1",
@@ -2174,6 +2188,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Paper",
       "doc": "Warm white, softer than plain white on big screens.",
       "scheme": "light",
+      "style": "standard",
       "radius": 10,
       "colors": {
         "bg": "#f7f3ea",
@@ -2189,10 +2204,171 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       }
     },
     {
+      "id": "retro-grey",
+      "label": "Retro desktop",
+      "doc": "Raised buttons and title bars, like the computers of the nineties.",
+      "scheme": "light",
+      "style": "retro",
+      "radius": 0,
+      "colors": {
+        "bg": "#dcd9ce",
+        "border": "#8c887a",
+        "primary": "#0a2a6b",
+        "primary-text": "#ffffff",
+        "secondary": "#e4e1d5",
+        "secondary-text": "#14140f",
+        "surface": "#ece9de",
+        "surface-alt": "#dedacd",
+        "text": "#14140f",
+        "text-muted": "#4b4a42"
+      }
+    },
+    {
+      "id": "retro-green",
+      "label": "Green terminal",
+      "doc": "Glowing green letters on black, like an old control terminal.",
+      "scheme": "dark",
+      "style": "terminal",
+      "radius": 0,
+      "colors": {
+        "bg": "#050b07",
+        "border": "#2f8f4f",
+        "primary": "#39d56b",
+        "primary-text": "#04140a",
+        "secondary": "#0f2216",
+        "secondary-text": "#b8ffcb",
+        "surface": "#08130c",
+        "surface-alt": "#0f2216",
+        "text": "#b8ffcb",
+        "text-muted": "#71c78b"
+      }
+    },
+    {
+      "id": "retro-amber",
+      "label": "Amber terminal",
+      "doc": "Warm amber letters on black, like an old control terminal.",
+      "scheme": "dark",
+      "style": "terminal",
+      "radius": 0,
+      "colors": {
+        "bg": "#0c0702",
+        "border": "#a36a12",
+        "primary": "#ffb224",
+        "primary-text": "#1a0f00",
+        "secondary": "#261808",
+        "secondary-text": "#ffdf9e",
+        "surface": "#150d04",
+        "surface-alt": "#261808",
+        "text": "#ffdf9e",
+        "text-muted": "#d3a255"
+      }
+    },
+    {
+      "id": "minimal-light",
+      "label": "Minimal light",
+      "doc": "No boxes, only what matters, on a white page.",
+      "scheme": "light",
+      "style": "minimal",
+      "radius": 6,
+      "colors": {
+        "bg": "#ffffff",
+        "border": "#c4c4be",
+        "primary": "#1b1b19",
+        "primary-text": "#ffffff",
+        "secondary": "#f2f2f0",
+        "secondary-text": "#1b1b19",
+        "surface": "#ffffff",
+        "surface-alt": "#f2f2f0",
+        "text": "#1b1b19",
+        "text-muted": "#5c5c57"
+      }
+    },
+    {
+      "id": "minimal-dark",
+      "label": "Minimal dark",
+      "doc": "No boxes, only what matters, on a dark page.",
+      "scheme": "dark",
+      "style": "minimal",
+      "radius": 6,
+      "colors": {
+        "bg": "#141416",
+        "border": "#4a4a50",
+        "primary": "#f1f1f3",
+        "primary-text": "#141416",
+        "secondary": "#232326",
+        "secondary-text": "#f1f1f3",
+        "surface": "#141416",
+        "surface-alt": "#232326",
+        "text": "#f1f1f3",
+        "text-muted": "#a5a5ad"
+      }
+    },
+    {
+      "id": "sign-black",
+      "label": "Signs black",
+      "doc": "Solid black bars and bold letters, like the signs in a station.",
+      "scheme": "light",
+      "style": "sign",
+      "radius": 0,
+      "colors": {
+        "bg": "#f4f4f2",
+        "border": "#111111",
+        "primary": "#111111",
+        "primary-text": "#ffffff",
+        "secondary": "#ffffff",
+        "secondary-text": "#111111",
+        "surface": "#ffffff",
+        "surface-alt": "#e6e6e2",
+        "text": "#111111",
+        "text-muted": "#3d3d3a"
+      }
+    },
+    {
+      "id": "sign-blue",
+      "label": "Signs blue",
+      "doc": "Solid blue bars and bold letters, like motorway signs.",
+      "scheme": "light",
+      "style": "sign",
+      "radius": 8,
+      "colors": {
+        "bg": "#eef3f8",
+        "border": "#0b3d75",
+        "primary": "#0a4c96",
+        "primary-text": "#ffffff",
+        "secondary": "#ffffff",
+        "secondary-text": "#0a1f38",
+        "surface": "#ffffff",
+        "surface-alt": "#dce7f2",
+        "text": "#0a1f38",
+        "text-muted": "#38506b"
+      }
+    },
+    {
+      "id": "sign-yellow",
+      "label": "Signs yellow",
+      "doc": "Solid yellow bars on black, like the signs in an airport.",
+      "scheme": "dark",
+      "style": "sign",
+      "radius": 4,
+      "colors": {
+        "bg": "#121212",
+        "border": "#ffcc00",
+        "primary": "#ffcc00",
+        "primary-text": "#121212",
+        "secondary": "#1b1b1b",
+        "secondary-text": "#ffffff",
+        "surface": "#1b1b1b",
+        "surface-alt": "#2a2a2a",
+        "text": "#ffffff",
+        "text-muted": "#cfcfcf"
+      }
+    },
+    {
       "id": "contrast-dark",
       "label": "Contrast dark",
       "doc": "White on black with a yellow main button. Reads from far away.",
       "scheme": "dark",
+      "style": "standard",
       "radius": 4,
       "colors": {
         "bg": "#000000",
@@ -2212,6 +2388,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "label": "Contrast light",
       "doc": "Black on white, for screens in direct sunlight.",
       "scheme": "light",
+      "style": "standard",
       "radius": 4,
       "colors": {
         "bg": "#ffffff",

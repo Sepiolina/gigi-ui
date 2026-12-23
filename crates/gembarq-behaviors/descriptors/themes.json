@@ -26,62 +26,102 @@
   },
   "themes": [
     {
-      "id": "industrial-dark", "label": "Steel dark", "scheme": "dark", "radius": 6,
+      "id": "industrial-dark", "label": "Steel dark", "scheme": "dark", "style": "standard", "radius": 6,
       "doc": "The standard look. Calm in dim halls.",
       "colors": { "bg": "#0f1419", "surface": "#182028", "surface-alt": "#212c37", "border": "#334354", "text": "#f3f7fa", "text-muted": "#9eb0c2", "primary": "#2563eb", "primary-text": "#ffffff", "secondary": "#2c3a47", "secondary-text": "#f3f7fa" }
     },
     {
-      "id": "midnight", "label": "Midnight", "scheme": "dark", "radius": 10,
+      "id": "midnight", "label": "Midnight", "scheme": "dark", "style": "standard", "radius": 10,
       "doc": "Deep navy with an indigo main button.",
       "colors": { "bg": "#0b1026", "surface": "#141b38", "surface-alt": "#1d264a", "border": "#35406e", "text": "#eef1ff", "text-muted": "#a3acd4", "primary": "#5b4be0", "primary-text": "#ffffff", "secondary": "#27325c", "secondary-text": "#eef1ff" }
     },
     {
-      "id": "forest", "label": "Forest", "scheme": "dark", "radius": 10,
+      "id": "forest", "label": "Forest", "scheme": "dark", "style": "standard", "radius": 10,
       "doc": "Dark green, easy on the eyes on night shift.",
       "colors": { "bg": "#0c1512", "surface": "#14211c", "surface-alt": "#1c2e27", "border": "#335046", "text": "#eef8f3", "text-muted": "#9dbcae", "primary": "#0d7d56", "primary-text": "#ffffff", "secondary": "#243b32", "secondary-text": "#eef8f3" }
     },
     {
-      "id": "ember", "label": "Ember", "scheme": "dark", "radius": 10,
+      "id": "ember", "label": "Ember", "scheme": "dark", "style": "standard", "radius": 10,
       "doc": "Warm brown with an orange main button.",
       "colors": { "bg": "#17110e", "surface": "#221915", "surface-alt": "#30231d", "border": "#574036", "text": "#fbf3ee", "text-muted": "#c9afa2", "primary": "#c2410c", "primary-text": "#ffffff", "secondary": "#3d2d25", "secondary-text": "#fbf3ee" }
     },
     {
-      "id": "plum", "label": "Plum", "scheme": "dark", "radius": 10,
+      "id": "plum", "label": "Plum", "scheme": "dark", "style": "standard", "radius": 10,
       "doc": "Dark purple with a magenta main button.",
       "colors": { "bg": "#17101c", "surface": "#221829", "surface-alt": "#302239", "border": "#553f63", "text": "#f9f1fd", "text-muted": "#c3abd0", "primary": "#a21caf", "primary-text": "#ffffff", "secondary": "#3c2b47", "secondary-text": "#f9f1fd" }
     },
     {
-      "id": "graphite", "label": "Graphite", "scheme": "dark", "radius": 10,
+      "id": "graphite", "label": "Graphite", "scheme": "dark", "style": "standard", "radius": 10,
       "doc": "Black, white and grey: only your own colours stand out.",
       "colors": { "bg": "#121212", "surface": "#1c1c1e", "surface-alt": "#29292c", "border": "#47474c", "text": "#f5f5f7", "text-muted": "#ababb3", "primary": "#e5e5ea", "primary-text": "#121212", "secondary": "#333337", "secondary-text": "#f5f5f7" }
     },
     {
-      "id": "industrial-light", "label": "Steel light", "scheme": "light", "radius": 6,
+      "id": "industrial-light", "label": "Steel light", "scheme": "light", "style": "standard", "radius": 6,
       "doc": "The standard light look, for bright halls.",
       "colors": { "bg": "#f1f5f9", "surface": "#ffffff", "surface-alt": "#e2e8f0", "border": "#94a3b8", "text": "#0f172a", "text-muted": "#475569", "primary": "#1d4ed8", "primary-text": "#ffffff", "secondary": "#e2e8f0", "secondary-text": "#0f172a" }
     },
     {
-      "id": "sky", "label": "Sky", "scheme": "light", "radius": 10,
+      "id": "sky", "label": "Sky", "scheme": "light", "style": "standard", "radius": 10,
       "doc": "Light blue and airy.",
       "colors": { "bg": "#eaf4fc", "surface": "#ffffff", "surface-alt": "#d6e8f7", "border": "#86aac8", "text": "#0b2239", "text-muted": "#3f5c77", "primary": "#0369a1", "primary-text": "#ffffff", "secondary": "#d6e8f7", "secondary-text": "#0b2239" }
     },
     {
-      "id": "mint", "label": "Mint", "scheme": "light", "radius": 10,
+      "id": "mint", "label": "Mint", "scheme": "light", "style": "standard", "radius": 10,
       "doc": "Light green, clean like a lab.",
       "colors": { "bg": "#ebf7f1", "surface": "#ffffff", "surface-alt": "#d3ebdf", "border": "#80b09a", "text": "#0b2a1d", "text-muted": "#3d6351", "primary": "#0f766e", "primary-text": "#ffffff", "secondary": "#d3ebdf", "secondary-text": "#0b2a1d" }
     },
     {
-      "id": "paper", "label": "Paper", "scheme": "light", "radius": 10,
+      "id": "paper", "label": "Paper", "scheme": "light", "style": "standard", "radius": 10,
       "doc": "Warm white, softer than plain white on big screens.",
       "colors": { "bg": "#f7f3ea", "surface": "#fffdf8", "surface-alt": "#ece4d4", "border": "#b3a489", "text": "#2a2318", "text-muted": "#665a45", "primary": "#9a4a12", "primary-text": "#ffffff", "secondary": "#ece4d4", "secondary-text": "#2a2318" }
     },
     {
-      "id": "contrast-dark", "label": "Contrast dark", "scheme": "dark", "radius": 4,
+      "id": "retro-grey", "label": "Retro desktop", "scheme": "light", "style": "retro", "radius": 0,
+      "doc": "Raised buttons and title bars, like the computers of the nineties.",
+      "colors": { "bg": "#dcd9ce", "surface": "#ece9de", "surface-alt": "#dedacd", "border": "#8c887a", "text": "#14140f", "text-muted": "#4b4a42", "primary": "#0a2a6b", "primary-text": "#ffffff", "secondary": "#e4e1d5", "secondary-text": "#14140f" }
+    },
+    {
+      "id": "retro-green", "label": "Green terminal", "scheme": "dark", "style": "terminal", "radius": 0,
+      "doc": "Glowing green letters on black, like an old control terminal.",
+      "colors": { "bg": "#050b07", "surface": "#08130c", "surface-alt": "#0f2216", "border": "#2f8f4f", "text": "#b8ffcb", "text-muted": "#71c78b", "primary": "#39d56b", "primary-text": "#04140a", "secondary": "#0f2216", "secondary-text": "#b8ffcb" }
+    },
+    {
+      "id": "retro-amber", "label": "Amber terminal", "scheme": "dark", "style": "terminal", "radius": 0,
+      "doc": "Warm amber letters on black, like an old control terminal.",
+      "colors": { "bg": "#0c0702", "surface": "#150d04", "surface-alt": "#261808", "border": "#a36a12", "text": "#ffdf9e", "text-muted": "#d3a255", "primary": "#ffb224", "primary-text": "#1a0f00", "secondary": "#261808", "secondary-text": "#ffdf9e" }
+    },
+    {
+      "id": "minimal-light", "label": "Minimal light", "scheme": "light", "style": "minimal", "radius": 6,
+      "doc": "No boxes, only what matters, on a white page.",
+      "colors": { "bg": "#ffffff", "surface": "#ffffff", "surface-alt": "#f2f2f0", "border": "#c4c4be", "text": "#1b1b19", "text-muted": "#5c5c57", "primary": "#1b1b19", "primary-text": "#ffffff", "secondary": "#f2f2f0", "secondary-text": "#1b1b19" }
+    },
+    {
+      "id": "minimal-dark", "label": "Minimal dark", "scheme": "dark", "style": "minimal", "radius": 6,
+      "doc": "No boxes, only what matters, on a dark page.",
+      "colors": { "bg": "#141416", "surface": "#141416", "surface-alt": "#232326", "border": "#4a4a50", "text": "#f1f1f3", "text-muted": "#a5a5ad", "primary": "#f1f1f3", "primary-text": "#141416", "secondary": "#232326", "secondary-text": "#f1f1f3" }
+    },
+    {
+      "id": "sign-black", "label": "Signs black", "scheme": "light", "style": "sign", "radius": 0,
+      "doc": "Solid black bars and bold letters, like the signs in a station.",
+      "colors": { "bg": "#f4f4f2", "surface": "#ffffff", "surface-alt": "#e6e6e2", "border": "#111111", "text": "#111111", "text-muted": "#3d3d3a", "primary": "#111111", "primary-text": "#ffffff", "secondary": "#ffffff", "secondary-text": "#111111" }
+    },
+    {
+      "id": "sign-blue", "label": "Signs blue", "scheme": "light", "style": "sign", "radius": 8,
+      "doc": "Solid blue bars and bold letters, like motorway signs.",
+      "colors": { "bg": "#eef3f8", "surface": "#ffffff", "surface-alt": "#dce7f2", "border": "#0b3d75", "text": "#0a1f38", "text-muted": "#38506b", "primary": "#0a4c96", "primary-text": "#ffffff", "secondary": "#ffffff", "secondary-text": "#0a1f38" }
+    },
+    {
+      "id": "sign-yellow", "label": "Signs yellow", "scheme": "dark", "style": "sign", "radius": 4,
+      "doc": "Solid yellow bars on black, like the signs in an airport.",
+      "colors": { "bg": "#121212", "surface": "#1b1b1b", "surface-alt": "#2a2a2a", "border": "#ffcc00", "text": "#ffffff", "text-muted": "#cfcfcf", "primary": "#ffcc00", "primary-text": "#121212", "secondary": "#1b1b1b", "secondary-text": "#ffffff" }
+    },
+    {
+      "id": "contrast-dark", "label": "Contrast dark", "scheme": "dark", "style": "standard", "radius": 4,
       "doc": "White on black with a yellow main button. Reads from far away.",
       "colors": { "bg": "#000000", "surface": "#000000", "surface-alt": "#1f1f1f", "border": "#ffffff", "text": "#ffffff", "text-muted": "#e4e4e4", "primary": "#ffd400", "primary-text": "#000000", "secondary": "#1f1f1f", "secondary-text": "#ffffff" }
     },
     {
-      "id": "contrast-light", "label": "Contrast light", "scheme": "light", "radius": 4,
+      "id": "contrast-light", "label": "Contrast light", "scheme": "light", "style": "standard", "radius": 4,
       "doc": "Black on white, for screens in direct sunlight.",
       "colors": { "bg": "#ffffff", "surface": "#ffffff", "surface-alt": "#e8e8e8", "border": "#000000", "text": "#000000", "text-muted": "#2b2b2b", "primary": "#0000c4", "primary-text": "#ffffff", "secondary": "#e8e8e8", "secondary-text": "#000000" }
     }

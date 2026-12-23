@@ -56,6 +56,52 @@ test("pick a look for the app, and a colour for a widget", async ({ page }) => {
   await expect(page.locator(".frame .gembarq-root")).toHaveAttribute("data-gembarq-theme", "midnight");
 });
 
+test("retro, minimalist and signs change the shapes, not only the colours", async ({ page }) => {
+  await open(page, "example=torque_log");
+  const look = (sel: string, name: string): Promise<string> => cssVar(page, `.frame ${sel}`, name);
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  const pick = async (label: string, id: string, style: string): Promise<void> => {
+    await page.getByRole("radio", { name: label, exact: true }).click();
+    await expect(page.locator(`.frame .gembarq-root[data-gembarq-theme="${id}"]`)).toHaveAttribute("data-gembarq-style", style);
+    await shot(page, `look-${id}`);
+  };
+
+  await pick("Retro desktop", "retro-grey", "retro");
+  // A raised button: light above, dark below.
+  expect(await look(".gembarq-btn", "border-top-color")).not.toBe(await look(".gembarq-btn", "border-bottom-color"));
+  await pick("Green terminal", "retro-green", "terminal");
+  expect(await look(".gembarq-btn", "font-family")).toContain("JetBrains Mono");
+  await pick("Amber terminal", "retro-amber", "terminal");
+  await pick("Minimal light", "minimal-light", "minimal");
+  expect(await look(".gembarq-panel", "border-left-width")).toBe("0px");
+  await pick("Minimal dark", "minimal-dark", "minimal");
+  await pick("Signs black", "sign-black", "sign");
+  expect(await look(".gembarq-panel-title", "background-color")).toBe("rgb(17, 17, 17)");
+  await pick("Signs blue", "sign-blue", "sign");
+  await pick("Signs yellow", "sign-yellow", "sign");
+  await pick("Steel light", "industrial-light", "standard");
+});
+
+test("an app fits on every screen in each style", async ({ page }) => {
+  await open(page, "example=tool_batch_processor");
+  await page.getByRole("button", { name: "All screens" }).click();
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  for (const [label, style] of [["Retro desktop", "retro"], ["Green terminal", "terminal"], ["Minimal light", "minimal"], ["Signs black", "sign"]] as const) {
+    await page.getByRole("radio", { name: label, exact: true }).click();
+    await expect(page.locator(`article .gembarq-root[data-gembarq-style="${style}"]`)).toHaveCount(8);
+    await expect(page.getByRole("status").filter({ hasText: "Everything fits on all 8 screens." })).toBeVisible();
+  }
+});
+
+test("the toolbar above the layout stays on one line", async ({ page }) => {
+  await open(page, "example=torque_log");
+  const bar = page.locator(".layout-canvas .pane-toolbar");
+  for (const width of [1920, 1600, 1440, 1366, 1280, 1100, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    await expect.poll(async () => (await bar.boundingBox())!.height, { message: `${width} wide` }).toBeLessThan(52);
+  }
+});
+
 test("Studio's own colour is remembered and leaves the app alone", async ({ page }) => {
   await open(page, "example=packing_alerts");
   const app = await cssVar(page, ".frame .gembarq-root", "--gembarq-primary");

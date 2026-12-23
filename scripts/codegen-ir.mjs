@@ -170,6 +170,9 @@ export interface WidgetDescriptor {
 
 export type ThemeScheme = "dark" | "light";
 
+/** How a theme draws things; \`styles.css\` of the renderer has one part for each (A-59). */
+export type ThemeStyle = "standard" | "retro" | "terminal" | "minimal" | "sign";
+
 /** The four colours of one \`Tone\` (A-55), as \`#rrggbb\`. */
 export interface ToneColors {
   readonly bg: string;
@@ -186,6 +189,8 @@ export interface ThemeDescriptor {
   readonly label: string;
   readonly doc: string;
   readonly scheme: ThemeScheme;
+  /** Shapes, lines and lettering (A-59). */
+  readonly style: ThemeStyle;
   /** Corner radius in pixels. */
   readonly radius: number;
   /** Colours by part (\`bg\`, \`surface\`, \`primary\`, …). */

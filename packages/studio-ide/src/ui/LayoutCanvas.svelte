@@ -749,7 +749,7 @@
     {/if}
     <span class="spacer"></span>
     {#if view.app}
-      <PopButton label="Look" title="The look of your app: {appTheme.label}" kind="btn look-btn" panel="look-panel" disabled={readOnly}>
+      <PopButton label="Look" title="The look of your app: {appTheme.label}" kind="btn look-btn" panel="look-panel" maxHeight={780} disabled={readOnly}>
         {#snippet button()}<span class="look-dots" aria-hidden="true"><i style:background={appTheme.colors["bg"]}></i><i style:background={appTheme.colors["primary"]}></i></span><span class="btn-label">Look</span>{/snippet}
         <h3 class="pop-h">The look of your app</h3>
         <ThemeGrid current={appTheme.id} disabled={readOnly} onPick={setTheme} />
