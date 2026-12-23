@@ -6,6 +6,7 @@
   import { documentSource, sourceKey } from "../pdf/source.js";
   import { fillWindow, windowShare, type HeightRule } from "../fill-window.js";
   import type { Fit, PdfDocumentView, StartFit } from "../pdf/viewer.js";
+  import { useScale } from "../scale.js";
   import { asBool, asNumber, asText } from "../widget-utils.js";
 
   /**
@@ -26,6 +27,8 @@
 
   let { widget, runtime, rev, designMode, enabled, write, read }: Props = $props();
 
+  const zoom = useScale();
+
   function prop(name: string): RuntimeValue | undefined {
     void rev;
     const expr = widget.props[name];
@@ -35,7 +38,7 @@
   let src = $derived(asText(prop("src"), ""));
   let source = $derived(documentSource(prop("file"), src));
   let key = $derived(sourceKey(source));
-  let height = $derived<HeightRule>(widget.props["height"] ? { px: Math.max(160, asNumber(prop("height"), 640)) } : { share: windowShare(prop("size")) });
+  let height = $derived<HeightRule>(widget.props["height"] ? { px: Math.max(160, asNumber(prop("height"), 640)) * zoom() } : { share: windowShare(prop("size")) });
   let toolbar = $derived(asBool(prop("toolbar"), true));
   let startFit = $derived.by<StartFit>(() => {
     const fit = asText(prop("fit"), "auto");
@@ -236,7 +239,7 @@
 {/snippet}
 
 <!-- The slot keeps its place in the layout while the viewer is shown larger. -->
-<div class="gembarq-pdf-slot" use:fillWindow={height}>
+<div class="gembarq-fill-slot" use:fillWindow={height}>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="gembarq-pdf"

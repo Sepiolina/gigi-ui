@@ -20,6 +20,8 @@
     inputModeForPattern,
     spanStyleVars,
   } from "../widget-utils.js";
+  import { windowShare, type HeightRule } from "../fill-window.js";
+  import { useScale } from "../scale.js";
   import DataTableWidget from "./DataTableWidget.svelte";
   import LogViewWidget from "./LogViewWidget.svelte";
   import PdfViewWidget from "./PdfViewWidget.svelte";
@@ -49,6 +51,17 @@
   let toneSet = $derived(evalProp("tone") == null ? undefined : tone);
   let spanStyle = $derived(spanStyleVars(evalProp("span")));
   let hasSpan = $derived(spanStyle.length > 0);
+  /** One width for every screen: a narrow window may widen it (A-58). */
+  let sameSpan = $derived(typeof evalProp("span") === "number");
+
+  const scale = useScale();
+  let fixedHeight = $derived(Math.max(0, asNumber(evalProp("height"), 0)));
+  /** A height that follows the window; a fixed one wins (A-58). */
+  let heightRule = $derived.by<HeightRule | null>(() => {
+    if (fixedHeight > 0) return null;
+    const share = windowShare(evalProp("size"));
+    return share !== null || asBool(evalProp("fill"), false) ? { share } : null;
+  });
 
   // Tabs local active key fallback when no `active` two-way bind is attached.
   let localActiveTab = $state("");
@@ -213,6 +226,7 @@
   <div
     class={hasSpan ? "gembarq-span" : undefined}
     data-design-hidden={designMode && !visible ? "true" : undefined}
+    data-span={sameSpan ? "same" : undefined}
     style={hasSpan ? spanStyle : undefined}
     data-widget-id={widget.id}
     data-widget-kind={widget.kind}
@@ -237,10 +251,11 @@
       {@const padding = asNumber(evalProp("padding"), 0)}
       {@const align = asText(evalProp("align"), "")}
       {@const justify = asText(evalProp("justify"), "")}
-      {@const wrap = asBool(evalProp("wrap"), false)}
+      {@const wrap = evalProp("wrap")}
       <div
         class="gembarq-flex"
-        style={`flex-direction:${dir};gap:${gap}px;padding:${padding}px;${align ? `align-items:${align};` : ""}${justify ? `justify-content:${justify};` : ""}${wrap ? "flex-wrap:wrap;" : ""}`}
+        data-wrap={typeof wrap === "boolean" ? wrap : dir.startsWith("row") ? "auto" : undefined}
+        style={`flex-direction:${dir};--gembarq-gap:${gap}px;--gembarq-padding:${padding}px;${align ? `align-items:${align};` : ""}${justify ? `justify-content:${justify};` : ""}`}
       >
         {#each widget.children as child (child.id)}
           <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
@@ -250,7 +265,7 @@
     {:else if widget.kind === "Panel"}
       {@const title = asText(evalProp("title"), "")}
       {@const padding = asNumber(evalProp("padding"), 16)}
-      <section class="gembarq-panel" data-tone={toneSet} style={`padding:${padding}px;`}>
+      <section class="gembarq-panel" data-tone={toneSet} style={`--gembarq-padding:${padding}px;`}>
         {#if title}
           <h2 class="gembarq-panel-title">{title}</h2>
         {/if}
@@ -265,7 +280,7 @@
       {@const firstKey = tabs[0] ? asText(tabs[0].props["key"] ? runtime.evalPureExpr(tabs[0].props["key"]) : tabs[0].props["title"] ? runtime.evalPureExpr(tabs[0].props["title"]) : undefined, "0") : ""}
       {@const currentKey = boundKey || localActiveTab || firstKey}
       <div class="gembarq-tabs">
-        <div role="tablist" style="display:flex;gap:8px;margin-bottom:10px;">
+        <div role="tablist" class="gembarq-tablist">
           {#each tabs as tab, idx (tab.id)}
             {@const tabTitle = tab.props["title"] ? asText(runtime.evalPureExpr(tab.props["title"]), `Tab ${idx + 1}`) : `Tab ${idx + 1}`}
             {@const tabKey = tab.props["key"] ? asText(runtime.evalPureExpr(tab.props["key"]), tabTitle) : tabTitle}
@@ -289,7 +304,7 @@
           {@const tabTitle = tab.props["title"] ? asText(runtime.evalPureExpr(tab.props["title"]), `Tab ${idx + 1}`) : `Tab ${idx + 1}`}
           {@const tabKey = tab.props["key"] ? asText(runtime.evalPureExpr(tab.props["key"]), tabTitle) : tabTitle}
           {#if currentKey === tabKey}
-            <div role="tabpanel">
+            <div role="tabpanel" class="gembarq-tabpanel">
               {#each tab.children as child (child.id)}
                 <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
               {/each}
@@ -308,11 +323,11 @@
       {@const align = asText(evalProp("align"), "") || undefined}
       {@const level = Math.min(6, Math.max(1, Math.round(asNumber(evalProp("level"), 1))))}
       {#if level === 1}
-        <h1 class="gembarq-heading" data-tone={toneSet} data-align={align} style="font-size:28px;">{text}</h1>
+        <h1 class="gembarq-heading" data-tone={toneSet} data-align={align}>{text}</h1>
       {:else if level === 2}
-        <h2 class="gembarq-heading" data-tone={toneSet} data-align={align} style="font-size:22px;">{text}</h2>
+        <h2 class="gembarq-heading" data-tone={toneSet} data-align={align}>{text}</h2>
       {:else}
-        <h3 class="gembarq-heading" data-tone={toneSet} data-align={align} style="font-size:18px;">{text}</h3>
+        <h3 class="gembarq-heading" data-tone={toneSet} data-align={align}>{text}</h3>
       {/if}
 
     {:else if widget.kind === "Text"}
@@ -507,7 +522,6 @@
       <label
         class="gembarq-toggle"
         data-flow={flowState ?? undefined}
-        style="display:inline-flex;align-items:center;gap:10px;cursor:pointer;min-height:42px;"
       >
         <input
           bind:this={focusEl}
@@ -538,10 +552,10 @@
       </label>
 
     {:else if widget.kind === "DataTable"}
-      <DataTableWidget {widget} {runtime} {rev} {designMode} />
+      <DataTableWidget {widget} {runtime} {rev} {designMode} rule={heightRule ?? { px: (fixedHeight || 360) * scale() }} />
 
     {:else if widget.kind === "LogView"}
-      <LogViewWidget {widget} {runtime} {rev} />
+      <LogViewWidget {widget} {runtime} {rev} rule={heightRule ?? { px: (fixedHeight || 240) * scale() }} />
 
     {:else if widget.kind === "FileDropZone"}
       {@const hint = asText(evalProp("hint"), "Drop files here")}
@@ -598,15 +612,14 @@
     {:else if widget.kind === "Image"}
       {@const src = asText(evalProp("src"), "")}
       {@const alt = asText(evalProp("alt"), "")}
-      {@const height = asNumber(evalProp("height"), 0)}
-      <PictureWidget {src} {alt} {height} {runtime} />
+      <PictureWidget {src} {alt} height={fixedHeight} rule={heightRule} {runtime} />
 
     {:else if widget.kind === "PdfView"}
       <PdfViewWidget {widget} {runtime} {rev} {designMode} {enabled} write={writeBound} read={readBound} />
 
     {:else if widget.kind === "Spacer"}
       {@const size = asNumber(evalProp("size"), 16)}
-      <div aria-hidden="true" style={`height:${size}px;width:${size}px;flex-shrink:0;`}></div>
+      <div aria-hidden="true" style={`height:calc(${size}px * var(--gembarq-scale));width:calc(${size}px * var(--gembarq-scale));max-width:100%;flex-shrink:0;`}></div>
     {/if}
   </div>
 {/if}

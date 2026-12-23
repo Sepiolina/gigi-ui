@@ -40,6 +40,7 @@ export const ICONS = {
   state: "M4 6h10M4 12h16M4 18h7M17 4v4M19 10v4M14 16v4",
   sliders: "M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6",
   station: "M3 5h18v11H3zM8 21h8M12 16v5",
+  screens: "M3 4h12v9H3zM6 17h4M8 13v4M17 9h4v11h-6v-3",
   app: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
   field: "M4 7h16M4 12h16M4 17h10",
   type: "M5 4h14M12 4v16M9 20h6",

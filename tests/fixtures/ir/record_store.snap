@@ -1,9 +1,8 @@
 ---
 source: crates/gembarq-ir/tests/ir_golden.rs
-assertion_line: 214
 expression: doc
 ---
-digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
+digest: blake3:ea48615c8b8f65304957b4c3d5c60fcd3e7af8b17f485adaa7e8123c590ead58
 
 {
   "ir_version": 1,
@@ -647,9 +646,9 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
               "kind": "DataTable",
               "name": "history",
               "props": {
-                "height": {
-                  "op": "int",
-                  "value": 320
+                "fill": {
+                  "op": "bool",
+                  "value": true
                 },
                 "row_key": {
                   "op": "string",
@@ -696,8 +695,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                   "binds": {},
                   "children": [],
                   "src": [
-                    2352,
-                    2435
+                    2351,
+                    2434
                   ]
                 },
                 {
@@ -720,8 +719,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                   "binds": {},
                   "children": [],
                   "src": [
-                    2444,
-                    2486
+                    2443,
+                    2485
                   ]
                 },
                 {
@@ -756,8 +755,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                   "binds": {},
                   "children": [],
                   "src": [
-                    2495,
-                    2562
+                    2494,
+                    2561
                   ]
                 },
                 {
@@ -818,8 +817,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                   "binds": {},
                   "children": [],
                   "src": [
-                    2571,
-                    2732
+                    2570,
+                    2731
                   ]
                 },
                 {
@@ -842,20 +841,20 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                   "binds": {},
                   "children": [],
                   "src": [
-                    2741,
-                    2787
+                    2740,
+                    2786
                   ]
                 }
               ],
               "src": [
                 2261,
-                2795
+                2794
               ]
             }
           ],
           "src": [
             1042,
-            2801
+            2800
           ]
         }
       ],
@@ -892,14 +891,14 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                 }
               },
               "src": [
-                2845,
-                2888
+                2844,
+                2887
               ]
             }
           ],
           "src": [
-            2822,
-            2894
+            2821,
+            2893
           ]
         },
         {
@@ -965,8 +964,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                 }
               },
               "src": [
-                2945,
-                3054
+                2944,
+                3053
               ]
             },
             {
@@ -1021,8 +1020,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                 }
               },
               "src": [
-                3061,
-                3273
+                3060,
+                3272
               ]
             },
             {
@@ -1064,8 +1063,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                         "value": ""
                       },
                       "src": [
-                        3341,
-                        3362
+                        3340,
+                        3361
                       ]
                     },
                     {
@@ -1106,8 +1105,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                         }
                       ],
                       "src": [
-                        3373,
-                        3421
+                        3372,
+                        3420
                       ]
                     },
                     {
@@ -1144,8 +1143,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                         }
                       ],
                       "src": [
-                        3432,
-                        3498
+                        3431,
+                        3497
                       ]
                     }
                   ]
@@ -1189,22 +1188,22 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                         }
                       ],
                       "src": [
-                        3527,
-                        3578
+                        3526,
+                        3577
                       ]
                     }
                   ]
                 }
               ],
               "src": [
-                3280,
-                3586
+                3279,
+                3585
               ]
             }
           ],
           "src": [
-            2900,
-            3592
+            2899,
+            3591
           ]
         },
         {
@@ -1278,8 +1277,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                         }
                       ],
                       "src": [
-                        3711,
-                        3746
+                        3710,
+                        3745
                       ]
                     }
                   ]
@@ -1300,8 +1299,8 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                     {
                       "act": "stop",
                       "src": [
-                        3772,
-                        3776
+                        3771,
+                        3775
                       ]
                     }
                   ]
@@ -1345,22 +1344,22 @@ digest: blake3:375e08bbe1fd15bd73640fd53c65c2ca5826bd65077d2fb1f3135891f6bbbce8
                         }
                       ],
                       "src": [
-                        3795,
-                        3836
+                        3794,
+                        3835
                       ]
                     }
                   ]
                 }
               ],
               "src": [
-                3635,
-                3844
+                3634,
+                3843
               ]
             }
           ],
           "src": [
-            3598,
-            3850
+            3597,
+            3849
           ]
         }
       ]

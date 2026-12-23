@@ -557,7 +557,7 @@ button.tree-chip:hover:not(:disabled) { color: var(--st-accent); border-color: v
 
 /* ---------------------------------------------------------------- pane toolbars */
 .layout-canvas { container-type: inline-size; container-name: canvas; }
-@container canvas (max-width: 960px) { .pane-toolbar .btn-label, .span-stepper .of-12 { display: none; } .layout-canvas .field-inline select { min-width: 96px; max-width: 120px; } .layout-canvas .pane-toolbar { gap: 6px; } }
+@container canvas (max-width: 960px) { .pane-toolbar .btn-label, .bp-high, .span-stepper .of-12 { display: none; } .layout-canvas .field-inline select { min-width: 96px; max-width: 120px; } .layout-canvas .pane-toolbar { gap: 6px; } }
 @container canvas (max-width: 790px) { .segmented[aria-label="Breakpoint"] button { padding: 0 6px; font-size: 11px; } .zoom-ctl .zoom { display: none; } }
 .pane-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--st-border); background: var(--st-panel); }
 .pane-toolbar label { display: inline-flex; gap: 6px; align-items: center; }
@@ -1533,17 +1533,17 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .studio button.asset-item[aria-pressed="true"]:not(:where(.gembarq-root *)) { background: var(--st-accent-soft); color: var(--st-accent); }
 .asset-item small { margin-left: auto; flex: none; color: var(--st-muted); }
 
-/* ---- PDF viewer set-up and screen sizes (A-56) ---- */
+/* ---- Size of a piece and screen sizes (A-56, A-58) ---- */
 .preview-stage.sized { overflow: hidden; background: var(--st-stage); }
 .preview-stage.sized .preview-frame { position: absolute; transform-origin: top left; box-shadow: 0 0 0 1px var(--st-border-strong), 0 12px 32px rgb(0 0 0 / 0.3); }
 .resize-handle.tall { right: auto; top: auto; left: 50%; bottom: -6px; width: 34px; height: 10px; margin: 0 0 0 -17px; cursor: ns-resize; }
 .floating.setup-panel { width: 316px; }
-.viewer-setup { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
-.viewer-setup p { margin: 0; }
+.size-setup { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.size-setup p { margin: 0; }
 .vs-h { font-weight: 600; color: var(--st-fg-strong); }
 .vs-h:not(:first-child) { padding-top: 8px; }
 .vs-hint { color: var(--st-muted); font-size: 11.5px; min-height: 1.4em; }
-.vs-heights { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.vs-heights { display: grid; grid-template-columns: repeat(var(--n, 5), minmax(0, 1fr)); gap: 6px; }
 .studio .vs-heights button { flex-direction: column; gap: 6px; min-height: 0; padding: 8px 2px 6px; border: 1px solid var(--st-border); border-radius: 9px; background: var(--st-panel); color: var(--st-fg); font-size: 11.5px; font-weight: 550; }
 .studio .vs-heights button:hover:not(:disabled) { border-color: var(--st-accent); }
 .studio .vs-heights button[aria-checked="true"] { border-color: var(--st-accent); box-shadow: 0 0 0 2px var(--st-accent-soft); color: var(--st-fg-strong); }
@@ -1552,11 +1552,36 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 /* What is above it keeps its place; it takes the rest. */
 .vs-screen.rest i { top: 9px; }
 .vs-screen.rest::before { content: ""; position: absolute; left: 5px; right: 11px; top: 4px; height: 2px; background: var(--st-subtle); }
+/* Its own height: lines, however many there are. */
+.vs-screen.own i { inset: 5px 5px 7px; background: repeating-linear-gradient(var(--st-accent) 0 2px, transparent 2px 5px); }
+.inspector .vs-heights { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vs-widths { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 6px 10px; }
+.vs-group { color: var(--st-muted); }
+.vs-group.shown { color: var(--st-accent); font-weight: 600; }
 .vs-exact { display: flex; align-items: center; gap: 8px; color: var(--st-muted); }
 .vs-exact.on { color: var(--st-fg-strong); }
 .vs-exact input { width: 82px; }
 .vs-check { display: flex; align-items: center; gap: 8px; padding-top: 6px; cursor: pointer; }
-.viewer-setup .segmented.wide button { padding: 0 4px; white-space: nowrap; }
+.size-setup .segmented.wide button { padding: 0 4px; white-space: nowrap; }
+.stage[hidden] { display: none; }
+.all-screens { flex: 1; min-width: 0; overflow: auto; padding: 16px 20px 28px; background: var(--st-stage); }
+.as-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 14px; font-weight: 600; color: var(--st-fg-strong); }
+.as-head .muted { margin-left: 6px; font-weight: 400; font-size: 12px; }
+.as-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(364px, 1fr)); gap: 16px; }
+.as-card { display: flex; flex-direction: column; gap: 4px; padding: 12px; border: 1px solid var(--st-border); border-radius: 12px; background: var(--st-panel); font-size: 12.5px; }
+.as-card.bad { border-color: var(--st-warn); }
+.as-shot { position: relative; display: grid; place-items: center; height: 266px; border-radius: 8px; background: var(--st-stage); }
+.studio .as-shot > button { position: absolute; inset: 0; min-height: 0; padding: 0; border: none; border-radius: 8px; background: none; cursor: pointer; }
+.studio .as-shot > button:hover { box-shadow: 0 0 0 2px var(--st-accent); }
+.as-box { overflow: hidden; border-radius: 4px; }
+.as-card h3 { display: flex; align-items: baseline; gap: 8px; margin: 6px 0 0; font-size: 13px; font-variant-numeric: tabular-nums; color: var(--st-fg-strong); }
+.as-card h3 small { font-weight: 400; color: var(--st-muted); }
+.as-verdict { margin: 0; color: var(--st-warn); font-weight: 550; }
+.as-verdict.ok { color: var(--st-muted); font-weight: 400; }
+.as-card ul { display: flex; flex-direction: column; gap: 6px; margin: 4px 0 0; padding: 0; list-style: none; }
+.as-card li { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.as-card .link { text-align: left; white-space: normal; }
+.as-card .btn.small { flex: none; min-height: 26px; padding: 0 8px; font-size: 12px; }
 .screen-btn { gap: 6px; padding: 0 8px; white-space: nowrap; }
 .floating.screen-panel { width: 272px; }
 .screen-list { display: flex; flex-direction: column; gap: 2px; }

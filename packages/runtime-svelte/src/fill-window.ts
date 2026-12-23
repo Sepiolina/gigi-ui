@@ -1,4 +1,5 @@
 import type { RuntimeValue } from "@gembarq/runtime-core";
+import { appArea } from "./scale.js";
 import { enumVariantLower } from "./widget-utils.js";
 
 /**
@@ -7,7 +8,7 @@ import { enumVariantLower } from "./widget-utils.js";
  */
 export type HeightRule = { readonly px: number } | { readonly share: number | null };
 
-/** Share of the window's height for a `Size` value; `null` fills what is left of the window. */
+/** Share of the window's height for a `Size` value; `null` when there is none. */
 export function windowShare(size: RuntimeValue | undefined): number | null {
   return { small: 1 / 3, medium: 1 / 2, large: 3 / 4, giant: 1 }[enumVariantLower(size, "")] ?? null;
 }
@@ -15,13 +16,96 @@ export function windowShare(size: RuntimeValue | undefined): number | null {
 const SMALLEST = 200;
 
 /**
- * Height in pixels in a window `windowHeight` tall, `rest` of which other things take. Where
- * little is left, a filling widget gets half the window and the page scrolls.
+ * Height in pixels in a window `windowHeight` tall, `rest` of which other things take. `stacked`
+ * filling widgets above each other share what is left. Where little is left, they get half the
+ * window between them and the page scrolls.
  */
-export function heightFor(share: number | null, windowHeight: number, rest: number): number {
-  const wanted = share === null ? Math.max(windowHeight - rest, windowHeight / 2) : windowHeight * share;
+export function heightFor(share: number | null, windowHeight: number, rest: number, stacked = 1): number {
+  const wanted = share === null ? Math.max(windowHeight - rest, windowHeight / 2) / stacked : windowHeight * share;
   return Math.max(SMALLEST, Math.floor(wanted));
 }
+
+interface Filler {
+  rule: HeightRule;
+  now: number;
+}
+
+/** Everything in one app whose height follows the window. They are measured together. */
+class FillGroup {
+  readonly nodes = new Map<HTMLElement, Filler>();
+  private readonly area: HTMLElement;
+  private readonly sizes: ResizeObserver;
+  private frame = 0;
+
+  constructor(private readonly root: HTMLElement | null, node: HTMLElement) {
+    this.area = appArea(node) ?? document.documentElement;
+    this.sizes = new ResizeObserver(this.later);
+    this.sizes.observe(this.area);
+    const page = root?.querySelector(":scope > main");
+    if (page) this.sizes.observe(page);
+    if (this.area === document.documentElement) addEventListener("resize", this.later);
+  }
+
+  // In the next frame, because the new height is itself a change of size.
+  private readonly later = (): void => {
+    cancelAnimationFrame(this.frame);
+    this.frame = requestAnimationFrame(() => this.apply());
+  };
+
+  add(node: HTMLElement, rule: HeightRule): void {
+    this.nodes.set(node, { rule, now: 0 });
+    this.sizes.observe(node);
+    this.apply();
+  }
+
+  remove(node: HTMLElement): void {
+    this.nodes.delete(node);
+    this.sizes.unobserve(node);
+    if (this.nodes.size > 0) return this.later();
+    cancelAnimationFrame(this.frame);
+    this.sizes.disconnect();
+    removeEventListener("resize", this.later);
+    groups.delete(this.root ?? node);
+  }
+
+  apply(): void {
+    const windowHeight = this.area.clientHeight;
+    // Not laid out: a tab that is not open, or a test without a layout.
+    const shown = [...this.nodes].filter(([node, f]) => "px" in f.rule || (windowHeight > 0 && node.getClientRects().length > 0));
+    const filling = this.root ? shown.filter(([, f]) => "share" in f.rule && f.rule.share === null).map(([node]) => node) : [];
+    const rests = this.measure(filling, windowHeight * 20);
+    for (const [node, f] of shown) {
+      const px = "px" in f.rule ? f.rule.px : heightFor(f.rule.share, windowHeight, rests.get(node) ?? 0, rests.stacked);
+      if (px === f.now) continue;
+      f.now = px;
+      node.style.setProperty("--gembarq-fill", `${px}px`);
+    }
+  }
+
+  /**
+   * What stands above and below each filling widget. Made taller than anything beside it, a widget
+   * alone decides how tall the page is; with all of them that tall, the page also says how many
+   * stand above each other.
+   */
+  private measure(nodes: readonly HTMLElement[], tall: number): Map<HTMLElement, number> & { stacked: number } {
+    const rests = Object.assign(new Map<HTMLElement, number>(), { stacked: 1 });
+    if (nodes.length === 0 || !this.root) return rests;
+    if (nodes.length > 1) {
+      for (const n of nodes) n.style.height = `${tall}px`;
+      rests.stacked = Math.max(1, Math.floor(this.root.offsetHeight / tall));
+      for (const n of nodes) n.style.height = "0px";
+    }
+    for (const n of nodes) {
+      n.style.height = `${tall}px`;
+      rests.set(n, this.root.offsetHeight - tall);
+      n.style.height = "0px";
+    }
+    for (const n of nodes) n.style.height = "";
+    return rests;
+  }
+}
+
+const groups = new WeakMap<HTMLElement, FillGroup>();
 
 /**
  * Keeps `--gembarq-fill` on `node` at the height the rule asks for, whenever the window or
@@ -29,54 +113,16 @@ export function heightFor(share: number | null, windowHeight: number, rest: numb
  * `data-gembarq-window` around it, or else the browser window.
  */
 export function fillWindow(node: HTMLElement, rule: HeightRule): { update(rule: HeightRule): void; destroy(): void } {
-  const area = node.closest<HTMLElement>("[data-gembarq-window]") ?? document.documentElement;
   const root = node.closest<HTMLElement>(".gembarq-root");
-  let now = 0;
-  let frame = 0;
-
-  function apply(): void {
-    let px: number;
-    if ("px" in rule) px = rule.px;
-    else {
-      const windowHeight = area.clientHeight;
-      // Not laid out: a tab that is not open, or a test without a layout.
-      if (windowHeight === 0 || node.getClientRects().length === 0) return;
-      let rest = 0;
-      if (rule.share === null && root) {
-        // Made taller than anything beside it, the widget alone decides how tall the page is; what
-        // is over then stands above and below it.
-        const tall = windowHeight * 20;
-        node.style.height = `${tall}px`;
-        rest = root.offsetHeight - tall;
-        node.style.height = "";
-      }
-      px = heightFor(rule.share, windowHeight, rest);
-    }
-    if (px === now) return;
-    now = px;
-    node.style.setProperty("--gembarq-fill", `${px}px`);
-  }
-
-  // In the next frame, because the new height is itself a change of size.
-  const later = (): void => {
-    cancelAnimationFrame(frame);
-    frame = requestAnimationFrame(apply);
-  };
-  const sizes = new ResizeObserver(later);
-  sizes.observe(area);
-  sizes.observe(node);
-  const page = root?.querySelector(":scope > main");
-  if (page) sizes.observe(page);
-  apply();
-
+  const group = groups.get(root ?? node) ?? new FillGroup(root, node);
+  groups.set(root ?? node, group);
+  group.add(node, rule);
   return {
     update(next) {
-      rule = next;
-      apply();
+      const f = group.nodes.get(node);
+      if (f) f.rule = next;
+      group.apply();
     },
-    destroy() {
-      cancelAnimationFrame(frame);
-      sizes.disconnect();
-    },
+    destroy: () => group.remove(node),
   };
 }

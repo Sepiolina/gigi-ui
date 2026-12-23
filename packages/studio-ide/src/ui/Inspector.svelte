@@ -29,9 +29,10 @@
   import PropEditor from "./PropEditor.svelte";
   import type { PropChange } from "../model/set-props.js";
   import { VIEWER_SETUP_PROPS } from "../model/viewer-setup.js";
+  import { HEIGHT_PROPS, TALL_PIECES } from "../model/size-setup.js";
   import { setThemeCommand, themeOf } from "../model/looks.js";
   import Icon from "./Icon.svelte";
-  import ViewerSetup from "./ViewerSetup.svelte";
+  import SizeSetup from "./SizeSetup.svelte";
   import ThemeGrid from "./ThemeGrid.svelte";
 
   interface Props {
@@ -253,7 +254,7 @@
   {:else if selection.kind === "widget"}
     {@const w = selection.widget}
     {@const info = widgetInfo(w.kind)}
-    {@const split = splitPropRows(widgetPropRows(w), info.mainProps ?? [], w.kind === "PdfView" ? VIEWER_SETUP_PROPS : [])}
+    {@const split = splitPropRows(widgetPropRows(w), info.mainProps ?? [], [...(TALL_PIECES.has(w.kind) ? HEIGHT_PROPS : []), ...(w.kind === "PdfView" ? VIEWER_SETUP_PROPS : [])])}
     <div class="insp-head">
       <span class="insp-icon glyph" aria-hidden="true">{info.icon}</span>
       <div class="insp-title">
@@ -268,9 +269,9 @@
         <PropEditor {row} {readOnly} kind={w.kind} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
       {/each}
     </section>
-    {#if w.kind === "PdfView" && setProps}
-      <h4>Size and view</h4>
-      <ViewerSetup widget={w} disabled={readOnly} onChange={(changes) => void setProps(w.node, changes, "Set up the PDF viewer")} />
+    {#if TALL_PIECES.has(w.kind) && setProps}
+      <h4>{w.kind === "PdfView" ? "Size and view" : "Size"}</h4>
+      <SizeSetup widget={w} disabled={readOnly} onChange={(changes) => void setProps(w.node, changes, "Change the size")} />
     {/if}
     {#if split.more.length}
       <details class="more-props">

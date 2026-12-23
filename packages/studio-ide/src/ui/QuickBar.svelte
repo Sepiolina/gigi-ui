@@ -12,7 +12,8 @@
   import { assetProp } from "../model/assets.js";
   import AssetButton from "./AssetButton.svelte";
   import type { PropChange } from "../model/set-props.js";
-  import ViewerSetup from "./ViewerSetup.svelte";
+  import SizeSetup from "./SizeSetup.svelte";
+  import { TALL_PIECES, type ScreenGroup } from "../model/size-setup.js";
   import Icon from "./Icon.svelte";
   import PopButton from "./PopButton.svelte";
 
@@ -32,15 +33,19 @@
     onTone: (src: string | null) => void;
     onEvent: () => void;
     onRemove: () => void;
-    /** Changes several settings at once (the PDF viewer's size and view, A-56). */
+    /** Changes several settings at once (its size on each screen, A-58). */
     onProps?: (changes: PropChange[]) => void;
+    /** Columns of the grid it stands in; `null` when it does not stand in one. */
+    cols?: number | null;
+    /** The group of the screen the canvas shows. */
+    shown?: ScreenGroup["key"];
     /** The panel for that is open: the canvas keeps the bar where it is meanwhile. */
     setupOpen?: boolean;
     /** More controls, before the remove button. */
     children?: Snippet;
   }
 
-  let { widget, hasEvent, left, top, width = $bindable(0), height = $bindable(0), scheme = "dark", onWords, onTone, onEvent, onRemove, onProps, setupOpen = $bindable(false), children }: Props = $props();
+  let { widget, hasEvent, left, top, width = $bindable(0), height = $bindable(0), scheme = "dark", onWords, onTone, onEvent, onRemove, onProps, cols = null, shown, setupOpen = $bindable(false), children }: Props = $props();
 
   const prop = $derived(wordsProp(widget.kind));
   const src = $derived(prop ? (widget.props.find((p) => p.name === prop)?.exprSrc ?? "") : "");
@@ -99,10 +104,11 @@
     />
   {/if}
   {#if asset}<AssetButton short kind={asset} src={widget.props.find((p) => p.name === "src")?.exprSrc ?? null} onPick={(s) => onWords("src", s)} />{/if}
-  {#if widget.kind === "PdfView" && onProps}
-    <PopButton label="Size and view" title="How tall it is and how a document opens" kind="btn quick-setup" panel="setup-panel" bind:open={setupOpen}>
-      {#snippet button()}<Icon name="sliders" size={14} />Size and view{/snippet}
-      <ViewerSetup {widget} onChange={onProps} />
+  {#if onProps && (cols !== null || TALL_PIECES.has(widget.kind))}
+    {@const name = widget.kind === "PdfView" ? "Size and view" : "Size"}
+    <PopButton label={name} title={widget.kind === "PdfView" ? "How large it is on each screen and how a document opens" : "How large it is on small and large screens"} kind="btn quick-setup" panel="setup-panel" bind:open={setupOpen}>
+      {#snippet button()}<Icon name="sliders" size={14} />{name}{/snippet}
+      <SizeSetup {widget} {cols} {shown} onChange={onProps} />
     </PopButton>
   {/if}
   {#if event}

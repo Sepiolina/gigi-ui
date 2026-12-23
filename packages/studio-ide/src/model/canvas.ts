@@ -1,5 +1,8 @@
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog, type IrApp, type IrWidget } from "@gembarq/ir-types";
+import { SPAN_FROM } from "@gembarq/runtime-svelte";
 import type { StationView, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
+
+export { SPAN_FROM };
 
 /** Canvas breakpoints (RFC-001 §8.1): the station is laid out at the real window size. */
 export interface Breakpoint {
@@ -268,7 +271,7 @@ export function effectiveSpan(width: number, span: SpanValue): number {
   const sm = span.sm ?? 12;
   const md = span.md ?? sm;
   const lg = span.lg ?? md;
-  return width >= 1366 ? lg : width >= 1024 ? md : sm;
+  return width >= SPAN_FROM.lg ? lg : width >= SPAN_FROM.md ? md : sm;
 }
 
 /**
@@ -280,7 +283,8 @@ export function setSpan(span: SpanValue, width: number, cols: number): string {
   const md = span.md;
   const lg = span.lg ?? md ?? sm;
   let next: SpanValue;
-  if (width >= 1366) next = { sm, ...(md !== undefined ? { md } : {}), lg: cols };
+  if (width >= SPAN_FROM.lg) next = { sm, ...(md !== undefined ? { md } : {}), lg: cols };
+  else if (md !== undefined && width < SPAN_FROM.md) next = { sm: cols, md, lg };
   else if (md !== undefined) next = { sm, md: cols, lg };
   else next = { sm: cols, lg };
   const vals = [next.sm, next.md ?? next.sm, next.lg ?? next.md ?? next.sm];

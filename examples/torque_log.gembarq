@@ -69,7 +69,7 @@ station Check {
         }
         Text(text: "{checks.count} checks saved on this PC", muted: true)
       }
-      DataTable#history(span: 12, rows: local.records, row_key: "serial", height: 320) {
+      DataTable#history(span: 12, rows: local.records, row_key: "serial", fill: true) {
         Column(title: "Checked at", value: format_time(row.checked_at, "YYYY-MM-DD HH:mm"))
         Column(title: "Serial", value: row.serial)
         Column(title: "Torque (Nm)", value: "{row.torque}", align: "right")

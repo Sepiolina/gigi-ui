@@ -180,7 +180,7 @@ station ShopFloor {
         text: if local.online then "MES ONLINE" else "MES OFFLINE",
         tone: if local.online then Tone.Success else Tone.Danger,
       )
-      DataTable#queue(span: 12, rows: local.items, row_key: "serial", height: 420) {
+      DataTable#queue(span: 12, rows: local.items, row_key: "serial", fill: true) {
         Column(title: "Serial", value: row.serial, width: 200)
         Column(title: "Operation", value: row.operation)
         Column(

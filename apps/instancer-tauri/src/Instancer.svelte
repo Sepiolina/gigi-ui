@@ -185,6 +185,7 @@
           runtime={view.runtime}
           trustLevel={view.info.trust.level === "dev_unsigned" ? "dev_unsigned" : "verified"}
           {dropRegistry}
+          zoom={view.info.zoom / 100}
         />
         {#if notice || pendingUpdate}
           <div class="instancer-bar" role="status" data-testid="instancer-bar">
