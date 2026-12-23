@@ -95,8 +95,10 @@ test("an app fits on every screen in each style", async ({ page }) => {
 
 test("the toolbar above the layout stays on one line", async ({ page }) => {
   await open(page, "example=torque_log");
+  // Studio uses the fonts of the computer, so there must be room for wider letters than these.
+  await page.addStyleTag({ content: ".pane-toolbar * { letter-spacing: 0.8px; }" });
   const bar = page.locator(".layout-canvas .pane-toolbar");
-  for (const width of [1920, 1600, 1440, 1366, 1280, 1100, 1024]) {
+  for (const width of [1920, 1660, 1600, 1440, 1366, 1280, 1200, 1100, 1024]) {
     await page.setViewportSize({ width, height: 800 });
     await expect.poll(async () => (await bar.boundingBox())!.height, { message: `${width} wide` }).toBeLessThan(52);
   }

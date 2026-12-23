@@ -557,10 +557,12 @@ button.tree-chip:hover:not(:disabled) { color: var(--st-accent); border-color: v
 
 /* ---------------------------------------------------------------- pane toolbars */
 .layout-canvas { container-type: inline-size; container-name: canvas; }
-/* The toolbar stays on one line: first the screen heights go, then the words on buttons. */
-@container canvas (max-width: 1290px) { .bp-high { display: none; } }
-@container canvas (max-width: 1100px) { .pane-toolbar .btn-label, .span-stepper .of-12 { display: none; } .layout-canvas .field-inline select { min-width: 96px; max-width: 120px; } .layout-canvas .pane-toolbar { gap: 6px; } }
-@container canvas (max-width: 790px) { .segmented[aria-label="Breakpoint"] button { padding: 0 6px; font-size: 11px; } .zoom-ctl .zoom { display: none; } }
+/* The toolbar stays on one line: first the screen heights go, then the words on buttons, then the
+   zoom number. Each step comes early, because the letters are as wide as the fonts of the computer. */
+@container canvas (max-width: 1340px) { .bp-high { display: none; } }
+@container canvas (max-width: 1160px) { .pane-toolbar .btn-label, .span-stepper .of-12 { display: none; } .layout-canvas .field-inline select { min-width: 96px; max-width: 120px; } .layout-canvas .pane-toolbar { gap: 6px; } }
+@container canvas (max-width: 910px) { .segmented[aria-label="Breakpoint"] button { padding: 0 6px; font-size: 11px; } .zoom-ctl .zoom { display: none; } }
+@container canvas (max-width: 800px) { .layout-canvas .field-inline select { min-width: 76px; max-width: 92px; } .layout-canvas .pane-toolbar { gap: 4px; padding: 6px 8px; } }
 .pane-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; min-height: 44px; padding: 6px 12px; border-bottom: 1px solid var(--st-border); background: var(--st-panel); }
 .pane-toolbar label { display: inline-flex; gap: 6px; align-items: center; }
 .pane-toolbar .tb-divider { margin: 0 2px; }
