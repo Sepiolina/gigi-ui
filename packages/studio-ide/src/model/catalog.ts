@@ -28,16 +28,16 @@ export const WIDGET_GROUPS: readonly { id: WidgetGroup; label: string }[] = [
 ];
 
 export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
-  Heading: { icon: "H", label: "Title", blurb: "A big line of text at the top", group: "show", common: true, mainProps: ["text", "level"] },
-  Text: { icon: "T", label: "Text", blurb: "A line or paragraph of text", group: "show", common: true, mainProps: ["text", "size", "muted"] },
+  Heading: { icon: "H", label: "Title", blurb: "A big line of text at the top", group: "show", common: true, mainProps: ["text", "level", "tone"] },
+  Text: { icon: "T", label: "Text", blurb: "A line or paragraph of text", group: "show", common: true, mainProps: ["text", "size", "tone"] },
   StatusBanner: { icon: "▬", label: "Status banner", blurb: "A large coloured message, like PASS or FAIL", group: "show", common: true, mainProps: ["text", "tone", "size"] },
   Badge: { icon: "●", label: "Badge", blurb: "A small coloured label, like ONLINE", group: "show", mainProps: ["text", "tone"] },
-  KeyValue: { icon: "☷", label: "Info list", blurb: "Label and value pairs, like Operator: Somchai", group: "show", mainProps: ["items"] },
+  KeyValue: { icon: "☷", label: "Info list", blurb: "Label and value pairs, like Operator: Somchai", group: "show", mainProps: ["items", "tone"] },
   DataTable: { icon: "▦", label: "Table", blurb: "Rows and columns of data", group: "show", common: true, mainProps: ["rows", "row_key", "height"] },
-  ProgressBar: { icon: "▰", label: "Progress bar", blurb: "Shows how far along something is", group: "show", mainProps: ["value", "max", "label"] },
+  ProgressBar: { icon: "▰", label: "Progress bar", blurb: "Shows how far along something is", group: "show", mainProps: ["value", "max", "label", "tone"] },
   Image: { icon: "▣", label: "Picture", blurb: "An image from the app's assets", group: "show", mainProps: ["src", "alt"] },
   LogView: { icon: "≣", label: "Log", blurb: "A scrolling list of messages", group: "show", mainProps: ["rows", "text"] },
-  Button: { icon: "⏺", label: "Button", blurb: "Something to press", group: "ask", common: true, mainProps: ["text", "variant"] },
+  Button: { icon: "⏺", label: "Button", blurb: "Something to press", group: "ask", common: true, mainProps: ["text", "variant", "tone", "size"] },
   TextInput: { icon: "⌨", label: "Text box", blurb: "The operator types or scans text", group: "ask", common: true, mainProps: ["label", "bind", "placeholder", "pattern"] },
   NumberInput: { icon: "#", label: "Number box", blurb: "The operator enters a number", group: "ask", mainProps: ["label", "bind", "min", "max"] },
   Select: { icon: "▾", label: "Dropdown", blurb: "Pick one option from a list", group: "ask", mainProps: ["label", "bind", "options"] },
@@ -45,7 +45,7 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
   FileDropZone: { icon: "⇩", label: "File drop area", blurb: "Drop files here", group: "ask", mainProps: ["hint", "accept", "multiple"] },
   Grid: { icon: "⊞", label: "Grid", blurb: "Places items in rows of 12 columns", group: "arrange", common: true, mainProps: ["cols", "gap", "padding"] },
   Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side (a row) or stacked (a column)", group: "arrange", mainProps: ["direction", "gap", "align"] },
-  Panel: { icon: "▢", label: "Box", blurb: "A framed box with an optional title", group: "arrange", mainProps: ["title", "padding"] },
+  Panel: { icon: "▢", label: "Box", blurb: "A framed box with an optional title", group: "arrange", mainProps: ["title", "tone", "padding"] },
   Tabs: { icon: "⊟", label: "Tabs", blurb: "Pages the operator switches between", group: "arrange", mainProps: ["active"] },
   Spacer: { icon: "↕", label: "Space", blurb: "Empty space between items", group: "arrange", mainProps: ["size"] },
   Column: { icon: "▥", label: "Table column", blurb: "One column of a table", group: "show", mainProps: ["title", "value", "width"] },
@@ -71,7 +71,7 @@ export function matchesWidget(kind: string, query: string): boolean {
 
 /** Values of the built-in enums (RFC-001 §4 built-in sum types). */
 export const BUILTIN_ENUMS: Readonly<Record<string, readonly string[]>> = {
-  Tone: ["Neutral", "Info", "Success", "Warn", "Danger"],
+  Tone: ["Neutral", "Info", "Success", "Warn", "Danger", "Teal", "Violet", "Pink", "Orange"],
   Variant: ["Primary", "Secondary", "Ghost", "Danger"],
   Size: ["Small", "Medium", "Large", "Giant"],
   Cue: ["Pass", "Fail", "Warn", "Info"],

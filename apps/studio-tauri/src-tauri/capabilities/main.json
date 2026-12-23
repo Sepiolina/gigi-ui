@@ -1,12 +1,19 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The Studio window may call the gembarq-studio plugin (files, dialogs, watcher), set its title and confirm closing. No fs, shell or http permissions.",
+  "description": "The Studio window may call the gembarq-studio plugin (files, dialogs, watcher), set its title, confirm closing and work its own title bar (A-55). No fs, shell or http permissions.",
   "windows": ["main"],
   "permissions": [
     "gembarq-studio:default",
     "core:event:default",
     "core:window:allow-set-title",
-    "core:window:allow-destroy"
+    "core:window:allow-destroy",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-is-focused"
   ]
 }

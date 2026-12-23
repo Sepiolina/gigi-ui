@@ -1,0 +1,118 @@
+import { expect, test, type Page } from "@playwright/test";
+
+/** The app's look, widget colours, Studio's palette and the window frame (A-55). */
+const text = (page: Page): Promise<string> => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "");
+const cssVar = (page: Page, sel: string, name: string): Promise<string> =>
+  page.locator(sel).first().evaluate((el, n) => getComputedStyle(el).getPropertyValue(n).trim(), name);
+const calls = (page: Page): Promise<string[]> => page.evaluate(() => (window as never as { __gembarqFrame: { calls: string[] } }).__gembarqFrame.calls);
+const setWindow = (page: Page, s: object): Promise<void> =>
+  page.evaluate((v) => (window as never as { __gembarqFrame: { set: (x: object) => void } }).__gembarqFrame.set(v), s);
+
+async function open(page: Page, query: string): Promise<void> {
+  await page.goto(`/?${query}`);
+  await expect(page.locator(".frame .gembarq-root")).toBeVisible();
+}
+
+const shots = process.env["PR_SCREENSHOTS"];
+if (shots) test.use({ deviceScaleFactor: 2 });
+
+async function shot(page: Page, name: string): Promise<void> {
+  if (!shots) return;
+  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
+  await page.screenshot({ path: `${shots}/${name}.png` });
+}
+
+test.beforeEach(async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+});
+
+test("pick a look for the app, and a colour for a widget", async ({ page }) => {
+  await open(page, "example=mes_station_rest&window=windows");
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Steel dark" })).toHaveAttribute("aria-checked", "true");
+  await page.getByRole("radio", { name: "Midnight" }).click();
+  await expect(page.locator(".frame .gembarq-root")).toHaveAttribute("data-gembarq-theme", "midnight");
+  expect(await text(page)).toContain('theme = "midnight"');
+  expect(await cssVar(page, ".frame .gembarq-root", "--gembarq-bg")).toBe("#0b1026");
+  await shot(page, "1-look-of-the-app");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("radio", { name: "Midnight" })).toBeHidden();
+
+  // The quick bar on a picked button.
+  await page.locator(".frame").getByText("Start shift").click();
+  await page.getByRole("toolbar", { name: /Change this button/ }).getByRole("button", { name: "Colour" }).click();
+  await shot(page, "2-colour-of-a-button");
+  await page.locator(".tone-panel").getByRole("radio", { name: "Teal" }).click();
+  await expect(page.locator('.frame .gembarq-btn[data-tone="teal"]')).toHaveText("Start shift");
+  expect(await text(page)).toContain("tone: Tone.Teal");
+
+  // The standard look leaves no line behind, and undo brings the other one back.
+  await page.getByRole("button", { name: "Look", exact: true }).click();
+  await page.getByRole("radio", { name: "Steel dark" }).click();
+  await expect(page.locator(".frame .gembarq-root")).not.toHaveAttribute("data-gembarq-theme", "midnight");
+  expect(await text(page)).not.toContain("theme =");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".frame .gembarq-root")).toHaveAttribute("data-gembarq-theme", "midnight");
+});
+
+test("Studio's own colour is remembered and leaves the app alone", async ({ page }) => {
+  await open(page, "example=packing_alerts");
+  const app = await cssVar(page, ".frame .gembarq-root", "--gembarq-primary");
+  await page.getByRole("button", { name: "Appearance" }).click();
+  await page.getByRole("radio", { name: "Dark" }).click();
+  await page.getByRole("radio", { name: "Teal" }).click();
+  await shot(page, "3-studio-in-teal");
+  await expect(page.locator("html")).toHaveAttribute("data-accent", "teal");
+  expect(await cssVar(page, ".frame .gembarq-root", "--gembarq-primary")).toBe(app);
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-accent", "teal");
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
+});
+
+test("the top bar is the window's title bar", async ({ page }) => {
+  await open(page, "example=guided_entry&window=linux");
+  const buttons = page.getByRole("group", { name: "Window" });
+  await buttons.getByRole("button", { name: "Minimize" }).click();
+  await buttons.getByRole("button", { name: "Maximize" }).click();
+  await buttons.getByRole("button", { name: "Restore" }).click();
+  await buttons.getByRole("button", { name: "Close" }).click();
+  expect(await calls(page)).toEqual(["minimize", "toggleMaximize", "toggleMaximize", "close"]);
+
+  // The empty part of the bar moves the window; its buttons and tabs do not.
+  await page.getByRole("tab", { name: "Events" }).click();
+  await page.getByRole("tab", { name: "Layout" }).click();
+  expect(await calls(page)).toHaveLength(4);
+  const bar = (await page.locator(".topbar").boundingBox())!;
+  const tabs = (await page.locator(".nav-tabs").boundingBox())!;
+  const gap = { x: tabs.x - 12, y: bar.y + bar.height / 2 };
+  const drag = async (y: number): Promise<void> => {
+    await page.mouse.move(gap.x, y);
+    await page.mouse.down();
+    await page.mouse.move(gap.x + 30, y + 20, { steps: 4 });
+    await page.mouse.up();
+  };
+  await page.mouse.click(gap.x, gap.y);
+  expect(await calls(page)).toHaveLength(4);
+  await drag(gap.y);
+  expect((await calls(page)).slice(4)).toEqual(["startDrag"]);
+  await page.mouse.dblclick(gap.x, gap.y);
+  expect((await calls(page)).slice(5)).toEqual(["toggleMaximize"]);
+
+  // The buttons do not cover the bar's own, and stay in reach above a dialog.
+  const publish = (await page.getByRole("button", { name: "Publish…" }).boundingBox())!;
+  const group = (await buttons.boundingBox())!;
+  expect(publish.x + publish.width).toBeLessThan(group.x);
+  await page.keyboard.press("Control+/");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await buttons.getByRole("button", { name: "Minimize" }).click();
+  await drag(10);
+  expect((await calls(page)).slice(6)).toEqual(["minimize", "startDrag"]);
+  await page.keyboard.press("Escape");
+
+  // Full screen has no frame; a browser tab never has one.
+  await setWindow(page, { fullscreen: true });
+  await expect(buttons).toBeHidden();
+  await open(page, "example=guided_entry");
+  await expect(page.getByRole("group", { name: "Window" })).toHaveCount(0);
+});

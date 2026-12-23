@@ -1,12 +1,14 @@
+import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import { createRuntimeStatus, type RuntimeStatus } from "@gembarq/runtime-core";
 
 export * from "./dom-key-source.js";
 export * from "./drop-hit-test.js";
 export * from "./virtualize.js";
 export * from "./widget-utils.js";
+export * from "./window-drag.js";
 
-/** Built-in high-contrast industrial themes supported by `@gembarq/runtime-svelte`. */
-export const BUILTIN_THEMES = ["industrial-dark", "industrial-light"] as const;
+/** Names of the built-in themes, in the order Studio shows them (A-55). */
+export const BUILTIN_THEMES: readonly string[] = BUILTIN_DESCRIPTORS.themes.map((t) => t.id);
 
 /** Renderer metadata linked to `@gembarq/runtime-core`. */
 export interface RendererInfo {

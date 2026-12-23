@@ -1330,7 +1330,7 @@ export interface IrAppMeta {
    */
   start_station: number;
   /**
-   * Optional industrial theme identifier (`industrial-dark`, `industrial-light`, …).
+   * Name of the app's look (`midnight`, `paper`, …), a built-in theme from `themes.json`.
    */
   theme?: string | null;
   /**

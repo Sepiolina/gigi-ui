@@ -42,6 +42,12 @@ const JUSTIFY: readonly StyleOption[] = [
   { label: "Spread", src: '"space-between"', glyph: "⇹" },
 ];
 
+const TEXT_ALIGN: readonly StyleOption[] = [
+  { label: "Left", src: '"left"', glyph: "⇤" },
+  { label: "Center", src: '"center"', glyph: "↔" },
+  { label: "Right", src: '"right"', glyph: "⇥" },
+];
+
 /** The visual control for setting `name` of type `ty` on a `kind` widget, or `null` for a text field only. */
 export function styleControl(name: string, ty: string | undefined, kind?: string): StyleControl | null {
   if (name === "pattern") return { kind: "list", options: PATTERN_PRESETS };
@@ -57,6 +63,7 @@ export function styleControl(name: string, ty: string | undefined, kind?: string
     };
   }
   if (kind === "Flex" && name === "align") return { kind: "choice", look: "plain", options: ALIGN };
+  if ((kind === "Text" || kind === "Heading") && name === "align") return { kind: "choice", look: "plain", options: TEXT_ALIGN };
   if (kind === "Flex" && name === "justify") return { kind: "choice", look: "plain", options: JUSTIFY };
   if ((name === "gap" || name === "padding") && bare === "Int") {
     return { kind: "space", options: SPACE.map((n) => ({ label: String(n), src: String(n) })) };

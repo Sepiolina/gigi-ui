@@ -107,6 +107,8 @@ pub enum DiagnosticCode {
     /// texts written in place, `alert.unlock` at least one code, and a `match` on the answer can
     /// only name buttons the alert has (A-54).
     E2051,
+    /// `theme = "…"` names a look that does not exist; the app runs with the standard one (A-55).
+    W2052,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -196,6 +198,7 @@ impl DiagnosticCode {
             Self::W2045 => "W2045",
             Self::E2050 => "E2050",
             Self::E2051 => "E2051",
+            Self::W2052 => "W2052",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",
@@ -261,6 +264,7 @@ impl DiagnosticCode {
         Self::W2045,
         Self::E2050,
         Self::E2051,
+        Self::W2052,
         Self::E3001,
         Self::W3002,
         Self::E4001,

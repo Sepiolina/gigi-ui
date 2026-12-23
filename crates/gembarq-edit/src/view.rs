@@ -55,6 +55,9 @@ pub struct AppView {
     pub version_src: String,
     /// Start station.
     pub start: Option<String>,
+    /// Name of the look (`theme = "…"`), without quotes (A-55).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme: Option<String>,
 }
 
 /// A named declaration with only a source body.
@@ -481,6 +484,16 @@ impl ViewBuilder<'_> {
                     .find(|t| t.kind().is_ident_like())
                     .map(|t| t.text().to_string())
             }),
+            theme: children(h, SyntaxKind::META_BLOCK)
+                .iter()
+                .flat_map(|b| children(b, SyntaxKind::META_ENTRY))
+                .find(|e| {
+                    e.children_with_tokens()
+                        .filter_map(NodeOrToken::into_token)
+                        .any(|t| t.text() == "theme")
+                })
+                .and_then(|e| children(&e, SyntaxKind::STRING_LIT).into_iter().next())
+                .map(|s| self.src(&s).trim_matches('"').to_string()),
         }
     }
 

@@ -137,8 +137,15 @@ refer to it. Arguments are `name: value`.
   `FileDropZone`.
 - **Tables:** `DataTable(rows: local.items, row_key: "id") { Column(title, value: row.field) }`.
   `row` is the current item inside the table.
-- **Every widget** has `span` (1–12, or `{ sm: 12, lg: 6 }`), `visible`, `enabled` and `tone`
-  (`Tone.Neutral`, `Info`, `Success`, `Warn`, `Danger`).
+- **Every widget** has `span` (1–12, or `{ sm: 12, lg: 6 }`), `visible`, `enabled` and `tone`.
+- **Colours:** `Tone.Neutral`, `Info`, `Success`, `Warn` and `Danger` say what something means;
+  `Teal`, `Violet`, `Pink` and `Orange` are free to use. `tone` colours buttons, panels, text,
+  headings, banners, badges, `KeyValue` and `ProgressBar`. `Button`, `Text` and `StatusBanner` have
+  `size: Size.Small | Medium | Large | Giant`; `Text` and `Heading` have `align: "center"`.
+- **The look of the whole app** is `theme` in the app header: `app "Name" version "0.1.0" start Main
+  { theme = "midnight" }`. Themes: `industrial-dark` (standard), `midnight`, `forest`, `ember`,
+  `plum`, `graphite`, `industrial-light`, `sky`, `mint`, `paper`, `contrast-dark`,
+  `contrast-light`. An app names colours by meaning only; it cannot set its own hex values.
 
 Run `gembarq-c schema --descriptors-out catalog.json` to get every widget and behavior with each
 setting's type and a one-line description. It is the exact list the compiler checks against.

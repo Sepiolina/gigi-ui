@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
   import { nameWords, testPattern } from "../model/catalog.js";
   import { typeWords, type SuggestResult } from "../model/complete.js";
   import type { PropRow } from "../model/inspector.js";
@@ -93,6 +94,7 @@
           class:on
           title={control.kind === "space" ? `${o.label} px` : o.src}
           data-value={o.label.toLowerCase()}
+          style:--tone={control.kind === "choice" && control.look === "tone" ? BUILTIN_DESCRIPTORS.tones.dark[o.label.toLowerCase()]?.border : undefined}
           disabled={readOnly || busy}
           onclick={() => void choose(o.src)}
         >

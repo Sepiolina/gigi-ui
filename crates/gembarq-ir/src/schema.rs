@@ -49,7 +49,7 @@ pub struct IrAppMeta {
     pub version: String,
     /// DSL language version (`lang = 1`).
     pub lang: u32,
-    /// Optional industrial theme identifier (`industrial-dark`, `industrial-light`, …).
+    /// Name of the app's look (`midnight`, `paper`, …), a built-in theme from `themes.json`.
     pub theme: Option<String>,
     /// Station ID entered automatically after `app.start`.
     pub start_station: u32,

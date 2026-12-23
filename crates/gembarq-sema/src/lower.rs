@@ -115,7 +115,9 @@ impl Lowerer {
                         }
                         "theme" => {
                             if let Expr::String(s) = val {
-                                self.hir.theme = Some(unquote_plain(&s));
+                                let name = unquote_plain(&s);
+                                self.check_theme(&name, s.syntax().text_range());
+                                self.hir.theme = Some(name);
                             }
                         }
                         _ => {}
@@ -290,6 +292,33 @@ impl Lowerer {
 
     /// Adds a "did you mean" help line, and a quick fix when the error points at the name, to
     /// unknown-name errors. Candidates come from the symbol tables, chosen by the message.
+    /// Warns about a look that does not exist (`W2052`, A-55): the app would run with the
+    /// standard one.
+    fn check_theme(&mut self, name: &str, range: TextRange) {
+        let themes = gembarq_behaviors::DescriptorRegistry::builtin().themes();
+        if themes.iter().any(|t| t.id == name) {
+            return;
+        }
+        let ids = || themes.iter().map(|t| t.id.as_str());
+        let mut d = Diagnostic::warning(
+            DiagnosticCode::W2052,
+            range,
+            format!("there is no theme called `{name}`"),
+        )
+        .with_help(format!(
+            "the app will use the standard look. Choose one of: {}",
+            ids().collect::<Vec<_>>().join(", ")
+        ));
+        if let Some(close) = crate::diag::did_you_mean(name, ids()) {
+            d = d.with_fixit(
+                format!("Use the theme `{close}`"),
+                range,
+                format!("\"{close}\""),
+            );
+        }
+        self.diagnostics.push(d);
+    }
+
     fn suggest_names(&mut self, src: &str) {
         let quoted = |m: &str| -> Vec<String> {
             m.split('\'')

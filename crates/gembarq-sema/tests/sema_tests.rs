@@ -316,6 +316,16 @@ fn fixture_fail_e2051_alert() {
 }
 
 #[test]
+fn fixture_pass_theme() {
+    run_sema_fixture("pass_theme", &[]);
+}
+
+#[test]
+fn fixture_fail_w2052_theme() {
+    run_sema_fixture("fail_w2052_theme", &[DiagnosticCode::W2052]);
+}
+
+#[test]
 fn exhaustiveness_fixit_adds_missing_arms_and_makes_match_exhaustive() {
     let src = concat!(
         "app \"FixIt\" version \"0.1.0\" start Main\n",

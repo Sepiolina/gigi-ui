@@ -74,9 +74,9 @@ pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
             responder.respond(response.unwrap_or_else(|_| Response::new(Vec::new())));
         })
         .on_window_ready(move |window| {
-            // Kiosk mode (§10.10): fullscreen without decorations.
+            // Kiosk mode (§10.10): fullscreen. The page draws no title bar then (A-55), and the
+            // window never has the system's (`decorations: false` in tauri.conf.json).
             if InstancerConfig::load(&kiosk_path).is_ok_and(|c| c.kiosk) {
-                let _ = window.set_decorations(false);
                 let _ = window.set_fullscreen(true);
             }
         })

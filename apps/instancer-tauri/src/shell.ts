@@ -1,10 +1,20 @@
 import type { BootError, OsDropEvent } from "@gembarq/host-bridge";
-import type { IrApp } from "@gembarq/ir-types";
+import { BUILTIN_DESCRIPTORS, type IrApp } from "@gembarq/ir-types";
 import type { RuntimeValue } from "@gembarq/runtime-core";
 import type { FileDropZoneRegistry } from "@gembarq/runtime-svelte";
 
 /** Thrown when a `instancer.toml` `[config]` value does not fit the app's declared type. */
 export class ConfigValueError extends Error {}
+
+/** The title bar's colours, from the look of the app it belongs to (A-55), as inline CSS. */
+export function barColors(theme: string | null | undefined): string {
+  const themes = BUILTIN_DESCRIPTORS.themes;
+  const c = (themes.find((t) => t.id === theme) ?? themes[0]!).colors;
+  const parts = { page: "bg", raised: "surface-alt", bg: "surface", text: "text", muted: "text-muted", line: "border", accent: "primary", "accent-text": "primary-text" };
+  return Object.entries(parts)
+    .map(([name, part]) => `--bar-${name}:${c[part]}`)
+    .join(";");
+}
 
 const DURATION_UNITS: Readonly<Record<string, number>> = {
   ms: 1,

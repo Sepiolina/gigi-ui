@@ -8,7 +8,8 @@
   import Icon from "./Icon.svelte";
   import type { ViewMode } from "./layout.js";
   import type { RecentFile } from "./prefs.js";
-  import type { Theme, ThemePref } from "./theme.js";
+  import AppearanceMenu from "./AppearanceMenu.svelte";
+  import type { Accent, Theme, ThemePref } from "./theme.js";
 
   type Pane = "layout" | "events" | "diagrams" | "preview";
 
@@ -32,7 +33,7 @@
     viewMode: ViewMode;
     themePref: ThemePref;
     theme: Theme;
-    themeLabel: string;
+    accent: Accent;
     guides: readonly Guide[];
     examples: readonly StudioExample[];
     helpOpen?: boolean;
@@ -49,7 +50,8 @@
     onPane: (pane: Pane) => void;
     onCode: () => void;
     onViewMode: (mode: ViewMode) => void;
-    onTheme: () => void;
+    onTheme: (t: ThemePref) => void;
+    onAccent: (a: Accent) => void;
     onGuide: (id: string) => void;
     onSigning: () => void;
     onShortcuts: () => void;
@@ -76,7 +78,7 @@
     viewMode,
     themePref,
     theme,
-    themeLabel,
+    accent,
     guides,
     examples,
     helpOpen = $bindable(false),
@@ -94,6 +96,7 @@
     onCode,
     onViewMode,
     onTheme,
+    onAccent,
     onGuide,
     onSigning,
     onShortcuts,
@@ -160,9 +163,7 @@
       >
     {/if}
     <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onExample} {onAbout} />
-    <button class="icon-btn" aria-label={themeLabel} title="{themeLabel}. Click to switch." onclick={onTheme}>
-      <Icon name={themePref === "system" ? "half-moon" : theme === "dark" ? "moon" : "sun"} />
-    </button>
+    <AppearanceMenu {themePref} {theme} {accent} {onTheme} {onAccent} />
     {#if hasDoc}
       <button class="btn primary publish-btn" aria-label="Publish…" onclick={onPublish} title="Build, sign and publish a package"><Icon name="publish" size={15} /><span class="btn-label">Publish…</span></button>
     {/if}

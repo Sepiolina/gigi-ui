@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { IrApp } from "@gembarq/ir-types";
+import { BUILTIN_DESCRIPTORS, type IrApp } from "@gembarq/ir-types";
 import { MockHost, type MockScenarioFile } from "@gembarq/mock-sim";
 import { GembarqRuntime, VirtualClock } from "@gembarq/runtime-core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
@@ -37,7 +37,7 @@ describe("@gembarq/runtime-svelte primitives", () => {
   it("creates Svelte 5 renderer metadata", () => {
     expect(createRendererInfo()).toEqual({
       framework: "svelte-5",
-      themes: ["industrial-dark", "industrial-light"],
+      themes: BUILTIN_DESCRIPTORS.themes.map((t) => t.id),
       runtime: {
         irVersion: 1,
         host: { kind: "mock", irVersion: 1 },
@@ -184,6 +184,52 @@ describe("@gembarq/runtime-svelte component & playground smoke tests (happy-dom)
     expect(screen.getByText("SN-0")).toBeTruthy();
 
     rt.dispose();
+  });
+
+  it("colours, sizes and aligns widgets, and leaves them alone without a tone (A-55)", () => {
+    const tone = (variant: string) => ({ op: "builtin_variant", enum_name: "Tone", variant });
+    const text = (value: string) => ({ op: "string", value });
+    let id = 0;
+    const w = (kind: string, props: Record<string, unknown>, children: unknown[] = []) => ({ id: id++, kind, name: null, props, binds: {}, children, src: [0, 0] });
+    const ir = {
+      ir_version: 1,
+      app: { name: "Looks", version: "0.1.0", lang: 1, theme: "midnight", start_station: 0 },
+      requires: { behaviors: [], host_capabilities: [] },
+      config: [], types: [], enums: [], globals: [], apis: [],
+      app_scope: { behaviors: [], handlers: [] },
+      stations: [{
+        id: 0, name: "Main", title: null, locals: [], behaviors: [], handlers: [],
+        layout: [
+          w("Panel", { title: text("Box"), tone: tone("Teal") }, [
+            w("Button", { text: text("Big"), tone: tone("Violet"), size: { op: "builtin_variant", enum_name: "Size", variant: "Giant" } }),
+            w("Button", { text: text("Plain") }),
+            w("Text", { text: text("Right"), align: text("right"), tone: tone("Pink") }),
+            w("Badge", { text: text("Label") }),
+          ]),
+        ],
+      }],
+      source_map: { file: "looks.gembarq" },
+    } as unknown as IrApp;
+    const rt = new GembarqRuntime({ ir, host: new MockHost(), clock: new VirtualClock(0) });
+    rt.start();
+    const { container } = render(GembarqApp, { props: { runtime: rt } });
+    expect(container.querySelector<HTMLElement>(".gembarq-panel")?.dataset["tone"]).toBe("teal");
+    const big = screen.getByRole("button", { name: "Big" });
+    expect([big.dataset["tone"], big.dataset["size"]]).toEqual(["violet", "giant"]);
+    const plain = screen.getByRole("button", { name: "Plain" });
+    expect([plain.dataset["tone"], plain.dataset["size"]]).toEqual([undefined, "medium"]);
+    const right = screen.getByText("Right");
+    expect([right.dataset["tone"], right.dataset["align"]]).toEqual(["pink", "right"]);
+    expect(screen.getByText("Label").dataset["tone"]).toBe("neutral");
+    rt.dispose();
+  });
+
+  it("has colours for every theme and tone in the generated CSS", () => {
+    const css = fs.readFileSync(path.join(__dirname, "themes.generated.css"), "utf8");
+    for (const t of BUILTIN_DESCRIPTORS.themes) {
+      if (t.id !== "industrial-dark") expect(css).toContain(`[data-gembarq-theme="${t.id}"]`);
+    }
+    for (const name of Object.keys(BUILTIN_DESCRIPTORS.tones.dark)) expect(css).toContain(`[data-tone="${name}"]`);
   });
 
   it("Playground smoke test: drives Reference App 1 (mes_station_rest) on MockHost -> Login -> Thai-layout scan -> giant PASS banner", async () => {

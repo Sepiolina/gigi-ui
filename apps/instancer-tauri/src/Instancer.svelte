@@ -6,14 +6,18 @@
     OsDropEvent,
     PackageInfo,
     PkgUpdate,
+    WindowFrame,
+    WindowState,
   } from "@gembarq/host-bridge";
+  import { UNKNOWN_WINDOW } from "@gembarq/host-bridge";
   import type { IrApp } from "@gembarq/ir-types";
   import { GembarqRuntime, parseLogLevels } from "@gembarq/runtime-core";
-  import { DomKeyEventSource, FileDropZoneRegistry } from "@gembarq/runtime-svelte";
-  import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
+  import { DomKeyEventSource, FileDropZoneRegistry, windowDrag } from "@gembarq/runtime-svelte";
+  import { GembarqApp, WindowButtons } from "@gembarq/runtime-svelte/svelte";
   import {
     ConfigValueError,
     SafePointGate,
+    barColors,
     coerceConfig,
     describeBootError,
     installInstancerKeyGuards,
@@ -33,9 +37,11 @@
     host: InstancerHostApi;
     /** Idle time before a pending package update is applied (D-21). */
     reloadIdleMs?: number;
+    /** The desktop window: it has no title bar of its own, so this page draws one (A-55). */
+    frame?: WindowFrame | undefined;
   }
 
-  let { host, reloadIdleMs = 30_000 }: Props = $props();
+  let { host, reloadIdleMs = 30_000, frame }: Props = $props();
 
   type View =
     | { kind: "booting" }
@@ -45,6 +51,11 @@
   let view = $state<View>({ kind: "booting" });
   let pendingUpdate = $state<string | null>(null);
   let notice = $state<string | null>(null);
+  let win = $state.raw<WindowState>(UNKNOWN_WINDOW);
+  $effect(() => frame?.watch((s) => (win = s)));
+  /** Kiosk mode fills the screen: there is no window to move or close. */
+  const framed = $derived(frame !== undefined && !win.fullscreen && !(view.kind === "running" && view.info.kiosk));
+  const look = $derived(view.kind === "running" ? barColors((view.info.ir as IrApp).app.theme) : barColors(null));
   const dropRegistry = new FileDropZoneRegistry();
   const gate = new SafePointGate(reloadIdleMs);
 
@@ -134,37 +145,57 @@
   });
 </script>
 
-{#if view.kind === "booting"}
-  <div class="instancer-screen" data-testid="booting">
-    <div class="spinner" aria-hidden="true"></div>
-    <p>Starting Gembarq Instancer…</p>
-  </div>
-{:else if view.kind === "error"}
-  {@const d = describeBootError(view.error)}
-  <div class="instancer-screen error" role="alert" data-testid="boot-error">
-    <h1>⚠ {d.title}</h1>
-    <p class="message">{view.error.message}</p>
-    <p>{d.hint}</p>
-    <dl>
-      {#if view.error.instancerId}<dt>PC</dt><dd>{view.error.instancerId}</dd>{/if}
-      {#if view.error.configPath}<dt>Configuration</dt><dd>{view.error.configPath}</dd>{/if}
-      <dt>Stage</dt><dd>{view.error.stage}</dd>
-    </dl>
-    <button type="button" onclick={() => void start()}>Retry</button>
-  </div>
-{:else}
-  <GembarqApp
-    runtime={view.runtime}
-    trustLevel={view.info.trust.level === "dev_unsigned" ? "dev_unsigned" : "verified"}
-    {dropRegistry}
-  />
-  {#if notice || pendingUpdate}
-    <div class="instancer-bar" role="status" data-testid="instancer-bar">
-      {#if notice}<span>{notice}</span>{/if}
-      {#if pendingUpdate}<span>Update {pendingUpdate} will be applied when the app is idle.</span>{/if}
-    </div>
+<div class="instancer-window" class:edged={framed && frame?.edge === "page" && !win.maximized} style={look}>
+  {#if framed && frame}
+    <header class="title-bar" class:away={!win.focused} use:windowDrag={{ frame }}>
+      <span class="mark" aria-hidden="true">G</span>
+      {#if view.kind === "running"}
+        <span class="app-name">{(view.info.ir as IrApp).app.name}</span>
+        <span class="app-version">{(view.info.ir as IrApp).app.version}</span>
+        <span class="pc" title="This PC">{view.info.instancerId}</span>
+      {:else}
+        <span class="app-name">Gembarq Instancer</span>
+      {/if}
+      <WindowButtons {frame} state={win} />
+    </header>
   {/if}
-{/if}
+  <!-- The app stays inside this box, its popups too: it can never cover the title bar. -->
+  <div class="view">
+    <div class="scroll">
+      {#if view.kind === "booting"}
+        <div class="instancer-screen" data-testid="booting">
+          <div class="spinner" aria-hidden="true"></div>
+          <p>Starting Gembarq Instancer…</p>
+        </div>
+      {:else if view.kind === "error"}
+        {@const d = describeBootError(view.error)}
+        <div class="instancer-screen error" role="alert" data-testid="boot-error">
+          <h1>⚠ {d.title}</h1>
+          <p class="message">{view.error.message}</p>
+          <p>{d.hint}</p>
+          <dl>
+            {#if view.error.instancerId}<dt>PC</dt><dd>{view.error.instancerId}</dd>{/if}
+            {#if view.error.configPath}<dt>Configuration</dt><dd>{view.error.configPath}</dd>{/if}
+            <dt>Stage</dt><dd>{view.error.stage}</dd>
+          </dl>
+          <button type="button" onclick={() => void start()}>Retry</button>
+        </div>
+      {:else}
+        <GembarqApp
+          runtime={view.runtime}
+          trustLevel={view.info.trust.level === "dev_unsigned" ? "dev_unsigned" : "verified"}
+          {dropRegistry}
+        />
+        {#if notice || pendingUpdate}
+          <div class="instancer-bar" role="status" data-testid="instancer-bar">
+            {#if notice}<span>{notice}</span>{/if}
+            {#if pendingUpdate}<span>Update {pendingUpdate} will be applied when the app is idle.</span>{/if}
+          </div>
+        {/if}
+      {/if}
+    </div>
+  </div>
+</div>
 
 <style>
   :global(html, body) {
@@ -174,12 +205,93 @@
     color: #e2e8f0;
     font-family: "Noto Sans Thai", "Noto Sans", "Segoe UI", system-ui, sans-serif;
   }
+  .instancer-window {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+  }
+  .instancer-window.edged::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 2000;
+    border: 1px solid var(--bar-line);
+    pointer-events: none;
+  }
+  .title-bar {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 36px;
+    padding-left: 12px;
+    background: var(--bar-bg);
+    color: var(--bar-text);
+    border-bottom: 1px solid var(--bar-line);
+    font-size: 13px;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .title-bar > span {
+    transition: opacity 160ms ease-out;
+  }
+  .title-bar.away > span {
+    opacity: 0.55;
+  }
+  .mark {
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--bar-accent);
+    color: var(--bar-accent-text);
+    font-size: 11px;
+    font-weight: 800;
+  }
+  .app-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 650;
+  }
+  .app-version,
+  .pc {
+    white-space: nowrap;
+    font-size: 12px;
+    color: var(--bar-muted);
+  }
+  .pc {
+    margin-left: auto;
+    padding: 2px 10px;
+    border: 1px solid var(--bar-line);
+    border-radius: 999px;
+  }
+  .title-bar :global(.window-buttons) {
+    margin-left: 4px;
+  }
+  .title-bar .app-name:nth-last-child(2) {
+    margin-right: auto;
+  }
+  .view {
+    flex: 1;
+    min-height: 0;
+    background: var(--bar-page);
+    color: var(--bar-text);
+    /* Makes it the frame of reference for `position: fixed` inside. */
+    transform: translateZ(0);
+  }
+  .scroll {
+    height: 100%;
+    overflow: auto;
+  }
   .instancer-screen {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    min-height: 100vh;
+    min-height: 100%;
     gap: 12px;
     padding: 32px;
     box-sizing: border-box;
@@ -192,8 +304,9 @@
   }
   .message {
     font-family: ui-monospace, "Cascadia Mono", monospace;
-    background: #1e293b;
-    border: 1px solid #475569;
+    background: var(--bar-raised);
+    border: 1px solid var(--bar-line);
+    border-radius: 8px;
     padding: 12px 16px;
     max-width: 900px;
     white-space: pre-wrap;
@@ -203,7 +316,7 @@
     display: grid;
     grid-template-columns: auto auto;
     gap: 4px 12px;
-    color: #94a3b8;
+    color: var(--bar-muted);
   }
   dt {
     text-align: right;
@@ -213,19 +326,20 @@
     text-align: left;
   }
   button {
-    font-size: 1rem;
-    padding: 8px 24px;
-    background: #2563eb;
-    color: white;
+    font: inherit;
+    font-weight: 600;
+    padding: 9px 26px;
+    background: var(--bar-accent);
+    color: var(--bar-accent-text);
     border: none;
-    border-radius: 4px;
+    border-radius: 8px;
     cursor: pointer;
   }
   .spinner {
     width: 40px;
     height: 40px;
-    border: 4px solid #334155;
-    border-top-color: #22c55e;
+    border: 3px solid var(--bar-line);
+    border-top-color: var(--bar-accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
   }

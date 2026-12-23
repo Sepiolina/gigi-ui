@@ -127,6 +127,10 @@ const TONES: readonly FormOption[] = [
   { src: "Tone.Warn", label: "yellow (a warning)" },
   { src: "Tone.Danger", label: "red (danger)" },
   { src: "Tone.Neutral", label: "grey" },
+  { src: "Tone.Teal", label: "teal" },
+  { src: "Tone.Violet", label: "violet" },
+  { src: "Tone.Pink", label: "pink" },
+  { src: "Tone.Orange", label: "orange" },
 ];
 const DEFAULT_TONE: Readonly<Record<AlertAction, string>> = { show: "Tone.Info", ask: "Tone.Info", hold: "Tone.Danger", unlock: "Tone.Danger" };
 const TONE_AT: Readonly<Record<AlertAction, number>> = { show: 2, ask: 3, hold: 3, unlock: 3 };

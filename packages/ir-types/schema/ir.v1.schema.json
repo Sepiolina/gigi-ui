@@ -800,7 +800,7 @@
           "type": "integer"
         },
         "theme": {
-          "description": "Optional industrial theme identifier (`industrial-dark`, `industrial-light`, …).",
+          "description": "Name of the app's look (`midnight`, `paper`, …), a built-in theme from `themes.json`.",
           "type": [
             "string",
             "null"

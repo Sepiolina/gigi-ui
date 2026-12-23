@@ -1283,3 +1283,54 @@ fn view_reads_a_request() {
     let scan = mes.endpoints.iter().find(|x| x.name == "scan").unwrap();
     assert_eq!(scan.settings[0].expr_src, "8s");
 }
+
+/// A-55: the app's look is set, changed and removed in the header, and nothing else moves.
+#[test]
+fn set_prop_sets_changes_and_removes_the_theme() {
+    let theme = |e: &Engine| e.snapshot(URI).unwrap().view.app.clone().unwrap().theme;
+    let set = |e: &mut Engine, src: Option<&str>| {
+        let v = e.version(URI).unwrap();
+        run(
+            e,
+            EditCommand::SetProp {
+                node: r("app", v),
+                prop: "theme".into(),
+                expr_src: src.map(Into::into),
+            },
+        )
+    };
+    let start = base();
+    let mut e = engine_with(&start);
+    assert_eq!(theme(&e), None);
+    let out = set(&mut e, Some("\"midnight\""));
+    assert!(
+        out.contains(
+            "+app \"Edit Base\" version \"0.1.0\" start Main {\n+  theme = \"midnight\"\n+}\n"
+        ),
+        "{out}"
+    );
+    assert_eq!(theme(&e).as_deref(), Some("midnight"));
+    set(&mut e, Some("\"paper\""));
+    assert_eq!(theme(&e).as_deref(), Some("paper"));
+    set(&mut e, None);
+    assert_eq!(e.text(URI).unwrap(), start);
+
+    // Beside other settings, on one line or several.
+    for block in ["{ lang = 1 }", "{\n  lang = 1\n}"] {
+        let src = start.replacen("start Main\n", &format!("start Main {block}\n"), 1);
+        let mut e = engine_with(&src);
+        set(&mut e, Some("\"sky\""));
+        assert!(
+            e.text(URI)
+                .unwrap()
+                .contains("{\n  lang = 1\n  theme = \"sky\"\n}\n"),
+            "{}",
+            e.text(URI).unwrap()
+        );
+        set(&mut e, None);
+        assert_eq!(theme(&e), None);
+        assert!(e.text(URI).unwrap().contains("lang = 1"));
+    }
+    let out = set(&mut e, Some("Tone.Info"));
+    assert!(out.contains("a theme is a name in quotes"), "{out}");
+}

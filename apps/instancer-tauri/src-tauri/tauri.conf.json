@@ -20,6 +20,7 @@
         "height": 800,
         "minWidth": 800,
         "minHeight": 600,
+        "decorations": false,
         "dragDropEnabled": true,
         "backgroundThrottling": "disabled",
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows"

@@ -2,7 +2,8 @@ import { mount } from "svelte";
 import { Studio, type StudioApi } from "@gembarq/studio-ide/svelte";
 import type { StudioHost } from "@gembarq/studio-ide";
 import "@gembarq/studio-ide/studio.css";
-import { EXAMPLES, pickHost, startEngine } from "./boot.js";
+import type { WindowFrame } from "@gembarq/host-bridge";
+import { EXAMPLES, demoFrame, pickHost, startEngine } from "./boot.js";
 import { isTauri } from "./tauri-host.js";
 
 declare global {
@@ -27,7 +28,10 @@ async function main(): Promise<void> {
   let setTitle = (t: string) => {
     document.title = t;
   };
+  // The shell opens without the system's title bar; Studio's top bar takes its place (A-55).
+  let frame: WindowFrame | undefined = demoFrame(location.search);
   if (isTauri()) {
+    frame = (await import("@gembarq/host-bridge")).tauriWindowFrame();
     const { getCurrentWindow } = await import("@tauri-apps/api/window");
     const win = getCurrentWindow();
     setTitle = (t) => {
@@ -48,6 +52,7 @@ async function main(): Promise<void> {
       onTitle: setTitle,
       examples: EXAMPLES,
       version: __STUDIO_VERSION__,
+      frame,
       onReady: (a: StudioApi) => {
         api = a;
         if (!isTauri()) window.__gembarqStudio = a;

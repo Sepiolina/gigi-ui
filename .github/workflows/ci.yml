@@ -312,7 +312,7 @@ jobs:
         run: node scripts/codegen-ir.mjs
 
       - name: Fail if generated artifacts drifted
-        run: git diff --exit-code packages/ir-types/ packages/studio-ide/src/model/language-sheet.generated.ts packages/studio-ide/src/model/project-guide.generated.ts
+        run: git diff --exit-code packages/ir-types/ packages/runtime-svelte/src/themes.generated.css packages/studio-ide/src/model/language-sheet.generated.ts packages/studio-ide/src/model/project-guide.generated.ts
 
   bundle:
     name: Instancer bundle (${{ matrix.os }})

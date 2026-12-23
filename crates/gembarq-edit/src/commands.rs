@@ -407,9 +407,74 @@ impl Ctx<'_> {
                     (None, None) => Vec::new(),
                 }
             }
-            _ => return invalid("props can be set on widgets, behaviors and a station's title"),
+            SyntaxKind::APP_HEADER if prop == "theme" => {
+                self.set_theme(&n, snip.as_ref().map(|s| &s.node))?
+            }
+            _ => {
+                return invalid(
+                    "props can be set on widgets, behaviors, a station's title and the app's theme",
+                );
+            }
         };
         Ok(Plan { edits, select })
+    }
+
+    /// Sets or removes `theme = "…"` in the app header (A-55), adding or dropping the `{ }` block.
+    fn set_theme(
+        &self,
+        header: &SyntaxNode,
+        value: Option<&SyntaxNode>,
+    ) -> Result<Vec<TextEdit>, CmdError> {
+        let block = child(header, SyntaxKind::META_BLOCK);
+        let entries: Vec<SyntaxNode> = block
+            .iter()
+            .flat_map(|b| children(b, SyntaxKind::META_ENTRY))
+            .collect();
+        let theme = entries
+            .iter()
+            .find(|e| first_ident(e).is_some_and(|t| t.text() == "theme"));
+        let end = |n: &SyntaxNode| off(n.text_range().end()) as u32;
+        let start = |n: &SyntaxNode| off(n.text_range().start()) as u32;
+        let raw = match (theme, value) {
+            (None, None) => return Ok(Vec::new()),
+            (_, Some(v)) if v.kind() != SyntaxKind::STRING_LIT => {
+                return invalid("a theme is a name in quotes, such as \"midnight\"");
+            }
+            (Some(t), Some(v)) => {
+                let old = t
+                    .children()
+                    .find(|c| crate::cst::is_expr(c.kind()))
+                    .ok_or_else(|| CmdError::Invalid("theme has no value".into()))?;
+                TextEdit::new(start(&old), end(&old), Self::fmt(v, 0, 0))
+            }
+            (None, Some(v)) => {
+                let entry = format!("theme = {}", Self::fmt(v, 0, 0));
+                match &block {
+                    // Before the closing brace, on a line of its own.
+                    Some(b) => {
+                        let brace = end(b) - 1;
+                        let from = self.text[..brace as usize].trim_end().len() as u32;
+                        TextEdit::new(from, brace, format!("\n  {entry}\n"))
+                    }
+                    None => {
+                        let at = self.text[..end(header) as usize].trim_end().len() as u32;
+                        TextEdit::new(at, at, format!(" {{\n  {entry}\n}}"))
+                    }
+                }
+            }
+            (Some(t), None) if entries.len() > 1 => return Ok(vec![delete_edit(self.text, t)]),
+            (Some(_), None) => {
+                let b = block.as_ref().expect("the entry is in a block");
+                let from = self.text[..start(b) as usize].trim_end().len() as u32;
+                return Ok(vec![TextEdit::new(from, end(b), String::new())]);
+            }
+        };
+        Ok(vec![splice_and_format(
+            self.text,
+            &raw,
+            off(header.text_range().start()),
+            SyntaxKind::APP_HEADER,
+        )?])
     }
 
     #[allow(clippy::too_many_arguments)]

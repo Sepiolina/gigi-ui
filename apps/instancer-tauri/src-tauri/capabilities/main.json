@@ -1,7 +1,18 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "The Instancer window may call only the gembarq-host plugin (RFC-001 §10.10). No fs, shell, http or dialog permissions.",
+  "description": "The Instancer window may call only the gembarq-host plugin and its own title bar: move, minimize, maximize, close (RFC-001 §10.10, A-55). No fs, shell, http or dialog permissions.",
   "windows": ["main"],
-  "permissions": ["gembarq-host:default"]
+  "permissions": [
+    "gembarq-host:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-is-maximized",
+    "core:window:allow-is-fullscreen",
+    "core:window:allow-is-focused"
+  ]
 }
