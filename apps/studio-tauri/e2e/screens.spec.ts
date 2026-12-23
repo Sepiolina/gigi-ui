@@ -100,12 +100,11 @@ test("the running app grows with the window, and stacked tables share it", async
     await expect.poll(() => root.evaluate(() => `${innerWidth} × ${innerHeight}`)).toBe(size);
   };
   const scale = (): Promise<number> => root.evaluate((el) => Number(getComputedStyle(el).getPropertyValue("--gembarq-scale")));
-  const seen: number[] = [];
-  for (const size of ["800 × 600", "1366 × 768", "2560 × 1440"]) {
+  for (const [size, wanted] of [["800 × 600", 0.9], ["1366 × 768", 1], ["2560 × 1440", 1.29]] as const) {
     await pick(size);
-    seen.push(await scale());
-    expect(await root.evaluate((el) => el.scrollWidth <= innerWidth)).toBe(true);
+    // The window has its new size a frame before the app is told of it.
+    await expect.poll(scale).toBe(wanted);
+    await expect.poll(() => root.evaluate((el) => el.scrollWidth <= innerWidth)).toBe(true);
     await shot(page, `4-running-${size.replace(" × ", "x")}`);
   }
-  expect(seen).toEqual([0.9, 1, 1.29]);
 });
