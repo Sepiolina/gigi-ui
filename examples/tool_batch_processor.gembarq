@@ -99,9 +99,9 @@ station Processor {
         level: "{row.level}",
         text: row.text,
         follow: true,
-        height: 360,
+        fill: true,
       )
-      DataTable#results(span: { sm: 12, lg: 6 }, rows: local.results, row_key: "name", height: 360) {
+      DataTable#results(span: { sm: 12, lg: 6 }, rows: local.results, row_key: "name", fill: true) {
         Column(title: "Name", value: row.name)
         Column(title: "Value", value: "{row.value} {row.unit}", align: "right")
         Column(

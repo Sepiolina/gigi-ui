@@ -914,7 +914,7 @@ While the text has parse errors, the visual panes show the **last good snapshot 
 - **Looks and colours** (A-55): **Look** in the Layout toolbar (and in the Inspector of the app) shows every theme (§10.8) as a small picture; one press changes the app's `theme`, and the standard look removes the line. The quick bar of a widget that has a `tone` offers its colours as dots.
 - **Studio's own look** (A-55): **Appearance** in the top bar has Light, Dark and Automatic, and seven colours. They are kept on this computer and never touch the app being made.
 - **Window frame** (A-55): the desktop shell has no system title bar. The top bar moves the window, a double press on it maximizes, and minimize, maximize and close stand at its right end, above any dialog. The panels are cards on one tinted frame. In a browser tab there are no window buttons.
-- **PDFs and pictures** (A-56): a `PdfView` or `Image` has a **Choose a PDF…** (or picture) button in the quick bar and the Inspector. It lists the files of the app's `assets` folder and adds one from this computer: Studio copies it there, never over another file, and writes its name. Files added to an app that was not saved yet are written with its first Save. The Preview shows the real file; a PDF that a server would send is a made-up sample. A missing file is named next to the setting and before publishing. **Size and view** in the quick bar and the Inspector holds the height (Fill, Third, Half, Most, Whole, or pixels), how a document opens and the bar with buttons; the lower edge can also be dragged. Each choice is one step to undo (A-57).
+- **PDFs and pictures** (A-56): a `PdfView` or `Image` has a **Choose a PDF…** (or picture) button in the quick bar and the Inspector. It lists the files of the app's `assets` folder and adds one from this computer: Studio copies it there, never over another file, and writes its name. Files added to an app that was not saved yet are written with its first Save. The Preview shows the real file; a PDF that a server would send is a made-up sample. A missing file is named next to the setting and before publishing. **Size and view** in the quick bar and the Inspector holds the height (Fill, Third, Half, Most, Whole, or pixels), how a document opens and the bar with buttons; the lower edge can also be dragged. Each choice is one step to undo (A-57). Other pieces have the same panel under **Size**: a width for small, medium and large screens, and a height for tables, logs and pictures. **All screens** shows the layout on all eight sizes at once and names what does not fit, with a button that fixes it where one change can (A-58).
 - **Publish** (desktop) = build + pack + sign → a folder or the LAN share (`LanFolder`). It signs with a dev key from the user's key folder (or leaves the package unsigned for dev stations), picks the next sequence for the package name in the target, refuses a rollback on the share, and writes `<name>-<sequence>.gembarq.pkg` atomically. Keys never reach the webview (A-25).
 
 ---
@@ -1186,7 +1186,7 @@ PdfView#instruction(src: "wi/{local.part}.pdf", page: local.page)
 | `page: Int` | The page shown, from 1. A binding works both ways: events can turn pages, and the app knows the page the operator is on. Another document starts on page 1. |
 | `fit: String` | How a document opens. `"auto"` (standard) shows a whole page where it stays readable and fills the width on smaller screens; `"width"` and `"page"` always do the one (A-57). |
 | `size: Size` | Height as a share of the window: `Size.Small` a third, `Size.Medium` half, `Size.Large` three quarters, `Size.Giant` all of it. Without `size` and `height` the viewer fills what is left of the window (A-57). |
-| `height: Int` | A fixed height in pixels, the same on every screen. It wins over `size`. |
+| `height: Int` | A fixed height in pixels, drawn to the scale of the screen (§10.5c). It wins over `size`. |
 | `toolbar: Bool` | Shows the bar with page, zoom, search, turn and larger view. `true` unless set. |
 
 Triggers: `opened(pages)`, `page_changed(page)` and `failed(message)`.
@@ -1199,6 +1199,17 @@ Triggers: `opened(pages)`, `page_changed(page)` and `failed(message)`.
 - **Compatibility.** The widget asks for the host capability `pdf`; an Instancer from before A-56 refuses the package, so update the client PCs first.
 
 `gembarq-c pack` and Studio's Publish pack the `assets` folder next to the app (250 MB at most, without hidden files and links); `--assets` names another folder. `Image(src: …)` reads the same folder.
+
+### 10.5c One layout on every computer (A-58)
+
+An app is written once and runs on an 800 × 600 panel PC as well as on a 2560 × 1440 screen. `runtime-svelte` does most of it; nothing in the IR changes.
+
+- **Scale.** Text, buttons, gaps, padding and heights in pixels are meant for a 1366 × 768 screen and drawn with one factor from the size of the window: 0.9 at 800 × 600, 1 at 1366 × 768, 1.15 at 1920 × 1080, 1.29 at 2560 × 1440 (`(room) ^ 0.4`, from 0.9 to 1.6, where room is the smaller of width / 1366 and height / 768). It grows slower than the screen, so a large screen also shows more. Buttons and fields stay at least 40 pixels tall. `[window] zoom` in `instancer.toml` comes on top, for a PC that is read from further away.
+- **Columns.** `span: { sm, md, lg }` uses `md` from 1024-wide screens and `lg` from 1280-wide ones. The columns change 16 pixels earlier (1008 and 1264), so a scroll bar does not turn a 1024 or 1280 screen into a smaller one. Before A-58 `lg` started at 1366, and a 1366 screen with a scroll bar lost it.
+- **Narrow windows** (less than 768 wide). A piece with one number for `span` takes half of the row if that number is a quarter of the columns or less, and the whole row otherwise. Rows (`Flex`) wrap, unless they say `wrap: false`. A `span` with `sm` is taken as written.
+- **Heights.** `DataTable`, `LogView` and `Image` have what `PdfView` has: `fill: true` takes what is left of the window, `size: Size.…` a share of it, `height` pixels. Pieces that fill below each other share what is left. Without any of them they are as tall as before.
+- **Words** break onto another line instead of running out of their button, badge or box, tabs wrap, and popups and messages stay inside the window.
+- **Studio's check** (`checkFit`) looks at the real layout for pieces that run off the window, stick out over their neighbour, have words cut off, are too narrow to type in, or are tables that must be moved sideways. It sees the texts on the canvas, not the ones a server will send.
 
 ### 10.6 FileWatcher
 
@@ -1265,10 +1276,11 @@ A behavior is **three coordinated artifacts**, versioned together:
 instancer_id = "LINE01-ST07"       # this PC; `station_id` (before A-46) is still read
 kiosk      = false
 
-[window]                                    # A-57; optional, ignored in kiosk mode
+[window]                                    # A-57; optional, the size is ignored in kiosk mode
 width     = 1280                            # the size the program opens with, at least 480 x 360
 height    = 800                             # never larger than the screen; centred
 maximized = false                           # true: fills the screen, the taskbar stays
+zoom      = 100                             # percent, 50 to 300; also in kiosk mode (A-58)
 
 [package]
 source = "lan_folder"                       # local_file | lan_folder | static_http | (ceci_hub later)
@@ -1768,7 +1780,7 @@ station ShopFloor {
         text: if local.online then "MES ONLINE" else "MES OFFLINE",
         tone: if local.online then Tone.Success else Tone.Danger,
       )
-      DataTable#queue(span: 12, rows: local.items, row_key: "serial", height: 420) {
+      DataTable#queue(span: 12, rows: local.items, row_key: "serial", fill: true) {
         Column(title: "Serial", value: row.serial, width: 200)
         Column(title: "Operation", value: row.operation)
         Column(
@@ -1962,9 +1974,9 @@ station Processor {
         level: "{row.level}",
         text: row.text,
         follow: true,
-        height: 360,
+        fill: true,
       )
-      DataTable#results(span: { sm: 12, lg: 6 }, rows: local.results, row_key: "name", height: 360) {
+      DataTable#results(span: { sm: 12, lg: 6 }, rows: local.results, row_key: "name", fill: true) {
         Column(title: "Name", value: row.name)
         Column(title: "Value", value: "{row.value} {row.unit}", align: "right")
         Column(

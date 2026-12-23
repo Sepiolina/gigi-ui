@@ -143,7 +143,13 @@ refer to it. Arguments are `name: value`.
   `FileDropZone`.
 - **Tables:** `DataTable(rows: local.items, row_key: "id") { Column(title, value: row.field) }`.
   `row` is the current item inside the table.
+- **Heights:** `DataTable`, `LogView` and `Image` take `fill: true` (the rest of the window, on every
+  screen), `size: Size.Medium` (a share of it) or `height` (pixels). Prefer `fill: true` for the main
+  table or log of a screen.
 - **Every widget** has `span` (1–12, or `{ sm: 12, lg: 6 }`), `visible`, `enabled` and `tone`.
+- **Screen sizes:** `sm` is used on narrow screens, `md` from 1024 and `lg` from 1280 pixels wide.
+  Give input fields and panels `sm: 12` so they stack. Text, buttons, gaps and heights in pixels are
+  scaled to the screen by themselves; write them for 1366 × 768.
 - **Colours:** `Tone.Neutral`, `Info`, `Success`, `Warn` and `Danger` say what something means;
   `Teal`, `Violet`, `Pink` and `Orange` are free to use. `tone` colours buttons, panels, text,
   headings, banners, badges, `KeyValue` and `ProgressBar`. `Button`, `Text` and `StatusBanner` have

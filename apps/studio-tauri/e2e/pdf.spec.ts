@@ -164,13 +164,17 @@ test("size and view are set in one panel or by dragging, without typing", async 
   await page.getByRole("tree").getByText("PDF viewer #instruction", { exact: true }).click();
   const widget = page.locator('.frame [data-widget-id] .gembarq-pdf');
   const frame = (await page.locator(".frame").boundingBox())!;
-  const share = async (): Promise<number> => Math.round(((await widget.boundingBox())!.height / frame.height) * 100);
+  const share = async (): Promise<number | null> => {
+    const box = await widget.boundingBox();
+    // Nothing to measure for the moment in which the canvas draws the app anew.
+    return box && Math.round((box.height / frame.height) * 100);
+  };
   await page.getByRole("button", { name: "Size and view", exact: true }).click();
   const panel = page.locator(".setup-panel");
-  await expect(panel.getByRole("radio", { name: "Fill" })).toBeChecked();
+  await expect(panel.getByRole("radiogroup", { name: "Height" }).getByRole("radio", { name: "Fill" })).toBeChecked();
   await shot(page, "8-size-and-view");
 
-  await panel.getByRole("radio", { name: "Half" }).click();
+  await panel.getByRole("radiogroup", { name: "Height" }).getByRole("radio", { name: "Half" }).click();
   await expect.poll(settings).toContain("size: Size.Medium");
   await expect.poll(share).toBe(50);
   await panel.getByRole("radio", { name: "Whole page" }).click();
@@ -188,8 +192,15 @@ test("size and view are set in one panel or by dragging, without typing", async 
   // The lower edge is dragged like a picture's.
   await expect.poll(share).toBe(50);
   const handle = page.getByRole("slider", { name: "Height" });
-  await expect(handle).toBeVisible();
-  const at = (await handle.boundingBox())!;
+  // The canvas draws the handles anew after an undo: take hold of it once it stands still.
+  let at = { x: 0, y: 0, width: 0, height: 0 };
+  await expect(async () => {
+    const before = await handle.boundingBox();
+    await page.waitForTimeout(120);
+    at = (await handle.boundingBox())!;
+    expect(at).not.toBeNull();
+    expect(at).toEqual(before);
+  }).toPass();
   await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
   await page.mouse.down();
   await page.mouse.move(at.x + at.width / 2, at.y - 60, { steps: 4 });

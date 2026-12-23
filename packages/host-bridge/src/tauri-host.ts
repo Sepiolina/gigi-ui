@@ -51,6 +51,8 @@ export interface BootInfo {
   readonly package: PackageInfo;
   readonly instancerId: string;
   readonly kiosk: boolean;
+  /** How large the app is drawn on this PC, in percent (`[window] zoom`, A-58). */
+  readonly zoom: number;
   readonly transport: string;
   /** Log level per category from `instancer.toml` `[log]` (A-38); missing means `info`. */
   readonly logLevels?: Readonly<Record<string, string>>;

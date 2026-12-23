@@ -177,6 +177,8 @@ pub struct BootInfo {
     pub instancer_id: String,
     /// Kiosk mode.
     pub kiosk: bool,
+    /// How large the app is drawn on this PC, in percent (`[window] zoom`).
+    pub zoom: u32,
     /// `ApiTransport` description.
     pub transport: String,
     /// Log level per category the app writes (`app`, `screen`, `event`, `api`; A-38), so the
@@ -411,6 +413,7 @@ impl Instancer {
             },
             instancer_id: config.instancer_id.clone(),
             kiosk: config.kiosk,
+            zoom: config.window.zoom,
             transport: transport.describe(),
             log_levels: config.log.webview_levels(),
         };

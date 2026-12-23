@@ -1,28 +1,23 @@
 <script lang="ts">
   import type { IrWidget } from "@gembarq/ir-types";
   import type { GembarqRuntime } from "@gembarq/runtime-core";
-  import { asBool, asNumber, asText } from "../widget-utils.js";
+  import { fillWindow, type HeightRule } from "../fill-window.js";
+  import { asBool, asText } from "../widget-utils.js";
 
   interface Props {
     widget: IrWidget;
     runtime: GembarqRuntime;
     rev: number;
+    rule: HeightRule;
   }
 
-  let { widget, runtime, rev }: Props = $props();
+  let { widget, runtime, rev, rule }: Props = $props();
   let containerEl: HTMLDivElement | undefined = $state();
 
   let rows = $derived.by(() => {
     void rev;
     const raw = widget.props["rows"] ? runtime.evalPureExpr(widget.props["rows"]) : [];
     return Array.isArray(raw) ? raw : [];
-  });
-
-  let heightPx = $derived.by(() => {
-    void rev;
-    return widget.props["height"]
-      ? asNumber(runtime.evalPureExpr(widget.props["height"]), 240)
-      : 240;
   });
 
   let follow = $derived.by(() => {
@@ -40,10 +35,10 @@
   });
 </script>
 
+<div class="gembarq-fill-slot" use:fillWindow={rule}>
 <div
   bind:this={containerEl}
   class="gembarq-logview"
-  style={`height:${heightPx}px;`}
   data-widget-kind="LogView"
   data-widget-name={widget.name ?? undefined}
   role="log"
@@ -58,4 +53,5 @@
       <span class="gembarq-log-text">{text}</span>
     </div>
   {/each}
+</div>
 </div>

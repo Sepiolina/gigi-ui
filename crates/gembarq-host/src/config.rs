@@ -125,7 +125,8 @@ pub struct ProfileConfig {
     pub proxy: Option<String>,
 }
 
-/// `[window]` section (A-56): the size the program's window opens with on this PC.
+/// `[window]` section (A-56): the size the program's window opens with on this PC, and how large the
+/// app is drawn in it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct WindowConfig {
@@ -135,11 +136,16 @@ pub struct WindowConfig {
     pub height: u32,
     /// Opens filling the screen, with the title bar and the taskbar in reach.
     pub maximized: bool,
+    /// How large the app is drawn, in percent (A-58): 125 for operators who stand further away. It
+    /// comes on top of what the app does for the size of the screen itself.
+    pub zoom: u32,
 }
 
 impl WindowConfig {
     /// Smallest width and height a window can be asked to open with.
     pub const SMALLEST: (u32, u32) = (480, 360);
+    /// Smallest and largest `zoom`, in percent.
+    pub const ZOOM: (u32, u32) = (50, 300);
 
     fn check(self) -> Result<Self, ConfigError> {
         let (w, h) = Self::SMALLEST;
@@ -147,6 +153,13 @@ impl WindowConfig {
             return Err(ConfigError(format!(
                 "[window] {} x {} is not a usable size: use at least {w} x {h}",
                 self.width, self.height
+            )));
+        }
+        let (least, most) = Self::ZOOM;
+        if !(least..=most).contains(&self.zoom) {
+            return Err(ConfigError(format!(
+                "[window] zoom = {} is not usable: it is a percentage from {least} to {most}",
+                self.zoom
             )));
         }
         Ok(self)
@@ -166,6 +179,7 @@ impl Default for WindowConfig {
             width: 1280,
             height: 800,
             maximized: false,
+            zoom: 100,
         }
     }
 }
@@ -553,6 +567,11 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
         let err = with("[window]\nheight = 80").unwrap_err().to_string();
         assert!(err.contains("at least 480 x 360"), "{err}");
         assert!(with("[window]\nwide = 900").is_err());
+
+        assert_eq!(with("").unwrap().window.zoom, 100);
+        assert_eq!(with("[window]\nzoom = 125").unwrap().window.zoom, 125);
+        let err = with("[window]\nzoom = 1").unwrap_err().to_string();
+        assert!(err.contains("a percentage from 50 to 300"), "{err}");
     }
 
     #[test]

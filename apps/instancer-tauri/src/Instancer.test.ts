@@ -67,6 +67,7 @@ function info(trust: "dev_unsigned" | "dev_signed", cacheReason?: string): BootI
     package: cacheReason ? { ...pkg, cacheReason } : pkg,
     instancerId: "LINE01-ST07",
     kiosk: false,
+    zoom: 125,
     transport: "direct",
   };
 }
@@ -102,6 +103,8 @@ describe("Instancer window frame (A-55)", () => {
     expect(bar.textContent).toContain("LINE01-ST07");
     expect(container.querySelector(".gembarq-root")!.contains(bar)).toBe(false);
     expect(container.querySelector(".view .gembarq-root")).not.toBeNull();
+    // This PC asks for 125 percent (A-58).
+    expect(container.querySelector<HTMLElement>(".gembarq-root")!.style.getPropertyValue("--gembarq-scale")).toBe("1.25");
     await fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
     await fireEvent.click(screen.getByRole("button", { name: "Close" }));
     const name = bar.querySelector(".app-name")!;

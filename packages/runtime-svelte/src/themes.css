@@ -19,6 +19,10 @@
   min-height: 100%;
   box-sizing: border-box;
   position: relative;
+
+  /* How large everything is drawn, from the size of the window (scale.ts, A-58). Sizes in this
+     file are for a common 1366 x 768 screen; borders keep their width. */
+  --gembarq-scale: 1;
 }
 
 .gembarq-root *,
@@ -46,40 +50,94 @@
   gap: 8px;
 }
 
-/* Responsive 12-column CSS Grid (1024x768 -> 1366x768 -> 1920x1080), sized by the root's width */
+/* Responsive 12-column CSS Grid, sized by the root's width: `sm`, then `md` on 1024-wide screens and
+   `lg` on 1280-wide ones. Each starts 16px earlier, so a scroll bar does not change the columns.
+   Studio reads the same numbers from scale.ts (SPAN_FROM). */
 .gembarq-grid {
   display: grid;
   grid-template-columns: repeat(var(--gembarq-cols, 12), minmax(0, 1fr));
-  gap: var(--gembarq-gap, 12px);
-  padding: var(--gembarq-padding, 0px);
+  gap: calc(var(--gembarq-gap, 12px) * var(--gembarq-scale));
+  padding: calc(var(--gembarq-padding, 0px) * var(--gembarq-scale));
 }
 
 .gembarq-span {
   grid-column: span var(--gembarq-span-sm, 12) / span var(--gembarq-span-sm, 12);
 }
 
-@container gembarq-root (min-width: 1024px) {
+@container gembarq-root (min-width: 1008px) {
   .gembarq-span {
     grid-column: span var(--gembarq-span-md, var(--gembarq-span-sm, 12)) /
       span var(--gembarq-span-md, var(--gembarq-span-sm, 12));
   }
 }
 
-@container gembarq-root (min-width: 1366px) {
+@container gembarq-root (min-width: 1264px) {
   .gembarq-span {
     grid-column: span var(--gembarq-span-lg, var(--gembarq-span-md, var(--gembarq-span-sm, 12))) /
       span var(--gembarq-span-lg, var(--gembarq-span-md, var(--gembarq-span-sm, 12)));
   }
 }
 
+/* A narrow window (A-58): a piece with one width for every screen takes half of it if that width is
+   a quarter or less, and all of it otherwise. The large number makes it one or the other. */
+@container gembarq-root (max-width: 767.98px) {
+  .gembarq-span[data-span="same"] {
+    --wide: clamp(
+      var(--gembarq-cols, 12) / 2,
+      (var(--gembarq-span-sm) * 4 - var(--gembarq-cols, 12)) * 1000,
+      var(--gembarq-cols, 12)
+    );
+    grid-column: span var(--wide) / span var(--wide);
+  }
+
+  /* Unless the author said `wrap: false`. */
+  .gembarq-flex[data-wrap="auto"] {
+    flex-wrap: wrap;
+  }
+}
+
 .gembarq-flex {
   display: flex;
+  gap: calc(var(--gembarq-gap, 8px) * var(--gembarq-scale));
+  padding: calc(var(--gembarq-padding, 0px) * var(--gembarq-scale));
+}
+
+.gembarq-flex[data-wrap="true"] {
+  flex-wrap: wrap;
+}
+
+.gembarq-flex > * {
+  max-width: 100%;
+}
+
+/* These scroll or shrink inside themselves. */
+.gembarq-flex > :is([data-widget-kind="DataTable"], [data-widget-kind="LogView"], [data-widget-kind="Image"], [data-widget-kind="PdfView"]) {
+  min-width: 0;
+}
+
+/* A long word goes on the next line instead of being cut off. */
+:is(.gembarq-heading, .gembarq-text, .gembarq-banner, .gembarq-badge, .gembarq-btn, .gembarq-kv, .gembarq-panel-title, .gembarq-field-label, .gembarq-field-hint, .gembarq-toast, .gembarq-dropzone) {
+  overflow-wrap: break-word;
+  min-width: 0;
+}
+
+.gembarq-tablist {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--gembarq-scale));
+  margin-bottom: calc(10px * var(--gembarq-scale));
 }
 
 .gembarq-panel {
+  padding: calc(var(--gembarq-padding, 16px) * var(--gembarq-scale));
   background: var(--gembarq-surface);
   border: 2px solid var(--gembarq-border);
   border-radius: var(--gembarq-radius);
+}
+
+/* Pieces below each other in a box or a tab keep apart, so a finger hits the right one. */
+:is(.gembarq-panel, .gembarq-tabpanel) > [data-widget-id] + [data-widget-id] {
+  margin-top: calc(10px * var(--gembarq-scale));
 }
 
 /* A toned panel: a wash of the colour, so the widgets inside keep their own. */
@@ -94,11 +152,11 @@
 }
 
 .gembarq-panel-title {
-  margin: 0 0 12px 0;
-  font-size: 18px;
+  margin: 0 0 calc(12px * var(--gembarq-scale)) 0;
+  font-size: calc(18px * var(--gembarq-scale));
   font-weight: 700;
   border-bottom: 1px solid var(--gembarq-border);
-  padding-bottom: 8px;
+  padding-bottom: calc(8px * var(--gembarq-scale));
 }
 
 .gembarq-heading {
@@ -107,21 +165,34 @@
   line-height: 1.2;
 }
 
+h1.gembarq-heading {
+  font-size: calc(28px * var(--gembarq-scale));
+}
+
+h2.gembarq-heading {
+  font-size: calc(22px * var(--gembarq-scale));
+}
+
+h3.gembarq-heading {
+  font-size: calc(18px * var(--gembarq-scale));
+}
+
 .gembarq-text {
+  font-size: calc(16px * var(--gembarq-scale));
   margin: 0;
   line-height: 1.45;
 }
 
 .gembarq-text[data-size="small"] {
-  font-size: 13px;
+  font-size: calc(13px * var(--gembarq-scale));
 }
 
 .gembarq-text[data-size="large"] {
-  font-size: 20px;
+  font-size: calc(20px * var(--gembarq-scale));
 }
 
 .gembarq-text[data-size="giant"] {
-  font-size: 34px;
+  font-size: calc(34px * var(--gembarq-scale));
   font-weight: 700;
   line-height: 1.2;
 }
@@ -149,9 +220,9 @@
   border: 3px solid var(--tone-border);
   background: var(--tone-bg);
   color: var(--tone-text);
-  padding: 16px 20px;
+  padding: calc(16px * var(--gembarq-scale)) calc(20px * var(--gembarq-scale));
   font-weight: 800;
-  font-size: 20px;
+  font-size: calc(20px * var(--gembarq-scale));
   display: flex;
   align-items: center;
   justify-content: center;
@@ -159,19 +230,19 @@
 }
 
 .gembarq-banner[data-size="giant"] {
-  min-height: 108px;
-  font-size: 36px;
+  min-height: calc(108px * var(--gembarq-scale));
+  font-size: calc(36px * var(--gembarq-scale));
   letter-spacing: 0.02em;
 }
 
 .gembarq-banner[data-size="small"] {
-  font-size: 16px;
-  padding: 10px 14px;
+  font-size: calc(16px * var(--gembarq-scale));
+  padding: calc(10px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale));
 }
 
 .gembarq-banner[data-size="large"] {
-  font-size: 24px;
-  padding: 18px 22px;
+  font-size: calc(24px * var(--gembarq-scale));
+  padding: calc(18px * var(--gembarq-scale)) calc(22px * var(--gembarq-scale));
 }
 
 .gembarq-badge {
@@ -182,24 +253,24 @@
   background: var(--tone-bg);
   color: var(--tone-text);
   border-radius: var(--gembarq-radius);
-  padding: 8px 14px;
+  padding: calc(8px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale));
   font-weight: 700;
-  font-size: 14px;
+  font-size: calc(14px * var(--gembarq-scale));
 }
 
 .gembarq-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 18px;
+  gap: calc(8px * var(--gembarq-scale));
+  min-height: max(40px, calc(44px * var(--gembarq-scale)));
+  padding: calc(10px * var(--gembarq-scale)) calc(18px * var(--gembarq-scale));
   border-radius: var(--gembarq-radius);
   border: 2px solid var(--gembarq-border);
   background: var(--gembarq-secondary);
   color: var(--gembarq-secondary-text);
   font-family: inherit;
-  font-size: 15px;
+  font-size: calc(15px * var(--gembarq-scale));
   font-weight: 700;
   cursor: pointer;
 }
@@ -235,21 +306,21 @@
 }
 
 .gembarq-btn[data-size="small"] {
-  min-height: 34px;
-  padding: 5px 12px;
-  font-size: 13px;
+  min-height: calc(34px * var(--gembarq-scale));
+  padding: calc(5px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale));
+  font-size: calc(13px * var(--gembarq-scale));
 }
 
 .gembarq-btn[data-size="large"] {
-  min-height: 60px;
-  padding: 14px 26px;
-  font-size: 19px;
+  min-height: calc(60px * var(--gembarq-scale));
+  padding: calc(14px * var(--gembarq-scale)) calc(26px * var(--gembarq-scale));
+  font-size: calc(19px * var(--gembarq-scale));
 }
 
 .gembarq-btn[data-size="giant"] {
-  min-height: 92px;
-  padding: 20px 36px;
-  font-size: 27px;
+  min-height: calc(92px * var(--gembarq-scale));
+  padding: calc(20px * var(--gembarq-scale)) calc(36px * var(--gembarq-scale));
+  font-size: calc(27px * var(--gembarq-scale));
 }
 
 .gembarq-btn:hover:not(:disabled) {
@@ -268,11 +339,11 @@
 .gembarq-field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: calc(6px * var(--gembarq-scale));
 }
 
 .gembarq-field-label {
-  font-size: 13px;
+  font-size: calc(13px * var(--gembarq-scale));
   font-weight: 700;
   color: var(--gembarq-text-muted);
   text-transform: uppercase;
@@ -280,13 +351,14 @@
 }
 
 .gembarq-input {
-  min-height: 42px;
-  padding: 8px 12px;
+  min-width: 0;
+  min-height: max(40px, calc(42px * var(--gembarq-scale)));
+  padding: calc(8px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale));
   border-radius: var(--gembarq-radius);
   border: 2px solid var(--gembarq-border);
   background: var(--gembarq-surface);
   color: var(--gembarq-text);
-  font-size: 16px;
+  font-size: calc(16px * var(--gembarq-scale));
   font-family: inherit;
 }
 
@@ -295,25 +367,42 @@
   outline-offset: 1px;
 }
 
+.gembarq-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(10px * var(--gembarq-scale));
+  min-height: max(40px, calc(42px * var(--gembarq-scale)));
+  font-size: calc(16px * var(--gembarq-scale));
+  cursor: pointer;
+}
+
+.gembarq-toggle > input {
+  flex: none;
+  width: calc(22px * var(--gembarq-scale));
+  height: calc(22px * var(--gembarq-scale));
+  margin: 0;
+  accent-color: var(--gembarq-primary);
+}
+
 .gembarq-kv {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, calc(160px * var(--gembarq-scale))), 1fr));
+  gap: calc(10px * var(--gembarq-scale));
   background: var(--gembarq-surface);
   border: 2px solid var(--gembarq-border);
   border-radius: var(--gembarq-radius);
-  padding: 12px 14px;
+  padding: calc(12px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale));
 }
 
 .gembarq-kv-label {
-  font-size: 12px;
+  font-size: calc(12px * var(--gembarq-scale));
   color: var(--gembarq-text-muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
 .gembarq-kv-value {
-  font-size: 18px;
+  font-size: calc(18px * var(--gembarq-scale));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -337,8 +426,8 @@
   top: 0;
   background: var(--gembarq-surface-alt);
   text-align: left;
-  padding: 10px 12px;
-  font-size: 12px;
+  padding: calc(10px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale));
+  font-size: calc(12px * var(--gembarq-scale));
   text-transform: uppercase;
   letter-spacing: 0.05em;
   border-bottom: 2px solid var(--gembarq-border);
@@ -346,9 +435,14 @@
 }
 
 .gembarq-table td {
-  padding: 8px 12px;
+  padding: calc(8px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale));
   border-bottom: 1px solid var(--gembarq-border);
-  font-size: 14px;
+  font-size: calc(14px * var(--gembarq-scale));
+}
+
+/* The list draws only the rows in view, so it must know how tall one is (DataTableWidget). */
+.gembarq-table tbody tr[data-row-index] {
+  height: calc(38px * var(--gembarq-scale));
 }
 
 .gembarq-table tr[data-clickable="true"]:hover {
@@ -368,14 +462,14 @@
   border: 2px solid var(--gembarq-border);
   border-radius: var(--gembarq-radius);
   font-family: var(--gembarq-font-mono);
-  font-size: 13px;
+  font-size: calc(13px * var(--gembarq-scale));
   overflow: auto;
-  padding: 8px 10px;
+  padding: calc(8px * var(--gembarq-scale)) calc(10px * var(--gembarq-scale));
 }
 
 .gembarq-log-line {
   display: flex;
-  gap: 10px;
+  gap: calc(10px * var(--gembarq-scale));
   padding: 2px 0;
   white-space: pre-wrap;
 }
@@ -384,7 +478,7 @@
 .gembarq-dropzone {
   border: 2px dashed var(--gembarq-border);
   border-radius: calc(var(--gembarq-radius) + 2px);
-  padding: 24px;
+  padding: calc(24px * var(--gembarq-scale));
   text-align: center;
   background: var(--gembarq-surface);
   color: var(--gembarq-text-muted);
@@ -399,7 +493,7 @@
 
 /* ProgressBar */
 .gembarq-progress-track {
-  height: 16px;
+  height: calc(16px * var(--gembarq-scale));
   background: var(--gembarq-surface-alt);
   border: 1px solid var(--gembarq-border);
   border-radius: 999px;
@@ -419,20 +513,20 @@
 /* Toast Stack (max 3 visible, icons + severity colors, RFC-001 §10.8) */
 .gembarq-toast-stack {
   position: fixed;
-  top: 16px;
-  right: 16px;
+  top: calc(16px * var(--gembarq-scale));
+  right: calc(16px * var(--gembarq-scale));
   z-index: 1000;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-width: 380px;
+  gap: calc(8px * var(--gembarq-scale));
+  max-width: min(calc(380px * var(--gembarq-scale)), calc(100% - 32px * var(--gembarq-scale)));
 }
 
 .gembarq-toast {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 12px 14px;
+  gap: calc(10px * var(--gembarq-scale));
+  padding: calc(12px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale));
   border-radius: var(--gembarq-radius);
   border: 2px solid var(--gembarq-tone-info-border);
   background: var(--gembarq-tone-info-bg);
@@ -465,7 +559,7 @@
   border: 1px solid currentColor;
   color: inherit;
   border-radius: 4px;
-  padding: 2px 8px;
+  padding: 2px calc(8px * var(--gembarq-scale));
   cursor: pointer;
   font-weight: 700;
 }
@@ -481,16 +575,16 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  margin-right: 6px;
+  gap: calc(3px * var(--gembarq-scale));
+  min-width: calc(20px * var(--gembarq-scale));
+  height: calc(20px * var(--gembarq-scale));
+  padding: 0 calc(6px * var(--gembarq-scale));
+  margin-right: calc(6px * var(--gembarq-scale));
   border-radius: 999px;
   border: 1px solid var(--gembarq-border);
   background: var(--gembarq-surface-alt);
   color: var(--gembarq-text-muted);
-  font-size: 11px;
+  font-size: calc(11px * var(--gembarq-scale));
   font-weight: 800;
   letter-spacing: 0;
   vertical-align: 1px;
@@ -538,7 +632,7 @@
 }
 
 .gembarq-field-hint {
-  font-size: 13px;
+  font-size: calc(13px * var(--gembarq-scale));
   color: var(--gembarq-text-muted);
 }
 
@@ -586,7 +680,7 @@
   z-index: 800;
   display: grid;
   place-items: center;
-  padding: 24px;
+  padding: calc(24px * var(--gembarq-scale));
   overflow: auto;
   background: rgba(4, 9, 14, 0.62);
   animation: gembarq-alert-fade 140ms ease-out;
@@ -601,8 +695,8 @@
   --alert-bg: var(--tone-bg);
   --alert-text: var(--tone-text);
   box-sizing: border-box;
-  width: min(560px, 100%);
-  padding: 28px;
+  width: min(calc(560px * var(--gembarq-scale)), 100%);
+  padding: calc(28px * var(--gembarq-scale));
   border: 2px solid var(--gembarq-border);
   border-radius: 14px;
   background: var(--gembarq-surface);
@@ -613,66 +707,66 @@
 }
 
 .gembarq-alert.hard {
-  width: min(720px, 100%);
+  width: min(calc(720px * var(--gembarq-scale)), 100%);
   border: 5px solid var(--alert-line);
 }
 
 .gembarq-alert-head {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: calc(16px * var(--gembarq-scale));
 }
 
 .gembarq-alert-head h2 {
   margin: 0;
-  font-size: 26px;
+  font-size: calc(26px * var(--gembarq-scale));
   line-height: 1.2;
   overflow-wrap: anywhere;
 }
 
 .gembarq-alert.hard .gembarq-alert-head h2 {
-  font-size: 34px;
+  font-size: calc(34px * var(--gembarq-scale));
 }
 
 .gembarq-alert-icon {
   flex: none;
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: calc(48px * var(--gembarq-scale));
+  height: calc(48px * var(--gembarq-scale));
   border: 3px solid var(--alert-line);
   border-radius: 50%;
   background: var(--alert-bg);
   color: var(--alert-text);
-  font-size: 26px;
+  font-size: calc(26px * var(--gembarq-scale));
   font-weight: 800;
 }
 
 .gembarq-alert-message {
-  margin: 16px 0 24px;
-  font-size: 18px;
+  margin: calc(16px * var(--gembarq-scale)) 0 calc(24px * var(--gembarq-scale));
+  font-size: calc(18px * var(--gembarq-scale));
   line-height: 1.5;
   white-space: pre-line;
   overflow-wrap: anywhere;
 }
 
 .gembarq-alert-message:empty {
-  margin: 0 0 24px;
+  margin: 0 0 calc(24px * var(--gembarq-scale));
 }
 
 .gembarq-alert.hard .gembarq-alert-message {
-  font-size: 21px;
+  font-size: calc(21px * var(--gembarq-scale));
 }
 
 .gembarq-alert-buttons {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: calc(12px * var(--gembarq-scale));
 }
 
 .gembarq-alert .gembarq-btn {
-  min-height: 60px;
-  font-size: 18px;
+  min-height: calc(60px * var(--gembarq-scale));
+  font-size: calc(18px * var(--gembarq-scale));
 }
 
 /* The buttons rest for a moment when the popup opens; greying them would only flicker. */
@@ -682,7 +776,7 @@
 }
 
 .gembarq-alert-buttons .gembarq-btn {
-  flex: 1 1 150px;
+  flex: 1 1 calc(150px * var(--gembarq-scale));
 }
 
 .gembarq-alert .gembarq-btn:focus-visible {
@@ -693,14 +787,14 @@
 .gembarq-alert-hold.gembarq-btn {
   position: relative;
   width: 100%;
-  min-height: 88px;
+  min-height: calc(88px * var(--gembarq-scale));
   flex-direction: column;
   gap: 2px;
   overflow: hidden;
   border: 3px solid var(--alert-line);
   background: var(--alert-bg);
   color: var(--alert-text);
-  font-size: 22px;
+  font-size: calc(22px * var(--gembarq-scale));
   touch-action: none;
   user-select: none;
 }
@@ -727,35 +821,35 @@
 }
 
 .gembarq-alert-hold-hint {
-  font-size: 15px;
+  font-size: calc(15px * var(--gembarq-scale));
   font-weight: 600;
 }
 
 .gembarq-alert-code label {
   display: block;
-  margin-bottom: 8px;
-  font-size: 16px;
+  margin-bottom: calc(8px * var(--gembarq-scale));
+  font-size: calc(16px * var(--gembarq-scale));
   font-weight: 700;
 }
 
 .gembarq-alert-code > div {
   display: flex;
-  gap: 12px;
+  gap: calc(12px * var(--gembarq-scale));
 }
 
 .gembarq-alert-code .gembarq-input {
   flex: 1;
   min-width: 0;
-  min-height: 60px;
-  font-size: 22px;
+  min-height: calc(60px * var(--gembarq-scale));
+  font-size: calc(22px * var(--gembarq-scale));
   letter-spacing: 0.12em;
   -webkit-text-security: disc;
 }
 
 .gembarq-alert-note {
   min-height: 1.4em;
-  margin: 14px 0 0;
-  font-size: 16px;
+  margin: calc(14px * var(--gembarq-scale)) 0 0;
+  font-size: calc(16px * var(--gembarq-scale));
   font-weight: 700;
 }
 
@@ -766,8 +860,8 @@
 }
 
 .gembarq-alert-more {
-  margin: 4px 0 0;
-  font-size: 14px;
+  margin: calc(4px * var(--gembarq-scale)) 0 0;
+  font-size: calc(14px * var(--gembarq-scale));
   color: var(--gembarq-text-muted);
 }
 
@@ -797,9 +891,9 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 6px;
-  min-height: 72px;
-  padding: 10px;
+  gap: calc(6px * var(--gembarq-scale));
+  min-height: calc(72px * var(--gembarq-scale));
+  padding: calc(10px * var(--gembarq-scale));
   color: var(--gembarq-text-muted);
   background: var(--gembarq-surface-alt);
   border: 1px dashed var(--gembarq-border);
@@ -808,17 +902,33 @@
   text-align: center;
 }
 
-/* PDF viewer (A-56). The page layers are styled in pdf/pdf-view.css. */
-/* fill-window.ts sets the height; this one is for the moment before it is known. */
-.gembarq-pdf-slot {
-  flex-shrink: 0;
-  height: var(--gembarq-fill, 560px);
+.gembarq-picture {
+  display: block;
+  max-width: 100%;
 }
+
+.gembarq-fill-slot > :is(.gembarq-picture, .gembarq-picture-gap) {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+/* A place whose height follows the window. fill-window.ts sets it; this one is for the moment
+   before it is known. What is inside has the height itself, so it keeps its scroll position. */
+.gembarq-fill-slot {
+  flex-shrink: 0;
+  height: var(--gembarq-fill, 360px);
+}
+
+.gembarq-fill-slot > :is(.gembarq-table-wrap, .gembarq-logview, .gembarq-pdf) {
+  height: var(--gembarq-fill, 360px);
+}
+
+/* PDF viewer (A-56). The page layers are styled in pdf/pdf-view.css. */
 
 .gembarq-pdf {
   display: flex;
   flex-direction: column;
-  height: var(--gembarq-fill, 560px);
   overflow: hidden;
   background: var(--gembarq-surface);
   border: 2px solid var(--gembarq-border);
@@ -826,7 +936,7 @@
   container-type: inline-size;
 }
 
-.gembarq-pdf.large {
+.gembarq-fill-slot > .gembarq-pdf.large {
   position: fixed;
   inset: 0;
   z-index: 700;
@@ -836,7 +946,7 @@
 }
 
 /* The trust bar stays in view above it (see .gembarq-trust-pill). */
-.gembarq-trust-pill ~ main .gembarq-pdf.large {
+.gembarq-trust-pill ~ main .gembarq-fill-slot > .gembarq-pdf.large {
   top: 28px;
 }
 
@@ -845,8 +955,8 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
-  gap: 6px;
-  padding: 6px 8px;
+  gap: calc(6px * var(--gembarq-scale));
+  padding: calc(6px * var(--gembarq-scale)) calc(8px * var(--gembarq-scale));
   border-bottom: 1px solid var(--gembarq-border);
 }
 
@@ -864,8 +974,8 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 42px;
-  height: 42px;
+  min-width: calc(42px * var(--gembarq-scale));
+  height: calc(42px * var(--gembarq-scale));
   padding: 0;
   color: var(--gembarq-text);
   background: transparent;
@@ -900,15 +1010,15 @@
 }
 
 .gembarq-pdf-percent {
-  min-width: 62px;
+  min-width: calc(62px * var(--gembarq-scale));
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
 .gembarq-pdf-page,
 .gembarq-pdf-find input {
-  height: 38px;
-  padding: 0 10px;
+  height: calc(38px * var(--gembarq-scale));
+  padding: 0 calc(10px * var(--gembarq-scale));
   color: var(--gembarq-text);
   background: var(--gembarq-bg);
   border: 1px solid var(--gembarq-border);
@@ -917,7 +1027,7 @@
 }
 
 .gembarq-pdf-page {
-  width: 54px;
+  width: calc(54px * var(--gembarq-scale));
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
@@ -928,14 +1038,14 @@
 }
 
 .gembarq-pdf-of {
-  padding: 0 4px;
+  padding: 0 calc(4px * var(--gembarq-scale));
   color: var(--gembarq-text-muted);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
 .gembarq-pdf-count {
-  min-width: 84px;
+  min-width: calc(84px * var(--gembarq-scale));
   text-align: center;
   color: var(--gembarq-text-muted);
   font-variant-numeric: tabular-nums;
@@ -975,8 +1085,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  padding: 24px;
+  gap: calc(12px * var(--gembarq-scale));
+  padding: calc(24px * var(--gembarq-scale));
   color: var(--gembarq-text-muted);
   text-align: center;
   overflow-wrap: anywhere;
@@ -992,13 +1102,13 @@
 }
 
 .gembarq-pdf-note svg {
-  width: 40px;
-  height: 40px;
+  width: calc(40px * var(--gembarq-scale));
+  height: calc(40px * var(--gembarq-scale));
 }
 
 .gembarq-pdf-spinner {
-  width: 30px;
-  height: 30px;
+  width: calc(30px * var(--gembarq-scale));
+  height: calc(30px * var(--gembarq-scale));
   border: 3px solid var(--gembarq-border);
   border-top-color: var(--gembarq-primary);
   border-radius: 50%;
@@ -1023,15 +1133,15 @@
   display: flex;
   justify-content: center;
   overflow: hidden;
-  padding: 16px 16px 0;
+  padding: calc(16px * var(--gembarq-scale)) calc(16px * var(--gembarq-scale)) 0;
 }
 
 .gembarq-pdf-paper {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  width: min(100%, 460px);
-  padding: 28px;
+  gap: calc(12px * var(--gembarq-scale));
+  width: min(100%, calc(460px * var(--gembarq-scale)));
+  padding: calc(28px * var(--gembarq-scale));
   color: #1b1f24;
   background: #fff;
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
@@ -1043,7 +1153,7 @@
 }
 
 .gembarq-pdf-mock[data-fit="page"] {
-  padding-bottom: 16px;
+  padding-bottom: calc(16px * var(--gembarq-scale));
 }
 
 .gembarq-pdf-mock[data-fit="page"] .gembarq-pdf-paper {
@@ -1053,7 +1163,7 @@
 }
 
 .gembarq-pdf-paper i {
-  height: 10px;
+  height: calc(10px * var(--gembarq-scale));
   background: #dfe3e8;
   border-radius: 3px;
 }
@@ -1064,11 +1174,11 @@
   }
 
   .gembarq-pdf-button {
-    min-width: 36px;
+    min-width: calc(36px * var(--gembarq-scale));
   }
 
   .gembarq-pdf-percent {
-    min-width: 52px;
+    min-width: calc(52px * var(--gembarq-scale));
   }
 }
 

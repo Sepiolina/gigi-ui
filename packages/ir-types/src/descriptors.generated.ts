@@ -1102,12 +1102,19 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "container": true,
       "provides_row": true,
       "props": {
+        "fill": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it."
+        },
         "height": {
           "ty": "Int",
           "required": false,
           "default": null,
           "writes": false,
-          "doc": "Height in pixels; longer lists scroll."
+          "doc": "A fixed height in pixels; longer lists scroll. It is used instead of fill and size."
         },
         "row_key": {
           "ty": "String",
@@ -1122,6 +1129,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "default": null,
           "writes": false,
           "doc": "The list to show, one row per item. Columns read each item as row."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it."
         }
       },
       "triggers": {
@@ -1222,9 +1236,9 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "wrap": {
           "ty": "Bool",
           "required": false,
-          "default": false,
+          "default": null,
           "writes": false,
-          "doc": "Lets children wrap onto the next line."
+          "doc": "true lets children go on the next line when the row is full, false never does. Without it they do so only in a narrow window, less than 768 pixels wide."
         }
       },
       "triggers": {}
@@ -1299,12 +1313,26 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "writes": false,
           "doc": "Text read out when the picture cannot be seen."
         },
+        "fill": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it."
+        },
         "height": {
           "ty": "Int",
           "required": false,
           "default": null,
           "writes": false,
-          "doc": "Height in pixels."
+          "doc": "A fixed height in pixels. It is used instead of fill and size. Without any of them the picture has its own height."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it."
         },
         "src": {
           "ty": "String",
@@ -1336,6 +1364,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "container": false,
       "provides_row": true,
       "props": {
+        "fill": {
+          "ty": "Bool",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it."
+        },
         "follow": {
           "ty": "Bool",
           "required": false,
@@ -1348,7 +1383,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
-          "doc": "Height in pixels."
+          "doc": "A fixed height in pixels. It is used instead of fill and size."
         },
         "level": {
           "ty": "String",
@@ -1363,6 +1398,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "default": null,
           "writes": false,
           "doc": "The list of log lines."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it."
         },
         "text": {
           "ty": "String",

@@ -37,7 +37,10 @@
   import ThemeGrid from "./ThemeGrid.svelte";
   import BlankScreen from "./BlankScreen.svelte";
   import ScreenSizeMenu from "./ScreenSizeMenu.svelte";
-  import { DRAG_HEIGHT, HEIGHT_LIMITS, setViewerHeight } from "../model/viewer-setup.js";
+  import AllScreens from "./AllScreens.svelte";
+  import { gridColumns } from "../model/fit.js";
+  import { screenScale } from "@gembarq/runtime-svelte";
+  import { heightLimits, screenGroup, setHeight, TALL_PIECES } from "../model/size-setup.js";
   import { setProps, type PropChange } from "../model/set-props.js";
   import QuickBar from "./QuickBar.svelte";
   import ProblemDot from "./ProblemDot.svelte";
@@ -194,6 +197,13 @@
   // ---- stage geometry ---------------------------------------------------------------------
 
   let bp = $state<Breakpoint>(BREAKPOINTS[1]!);
+  /** Every screen size at once, in place of the one to edit (A-58). */
+  let allScreens = $state(false);
+
+  function pickScreen(b: Breakpoint): void {
+    bp = b;
+    allScreens = false;
+  }
   let stageWidth = $state(800);
   let stageEl = $state<HTMLElement | undefined>(undefined);
   let contentEl = $state<HTMLElement | undefined>(undefined);
@@ -202,6 +212,9 @@
   const fitScale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 32) / bp.width)));
   let zoom = $state<"fit" | number>("fit");
   const scale = $derived(zoom === "fit" ? fitScale : zoom);
+
+  /** The app draws its sizes this much larger or smaller on this screen (A-58). */
+  const drawn = $derived(screenScale(bp.width, bp.height));
 
   function zoomBy(dir: 1 | -1): void {
     zoom = stepZoom(scale, dir);
@@ -279,6 +292,8 @@
 
   type Box = { left: number; top: number; width: number; height: number };
   let selBox = $state<Box | null>(null);
+  /** The size panel is open (A-56): several choices are made in a row there. */
+  let setupOpen = $state(false);
 
   function rel(r: Rect | DOMRect): Box {
     const c = contentEl!.getBoundingClientRect();
@@ -290,9 +305,15 @@
   }
 
   const selectedWidget = $derived(selected ? (byPath.get(selected) ?? null) : null);
-  const selectedParent = $derived(selectedWidget && stationView ? widgetParent(stationView, selectedWidget.w.node.path) : null);
+  /**
+   * The piece the quick bar is for. While the size panel is open it stays the same one through the
+   * moment after each choice when the canvas has no app for the new text yet, so nothing blinks.
+   */
+  const barWidget = $derived(selectedWidget?.w ?? (setupOpen && stationView ? (eachWidget(stationView.widgets).find((w) => w.node.path === selected) ?? null) : null));
+  const selectedParent = $derived(barWidget && stationView ? widgetParent(stationView, barWidget.node.path) : null);
   const inGrid = $derived(selectedParent?.parent?.kind === "Grid");
-  const spanSrc = $derived(selectedWidget?.w.props.find((p) => p.name === "span")?.exprSrc ?? null);
+  const gridCols = $derived(gridColumns(selectedParent?.parent));
+  const spanSrc = $derived(barWidget?.props.find((p) => p.name === "span")?.exprSrc ?? null);
   const span = $derived(parseSpan(spanSrc));
 
   // Numbered badges on every InputFlow step, so the fill-in order is visible while designing.
@@ -348,8 +369,6 @@
   /** What the quick bar must not cover: every other widget the author can click. */
   let otherBoxes = $state.raw<Rect[]>([]);
   let barSize = $state({ width: 360, height: 38 });
-  /** The set-up panel of a PDF viewer is open (A-56): several choices are made in a row there. */
-  let setupOpen = $state(false);
   let barWas = { left: 0, top: 0 };
   const barAt = $derived.by(() => {
     if (!selBox) return { left: 0, top: 0 };
@@ -391,6 +410,7 @@
       measureSteps();
       measureDots();
     }
+    if (!selectedWidget && barWidget) return;
     if (!contentEl || !selectedWidget) {
       selBox = null;
       return;
@@ -401,7 +421,7 @@
   }
 
   $effect(() => {
-    void [rev, scale, bp, selectedWidget, runtime, flows, problems?.placed, looseIds];
+    void [rev, scale, bp, allScreens, selectedWidget, runtime, flows, problems?.placed, looseIds];
     void tick().then(() => requestAnimationFrame(measure));
   });
 
@@ -583,7 +603,7 @@
     if (!step || !el || !selectedWidget) return;
     e.preventDefault();
     e.stopPropagation();
-    void change(selectedWidget.w, setViewerHeight(selectedWidget.w, el.offsetHeight + step), "Change the height");
+    void change(selectedWidget.w, setHeight(selectedWidget.w, el.offsetHeight / drawn + step), "Change the height");
   }
 
   async function change(w: WidgetView, changes: readonly PropChange[], title: string): Promise<void> {
@@ -608,7 +628,8 @@
       return;
     }
     if (p.kind === "height") {
-      resizeHeight = Math.min(HEIGHT_LIMITS.max, Math.max(HEIGHT_LIMITS.min, Math.round((e.clientY - p.top) / scale / 10) * 10));
+      const { min, max } = heightLimits(p.w.kind);
+      resizeHeight = Math.min(max, Math.max(min, Math.round((e.clientY - p.top) / scale / drawn / 10) * 10));
       return;
     }
     if (!dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) return;
@@ -634,7 +655,7 @@
     }
     if (!p || !kind) return;
     if (p.kind === "height") {
-      if (tall !== null) await change(p.w, setViewerHeight(p.w, tall), "Change the height");
+      if (tall !== null) await change(p.w, setHeight(p.w, tall), "Change the height");
       return;
     }
     let cmd: EditCommand | null = null;
@@ -703,10 +724,12 @@
     {/if}
     <div class="segmented" role="radiogroup" aria-label="Breakpoint">
       {#each BREAKPOINTS as b (b.id)}
-        <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} title="Screen size {b.label}" onclick={() => (bp = b)}>{b.label}</button>
+        <button role="radio" aria-checked={!allScreens && bp.id === b.id} class:active={!allScreens && bp.id === b.id} aria-label={b.label} title="Screen size {b.label}" onclick={() => pickScreen(b)}><span>{b.width}<span class="bp-high">&nbsp;× {b.height}</span></span></button>
       {/each}
     </div>
-    <ScreenSizeMenu current={bp} onPick={(b) => (bp = b)} />
+    <ScreenSizeMenu current={allScreens ? null : bp} onPick={pickScreen} />
+    <button class="btn toggle" aria-pressed={allScreens} aria-label="All screens" title="See the screen on every size at once, and what does not fit" disabled={!runtime} onclick={() => (allScreens = !allScreens)}><Icon name="screens" size={15} /><span>All<span class="bp-high">&nbsp;screens</span></span></button>
+    {#if !allScreens}
     <div class="zoom-ctl" role="group" aria-label="Zoom">
       <button class="icon-btn small" aria-label="Zoom out" title="Zoom out (Ctrl+−, or Ctrl+wheel)" disabled={scale <= ZOOM_STEPS[0]!} onclick={() => zoomBy(-1)}>−</button>
       <button
@@ -723,6 +746,7 @@
       aria-label="Pan"
       title="Pan: drag to move around the canvas. Or drag the empty space, hold Space and drag, or drag with the middle mouse button."
       onclick={() => (panTool = !panTool)}><Icon name="pan" size={15} /></button>
+    {/if}
     <span class="spacer"></span>
     {#if view.app}
       <PopButton label="Look" title="The look of your app: {appTheme.label}" kind="btn look-btn" panel="look-panel" disabled={readOnly}>
@@ -742,9 +766,22 @@
   {#if notice}<p class="notice error" role="alert">{notice} <button class="link" aria-label="Dismiss" onclick={() => (notice = null)}>×</button></p>{/if}
 
   <div class="canvas-body">
+    {#if allScreens && runtime && stationView}
+      <AllScreens
+        {runtime}
+        {rev}
+        station={stationView}
+        widgets={looseIds}
+        readOnly={!live}
+        onPick={pickScreen}
+        onSelect={(b, w) => (pickScreen(b), onSelect(w.node.path))}
+        onFix={(fix) => void change(fix.widget, fix.changes, "Make it fit")}
+      />
+    {/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
     <div
       class="stage"
+      hidden={allScreens}
       class:zoomed={zoom !== "fit"}
       class:can-pan={panTool || spaceDown}
       class:panning
@@ -794,13 +831,13 @@
             {#if inGrid && live}
               <span class="resize-handle" role="slider" aria-label="Resize span" aria-valuenow={span ? effectiveSpan(bp.width, span) : 12} aria-valuemin={1} aria-valuemax={12} tabindex="-1" onpointerdown={onResizePointerDown}></span>
             {/if}
-            {#if live && selectedWidget && DRAG_HEIGHT.has(selectedWidget.w.kind)}
-              <span class="resize-handle tall" role="slider" aria-label="Height" title="Drag to make it taller or shorter" aria-orientation="vertical" aria-valuenow={Math.round(selBox.height / scale)} aria-valuemin={HEIGHT_LIMITS.min} aria-valuemax={HEIGHT_LIMITS.max} tabindex="0" onpointerdown={onHeightPointerDown} onkeydown={onHeightKey}></span>
+            {#if live && selectedWidget && TALL_PIECES.has(selectedWidget.w.kind)}
+              <span class="resize-handle tall" role="slider" aria-label="Height" title="Drag to make it taller or shorter" aria-orientation="vertical" aria-valuenow={Math.round(selBox.height / scale / drawn)} aria-valuemin={heightLimits(selectedWidget.w.kind).min} aria-valuemax={heightLimits(selectedWidget.w.kind).max} tabindex="0" onpointerdown={onHeightPointerDown} onkeydown={onHeightKey}></span>
             {/if}
           </div>
         {/if}
-        {#if selBox && selectedWidget && (live || setupOpen) && !dragging && !panTool && !spaceDown}
-          {@const w = selectedWidget.w}
+        {#if selBox && barWidget && (live || setupOpen) && !dragging && !panTool && !spaceDown}
+          {@const w = barWidget}
           <QuickBar
             widget={w}
             hasEvent={stationView !== null && eventOf(stationView, w) !== null}
@@ -813,7 +850,9 @@
             scheme={appTheme.scheme}
             onTone={(exprSrc) => void run({ kind: "set_prop", node: w.node, prop: "tone", exprSrc }).then((err) => (notice = err))}
             onEvent={() => onEvent?.(w)}
-            onProps={(changes) => void change(w, changes, "Set up the PDF viewer")}
+            onProps={(changes) => void change(w, changes, "Change the size")}
+            cols={gridCols}
+            shown={screenGroup(bp.width)}
             onRemove={() => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err))}
           >
             {#if inGrid && span}
@@ -832,7 +871,7 @@
           </div>
         {/if}
         {#if dragging === "height" && selBox && resizeHeight !== null}
-          <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{resizeHeight * scale}px">
+          <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{resizeHeight * drawn * scale}px">
             <span class="sel-label">{resizeHeight} px tall</span>
           </div>
         {/if}
@@ -842,7 +881,7 @@
       </div>
     </div>
 
-    {#if stationView && stationView.widgets.length === 0 && !readOnly && !dragging}
+    {#if stationView && stationView.widgets.length === 0 && !readOnly && !dragging && !allScreens}
       <BlankScreen {live} onPiece={addPiece} onFill={isBlank(stationView) ? onFill : undefined} />
     {/if}
     {#if previewOn && ir}

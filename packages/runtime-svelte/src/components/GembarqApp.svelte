@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { AlertView, GembarqRuntime, ToastMessage } from "@gembarq/runtime-core";
   import { FileDropZoneRegistry } from "../drop-hit-test.js";
+  import { provideScale, watchScale } from "../scale.js";
   import AlertDialog from "./AlertDialog.svelte";
   import ToastStack from "./ToastStack.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
@@ -14,6 +15,8 @@
     designMode?: boolean;
     /** Optional OS drop hit-test registry shared with Tauri window drop events. */
     dropRegistry?: FileDropZoneRegistry;
+    /** Draws the app this much larger or smaller than the screen alone asks for (A-58). */
+    zoom?: number;
   }
 
   let {
@@ -21,7 +24,14 @@
     trustLevel = "verified",
     designMode = false,
     dropRegistry = new FileDropZoneRegistry(),
+    zoom = 1,
   }: Props = $props();
+
+  let rootEl = $state<HTMLElement | undefined>(undefined);
+  let screen = $state(1);
+  const scale = $derived(Math.round(screen * zoom * 100) / 100);
+  provideScale(() => scale);
+  $effect.pre(() => (rootEl ? watchScale(rootEl, (s) => (screen = s)) : undefined));
 
   let rev = $state(0);
   let toasts = $state<ToastMessage[]>([]);
@@ -63,7 +73,7 @@
   }
 </script>
 
-<div class="gembarq-root" data-gembarq-theme={theme} data-station={stationDef?.name ?? ""}>
+<div class="gembarq-root" bind:this={rootEl} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-station={stationDef?.name ?? ""}>
   {#if trustLevel === "dev_unsigned"}
     <div class="gembarq-trust-pill" role="status" data-testid="trust-pill">
       <span aria-hidden="true">⚠</span>

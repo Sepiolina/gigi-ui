@@ -154,7 +154,7 @@ station $S {
   layout {
     Grid(cols: 12, gap: 16, padding: 24) {
       Heading(text: "Items", span: 12)
-      DataTable#list(rows: local.items, row_key: "id", height: 300, span: { sm: 12, lg: 7 }) {
+      DataTable#list(rows: local.items, row_key: "id", fill: true, span: { sm: 12, lg: 7 }) {
         Column(title: "ID", value: row.id, width: 120)
         Column(title: "Name", value: row.name)
         Column(title: "Qty", value: "{row.qty}", width: 80, align: "right")

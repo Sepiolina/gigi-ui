@@ -342,8 +342,8 @@ export const GUIDES: readonly Guide[] = [
         id: "window",
         title: "Choose the window size",
         body: [
-          "To see your app as that PC will show it, pick its size under “Fits here” in the Preview.",
-          "Each PC can open Gembarq Instancer at its own size. In its instancer.toml, add a line [window] with width = 1024 and height = 768 below it, or maximized = true to fill the screen. With kiosk = true at the top of the file it covers the whole screen.",
+          "All screens above the layout shows your app on every size at once and says what does not fit. To try it out as that PC will show it, pick its size under “Fits here” in the Preview.",
+          "Each PC can open Gembarq Instancer at its own size. In its instancer.toml, add a line [window] with width = 1024 and height = 768 below it, or maximized = true to fill the screen. With kiosk = true at the top of the file it covers the whole screen. If operators read it from further away, zoom = 125 below [window] draws everything a quarter larger.",
         ],
       },
     ],

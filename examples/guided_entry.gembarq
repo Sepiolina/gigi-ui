@@ -138,7 +138,7 @@ station Receive {
         span: 12,
       )
       Button#save(text: "Save receipt", variant: Variant.Primary, span: 12)
-      DataTable#log(span: 12, rows: local.received, row_key: "po", height: 260) {
+      DataTable#log(span: 12, rows: local.received, row_key: "po", fill: true) {
         Column(title: "PO", value: row.po, width: 140)
         Column(title: "Part", value: row.part)
         Column(title: "Qty", value: "{row.qty}", width: 90)

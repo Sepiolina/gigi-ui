@@ -2,6 +2,8 @@
   import type { IrWidget } from "@gembarq/ir-types";
   import type { GembarqRuntime, RuntimeValue } from "@gembarq/runtime-core";
   import { isRecordValue } from "@gembarq/runtime-core";
+  import { fillWindow, type HeightRule } from "../fill-window.js";
+  import { useScale } from "../scale.js";
   import { computeVirtualWindow } from "../virtualize.js";
   import { asNumber, asText, enumVariantLower } from "../widget-utils.js";
 
@@ -10,11 +12,15 @@
     runtime: GembarqRuntime;
     rev: number;
     designMode: boolean;
+    rule: HeightRule;
   }
 
-  let { widget, runtime, rev, designMode }: Props = $props();
+  let { widget, runtime, rev, designMode, rule }: Props = $props();
 
-  const ROW_HEIGHT = 38;
+  const scale = useScale();
+  /** As in themes.css. */
+  const rowHeight = $derived(38 * scale());
+  let shownHeight = $state(0);
   let scrollTop = $state(0);
 
   let rows = $derived.by(() => {
@@ -23,12 +29,7 @@
     return Array.isArray(raw) ? raw : [];
   });
 
-  let heightPx = $derived.by(() => {
-    void rev;
-    return widget.props["height"]
-      ? asNumber(runtime.evalPureExpr(widget.props["height"]), 360)
-      : 360;
-  });
+  let heightPx = $derived(shownHeight || ("px" in rule ? rule.px : 360));
 
   let rowKeyField = $derived.by(() => {
     void rev;
@@ -38,7 +39,7 @@
   let columns = $derived(widget.children.filter((c) => c.kind === "Column"));
 
   let windowSlice = $derived(
-    computeVirtualWindow(rows.length, ROW_HEIGHT, heightPx, scrollTop, 6),
+    computeVirtualWindow(rows.length, rowHeight, heightPx, scrollTop, 6),
   );
 
   let visibleRows = $derived(rows.slice(windowSlice.startIndex, windowSlice.endIndex));
@@ -61,9 +62,10 @@
   }
 </script>
 
+<div class="gembarq-fill-slot" use:fillWindow={rule}>
 <div
   class="gembarq-table-wrap"
-  style={`height:${heightPx}px;`}
+  bind:clientHeight={shownHeight}
   data-widget-kind="DataTable"
   data-widget-name={widget.name ?? undefined}
   onscroll={handleScroll}
@@ -74,7 +76,7 @@
         {#each columns as col (col.id)}
           {@const title = col.props["title"] ? asText(runtime.evalPureExpr(col.props["title"])) : ""}
           {@const width = col.props["width"] ? asNumber(runtime.evalPureExpr(col.props["width"]), 0) : 0}
-          <th style={width > 0 ? `width:${width}px;` : undefined}>{title}</th>
+          <th style={width > 0 ? `width:calc(${width}px * var(--gembarq-scale));` : undefined}>{title}</th>
         {/each}
       </tr>
     </thead>
@@ -109,4 +111,5 @@
       {/if}
     </tbody>
   </table>
+</div>
 </div>
