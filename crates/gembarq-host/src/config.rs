@@ -31,6 +31,8 @@ pub struct InstancerConfig {
     pub instancer_id: String,
     /// Fullscreen kiosk mode (used by the Tauri shell).
     pub kiosk: bool,
+    /// How large the program's window opens when it is not a kiosk.
+    pub window: WindowConfig,
     /// Where the package comes from.
     pub package: PackageConfig,
     /// Trust policy.
@@ -123,6 +125,51 @@ pub struct ProfileConfig {
     pub proxy: Option<String>,
 }
 
+/// `[window]` section (A-56): the size the program's window opens with on this PC.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields, default)]
+pub struct WindowConfig {
+    /// Width in pixels, before the system's scaling.
+    pub width: u32,
+    /// Height in pixels, before the system's scaling.
+    pub height: u32,
+    /// Opens filling the screen, with the title bar and the taskbar in reach.
+    pub maximized: bool,
+}
+
+impl WindowConfig {
+    /// Smallest width and height a window can be asked to open with.
+    pub const SMALLEST: (u32, u32) = (480, 360);
+
+    fn check(self) -> Result<Self, ConfigError> {
+        let (w, h) = Self::SMALLEST;
+        if !(w..=16_384).contains(&self.width) || !(h..=16_384).contains(&self.height) {
+            return Err(ConfigError(format!(
+                "[window] {} x {} is not a usable size: use at least {w} x {h}",
+                self.width, self.height
+            )));
+        }
+        Ok(self)
+    }
+
+    /// The size to open with on a screen that is `screen` large: never larger than the screen.
+    #[must_use]
+    pub fn fitted(self, screen: Option<(f64, f64)>) -> (f64, f64) {
+        let (w, h) = (f64::from(self.width), f64::from(self.height));
+        screen.map_or((w, h), |(sw, sh)| (w.min(sw), h.min(sh)))
+    }
+}
+
+impl Default for WindowConfig {
+    fn default() -> Self {
+        Self {
+            width: 1280,
+            height: 800,
+            maximized: false,
+        }
+    }
+}
+
 /// `[watch]` section.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WatchConfig {
@@ -138,6 +185,8 @@ struct RawConfig {
     instancer_id: String,
     #[serde(default)]
     kiosk: bool,
+    #[serde(default)]
+    window: WindowConfig,
     package: RawPackage,
     trust: RawTrust,
     #[serde(default)]
@@ -379,6 +428,7 @@ impl InstancerConfig {
         Ok(Self {
             instancer_id: raw.instancer_id,
             kiosk: raw.kiosk,
+            window: raw.window.check()?,
             package,
             trust,
             config: raw.config,
@@ -482,6 +532,27 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
         assert_eq!(mes.headers["X-Api-Key"], "env:GEMBARQ_MES_KEY");
         assert!(c.watch.allowed_dirs.contains_key("drop_dir"));
         assert_eq!(c.config_json()["refresh_every"], "5s");
+    }
+
+    #[test]
+    fn window_size_is_optional_checked_and_fits_the_screen() {
+        let base = Path::new("/etc/gembarq");
+        let with =
+            |section: &str| InstancerConfig::parse(&format!("{RFC_EXAMPLE}\n{section}"), base);
+        assert_eq!(with("").unwrap().window, WindowConfig::default());
+
+        // What is left out keeps its standard value.
+        let c = with("[window]\nwidth = 1920\nmaximized = true")
+            .unwrap()
+            .window;
+        assert_eq!((c.width, c.height, c.maximized), (1920, 800, true));
+        assert_eq!(c.fitted(Some((1024.0, 740.0))), (1024.0, 740.0));
+        assert_eq!(c.fitted(Some((2560.0, 1400.0))), (1920.0, 800.0));
+        assert_eq!(c.fitted(None), (1920.0, 800.0));
+
+        let err = with("[window]\nheight = 80").unwrap_err().to_string();
+        assert!(err.contains("at least 480 x 360"), "{err}");
+        assert!(with("[window]\nwide = 900").is_err());
     }
 
     #[test]

@@ -14,7 +14,20 @@ const PIECE = 256 * 1024;
 export const MIN_SCALE = 0.25;
 export const MAX_SCALE = 8;
 
+/** What the zoom follows when the space changes. */
 export type Fit = "width" | "page";
+/** How a document opens: `auto` picks one of the two for the space there is, each time it changes. */
+export type StartFit = Fit | "auto";
+
+/**
+ * The fit `auto` picks: a whole page where it stays readable (three quarters of the real size) or
+ * where filling the width would hardly make it larger, else the width.
+ */
+export function autoFit(box: { readonly width: number; readonly height: number }, page: { readonly width: number; readonly height: number }): Fit {
+  const wide = box.width / page.width;
+  const whole = Math.min(wide, box.height / page.height);
+  return whole >= 0.75 || whole >= wide * 0.85 ? "page" : "width";
+}
 
 /** Where the bytes come from. */
 export interface PdfBytes {
@@ -83,7 +96,9 @@ export class PdfDocumentView {
   private readonly pinch: pdfjs.TouchManager;
   private readonly resize: ResizeObserver;
   private task: pdfjs.PDFDocumentLoadingTask | null = null;
-  private fit: Fit | null = "width";
+  private fit: StartFit | null = "auto";
+  /** The fit a double press and Ctrl+0 go back to. */
+  private startFit: StartFit = "auto";
   private firstPage = 1;
   private wheel = 1;
   private query = "";
@@ -133,7 +148,7 @@ export class PdfDocumentView {
       this.on.opened(this.viewer.pagesCount);
     });
     this.bus.on("pagechanging", (e: { pageNumber: number }) => this.on.page(e.pageNumber));
-    this.bus.on("scalechanging", (e: { scale: number }) => this.on.scale(e.scale, this.fit));
+    this.bus.on("scalechanging", (e: { scale: number }) => this.on.scale(e.scale, this.fitNow()));
     const count = (m: { current: number; total: number } | undefined, searching: boolean) =>
       this.on.found({ current: m?.current ?? 0, total: m?.total ?? 0, searching });
     this.bus.on("updatefindmatchescount", (e: { matchesCount: { current: number; total: number } }) => count(e.matchesCount, false));
@@ -143,10 +158,10 @@ export class PdfDocumentView {
   }
 
   /** Opens a document, starting at `page`. The one before it goes away. */
-  async open(bytes: PdfBytes, page: number, fit: Fit): Promise<void> {
+  async open(bytes: PdfBytes, page: number, fit: StartFit): Promise<void> {
     await this.close();
     this.firstPage = page;
-    this.fit = fit;
+    this.fit = this.startFit = fit;
     let task: pdfjs.PDFDocumentLoadingTask | null = null;
     const fail = (message: string): void => {
       if (this.stop.signal.aborted || (task !== null && this.task !== task)) return;
@@ -213,16 +228,30 @@ export class PdfDocumentView {
 
   // --- Zoom ---
 
-  setFit(fit: Fit): void {
+  /** Back to how the document opened. */
+  resetFit(): void {
+    this.setFit(this.startFit);
+  }
+
+  setFit(fit: StartFit): void {
     this.fit = fit;
     const { page } = this;
     this.applyFit();
     // The whole page means this one, not the end of one and the start of the next.
-    if (fit === "page" && this.viewer.pagesCount > 0) this.viewer.scrollPageIntoView({ pageNumber: page });
+    if (this.fitNow() === "page" && this.viewer.pagesCount > 0) this.viewer.scrollPageIntoView({ pageNumber: page });
+  }
+
+  /** The fit in use, with `auto` worked out for the open page and the space there is. */
+  private fitNow(): Fit | null {
+    if (this.fit !== "auto") return this.fit;
+    const view = this.viewer.pagesCount > 0 ? this.viewer.getPageView(this.page - 1) : undefined;
+    if (!view) return "width";
+    return autoFit({ width: this.box.clientWidth, height: this.box.clientHeight }, { width: view.width / view.scale, height: view.height / view.scale });
   }
 
   private applyFit(): void {
-    if (this.fit) this.viewer.currentScaleValue = this.fit === "width" ? "page-width" : "page-fit";
+    const fit = this.fitNow();
+    if (fit) this.viewer.currentScaleValue = fit === "width" ? "page-width" : "page-fit";
   }
 
   /** Keeps a fitted page fitted when the box changes size; a chosen zoom stays. */
@@ -350,7 +379,7 @@ export class PdfDocumentView {
       "dblclick",
       (e) => {
         if (this.fit) this.zoomBy(2, [e.clientX, e.clientY], 0);
-        else this.setFit("width");
+        else this.resetFit();
       },
       { signal },
     );

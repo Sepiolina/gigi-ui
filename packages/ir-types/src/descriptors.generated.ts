@@ -1499,16 +1499,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "fit": {
           "ty": "String",
           "required": false,
-          "default": "width",
+          "default": "auto",
           "writes": false,
-          "doc": "How a document opens: \"width\" fills the width, \"page\" shows a whole page."
+          "doc": "How a document opens: \"auto\" shows a whole page where it stays readable and fills the width on smaller screens, \"width\" always fills the width, \"page\" always shows a whole page."
         },
         "height": {
           "ty": "Int",
           "required": false,
-          "default": 640,
+          "default": null,
           "writes": false,
-          "doc": "Height in pixels."
+          "doc": "A fixed height in pixels, the same on every screen. It is used instead of size."
         },
         "page": {
           "ty": "Int",
@@ -1516,6 +1516,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "default": null,
           "writes": true,
           "doc": "Page shown, from 1. Bind it to turn pages from events and to know the page the operator is on."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it. Without it the viewer fills what is left of the window."
         },
         "src": {
           "ty": "String",

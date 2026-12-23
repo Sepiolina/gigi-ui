@@ -25,11 +25,11 @@ class FakeView {
   ) {
     views.push(this);
   }
-  async open(bytes: PdfBytes, first: number, fit: "width" | "page"): Promise<void> {
+  async open(bytes: PdfBytes, first: number, fit: "width" | "page" | "auto"): Promise<void> {
     const head = new TextDecoder().decode(await bytes.read(0, 5));
     this.opened.push({ size: bytes.size, first, fit, head });
     this.page = first;
-    this.on.scale(1, fit);
+    this.on.scale(1, fit === "page" ? "page" : "width");
     this.on.opened(this.pages);
   }
   close(): Promise<void> {
@@ -48,6 +48,9 @@ class FakeView {
   }
   setFit(f: "width" | "page"): void {
     this.calls.push(`fit ${f}`);
+  }
+  resetFit(): void {
+    this.calls.push("start fit");
   }
   realSize(): void {
     this.calls.push("real");
@@ -115,7 +118,7 @@ describe("which document a PdfView shows (A-56)", () => {
 describe("PdfView (A-56)", () => {
   it("opens the document of the app and tells the app how many pages it has", async () => {
     const v = await start();
-    expect(v.opened).toEqual([{ size: PDF.length, first: 1, fit: "width", head: "%PDF-" }]);
+    expect(v.opened).toEqual([{ size: PDF.length, first: 1, fit: "auto", head: "%PDF-" }]);
     expect(local("pages")).toBe(4);
     expect(screen.getByText("of 4")).toBeTruthy();
     expect((screen.getByRole("button", { name: "Previous page" }) as HTMLButtonElement).disabled).toBe(true);
@@ -165,7 +168,7 @@ describe("PdfView (A-56)", () => {
     const box = document.querySelector(".gembarq-pdf-box")!;
     await fireEvent.keyDown(box, { key: "+", ctrlKey: true });
     await fireEvent.keyDown(box, { key: "0", ctrlKey: true });
-    expect(v.calls).toEqual(["zoom 1", "zoom -1", "fit page", "rotate", "zoom 1", "fit width"]);
+    expect(v.calls).toEqual(["zoom 1", "zoom -1", "fit page", "rotate", "zoom 1", "start fit"]);
     await fireEvent.keyDown(box, { key: "f", ctrlKey: true });
     const find = screen.getByRole("textbox", { name: "Find in this document" });
     await fireEvent.input(find, { target: { value: "hinge" } });

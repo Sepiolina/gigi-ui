@@ -132,8 +132,9 @@ refer to it. Arguments are `name: value`.
   `Panel(title)`, `Tabs { Tab(title, key) }`.
 - **Show:** `Heading`, `Text`, `StatusBanner(text, tone, size)`, `Badge`, `KeyValue(items: [{ label,
   value }])`, `ProgressBar`, `Image`, `Spacer`, `LogView`.
-- **PDFs:** `PdfView#wi(src: "wi/{local.part}.pdf", page: local.page, fit: "width" | "page", height)`
-  shows a PDF that operators zoom, drag and search. `src` names a file in the `assets` folder next
+- **PDFs:** `PdfView#wi(src: "wi/{local.part}.pdf", page: local.page, size: Size.Medium)`
+  shows a PDF that operators zoom, drag and search. Leave `size` out and it fills the rest of the
+  window on every screen; `height` sets pixels. `fit: "width" | "page"` overrides how it opens. `src` names a file in the `assets` folder next
   to the app, which is packed with it (`Image(src)` reads it too); `file: local.doc` shows a `File?`
   from a server or a file dialog instead. `page` is a two-way binding. Triggers:
   `on wi.opened(pages)`, `on wi.page_changed(page)`, `on wi.failed(message)`.

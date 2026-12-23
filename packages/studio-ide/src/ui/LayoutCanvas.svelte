@@ -36,6 +36,9 @@
   import PopButton from "./PopButton.svelte";
   import ThemeGrid from "./ThemeGrid.svelte";
   import BlankScreen from "./BlankScreen.svelte";
+  import ScreenSizeMenu from "./ScreenSizeMenu.svelte";
+  import { DRAG_HEIGHT, HEIGHT_LIMITS, setViewerHeight } from "../model/viewer-setup.js";
+  import { setProps, type PropChange } from "../model/set-props.js";
   import QuickBar from "./QuickBar.svelte";
   import ProblemDot from "./ProblemDot.svelte";
   import { getProblemsCtx } from "./problems-ctx.js";
@@ -345,10 +348,15 @@
   /** What the quick bar must not cover: every other widget the author can click. */
   let otherBoxes = $state.raw<Rect[]>([]);
   let barSize = $state({ width: 360, height: 38 });
+  /** The set-up panel of a PDF viewer is open (A-56): several choices are made in a row there. */
+  let setupOpen = $state(false);
+  let barWas = { left: 0, top: 0 };
   const barAt = $derived.by(() => {
     if (!selBox) return { left: 0, top: 0 };
+    // Each choice changes the piece's size; the panel under the pointer stays where it is.
+    if (setupOpen) return barWas;
     const picked = { left: selBox.left, top: selBox.top, right: selBox.left + selBox.width, bottom: selBox.top + selBox.height };
-    return barSpot(picked, otherBoxes, { width: barSize.width || 360, height: barSize.height || 38 }, { width: bp.width * scale, height: bp.height * scale });
+    return (barWas = barSpot(picked, otherBoxes, { width: barSize.width || 360, height: barSize.height || 38 }, { width: bp.width * scale, height: bp.height * scale }));
   });
 
   function measureOthers(picked: WidgetView): void {
@@ -402,12 +410,14 @@
   type Pending =
     | { kind: "move"; w: WidgetView; x: number; y: number }
     | { kind: "insert"; item: PaletteItem; x: number; y: number }
-    | { kind: "resize"; w: WidgetView; grid: HTMLElement; widgetLeft: number; cols: number };
+    | { kind: "resize"; w: WidgetView; grid: HTMLElement; widgetLeft: number; cols: number }
+    | { kind: "height"; w: WidgetView; top: number };
   let pending: Pending | null = null;
-  let dragging = $state<"move" | "insert" | "resize" | null>(null);
+  let dragging = $state<"move" | "insert" | "resize" | "height" | null>(null);
   type Target = { parent: NodeRef; parentPath: string; index: number; indicator: Box; empty: boolean };
   let target = $state.raw<Target | null>(null);
   let resizeSpan = $state<number | null>(null);
+  let resizeHeight = $state<number | null>(null);
   let notice = $state<string | null>(null);
 
   function rootTarget(): { el: HTMLElement; ref: NodeRef } | null {
@@ -555,6 +565,31 @@
     listen();
   }
 
+  /** Drags the lower edge of a piece with a height of its own (A-56). */
+  function onHeightPointerDown(e: PointerEvent): void {
+    if (e.button !== 0 || !live || !selectedWidget) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const el = elFor(selectedWidget.id);
+    if (!el) return;
+    pending = { kind: "height", w: selectedWidget.w, top: el.getBoundingClientRect().top };
+    dragging = "height";
+    listen();
+  }
+
+  function onHeightKey(e: KeyboardEvent): void {
+    const step = e.key === "ArrowDown" ? 20 : e.key === "ArrowUp" ? -20 : 0;
+    const el = selectedWidget && live ? elFor(selectedWidget.id) : null;
+    if (!step || !el || !selectedWidget) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void change(selectedWidget.w, setViewerHeight(selectedWidget.w, el.offsetHeight + step), "Change the height");
+  }
+
+  async function change(w: WidgetView, changes: readonly PropChange[], title: string): Promise<void> {
+    if (changes.length > 0) notice = await setProps(store, run, w.node, changes, title);
+  }
+
   function listen(): void {
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp, { once: true });
@@ -572,6 +607,10 @@
       resizeSpan = Math.max(1, Math.min(p.cols, Math.round((e.clientX - p.widgetLeft + gap) / (colW + gap))));
       return;
     }
+    if (p.kind === "height") {
+      resizeHeight = Math.min(HEIGHT_LIMITS.max, Math.max(HEIGHT_LIMITS.min, Math.round((e.clientY - p.top) / scale / 10) * 10));
+      return;
+    }
     if (!dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) return;
     dragging = p.kind;
     target = hitTest(e.clientX, e.clientY, p.kind === "move" ? p.w : null);
@@ -583,15 +622,21 @@
     const t = target;
     const kind = dragging;
     const cols = resizeSpan;
+    const tall = resizeHeight;
     pending = null;
     dragging = null;
     target = null;
     resizeSpan = null;
+    resizeHeight = null;
     if (p?.kind === "insert" && !kind) {
       await addItem(p.item);
       return;
     }
     if (!p || !kind) return;
+    if (p.kind === "height") {
+      if (tall !== null) await change(p.w, setViewerHeight(p.w, tall), "Change the height");
+      return;
+    }
     let cmd: EditCommand | null = null;
     if (p.kind === "resize" && cols !== null) {
       const cur = parseSpan(p.w.props.find((q) => q.name === "span")?.exprSrc ?? null) ?? {};
@@ -661,6 +706,7 @@
         <button role="radio" aria-checked={bp.id === b.id} class:active={bp.id === b.id} title="Screen size {b.label}" onclick={() => (bp = b)}>{b.label}</button>
       {/each}
     </div>
+    <ScreenSizeMenu current={bp} onPick={(b) => (bp = b)} />
     <div class="zoom-ctl" role="group" aria-label="Zoom">
       <button class="icon-btn small" aria-label="Zoom out" title="Zoom out (Ctrl+−, or Ctrl+wheel)" disabled={scale <= ZOOM_STEPS[0]!} onclick={() => zoomBy(-1)}>−</button>
       <button
@@ -720,6 +766,7 @@
           style:height="{bp.height}px"
           style:transform="scale({scale})"
           data-breakpoint={bp.id}
+          data-gembarq-window
           onpointerdowncapture={onFramePointerDown}
           role="presentation"
         >
@@ -747,21 +794,26 @@
             {#if inGrid && live}
               <span class="resize-handle" role="slider" aria-label="Resize span" aria-valuenow={span ? effectiveSpan(bp.width, span) : 12} aria-valuemin={1} aria-valuemax={12} tabindex="-1" onpointerdown={onResizePointerDown}></span>
             {/if}
+            {#if live && selectedWidget && DRAG_HEIGHT.has(selectedWidget.w.kind)}
+              <span class="resize-handle tall" role="slider" aria-label="Height" title="Drag to make it taller or shorter" aria-orientation="vertical" aria-valuenow={Math.round(selBox.height / scale)} aria-valuemin={HEIGHT_LIMITS.min} aria-valuemax={HEIGHT_LIMITS.max} tabindex="0" onpointerdown={onHeightPointerDown} onkeydown={onHeightKey}></span>
+            {/if}
           </div>
         {/if}
-        {#if selBox && selectedWidget && live && !dragging && !panTool && !spaceDown}
+        {#if selBox && selectedWidget && (live || setupOpen) && !dragging && !panTool && !spaceDown}
           {@const w = selectedWidget.w}
           <QuickBar
             widget={w}
             hasEvent={stationView !== null && eventOf(stationView, w) !== null}
             left={barAt.left}
             top={barAt.top}
+            bind:setupOpen
             bind:width={barSize.width}
             bind:height={barSize.height}
             onWords={(prop, exprSrc) => void run({ kind: "set_prop", node: w.node, prop, exprSrc }).then((err) => (notice = err))}
             scheme={appTheme.scheme}
             onTone={(exprSrc) => void run({ kind: "set_prop", node: w.node, prop: "tone", exprSrc }).then((err) => (notice = err))}
             onEvent={() => onEvent?.(w)}
+            onProps={(changes) => void change(w, changes, "Set up the PDF viewer")}
             onRemove={() => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err))}
           >
             {#if inGrid && span}
@@ -777,6 +829,11 @@
         {#if dragging === "resize" && selBox && resizeSpan !== null}
           <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
             <span class="sel-label">span {resizeSpan}</span>
+          </div>
+        {/if}
+        {#if dragging === "height" && selBox && resizeHeight !== null}
+          <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{resizeHeight * scale}px">
+            <span class="sel-label">{resizeHeight} px tall</span>
           </div>
         {/if}
         {#if target}

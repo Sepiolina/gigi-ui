@@ -2,7 +2,7 @@
 source: crates/gembarq-ir/tests/ir_golden.rs
 expression: doc
 ---
-digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
+digest: blake3:16e5fb9f38095cac1f269ca847e4140a1157263f9edb86a898707ab589fbaa18
 
 {
   "ir_version": 1,
@@ -441,10 +441,6 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
               "kind": "PdfView",
               "name": "instruction",
               "props": {
-                "height": {
-                  "op": "int",
-                  "value": 700
-                },
                 "span": {
                   "op": "record",
                   "fields": {
@@ -493,13 +489,13 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
               "children": [],
               "src": [
                 1545,
-                1696
+                1675
               ]
             }
           ],
           "src": [
             688,
-            1702
+            1681
           ]
         }
       ],
@@ -534,14 +530,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "name": "code"
               },
               "src": [
-                1753,
-                1774
+                1732,
+                1753
               ]
             }
           ],
           "src": [
-            1723,
-            1780
+            1702,
+            1759
           ]
         },
         {
@@ -572,14 +568,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": "A-100"
               },
               "src": [
-                1808,
-                1832
+                1787,
+                1811
               ]
             }
           ],
           "src": [
-            1786,
-            1838
+            1765,
+            1817
           ]
         },
         {
@@ -610,14 +606,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": "B-200"
               },
               "src": [
-                1867,
-                1891
+                1846,
+                1870
               ]
             }
           ],
           "src": [
-            1844,
-            1897
+            1823,
+            1876
           ]
         },
         {
@@ -650,8 +646,8 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "name": "pages"
               },
               "src": [
-                1999,
-                2022
+                1978,
+                2001
               ]
             },
             {
@@ -676,8 +672,8 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "numeric": null
               },
               "src": [
-                2029,
-                2060
+                2008,
+                2039
               ]
             },
             {
@@ -693,14 +689,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": ""
               },
               "src": [
-                2067,
-                2089
+                2046,
+                2068
               ]
             }
           ],
           "src": [
-            1903,
-            2095
+            1882,
+            2074
           ]
         },
         {
@@ -750,14 +746,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": true
               },
               "src": [
-                2168,
-                2193
+                2147,
+                2172
               ]
             }
           ],
           "src": [
-            2101,
-            2199
+            2080,
+            2178
           ]
         },
         {
@@ -790,8 +786,8 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": false
               },
               "src": [
-                2244,
-                2270
+                2223,
+                2249
               ]
             },
             {
@@ -819,8 +815,8 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 ]
               },
               "src": [
-                2277,
-                2330
+                2256,
+                2309
               ]
             },
             {
@@ -857,14 +853,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 }
               ],
               "src": [
-                2337,
-                2388
+                2316,
+                2367
               ]
             }
           ],
           "src": [
-            2205,
-            2394
+            2184,
+            2373
           ]
         },
         {
@@ -933,14 +929,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": 1
               },
               "src": [
-                2469,
-                2488
+                2448,
+                2467
               ]
             }
           ],
           "src": [
-            2400,
-            2494
+            2379,
+            2473
           ]
         },
         {
@@ -1009,14 +1005,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": 1
               },
               "src": [
-                2579,
-                2598
+                2558,
+                2577
               ]
             }
           ],
           "src": [
-            2500,
-            2604
+            2479,
+            2583
           ]
         },
         {
@@ -1061,8 +1057,8 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 }
               ],
               "src": [
-                2633,
-                2678
+                2612,
+                2657
               ]
             },
             {
@@ -1078,8 +1074,8 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": false
               },
               "src": [
-                2685,
-                2711
+                2664,
+                2690
               ]
             },
             {
@@ -1095,14 +1091,14 @@ digest: blake3:fad5bfde4a956e881f22f4978bd9098def2e37222e31d080701ee7ddd06e40ed
                 "value": 1
               },
               "src": [
-                2718,
-                2736
+                2697,
+                2715
               ]
             }
           ],
           "src": [
-            2610,
-            2742
+            2589,
+            2721
           ]
         }
       ]

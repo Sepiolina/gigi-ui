@@ -96,12 +96,13 @@ export function isIdentifier(s: string): boolean {
 /**
  * Splits Inspector rows into the ones shown up front (written, required or in `main`) and the
  * ones folded under "More", keeping each list's order. Empty settings of
- * `main` follow in the order `main` gives, most useful first.
+ * `main` follow in the order `main` gives, most useful first. Settings in `elsewhere` have a
+ * control of their own, so they are always under "More".
  */
-export function splitPropRows(rows: readonly PropRow[], main: readonly string[]): { main: PropRow[]; more: PropRow[] } {
+export function splitPropRows(rows: readonly PropRow[], main: readonly string[], elsewhere: readonly string[] = []): { main: PropRow[]; more: PropRow[] } {
   const up: PropRow[] = [];
   const more: PropRow[] = [];
-  for (const r of rows) (r.exprSrc !== null || r.required || main.includes(r.name) ? up : more).push(r);
+  for (const r of rows) (!elsewhere.includes(r.name) && (r.exprSrc !== null || r.required || main.includes(r.name)) ? up : more).push(r);
   const place = (r: PropRow): number => (r.exprSrc === null && !r.required ? main.indexOf(r.name) + 1 : 0);
   return { main: up.sort((a, b) => place(a) - place(b)), more };
 }

@@ -35,7 +35,8 @@
       return;
     }
     const step = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-    if (!step || !pop) return;
+    // In a box to type in, the arrows belong to it.
+    if (!step || !pop || (e.target instanceof HTMLInputElement && e.target.type !== "checkbox")) return;
     const items = [...pop.querySelectorAll<HTMLElement>("button:not(:disabled)")];
     e.preventDefault();
     items[(items.indexOf(document.activeElement as HTMLElement) + step + items.length) % items.length]?.focus();

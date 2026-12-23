@@ -809,10 +809,16 @@
 }
 
 /* PDF viewer (A-56). The page layers are styled in pdf/pdf-view.css. */
+/* fill-window.ts sets the height; this one is for the moment before it is known. */
+.gembarq-pdf-slot {
+  flex-shrink: 0;
+  height: var(--gembarq-fill, 560px);
+}
+
 .gembarq-pdf {
   display: flex;
   flex-direction: column;
-  height: var(--pdf-height, 640px);
+  height: var(--gembarq-fill, 560px);
   overflow: hidden;
   background: var(--gembarq-surface);
   border: 2px solid var(--gembarq-border);
@@ -1030,6 +1036,20 @@
   background: #fff;
   box-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
   overflow-wrap: anywhere;
+}
+
+.gembarq-pdf-mock[data-fit="width"] .gembarq-pdf-paper {
+  width: 100%;
+}
+
+.gembarq-pdf-mock[data-fit="page"] {
+  padding-bottom: 16px;
+}
+
+.gembarq-pdf-mock[data-fit="page"] .gembarq-pdf-paper {
+  width: auto;
+  max-width: 100%;
+  aspect-ratio: 1 / 1.414;
 }
 
 .gembarq-pdf-paper i {

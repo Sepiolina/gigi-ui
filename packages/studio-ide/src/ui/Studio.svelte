@@ -29,6 +29,7 @@
   import { ancestorKeys, addableToApp, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
   import EventSheet from "./EventSheet.svelte";
+  import { setProps } from "../model/set-props.js";
   import Inspector from "./Inspector.svelte";
   import LayoutCanvas from "./LayoutCanvas.svelte";
   import PreviewPane from "./PreviewPane.svelte";
@@ -1693,6 +1694,7 @@
             {selection}
             {readOnly}
             {run}
+            setProps={(node, changes, title) => (store ? setProps(store, run, node, changes, title) : Promise.resolve("No file is open."))}
             onAskHelper={helperReady ? (ev, scope) => openHelper(ev.span, scope === "app" ? null : scope, `on ${ev.triggerSrc}`) : undefined}
             {adding}
             onAdd={startAdd}

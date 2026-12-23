@@ -11,6 +11,8 @@
   import { TONED_WIDGETS, toneSwatches } from "../model/looks.js";
   import { assetProp } from "../model/assets.js";
   import AssetButton from "./AssetButton.svelte";
+  import type { PropChange } from "../model/set-props.js";
+  import ViewerSetup from "./ViewerSetup.svelte";
   import Icon from "./Icon.svelte";
   import PopButton from "./PopButton.svelte";
 
@@ -30,11 +32,15 @@
     onTone: (src: string | null) => void;
     onEvent: () => void;
     onRemove: () => void;
+    /** Changes several settings at once (the PDF viewer's size and view, A-56). */
+    onProps?: (changes: PropChange[]) => void;
+    /** The panel for that is open: the canvas keeps the bar where it is meanwhile. */
+    setupOpen?: boolean;
     /** More controls, before the remove button. */
     children?: Snippet;
   }
 
-  let { widget, hasEvent, left, top, width = $bindable(0), height = $bindable(0), scheme = "dark", onWords, onTone, onEvent, onRemove, children }: Props = $props();
+  let { widget, hasEvent, left, top, width = $bindable(0), height = $bindable(0), scheme = "dark", onWords, onTone, onEvent, onRemove, onProps, setupOpen = $bindable(false), children }: Props = $props();
 
   const prop = $derived(wordsProp(widget.kind));
   const src = $derived(prop ? (widget.props.find((p) => p.name === prop)?.exprSrc ?? "") : "");
@@ -93,6 +99,12 @@
     />
   {/if}
   {#if asset}<AssetButton short kind={asset} src={widget.props.find((p) => p.name === "src")?.exprSrc ?? null} onPick={(s) => onWords("src", s)} />{/if}
+  {#if widget.kind === "PdfView" && onProps}
+    <PopButton label="Size and view" title="How tall it is and how a document opens" kind="btn quick-setup" panel="setup-panel" bind:open={setupOpen}>
+      {#snippet button()}<Icon name="sliders" size={14} />Size and view{/snippet}
+      <ViewerSetup {widget} onChange={onProps} />
+    </PopButton>
+  {/if}
   {#if event}
     <button class="quick-event" class:has={hasEvent} data-tour="quick-event" title={hasEvent ? "See what happens" : "Say what should happen"} onclick={onEvent}>
       <Icon name="events" size={14} />{event.label}

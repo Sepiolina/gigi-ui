@@ -64,16 +64,6 @@ export function styleControl(name: string, ty: string | undefined, kind?: string
   }
   if (kind === "Flex" && name === "align") return { kind: "choice", look: "plain", options: ALIGN };
   if ((kind === "Text" || kind === "Heading") && name === "align") return { kind: "choice", look: "plain", options: TEXT_ALIGN };
-  if (kind === "PdfView" && name === "fit") {
-    return {
-      kind: "choice",
-      look: "plain",
-      options: [
-        { label: "Full width", src: '"width"', glyph: "↔" },
-        { label: "Whole page", src: '"page"', glyph: "▯" },
-      ],
-    };
-  }
   if (kind === "Flex" && name === "justify") return { kind: "choice", look: "plain", options: JUSTIFY };
   if ((name === "gap" || name === "padding") && bare === "Int") {
     return { kind: "space", options: SPACE.map((n) => ({ label: String(n), src: String(n) })) };

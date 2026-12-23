@@ -8,7 +8,7 @@ pub mod commands;
 
 use std::sync::{Arc, OnceLock};
 
-use gembarq_host::config::InstancerConfig;
+use gembarq_host::config::{InstancerConfig, WindowConfig};
 use gembarq_host::instancer::BootOptions;
 use gembarq_host::logging::{
     CATEGORIES, LogConfig, LogFormat, LogLevel, format_line, target_of, utc_timestamp,
@@ -26,7 +26,7 @@ pub const PLUGIN_NAME: &str = "gembarq-host";
 /// The `gembarq-host` plugin around `host`.
 #[must_use]
 pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
-    let kiosk_path = host.options().config_path.clone();
+    let config_path = host.options().config_path.clone();
     tauri::plugin::Builder::new(PLUGIN_NAME)
         .invoke_handler(tauri::generate_handler![
             commands::boot,
@@ -78,8 +78,14 @@ pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
         .on_window_ready(move |window| {
             // Kiosk mode (§10.10): fullscreen. The page draws no title bar then (A-55), and the
             // window never has the system's (`decorations: false` in tauri.conf.json).
-            if InstancerConfig::load(&kiosk_path).is_ok_and(|c| c.kiosk) {
+            // Without a readable config the window keeps its standard size and shows the problem.
+            let Ok(config) = InstancerConfig::load(&config_path) else {
+                return;
+            };
+            if config.kiosk {
                 let _ = window.set_fullscreen(true);
+            } else {
+                size_window(&window, config.window);
             }
         })
         .on_event(|app, event| match event {
@@ -107,6 +113,29 @@ pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
             _ => {}
         })
         .build()
+}
+
+/// Opens the window with the size `[window]` in `instancer.toml` asks for (A-56), in the middle of
+/// the screen and never larger than it.
+fn size_window<R: Runtime>(window: &tauri::Window<R>, c: WindowConfig) {
+    let screen = window.current_monitor().ok().flatten().map(|m| {
+        let area = m.work_area();
+        let at = area.position.to_logical::<f64>(m.scale_factor());
+        let size = area.size.to_logical::<f64>(m.scale_factor());
+        (at, (size.width, size.height))
+    });
+    let (w, h) = c.fitted(screen.map(|(_, size)| size));
+    // A size asked for below the standard smallest one is meant.
+    let _ = window.set_min_size(Some(tauri::LogicalSize::new(w.min(800.0), h.min(600.0))));
+    let _ = window.set_size(tauri::LogicalSize::new(w, h));
+    // Not `center()`: that can still measure the window as it was before.
+    if let Some((at, (sw, sh))) = screen {
+        let (x, y) = (at.x + (sw - w) / 2.0, at.y + (sh - h) / 2.0);
+        let _ = window.set_position(tauri::LogicalPosition::new(x, y));
+    }
+    if c.maximized {
+        let _ = window.maximize();
+    }
 }
 
 static LOG_FORMAT: OnceLock<LogFormat> = OnceLock::new();

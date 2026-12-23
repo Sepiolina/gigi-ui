@@ -42,7 +42,6 @@ station Bench {
       PdfView#instruction(
         src: "wi/{local.part}.pdf",
         page: local.page,
-        height: 700,
         span: { sm: 12, md: 8, lg: 9 },
       )
     }

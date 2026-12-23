@@ -32,9 +32,9 @@ describe("guides (A-34)", () => {
 
   it("tick off signing steps from what Studio knows", () => {
     const g = guideById("sign_publish")!;
-    expect(stepsDone(g, empty, new Set())).toEqual([false, false, false, false, false]);
+    expect(stepsDone(g, empty, new Set())).toEqual([false, false, false, false, false, false]);
     const ctx = { ...empty, hasDoc: true, keys: 1, trustSaved: true, published: true };
-    expect(stepsDone(g, ctx, new Set(["station"]))).toEqual([true, true, true, true, true]);
+    expect(stepsDone(g, ctx, new Set(["station", "window"]))).toEqual([true, true, true, true, true, true]);
     expect(currentStep([true, false, true])).toBe(1);
     expect(currentStep([true, true])).toBe(1);
   });

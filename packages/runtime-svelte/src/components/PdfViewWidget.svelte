@@ -4,7 +4,8 @@
   import type { IrWidget } from "@gembarq/ir-types";
   import type { GembarqRuntime, RuntimeValue } from "@gembarq/runtime-core";
   import { documentSource, sourceKey } from "../pdf/source.js";
-  import type { Fit, PdfDocumentView } from "../pdf/viewer.js";
+  import { fillWindow, windowShare, type HeightRule } from "../fill-window.js";
+  import type { Fit, PdfDocumentView, StartFit } from "../pdf/viewer.js";
   import { asBool, asNumber, asText } from "../widget-utils.js";
 
   /**
@@ -34,9 +35,12 @@
   let src = $derived(asText(prop("src"), ""));
   let source = $derived(documentSource(prop("file"), src));
   let key = $derived(sourceKey(source));
-  let height = $derived(Math.max(160, asNumber(prop("height"), 640)));
+  let height = $derived<HeightRule>(widget.props["height"] ? { px: Math.max(160, asNumber(prop("height"), 640)) } : { share: windowShare(prop("size")) });
   let toolbar = $derived(asBool(prop("toolbar"), true));
-  let startFit = $derived<Fit>(asText(prop("fit"), "width") === "page" ? "page" : "width");
+  let startFit = $derived.by<StartFit>(() => {
+    const fit = asText(prop("fit"), "auto");
+    return fit === "width" || fit === "page" ? fit : "auto";
+  });
   let wantedPage = $derived(asNumber(read("page"), 1));
 
   let phase = $state<"empty" | "loading" | "open" | "failed">("empty");
@@ -45,6 +49,8 @@
   let page = $state(1);
   let scale = $state(1);
   let fit = $state<Fit | null>("width");
+  /** On Studio's canvas nothing is open, so the buttons show what the author chose. */
+  let shownFit = $derived<StartFit | null>(designMode ? startFit : fit);
   let large = $state(false);
   let finding = $state(false);
   let query = $state("");
@@ -209,7 +215,7 @@
     } else if ((ev.ctrlKey || ev.metaKey) && !ev.altKey && phase === "open") {
       if (ev.key === "+" || ev.key === "=") view?.zoomStep(1);
       else if (ev.key === "-") view?.zoomStep(-1);
-      else if (ev.key === "0") view?.setFit("width");
+      else if (ev.key === "0") view?.resetFit();
       else if (ev.key.toLowerCase() === "f" && toolbar) openFind();
       else return;
     } else return;
@@ -229,6 +235,8 @@
   <button type="button" class="gembarq-pdf-button {extra}" title={label} aria-label={label} aria-pressed={pressed} {disabled} {onclick}>{@render icon(d)}</button>
 {/snippet}
 
+<!-- The slot keeps its place in the layout while the viewer is shown larger. -->
+<div class="gembarq-pdf-slot" use:fillWindow={height}>
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <div
   class="gembarq-pdf"
@@ -236,7 +244,6 @@
   role="group"
   aria-label={src || "Document"}
   data-phase={designMode ? "design" : phase}
-  style={`--pdf-height:${height}px;`}
   onkeydown={onKey}
 >
   {#if toolbar}
@@ -263,8 +270,8 @@
           >{phase === "open" ? `${Math.round(scale * 100)}%` : "–"}</button
         >
         {@render button("Zoom in", "M12 5v14M5 12h14", () => view?.zoomStep(1), !ready)}
-        {@render button("Fill the width", "M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3", () => view?.setFit("width"), !ready, "", fit === "width")}
-        {@render button("Show the whole page", "M7 3h10v18H7zM10 8h4M10 12h4M10 16h4", () => view?.setFit("page"), !ready, "", fit === "page")}
+        {@render button("Fill the width", "M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3", () => view?.setFit("width"), !ready, "", shownFit === "width")}
+        {@render button("Show the whole page", "M7 3h10v18H7zM10 8h4M10 12h4M10 16h4", () => view?.setFit("page"), !ready, "", shownFit === "page")}
       </div>
       <div class="gembarq-pdf-group gembarq-pdf-end">
         {@render button("Turn the page a quarter", "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7", () => view?.rotate(), !ready, "gembarq-pdf-extra")}
@@ -305,7 +312,7 @@
 
   <div class="gembarq-pdf-stage">
     {#if designMode}
-      <div class="gembarq-pdf-mock" aria-hidden="true">
+      <div class="gembarq-pdf-mock" data-fit={startFit} aria-hidden="true">
         <div class="gembarq-pdf-paper">
           <strong>{designName}</strong>
           {#each [92, 78, 86, 60] as w (w)}<i style={`width:${w}%`}></i>{/each}
@@ -333,4 +340,5 @@
       {/if}
     {/if}
   </div>
+</div>
 </div>

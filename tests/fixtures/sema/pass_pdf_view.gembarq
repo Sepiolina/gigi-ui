@@ -25,7 +25,7 @@ station S {
 
   layout {
     PdfView#wi(src: "wi/{local.part}.pdf", file: local.doc, page: local.page, fit: "page", height: 500, toolbar: false)
-    PdfView(src: "wi/safety.pdf", page: 2)
+    PdfView(src: "wi/safety.pdf", page: 2, size: Size.Medium)
     Button#get(text: "Get")
     Text(text: local.message)
   }

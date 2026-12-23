@@ -115,6 +115,87 @@ test("two fingers zoom and one finger moves the page", async ({ page }) => {
   await expect.poll(() => sharpness(viewer, 1)).toBeGreaterThan(0.98);
 });
 
+/** The app's window in the Preview: how much of it the viewer takes, and whether it scrolls. */
+const fits = (viewer: Locator): Promise<{ height: number; left: number; scrolls: boolean }> =>
+  viewer.evaluate((el) => {
+    const page = document.documentElement;
+    const root = el.closest(".gembarq-root")!;
+    return { height: el.getBoundingClientRect().height, left: page.clientHeight - root.getBoundingClientRect().height, scrolls: page.scrollHeight > page.clientHeight };
+  });
+
+test("the viewer fills the window on every screen size, and opens to suit it", async ({ page }) => {
+  const { viewer } = await preview(page);
+  const pick = async (size: string): Promise<void> => {
+    await page.getByRole("button", { name: "Screen to try it on" }).click();
+    await page.getByRole("radio", { name: size }).click();
+  };
+  const heights: number[] = [];
+  for (const [size, fit] of [["1366 × 768", "width"], ["1920 × 1080", "page"], ["2560 × 1440", "page"]] as const) {
+    await pick(size);
+    // Not a pixel left over or too many, on any of them.
+    await expect.poll(async () => { const f = await fits(viewer); return [f.scrolls, Math.abs(f.left) <= 1]; }, { message: size }).toEqual([false, true]);
+    heights.push((await fits(viewer)).height);
+    const name = fit === "page" ? "Show the whole page" : "Fill the width";
+    await expect(viewer.getByRole("button", { name })).toHaveAttribute("aria-pressed", "true");
+    await shot(page, `6-screen-${size.replace(" × ", "x")}`);
+  }
+  expect(heights[0]!).toBeLessThan(heights[1]!);
+  expect(heights[1]!).toBeLessThan(heights[2]!);
+  // Stacked on a small screen little is left, so it gets half of the window and the app scrolls.
+  await pick("800 × 600");
+  await expect.poll(async () => (await fits(viewer)).height).toBeGreaterThanOrEqual(300);
+  await shot(page, "7-screen-800x600");
+  // A size of one's own.
+  await page.getByRole("button", { name: "Screen to try it on" }).click();
+  await page.getByRole("spinbutton", { name: "Width in pixels" }).fill("1600");
+  await page.getByRole("spinbutton", { name: "Height in pixels" }).fill("900");
+  await page.getByRole("button", { name: "Use this size" }).click();
+  await expect.poll(() => viewer.evaluate(() => [innerWidth, innerHeight])).toEqual([1600, 900]);
+});
+
+test("size and view are set in one panel or by dragging, without typing", async ({ page }) => {
+  // Other pieces have a size too, so only the viewer's own settings are read.
+  const settings = async (): Promise<string> => /PdfView#instruction\([^)]*\)/.exec(await text(page))?.[0] ?? "";
+  await page.goto("/?example=work_instructions");
+  await expect(page.getByRole("tree")).toBeVisible();
+  await page.getByRole("tree").getByText("PDF viewer #instruction", { exact: true }).click();
+  const widget = page.locator('.frame [data-widget-id] .gembarq-pdf');
+  const frame = (await page.locator(".frame").boundingBox())!;
+  const share = async (): Promise<number> => Math.round(((await widget.boundingBox())!.height / frame.height) * 100);
+  await page.getByRole("button", { name: "Size and view", exact: true }).click();
+  const panel = page.locator(".setup-panel");
+  await expect(panel.getByRole("radio", { name: "Fill" })).toBeChecked();
+  await shot(page, "8-size-and-view");
+
+  await panel.getByRole("radio", { name: "Half" }).click();
+  await expect.poll(settings).toContain("size: Size.Medium");
+  await expect.poll(share).toBe(50);
+  await panel.getByRole("radio", { name: "Whole page" }).click();
+  await expect.poll(settings).toContain('fit: "page"');
+  await panel.getByRole("spinbutton").fill("420");
+  await page.keyboard.press("Enter");
+  await expect.poll(settings).toContain("height: 420");
+  await expect.poll(settings).not.toContain("Size.Medium");
+  // Both went in one step, so one undo brings the share back.
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect.poll(settings).toContain("size: Size.Medium");
+  await expect.poll(settings).not.toContain("height: 420");
+
+  // The lower edge is dragged like a picture's.
+  await expect.poll(share).toBe(50);
+  const handle = page.getByRole("slider", { name: "Height" });
+  await expect(handle).toBeVisible();
+  const at = (await handle.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2, at.y - 60, { steps: 4 });
+  await shot(page, "9-drag-height");
+  await page.mouse.up();
+  await expect.poll(settings).toMatch(/height: \d+0\b/);
+  await expect.poll(settings).not.toContain("Size.Medium");
+});
+
 test("a PDF is added from this computer without typing its name", async ({ page }) => {
   await page.goto("/?example=work_instructions");
   await expect(page.getByRole("tree")).toBeVisible();
