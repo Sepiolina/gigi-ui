@@ -117,6 +117,8 @@ export interface PropDescriptor {
 export interface ParamDescriptor {
   readonly name: string;
   readonly ty: string;
+  /** May be left out of a call (A-54). */
+  readonly optional?: boolean;
 }
 
 export interface TriggerDescriptor {
@@ -164,6 +166,30 @@ export interface WidgetDescriptor {
   readonly noun?: NounDescriptor;
 }
 
+export type ThemeScheme = "dark" | "light";
+
+/** The four colours of one \`Tone\` (A-55), as \`#rrggbb\`. */
+export interface ToneColors {
+  readonly bg: string;
+  readonly border: string;
+  readonly text: string;
+  /** Strong fill under white text. */
+  readonly solid: string;
+}
+
+/** A look an app can choose with \`theme = "…"\` (A-55). */
+export interface ThemeDescriptor {
+  /** Name written in the app file. */
+  readonly id: string;
+  readonly label: string;
+  readonly doc: string;
+  readonly scheme: ThemeScheme;
+  /** Corner radius in pixels. */
+  readonly radius: number;
+  /** Colours by part (\`bg\`, \`surface\`, \`primary\`, …). */
+  readonly colors: Readonly<Record<string, string>>;
+}
+
 export interface DescriptorCatalog {
   readonly behaviors: Readonly<Record<string, BehaviorDescriptor>>;
   readonly singletons: Readonly<Record<string, string>>;
@@ -171,12 +197,49 @@ export interface DescriptorCatalog {
   readonly widgets: Readonly<Record<string, WidgetDescriptor>>;
   /** A trigger in plain words, \`{name}\` standing for the thing's noun (A-42). */
   readonly trigger_words: Readonly<Record<string, string>>;
+  /** Looks an app can choose, in the order Studio shows them (A-55). */
+  readonly themes: readonly ThemeDescriptor[];
+  /** Tone colours for dark and for light themes, keyed by lower-case tone name (A-55). */
+  readonly tones: Readonly<Record<ThemeScheme, Readonly<Record<string, ToneColors>>>>;
 }
 
 export const BUILTIN_DESCRIPTORS: DescriptorCatalog = ${descriptorsRaw};
 `;
 
 fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8");
+
+// The themes and tone colours (A-55) as custom properties for the renderer.
+{
+  const { themes, tones } = JSON.parse(descriptorsRaw);
+  const vars = (t) => [
+    `  color-scheme: ${t.scheme};`,
+    ...Object.entries(t.colors).map(([part, c]) => `  --gembarq-${part}: ${c};`),
+    `  --gembarq-radius: ${t.radius}px;`,
+    ...Object.entries(tones[t.scheme]).flatMap(([name, c]) =>
+      Object.entries(c).map(([part, v]) => `  --gembarq-tone-${name}-${part}: ${v};`),
+    ),
+  ];
+  const block = (selector, lines) => `${selector} {\n${lines.join("\n")}\n}\n`;
+  const standard = themes.find((t) => t.id === "industrial-dark");
+  const css = [
+    "/*\n * AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.\n * Generated from crates/gembarq-behaviors/descriptors/themes.json via `node scripts/codegen-ir.mjs`.\n */\n",
+    "/* The standard look, also for a theme name this version does not know. */",
+    block(".gembarq-root", vars(standard)),
+    ...themes.filter((t) => t !== standard).map((t) => block(`.gembarq-root[data-gembarq-theme="${t.id}"]`, vars(t))),
+    "/* A widget with a tone reads its colours from these four. */",
+    ...Object.keys(tones.dark).map((name) =>
+      block(
+        `.gembarq-root [data-tone="${name}"]`,
+        ["bg", "border", "text", "solid"].map((part) => {
+          // Neutral has no colour of its own: it wears the theme's, so it never clashes with it.
+          const own = name === "neutral" ? { bg: "surface-alt", border: "border", text: "text" }[part] : undefined;
+          return `  --tone-${part}: var(--gembarq-${own ?? `tone-${name}-${part}`});`;
+        }),
+      ),
+    ),
+  ].join("\n");
+  fs.writeFileSync(path.join(repoRoot, "packages", "runtime-svelte", "src", "themes.generated.css"), css, "utf8");
+}
 
 // The AI-assistant guide Studio writes into new project folders as AGENTS.md (A-43).
 const projectGuide = fs.readFileSync(projectGuidePath, "utf8").replace(/\r\n/g, "\n");

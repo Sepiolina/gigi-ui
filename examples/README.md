@@ -24,6 +24,14 @@ A small example of **RecordStore** (Amendment A-44): records kept on the client 
 
 `torque_log.mocks.json` starts the record file with two checks in Preview.
 
+## `packing_alerts.gembarq`
+
+A small example of **popups** (Amendment A-54): the event waits until the operator has closed one.
+
+- **How to pack** shows a popup with an OK button, and **Clear the box…** asks with two buttons.
+- **A wrong part** (scan anything but `A-100`) opens an alert that is hard to close: its button must be held for three seconds.
+- **Every third wrong part** needs the line leader's code (`leader_code` in the config, `LEAD-7` here), scanned or typed.
+
 ## `mock-server/`
 
 `gembarq-mock-server` is a small axum server used by the `gembarq-host` integration tests (PR-11). It serves JSON echo, multipart, flaky/slow/status routes, downloads, an SSE stream that honors `Last-Event-ID`, and a package route with `ETag`. Run it by hand with `cargo run -p gembarq-mock-server -- 8080`.

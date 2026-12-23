@@ -40,6 +40,7 @@ import {
   placeKey,
 } from "./engine-triggers.js";
 import type { FlowConfirmResult, FlowStepInfo, WidgetInteraction } from "./behaviors/input-flow.js";
+import { AlertQueue, type AlertKind, type AlertView } from "./alerts.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
 import { RuntimeLogger, type LogLevels } from "./logger.js";
@@ -136,6 +137,7 @@ export class GembarqRuntime {
   private readonly stepListeners = new Set<(step: RunStep) => void>();
   private readonly toastListeners = new Set<(toast: ToastMessage) => void>();
   readonly toasts: ToastMessage[] = [];
+  private readonly alerts: AlertQueue;
 
   private appScope: ScopeRuntime | null = null;
   private stationScope: ScopeRuntime | null = null;
@@ -164,6 +166,7 @@ export class GembarqRuntime {
     this.keySource = options.keySource;
     this.resume = options.resume;
     this.logger = new RuntimeLogger(this.host, this.clock, options.logLevels ?? {}, { app: this.ir.app.name });
+    this.alerts = new AlertQueue(this.clock, () => this.logger.log("event", "error", "An alert has no code that opens it. Holding its button closes it instead.", {}));
 
     const providedConfig = options.config ?? {};
     const bootstrapEnv = this.makePureEnv(null, new Map());
@@ -308,6 +311,41 @@ export class GembarqRuntime {
     return () => {
       this.toastListeners.delete(listener);
     };
+  }
+
+  // ---- Popups (A-54) ----
+
+  /** The popup on the screen, or `null`. */
+  get alert(): AlertView | null {
+    return this.alerts.current;
+  }
+
+  /** How many popups wait behind {@link alert}. */
+  get alertsWaiting(): number {
+    return this.alerts.waiting;
+  }
+
+  /** Subscribes to popups opening, changing and closing. Returns an unsubscribe function. */
+  onAlert(listener: () => void): () => void {
+    return this.alerts.subscribe(listener);
+  }
+
+  /** Reports a press on button `index` of popup `id`. */
+  pressAlert(id: number, index: number): void {
+    this.alerts.press(id, index);
+  }
+
+  /** Reports that the button of a hold-to-close popup is pressed down (`true`) or let go. */
+  holdAlert(id: number, down: boolean): void {
+    if (down) this.alerts.holdStart(id);
+    else this.alerts.holdStop(id);
+  }
+
+  /** Reports a code typed into popup `id`. `true` when it opened it. */
+  tryAlertCode(id: number, code: string): boolean {
+    const ok = this.alerts.tryCode(id, code);
+    if (!ok && code.trim() !== "") this.logger.log("event", "warn", "A wrong code was typed into an alert", {});
+    return ok;
   }
 
   /** Current active station ID, or `null` if not started / disposed. */
@@ -898,6 +936,8 @@ export class GembarqRuntime {
         ...(scope.kind === "station" ? { widgets: this.makeWidgetAccess(scope) } : {}),
         resolveApiRequestMeta: (apiId) => apiRequestMeta(this.ir.apis[apiId], this.makePureEnv(this.stationScope, new Map())),
         emitToast: (severity, text) => this.pushToast(severity, text),
+        openAlert: (kind, args, signal) => this.openAlert(kind, args, signal),
+        alertOpen: () => this.alerts.current !== null,
         bindType: (prop) => {
           const place = bdef.binds?.[prop];
           return place ? this.placeType(place, scope) : null;
@@ -944,7 +984,7 @@ export class GembarqRuntime {
   // ---- Trigger Dispatcher FIFO & Policies (RFC-001 §9.3, §9.4) ----
 
   private enqueueTrigger(ev: TriggerEvent): void {
-    if (this.disposed) return;
+    if (this.disposed || this.heldByAlert(ev)) return;
     this.triggerFifo.push(ev);
     this.drainFifo();
   }
@@ -1012,6 +1052,37 @@ export class GembarqRuntime {
     // another event that did run) is a detail.
     const level = !ran && this.isOperatorInput(ev) ? "info" : "debug";
     for (const s of skipped) this.logSkipped(s.scope, s.state, s.failed, level);
+  }
+
+  /**
+   * While a popup is open, presses and scans are for the popup, so nothing goes on behind it
+   * (A-54). Timers, answers and changes still run.
+   */
+  private heldByAlert(ev: TriggerEvent): boolean {
+    const open = this.alerts.current;
+    if (!open || !this.isOperatorInput(ev)) return false;
+    if ("event" in ev && ev.event === "scan") {
+      // The code itself is never logged: it may be someone's badge.
+      const res = this.alerts.scan(formatValue(ev.binders[0] ?? ""));
+      if (res === "wrong_code") this.logger.log("event", "warn", "A wrong code was scanned for an alert", {});
+      if (res === "ignored") this.logger.log("event", "info", "Ignored a scan: an alert is open", {});
+    } else {
+      this.logger.log("event", "info", "Ignored: an alert is open", {});
+    }
+    return true;
+  }
+
+  private openAlert(kind: AlertKind, args: readonly RuntimeValue[], signal: AbortSignal, fields: Record<string, unknown> = {}): Promise<RuntimeValue> {
+    this.trace.record(this.clock.now(), "alert", `${kind}: ${formatValue(args[0] ?? "")}`);
+    // The title may hold a value of the app, so the log names the event instead.
+    this.logger.log("event", "info", "Alert opened", { ...fields, alert: kind });
+    const openedAt = this.clock.now();
+    return this.alerts.open(kind, args, signal).then((answer) => {
+      const how = signal.aborted ? "its event stopped" : kind === "ask" ? `“${formatValue(answer)}” was pressed` : kind === "unlock" ? "a code opened it" : "the operator closed it";
+      this.trace.record(this.clock.now(), "alert:closed", how);
+      this.logger.log("event", "info", `Alert closed: ${how}`, { ...fields, alert: kind, ms: this.clock.now() - openedAt });
+      return answer;
+    });
   }
 
   /** Whether a person or a scanner caused this trigger. */
@@ -1500,6 +1571,13 @@ export class GembarqRuntime {
         );
       }
 
+      case "await_singleton": {
+        const args = action.args.map((a) => evalExpr(a, env));
+        return this.suspendSingletonCall(action.singleton, action.action, args, run, allowExiting).then(
+          (): StepOutcome => ({ kind: this.isRunLive(run, allowExiting) ? "continue" : "aborted" }),
+        );
+      }
+
       case "await_behavior": {
         const args = action.args.map((a) => evalExpr(a, env));
         return this.suspendBehaviorCall(
@@ -1640,6 +1718,10 @@ export class GembarqRuntime {
         (res) => res ?? null,
       );
     }
+    if (expr.op === "await_singleton") {
+      const args = expr.args.map((a) => evalExpr(a, env));
+      return this.suspendSingletonCall(expr.singleton, expr.action, args, run, allowExiting);
+    }
     if (expr.op === "await_behavior") {
       const args = expr.args.map((a) => evalExpr(a, env));
       return this.suspendBehaviorCall(
@@ -1762,6 +1844,13 @@ export class GembarqRuntime {
       }
       return val;
     });
+  }
+
+  /** `await alert.ask(…)`: the event waits, as it does for a server. */
+  private suspendSingletonCall(singleton: string, action: string, args: readonly RuntimeValue[], run: RunContext, allowExiting: boolean): Promise<RuntimeValue | null> {
+    this.commitSegment(run, false);
+    if (singleton !== "alert") return Promise.resolve(null);
+    return this.openAlert(action as AlertKind, args, run.controller.signal, this.runFields(run)).then((answer) => (this.isRunLive(run, allowExiting) ? answer : null));
   }
 
   private invokeSingleton(singleton: string, action: string, args: readonly RuntimeValue[], run?: RunContext): void {

@@ -1040,6 +1040,10 @@ export interface AppView {
    */
   start?: string | null;
   /**
+   * Name of the look (`theme = "…"`), without quotes (A-55).
+   */
+  theme?: string | null;
+  /**
    * Version source (quoted).
    */
   versionSrc: string;

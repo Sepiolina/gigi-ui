@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import type { IrApp } from "@gembarq/ir-types";
+import { BUILTIN_DESCRIPTORS, type IrApp } from "@gembarq/ir-types";
 import { MockHost, type MockScenarioFile } from "@gembarq/mock-sim";
 import { GembarqRuntime, VirtualClock } from "@gembarq/runtime-core";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
@@ -37,7 +37,7 @@ describe("@gembarq/runtime-svelte primitives", () => {
   it("creates Svelte 5 renderer metadata", () => {
     expect(createRendererInfo()).toEqual({
       framework: "svelte-5",
-      themes: ["industrial-dark", "industrial-light"],
+      themes: BUILTIN_DESCRIPTORS.themes.map((t) => t.id),
       runtime: {
         irVersion: 1,
         host: { kind: "mock", irVersion: 1 },
@@ -186,6 +186,52 @@ describe("@gembarq/runtime-svelte component & playground smoke tests (happy-dom)
     rt.dispose();
   });
 
+  it("colours, sizes and aligns widgets, and leaves them alone without a tone (A-55)", () => {
+    const tone = (variant: string) => ({ op: "builtin_variant", enum_name: "Tone", variant });
+    const text = (value: string) => ({ op: "string", value });
+    let id = 0;
+    const w = (kind: string, props: Record<string, unknown>, children: unknown[] = []) => ({ id: id++, kind, name: null, props, binds: {}, children, src: [0, 0] });
+    const ir = {
+      ir_version: 1,
+      app: { name: "Looks", version: "0.1.0", lang: 1, theme: "midnight", start_station: 0 },
+      requires: { behaviors: [], host_capabilities: [] },
+      config: [], types: [], enums: [], globals: [], apis: [],
+      app_scope: { behaviors: [], handlers: [] },
+      stations: [{
+        id: 0, name: "Main", title: null, locals: [], behaviors: [], handlers: [],
+        layout: [
+          w("Panel", { title: text("Box"), tone: tone("Teal") }, [
+            w("Button", { text: text("Big"), tone: tone("Violet"), size: { op: "builtin_variant", enum_name: "Size", variant: "Giant" } }),
+            w("Button", { text: text("Plain") }),
+            w("Text", { text: text("Right"), align: text("right"), tone: tone("Pink") }),
+            w("Badge", { text: text("Label") }),
+          ]),
+        ],
+      }],
+      source_map: { file: "looks.gembarq" },
+    } as unknown as IrApp;
+    const rt = new GembarqRuntime({ ir, host: new MockHost(), clock: new VirtualClock(0) });
+    rt.start();
+    const { container } = render(GembarqApp, { props: { runtime: rt } });
+    expect(container.querySelector<HTMLElement>(".gembarq-panel")?.dataset["tone"]).toBe("teal");
+    const big = screen.getByRole("button", { name: "Big" });
+    expect([big.dataset["tone"], big.dataset["size"]]).toEqual(["violet", "giant"]);
+    const plain = screen.getByRole("button", { name: "Plain" });
+    expect([plain.dataset["tone"], plain.dataset["size"]]).toEqual([undefined, "medium"]);
+    const right = screen.getByText("Right");
+    expect([right.dataset["tone"], right.dataset["align"]]).toEqual(["pink", "right"]);
+    expect(screen.getByText("Label").dataset["tone"]).toBe("neutral");
+    rt.dispose();
+  });
+
+  it("has colours for every theme and tone in the generated CSS", () => {
+    const css = fs.readFileSync(path.join(__dirname, "themes.generated.css"), "utf8");
+    for (const t of BUILTIN_DESCRIPTORS.themes) {
+      if (t.id !== "industrial-dark") expect(css).toContain(`[data-gembarq-theme="${t.id}"]`);
+    }
+    for (const name of Object.keys(BUILTIN_DESCRIPTORS.tones.dark)) expect(css).toContain(`[data-tone="${name}"]`);
+  });
+
   it("Playground smoke test: drives Reference App 1 (mes_station_rest) on MockHost -> Login -> Thai-layout scan -> giant PASS banner", async () => {
     const ir = loadGoldenIr("mes_station_rest.snap");
     const mocks = loadMocks("mes_station_rest.mocks.json");
@@ -314,6 +360,74 @@ describe("@gembarq/runtime-svelte component & playground smoke tests (happy-dom)
     expect(flowOf("pin")).toBe("locked");
     expect(document.activeElement).toBe(field("line"));
 
+    rt.dispose();
+  });
+
+  it("alerts (A-54): the popup takes the screen, and only its own controls close it", async () => {
+    const clock = new VirtualClock(0);
+    const rt = new GembarqRuntime({ ir: loadGoldenIr("alerts.snap"), host: new MockHost(), clock, config: { leader_code: "LEAD-7" } });
+    rt.start();
+    const { container } = render(GembarqApp, { props: { runtime: rt } });
+    const button = (text: string) => screen.getByText(text, { selector: "main button, main button *" }).closest("button")!;
+    const popup = () => container.querySelector<HTMLElement>('[role="alertdialog"]');
+    const enabled = (text: string) => waitFor(() => {
+      const b = [...popup()!.querySelectorAll("button")].find((x) => x.textContent!.includes(text))!;
+      expect(b.disabled).toBe(false);
+      return b;
+    });
+
+    // Buttons: a press answers. Focus starts on the box, so a stray Enter presses nothing.
+    await fireEvent.click(button("Clear the box…"));
+    await waitFor(() => expect(popup()).not.toBeNull());
+    expect(container.querySelector("main")!.hasAttribute("inert")).toBe(true);
+    expect(document.activeElement).toBe(popup());
+    expect([...popup()!.querySelectorAll("button")].every((b) => b.disabled)).toBe(true);
+    await fireEvent.keyDown(popup()!, { key: "Escape" });
+    await fireEvent.click(container.querySelector(".gembarq-alert-back")!);
+    expect(popup()).not.toBeNull();
+    await fireEvent.click(await enabled("Keep packing"));
+    await waitFor(() => expect(popup()).toBeNull());
+    expect(container.querySelector("main")!.hasAttribute("inert")).toBe(false);
+
+    // Hold: a click is not enough.
+    await fireEvent.click(button("Scan a wrong part"));
+    await waitFor(() => expect(popup()).not.toBeNull());
+    const hold = await enabled("It is in the red bin");
+    await fireEvent.pointerDown(hold);
+    clock.advanceBy(1000);
+    await fireEvent.pointerUp(hold);
+    await waitFor(() => expect(popup()!.textContent).toContain("Keep holding for 3 seconds."));
+    await fireEvent.keyDown(popup()!, { key: "Escape" });
+    expect(popup()).not.toBeNull();
+    await fireEvent.keyDown(hold, { key: "Enter" });
+    clock.advanceBy(3000);
+    await waitFor(() => expect(popup()).toBeNull());
+
+    // Plain: Escape closes it.
+    await fireEvent.click(button("How to pack"));
+    await waitFor(() => expect(popup()).not.toBeNull());
+    await enabled("OK");
+    await fireEvent.keyDown(popup()!, { key: "Escape" });
+    await waitFor(() => expect(popup()).toBeNull());
+
+    // Code: a wrong one empties the box and says so.
+    for (let i = 0; i < 3; i++) {
+      rt.emitBehaviorEvent("station", "scanner", "scan", ["B-1"]);
+      await waitFor(() => expect(rt.alert?.kind).toBe("hold"));
+      rt.holdAlert(rt.alert!.id, true);
+      clock.advanceBy(3000);
+      await waitFor(() => expect(!rt.isBusy || rt.alert?.kind === "unlock").toBe(true));
+    }
+    await waitFor(() => expect(popup()!.querySelector("input")).not.toBeNull());
+    const input = popup()!.querySelector("input")!;
+    expect(document.activeElement).toBe(input);
+    await fireEvent.input(input, { target: { value: "nope" } });
+    await fireEvent.submit(input.form!);
+    await waitFor(() => expect(popup()!.textContent).toContain("That code does not open this alert."));
+    expect(input.value).toBe("");
+    await fireEvent.input(input, { target: { value: "LEAD-7" } });
+    await fireEvent.submit(input.form!);
+    await waitFor(() => expect(popup()).toBeNull());
     rt.dispose();
   });
 

@@ -8,6 +8,8 @@ import {
   type OsDropEvent,
   type PackageInfo,
   type PkgUpdate,
+  type WindowFrame,
+  type WindowState,
 } from "@gembarq/host-bridge";
 import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
 import { describe, expect, it } from "vitest";
@@ -68,6 +70,73 @@ function info(trust: "dev_unsigned" | "dev_signed", cacheReason?: string): BootI
     transport: "direct",
   };
 }
+
+/** A pretend desktop window; `set` changes its state. */
+function fakeFrame(edge: "system" | "page" = "page") {
+  const calls: string[] = [];
+  let tell: (s: WindowState) => void = () => undefined;
+  const frame: WindowFrame = {
+    edge,
+    minimize: () => void calls.push("minimize"),
+    toggleMaximize: () => void calls.push("toggleMaximize"),
+    close: () => void calls.push("close"),
+    startDrag: () => void calls.push("startDrag"),
+    watch: (cb) => {
+      tell = cb;
+      cb({ maximized: false, fullscreen: false, focused: true });
+      return () => undefined;
+    },
+  };
+  return { frame, calls, set: (s: WindowState) => tell(s) };
+}
+
+describe("Instancer window frame (A-55)", () => {
+  it("draws a title bar with the app's name, version and PC, outside the app's reach", async () => {
+    const host = new InstancerFakeHost();
+    host.boots = [{ ok: true, info: info("dev_signed") }];
+    const { frame, calls, set } = fakeFrame();
+    const { container } = render(Instancer, { props: { host, frame } });
+    await screen.findByText("Operator sign-in");
+    const bar = container.querySelector<HTMLElement>(".title-bar")!;
+    expect(bar.textContent).toContain("MES Station (REST)");
+    expect(bar.textContent).toContain("LINE01-ST07");
+    expect(container.querySelector(".gembarq-root")!.contains(bar)).toBe(false);
+    expect(container.querySelector(".view .gembarq-root")).not.toBeNull();
+    await fireEvent.click(screen.getByRole("button", { name: "Minimize" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    const name = bar.querySelector(".app-name")!;
+    const max = screen.getByRole("button", { name: "Maximize" });
+    for (const on of [name, max]) {
+      await fireEvent.mouseDown(on, { button: 0, detail: 1, screenX: 50, screenY: 10 });
+      await fireEvent.mouseMove(on, { buttons: 1, screenX: 51, screenY: 10 });
+      await fireEvent.mouseMove(on, { buttons: 1, screenX: 70, screenY: 10 });
+      await fireEvent.mouseUp(on, { button: 0 });
+    }
+    await fireEvent.mouseDown(name, { button: 0, detail: 2 });
+    expect(calls).toEqual(["minimize", "close", "startDrag", "toggleMaximize"]);
+    set({ maximized: true, fullscreen: false, focused: true });
+    expect(await screen.findByRole("button", { name: "Restore" })).toBeTruthy();
+  });
+
+  it("has no title bar in kiosk mode, even before the window reports full screen", async () => {
+    const host = new InstancerFakeHost();
+    host.boots = [{ ok: true, info: { ...info("dev_signed"), kiosk: true } }];
+    const { container } = render(Instancer, { props: { host, frame: fakeFrame().frame } });
+    await screen.findByText("Operator sign-in");
+    expect(container.querySelector(".title-bar")).toBeNull();
+  });
+
+  it("can still be closed when the app does not start", async () => {
+    const host = new InstancerFakeHost();
+    host.boots = [{ ok: false, error: { stage: "config", message: "no instancer.toml" } }];
+    const { frame, calls } = fakeFrame();
+    render(Instancer, { props: { host, frame } });
+    await screen.findByTestId("boot-error");
+    expect(screen.getByText("Gembarq Instancer")).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(calls).toEqual(["close"]);
+  });
+});
 
 describe("Instancer shell", () => {
   it("shows the boot error screen and retries", async () => {

@@ -766,7 +766,10 @@ fn official_match(b: &mut Builder, st: &FlowStep, mut preds: Ends, group: Option
         .or_else(|| st.calls.first());
     if let Some(c) = call {
         let n = b.node(
-            &format!("Call {}", c.target),
+            &subject
+                .strip_prefix("await ")
+                .and_then(crate::flow::alert_words)
+                .unwrap_or_else(|| format!("Call {}", c.target)),
             if c.kind == "api" { "call" } else { "action" },
             group,
             None,
@@ -811,6 +814,9 @@ fn official_match(b: &mut Builder, st: &FlowStep, mut preds: Ends, group: Option
 /// One `match` arm as a yes/no question about the subject (or the call's result).
 fn arm_question(subject: &str, call: Option<&str>, pattern: &str) -> String {
     let p = pattern.trim();
+    if call == Some("alert.ask") && p.starts_with('"') {
+        return format!("Was {} pressed?", split_all(p, &[" | "]).join(" or "));
+    }
     if let Some(t) = call {
         let inner = p.strip_prefix("Err(").and_then(|r| r.strip_suffix(')'));
         if p.starts_with("Ok") {
@@ -876,6 +882,7 @@ fn call_lane(scope: Option<&FlowStation>, c: &crate::flow::FlowCall) -> String {
     let root = c.target.split('.').next().unwrap_or("");
     match c.kind.as_str() {
         "api" => format!("api:{root}"),
+        "service" if root == "alert" => "operator".into(),
         "service" if root == "toast" || root == "log" => "screen".into(),
         "behavior" => {
             let kind = scope
@@ -1496,6 +1503,10 @@ mod tests {
         assert_eq!(
             arm_question("await Mes.scan(x)", call, "Err(e)"),
             "Did Mes.scan fail?"
+        );
+        assert_eq!(
+            arm_question("await alert.ask(x)", Some("alert.ask"), "\"Scrap it\""),
+            "Was \"Scrap it\" pressed?"
         );
         assert_eq!(arm_question("key", None, "Key.F5"), "Is the key F5?");
         assert_eq!(

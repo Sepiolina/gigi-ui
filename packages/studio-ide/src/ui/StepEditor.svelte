@@ -259,7 +259,7 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<div class="floating picker step-panel mode-{mode}" class:connecting bind:this={panel} role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: away }} onkeydown={onKeydown}>
+<div class="floating picker step-panel mode-{mode}" class:connecting bind:this={panel} role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: away, maxHeight: mode === "fill" ? 640 : 440 }} onkeydown={onKeydown}>
   <header>
     {#if mode !== "pick" && items.length}
       <button type="button" class="icon back" aria-label={making ? "Back" : "Back to the list"} title={making ? "Back" : "Back to the list"} onclick={() => { mode = making?.from ?? "pick"; making = null; error = null; }}><Icon name="arrow-left" size={15} /></button>

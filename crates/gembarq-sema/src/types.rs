@@ -93,6 +93,10 @@ impl BuiltinEnumKind {
                 ("Success", vec![]),
                 ("Warn", vec![]),
                 ("Danger", vec![]),
+                ("Teal", vec![]),
+                ("Violet", vec![]),
+                ("Pink", vec![]),
+                ("Orange", vec![]),
             ],
             Self::Variant => vec![
                 ("Primary", vec![]),

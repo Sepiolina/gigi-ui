@@ -1,6 +1,7 @@
 import { createHostBridgeInfo, type HostBridgeInfo } from "@gembarq/host-bridge";
 import { IR_VERSION } from "@gembarq/ir-types";
 
+export { ALERT_HOLD_MS, isHardAlert, type AlertKind, type AlertNote, type AlertView } from "./alerts.js";
 export * from "./behavior.js";
 export * from "./behaviors/index.js";
 export * from "./behaviors/conformance-kit.js";

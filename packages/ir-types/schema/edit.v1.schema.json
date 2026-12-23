@@ -214,6 +214,13 @@
             "null"
           ]
         },
+        "theme": {
+          "description": "Name of the look (`theme = \"…\"`), without quotes (A-55).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "versionSrc": {
           "description": "Version source (quoted).",
           "type": "string"

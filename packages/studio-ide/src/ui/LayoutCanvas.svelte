@@ -31,6 +31,9 @@
   import { eventOf, firstGrid, isBlank, readyPiece, withSpan } from "../model/starters.js";
   import type { ScreenTemplate } from "../model/templates.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
+  import { setThemeCommand, themeOf } from "../model/looks.js";
+  import PopButton from "./PopButton.svelte";
+  import ThemeGrid from "./ThemeGrid.svelte";
   import BlankScreen from "./BlankScreen.svelte";
   import QuickBar from "./QuickBar.svelte";
   import ProblemDot from "./ProblemDot.svelte";
@@ -613,6 +616,12 @@
     }
   }
 
+  const appTheme = $derived(themeOf(view.app?.theme));
+
+  function setTheme(id: string): void {
+    if (!view.app || id === appTheme.id) return;
+    void run(setThemeCommand(view.app, id)).then((err) => (notice = err));
+  }
 </script>
 
 <section class="layout-canvas" aria-label="Layout Canvas" data-live={live}>
@@ -655,6 +664,13 @@
       title="Pan: drag to move around the canvas. Or drag the empty space, hold Space and drag, or drag with the middle mouse button."
       onclick={() => (panTool = !panTool)}><Icon name="pan" size={15} /></button>
     <span class="spacer"></span>
+    {#if view.app}
+      <PopButton label="Look" title="The look of your app: {appTheme.label}" kind="btn look-btn" panel="look-panel" disabled={readOnly}>
+        {#snippet button()}<span class="look-dots" aria-hidden="true"><i style:background={appTheme.colors["bg"]}></i><i style:background={appTheme.colors["primary"]}></i></span><span class="btn-label">Look</span>{/snippet}
+        <h3 class="pop-h">The look of your app</h3>
+        <ThemeGrid current={appTheme.id} disabled={readOnly} onPick={setTheme} />
+      </PopButton>
+    {/if}
     <button class="btn toggle" aria-pressed={previewOn} aria-label="State preview" onclick={() => (previewOn = !previewOn)} title="State preview: try values for the station's state on the canvas"><Icon name="state" size={15} /><span class="btn-label">State preview</span></button>
   </header>
 
@@ -729,6 +745,8 @@
             bind:width={barSize.width}
             bind:height={barSize.height}
             onWords={(prop, exprSrc) => void run({ kind: "set_prop", node: w.node, prop, exprSrc }).then((err) => (notice = err))}
+            scheme={appTheme.scheme}
+            onTone={(exprSrc) => void run({ kind: "set_prop", node: w.node, prop: "tone", exprSrc }).then((err) => (notice = err))}
             onEvent={() => onEvent?.(w)}
             onRemove={() => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err))}
           >

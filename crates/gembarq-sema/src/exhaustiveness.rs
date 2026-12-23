@@ -94,10 +94,12 @@ fn render_args(args: &[Witness], hir: &HirApp) -> String {
 }
 
 /// Checks a `match` expression or statement for unreachable arms (`W3002`) and non-exhaustiveness
-/// (`E3001` with a machine-applicable `FixIt`).
+/// (`E3001` with a machine-applicable `FixIt`). `texts` are the only texts a `String` scrutinee
+/// can have, if they are known: the buttons of `alert.ask` (A-54).
 pub(crate) fn check_match(
     hir: &HirApp,
     scrutinee_ty: &Ty,
+    texts: Option<&[String]>,
     arms: &[PatId],
     match_range: TextRange,
     is_expr: bool,
@@ -124,12 +126,22 @@ pub(crate) fn check_match(
         }
     }
 
-    let witnesses = find_witnesses(hir, &matrix, &col_tys, 8);
-    if !witnesses.is_empty() {
-        let missing: Vec<String> = witnesses
+    let missing: Vec<String> = match texts {
+        Some(texts) => texts
+            .iter()
+            .map(|t| format!("\"{t}\""))
+            .filter(|t| {
+                let row = [NormPat::Ctor(Ctor::Lit(t.clone()), vec![])];
+                is_useful(hir, &matrix, &row, &col_tys)
+            })
+            .map(|t| quoted(&t[1..t.len() - 1]))
+            .collect(),
+        None => find_witnesses(hir, &matrix, &col_tys, 8)
             .iter()
             .filter_map(|row| row.first().map(|w| w.render(hir)))
-            .collect();
+            .collect(),
+    };
+    if !missing.is_empty() {
         let summary = missing.join(", ");
 
         // Build FixIt inserting missing arms right before the closing `}` of the match.
@@ -156,6 +168,24 @@ pub(crate) fn check_match(
             .with_fixit("Add missing match arms", insert_at, fix_text),
         );
     }
+}
+
+/// A text as it is written in a file.
+fn quoted(text: &str) -> String {
+    let mut out = String::from("\"");
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\t' => out.push_str("\\t"),
+            '{' => out.push_str("{{"),
+            '}' => out.push_str("}}"),
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 fn push_expanded_rows(matrix: &mut Vec<Vec<NormPat>>, row: Vec<NormPat>) {

@@ -1,6 +1,9 @@
 <script lang="ts">
   import { onDestroy, tick } from "svelte";
+  import { UNKNOWN_WINDOW, type WindowFrame, type WindowState } from "@gembarq/host-bridge";
   import type { IrApp } from "@gembarq/ir-types";
+  import { windowDrag } from "@gembarq/runtime-svelte";
+  import { WindowButtons } from "@gembarq/runtime-svelte/svelte";
   import type { DiagnosticView, DiagramStyle, EditCommand, EndpointView, Snapshot, Span, StationView, WidgetView } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
@@ -41,7 +44,7 @@
   import Timeline from "./Timeline.svelte";
   import Icon from "./Icon.svelte";
   import { historyKeyOf, isTextEntry } from "./keys.js";
-  import { loadTheme, nextTheme, resolveTheme, saveTheme, systemTheme, type Theme, type ThemePref } from "./theme.js";
+  import { loadAccent, loadTheme, resolveTheme, saveAccent, saveTheme, systemTheme, type Accent, type Theme, type ThemePref } from "./theme.js";
   import type { LogRow, TraceRow } from "../preview/session.js";
   import type { RanSteps } from "../model/ran.js";
   import { logTarget, logText, traceTarget } from "../model/trace-link.js";
@@ -82,9 +85,11 @@
     examples?: readonly StudioExample[];
     /** Studio version, shown in About (A-34). */
     version?: string;
+    /** The desktop window, when it has no title bar of its own: the top bar takes its place (A-55). */
+    frame?: WindowFrame | undefined;
   }
 
-  let { host, engine, onReady, onTitle, previewUrl = "preview.html", examples = [], version }: Props = $props();
+  let { host, engine, onReady, onTitle, previewUrl = "preview.html", examples = [], version, frame }: Props = $props();
 
   let store = $state.raw<DocumentStore | null>(null);
   let file = $state.raw<StudioFile | null>(null);
@@ -217,6 +222,10 @@
   $effect(() => {
     if (typeof document !== "undefined") document.documentElement.dataset["theme"] = theme;
   });
+  let accent = $state<Accent>(loadAccent());
+  $effect(() => {
+    if (typeof document !== "undefined") document.documentElement.dataset["accent"] = accent;
+  });
   $effect(() => {
     const mq = typeof window.matchMedia === "function" ? window.matchMedia("(prefers-color-scheme: light)") : null;
     if (!mq) return;
@@ -224,6 +233,12 @@
     mq.addEventListener?.("change", on);
     return () => mq.removeEventListener?.("change", on);
   });
+  let win = $state.raw<WindowState>(UNKNOWN_WINDOW);
+  $effect(() => frame?.watch((s) => (win = s)));
+  function overTopBar(e: MouseEvent): boolean {
+    const t = e.target as Element;
+    return t.closest(".topbar") !== null || (t.classList.contains("modal-backdrop") && e.clientY < 48);
+  }
   /** Display density (A-33): compact fits more on small factory monitors. */
   let density = $state<Density>(loadDensity());
   /** Strict checks count as errors (A-36). */
@@ -243,11 +258,14 @@
     saveDensity(density);
   }
 
-  function cycleTheme(): void {
-    themePref = nextTheme(themePref);
-    saveTheme(themePref);
+  function setTheme(t: ThemePref): void {
+    themePref = t;
+    saveTheme(t);
   }
-  const themeLabel = $derived(themePref === "system" ? `Theme: follow the system (${theme})` : `Theme: ${themePref}`);
+  function setAccent(a: Accent): void {
+    accent = a;
+    saveAccent(a);
+  }
   const previewing = $derived(pane === "preview");
   /** The code editor isn't offered beside the preview; its tab falls back to the timeline (A-39). */
   const bottomTab = $derived<BottomTab>(previewing && layout.bottomTab === "code" ? "timeline" : layout.bottomTab);
@@ -1296,7 +1314,15 @@
 
 <svelte:window onkeydown={onKeydown} />
 
-<div class="studio" class:has-doc={store !== null}>
+<!-- The top bar moves the window; so does its strip above an open dialog. -->
+<div
+  class="studio"
+  class:has-doc={store !== null}
+  class:framed={frame && !win.fullscreen}
+  class:away={frame && !win.focused}
+  class:edged={frame?.edge === "page" && !win.maximized && !win.fullscreen}
+  use:windowDrag={{ frame, where: overTopBar }}
+>
   <TopBar
     hasDoc={store !== null}
     fileName={file?.name}
@@ -1315,7 +1341,7 @@
     {viewMode}
     {themePref}
     {theme}
-    {themeLabel}
+    {accent}
     guides={GUIDES}
     {examples}
     bind:helpOpen
@@ -1332,7 +1358,8 @@
     onPane={showPane}
     onCode={showCode}
     onViewMode={setViewMode}
-    onTheme={cycleTheme}
+    onTheme={setTheme}
+    onAccent={setAccent}
     onGuide={startGuide}
     onSigning={() => openSigning()}
     onShortcuts={() => (shortcutsOpen = true)}
@@ -1826,5 +1853,8 @@
       onBlank={(n) => void newBlank(n)}
       onClose={() => (newProjectOpen = false)}
     />
+  {/if}
+  {#if frame && !win.fullscreen}
+    <div class="frame-buttons"><WindowButtons {frame} state={win} /></div>
   {/if}
 </div>

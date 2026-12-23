@@ -1,6 +1,7 @@
 <script lang="ts">
-  import type { GembarqRuntime, ToastMessage } from "@gembarq/runtime-core";
+  import type { AlertView, GembarqRuntime, ToastMessage } from "@gembarq/runtime-core";
   import { FileDropZoneRegistry } from "../drop-hit-test.js";
+  import AlertDialog from "./AlertDialog.svelte";
   import ToastStack from "./ToastStack.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
   import "../themes.css";
@@ -24,6 +25,9 @@
 
   let rev = $state(0);
   let toasts = $state<ToastMessage[]>([]);
+  // A popup (A-54). The view is replaced on every change, so it needs no deep reactivity.
+  let alert = $state.raw<AlertView | null>(null);
+  let waiting = $state(0);
 
   $effect(() => {
     const rt = runtime;
@@ -34,9 +38,16 @@
     const unsubToast = rt.onToast((msg) => {
       toasts = [...toasts, msg];
     });
+    const readAlert = (): void => {
+      alert = rt.alert;
+      waiting = rt.alertsWaiting;
+    };
+    readAlert();
+    const unsubAlert = rt.onAlert(readAlert);
     return () => {
       unsubFlush();
       unsubToast();
+      unsubAlert();
     };
   });
 
@@ -61,11 +72,23 @@
   {/if}
 
   {#if stationDef}
-    <main>
+    <main inert={alert !== null}>
       {#each stationDef.layout as rootWidget (rootWidget.id)}
         <WidgetRenderer widget={rootWidget} {runtime} {rev} {designMode} {dropRegistry} />
       {/each}
     </main>
+  {/if}
+
+  {#if alert}
+    {#key alert.id}
+      <AlertDialog
+        {alert}
+        {waiting}
+        onPress={(id, i) => runtime.pressAlert(id, i)}
+        onHold={(id, down) => runtime.holdAlert(id, down)}
+        onCode={(id, code) => runtime.tryAlertCode(id, code)}
+      />
+    {/key}
   {/if}
 
   <ToastStack {toasts} onDismiss={dismissToast} />

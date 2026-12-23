@@ -329,6 +329,51 @@
           "type": "object"
         },
         {
+          "description": "Discarded `await` of a singleton action (`await alert.show(...)`, A-54).",
+          "properties": {
+            "act": {
+              "enum": [
+                "await_singleton"
+              ],
+              "type": "string"
+            },
+            "action": {
+              "description": "Action name.",
+              "type": "string"
+            },
+            "args": {
+              "description": "Positional argument expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "singleton": {
+              "description": "Singleton name (`alert`).",
+              "type": "string"
+            },
+            "src": {
+              "description": "Source byte span.",
+              "items": {
+                "format": "uint32",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "act",
+            "action",
+            "args",
+            "singleton",
+            "src"
+          ],
+          "type": "object"
+        },
+        {
           "description": "Discarded `await` of an async behavior action.",
           "properties": {
             "act": {
@@ -755,7 +800,7 @@
           "type": "integer"
         },
         "theme": {
-          "description": "Optional industrial theme identifier (`industrial-dark`, `industrial-light`, …).",
+          "description": "Name of the app's look (`midnight`, `paper`, …), a built-in theme from `themes.json`.",
           "type": [
             "string",
             "null"
@@ -2018,6 +2063,39 @@
             "args",
             "endpoint",
             "op"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "Await a singleton action (`await alert.ask(...)`, A-54).",
+          "properties": {
+            "action": {
+              "description": "Action name.",
+              "type": "string"
+            },
+            "args": {
+              "description": "Positional argument expressions.",
+              "items": {
+                "$ref": "#/definitions/IrExpr"
+              },
+              "type": "array"
+            },
+            "op": {
+              "enum": [
+                "await_singleton"
+              ],
+              "type": "string"
+            },
+            "singleton": {
+              "description": "Singleton name (`alert`).",
+              "type": "string"
+            }
+          },
+          "required": [
+            "action",
+            "args",
+            "op",
+            "singleton"
           ],
           "type": "object"
         },

@@ -21,11 +21,13 @@
     onChange: (src: string) => void;
     onEnter: () => void;
     onEscape: () => void;
+    /** Only plain words fit: no values to pick or put in. */
+    fixed?: boolean;
     /** Makes a new state field for this blank. */
     onNew?: (() => void) | undefined;
   }
 
-  let { label, ty, src, view, place, scope, onChange, onEnter, onEscape, onNew }: Props = $props();
+  let { label, ty, src, view, place, scope, onChange, onEnter, onEscape, fixed = false, onNew }: Props = $props();
 
   const bare = $derived(ty.trim().replace(/\?$/, ""));
   const choices = $derived(choicesOf(view, bare));
@@ -127,7 +129,7 @@
       else onChange(/\d$/.test(el.value) ? el.value : BLANK);
     }} onkeydown={onKey} />
   {/if}
-  {#if canSimple || onNew}
+  {#if !fixed && (canSimple || onNew)}
     <span class="value-tools">
       {#if !asCode && bare === "String" && inserts.length}
         <select class="insert" aria-label="Put a value into the words" value="" onchange={(e) => { insertValue(e.currentTarget.value); e.currentTarget.value = ""; }}>

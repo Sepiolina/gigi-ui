@@ -27,7 +27,9 @@
   import HelpTip from "./HelpTip.svelte";
   import LookIcon from "./LookIcon.svelte";
   import PropEditor from "./PropEditor.svelte";
+  import { setThemeCommand, themeOf } from "../model/looks.js";
   import Icon from "./Icon.svelte";
+  import ThemeGrid from "./ThemeGrid.svelte";
 
   interface Props {
     view: ViewModel;
@@ -236,6 +238,11 @@
         <dt>Version</dt><dd>{view.app.versionSrc}</dd>
         {#if view.app.start}<dt>Start</dt><dd>{view.app.start}</dd>{/if}
       </dl>
+      {@const app = view.app}
+      <details class="more-props look-fold">
+        <summary>Look: {themeOf(app.theme).label}</summary>
+        <ThemeGrid current={themeOf(app.theme).id} disabled={readOnly} onPick={(id) => void run(setThemeCommand(app, id))} />
+      </details>
     {/if}
     {@render addButtons([{ what: "field", scope: "global" }, { what: "behavior", scope: "app" }, { what: "server", scope: "app" }])}
   {:else if selection.kind === "widget"}

@@ -7,6 +7,7 @@ import {
   type StudioExample,
   type StudioHost,
 } from "@gembarq/studio-ide";
+import type { WindowFrame, WindowState } from "@gembarq/host-bridge";
 import { TauriStudioHost, isTauri } from "./tauri-host.js";
 
 /** Starts the engine worker. */
@@ -29,6 +30,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       tool_batch_processor: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
       guided_entry: (await import("../../../examples/guided_entry.gembarq?raw")).default,
       torque_log: (await import("../../../examples/torque_log.gembarq?raw")).default,
+      packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
     const files: Record<string, string> = Object.fromEntries(
@@ -42,6 +44,36 @@ export async function pickHost(search: string): Promise<StudioHost> {
     return new MemoryStudioHost(files, name in files ? name : null);
   }
   return new BrowserStudioHost();
+}
+
+/**
+ * `?window=windows` or `?window=linux` in a browser: a pretend desktop window, so the window
+ * frame (A-55) can be looked at and tested without the shell. Its calls are listed on
+ * `window.__gembarqFrame`.
+ */
+export function demoFrame(search: string): WindowFrame | undefined {
+  const os = new URLSearchParams(search).get("window");
+  if (!os) return undefined;
+  let state: WindowState = { maximized: false, fullscreen: false, focused: true };
+  let tell: (s: WindowState) => void = () => undefined;
+  const calls: string[] = [];
+  const set = (s: Partial<WindowState>): void => tell((state = { ...state, ...s }));
+  Object.assign(window, { __gembarqFrame: { calls, set } });
+  return {
+    edge: os === "windows" ? "system" : "page",
+    minimize: () => void calls.push("minimize"),
+    toggleMaximize: () => {
+      calls.push("toggleMaximize");
+      set({ maximized: !state.maximized });
+    },
+    close: () => void calls.push("close"),
+    startDrag: () => void calls.push("startDrag"),
+    watch: (cb) => {
+      tell = cb;
+      cb(state);
+      return () => (tell = () => undefined);
+    },
+  };
 }
 
 /** The reference apps, offered on the welcome screen as unsaved copies (A-33). */
@@ -78,5 +110,11 @@ export const EXAMPLES: readonly StudioExample[] = [
       source: (await import("../../../examples/torque_log.gembarq?raw")).default,
       mocks: (await import("../../../examples/torque_log.mocks.json?raw")).default,
     }),
+  },
+  {
+    id: "packing_alerts",
+    title: "Packing alerts",
+    blurb: "Popups with buttons, and alerts that are hard to close by accident",
+    load: async () => ({ source: (await import("../../../examples/packing_alerts.gembarq?raw")).default }),
   },
 ];

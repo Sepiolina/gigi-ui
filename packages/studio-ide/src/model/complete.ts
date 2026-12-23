@@ -9,6 +9,7 @@
  */
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { FieldView, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
+import { alertButtons, alertCall, alertChoices } from "./alerts.js";
 import { BUILTIN_ENUMS, eachWidget, enumVariants, nameWords, triggerBinders, widgetInfo } from "./catalog.js";
 
 export type SuggestKind =
@@ -366,7 +367,7 @@ function members(s: Scope, base: string, trigger: boolean): Suggestion[] {
   }
   if (kind) {
     const d = catalog.behaviors[kind];
-    for (const [a, x] of Object.entries(d?.actions ?? {})) put(a, "action", x.args.map((y) => y.name).join(", ") || undefined, callInsert(a, x.args.length));
+    for (const [a, x] of Object.entries(d?.actions ?? {})) put(a, "action", x.args.map((y) => y.name).join(", ") || undefined, callInsert(a, x.args.filter((y) => !y.optional).length));
     for (const [e, x] of Object.entries(d?.expressions ?? {})) put(e, "field", typeWords(x.ty));
     return out;
   }
@@ -476,6 +477,7 @@ function statements(s: Scope): Suggestion[] {
     b('toast.info("…")', 'toast.info("…")', "show a message", 20, "action"),
     b('toast.success("…")', 'toast.success("…")', "show a green message", 19, "action"),
     b('toast.error("…")', 'toast.error("…")', "show a red message", 18, "action"),
+    ...alertChoices().map((c, i) => b(/alert\.\w+/.exec(c.src)![0], c.src.replaceAll("{}", "…"), c.label[0]!.toLowerCase() + c.label.slice(1), 17 - i, "action")),
     b('log.info("…")', 'log.info("…")', "write to the log", 8, "action"),
   ];
   for (const c of BUILTIN_ENUMS["Cue"]!) out.push(b(`audio.play(Cue.${c})`, `audio.play(Cue.${c})`, "play a sound", 12, "action"));
@@ -495,6 +497,8 @@ function statements(s: Scope): Suggestion[] {
 
 function patterns(s: Scope, subject: string): Suggestion[] {
   const p = (label: string, detail: string, boost: number): Suggestion => ({ label, insert: `${label} => …`, kind: "choice", detail, boost });
+  const ask = alertCall(subject);
+  if (ask?.action === "ask") return [...(alertButtons(ask) ?? []).map((x, i) => p(x, "this button is pressed", 30 - i)), p("_", "any other button", 5)];
   const ty = s.typeOf(subject);
   const out: Suggestion[] = [];
   if (ty.startsWith("Result<")) {
@@ -834,7 +838,7 @@ function roots(src: string): string[] {
   return [...bare.matchAll(/(?<![\w.])([A-Za-z_][\w.]*)(?!\s*:)/g)].map((m) => m[1]!);
 }
 
-const WORDS = new Set(["set", "reset", "goto", "stop", "wait", "await", "and", "or", "not", "is", "Some", "none", "true", "false", "if", "then", "else", "toast", "audio", "log", "let", "Key"]);
+const WORDS = new Set(["set", "reset", "goto", "stop", "wait", "await", "and", "or", "not", "is", "Some", "none", "true", "false", "if", "then", "else", "toast", "audio", "alert", "log", "let", "Key"]);
 
 /**
  * Conditions or actions the author wrote before that also make sense on this screen, most used

@@ -4,10 +4,13 @@
    * or remove it, without going to the Inspector.
    */
   import type { Snippet } from "svelte";
+  import type { ThemeScheme } from "@gembarq/ir-types";
   import type { WidgetView } from "@gembarq/ir-types/edit";
   import { widgetInfo } from "../model/catalog.js";
   import { MAIN_TRIGGER, plainWords, wordsProp, wordsSrc } from "../model/starters.js";
+  import { TONED_WIDGETS, toneSwatches } from "../model/looks.js";
   import Icon from "./Icon.svelte";
+  import PopButton from "./PopButton.svelte";
 
   interface Props {
     widget: WidgetView;
@@ -18,14 +21,18 @@
     /** Its size once drawn, so the canvas can find a free spot for it. */
     width?: number;
     height?: number;
+    /** The app's look is dark or light, so the colours show as they will be. */
+    scheme?: ThemeScheme;
     onWords: (prop: string, src: string) => void;
+    /** Sets the colour (`Tone.Teal`), or removes it. */
+    onTone: (src: string | null) => void;
     onEvent: () => void;
     onRemove: () => void;
     /** More controls, before the remove button. */
     children?: Snippet;
   }
 
-  let { widget, hasEvent, left, top, width = $bindable(0), height = $bindable(0), onWords, onEvent, onRemove, children }: Props = $props();
+  let { widget, hasEvent, left, top, width = $bindable(0), height = $bindable(0), scheme = "dark", onWords, onTone, onEvent, onRemove, children }: Props = $props();
 
   const prop = $derived(wordsProp(widget.kind));
   const src = $derived(prop ? (widget.props.find((p) => p.name === prop)?.exprSrc ?? "") : "");
@@ -37,6 +44,18 @@
   $effect.pre(() => {
     draft = words;
   });
+
+  const tone = $derived(widget.props.find((p) => p.name === "tone")?.exprSrc ?? null);
+  const swatches = $derived(toneSwatches(scheme));
+  const toneNow = $derived(swatches.find((s) => s.src === tone));
+  /** A colour worked out from values stays in the Inspector. */
+  const canTone = $derived(TONED_WIDGETS.has(widget.kind) && (tone === null || toneNow !== undefined));
+  let toneOpen = $state(false);
+
+  function pickTone(src: string | null): void {
+    toneOpen = false;
+    if (src !== tone) onTone(src);
+  }
 
   function commit(): void {
     if (!prop || draft === words) return;
@@ -73,6 +92,17 @@
     <button class="quick-event" class:has={hasEvent} data-tour="quick-event" title={hasEvent ? "See what happens" : "Say what should happen"} onclick={onEvent}>
       <Icon name="events" size={14} />{event.label}
     </button>
+  {/if}
+  {#if canTone}
+    <PopButton label="Colour" title="Colour" kind="icon-btn small" panel="tone-panel" bind:open={toneOpen}>
+      {#snippet button()}<span class="tone-dot" class:none={!toneNow} style:--swatch={toneNow?.color} aria-hidden="true"></span>{/snippet}
+      <div class="swatches" role="radiogroup" aria-label="Colour">
+        <button type="button" role="radio" class="swatch none" aria-checked={tone === null} aria-label="Normal colours" title="Normal colours" onclick={() => pickTone(null)}>{#if tone === null}<Icon name="check" size={13} />{/if}</button>
+        {#each swatches as s (s.src)}
+          <button type="button" role="radio" class="swatch" aria-checked={s.src === tone} aria-label={s.label} title={s.label} style:--swatch={s.color} onclick={() => pickTone(s.src)}>{#if s.src === tone}<Icon name="check" size={13} />{/if}</button>
+        {/each}
+      </div>
+    </PopButton>
   {/if}
   {@render children?.()}
   <button class="icon-btn small" aria-label="Remove it" title="Remove it (Delete)" onclick={onRemove}><Icon name="trash" size={14} /></button>

@@ -6,6 +6,7 @@
  */
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { ViewModel } from "@gembarq/ir-types/edit";
+import { alertForm } from "./alerts.js";
 import { BUILTIN_ENUMS, condSubjects, enumVariants, nameWords, nounWords, type CondSubject, type PickItem } from "./catalog.js";
 import type { PlaceScope } from "./complete.js";
 
@@ -21,7 +22,7 @@ export interface FormOption {
 export type FormPart =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "choice"; readonly id: string; readonly label: string; readonly options: readonly FormOption[]; readonly src: string }
-  | { readonly kind: "value"; readonly id: string; readonly label: string; readonly ty: string; readonly src: string };
+  | { readonly kind: "value"; readonly id: string; readonly label: string; readonly ty: string; readonly src: string; /** Only plain words fit here: no values, no new field. */ readonly fixed?: boolean };
 
 export interface Form {
   readonly parts: readonly FormPart[];
@@ -79,6 +80,7 @@ const SET_OPS: readonly FormOption[] = [{ src: "=", label: "to" }, { src: "+=", 
 function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog): Form | null {
   const s = src.trim();
   let m: RegExpExecArray | null;
+  if (/\bawait\s+alert\./.test(s.split("\n")[0]!)) return alertForm(s);
   if ((m = /^set\s+([\w.]+)\s*(=|\+=|-=)\s*([\s\S]+)$/.exec(s))) {
     const [, place, op, v] = m as unknown as [string, string, string, string];
     const all = scope.places();

@@ -1,6 +1,9 @@
+@import "./themes.generated.css";
+
 /*
- * Industrial high-contrast themes and responsive 12-column grid for @gembarq/runtime-svelte
- * (RFC-001 §5.5, §10.8, §10.10). Baseline CSS only — compatible with WebView2 and WebKitGTK 4.1.
+ * Widgets and the responsive 12-column grid for @gembarq/runtime-svelte (RFC-001 §5.5, §10.8,
+ * §10.10). The colours of each theme come from descriptors/themes.json (A-55). Baseline CSS only,
+ * compatible with WebView2 and WebKitGTK 4.1.
  */
 
 .gembarq-root {
@@ -10,78 +13,12 @@
   --gembarq-font-sans: "Inter", "Noto Sans Thai", "Segoe UI", system-ui, -apple-system, sans-serif;
   --gembarq-font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --gembarq-bg: #0f1419;
-  --gembarq-surface: #182028;
-  --gembarq-surface-alt: #212c37;
-  --gembarq-border: #334354;
-  --gembarq-text: #f3f7fa;
-  --gembarq-text-muted: #9eb0c2;
-
-  --gembarq-primary: #2563eb;
-  --gembarq-primary-text: #ffffff;
-  --gembarq-secondary: #2c3a47;
-  --gembarq-secondary-text: #f3f7fa;
-
-  --gembarq-tone-neutral-bg: #25313d;
-  --gembarq-tone-neutral-border: #485e74;
-  --gembarq-tone-neutral-text: #f3f7fa;
-
-  --gembarq-tone-info-bg: #12365c;
-  --gembarq-tone-info-border: #3b82f6;
-  --gembarq-tone-info-text: #dbeafe;
-
-  --gembarq-tone-success-bg: #0d4a26;
-  --gembarq-tone-success-border: #22c55e;
-  --gembarq-tone-success-text: #ecfdf5;
-
-  --gembarq-tone-warn-bg: #5c3a06;
-  --gembarq-tone-warn-border: #f59e0b;
-  --gembarq-tone-warn-text: #fef3c7;
-
-  --gembarq-tone-danger-bg: #6b141a;
-  --gembarq-tone-danger-border: #ef4444;
-  --gembarq-tone-danger-text: #fee2e2;
-
   font-family: var(--gembarq-font-sans);
   background: var(--gembarq-bg);
   color: var(--gembarq-text);
   min-height: 100%;
   box-sizing: border-box;
   position: relative;
-}
-
-.gembarq-root[data-gembarq-theme="industrial-light"] {
-  --gembarq-bg: #f1f5f9;
-  --gembarq-surface: #ffffff;
-  --gembarq-surface-alt: #e2e8f0;
-  --gembarq-border: #94a3b8;
-  --gembarq-text: #0f172a;
-  --gembarq-text-muted: #475569;
-
-  --gembarq-primary: #1d4ed8;
-  --gembarq-primary-text: #ffffff;
-  --gembarq-secondary: #e2e8f0;
-  --gembarq-secondary-text: #0f172a;
-
-  --gembarq-tone-neutral-bg: #e2e8f0;
-  --gembarq-tone-neutral-border: #64748b;
-  --gembarq-tone-neutral-text: #0f172a;
-
-  --gembarq-tone-info-bg: #dbeafe;
-  --gembarq-tone-info-border: #2563eb;
-  --gembarq-tone-info-text: #1e3a8a;
-
-  --gembarq-tone-success-bg: #dcfce7;
-  --gembarq-tone-success-border: #15803d;
-  --gembarq-tone-success-text: #14532d;
-
-  --gembarq-tone-warn-bg: #fef3c7;
-  --gembarq-tone-warn-border: #b45309;
-  --gembarq-tone-warn-text: #78350f;
-
-  --gembarq-tone-danger-bg: #fee2e2;
-  --gembarq-tone-danger-border: #b91c1c;
-  --gembarq-tone-danger-text: #7f1d1d;
 }
 
 .gembarq-root *,
@@ -140,7 +77,18 @@
 .gembarq-panel {
   background: var(--gembarq-surface);
   border: 2px solid var(--gembarq-border);
-  border-radius: 6px;
+  border-radius: var(--gembarq-radius);
+}
+
+/* A toned panel: a wash of the colour, so the widgets inside keep their own. */
+.gembarq-panel[data-tone],
+.gembarq-kv[data-tone] {
+  border-color: var(--tone-border);
+  background: color-mix(in srgb, var(--tone-bg) 45%, var(--gembarq-surface));
+}
+
+.gembarq-panel[data-tone] > .gembarq-panel-title {
+  border-color: var(--tone-border);
 }
 
 .gembarq-panel-title {
@@ -162,16 +110,43 @@
   line-height: 1.45;
 }
 
+.gembarq-text[data-size="small"] {
+  font-size: 13px;
+}
+
+.gembarq-text[data-size="large"] {
+  font-size: 20px;
+}
+
+.gembarq-text[data-size="giant"] {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.gembarq-heading[data-tone]:not([data-tone="neutral"]),
+.gembarq-text[data-tone]:not([data-tone="neutral"]) {
+  color: var(--tone-border);
+}
+
+:is(.gembarq-heading, .gembarq-text)[data-align="center"] {
+  text-align: center;
+}
+
+:is(.gembarq-heading, .gembarq-text)[data-align="right"] {
+  text-align: right;
+}
+
 .gembarq-text[data-muted="true"] {
   color: var(--gembarq-text-muted);
 }
 
 /* Giant shop-floor StatusBanner */
 .gembarq-banner {
-  border-radius: 8px;
-  border: 3px solid var(--gembarq-tone-neutral-border);
-  background: var(--gembarq-tone-neutral-bg);
-  color: var(--gembarq-tone-neutral-text);
+  border-radius: calc(var(--gembarq-radius) + 2px);
+  border: 3px solid var(--tone-border);
+  background: var(--tone-bg);
+  color: var(--tone-text);
   padding: 16px 20px;
   font-weight: 800;
   font-size: 20px;
@@ -187,47 +162,24 @@
   letter-spacing: 0.02em;
 }
 
-.gembarq-banner[data-size="lg"] {
+.gembarq-banner[data-size="small"] {
+  font-size: 16px;
+  padding: 10px 14px;
+}
+
+.gembarq-banner[data-size="large"] {
   font-size: 24px;
   padding: 18px 22px;
-}
-
-.gembarq-banner[data-tone="info"],
-.gembarq-badge[data-tone="info"] {
-  background: var(--gembarq-tone-info-bg);
-  border-color: var(--gembarq-tone-info-border);
-  color: var(--gembarq-tone-info-text);
-}
-
-.gembarq-banner[data-tone="success"],
-.gembarq-badge[data-tone="success"] {
-  background: var(--gembarq-tone-success-bg);
-  border-color: var(--gembarq-tone-success-border);
-  color: var(--gembarq-tone-success-text);
-}
-
-.gembarq-banner[data-tone="warn"],
-.gembarq-badge[data-tone="warn"] {
-  background: var(--gembarq-tone-warn-bg);
-  border-color: var(--gembarq-tone-warn-border);
-  color: var(--gembarq-tone-warn-text);
-}
-
-.gembarq-banner[data-tone="danger"],
-.gembarq-badge[data-tone="danger"] {
-  background: var(--gembarq-tone-danger-bg);
-  border-color: var(--gembarq-tone-danger-border);
-  color: var(--gembarq-tone-danger-text);
 }
 
 .gembarq-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 2px solid var(--gembarq-tone-neutral-border);
-  background: var(--gembarq-tone-neutral-bg);
-  color: var(--gembarq-tone-neutral-text);
-  border-radius: 6px;
+  border: 2px solid var(--tone-border);
+  background: var(--tone-bg);
+  color: var(--tone-text);
+  border-radius: var(--gembarq-radius);
   padding: 8px 14px;
   font-weight: 700;
   font-size: 14px;
@@ -240,10 +192,11 @@
   gap: 8px;
   min-height: 44px;
   padding: 10px 18px;
-  border-radius: 6px;
+  border-radius: var(--gembarq-radius);
   border: 2px solid var(--gembarq-border);
   background: var(--gembarq-secondary);
   color: var(--gembarq-secondary-text);
+  font-family: inherit;
   font-size: 15px;
   font-weight: 700;
   cursor: pointer;
@@ -256,9 +209,53 @@
 }
 
 .gembarq-btn[data-variant="danger"] {
-  background: var(--gembarq-tone-danger-border);
-  border-color: var(--gembarq-tone-danger-border);
+  background: var(--gembarq-tone-danger-solid);
+  border-color: var(--gembarq-tone-danger-solid);
   color: #ffffff;
+}
+
+.gembarq-btn[data-variant="ghost"] {
+  background: transparent;
+  color: var(--gembarq-text);
+}
+
+/* A tone fills the button; on a ghost button it colours the edge and the text. */
+.gembarq-btn[data-tone] {
+  background: var(--tone-solid);
+  border-color: var(--tone-solid);
+  color: #ffffff;
+}
+
+.gembarq-btn[data-tone][data-variant="ghost"] {
+  background: transparent;
+  border-color: var(--tone-border);
+  color: var(--tone-border);
+}
+
+.gembarq-btn[data-size="small"] {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: 13px;
+}
+
+.gembarq-btn[data-size="large"] {
+  min-height: 60px;
+  padding: 14px 26px;
+  font-size: 19px;
+}
+
+.gembarq-btn[data-size="giant"] {
+  min-height: 92px;
+  padding: 20px 36px;
+  font-size: 27px;
+}
+
+.gembarq-btn:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.gembarq-btn:active:not(:disabled) {
+  filter: brightness(0.94);
 }
 
 .gembarq-btn:disabled {
@@ -283,7 +280,7 @@
 .gembarq-input {
   min-height: 42px;
   padding: 8px 12px;
-  border-radius: 6px;
+  border-radius: var(--gembarq-radius);
   border: 2px solid var(--gembarq-border);
   background: var(--gembarq-surface);
   color: var(--gembarq-text);
@@ -302,7 +299,7 @@
   gap: 10px;
   background: var(--gembarq-surface);
   border: 2px solid var(--gembarq-border);
-  border-radius: 6px;
+  border-radius: var(--gembarq-radius);
   padding: 12px 14px;
 }
 
@@ -323,7 +320,7 @@
 .gembarq-table-wrap {
   background: var(--gembarq-surface);
   border: 2px solid var(--gembarq-border);
-  border-radius: 6px;
+  border-radius: var(--gembarq-radius);
   overflow: auto;
 }
 
@@ -357,18 +354,8 @@
   cursor: pointer;
 }
 
-.gembarq-cell-tone[data-tone="success"] {
-  color: var(--gembarq-tone-success-border);
-  font-weight: 700;
-}
-
-.gembarq-cell-tone[data-tone="danger"] {
-  color: var(--gembarq-tone-danger-border);
-  font-weight: 700;
-}
-
-.gembarq-cell-tone[data-tone="warn"] {
-  color: var(--gembarq-tone-warn-border);
+.gembarq-cell-tone:not([data-tone="neutral"]) {
+  color: var(--tone-border);
   font-weight: 700;
 }
 
@@ -377,7 +364,7 @@
   background: #0a0e12;
   color: #e2e8f0;
   border: 2px solid var(--gembarq-border);
-  border-radius: 6px;
+  border-radius: var(--gembarq-radius);
   font-family: var(--gembarq-font-mono);
   font-size: 13px;
   overflow: auto;
@@ -394,7 +381,7 @@
 /* FileDropZone */
 .gembarq-dropzone {
   border: 2px dashed var(--gembarq-border);
-  border-radius: 8px;
+  border-radius: calc(var(--gembarq-radius) + 2px);
   padding: 24px;
   text-align: center;
   background: var(--gembarq-surface);
@@ -423,6 +410,10 @@
   transition: width 120ms linear;
 }
 
+.gembarq-progress-fill[data-tone] {
+  background: var(--tone-solid);
+}
+
 /* Toast Stack (max 3 visible, icons + severity colors, RFC-001 §10.8) */
 .gembarq-toast-stack {
   position: fixed;
@@ -440,7 +431,7 @@
   align-items: center;
   gap: 10px;
   padding: 12px 14px;
-  border-radius: 6px;
+  border-radius: var(--gembarq-radius);
   border: 2px solid var(--gembarq-tone-info-border);
   background: var(--gembarq-tone-info-bg);
   color: var(--gembarq-tone-info-text);
@@ -584,4 +575,216 @@
   overflow: hidden;
   clip: rect(0 0 0 0);
   white-space: nowrap;
+}
+
+/* ---- Popups (A-54). Under the trust pill (900), which app code cannot cover. ---- */
+.gembarq-alert-back {
+  position: fixed;
+  inset: 0;
+  z-index: 800;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: auto;
+  background: rgba(4, 9, 14, 0.62);
+  animation: gembarq-alert-fade 140ms ease-out;
+}
+
+.gembarq-alert-back.hard {
+  background: rgba(4, 9, 14, 0.86);
+}
+
+.gembarq-alert {
+  --alert-line: var(--tone-border);
+  --alert-bg: var(--tone-bg);
+  --alert-text: var(--tone-text);
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  padding: 28px;
+  border: 2px solid var(--gembarq-border);
+  border-radius: 14px;
+  background: var(--gembarq-surface);
+  color: var(--gembarq-text);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.5);
+  outline: none;
+  animation: gembarq-alert-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.gembarq-alert.hard {
+  width: min(720px, 100%);
+  border: 5px solid var(--alert-line);
+}
+
+.gembarq-alert-head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.gembarq-alert-head h2 {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.gembarq-alert.hard .gembarq-alert-head h2 {
+  font-size: 34px;
+}
+
+.gembarq-alert-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 3px solid var(--alert-line);
+  border-radius: 50%;
+  background: var(--alert-bg);
+  color: var(--alert-text);
+  font-size: 26px;
+  font-weight: 800;
+}
+
+.gembarq-alert-message {
+  margin: 16px 0 24px;
+  font-size: 18px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.gembarq-alert-message:empty {
+  margin: 0 0 24px;
+}
+
+.gembarq-alert.hard .gembarq-alert-message {
+  font-size: 21px;
+}
+
+.gembarq-alert-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.gembarq-alert .gembarq-btn {
+  min-height: 60px;
+  font-size: 18px;
+}
+
+/* The buttons rest for a moment when the popup opens; greying them would only flicker. */
+.gembarq-alert-buttons .gembarq-btn:disabled,
+.gembarq-alert-hold:disabled {
+  opacity: 1;
+}
+
+.gembarq-alert-buttons .gembarq-btn {
+  flex: 1 1 150px;
+}
+
+.gembarq-alert .gembarq-btn:focus-visible {
+  outline: 3px solid var(--gembarq-text);
+  outline-offset: 3px;
+}
+
+.gembarq-alert-hold.gembarq-btn {
+  position: relative;
+  width: 100%;
+  min-height: 88px;
+  flex-direction: column;
+  gap: 2px;
+  overflow: hidden;
+  border: 3px solid var(--alert-line);
+  background: var(--alert-bg);
+  color: var(--alert-text);
+  font-size: 22px;
+  touch-action: none;
+  user-select: none;
+}
+
+.gembarq-alert-fill {
+  position: absolute;
+  inset: 0;
+  background: var(--alert-line);
+  opacity: 0.55;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 160ms ease-out;
+}
+
+.gembarq-alert-hold.holding .gembarq-alert-fill {
+  transform: scaleX(1);
+  transition: transform var(--gembarq-hold, 3000ms) linear;
+}
+
+.gembarq-alert-hold-text,
+.gembarq-alert-hold-hint {
+  position: relative;
+  pointer-events: none;
+}
+
+.gembarq-alert-hold-hint {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.gembarq-alert-code label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.gembarq-alert-code > div {
+  display: flex;
+  gap: 12px;
+}
+
+.gembarq-alert-code .gembarq-input {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  font-size: 22px;
+  letter-spacing: 0.12em;
+  -webkit-text-security: disc;
+}
+
+.gembarq-alert-note {
+  min-height: 1.4em;
+  margin: 14px 0 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+/* A plain popup keeps no empty line for it. */
+.gembarq-alert:not(.hard) .gembarq-alert-note:empty {
+  min-height: 0;
+  margin: 0;
+}
+
+.gembarq-alert-more {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: var(--gembarq-text-muted);
+}
+
+@keyframes gembarq-alert-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes gembarq-alert-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gembarq-alert-back,
+  .gembarq-alert {
+    animation: none;
+  }
 }

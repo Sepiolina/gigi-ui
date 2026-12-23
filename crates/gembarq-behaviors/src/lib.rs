@@ -16,6 +16,11 @@ const RAW_WIDGETS: &str = include_str!("../descriptors/widgets.json");
 
 const RAW_TRIGGER_WORDS: &str = include_str!("../descriptors/trigger-words.json");
 
+const RAW_THEMES: &str = include_str!("../descriptors/themes.json");
+
+/// The look of an app that names no theme (or one this version does not know).
+pub const DEFAULT_THEME: &str = "industrial-dark";
+
 /// Scope in which a behavior may be instantiated.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -52,6 +57,9 @@ pub struct ParamDescriptor {
     pub name: String,
     /// Type signature string.
     pub ty: String,
+    /// May be left out of a call (A-54). Only the last arguments of an action can be.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub optional: bool,
 }
 
 /// Trigger descriptor for a behavior or widget.
@@ -110,7 +118,7 @@ pub struct BehaviorDescriptor {
     pub kind: String,
     /// Descriptor contract version.
     pub version: u32,
-    /// Optional singleton instance name exposed in app scope (`audio`, `toast`).
+    /// Optional singleton instance name exposed in app scope (`audio`, `toast`, `alert`).
     #[serde(default)]
     pub singleton: Option<String>,
     /// Scopes where this behavior may be instantiated.
@@ -173,6 +181,54 @@ struct WidgetCatalogFile {
     widgets: Vec<WidgetDescriptor>,
 }
 
+/// Whether a theme is dark or light; it decides which set of tone colours goes with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ThemeScheme {
+    /// Light text on a dark background.
+    Dark,
+    /// Dark text on a light background.
+    Light,
+}
+
+/// The four colours of one `Tone` (A-55), as `#rrggbb`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ToneColors {
+    /// Soft background of a banner, badge or panel.
+    pub bg: String,
+    /// Its edge; also the colour of toned text and icons.
+    pub border: String,
+    /// Text on `bg`.
+    pub text: String,
+    /// Strong fill of a button or a progress bar, under white text.
+    pub solid: String,
+}
+
+/// A look an app can choose with `theme = "…"` (A-55).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ThemeDescriptor {
+    /// Name written in the app file.
+    pub id: String,
+    /// Name Studio shows.
+    pub label: String,
+    /// One line on when to use it.
+    pub doc: String,
+    /// Dark or light.
+    pub scheme: ThemeScheme,
+    /// Corner radius of panels, fields and buttons, in pixels.
+    pub radius: u32,
+    /// Colours by part (`bg`, `surface`, `primary`, …) as `#rrggbb`.
+    pub colors: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Deserialize)]
+struct ThemeCatalogFile {
+    #[allow(dead_code)]
+    version: u32,
+    tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
+    themes: Vec<ThemeDescriptor>,
+}
+
 /// Serializable snapshot of the full built-in descriptor registry (exported to TS and WASM).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DescriptorCatalog {
@@ -187,6 +243,10 @@ pub struct DescriptorCatalog {
     /// A widget or behavior trigger in plain words, keyed by trigger name (A-42):
     /// `click` → `When {name} is pressed`, where `{name}` is the thing's noun.
     pub trigger_words: BTreeMap<String, String>,
+    /// Looks an app can choose, in the order Studio shows them (A-55).
+    pub themes: Vec<ThemeDescriptor>,
+    /// Tone colours for dark and for light themes, keyed by lower-case tone name (A-55).
+    pub tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
 }
 
 /// Immutable registry of all built-in behaviors, singletons, and widgets.
@@ -197,6 +257,8 @@ pub struct DescriptorRegistry {
     widgets: BTreeMap<String, WidgetDescriptor>,
     common_widget_props: BTreeMap<String, PropDescriptor>,
     trigger_words: BTreeMap<String, String>,
+    themes: Vec<ThemeDescriptor>,
+    tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
 }
 
 impl DescriptorRegistry {
@@ -228,6 +290,9 @@ impl DescriptorRegistry {
             assert!(prev.is_none(), "duplicate embedded widget descriptor");
         }
 
+        let looks: ThemeCatalogFile =
+            serde_json::from_str(RAW_THEMES).expect("valid embedded themes.json");
+
         Self {
             behaviors,
             singletons,
@@ -235,6 +300,8 @@ impl DescriptorRegistry {
             common_widget_props: catalog.common_props,
             trigger_words: serde_json::from_str(RAW_TRIGGER_WORDS)
                 .expect("valid embedded trigger-words.json"),
+            themes: looks.themes,
+            tones: looks.tones,
         }
     }
 
@@ -294,7 +361,21 @@ impl DescriptorRegistry {
             common_widget_props: self.common_widget_props.clone(),
             widgets: self.widgets.clone(),
             trigger_words: self.trigger_words.clone(),
+            themes: self.themes.clone(),
+            tones: self.tones.clone(),
         }
+    }
+
+    /// The looks an app can choose, in the order Studio shows them (A-55).
+    #[must_use]
+    pub fn themes(&self) -> &[ThemeDescriptor] {
+        &self.themes
+    }
+
+    /// Tone colours for dark and for light themes (A-55).
+    #[must_use]
+    pub fn tones(&self) -> &BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>> {
+        &self.tones
     }
 
     /// How a trigger reads in words, with `{name}` where the thing's noun goes:
@@ -369,5 +450,69 @@ mod tests {
         assert!(!reg.widget("Grid").unwrap().provides_row);
         assert!(reg.widget_prop("Button", "span").is_some());
         assert!(reg.widget_prop("Button", "visible").is_some());
+    }
+
+    /// WCAG contrast ratio of two `#rrggbb` colours.
+    fn contrast(a: &str, b: &str) -> f64 {
+        let lum = |hex: &str| {
+            assert!(
+                hex.len() == 7 && hex.starts_with('#'),
+                "{hex} is not #rrggbb"
+            );
+            let part = |i: usize| {
+                let c = f64::from(u8::from_str_radix(&hex[i..i + 2], 16).unwrap()) / 255.0;
+                if c <= 0.03928 {
+                    c / 12.92
+                } else {
+                    ((c + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * part(1) + 0.7152 * part(3) + 0.0722 * part(5)
+        };
+        let (a, b) = (lum(a) + 0.05, lum(b) + 0.05);
+        if a > b { a / b } else { b / a }
+    }
+
+    #[test]
+    fn every_theme_is_complete_and_readable() {
+        let reg = DescriptorRegistry::builtin();
+        assert!(reg.themes().iter().any(|t| t.id == DEFAULT_THEME));
+        let mut ids: Vec<&str> = reg.themes().iter().map(|t| t.id.as_str()).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        assert_eq!(ids.len(), reg.themes().len(), "theme names are unique");
+        let parts: Vec<&String> = reg.themes()[0].colors.keys().collect();
+        for t in reg.themes() {
+            assert_eq!(t.colors.keys().collect::<Vec<_>>(), parts, "{}", t.id);
+            for (text, under) in [
+                ("text", "bg"),
+                ("text", "surface"),
+                ("text", "surface-alt"),
+                ("text-muted", "bg"),
+                ("text-muted", "surface"),
+                ("text-muted", "surface-alt"),
+                ("primary-text", "primary"),
+                ("secondary-text", "secondary"),
+            ] {
+                let c = contrast(&t.colors[text], &t.colors[under]);
+                assert!(c >= 4.5, "{}: {text} on {under} is only {c:.2}", t.id);
+            }
+            // Toned text and icons sit on the app's own surfaces.
+            for (name, tone) in &reg.tones()[&t.scheme] {
+                if name == "neutral" {
+                    continue;
+                }
+                let c = contrast(&tone.border, &t.colors["surface"]);
+                assert!(c >= 4.0, "{}: {name} text is only {c:.2}", t.id);
+            }
+        }
+        for (scheme, tones) in reg.tones() {
+            for (name, t) in tones {
+                let c = contrast(&t.text, &t.bg);
+                assert!(c >= 4.5, "{scheme:?} {name}: text is only {c:.2}");
+                let c = contrast("#ffffff", &t.solid);
+                assert!(c >= 4.5, "{scheme:?} {name}: white on solid is only {c:.2}");
+            }
+        }
     }
 }

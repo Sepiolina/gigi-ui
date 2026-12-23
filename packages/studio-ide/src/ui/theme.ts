@@ -1,5 +1,5 @@
 /**
- * Studio colour theme: light, dark, or follow the OS. Saved per user in `localStorage`; the
+ * Studio's own look: light, dark, or follow the OS, and an accent colour (A-55). Saved per user in `localStorage`; the
  * shell sets `data-theme` on `<html>` so every pane (and the CodeMirror view) picks up the same
  * tokens from `studio.css`. The preview frame and the canvas keep the app's own theme.
  */
@@ -39,7 +39,36 @@ export function resolveTheme(pref: ThemePref, system: Theme = systemTheme()): Th
   return pref === "system" ? system : pref;
 }
 
-/** Cycles light → dark → system, the order of the toggle's tooltip. */
-export function nextTheme(pref: ThemePref): ThemePref {
-  return pref === "light" ? "dark" : pref === "dark" ? "system" : "light";
+/** Studio's own colour (A-55): it marks what is picked and the main button of each area. */
+export const ACCENTS = [
+  { id: "blue", label: "Blue", color: "#2f6be6" },
+  { id: "violet", label: "Violet", color: "#7c4dea" },
+  { id: "teal", label: "Teal", color: "#0f8a80" },
+  { id: "green", label: "Green", color: "#1c8f4a" },
+  { id: "orange", label: "Orange", color: "#cf4d12" },
+  { id: "pink", label: "Pink", color: "#cc2670" },
+  { id: "graphite", label: "Graphite", color: "#55647a" },
+] as const;
+export type Accent = (typeof ACCENTS)[number]["id"];
+
+export const ACCENT_KEY = "gembarq.studio.accent";
+
+export function parseAccent(raw: string | null | undefined): Accent {
+  return ACCENTS.find((a) => a.id === raw)?.id ?? "blue";
+}
+
+export function loadAccent(storage: Pick<Storage, "getItem"> | undefined = globalThis.localStorage): Accent {
+  try {
+    return parseAccent(storage?.getItem(ACCENT_KEY));
+  } catch {
+    return "blue";
+  }
+}
+
+export function saveAccent(accent: Accent, storage: Pick<Storage, "setItem"> | undefined = globalThis.localStorage): void {
+  try {
+    storage?.setItem(ACCENT_KEY, accent);
+  } catch {
+    // Not remembered in private mode; the choice still applies to this window.
+  }
 }

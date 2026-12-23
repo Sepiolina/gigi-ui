@@ -119,7 +119,9 @@ on <trigger> [as label] [drop_if_busy | cancel_previous | queue] [when <conditio
   - flow: `goto Station`, `stop`, `wait 2s`;
   - calls: `toast.info("…")` (also `success`, `warn`, `error`), `audio.play(Cue.Pass)`,
     `log.info("…")` (also `warn`, `error`, `debug`; it writes to the log on the PC), and behavior
-    actions like `refresh.restart()`.
+    actions like `refresh.restart()`;
+  - popups that wait for the operator: `await alert.show("Title", "Message")` and the others
+    under [Popups](#popups).
 
 ## Layout
 
@@ -135,8 +137,15 @@ refer to it. Arguments are `name: value`.
   `FileDropZone`.
 - **Tables:** `DataTable(rows: local.items, row_key: "id") { Column(title, value: row.field) }`.
   `row` is the current item inside the table.
-- **Every widget** has `span` (1–12, or `{ sm: 12, lg: 6 }`), `visible`, `enabled` and `tone`
-  (`Tone.Neutral`, `Info`, `Success`, `Warn`, `Danger`).
+- **Every widget** has `span` (1–12, or `{ sm: 12, lg: 6 }`), `visible`, `enabled` and `tone`.
+- **Colours:** `Tone.Neutral`, `Info`, `Success`, `Warn` and `Danger` say what something means;
+  `Teal`, `Violet`, `Pink` and `Orange` are free to use. `tone` colours buttons, panels, text,
+  headings, banners, badges, `KeyValue` and `ProgressBar`. `Button`, `Text` and `StatusBanner` have
+  `size: Size.Small | Medium | Large | Giant`; `Text` and `Heading` have `align: "center"`.
+- **The look of the whole app** is `theme` in the app header: `app "Name" version "0.1.0" start Main
+  { theme = "midnight" }`. Themes: `industrial-dark` (standard), `midnight`, `forest`, `ember`,
+  `plum`, `graphite`, `industrial-light`, `sky`, `mint`, `paper`, `contrast-dark`,
+  `contrast-light`. An app names colours by meaning only; it cannot set its own hex values.
 
 Run `gembarq-c schema --descriptors-out catalog.json` to get every widget and behavior with each
 setting's type and a one-line description. It is the exact list the compiler checks against.
@@ -155,7 +164,36 @@ Declare behaviors in `behaviors { Kind name { settings } }`, at app level or in 
 | `FileWatcher` | new files in a folder (`dir: config.x`, `pattern`) | `file_ready(file)`, `error(e)` | `start()`, `stop()` |
 | `RecordStore` | records kept on the client PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `export(name)`; `count` |
 
-`toast`, `audio` and `log` are always available; don't declare them.
+`toast`, `audio`, `alert` and `log` are always available; don't declare them.
+
+### Popups
+
+A popup stops its event until the operator closes it. Pick the call by what should close it:
+
+| Call | Closes with | Gives |
+| --- | --- | --- |
+| `await alert.show("Title", "Message")` | OK | |
+| `await alert.ask("Title", "Message", ["A", "B"])` | one of 1–3 buttons | the button's text |
+| `await alert.hold("Title", "Message", "Button")` | holding the button for 3 seconds | |
+| `await alert.unlock("Title", "Message", [config.leader_code])` | a code, scanned or typed | the code |
+
+```gembarq
+on scrap.click drop_if_busy {
+  match await alert.ask("Scrap this part?", "It goes in the red bin.", ["Scrap it", "Keep it"], Tone.Warn) {
+    "Scrap it" => set local.scrapped += 1
+    "Keep it" => stop
+  }
+}
+```
+
+- `match` on an `ask` has one row per button and needs no `_`. The buttons are fixed, different
+  texts (E2051); put changing values in the title or the message.
+- A last argument `Tone.…` sets the colour. `hold` and `unlock` are red unless you say otherwise.
+- Use `hold` for what must be seen (a wrong part, a stopped machine) and `unlock` when somebody
+  else has to come. Use `toast` when nobody has to react.
+- While a popup is open, presses, hotkeys and scans don't reach the app; timers and server answers
+  do. Leaving the screen closes it.
+- Keep unlock codes in `config`, not in the app's text. They stop habits, not attackers.
 
 ### Saving records on the client PC
 

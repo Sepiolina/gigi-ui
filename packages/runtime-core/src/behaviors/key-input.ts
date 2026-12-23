@@ -301,8 +301,8 @@ export const keyInputBehavior: BehaviorDefinition = {
         }
       }
 
-      // 3. Window-scoped hotkeys
-      if (dslKey !== null && hotkeys.has(dslKey)) {
+      // 3. Window-scoped hotkeys. An open popup takes the keys: Enter presses its button (A-54).
+      if (dslKey !== null && hotkeys.has(dslKey) && !ctx.alertOpen?.()) {
         ev.preventDefault();
         ctx.emit("hotkey", [{ $kind: "builtin_enum", enumName: "Key", variant: dslKey }]);
       }

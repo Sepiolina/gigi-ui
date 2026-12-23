@@ -49,7 +49,7 @@ pub struct IrAppMeta {
     pub version: String,
     /// DSL language version (`lang = 1`).
     pub lang: u32,
-    /// Optional industrial theme identifier (`industrial-dark`, `industrial-light`, …).
+    /// Name of the app's look (`midnight`, `paper`, …), a built-in theme from `themes.json`.
     pub theme: Option<String>,
     /// Station ID entered automatically after `app.start`.
     pub start_station: u32,
@@ -693,6 +693,17 @@ pub enum IrAction {
         /// Source byte span.
         src: SrcSpan,
     },
+    /// Discarded `await` of a singleton action (`await alert.show(...)`, A-54).
+    AwaitSingleton {
+        /// Singleton name (`alert`).
+        singleton: String,
+        /// Action name.
+        action: String,
+        /// Positional argument expressions.
+        args: Vec<IrExpr>,
+        /// Source byte span.
+        src: SrcSpan,
+    },
     /// Discarded `await` of an async behavior action.
     AwaitBehavior {
         /// Behavior owning scope (`app` or `station`).
@@ -951,6 +962,15 @@ pub enum IrExpr {
         api: u32,
         /// Endpoint ID within `api`.
         endpoint: u32,
+        /// Positional argument expressions.
+        args: Vec<IrExpr>,
+    },
+    /// Await a singleton action (`await alert.ask(...)`, A-54).
+    AwaitSingleton {
+        /// Singleton name (`alert`).
+        singleton: String,
+        /// Action name.
+        action: String,
         /// Positional argument expressions.
         args: Vec<IrExpr>,
     },

@@ -13,6 +13,7 @@
   import ProblemDot from "./ProblemDot.svelte";
   import { getProblemsCtx } from "./problems-ctx.js";
   import SheetBlock from "./SheetBlock.svelte";
+  import { alertCall, alertMessage } from "../model/alerts.js";
   import { STEP_HELP, type SheetCtx } from "./sheet-ctx.js";
   import { sheetPrefs } from "./sheet-prefs.svelte.js";
   import Step from "./Step.svelte";
@@ -130,14 +131,14 @@
     return !(shownProblems[askKey(m)] ?? errs.length < 2);
   }
 
-  const patternWords = (arms: readonly BranchView[], k: number): string => describePattern(arms[k]!.condSrc ?? "", arms.slice(0, k).some((a) => isProblem(a.condSrc))) ?? arms[k]!.condSrc ?? "";
+  const patternWords = (arms: readonly BranchView[], k: number, head = ""): string => describePattern(arms[k]!.condSrc ?? "", arms.slice(0, k).some((a) => isProblem(a.condSrc)), head) ?? arms[k]!.condSrc ?? "";
 
   /** The rows that `pattern` can do the same as, in words. */
   function sameAs(m: StmtView, pattern: string, but?: BranchView): { label: string; body: string }[] {
     const arms = m.arms ?? [];
     return copyable(ctx.text, arms.filter((a) => a !== but), pattern).map((a) => {
       const n = countActions(a.body);
-      return { label: `“${patternWords(arms, arms.indexOf(a))}” (${n} ${n === 1 ? "action" : "actions"})`, body: armBody(ctx.text, a) };
+      return { label: `“${patternWords(arms, arms.indexOf(a), m.head ?? "")}” (${n} ${n === 1 ? "action" : "actions"})`, body: armBody(ctx.text, a) };
     });
   }
 
@@ -297,7 +298,8 @@
     {@const m = seg.stmt}
     {@const ask = askSource(m)}
     {@const arms = m.arms ?? []}
-    {@const sent = sentValues(m.head ?? "", ctx.view, ctx.station)}
+    {@const popup = alertCall(m.head ?? "")}
+    {@const sent = popup ? null : sentValues(m.head ?? "", ctx.view, ctx.station)}
     {@const folded = foldsProblems(m)}
     {@const errs = arms.filter((a) => isProblem(a.condSrc))}
     {@const choices = openAnswers(m.head ?? "", arms, ctx.view, ctx.station)}
@@ -337,10 +339,13 @@
         </div>
       </div>
       <div class="act-cell">
+        {#if popup && alertMessage(popup)}
+          <p class="sent"><span class="muted">Says</span> <b class="val">{alertMessage(popup)}</b></p>
+        {/if}
         {#if sent?.length}
           <p class="sent"><span class="muted">Sends</span> {#each sent as v, i (i)}<span class="sent-value"><span class="muted">{v.name}:</span> <b class="val">{v.value}</b></span>{/each}</p>
         {/if}
-        <span class="muted">{ask ? "Waits for the answer, then…" : "Then…"}</span>
+        <span class="muted">{popup ? "Waits for a press, then…" : ask ? "Waits for the answer, then…" : "Then…"}</span>
       </div>
     </div>
     {#each arms as arm, k (arm.node.path)}
@@ -370,7 +375,7 @@
             label="Pattern"
             readOnly={ctx.readOnly}
             chip="pattern"
-            display={sheetPrefs.showCode ? null : describePattern(arm.condSrc ?? "", arms.slice(0, k).some((a) => isProblem(a.condSrc)))}
+            display={sheetPrefs.showCode ? null : describePattern(arm.condSrc ?? "", arms.slice(0, k).some((a) => isProblem(a.condSrc)), m.head ?? "")}
             suggest={(d, at) => suggestIn(ctx.view, { before: ctx.text.slice(0, arm.span.from) }, d, at)}
             onCommit={(src) => ctx.run({ kind: "set_condition", node: arm.node, condSrc: src })}
           />
@@ -387,7 +392,8 @@
         <SheetBlock {ctx} holder={arm.node} body={arm.body} depth={depth + 2} head={armHead} kind="arm" place={within(arm, arm.condSrc)} />
       {/if}
     {/each}
-    {#if !ctx.readOnly}
+    <!-- Every button of a popup has its row: nothing else can be answered. -->
+    {#if !ctx.readOnly && (!popup || choices.length)}
       <div class="row more-row" style:--depth={depth + 2}>
         <div class="cond-cell">
           {#if choices.length}

@@ -1,5 +1,6 @@
 import type { HostBridge, HttpAuthSpec } from "@gembarq/host-bridge";
 import type { IrApp, IrBehaviorScope, IrTy } from "@gembarq/ir-types";
+import type { AlertKind } from "./alerts.js";
 import type { Clock } from "./clock.js";
 import type { TraceLog } from "./trace.js";
 import type { RuntimeValue } from "./value.js";
@@ -140,6 +141,10 @@ export interface BehaviorContext {
   };
   /** Emits a toast notification through the runtime. */
   emitToast(severity: "info" | "success" | "warn" | "error", text: string): void;
+  /** Shows a popup and waits until it closes (A-54). */
+  openAlert?(kind: AlertKind, args: readonly RuntimeValue[], signal: AbortSignal): Promise<RuntimeValue>;
+  /** A popup is open: keys belong to it, not to the app's hotkeys (A-54). */
+  alertOpen?(): boolean;
   /**
    * Declared type of the state field a `writes` prop is bound to (`RecordStore.rows`, A-44), or
    * `null` when the prop is not bound.

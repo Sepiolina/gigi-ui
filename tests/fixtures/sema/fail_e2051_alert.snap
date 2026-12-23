@@ -1,0 +1,81 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2051]: no button says "Yess"; the buttons are "Yes", "No"
+  --> 14:9
+   |
+14 |         "Yess" => set local.n = 1
+   |         ^^^^^^
+
+error[E3001]: non-exhaustive match: missing "No"
+  --> 17:7
+   |
+17 |       match await alert.ask("No row for No", "", ["Yes", "No"]) {
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E2051]: an alert has one to three buttons, found 4
+  --> 20:47
+   |
+20 |       let a = await alert.ask("Too many", "", ["1", "2", "3", "4"])
+   |                                               ^^^^^^^^^^^^^^^^^^^^
+
+error[E2051]: an alert has one to three buttons, found 4
+  --> 21:59
+   |
+21 |       let b = await alert.ask("Twice, empty, moving", "", ["A", "A", "", "{local.n}"])
+   |                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E2051]: two buttons say "A"; give each its own text
+  --> 21:65
+   |
+21 |       let b = await alert.ask("Twice, empty, moving", "", ["A", "A", "", "{local.n}"])
+   |                                                                 ^^^
+
+error[E2051]: a button needs a text
+  --> 21:70
+   |
+21 |       let b = await alert.ask("Twice, empty, moving", "", ["A", "A", "", "{local.n}"])
+   |                                                                      ^^
+
+error[E2051]: a button needs fixed text without '{…}'; put values in the message
+  --> 21:74
+   |
+21 |       let b = await alert.ask("Twice, empty, moving", "", ["A", "A", "", "{local.n}"])
+   |                                                                          ^^^^^^^^^^^
+
+error[E2051]: write the buttons here as a list, such as ["Yes", "No"]
+  --> 22:55
+   |
+22 |       let c = await alert.ask("Not written here", "", local.labels)
+   |                                                       ^^^^^^^^^^^^
+
+error[E2051]: this alert needs at least one code that opens it, such as [config.leader_code]
+  --> 23:49
+   |
+23 |       let d = await alert.unlock("No code", "", [""])
+   |                                                 ^^^^
+
+error[E2051]: this alert needs at least one code that opens it, such as [config.leader_code]
+  --> 24:49
+   |
+24 |       let e = await alert.unlock("No code", "", [])
+   |                                                 ^^
+
+error[E2003]: action 'Alert.show' expects 2 to 3 argument(s), got 1
+  --> 25:7
+   |
+25 |       await alert.show("Too few")
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+error[E2001]: type mismatch: expected 'Tone', found 'String' (text)
+  --> 26:48
+   |
+26 |       await alert.hold("Wrong tone", "", "OK", "red")
+   |                                                ^^^^^
+
+error[E2005]: action 'Alert.show' is async and must be called with 'await'
+  --> 27:7
+   |
+27 |       alert.show("Not awaited", "")
+   |       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

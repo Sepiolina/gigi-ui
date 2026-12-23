@@ -43,6 +43,8 @@
   let visible = $derived(asBool(evalProp("visible"), true));
   let enabled = $derived(asBool(evalProp("enabled"), true));
   let tone = $derived(enumVariantLower(evalProp("tone"), "neutral"));
+  /** For widgets that keep their normal colours until a tone is set (A-55). */
+  let toneSet = $derived(evalProp("tone") == null ? undefined : tone);
   let spanStyle = $derived(spanStyleVars(evalProp("span")));
   let hasSpan = $derived(spanStyle.length > 0);
 
@@ -246,7 +248,7 @@
     {:else if widget.kind === "Panel"}
       {@const title = asText(evalProp("title"), "")}
       {@const padding = asNumber(evalProp("padding"), 16)}
-      <section class="gembarq-panel" style={`padding:${padding}px;`}>
+      <section class="gembarq-panel" data-tone={toneSet} style={`padding:${padding}px;`}>
         {#if title}
           <h2 class="gembarq-panel-title">{title}</h2>
         {/if}
@@ -301,20 +303,21 @@
 
     {:else if widget.kind === "Heading"}
       {@const text = asText(evalProp("text"), "")}
+      {@const align = asText(evalProp("align"), "") || undefined}
       {@const level = Math.min(6, Math.max(1, Math.round(asNumber(evalProp("level"), 1))))}
       {#if level === 1}
-        <h1 class="gembarq-heading" style="font-size:28px;">{text}</h1>
+        <h1 class="gembarq-heading" data-tone={toneSet} data-align={align} style="font-size:28px;">{text}</h1>
       {:else if level === 2}
-        <h2 class="gembarq-heading" style="font-size:22px;">{text}</h2>
+        <h2 class="gembarq-heading" data-tone={toneSet} data-align={align} style="font-size:22px;">{text}</h2>
       {:else}
-        <h3 class="gembarq-heading" style="font-size:18px;">{text}</h3>
+        <h3 class="gembarq-heading" data-tone={toneSet} data-align={align} style="font-size:18px;">{text}</h3>
       {/if}
 
     {:else if widget.kind === "Text"}
       {@const text = asText(evalProp("text"), "")}
       {@const muted = asBool(evalProp("muted"), false)}
       {@const size = enumVariantLower(evalProp("size"), "md")}
-      <p class="gembarq-text" data-muted={muted} data-size={size}>{text}</p>
+      <p class="gembarq-text" data-tone={toneSet} data-align={asText(evalProp("align"), "") || undefined} data-muted={muted} data-size={size}>{text}</p>
 
     {:else if widget.kind === "StatusBanner"}
       {@const text = asText(evalProp("text"), "")}
@@ -336,6 +339,8 @@
         type="button"
         class="gembarq-btn"
         data-variant={variant}
+        data-tone={toneSet}
+        data-size={enumVariantLower(evalProp("size"), "medium")}
         data-busy={busy}
         data-flow={flowState ?? undefined}
         disabled={!enabled || busy || flowState === "locked" || flowState === "done"}
@@ -570,14 +575,14 @@
           aria-valuemin={0}
           aria-valuemax={max}
         >
-          <div class="gembarq-progress-fill" style={`width:${pct}%;`}></div>
+          <div class="gembarq-progress-fill" data-tone={toneSet} style={`width:${pct}%;`}></div>
         </div>
       </div>
 
     {:else if widget.kind === "KeyValue"}
       {@const rawItems = evalProp("items")}
       {@const items = Array.isArray(rawItems) ? rawItems : []}
-      <dl class="gembarq-kv" style="margin:0;">
+      <dl class="gembarq-kv" data-tone={toneSet} style="margin:0;">
         {#each items as item, idx (idx)}
           {#if isRecordValue(item)}
             <div>

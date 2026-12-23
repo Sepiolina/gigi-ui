@@ -6,6 +6,7 @@
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
+import { alertChoices, alertParts, buttonWords } from "./alerts.js";
 
 export type WidgetGroup = "show" | "ask" | "arrange";
 
@@ -27,16 +28,16 @@ export const WIDGET_GROUPS: readonly { id: WidgetGroup; label: string }[] = [
 ];
 
 export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
-  Heading: { icon: "H", label: "Title", blurb: "A big line of text at the top", group: "show", common: true, mainProps: ["text", "level"] },
-  Text: { icon: "T", label: "Text", blurb: "A line or paragraph of text", group: "show", common: true, mainProps: ["text", "size", "muted"] },
+  Heading: { icon: "H", label: "Title", blurb: "A big line of text at the top", group: "show", common: true, mainProps: ["text", "level", "tone"] },
+  Text: { icon: "T", label: "Text", blurb: "A line or paragraph of text", group: "show", common: true, mainProps: ["text", "size", "tone"] },
   StatusBanner: { icon: "▬", label: "Status banner", blurb: "A large coloured message, like PASS or FAIL", group: "show", common: true, mainProps: ["text", "tone", "size"] },
   Badge: { icon: "●", label: "Badge", blurb: "A small coloured label, like ONLINE", group: "show", mainProps: ["text", "tone"] },
-  KeyValue: { icon: "☷", label: "Info list", blurb: "Label and value pairs, like Operator: Somchai", group: "show", mainProps: ["items"] },
+  KeyValue: { icon: "☷", label: "Info list", blurb: "Label and value pairs, like Operator: Somchai", group: "show", mainProps: ["items", "tone"] },
   DataTable: { icon: "▦", label: "Table", blurb: "Rows and columns of data", group: "show", common: true, mainProps: ["rows", "row_key", "height"] },
-  ProgressBar: { icon: "▰", label: "Progress bar", blurb: "Shows how far along something is", group: "show", mainProps: ["value", "max", "label"] },
+  ProgressBar: { icon: "▰", label: "Progress bar", blurb: "Shows how far along something is", group: "show", mainProps: ["value", "max", "label", "tone"] },
   Image: { icon: "▣", label: "Picture", blurb: "An image from the app's assets", group: "show", mainProps: ["src", "alt"] },
   LogView: { icon: "≣", label: "Log", blurb: "A scrolling list of messages", group: "show", mainProps: ["rows", "text"] },
-  Button: { icon: "⏺", label: "Button", blurb: "Something to press", group: "ask", common: true, mainProps: ["text", "variant"] },
+  Button: { icon: "⏺", label: "Button", blurb: "Something to press", group: "ask", common: true, mainProps: ["text", "variant", "tone", "size"] },
   TextInput: { icon: "⌨", label: "Text box", blurb: "The operator types or scans text", group: "ask", common: true, mainProps: ["label", "bind", "placeholder", "pattern"] },
   NumberInput: { icon: "#", label: "Number box", blurb: "The operator enters a number", group: "ask", mainProps: ["label", "bind", "min", "max"] },
   Select: { icon: "▾", label: "Dropdown", blurb: "Pick one option from a list", group: "ask", mainProps: ["label", "bind", "options"] },
@@ -44,7 +45,7 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
   FileDropZone: { icon: "⇩", label: "File drop area", blurb: "Drop files here", group: "ask", mainProps: ["hint", "accept", "multiple"] },
   Grid: { icon: "⊞", label: "Grid", blurb: "Places items in rows of 12 columns", group: "arrange", common: true, mainProps: ["cols", "gap", "padding"] },
   Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side (a row) or stacked (a column)", group: "arrange", mainProps: ["direction", "gap", "align"] },
-  Panel: { icon: "▢", label: "Box", blurb: "A framed box with an optional title", group: "arrange", mainProps: ["title", "padding"] },
+  Panel: { icon: "▢", label: "Box", blurb: "A framed box with an optional title", group: "arrange", mainProps: ["title", "tone", "padding"] },
   Tabs: { icon: "⊟", label: "Tabs", blurb: "Pages the operator switches between", group: "arrange", mainProps: ["active"] },
   Spacer: { icon: "↕", label: "Space", blurb: "Empty space between items", group: "arrange", mainProps: ["size"] },
   Column: { icon: "▥", label: "Table column", blurb: "One column of a table", group: "show", mainProps: ["title", "value", "width"] },
@@ -70,7 +71,7 @@ export function matchesWidget(kind: string, query: string): boolean {
 
 /** Values of the built-in enums (RFC-001 §4 built-in sum types). */
 export const BUILTIN_ENUMS: Readonly<Record<string, readonly string[]>> = {
-  Tone: ["Neutral", "Info", "Success", "Warn", "Danger"],
+  Tone: ["Neutral", "Info", "Success", "Warn", "Danger", "Teal", "Violet", "Pink", "Orange"],
   Variant: ["Primary", "Secondary", "Ghost", "Danger"],
   Size: ["Small", "Medium", "Large", "Giant"],
   Cue: ["Pass", "Fail", "Warn", "Info"],
@@ -265,6 +266,7 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
   add("Show a message", 'toast.info("…")', "Messages and sounds");
   add("Show good news", 'toast.success("…")', "Messages and sounds");
   add("Show a problem", 'toast.error("…")', "Messages and sounds");
+  out.push(...alertChoices());
   for (const cue of BUILTIN_ENUMS["Cue"]!) add(`Play the ${cue} sound`, `audio.play(Cue.${cue})`, "Messages and sounds");
   for (const p of places) {
     add(`Set ${placeNoun(p.src)} to…`, `set ${p.src} = …`, p.group);
@@ -467,6 +469,8 @@ export function actionParts(src: string, kindOf: (name: string) => string | unde
   if ((m = /^set\s+([\w.]+)\s*=\s*([\s\S]+)$/.exec(s))) return then(`Set ${placeNoun(m[1]!)} to `, valueWords(m[2]!));
   if ((m = /^reset\s+([\w.]+)$/.exec(s))) return [{ text: `Put ${placeNoun(m[1]!)} back to how it started`, value: false }];
   if ((m = /^goto\s+(\w+)$/.exec(s))) return then("Go to the ", nameWords(m[1]!), " screen");
+  const popup = alertParts(s);
+  if (popup) return popup;
   if (s === "stop") return [{ text: "Stop here", value: false }];
   if ((m = /^wait\s+(.+)$/.exec(s))) return then("Wait ", timeWords(m[1]!.trim()));
   if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return then(`${TOAST_WORDS[m[1]!]} `, m[2]!.trim());
@@ -529,6 +533,8 @@ export function wordParts(words: string): WordPart[] {
 /** The head of an answer block in words: `match await Mes.login({ … })` → `Ask Mes for “login”`. */
 export function describeHead(head: string, view: ViewModel): string {
   const s = head.trim();
+  const popup = alertParts(s);
+  if (popup) return popup.map((p) => p.text).join("");
   let m = /^match\s+await\s+(\w+)\.(\w+)\(/.exec(s);
   if (m) {
     const [, obj, name] = m as unknown as [string, string, string];
@@ -543,9 +549,14 @@ export function describeHead(head: string, view: ViewModel): string {
   return m ? `For each “${m[1]}” in ${placeNoun(m[2]!)}` : s;
 }
 
-/** An answer's pattern in words: `Ok(r)` → `If it worked`, `Err(Timeout)` → `If it took too long`. */
-export function describePattern(pattern: string, afterErr = false): string | null {
+/**
+ * An answer's pattern in words: `Ok(r)` → `If it worked`, `Err(Timeout)` → `If it took too long`.
+ * `head` is the question it answers: under a popup, a text is a button (A-54).
+ */
+export function describePattern(pattern: string, afterErr = false, head = ""): string | null {
   const p = pattern.trim();
+  const button = buttonWords(head, p);
+  if (button) return button;
   let m: RegExpExecArray | null;
   const kept = (n: string | undefined): string => (n && !n.startsWith("_") ? ` (“${n}” is the answer)` : "");
   if ((m = /^Ok(?:\(\s*(\w+)?\s*\))?$/.exec(p))) return `If it worked${kept(m[1])}`;

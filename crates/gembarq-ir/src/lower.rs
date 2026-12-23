@@ -855,6 +855,16 @@ impl<'a> LowerCtx<'a> {
                     args,
                     src,
                 },
+                IrExpr::AwaitSingleton {
+                    singleton,
+                    action,
+                    args,
+                } => IrAction::AwaitSingleton {
+                    singleton,
+                    action,
+                    args,
+                    src,
+                },
                 other => IrAction::Expr { expr: other, src },
             },
             ExprKind::Call { callee, args } => {
@@ -944,6 +954,14 @@ impl<'a> LowerCtx<'a> {
                     return IrExpr::AwaitBehavior {
                         scope: IrBehaviorScope::Station,
                         behavior: self.station_behavior_idx[bid],
+                        action: field.clone(),
+                        args: lowered_args,
+                    };
+                }
+                ExprKind::Symbol(ResolvedSymbol::Singleton(name)) => {
+                    self.record_singleton_requirement(name);
+                    return IrExpr::AwaitSingleton {
+                        singleton: name.clone(),
                         action: field.clone(),
                         args: lowered_args,
                     };

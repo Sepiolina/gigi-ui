@@ -69,7 +69,7 @@
       {#key p.ty}
         <span class="fill-value">
           {#if values > 1}<span class="fill-name">{p.label}</span>{/if}
-          <ValueField label={p.label} ty={p.ty} src={p.src} {view} {place} {scope} onChange={(x) => onChange(form.with(p.id, x))} {onEnter} {onEscape} onNew={onNew ? () => onNew(p.id, p.ty, p.label) : undefined} />
+          <ValueField label={p.label} ty={p.ty} src={p.src} {view} {place} {scope} onChange={(x) => onChange(form.with(p.id, x))} {onEnter} {onEscape} fixed={p.fixed ?? false} onNew={onNew && !p.fixed ? () => onNew(p.id, p.ty, p.label) : undefined} />
         </span>
       {/key}
     {/if}

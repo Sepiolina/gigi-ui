@@ -33,7 +33,8 @@ use crate::watch::WatchService;
 pub const SUPPORTED_IR_VERSION: u32 = 1;
 
 /// Behavior contracts compiled into this Instancer (§10.9: static linking only).
-pub const SUPPORTED_BEHAVIORS: [&str; 11] = [
+pub const SUPPORTED_BEHAVIORS: [&str; 12] = [
+    "Alert@1",
     "AudioCue@1",
     "FilePicker@1",
     "FileWatcher@1",

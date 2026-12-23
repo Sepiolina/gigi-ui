@@ -4,7 +4,7 @@
     "span": { "ty": "Span", "required": false, "doc": "Columns this widget takes in a Grid (1–12), or per screen size: { sm: 12, lg: 6 }." },
     "visible": { "ty": "Bool", "required": false, "default": true, "doc": "Shows or hides the widget. Hidden widgets take no space." },
     "enabled": { "ty": "Bool", "required": false, "default": true, "doc": "When false the widget is greyed out and ignores input." },
-    "tone": { "ty": "Tone", "required": false, "doc": "Colour: Tone.Neutral, Tone.Info, Tone.Success, Tone.Warn or Tone.Danger." }
+    "tone": { "ty": "Tone", "required": false, "doc": "Colour. Info, Success, Warn and Danger say what it means; Teal, Violet, Pink and Orange are free to use. Shows on buttons, panels, text, headings, banners, badges, lists of values and progress bars." }
   },
   "widgets": [
     {
@@ -69,7 +69,8 @@
       "provides_row": false,
       "props": {
         "text": { "ty": "String", "required": true, "doc": "The heading text. Use {braces} to show values." },
-        "level": { "ty": "Int", "required": false, "default": 1, "doc": "Size: 1 is the largest." }
+        "level": { "ty": "Int", "required": false, "default": 1, "doc": "Size: 1 is the largest." },
+        "align": { "ty": "String", "required": false, "doc": "Where the text sits: \"left\", \"center\" or \"right\"." }
       },
       "triggers": {}
     },
@@ -80,7 +81,8 @@
       "props": {
         "text": { "ty": "String", "required": true, "doc": "The text. Use {braces} to show values." },
         "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." },
-        "muted": { "ty": "Bool", "required": false, "default": false, "doc": "Shows the text in a softer colour." }
+        "muted": { "ty": "Bool", "required": false, "default": false, "doc": "Shows the text in a softer colour." },
+        "align": { "ty": "String", "required": false, "doc": "Where the text sits: \"left\", \"center\" or \"right\"." }
       },
       "triggers": {}
     },
@@ -111,6 +113,7 @@
       "props": {
         "text": { "ty": "String", "required": true, "doc": "Label on the button." },
         "variant": { "ty": "Variant", "required": false, "doc": "Look: Variant.Primary for the main action, Variant.Danger for risky ones, or Secondary and Ghost." },
+        "size": { "ty": "Size", "required": false, "doc": "How big the button is. Size.Large and Size.Giant are easy to hit with gloves." },
         "busy": { "ty": "Bool", "required": false, "default": false, "doc": "Shows a spinner and blocks clicks while true." }
       },
       "triggers": {

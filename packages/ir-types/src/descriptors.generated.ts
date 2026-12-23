@@ -17,6 +17,8 @@ export interface PropDescriptor {
 export interface ParamDescriptor {
   readonly name: string;
   readonly ty: string;
+  /** May be left out of a call (A-54). */
+  readonly optional?: boolean;
 }
 
 export interface TriggerDescriptor {
@@ -64,6 +66,30 @@ export interface WidgetDescriptor {
   readonly noun?: NounDescriptor;
 }
 
+export type ThemeScheme = "dark" | "light";
+
+/** The four colours of one `Tone` (A-55), as `#rrggbb`. */
+export interface ToneColors {
+  readonly bg: string;
+  readonly border: string;
+  readonly text: string;
+  /** Strong fill under white text. */
+  readonly solid: string;
+}
+
+/** A look an app can choose with `theme = "…"` (A-55). */
+export interface ThemeDescriptor {
+  /** Name written in the app file. */
+  readonly id: string;
+  readonly label: string;
+  readonly doc: string;
+  readonly scheme: ThemeScheme;
+  /** Corner radius in pixels. */
+  readonly radius: number;
+  /** Colours by part (`bg`, `surface`, `primary`, …). */
+  readonly colors: Readonly<Record<string, string>>;
+}
+
 export interface DescriptorCatalog {
   readonly behaviors: Readonly<Record<string, BehaviorDescriptor>>;
   readonly singletons: Readonly<Record<string, string>>;
@@ -71,10 +97,124 @@ export interface DescriptorCatalog {
   readonly widgets: Readonly<Record<string, WidgetDescriptor>>;
   /** A trigger in plain words, `{name}` standing for the thing's noun (A-42). */
   readonly trigger_words: Readonly<Record<string, string>>;
+  /** Looks an app can choose, in the order Studio shows them (A-55). */
+  readonly themes: readonly ThemeDescriptor[];
+  /** Tone colours for dark and for light themes, keyed by lower-case tone name (A-55). */
+  readonly tones: Readonly<Record<ThemeScheme, Readonly<Record<string, ToneColors>>>>;
 }
 
 export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
   "behaviors": {
+    "Alert": {
+      "kind": "Alert",
+      "version": 1,
+      "singleton": "alert",
+      "scopes": [
+        "app"
+      ],
+      "props": {},
+      "triggers": {},
+      "actions": {
+        "ask": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "buttons",
+              "ty": "List<String>"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "String",
+          "async": true,
+          "idempotent": true
+        },
+        "hold": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "button",
+              "ty": "String"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": true,
+          "idempotent": true
+        },
+        "show": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": true,
+          "idempotent": true
+        },
+        "unlock": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String"
+            },
+            {
+              "name": "message",
+              "ty": "String"
+            },
+            {
+              "name": "codes",
+              "ty": "List<String>"
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "String",
+          "async": true,
+          "idempotent": true
+        }
+      },
+      "expressions": {},
+      "host_capabilities": []
+    },
     "AudioCue": {
       "kind": "AudioCue",
       "version": 1,
@@ -825,6 +965,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     }
   },
   "singletons": {
+    "alert": "Alert",
     "audio": "AudioCue",
     "log": "Log",
     "toast": "Toast"
@@ -849,7 +990,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "required": false,
       "default": null,
       "writes": false,
-      "doc": "Colour: Tone.Neutral, Tone.Info, Tone.Success, Tone.Warn or Tone.Danger."
+      "doc": "Colour. Info, Success, Warn and Danger say what it means; Teal, Violet, Pink and Orange are free to use. Shows on buttons, panels, text, headings, banners, badges, lists of values and progress bars."
     },
     "visible": {
       "ty": "Bool",
@@ -886,6 +1027,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "default": false,
           "writes": false,
           "doc": "Shows a spinner and blocks clicks while true."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "How big the button is. Size.Large and Size.Giant are easy to hit with gloves."
         },
         "text": {
           "ty": "String",
@@ -1113,6 +1261,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "container": false,
       "provides_row": false,
       "props": {
+        "align": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Where the text sits: \"left\", \"center\" or \"right\"."
+        },
         "level": {
           "ty": "Int",
           "required": false,
@@ -1504,6 +1659,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "container": false,
       "provides_row": false,
       "props": {
+        "align": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "doc": "Where the text sits: \"left\", \"center\" or \"right\"."
+        },
         "muted": {
           "ty": "Bool",
           "required": false,
@@ -1694,5 +1856,349 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     "step_changed": "When {name} moves to another step",
     "submit": "When Enter is pressed in {name}",
     "tick": "Every time {name} ticks"
+  },
+  "themes": [
+    {
+      "id": "industrial-dark",
+      "label": "Steel dark",
+      "doc": "The standard look. Calm in dim halls.",
+      "scheme": "dark",
+      "radius": 6,
+      "colors": {
+        "bg": "#0f1419",
+        "border": "#334354",
+        "primary": "#2563eb",
+        "primary-text": "#ffffff",
+        "secondary": "#2c3a47",
+        "secondary-text": "#f3f7fa",
+        "surface": "#182028",
+        "surface-alt": "#212c37",
+        "text": "#f3f7fa",
+        "text-muted": "#9eb0c2"
+      }
+    },
+    {
+      "id": "midnight",
+      "label": "Midnight",
+      "doc": "Deep navy with an indigo main button.",
+      "scheme": "dark",
+      "radius": 10,
+      "colors": {
+        "bg": "#0b1026",
+        "border": "#35406e",
+        "primary": "#5b4be0",
+        "primary-text": "#ffffff",
+        "secondary": "#27325c",
+        "secondary-text": "#eef1ff",
+        "surface": "#141b38",
+        "surface-alt": "#1d264a",
+        "text": "#eef1ff",
+        "text-muted": "#a3acd4"
+      }
+    },
+    {
+      "id": "forest",
+      "label": "Forest",
+      "doc": "Dark green, easy on the eyes on night shift.",
+      "scheme": "dark",
+      "radius": 10,
+      "colors": {
+        "bg": "#0c1512",
+        "border": "#335046",
+        "primary": "#0d7d56",
+        "primary-text": "#ffffff",
+        "secondary": "#243b32",
+        "secondary-text": "#eef8f3",
+        "surface": "#14211c",
+        "surface-alt": "#1c2e27",
+        "text": "#eef8f3",
+        "text-muted": "#9dbcae"
+      }
+    },
+    {
+      "id": "ember",
+      "label": "Ember",
+      "doc": "Warm brown with an orange main button.",
+      "scheme": "dark",
+      "radius": 10,
+      "colors": {
+        "bg": "#17110e",
+        "border": "#574036",
+        "primary": "#c2410c",
+        "primary-text": "#ffffff",
+        "secondary": "#3d2d25",
+        "secondary-text": "#fbf3ee",
+        "surface": "#221915",
+        "surface-alt": "#30231d",
+        "text": "#fbf3ee",
+        "text-muted": "#c9afa2"
+      }
+    },
+    {
+      "id": "plum",
+      "label": "Plum",
+      "doc": "Dark purple with a magenta main button.",
+      "scheme": "dark",
+      "radius": 10,
+      "colors": {
+        "bg": "#17101c",
+        "border": "#553f63",
+        "primary": "#a21caf",
+        "primary-text": "#ffffff",
+        "secondary": "#3c2b47",
+        "secondary-text": "#f9f1fd",
+        "surface": "#221829",
+        "surface-alt": "#302239",
+        "text": "#f9f1fd",
+        "text-muted": "#c3abd0"
+      }
+    },
+    {
+      "id": "graphite",
+      "label": "Graphite",
+      "doc": "Black, white and grey: only your own colours stand out.",
+      "scheme": "dark",
+      "radius": 10,
+      "colors": {
+        "bg": "#121212",
+        "border": "#47474c",
+        "primary": "#e5e5ea",
+        "primary-text": "#121212",
+        "secondary": "#333337",
+        "secondary-text": "#f5f5f7",
+        "surface": "#1c1c1e",
+        "surface-alt": "#29292c",
+        "text": "#f5f5f7",
+        "text-muted": "#ababb3"
+      }
+    },
+    {
+      "id": "industrial-light",
+      "label": "Steel light",
+      "doc": "The standard light look, for bright halls.",
+      "scheme": "light",
+      "radius": 6,
+      "colors": {
+        "bg": "#f1f5f9",
+        "border": "#94a3b8",
+        "primary": "#1d4ed8",
+        "primary-text": "#ffffff",
+        "secondary": "#e2e8f0",
+        "secondary-text": "#0f172a",
+        "surface": "#ffffff",
+        "surface-alt": "#e2e8f0",
+        "text": "#0f172a",
+        "text-muted": "#475569"
+      }
+    },
+    {
+      "id": "sky",
+      "label": "Sky",
+      "doc": "Light blue and airy.",
+      "scheme": "light",
+      "radius": 10,
+      "colors": {
+        "bg": "#eaf4fc",
+        "border": "#86aac8",
+        "primary": "#0369a1",
+        "primary-text": "#ffffff",
+        "secondary": "#d6e8f7",
+        "secondary-text": "#0b2239",
+        "surface": "#ffffff",
+        "surface-alt": "#d6e8f7",
+        "text": "#0b2239",
+        "text-muted": "#3f5c77"
+      }
+    },
+    {
+      "id": "mint",
+      "label": "Mint",
+      "doc": "Light green, clean like a lab.",
+      "scheme": "light",
+      "radius": 10,
+      "colors": {
+        "bg": "#ebf7f1",
+        "border": "#80b09a",
+        "primary": "#0f766e",
+        "primary-text": "#ffffff",
+        "secondary": "#d3ebdf",
+        "secondary-text": "#0b2a1d",
+        "surface": "#ffffff",
+        "surface-alt": "#d3ebdf",
+        "text": "#0b2a1d",
+        "text-muted": "#3d6351"
+      }
+    },
+    {
+      "id": "paper",
+      "label": "Paper",
+      "doc": "Warm white, softer than plain white on big screens.",
+      "scheme": "light",
+      "radius": 10,
+      "colors": {
+        "bg": "#f7f3ea",
+        "border": "#b3a489",
+        "primary": "#9a4a12",
+        "primary-text": "#ffffff",
+        "secondary": "#ece4d4",
+        "secondary-text": "#2a2318",
+        "surface": "#fffdf8",
+        "surface-alt": "#ece4d4",
+        "text": "#2a2318",
+        "text-muted": "#665a45"
+      }
+    },
+    {
+      "id": "contrast-dark",
+      "label": "Contrast dark",
+      "doc": "White on black with a yellow main button. Reads from far away.",
+      "scheme": "dark",
+      "radius": 4,
+      "colors": {
+        "bg": "#000000",
+        "border": "#ffffff",
+        "primary": "#ffd400",
+        "primary-text": "#000000",
+        "secondary": "#1f1f1f",
+        "secondary-text": "#ffffff",
+        "surface": "#000000",
+        "surface-alt": "#1f1f1f",
+        "text": "#ffffff",
+        "text-muted": "#e4e4e4"
+      }
+    },
+    {
+      "id": "contrast-light",
+      "label": "Contrast light",
+      "doc": "Black on white, for screens in direct sunlight.",
+      "scheme": "light",
+      "radius": 4,
+      "colors": {
+        "bg": "#ffffff",
+        "border": "#000000",
+        "primary": "#0000c4",
+        "primary-text": "#ffffff",
+        "secondary": "#e8e8e8",
+        "secondary-text": "#000000",
+        "surface": "#ffffff",
+        "surface-alt": "#e8e8e8",
+        "text": "#000000",
+        "text-muted": "#2b2b2b"
+      }
+    }
+  ],
+  "tones": {
+    "dark": {
+      "danger": {
+        "bg": "#6b141a",
+        "border": "#ef4444",
+        "text": "#fee2e2",
+        "solid": "#dc2626"
+      },
+      "info": {
+        "bg": "#12365c",
+        "border": "#3b82f6",
+        "text": "#dbeafe",
+        "solid": "#2563eb"
+      },
+      "neutral": {
+        "bg": "#25313d",
+        "border": "#485e74",
+        "text": "#f3f7fa",
+        "solid": "#475569"
+      },
+      "orange": {
+        "bg": "#6b2a0a",
+        "border": "#fb923c",
+        "text": "#ffedd5",
+        "solid": "#c2410c"
+      },
+      "pink": {
+        "bg": "#6a1642",
+        "border": "#f472b6",
+        "text": "#fce7f3",
+        "solid": "#be185d"
+      },
+      "success": {
+        "bg": "#0d4a26",
+        "border": "#22c55e",
+        "text": "#ecfdf5",
+        "solid": "#15803d"
+      },
+      "teal": {
+        "bg": "#0b4a4a",
+        "border": "#2dd4bf",
+        "text": "#dffcf7",
+        "solid": "#0f766e"
+      },
+      "violet": {
+        "bg": "#3b2272",
+        "border": "#a78bfa",
+        "text": "#ede9fe",
+        "solid": "#6d28d9"
+      },
+      "warn": {
+        "bg": "#5c3a06",
+        "border": "#f59e0b",
+        "text": "#fef3c7",
+        "solid": "#b45309"
+      }
+    },
+    "light": {
+      "danger": {
+        "bg": "#fee2e2",
+        "border": "#b91c1c",
+        "text": "#7f1d1d",
+        "solid": "#b91c1c"
+      },
+      "info": {
+        "bg": "#dbeafe",
+        "border": "#2563eb",
+        "text": "#1e3a8a",
+        "solid": "#2563eb"
+      },
+      "neutral": {
+        "bg": "#e2e8f0",
+        "border": "#64748b",
+        "text": "#0f172a",
+        "solid": "#475569"
+      },
+      "orange": {
+        "bg": "#ffedd5",
+        "border": "#c2410c",
+        "text": "#7c2d12",
+        "solid": "#c2410c"
+      },
+      "pink": {
+        "bg": "#fce7f3",
+        "border": "#be185d",
+        "text": "#831843",
+        "solid": "#be185d"
+      },
+      "success": {
+        "bg": "#dcfce7",
+        "border": "#15803d",
+        "text": "#14532d",
+        "solid": "#15803d"
+      },
+      "teal": {
+        "bg": "#ccfbf1",
+        "border": "#0f766e",
+        "text": "#134e4a",
+        "solid": "#0f766e"
+      },
+      "violet": {
+        "bg": "#ede9fe",
+        "border": "#6d28d9",
+        "text": "#4c1d95",
+        "solid": "#6d28d9"
+      },
+      "warn": {
+        "bg": "#fef3c7",
+        "border": "#b45309",
+        "text": "#78350f",
+        "solid": "#b45309"
+      }
+    }
   }
 };

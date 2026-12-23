@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { THEME_KEY, loadTheme, nextTheme, parseTheme, resolveTheme, saveTheme } from "./theme.js";
+import { ACCENT_KEY, THEME_KEY, loadAccent, loadTheme, parseAccent, parseTheme, resolveTheme, saveAccent, saveTheme } from "./theme.js";
 
 describe("Studio theme", () => {
   it("falls back to following the system for missing or unknown values", () => {
@@ -15,10 +15,13 @@ describe("Studio theme", () => {
     expect(resolveTheme("dark", "light")).toBe("dark");
   });
 
-  it("cycles light → dark → system", () => {
-    expect(nextTheme("light")).toBe("dark");
-    expect(nextTheme("dark")).toBe("system");
-    expect(nextTheme("system")).toBe("light");
+  it("remembers Studio's colour, blue when unknown or not storable", () => {
+    const saved = new Map<string, string>();
+    saveAccent("teal", { setItem: (k, v) => void saved.set(k, v) });
+    expect(saved.get(ACCENT_KEY)).toBe("teal");
+    expect(loadAccent({ getItem: (k) => saved.get(k) ?? null })).toBe("teal");
+    expect(parseAccent("mauve")).toBe("blue");
+    expect(parseAccent(null)).toBe("blue");
   });
 
   it("round-trips through storage and survives a broken one", () => {

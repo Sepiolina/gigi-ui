@@ -1,0 +1,14 @@
+app "Looks" version "0.1.0" start Main {
+  theme = "midnight"
+}
+
+station Main {
+  layout {
+    Panel(title: "Colours", tone: Tone.Teal) {
+      Heading(text: "Big", tone: Tone.Violet, align: "center")
+      Text(text: "Done", tone: Tone.Pink, size: Size.Large, align: "right")
+      ProgressBar(value: 40.0, tone: Tone.Orange)
+      Button#go(text: "Go", tone: Tone.Teal, size: Size.Giant)
+    }
+  }
+}
