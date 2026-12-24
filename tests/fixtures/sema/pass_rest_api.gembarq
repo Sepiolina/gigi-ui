@@ -1,0 +1,24 @@
+app "Rest" version "0.1.0" start Main
+
+enum Status { Open = "open", Done = "done" }
+
+type Order = { id: String, status: Status, note: String? }
+
+type OrderChange = { status: Status?, note: String? }
+
+api Orders {
+  base_url = "http://localhost:8080"
+  omit_none = true
+
+  GET list(status: List<Status>, page_size as "page[size]": Int, since: Timestamp?) "/orders" -> List<Order>
+  PATCH change(id: String, header version as "If-Match": String?, change: OrderChange) "/orders/{id}" -> Order {
+    omit_none = true
+  }
+  PUT replace(id: String, query force: Bool, order: Order) "/orders/{id}" -> Order {
+    omit_none = false
+  }
+  POST sign_in(user as "username": String, password: String) "/token" form -> Unit
+  POST attach(id: String, file as "attachment": File, note: String) "/orders/{id}/files" multipart -> Unit
+}
+
+station Main {}

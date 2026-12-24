@@ -4,7 +4,7 @@
  * in it are never followed.
  */
 import type { ApiView, EditCommand, ParamSpec, ViewModel } from "@gembarq/ir-types/edit";
-import { addressWords, hasBody, METHODS, nameFromPath, nameProblem, type Method } from "./connections.js";
+import { addressWords, hasBody, METHODS, nameFromPath, nameProblem, ownName, type Method } from "./connections.js";
 import { textOf } from "./forms.js";
 import { caseOf, knownTypes, pascalName, snakeName, takenNames, typesOf, type JsonCase, type Shape } from "./sample-types.js";
 
@@ -15,8 +15,11 @@ const list = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 
 interface ApiParam {
+  /** Name in the app. */
   readonly name: string;
-  readonly place: "path" | "query" | "header";
+  /** Name on the server when the app's own is another one. */
+  readonly wire?: string;
+  readonly place: "path" | "query" | "header" | "part";
   readonly typeSrc: string;
 }
 
@@ -34,6 +37,8 @@ export interface ApiOperation {
   /** What is sent and what comes back; `null` = nothing. */
   readonly body: Shape | null;
   readonly answer: Shape | null;
+  /** The body is a web form, not JSON. */
+  readonly form: "form" | "multipart" | null;
   /** What Studio left out or guessed, in plain words. */
   readonly notes: readonly string[];
   /** Why it can't be added, or `null`. */
@@ -188,8 +193,43 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
     if (hit) byKey.set(`${str(hit["in"])} ${str(hit["name"])}`, hit);
   }
   const params: ApiParam[] = [];
+  const taken = new Set<string>();
+  const add = (server: string, place: ApiParam["place"], typeSrc: string): void => {
+    const name = ownName(server, taken);
+    taken.add(name);
+    params.push({ name, place, typeSrc, ...(name === server ? {} : { wire: server }) });
+  };
+  /** The type of a value that is one text, number or yes/no, or a list of them. */
+  const simple = (s: Shape): string | undefined => (s.k === "opt" ? simple(s.of) : s.k === "list" ? (SIMPLE[s.of.k] ? `List<${SIMPLE[s.of.k]}>` : undefined) : SIMPLE[s.k]);
   let body: Shape | null = null;
+  let form: ApiOperation["form"] = null;
+  /** Fields of a web form in the older version of the format. */
+  const oldForm: Obj[] = [];
   let shownPath = path;
+  /** A web form: its fields become the body's record, or parts next to files. */
+  function webForm(schema: Obj, files: boolean): void {
+    if (!files) {
+      const s = reader.read(schema, [], "What is sent");
+      if (s.k === "record" && [...s.fields.values()].every((f) => simple(f))) [body, form] = [s, "form"];
+      else no("It sends a form in a way Studio can't read.");
+      return;
+    }
+    form = "multipart";
+    const required = new Set(list(schema["required"]).map(str));
+    const isFile = (v: unknown): boolean => {
+      const s = follow(root, v)?.value ?? {};
+      return s["type"] === "file" || (s["type"] === "string" && (s["format"] === "binary" || "contentMediaType" in s));
+    };
+    for (const [name, sub] of Object.entries(obj(schema["properties"]))) {
+      const s = follow(root, sub)?.value ?? {};
+      const type = isFile(s) ? "File" : s["type"] === "array" && isFile(s["items"]) ? "List<File>" : simple(reader.read(s, [], `“${name}”`));
+      if (type && name && !/["\\]/.test(name)) add(name, "part", `${type}${required.has(name) ? "" : "?"}`);
+      else if (required.has(name)) no(`It needs “${name}”, which an app can't send.`);
+      else notes.push(`“${name}” is left out: an app can't send it.`);
+    }
+    if (!params.some((p) => p.place === "part")) no("It sends a form in a way Studio can't read.");
+  }
+
   for (const p of byKey.values()) {
     const place = str(p["in"]);
     const name = str(p["name"]);
@@ -199,12 +239,13 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
       continue;
     }
     if (place === "formData") {
-      no("It sends a form or files.");
+      oldForm.push(p);
       continue;
     }
     if (place === "path") {
       const type = SIMPLE[reader.read(old ? p : p["schema"], [], `“${name}”`).k] ?? "String";
-      const own = IDENT.test(name) && !nameProblem(name, new Set()) ? name : `${snakeName(name)}${nameProblem(snakeName(name), new Set()) ? "_value" : ""}`;
+      const own = ownName(name, taken);
+      taken.add(own);
       shownPath = shownPath.replaceAll(`{${name}}`, `{${own}}`);
       params.push({ name: own, place, typeSrc: type });
       continue;
@@ -212,15 +253,13 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
     // Sign-in belongs to the connection.
     if (place === "header" && /^(authorization|accept|content-type)$/i.test(name)) continue;
     const shape = place === "query" || place === "header" ? reader.read(old ? p : p["schema"], [], `“${name}”`) : null;
-    const inner = shape?.k === "opt" ? shape.of : shape;
-    const type = inner ? SIMPLE[inner.k] : undefined;
-    // What is sent carries the name as written in the app.
-    if (!type || nameProblem(name, new Set())) {
+    const type = shape ? simple(shape) : undefined;
+    if (!type || !name || /["\\]/.test(name)) {
       if (required) no(`It needs “${name}”, which an app can't send.`);
       else notes.push(`“${name}” is left out: an app can't send it.`);
       continue;
     }
-    params.push({ name, place: place as "query" | "header", typeSrc: `${type}${required ? "" : "?"}` });
+    add(name, place as "query" | "header", `${type}${required ? "" : "?"}`);
   }
   for (const m of shownPath.matchAll(/\{([^}]*)\}/g)) {
     if (!params.some((p) => p.place === "path" && p.name === m[1])) {
@@ -232,12 +271,20 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
 
   if (op["requestBody"] !== undefined) {
     const rb = follow(root, op["requestBody"])?.value ?? {};
-    const json = jsonOf(obj(rb["content"]));
+    const content = obj(rb["content"]);
+    const json = jsonOf(content);
+    const kind = Object.keys(content).find((t) => /^(multipart\/form-data|application\/x-www-form-urlencoded)\b/i.test(t));
     if (json) body = reader.read(json.schema, [], "What is sent");
-    else if (Object.keys(obj(rb["content"])).length) no("It sends a form or files.");
+    else if (kind) webForm(follow(root, obj(content[kind])["schema"])?.value ?? {}, /^multipart/i.test(kind));
+    else if (Object.keys(content).length) no("It sends something other than JSON or a form.");
   }
-  if (body && !hasBody(method)) {
+  if (oldForm.length) {
+    const required = oldForm.filter((p) => p["required"] === true).map((p) => p["name"]);
+    webForm({ type: "object", required, properties: Object.fromEntries(oldForm.map((p) => [str(p["name"]), p])) }, oldForm.some((p) => p["type"] === "file"));
+  }
+  if ((body || form) && !hasBody(method)) {
     body = null;
+    form = null;
     no("It sends data in a way an app can't.");
   }
 
@@ -265,6 +312,7 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
     params,
     body,
     answer,
+    form,
     notes: [...notes, ...reader.notes],
     cannot,
   };
@@ -343,17 +391,18 @@ export function planImport(ops: readonly ApiOperation[], view: ViewModel, api: A
     const params: ParamSpec[] = op.params.map((p) => ({
       name: p.name,
       typeSrc: p.typeSrc,
-      ...(p.place === "header" || (p.place === "query" && hasBody(op.method)) ? { kind: p.place } : {}),
+      ...(p.wire === undefined ? {} : { wire: p.wire }),
+      ...(p.place === "header" || p.place === "part" || (p.place === "query" && hasBody(op.method)) ? { kind: p.place } : {}),
     }));
     if (sent) {
       let data = "data";
       for (let n = 2; params.some((p) => p.name === data); n++) data = `data_${n}`;
-      params.push({ name: data, typeSrc: sent.typeSrc, ...(params.some((p) => p.kind) ? { kind: "body" } : {}) });
+      params.push({ name: data, typeSrc: sent.typeSrc });
     }
     return {
       kind: "upsert_endpoint",
       api: api.node,
-      endpoint: { name, method: op.method, path: prefix + op.path, params, responseSrc: answer?.typeSrc ?? "Unit", settings: [] },
+      endpoint: { name, method: op.method, path: prefix + op.path, params, ...(op.form ? { bodyMode: op.form } : {}), responseSrc: answer?.typeSrc ?? "Unit", settings: op.method === "PATCH" && sent ? [{ name: "omit_none", exprSrc: "true" }] : [] },
       decls: [...(answer?.decls ?? []), ...(sent?.decls ?? [])],
       apiSettings: i === 0 && first && jsonCase ? [{ name: "json_case", exprSrc: `"${jsonCase}"` }] : [],
     };

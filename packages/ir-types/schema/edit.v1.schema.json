@@ -2554,6 +2554,13 @@
         "typeSrc": {
           "description": "Type source.",
           "type": "string"
+        },
+        "wire": {
+          "description": "The server's own name (`as \"If-Match\"`); `None` = `name`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
@@ -2579,6 +2586,13 @@
         "typeSrc": {
           "description": "Type source.",
           "type": "string"
+        },
+        "wire": {
+          "description": "The server's own name (`as \"If-Match\"`), if it has one.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

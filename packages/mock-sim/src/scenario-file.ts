@@ -15,6 +15,7 @@ const RULE_KEYS = new Set([
   "fault_message",
   "events",
   "keep_open",
+  "collection",
 ]);
 const FAULTS = new Set(["timeout", "network", "denied"]);
 const ENDPOINT_KEY = /^(\*|[A-Za-z_][A-Za-z0-9_]*\.(\*|[A-Za-z_][A-Za-z0-9_]*))$/;
@@ -82,7 +83,7 @@ export function validateScenarioFile(json: unknown): string[] {
   const errors: string[] = [];
   if (!isObject(json)) return ["the file must be a JSON object"];
   for (const k of Object.keys(json)) {
-    if (!["scenarios", "files", "config", "records", "folders"].includes(k)) errors.push(`unknown top-level field "${k}"`);
+    if (!["scenarios", "files", "config", "records", "folders", "collections"].includes(k)) errors.push(`unknown top-level field "${k}"`);
   }
   if (!isObject(json.scenarios)) {
     errors.push(`"scenarios" must be an object of named scenarios`);
@@ -116,7 +117,41 @@ export function validateScenarioFile(json: unknown): string[] {
     const ok = isObject(json.folders) && Object.values(json.folders).every((f) => isObject(f) && Object.values(f).every((v) => typeof v === "string"));
     if (!ok) errors.push(`"folders" must map folder names to their files, each with its text`);
   }
+  const collections = json.collections;
+  if (collections !== undefined) {
+    if (!isObject(collections)) errors.push(`"collections" must map names to collections`);
+    else for (const [name, c] of Object.entries(collections)) checkCollection(c, `collections.${name}`, errors);
+  }
+  if (isObject(json.scenarios)) {
+    for (const [name, sc] of Object.entries(json.scenarios)) {
+      if (!isObject(sc)) continue;
+      for (const [key, rules] of Object.entries(sc)) {
+        for (const r of Array.isArray(rules) ? rules : []) {
+          const used = isObject(r) ? r.collection : undefined;
+          if (used !== undefined && !(typeof used === "string" && isObject(collections) && used in collections)) {
+            errors.push(`scenarios.${name}["${key}"]: there is no collection ${JSON.stringify(used)}`);
+          }
+        }
+      }
+    }
+  }
   return errors;
+}
+
+function checkCollection(c: unknown, at: string, errors: string[]): void {
+  if (!isObject(c)) {
+    errors.push(`${at}: must be an object`);
+    return;
+  }
+  for (const k of Object.keys(c)) {
+    if (!["path", "key", "rows", "new", "answer"].includes(k)) errors.push(`${at}: unknown field "${k}"`);
+  }
+  if (typeof c.path !== "string" || !c.path.startsWith("/")) errors.push(`${at}.path: must start with /`);
+  if (c.key !== undefined && typeof c.key !== "string") errors.push(`${at}.key: must be the name of a field`);
+  if (c.rows !== undefined && !(Array.isArray(c.rows) && c.rows.every(isObject))) errors.push(`${at}.rows: must be a list of objects`);
+  for (const k of ["new", "answer"] as const) {
+    if (c[k] !== undefined && !isObject(c[k])) errors.push(`${at}.${k}: must be an object`);
+  }
 }
 
 /** Parses and validates the text of `<app>.mocks.json`. */

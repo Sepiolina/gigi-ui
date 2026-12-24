@@ -1,0 +1,121 @@
+# Calling a normal REST API
+
+How to describe the requests of an ordinary REST server in a `.gembarq` app. The example
+[`rest_orders`](../examples/rest_orders.gembarq) uses most of this page: it lists, searches, pages,
+opens, creates, changes and deletes work orders.
+
+There are three ways to add requests. They write the same code.
+
+- **From an OpenAPI file:** select the server in Studio's outline, then **From an OpenAPI file…**.
+  Names, types, headers, lists and web forms are read from the file.
+- **With the form:** **Add a request**. Type the names as the server spells them (`pageSize`,
+  `If-Match`) and paste one real answer. Studio makes the types.
+- **In code**, as below.
+
+## The server
+
+```text
+api OrderServer {
+  base_url = config.orders_url          // each client PC sets the address
+  auth = profile("orders")              // the key stays on the client PC
+  timeout = 5s
+  retry = { max: 2, backoff: 300ms }    // only for requests that are safe to send twice
+  json_case = "camel"                   // the server writes partNo, the app part_no
+}
+```
+
+## The requests
+
+| The server's documentation says | Write |
+| --- | --- |
+| `GET /orders/{id}` | `GET order(id: String) "/orders/{id}" -> Order` |
+| `GET /orders?page=1&pageSize=8` | `GET orders(page: Int, page_size as "pageSize": Int) "/orders" -> OrderPage` |
+| A value after `?` that may be left out | `q: String?` (nothing is sent for `none`) |
+| `?status=open&status=hold` | `status: List<Status>` (an empty list sends nothing) |
+| `?tag[]=a&tag[]=b` | `tags as "tag[]": List<String>` |
+| `?status=open,hold` | `status: String`, called with `join(["open", "hold"], ",")` |
+| Fixed words, such as `open` and `on-hold` | `enum Status { Open = "open", OnHold = "on-hold" }`, used as the type |
+| `POST /orders` with a JSON body | `POST create(order: NewOrder) "/orders" -> Order` |
+| `POST /orders?dryRun=true` with a body | `POST create(query dry_run as "dryRun": Bool, order: NewOrder) "/orders" -> Order` |
+| `PATCH`, only the fields that change | a type with `?` on every field, and `{ omit_none = true }` after the answer |
+| A header, such as `If-Match: 3` | `header version as "If-Match": Int` |
+| `DELETE /orders/{id}`, answers 204 | `DELETE remove(id: String) "/orders/{id}" -> Unit` |
+| A web form (`x-www-form-urlencoded`) | `POST login(user as "username": String, pin: String) "/login" form -> Session` |
+| An upload (`multipart/form-data`) | `POST attach(id: String, photo: File, note: String?) "/orders/{id}/files" multipart -> Unit` |
+| A file as the answer | `GET label(id: String) "/orders/{id}/label.pdf" -> File` |
+
+`as "…"` is needed only when the server's name cannot be a name in the app, or when you want a nicer
+one. A field of a body takes its server name in the type: `part_no as "PartNumber": String`.
+
+**`none` in a body** is sent as `null`, which many servers read as "clear this field". With
+`omit_none = true`, on one request or on the whole `api`, the field is left out instead.
+
+## Signing in
+
+The app names a sign-in, and each client PC says what it is in `instancer.toml`. Use one of these:
+
+```toml
+[profiles.orders]
+headers = { "X-Api-Key" = "env:ORDERS_KEY" }                        # a key in a header
+# bearer = "env:ORDERS_TOKEN"                                       # Authorization: Bearer …
+# basic  = { user = "station-7", password = "env:ORDERS_PASSWORD" } # user name and password
+```
+
+`env:NAME` reads an environment variable of the PC, and `file:PATH` a file.
+
+## When something goes wrong
+
+```text
+match await OrderServer.update(order.id, order.version, changes) {
+  Ok(saved) => set local.order = saved
+  Err(Status(412, _)) => set local.problem = "Somebody else changed this order."
+  Err(e) => set local.problem = "Not saved: {e.message}"
+}
+```
+
+`e.message` is the server's own text when its answer has a `message`, `detail` or `error`.
+`Err(Timeout)` and `Err(Network(_))` say that there was no answer.
+
+## A made-up server in Preview
+
+Fixed answers are enough for most requests. For a resource whose rows are added, changed and deleted,
+describe a **collection** in `<app>.mocks.json`. Preview then behaves like a small REST server, and
+forgets the changes when it closes.
+
+```json
+{
+  "scenarios": { "normal": { "OrderServer.*": [{ "collection": "orders" }] } },
+  "collections": {
+    "orders": {
+      "path": "/orders",
+      "key": "id",
+      "answer": { "items": "$rows", "total": "$total" },
+      "new": { "status": "open", "version": 1, "updatedAt": "$now" },
+      "rows": [{ "id": "WO-1001", "partNo": "PCB-100", "status": "open", "version": 1 }]
+    }
+  }
+}
+```
+
+- **List:** a value after `?` that names a field filters by it. `q` or `search` looks in all fields,
+  `sort=name` or `sort=-name` sorts, and `page` with `pageSize`, `per_page` or `limit` pages. Without
+  `answer` the list itself is the answer.
+- **Create** gives the next key (`WO-1002`) and the fields of `new`. **Change** merges the fields it
+  gets and raises `version`. An `If-Match` that is not the row's version answers 412.
+- A key that is not there answers 404, and one that is taken 409.
+
+To try the example with a real server on your own computer, start the one in this repository and set
+`http://localhost:8080/api` as the address:
+
+```bash
+cargo run -p gembarq-mock-server
+```
+
+## What an app cannot do yet
+
+- Read the headers of an answer (`Location`, `Link`, `ETag`, `X-Total-Count`). Use a server that also
+  says it in the body.
+- Wait as long as a `429` answer asks (`Retry-After`). It is an `Err(Status(429, _))` like any other.
+- Send XML, GraphQL as a language of its own (a GraphQL request is a `POST` with a JSON body, which
+  works), `HEAD` or `OPTIONS`.
+- Keep cookies between requests.

@@ -438,6 +438,49 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    id: "rest",
+    title: "Use a REST server",
+    blurb: "List, search, add, change and delete what a server keeps",
+    steps: [
+      {
+        id: "example",
+        title: "See it working",
+        body: ["The work orders example lists, searches, adds, changes and deletes orders on a normal REST server. In Preview the server is made up, and it keeps what you change until Preview closes."],
+        action: { label: "Open the example", run: "example:rest_orders" },
+      },
+      {
+        id: "server",
+        title: "Connect your server",
+        body: [
+          "Give the server's address and say whether it asks for a key. The key itself is never in the app: each PC has its own. A key in a header, a token, and a user name with a password all work.",
+        ],
+        action: { label: "Connect to a server…", run: "connect-server" },
+        done: (c) => (c.view?.apis.length ?? 0) > 0,
+      },
+      {
+        id: "requests",
+        title: "Add the requests",
+        body: [
+          "If the server has an OpenAPI file, pick the requests from it: select the server in the outline, then “From an OpenAPI file…”.",
+          "Otherwise describe each one: its path, the values after ? and the headers with the names the server uses, such as pageSize or If-Match, and one real answer. Studio reads the fields from the answer.",
+        ],
+        done: (c) => !!c.view && endpointsOf(c.view).length > 0,
+      },
+      {
+        id: "change",
+        title: "Send only what changed",
+        body: ["For a request that changes part of something, keep “Leave out empty fields” ticked. The server then keeps the fields you did not send. Without it the app sends null, which many servers read as “clear it”."],
+      },
+      {
+        id: "problems",
+        title: "Say what went wrong",
+        body: ["Every answer has a branch for problems. {e.message} is the server's own text, when it gives one. Status 412 means that somebody else was faster, 401 that the key is wrong. The example's scenarios show each of them."],
+        action: { label: "Open Preview", run: "show-preview" },
+        done: (c) => c.visited.has("preview"),
+      },
+    ],
+  },
+  {
     id: "text_patterns",
     title: "Pull values out of a text",
     blurb: "Serial numbers, measurements and error codes from logs and reports",

@@ -29,15 +29,20 @@ export type HttpErrorValue =
   | { readonly tag: "Decode"; readonly message: string }
   | { readonly tag: "Denied"; readonly message: string };
 
+/** Values by name, as they follow `?` or fill a form. A list repeats its name: `tag=a&tag=b` (A-64). */
+export type SentFields = Readonly<Record<string, string | readonly string[]>>;
+
 /** Request body variants passed to `HostBridge.httpRequest`. */
 export type HttpBodySpec =
   | { readonly kind: "none" }
   | { readonly kind: "json"; readonly value: unknown }
-  | { readonly kind: "form"; readonly fields: Readonly<Record<string, string>> }
+  | { readonly kind: "form"; readonly fields: SentFields }
   | {
       readonly kind: "multipart";
       readonly parts: readonly (
         | { readonly kind: "json"; readonly name: string; readonly value: unknown }
+        /** One plain value, sent as text (A-64). */
+        | { readonly kind: "text"; readonly name: string; readonly value: string }
         | { readonly kind: "file"; readonly name: string; readonly fileId: string }
         | { readonly kind: "files"; readonly name: string; readonly fileIds: readonly string[] }
       )[];
@@ -62,7 +67,7 @@ export interface HttpRequestSpec {
   readonly endpoint: string;
   readonly method: string;
   readonly path: string;
-  readonly query: Readonly<Record<string, string>>;
+  readonly query: SentFields;
   readonly headers: Readonly<Record<string, string>>;
   readonly body: HttpBodySpec;
   readonly responseKind: HttpResponseKind;
@@ -93,7 +98,7 @@ export interface SseSpec {
   readonly api: string;
   readonly endpoint: string;
   readonly path: string;
-  readonly query: Readonly<Record<string, string>>;
+  readonly query: SentFields;
   readonly headers: Readonly<Record<string, string>>;
   readonly auth: HttpAuthSpec;
 }

@@ -27,6 +27,7 @@ api Backend {
   headers = { "X-Client": "gembarq-station" }
 
   GET list(path id: String, query limit: Int, header trace: String) "/v1/{id}" -> List<Payload>
+  GET by_page(page_size as "page[size]": Int, header as_of as "If-Match": String?, query as: Int) "/v1/pages" -> List<Payload>
   POST create(body payload: Payload) "/v1/items" json -> Payload {
     timeout = 10s
     idempotent = true

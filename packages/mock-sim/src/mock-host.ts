@@ -21,6 +21,7 @@ import type {
   WatchSpec,
   WatchSubscription,
 } from "@gembarq/host-bridge";
+import { MemoryCollection } from "./collection.js";
 import { samplePdf } from "./sample-pdf.js";
 import type {
   MockActivity,
@@ -46,7 +47,7 @@ function readRequestField(spec: HttpRequestSpec, key: string): unknown {
   }
   if (key.startsWith("body.")) {
     const parts = key.slice("body.".length).split(".");
-    let cur: unknown = spec.body.kind === "json" ? spec.body.value : undefined;
+    let cur: unknown = spec.body.kind === "json" ? spec.body.value : spec.body.kind === "form" ? spec.body.fields : undefined;
     for (const part of parts) {
       if (typeof cur === "object" && cur !== null && part in cur) {
         cur = (cur as Record<string, unknown>)[part];
@@ -176,6 +177,8 @@ export class MockHost implements HostBridge {
   readonly records = new MemoryRecords();
   /** Folders of this Preview session (`Folder`, A-60); kept across hot applies. */
   readonly folders = new MemoryFolders();
+  /** Made-up REST resources of this Preview session (A-64); kept until their part of the file changes. */
+  private collections = new Map<string, MemoryCollection>();
   /** Files of a folder keep the times they got when Preview started. */
   private readonly startedAt = Date.now();
 
@@ -211,6 +214,7 @@ export class MockHost implements HostBridge {
 
     this.seedRecords();
     this.seedFolders();
+    this.seedCollections();
     if (this.scenarioFile.files) {
       let idx = 1;
       for (const [name, content] of Object.entries(this.scenarioFile.files)) {
@@ -228,6 +232,10 @@ export class MockHost implements HostBridge {
     for (const [file, rows] of Object.entries(this.scenarioFile.records ?? {})) {
       if (this.records.rows(file).length === 0) this.records.seed(file, rows);
     }
+  }
+
+  private seedCollections(): void {
+    this.collections = new Map(Object.entries(this.scenarioFile.collections ?? {}).map(([name, c]) => [name, new MemoryCollection(name, c)]));
   }
 
   private seedFolders(): void {
@@ -294,10 +302,12 @@ export class MockHost implements HostBridge {
   /** Replaces the entire scenario file (e.g. when user edits `<app>.mocks.json` in Studio). */
   loadScenarioFile(file: MockScenarioFile, scenarioName?: string): void {
     const folders = JSON.stringify(this.scenarioFile.folders);
+    const collections = JSON.stringify(this.scenarioFile.collections);
     this.scenarioFile = file;
     this.seedRecords();
     // An edit of other answers must not undo what the app saved in its folders.
     if (JSON.stringify(file.folders) !== folders) this.seedFolders();
+    if (JSON.stringify(file.collections) !== collections) this.seedCollections();
     const names = Object.keys(file.scenarios);
     this.activeScenario = scenarioName ?? names[0] ?? "default";
   }
@@ -395,9 +405,10 @@ export class MockHost implements HostBridge {
    */
   async httpRequest(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
     this.requestHistory.push(spec);
-    const { rule, forced, sample } = this.selectRule(spec);
+    const { rule: picked, forced, sample } = this.selectRule(spec);
     const routed = forced ? null : (this.live?.(spec, signal) ?? null);
     if (routed !== null && typeof routed !== "string") return this.liveAnswer(spec, routed, signal);
+    const rule = this.fromCollection(picked, spec);
     const answer = this.ruleToResponse(rule, spec);
     const delayMs = (rule?.latency_ms ?? 0) + this.extraLatencyMs;
     const limitMs = spec.timeoutMs > 0 ? spec.timeoutMs : DEFAULT_TIMEOUT_MS;
@@ -724,6 +735,13 @@ export class MockHost implements HostBridge {
     const made = mentioned ? undefined : this.sample?.(spec.api, spec.endpoint);
     if (made) return { rule: made, forced: false, sample: true };
     return { rule: undefined, forced: false };
+  }
+
+  /** The answer of the made-up REST resource that `rule` names (A-64). */
+  private fromCollection(rule: MockResponseRule | undefined, spec: HttpRequestSpec): MockResponseRule | undefined {
+    if (rule?.collection === undefined || rule.fault) return rule;
+    const c = this.collections.get(rule.collection);
+    return c ? { latency_ms: rule.latency_ms ?? 0, ...c.answer(spec) } : rule;
   }
 
   private ruleToResponse(rule: MockResponseRule | undefined, spec: HttpRequestSpec): HttpResponse {

@@ -4,7 +4,7 @@
 //! - **PR-04:** HIR arenas & IDs, scope/name resolution, station isolation rules R1–R6
 //!   (`E1101`–`E1106`), and `writable_by` write guards R7 (`E1201`–`E1202`).
 //! - **PR-05:** Bidirectional type checker (`E2001`–`W2030`), Maranget match exhaustiveness
-//!   (`E3001` + `FixIt`, `W3002`), API declaration validation (`E2020`–`E2028`, `W2026`), and
+//!   (`E3001` + `FixIt`, `W3002`), API declaration validation (`E2020`–`E2029`, `W2026`, `W2057`), and
 //!   lifecycle/concurrency checks (`E4001`–`W4011`).
 
 pub mod arena;

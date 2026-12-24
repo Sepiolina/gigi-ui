@@ -1,4 +1,4 @@
-//! Bidirectional type checker, API declaration validator (`E2020`–`E2028`, `W2026`),
+//! Bidirectional type checker, API declaration validator (`E2020`–`E2029`, `W2026`, `W2057`),
 //! match exhaustiveness driver (`E3001`, `W3002`), and lifecycle/concurrency lints (`E4001`–`W4011`)
 //! (RFC-001 §6.1, §6.4, §6.5, §6.6).
 
@@ -231,7 +231,7 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
-    // ---- API checks (E2020–E2028, W2026) ----
+    // ---- API checks (E2020–E2029, W2026, W2057) ----
 
     fn check_api_decls(&mut self) {
         // Pre-populate endpoint type tables
@@ -414,7 +414,7 @@ impl<'a> TypeChecker<'a> {
                     ));
                 }
             }
-            "idempotent" => {
+            "idempotent" | "omit_none" => {
                 let ty = self.check_expr(eid, Some(&Ty::Bool), &ctx);
                 self.expect_assignable(&ty, &Ty::Bool, self.hir.exprs[eid].range);
             }
@@ -423,6 +423,93 @@ impl<'a> TypeChecker<'a> {
                 self.check_expr(eid, None, &ctx);
             }
         }
+    }
+
+    /// E2029: `as "…"` where the server sees no name, or a header the app cannot send.
+    fn check_wire_name(
+        &mut self,
+        ep: &EndpointDef,
+        kind: Option<&str>,
+        pname: &str,
+        wire: Option<&str>,
+        in_path: bool,
+        range: TextRange,
+    ) {
+        let mut wrong = |message: String, help: &str| {
+            self.diagnostics
+                .push(Diagnostic::error(DiagnosticCode::E2029, range, message).with_help(help));
+        };
+        let json = ep.body_mode.as_deref().unwrap_or("json") == "json";
+        let reads = matches!(ep.method.as_str(), "GET" | "DELETE" | "SSE");
+        if wire.is_some() && in_path {
+            return wrong(
+                format!("'{pname}' is part of the path, so the server never sees a name for it"),
+                "leave out `as \"…\"`",
+            );
+        }
+        if wire.is_some() && (kind == Some("body") || (kind.is_none() && !reads)) && json {
+            return wrong(
+                format!("'{pname}' is the whole body, so the server never sees a name for it"),
+                "leave out `as \"…\"`; the fields of its record can have server names",
+            );
+        }
+        if wire.is_some_and(|w| w.trim().is_empty()) {
+            return wrong(
+                format!("the server name of '{pname}' is empty"),
+                "write the name from the server's documentation, or leave out `as \"…\"`",
+            );
+        }
+        if kind != Some("header") {
+            return;
+        }
+        let name = wire.unwrap_or(pname);
+        if !is_header_name(name) {
+            wrong(
+                format!("\"{name}\" is not a header name"),
+                "a header name has letters, digits and dashes, such as \"If-Match\"",
+            );
+        } else if matches!(
+            name.to_ascii_lowercase().as_str(),
+            "authorization" | "cookie" | "proxy-authorization"
+        ) {
+            wrong(
+                format!("an app cannot send the '{name}' header itself"),
+                "sign in with `auth = profile(\"name\")`; the key stays on the client PC",
+            );
+        } else if matches!(
+            name.to_ascii_lowercase().as_str(),
+            "host" | "content-length" | "content-type" | "transfer-encoding" | "connection"
+        ) {
+            wrong(
+                format!("the '{name}' header is worked out from the request"),
+                "leave this parameter out",
+            );
+        }
+    }
+
+    /// W2057: an address or a header holds one plain value (or a list of them).
+    fn warn_if_not_plain(&mut self, pname: &str, ty: &Ty, kind: &str, range: TextRange) {
+        let what = match plain_part(ty) {
+            Ty::Record(_) => "a record",
+            Ty::Map(_) => "a map",
+            Ty::File => "a file",
+            Ty::Bytes => "bytes",
+            Ty::List(_) => "a list of lists",
+            _ => return,
+        };
+        let place = match kind {
+            "query" => "after ? in the address",
+            "header" => "in a header",
+            _ => "in the path",
+        };
+        self.diagnostics.push(
+            Diagnostic::warning(
+                DiagnosticCode::W2057,
+                range,
+                format!("'{pname}' is {what}, which cannot be sent {place}"),
+            )
+            .with_help("send its fields as separate parameters, or put it in the body"),
+        );
     }
 
     fn check_endpoint(&mut self, ep_id: EndpointId) {
@@ -469,6 +556,9 @@ impl<'a> TypeChecker<'a> {
             let pty = &param_tys[i];
             let in_path = placeholders.iter().any(|ph| ph == pname);
 
+            let wire = ep.param_wires.get(i).and_then(Option::as_deref);
+            self.check_wire_name(ep, explicit_kind.as_deref(), pname, wire, in_path, *prange);
+
             // E2020: explicit `path` param must appear in path template
             if explicit_kind.as_deref() == Some("path") && !in_path {
                 self.diagnostics.push(Diagnostic::error(
@@ -495,6 +585,7 @@ impl<'a> TypeChecker<'a> {
                         ),
                     ));
                 }
+                self.warn_if_not_plain(pname, pty, "path", *prange);
                 continue;
             }
 
@@ -504,6 +595,10 @@ impl<'a> TypeChecker<'a> {
                 None if matches!(effective_mode, "multipart" | "form") => "part",
                 None => "body",
             };
+
+            if matches!(kind, "query" | "header") {
+                self.warn_if_not_plain(pname, pty, kind, *prange);
+            }
 
             if is_read_method && matches!(kind, "body" | "part") {
                 self.diagnostics.push(Diagnostic::error(
@@ -2808,6 +2903,25 @@ fn parse_int_literal(raw: &str) -> Option<i64> {
         cleaned.parse::<i128>().ok()?
     };
     i64::try_from(parsed).ok()
+}
+
+/// Letters, digits and the marks HTTP allows in a header name.
+fn is_header_name(name: &str) -> bool {
+    !name.is_empty()
+        && name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+}
+
+/// What one sent value is: the item of a list, without `?`.
+fn plain_part(ty: &Ty) -> &Ty {
+    fn some(ty: &Ty) -> &Ty {
+        if let Ty::Opt(t) = ty { some(t) } else { ty }
+    }
+    match some(ty) {
+        Ty::List(t) => some(t),
+        t => t,
+    }
 }
 
 fn extract_path_placeholders(path: &str) -> Vec<String> {

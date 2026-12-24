@@ -11,6 +11,10 @@ use gembarq_syntax::TextRange;
 use crate::IR_VERSION;
 use crate::schema::*;
 
+/// Host capability for requests that only an Instancer from A-64 on sends rightly: server names of
+/// parameters, lists after `?`, and leaving out empty fields.
+const REST_CAPABILITY: &str = "rest";
+
 /// Error returned when HIR cannot be lowered to IR.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LowerError {
@@ -272,6 +276,7 @@ impl<'a> LowerCtx<'a> {
             let mut headers: BTreeMap<String, IrExpr> = BTreeMap::new();
             let mut max_response_bytes: Option<u64> = None;
             let mut json_case: Option<String> = None;
+            let mut omit_none = false;
 
             for (key, eid, _) in &api.settings {
                 match key.as_str() {
@@ -315,6 +320,7 @@ impl<'a> LowerCtx<'a> {
                             max_response_bytes = Some(n as u64);
                         }
                     }
+                    "omit_none" => omit_none = self.is_true(*eid),
                     "json_case" => {
                         if let ExprKind::StringLit { raw, .. } = &self.hir.exprs[*eid].kind {
                             json_case = Some(raw.clone());
@@ -326,7 +332,7 @@ impl<'a> LowerCtx<'a> {
 
             let mut endpoints = Vec::with_capacity(api.endpoints.len());
             for (local_id, &ep_id) in api.endpoints.iter().enumerate() {
-                endpoints.push(self.lower_endpoint(ep_id, local_id as u32));
+                endpoints.push(self.lower_endpoint(ep_id, local_id as u32, omit_none));
             }
 
             out.push(IrApi {
@@ -403,7 +409,16 @@ impl<'a> LowerCtx<'a> {
         Some(IrRetry { max, backoff_ms })
     }
 
-    fn lower_endpoint(&mut self, ep_id: EndpointId, local_id: u32) -> IrEndpoint {
+    fn is_true(&self, eid: ExprId) -> bool {
+        matches!(&self.hir.exprs[eid].kind, ExprKind::Literal(lit) if lit == "true")
+    }
+
+    fn lower_endpoint(
+        &mut self,
+        ep_id: EndpointId,
+        local_id: u32,
+        api_omits_none: bool,
+    ) -> IrEndpoint {
         let ep = &self.hir.endpoints[ep_id];
         let path_segments = parse_path_segments(&ep.path);
         let placeholder_names: BTreeSet<String> = path_segments
@@ -426,16 +441,20 @@ impl<'a> LowerCtx<'a> {
 
         let mut timeout_ms = None;
         let mut retry = None;
+        let mut omit_none = api_omits_none;
         for (k, v, _) in &ep.settings {
             match k.as_str() {
                 "timeout" => timeout_ms = self.eval_duration_ms(*v),
                 "retry" => retry = self.lower_retry_expr(*v),
+                "omit_none" => omit_none = self.is_true(*v),
                 _ => {}
             }
         }
 
         let mut params = Vec::with_capacity(ep.params.len());
+        let mut wires = ep.param_wires.iter();
         for (explicit_kind, pname, pty, _) in &ep.params {
+            let wire = wires.next().cloned().flatten().filter(|w| w != pname);
             let kind = match explicit_kind.as_deref() {
                 Some("path") => IrParamKind::Path,
                 Some("query") => IrParamKind::Query,
@@ -454,11 +473,21 @@ impl<'a> LowerCtx<'a> {
                     }
                 }
             };
+            let ty = self.lower_type_ref(pty);
+            // An Instancer from before A-64 would send these wrongly, so it must refuse the app.
+            let list = kind == IrParamKind::Query && is_list(&ty);
+            if wire.is_some() || list {
+                self.req_caps.insert(REST_CAPABILITY.to_string());
+            }
             params.push(IrEndpointParam {
                 name: pname.clone(),
                 kind,
-                ty: self.lower_type_ref(pty),
+                wire,
+                ty,
             });
+        }
+        if omit_none {
+            self.req_caps.insert(REST_CAPABILITY.to_string());
         }
 
         let idempotent = self
@@ -480,6 +509,7 @@ impl<'a> LowerCtx<'a> {
             idempotent,
             timeout_ms,
             retry,
+            omit_none,
             params,
             response: self.lower_type_ref(&ep.response_ty),
         }
@@ -1388,6 +1418,14 @@ pub(crate) fn parse_int_literal(raw: &str) -> Option<i64> {
 }
 
 /// Parses an endpoint URL path template (`"/lines/{line}/items"`) into ordered segments.
+fn is_list(ty: &IrTy) -> bool {
+    match ty {
+        IrTy::List { .. } => true,
+        IrTy::Opt { of } => is_list(of),
+        _ => false,
+    }
+}
+
 fn parse_path_segments(path: &str) -> Vec<IrPathSegment> {
     let mut out = Vec::new();
     let mut lit = String::new();

@@ -284,3 +284,33 @@ fn text_functions_ask_for_the_text_capability() {
         insta::assert_snapshot!("report_reader", doc);
     });
 }
+
+/// A-64: an Instancer that would send these requests wrongly refuses the app.
+#[test]
+fn server_names_lists_and_left_out_fields_ask_for_the_rest_capability() {
+    let (ir, _canonical, digest) = compile_example("examples/rest_orders.gembarq");
+    assert!(ir.requires.host_capabilities.iter().any(|c| c == "rest"));
+    let wires: Vec<_> = ir.apis[0]
+        .endpoints
+        .iter()
+        .flat_map(|e| &e.params)
+        .filter_map(|p| p.wire.as_deref())
+        .collect();
+    assert_eq!(wires, ["pageSize", "If-Match"]);
+    let omits: Vec<_> = ir.apis[0]
+        .endpoints
+        .iter()
+        .filter(|e| e.omit_none)
+        .map(|e| e.name.as_str())
+        .collect();
+    assert_eq!(omits, ["update"]);
+    // The requests that worked before ask for nothing.
+    let (old, _, _) = compile_example("examples/mes_station_rest.gembarq");
+    assert!(!old.requires.host_capabilities.iter().any(|c| c == "rest"));
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    // Golden IR consumed by the TypeScript runtime tests (`rest-orders.test.ts`).
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("rest_orders", doc);
+    });
+}

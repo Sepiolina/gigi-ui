@@ -549,33 +549,49 @@ export function decodeWireValue(
   }
 }
 
-/** Encodes a [`RuntimeValue`] into wire JSON applying enum wire strings and `json_case`. */
+/**
+ * A plain value as a server reads it in an address, a header or a form: like [`formatValue`], with
+ * the server's own word for an enum value (A-64).
+ */
+export function wireText(v: RuntimeValue): string {
+  if (isEnumValue(v)) return v.wire;
+  if (Array.isArray(v)) return v.map(wireText).join(",");
+  return formatValue(v);
+}
+
+/**
+ * Encodes a [`RuntimeValue`] into wire JSON applying enum wire strings and `json_case`. With
+ * `omitNone`, empty fields of records are left out instead of written as `null` (A-64).
+ */
 export function encodeWireValue(
   val: RuntimeValue,
   ty: IrTy,
   ir: IrApp,
   jsonCase: string | null | undefined,
+  omitNone = false,
 ): unknown {
   if (val === null) return null;
   if (ty.k === "opt") {
-    return encodeWireValue(val, ty.of, ir, jsonCase);
+    return encodeWireValue(val, ty.of, ir, jsonCase, omitNone);
   }
   if (ty.k === "type_ref") {
     const decl = ir.types[ty.id];
-    return decl ? encodeWireValue(val, decl.ty, ir, jsonCase) : runtimeToPlainJson(val);
+    return decl ? encodeWireValue(val, decl.ty, ir, jsonCase, omitNone) : runtimeToPlainJson(val);
   }
   if (ty.k === "enum" && isEnumValue(val)) {
     return val.wire;
   }
   if (ty.k === "list" && Array.isArray(val)) {
-    return val.map((item) => encodeWireValue(item, ty.of, ir, jsonCase));
+    return val.map((item) => encodeWireValue(item, ty.of, ir, jsonCase, omitNone));
   }
   if (ty.k === "record" && isRecordValue(val)) {
     const out: Record<string, unknown> = {};
     for (const field of ty.fields) {
+      const fieldVal = val[field.name] ?? null;
+      if (omitNone && fieldVal === null) continue;
       const wireKey =
         field.wire !== field.name ? field.wire : applyJsonCase(field.name, jsonCase);
-      out[wireKey] = encodeWireValue(val[field.name] ?? null, field.ty, ir, jsonCase);
+      out[wireKey] = encodeWireValue(fieldVal, field.ty, ir, jsonCase, omitNone);
     }
     return out;
   }

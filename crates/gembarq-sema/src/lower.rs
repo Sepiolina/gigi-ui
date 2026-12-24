@@ -580,6 +580,7 @@ impl Lowerer {
                     method,
                     name: ep_name.clone(),
                     params: Vec::new(),
+                    param_wires: Vec::new(),
                     path,
                     body_mode,
                     response_ty: TypeRefHir::Error(ep_range),
@@ -1015,6 +1016,7 @@ impl Lowerer {
                 continue;
             };
             let mut params = Vec::new();
+            let mut wires = Vec::new();
             if let Some(plist) = ep.param_list() {
                 for p in plist.params() {
                     let pkind = p.kind().map(|t| t.text().to_string());
@@ -1025,9 +1027,11 @@ impl Lowerer {
                             self.lower_type_expr(&t)
                         });
                     params.push((pkind, pname, pty, p.syntax().text_range()));
+                    wires.push(p.wire_name().map(|s| unquote_plain(&s)));
                 }
             }
             self.hir.endpoints[ep_id].params = params;
+            self.hir.endpoints[ep_id].param_wires = wires;
             if let Some(resp) = ep.response_ty() {
                 self.hir.endpoints[ep_id].response_ty = self.lower_type_expr(&resp);
             }

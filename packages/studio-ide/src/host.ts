@@ -125,7 +125,7 @@ export interface DocFile {
 }
 
 /** How a test server gets its key (A-52). */
-export type TestSignIn = { readonly kind: "none" } | { readonly kind: "header"; readonly name: string } | { readonly kind: "bearer" };
+export type TestSignIn = { readonly kind: "none" } | { readonly kind: "header"; readonly name: string } | { readonly kind: "bearer" } | { readonly kind: "basic"; readonly user: string };
 
 /** A test server of one connection (A-52). The key itself never comes back to the page. */
 export interface TestServer {

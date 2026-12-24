@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use crate::http::{AuthSpec, HttpEngine, HttpError, lock, transport_error};
+use crate::http::{AuthSpec, HttpEngine, HttpError, SentFields, lock, transport_error};
 
 /// `SseSpec` from the webview.
 #[derive(Debug, Clone, Deserialize)]
@@ -32,7 +32,7 @@ pub struct SseSpec {
     pub path: String,
     /// Query parameters.
     #[serde(default)]
-    pub query: BTreeMap<String, String>,
+    pub query: SentFields,
     /// App-supplied headers.
     #[serde(default)]
     pub headers: BTreeMap<String, String>,

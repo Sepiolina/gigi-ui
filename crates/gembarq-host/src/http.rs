@@ -21,6 +21,42 @@ use crate::transport::{
     TransportResponse,
 };
 
+/// Values by name, as they follow `?` or fill a form.
+pub type SentFields = BTreeMap<String, SentValue>;
+
+/// One value, or a list whose name is repeated: `tag=a&tag=b` (A-64).
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(untagged)]
+pub enum SentValue {
+    /// One value.
+    One(String),
+    /// Several values under the same name.
+    Many(Vec<String>),
+}
+
+impl SentValue {
+    /// The values in order.
+    #[must_use]
+    pub fn values(&self) -> &[String] {
+        match self {
+            Self::One(v) => std::slice::from_ref(v),
+            Self::Many(v) => v,
+        }
+    }
+}
+
+impl From<&str> for SentValue {
+    fn from(v: &str) -> Self {
+        Self::One(v.to_string())
+    }
+}
+
+impl From<String> for SentValue {
+    fn from(v: String) -> Self {
+        Self::One(v)
+    }
+}
+
 /// `HttpRequestSpec` from the webview (`@gembarq/host-bridge`).
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -45,7 +81,7 @@ pub struct HttpRequestSpec {
     pub path: String,
     /// Query parameters.
     #[serde(default)]
-    pub query: BTreeMap<String, String>,
+    pub query: SentFields,
     /// App-supplied headers.
     #[serde(default)]
     pub headers: BTreeMap<String, String>,
@@ -84,7 +120,7 @@ pub enum HttpBodySpec {
     /// `application/x-www-form-urlencoded`.
     Form {
         /// Fields.
-        fields: BTreeMap<String, String>,
+        fields: SentFields,
     },
     /// `multipart/form-data`; files are referenced by handle id.
     Multipart {
@@ -107,6 +143,13 @@ pub enum MultipartSpec {
         name: String,
         /// Value.
         value: Value,
+    },
+    /// One plain value, sent as text (A-64).
+    Text {
+        /// Field name.
+        name: String,
+        /// The text.
+        value: String,
     },
     /// One file handle.
     File {
@@ -361,7 +404,7 @@ impl HttpEngine {
         method: &str,
         api: &str,
         path: &str,
-        query: &BTreeMap<String, String>,
+        query: &SentFields,
         headers: &BTreeMap<String, String>,
         auth: &AuthSpec,
     ) -> Result<PreparedRequest, HttpError> {
@@ -427,7 +470,9 @@ impl HttpEngine {
             HttpBodySpec::Form { fields } => {
                 let mut s = url::form_urlencoded::Serializer::new(String::new());
                 for (k, v) in fields {
-                    s.append_pair(k, v);
+                    for v in v.values() {
+                        s.append_pair(k, v);
+                    }
                 }
                 PreparedBody::Bytes {
                     content_type: "application/x-www-form-urlencoded".to_string(),
@@ -441,6 +486,10 @@ impl HttpEngine {
                         MultipartSpec::Json { name, value } => out.push(MultipartPart::Json {
                             name: name.clone(),
                             data: Bytes::from(serde_json::to_vec(value).unwrap_or_default()),
+                        }),
+                        MultipartSpec::Text { name, value } => out.push(MultipartPart::Text {
+                            name: name.clone(),
+                            value: value.clone(),
                         }),
                         MultipartSpec::File { name, file_id } => {
                             out.push(self.file_part(name, file_id)?);

@@ -118,15 +118,41 @@ describe("OpenAPI file → requests", () => {
   it("says what an app can't do", () => {
     const d = read(
       doc({
-        "/files": { post: { requestBody: { content: { "multipart/form-data": {} } }, responses: ok } },
-        "/a": { get: { parameters: [{ name: "X-Line", in: "header", required: true, schema: { type: "string" } }], responses: ok } },
-        "/b": { get: { parameters: [{ name: "page-size", in: "query", schema: { type: "integer" } }], responses: ok } },
+        "/files": { post: { requestBody: { content: { "application/pdf": {} } }, responses: ok } },
+        "/a": { get: { parameters: [{ name: "filter", in: "query", required: true, schema: { type: "object" } }], responses: ok } },
+        "/b": { get: { parameters: [{ name: "more", in: "query", schema: { type: "object" } }], responses: ok } },
         "/c": { get: { responses: { "200": { content: { "text/csv": {} } } } } },
         '/d" -> Unit }': { get: { responses: ok } },
       }),
     );
-    expect(d.operations.map((o) => o.cannot)).toEqual(["It sends a form or files.", "It needs “X-Line”, which an app can't send.", null, "It does not answer with JSON.", "Its path is written in a way Studio can't read."]);
-    expect(d.operations[2]!.notes).toEqual(["“page-size” is left out: an app can't send it."]);
+    expect(d.operations.map((o) => o.cannot)).toEqual(["It sends something other than JSON or a form.", "It needs “filter”, which an app can't send.", null, "It does not answer with JSON.", "Its path is written in a way Studio can't read."]);
+    expect(d.operations[2]!.notes).toEqual(["“more” is left out: an app can't send it."]);
+  });
+
+  it.runIf(wasmAvailable)("keeps the server's own names, lists and web forms (A-64)", async () => {
+    const q = (name: string, schema: object, more = {}) => ({ name, in: "query", schema, ...more });
+    const text = { type: "string" };
+    const web = (type: string, properties: object, required: string[]) => ({ requestBody: { content: { [type]: { schema: { type: "object", required, properties } } } }, responses: ok });
+    const out = await importAll(
+      doc({
+        "/lots": {
+          get: { parameters: [q("page[size]", { type: "integer" }), q("status", { type: "array", items: text }), q("type", text, { required: true }), { name: "Accept-Language", in: "header", schema: text }], responses: ok },
+          patch: { parameters: [{ name: "If-Match", in: "header", required: true, schema: text }], requestBody: { content: { "application/json": { schema: { type: "object", properties: { note: text } } } } }, responses: ok },
+        },
+        "/login": { post: web("application/x-www-form-urlencoded", { user: text, password: text }, ["user", "password"]) },
+        "/files": { post: web("multipart/form-data", { file: { type: "string", format: "binary" }, more: { type: "array", items: { type: "string", format: "binary" } }, "lot-no": text }, ["file"]) },
+      }),
+    );
+    expect(out.problems).toEqual([]);
+    const flat = out.text.replace(/\s+/g, " ");
+    expect(flat).toContain('GET lots( page_size as "page[size]": Int?, status: List<String>?, type_value as "type": String, header accept_language as "Accept-Language": String? ) "/lots"');
+    expect(flat).toContain('header if_match as "If-Match": String, data: ChangeLotRequest) "/lots" -> Unit { omit_none = true }');
+    expect(flat).toContain('POST send_login(data: SendLoginRequest) "/login" form -> Unit');
+    expect(flat).toContain('POST send_file(part file: File, part more: List<File>?, part lot_no as "lot-no": String?) "/files" multipart -> Unit');
+
+    const old = await importAll(JSON.stringify({ swagger: "2.0", info: {}, paths: { "/f": { post: { parameters: [{ name: "doc", in: "formData", type: "file", required: true }, { name: "note", in: "formData", type: "string" }], responses: ok } } } }));
+    expect(old.problems).toEqual([]);
+    expect(old.text).toContain('POST send_f(part doc: File, part note: String?) "/f" multipart -> Unit');
   });
 
   it.runIf(wasmAvailable)("does not let names in the file write code", async () => {

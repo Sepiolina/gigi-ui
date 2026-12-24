@@ -12,6 +12,11 @@ enum   State   {  Idle , Running , Done  }
 
 type   LongRecord   =   {  alpha_field: String, beta_field: String, gamma_field: String, delta_field: String, epsilon_field: Int  }
 
+api   Orders   {
+base_url="http://localhost:8080"
+GET   list( page_size   as   "page[size]"  :Int ,header   version as"If-Match":  Int? )   "/orders"  ->  String
+}
+
 station   Main   {
 title="Main Station";
 

@@ -471,7 +471,7 @@ ast_node!(
     ParamList => PARAM_LIST
 );
 ast_node!(
-    /// Single endpoint parameter (`[kind] name: Type`).
+    /// Single endpoint parameter (`[kind] name [as "wire-name"]: Type`).
     Param => PARAM
 );
 ast_node!(
@@ -585,26 +585,35 @@ impl Param {
     /// Optional explicit parameter kind token (`path`, `query`, `header`, `body`, `part`).
     #[must_use]
     pub fn kind(&self) -> Option<SyntaxToken> {
-        let mut idents = self
-            .syntax
-            .children_with_tokens()
-            .filter_map(|it| it.into_token())
-            .filter(|t| t.kind().is_ident_like());
-        let first = idents.next()?;
-        let _second = idents.next()?;
-        Some(first)
+        let mut words = self.words();
+        (words.len() > 1).then(|| words.swap_remove(0))
     }
 
-    /// Parameter name token.
-    #[must_use]
-    pub fn name(&self) -> Option<SyntaxToken> {
-        let idents: Vec<_> = self
+    /// The kind and the name, without the `as` in front of a server name.
+    fn words(&self) -> Vec<SyntaxToken> {
+        let mut words: Vec<_> = self
             .syntax
             .children_with_tokens()
             .filter_map(|it| it.into_token())
             .filter(|t| t.kind().is_ident_like())
             .collect();
-        idents.into_iter().last()
+        if self.wire_name().is_some() {
+            // The last word is the `as` itself.
+            words.pop();
+        }
+        words
+    }
+
+    /// Parameter name token.
+    #[must_use]
+    pub fn name(&self) -> Option<SyntaxToken> {
+        self.words().pop()
+    }
+
+    /// Optional name the server uses (`as "If-Match"`).
+    #[must_use]
+    pub fn wire_name(&self) -> Option<StringLit> {
+        support::child(&self.syntax)
     }
 
     /// Parameter type expression.

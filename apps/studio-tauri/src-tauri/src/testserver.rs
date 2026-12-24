@@ -9,7 +9,8 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use gembarq_host::config::ProfileConfig;
+use base64::Engine as _;
+use gembarq_host::config::{BasicAuth, ProfileConfig};
 use gembarq_host::http::{AuthSpec, ResponseKind, result_to_wire};
 use gembarq_host::{
     DirectHttp, HttpEngine, HttpError, HttpLimits, HttpRequestSpec, NetworkPolicy, ScopeRegistry,
@@ -41,6 +42,11 @@ pub enum SignIn {
     },
     /// `Authorization: Bearer …`.
     Bearer,
+    /// A user name; the key is the password (`Authorization: Basic …`).
+    Basic {
+        /// User name.
+        user: String,
+    },
 }
 
 /// What the page may know about a test server: everything but the key.
@@ -145,8 +151,13 @@ fn source_key(source: &Path) -> Result<String, String> {
 }
 
 fn sign_in_problem(s: &SignIn) -> Option<String> {
-    let SignIn::Header { name } = s else {
-        return None;
+    let name = match s {
+        SignIn::Header { name } => name,
+        // A colon ends the user name on its way to the server.
+        SignIn::Basic { user } if user.trim().is_empty() || user.contains(':') => {
+            return Some("Type a user name without a colon.".to_string());
+        }
+        _ => return None,
     };
     let ok = !name.is_empty()
         && name
@@ -349,6 +360,12 @@ impl TestServers {
                 profile.headers.insert(name.clone(), k.clone());
             }
             (SignIn::Bearer, Some(k)) => profile.bearer = Some(k.clone()),
+            (SignIn::Basic { user }, Some(k)) => {
+                profile.basic = Some(BasicAuth {
+                    user: user.clone(),
+                    password: k.clone(),
+                });
+            }
             _ => {}
         }
         let transport = DirectHttp::new(&BTreeMap::from([(PROFILE.to_string(), profile)]))
@@ -425,6 +442,11 @@ impl TestServers {
         let mut wire = result_to_wire(&result);
         if let Some(k) = entry.key.as_deref().filter(|k| k.len() >= MIN_HIDDEN) {
             hide_key(&mut wire, k);
+        }
+        // How a user name and password travel: anyone can read them back from it.
+        if let (SignIn::Basic { user }, Some(k)) = (&entry.sign_in, &entry.key) {
+            let sent = base64::engine::general_purpose::STANDARD.encode(format!("{user}:{k}"));
+            hide_key(&mut wire, &sent);
         }
         wire
     }
@@ -621,6 +643,14 @@ mod tests {
         // The echo server repeats the header: it arrived, and the page does not see it.
         assert_eq!(wire["body"]["headers"]["x-api-key"], "(hidden)");
         assert!(!wire.to_string().contains("k-123456"));
+        // A user name and password travel as one text, which is hidden too, however short they are.
+        let mut basic = input(&format!("{}/api", server.url()), Some("pw"));
+        basic.sign_in = SignIn::Basic { user: "ann".into() };
+        t.set(&source, basic.clone()).unwrap();
+        let wire = t.request(&source, spec("GET", "/echo"), false).await;
+        assert_eq!(wire["body"]["headers"]["authorization"], "Basic (hidden)");
+        basic.sign_in = SignIn::Basic { user: "a:b".into() };
+        assert!(t.set(&source, basic).is_err());
         // Without a test server nothing is sent.
         let other = t
             .request(Path::new("/other/app.gembarq"), spec("GET", "/echo"), false)

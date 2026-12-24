@@ -1,9 +1,9 @@
 import type { SseSubscription } from "@gembarq/host-bridge";
 import type { BehaviorDefinition } from "../behavior.js";
+import { addressAndHeaders } from "../engine-http.js";
 import { linkSignal } from "../signal.js";
 import {
   decodeWireValue,
-  formatValue,
   httpErrorToValue,
   isSseEndpointValue,
   type RuntimeValue,
@@ -60,29 +60,7 @@ export const httpStreamBehavior: BehaviorDefinition = {
       }
 
       const meta = ctx.resolveApiRequestMeta(sourceProp.api);
-      const paramByName = new Map<string, RuntimeValue>();
-      const query: Record<string, string> = {};
-      const headers: Record<string, string> = { ...meta.headers };
-
-      for (let i = 0; i < ep.params.length; i++) {
-        const param = ep.params[i]!;
-        const argVal = args[i] ?? null;
-        paramByName.set(param.name, argVal);
-        if (param.kind === "query" && argVal !== null) {
-          query[param.name] = formatValue(argVal);
-        } else if (param.kind === "header" && argVal !== null) {
-          headers[param.name] = formatValue(argVal);
-        }
-      }
-
-      let path = "";
-      for (const seg of ep.path) {
-        if (seg.seg === "lit") {
-          path += seg.text;
-        } else {
-          path += encodeURIComponent(formatValue(paramByName.get(seg.name) ?? ""));
-        }
-      }
+      const { path, query, headers } = addressAndHeaders(ep, args);
 
       const controller = new AbortController();
       const unlink = linkSignal(ctx.signal, controller);
@@ -100,7 +78,7 @@ export const httpStreamBehavior: BehaviorDefinition = {
           endpoint: ep.name,
           path,
           query,
-          headers,
+          headers: { ...meta.headers, ...headers },
           auth: meta.auth,
         },
         (ev) => {

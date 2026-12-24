@@ -1,0 +1,21 @@
+app "FailNames" version "0.1.0" start Main
+
+type Filter = { status: String }
+
+type Order = { id: String }
+
+api Orders {
+  base_url = "http://localhost:8080"
+
+  GET in_path(id as "order-id": String) "/orders/{id}" -> Order
+  POST whole_body(order as "Order": Order) "/orders" -> Order
+  GET no_name(status as "": String) "/orders" -> Order
+  GET spaces(header trace as "Trace Id": String) "/orders" -> Order
+  GET signs_in(header key as "Authorization": String) "/orders" -> Order
+  POST kind_of_body(order: Order, header kind as "content-type": String) "/orders" -> Order
+  GET a_record(filter: Filter) "/orders" -> Order
+  GET a_map(header all: Map<String>) "/orders" -> Order
+  GET file_in_path(f: File) "/orders/{f}" -> Order
+}
+
+station Main {}

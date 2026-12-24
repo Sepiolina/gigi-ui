@@ -181,11 +181,23 @@ pub(crate) fn station_item(src: &str) -> Result<Snippet, String> {
 
 /// `true` if `name` is a plain identifier (not a keyword).
 pub(crate) fn is_ident(name: &str) -> bool {
+    is_word(name) && SyntaxKind::from_keyword(name).is_none()
+}
+
+fn is_word(name: &str) -> bool {
     let mut chars = name.chars();
     matches!(chars.next(), Some(c) if c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
         && name != "_"
-        && SyntaxKind::from_keyword(name).is_none()
+}
+
+/// Checks a name where the language also takes its own words, such as a parameter `version`.
+pub(crate) fn check_word(name: &str, what: &str) -> Result<(), String> {
+    if is_word(name) {
+        Ok(())
+    } else {
+        Err(format!("`{name}` is not a valid {what} name"))
+    }
 }
 
 /// Checks a name, returning a user-facing error.

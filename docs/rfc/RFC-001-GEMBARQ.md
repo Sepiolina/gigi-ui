@@ -360,12 +360,12 @@ ScopeRef        = IDENT | "@app" ;
 (* ---------- APIs (HttpClient) ---------- *)
 ApiDecl         = "api" , IDENT , "{" , { ApiSetting } , { Endpoint } , "}" ;
 ApiSetting      = IDENT , "=" , Expr , Terminator ;
-                  (* base_url | auth | timeout | retry | headers | max_response | json_case | idempotent *)
+                  (* base_url | auth | timeout | retry | headers | max_response | json_case | idempotent | omit_none *)
 Endpoint        = HttpMethod , IDENT , "(" , [ Param , { "," , Param } , [ "," ] ] , ")" ,
                   STRING , [ BodyMode ] , "->" , TypeExpr , [ "{" , { ApiSetting } , "}" ] , Terminator ;
 HttpMethod      = "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "SSE" ;
 BodyMode        = "json" | "multipart" | "form" ;
-Param           = [ ParamKind ] , IDENT , ":" , TypeExpr ;
+Param           = [ ParamKind ] , IDENT , [ "as" , STRING ] , ":" , TypeExpr ;  (* as "…" = the server's name (A-64) *)
 ParamKind       = "path" | "query" | "header" | "body" | "part" ;
 
 (* ---------- Behaviors ---------- *)
@@ -540,6 +540,10 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 | E2025 | `auth` must be `none`, `profile("name")` or `bearer(expr)`. **W2026** prefers `profile(...)` over `bearer(...)` (D-17). |
 | E2027 | `SSE` endpoints can be used only through `HttpStream.source`, never `await`ed directly. |
 | E2028 | Response type `File` = streamed download to a scope-owned temp file. `Bytes` = in-memory, capped by `max_response`. `Unit` = empty body. |
+| E2029 | The server name of a parameter (`as "…"`, A-64) cannot be used: on a `path` or JSON `body` parameter, which has no name on the wire; empty; not a header name. Headers that belong to the host are refused under any name: `Authorization`, `Cookie`, `Content-Type`, `Host`, …. |
+| W2057 | A record, map, `File`, `Bytes` or a list of lists is sent in the path, the query or a header, where a server expects plain values (A-64). |
+
+**Values on the wire (A-64).** An enum is sent as its server word (`OnHold = "on-hold"`). After `?` and in a form a list repeats its name (`status=open&status=hold`) and an empty list or `none` sends nothing; in the path and in headers a list is joined with commas. The one record of a `form` body gives its fields. In `multipart`, plain values are text parts, records are JSON parts. In a JSON body `none` is `null`, unless `omit_none = true` on the endpoint or the `api` leaves the field out. An app that uses `as "…"` on a parameter, a list after `?` or `omit_none` requires the host capability `rest`; the IR of other apps is unchanged.
 
 ### 6.6 Lifecycle & concurrency checks
 
@@ -796,9 +800,10 @@ flowchart LR
 - **Server connections without code** (A-49, Studio only):
   - **Where it starts:** the **+** on the outline's **Servers** heading, **Connect to a server…** in an action list (then the new question is ready to add to that event), the Inspector's app page, or the guide.
   - **The server form** asks for a name, the address (a config value by default, so each PC can set its own, with the typed address as its default), whether the server asks for a key (`auth = profile("…")`; the key itself is never typed into Studio), seconds per try and how often to try again. It shows the **longest wait**: every try timing out, plus the pauses (`timeout × (retries + 1)` + backoff, §10.4). An address with a user name or password in it is refused.
-  - **The request form** asks what it does (method), the path with `{changing}` parts, values after `?`, and an **example** of what is sent and answered. Studio reads the types from the pasted JSON: nested records and lists, whole and decimal numbers, RFC 3339 times, fields that are missing or `null` in some items as `T?`, `json_case` from the first request of a server, `as "…"` for names that do not follow it. A type of the app that already fits is used again. What it had to guess is said in words.
+  - **The request form** asks what it does (method), the path with `{changing}` parts, values after `?` and in headers, and an **example** of what is sent and answered. Studio reads the types from the pasted JSON: nested records and lists, whole and decimal numbers, RFC 3339 times, fields that are missing or `null` in some items as `T?`, `json_case` from the first request of a server, `as "…"` for names that do not follow it. A type of the app that already fits is used again. What it had to guess is said in words.
+  - **The server's names** (A-64): the author types a value's name as the server spells it (`pageSize`, `If-Match`), and Studio makes the app's name from it. A value that exists keeps its name in the app, so its calls go on working. A value can also be one of the app's enums, or several values. **Leave out empty fields** writes `omit_none`; it is ticked for a new `PATCH`, whose fields then can all be left out.
   - **The pasted answer is Preview's answer:** it goes into the first scenario of `<app>.mocks.json`, in place of the plain success answer there; other rules stay.
-  - **The Inspector** shows a server (address, sign-in, waits, requests, and what to write in `instancer.toml` on each PC) and a request (what it does, needs, answers with, longest wait), with **Change…** for both. A form changes only what the author changed. What it cannot show (computed settings, headers, multipart, SSE) stays in the code and is said to be there.
+  - **The Inspector** shows a server (address, sign-in, waits, requests, and what to write in `instancer.toml` on each PC) and a request (what it does, needs, answers with, longest wait), with **Change…** for both. A form changes only what the author changed. What it cannot show (computed settings, web forms, multipart, SSE) stays in the code and is said to be there.
 - **A clearer Event Sheet** (A-50, Studio only):
   - **What is sent:** a question to a server lists its values next to it ("Sends badge: **the badge** · line id: **the line**").
   - **Problem rows fold:** two or more `Err(…)` rows of one question read as one line, "If something goes wrong (3 rows)", that names them. It opens with a click, and stays open while one of its rows has a mistake or is selected.
@@ -909,6 +914,7 @@ While the text has parse errors, the visual panes show the **last good snapshot 
 
 - An SSE endpoint's rule may script the stream: `"Tools.log": [{ "events": [{ "delay_ms": 150, "data": { … } }, { "error": "…" }], "keep_open": false }]`. Without a rule the stream opens and waits for injected events. `files` values are the file text; `config` gives preview values for the `config` block (required keys without one get placeholders) (A-23).
 
+- **A made-up REST resource** (A-64): a rule `{ "collection": "orders" }` lets the collection of that name answer, whatever the method. `"collections": { "orders": { "path": "/orders", "key": "id", "rows": […], "new": {…}, "answer": { "items": "$rows", "total": "$total" } } }` lists (fields as filters, `q`, `sort`, pages), reads, creates, changes and deletes, with 404, 405, 409, and 412 when `If-Match` is not the row's `version`. Changes are kept until Preview closes or that part of the file is edited.
 - **Preview answers like a client PC** (A-48):
   - An endpoint that no scenario mentions gets a made-up answer that fits its declared type (`runtime-core` `sampleWireValue`), and the starting scenario file is filled the same way, so a new app's calls work before anyone writes a mock. Once any scenario has a rule for the endpoint, a call without a match fails with "No mock rule".
   - The endpoint's `timeout` counts: a slower answer is `Err(Timeout)` when the timeout is up. `retry` works as in §10.4 (safe methods or `idempotent`, after a timeout, network fault or 502–504, waiting `backoff`, then twice as long); one rule answers every try. A `timeout` *fault* still comes at once, or after its `latency_ms`, to keep testing quick. Any status outside 200–299 is `Err(Status)`.
@@ -922,11 +928,11 @@ While the text has parse errors, the visual panes show the **last good snapshot 
   - **▶ runs one event:** each Event Sheet row has a ▶ button. It opens Preview (starting it, or applying the newest text), and runs that handler as if its trigger had fired: its conditions and policy apply, and no other handler hears it (`GembarqRuntime.runHandler`). A trigger that hands values to the event (`scan(code)`, `hotkey(key)`, `dropped(files)`) first asks for them in a small form, prefilled from conditions such as `key == Key.F12`; a `change` event gets the field's current value. A screen event runs only while the preview shows that screen; otherwise, and when the conditions are not met, Studio says why. Sheet row *i* is handler *i* of its scope in the IR.
   - **Diagrams fit the window** when they open, down to a size whose text can still be read (a very wide swimlane scrolls instead), and fit again when the window or panel resizes until the user zooms. **Double-click** (or Enter on a selected box) opens a step's event in the **Event Sheet**, scrolled to and selected; boxes outside events open their code. The details bar offers **Open in Event Sheet** and **Show in code**.
 - **Real test servers** (A-52, the "Live API (dev)" mode of D-01; desktop only). The author can send real requests to a **non-production** server while making the app.
-  - **Test server…** (Inspector, on a server) keeps, per app file and `api`, an address, how to sign in (nothing, a key in a header, or a bearer key) and the author's confirmation that no real work runs there. Studio can't check that claim; the form warns when the address is the app's own. This is saved in `test-servers.json` in the user's Gembarq folder (owner-only on Unix), never in the project. The page never gets the key back, and the key is dropped when the scheme, host or port changes. `env:` and `file:` keys are refused.
+  - **Test server…** (Inspector, on a server) keeps, per app file and `api`, an address, how to sign in (nothing, a key in a header, a bearer key, or a user name with a password) and the author's confirmation that no real work runs there. Studio can't check that claim; the form warns when the address is the app's own. This is saved in `test-servers.json` in the user's Gembarq folder (owner-only on Unix), never in the project. The page never gets the key back, and the key is dropped when the scheme, host or port changes. `env:` and `file:` keys are refused.
   - **Try it on a test server…** (on a request) asks for the values, sends the request once and shows the answer, and says which field the app could not read. The answer can become the example that describes the request (§8.1, A-49), or a mock answer.
   - **Live mode…** in Preview sends the running app's calls to the test servers the author picks. Only `GET` and `HEAD` are sent until **Also send requests that change data** is ticked; the rest are answered by the simulator, and the Timeline says so. Uploads, streams and answers that are files stay simulated. While it is on, Preview has an orange frame and a "LIVE" pill, and the badge over the app says TEST SERVER. Live mode is never saved: it starts off, and Stop or opening another file turns it off (Restart keeps it).
   - **Keep as mock answer…** puts a real answer into a scenario of `<app>.mocks.json`, matched by the values that were sent, after the author has read it and replaced private data.
-  - **From an OpenAPI file…** adds the picked requests and their types from an OpenAPI 3 or Swagger 2 file in JSON. Studio reads the file only: it follows no links and does not use the server address in it.
+  - **From an OpenAPI file…** adds the picked requests and their types from an OpenAPI 3 or Swagger 2 file in JSON, with the server's names, headers, lists after `?`, web forms and uploads (A-64). Studio reads the file only: it follows no links and does not use the server address in it.
   - **How requests are sent:** the frame has no network and only asks Studio (`live`, `live_cancel`, `live_answer` messages); Studio asks the Rust command `live_request`, which uses the Instancer's own HTTP engine (§10.4) with an allowlist of that one address. TLS is checked, redirects are not followed, proxies are not used, and an answer is at most 4 MiB. Rust checks the test server, the confirmation and the change rule again on every request. A key that an answer repeats is replaced by "(hidden)" (keys of 6 characters or more). Studio's log gets the request's name and status only.
 - **Easy on the first try** (A-53, Studio only): someone who has never seen Studio gets a working app in a few clicks.
   - **Welcome screen:** one large button, **Make your first app**, then **Start from a screen** (picture cards: Counter, Sign in, Scan and confirm, List and details, New app) with **New project…** and **Open…**. Recent files and unsaved work show only when there are some.
@@ -1178,7 +1184,7 @@ An `alert` call stops its event until the operator has closed the popup. There a
 
 ```text
 HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: "/scans",
-                  query, headers, body: Json | Multipart{parts: [Json | FileHandle]} | None,
+                  query, headers, body: Json | Form | Multipart{parts: [Json | Text | FileHandle]} | None,
                   response: Json | Bytes | File | Unit, timeout_ms?, retry? }
   → resolve api profile (base_url from instancer.toml/config — NOT from the webview)
   → join URL: base_url + relative path; reject absolute URLs, "..", "//", scheme/host changes  (E: Denied)
@@ -1194,7 +1200,7 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 - **Typed decoding happens in TS** (`runtime-core`) against the IR type. A mismatch gives `Err(Decode(msg))` with a JSON-path message. Rust returns `serde_json::Value`.
 - **Multipart upload streams from disk.** The webview sends a `FileHandle` id, and Rust streams the file body. File bytes never cross IPC. Downloads also stream to disk.
 - **Large IDs:** JSON numbers beyond 2^53 are a decode error for `Int` fields. APIs with 64-bit IDs must be typed `String` (D-24).
-- **Auth:** `profile("mes")` resolves to a host-side credential profile (static header, API key, Bearer from file/env, later CECI JWT). Secrets never enter the webview. `bearer(expr)` exists for APIs whose token comes from a login response stored in `global`. Studio flags it (W2026).
+- **Auth:** `profile("mes")` resolves to a host-side credential profile (static header, API key, Bearer from file/env, user name and password as `basic = { user, password }` (A-64), later CECI JWT). Secrets never enter the webview. `bearer(expr)` exists for APIs whose token comes from a login response stored in `global`. Studio flags it (W2026).
 - **TLS:** rustls with `rustls-platform-verifier`, so internal CAs installed in the Windows certificate store or `/etc/ssl` are trusted. Optional per-profile `ca_file`. No "insecure skip verify" in release builds (D-14).
 - **Proxy:** direct connections by default (factory LAN). Proxy is configured per profile only (D-15).
 

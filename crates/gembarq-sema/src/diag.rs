@@ -86,6 +86,9 @@ pub enum DiagnosticCode {
     E2027,
     /// Invalid endpoint response type (e.g. nested `Result`).
     E2028,
+    /// A parameter's server name (`as "…"`) cannot be used there, or the header belongs to the
+    /// Instancer (A-64).
+    E2029,
     /// Read-only `Json` escape-hatch type used (D-22).
     W2030,
     /// `InputFlow.steps` must be a non-empty list of named widgets of the same station (A-31).
@@ -119,6 +122,8 @@ pub enum DiagnosticCode {
     W2055,
     /// A text pattern that reads like a file-name wildcard (A-62).
     W2056,
+    /// A record, map or file is sent in an address or a header, which only take plain values (A-64).
+    W2057,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -201,6 +206,7 @@ impl DiagnosticCode {
             Self::W2026 => "W2026",
             Self::E2027 => "E2027",
             Self::E2028 => "E2028",
+            Self::E2029 => "E2029",
             Self::W2030 => "W2030",
             Self::E2040 => "E2040",
             Self::E2041 => "E2041",
@@ -215,6 +221,7 @@ impl DiagnosticCode {
             Self::W2054 => "W2054",
             Self::W2055 => "W2055",
             Self::W2056 => "W2056",
+            Self::W2057 => "W2057",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",
@@ -272,6 +279,7 @@ impl DiagnosticCode {
         Self::W2026,
         Self::E2027,
         Self::E2028,
+        Self::E2029,
         Self::W2030,
         Self::E2040,
         Self::E2041,
@@ -286,6 +294,7 @@ impl DiagnosticCode {
         Self::W2054,
         Self::W2055,
         Self::W2056,
+        Self::W2057,
         Self::E3001,
         Self::W3002,
         Self::E4001,

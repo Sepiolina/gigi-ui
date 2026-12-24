@@ -379,6 +379,31 @@ query string. On `POST`, `PUT` and `PATCH` the one other parameter is the JSON b
 needs its kind written before the name: `query limit: Int`, `header`, `body`, or `part` (with
 `multipart`). Never put tokens or passwords in the app (W2026): use `auth = profile("name")`.
 
+Follow the server's documentation with these:
+
+```text
+api Orders {
+  base_url = config.orders_url
+  json_case = "camel"
+
+  // GET /orders?status=open&status=hold&pageSize=8 : a list repeats its name, `none` sends nothing.
+  GET list(status: List<Status>, q: String?, page_size as "pageSize": Int) "/orders" -> List<Order>
+  // A header, and a body whose empty fields are left out instead of sent as null.
+  PATCH update(id: String, header version as "If-Match": Int, changes: OrderChange) "/orders/{id}" -> Order {
+    omit_none = true
+  }
+  DELETE remove(id: String) "/orders/{id}" -> Unit
+  POST login(user as "username": String, pin: String) "/login" form -> Session
+  POST attach(id: String, photo: File, note: String?) "/orders/{id}/files" multipart -> Unit
+}
+```
+
+- `as "…"` gives the server's name for a value after `?`, a header, a form field or a part. It is an
+  error on a path or JSON body parameter (E2029), and so are the headers `Authorization` and `Cookie`.
+- For fixed words, use an enum with the server's spelling: `enum Status { Open = "open" }`.
+- A record or map cannot go in the path, the query or a header (W2057): send its fields one by one.
+- An app cannot read the headers of an answer.
+
 For each endpoint, add answers to `{{mocks}}`. The first rule whose `match` fits is used:
 
 ```json
@@ -393,6 +418,26 @@ For each endpoint, add answers to `{{mocks}}`. The first rule whose `match` fits
     "mes_down": { "Mes.*": [{ "fault": "timeout" }] }
   },
   "config": { "mes_url": "http://mes.local" }
+}
+```
+
+When the app adds, changes or deletes rows, let a **collection** answer: a small made-up REST server
+that keeps the changes while Preview is open. It lists (filters by field, `q`, `sort`, `page` with
+`pageSize`), reads, creates, changes and deletes, with 404, 409 and 412 where they belong. `"answer"`
+is the shape around the rows; without it the list itself is the answer.
+
+```json
+{
+  "scenarios": { "normal": { "Orders.*": [{ "collection": "orders" }] } },
+  "collections": {
+    "orders": {
+      "path": "/orders",
+      "key": "id",
+      "answer": { "items": "$rows", "total": "$total" },
+      "new": { "status": "open", "version": 1, "updatedAt": "$now" },
+      "rows": [{ "id": "WO-1", "partNo": "PCB-100", "status": "open", "version": 1 }]
+    }
+  }
 }
 ```
 

@@ -7,7 +7,7 @@ import { LocalEngineClient } from "../engine/client.js";
 import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
 import {
   addressProblem, formWait, longestWait, nameFromPath, newRequest, newServer, pcSetup, planRequest, requestForm, requestProblems,
-  serverCommand, serverForm, serverProblems, waitOf, waitWords, withMockAnswer, type RequestForm,
+  serverCommand, serverForm, serverProblems, valueTypes, waitOf, waitWords, withMockAnswer, type RequestForm,
 } from "./connections.js";
 import { detectCase, knownTypes, parseSample, singular, snakeName, takenNames, typesFor } from "./sample-types.js";
 
@@ -102,7 +102,7 @@ describe("connection form", () => {
     expect(text).toContain('api Erp {\n  base_url = config.erp_url\n  auth = profile("erp")\n  timeout = 5s\n  retry = { max: 2, backoff: 250ms }\n}');
     expect(d.problems).toEqual([]);
     expect(serverForm(d.view, d.api)).toEqual({ ...f, address: "http://erp.local:8080" });
-    expect(pcSetup(d.view, d.api)).toBe('[config]\nerp_url = "http://erp.local:8080"\n\n[profiles.erp]\nheaders = { "X-Api-Key" = "env:GEMBARQ_ERP_KEY" }');
+    expect(pcSetup(d.view, d.api)).toBe('[config]\nerp_url = "http://erp.local:8080"\n\n[profiles.erp]\nheaders = { "X-Api-Key" = "env:GEMBARQ_ERP_KEY" }\n# A token instead:\n# bearer = "env:GEMBARQ_ERP_TOKEN"\n# A user name and password instead:\n# basic = { user = "station-7", password = "env:GEMBARQ_ERP_PASSWORD" }');
   });
 
   it.runIf(wasmAvailable)("changes only what the author changed", async () => {
@@ -160,14 +160,16 @@ describe("request form", () => {
   });
 
   it.runIf(wasmAvailable)("changes a request without touching the rest", async () => {
-    const d = await open(exampleSource("mes_station_rest"));
-    for (const ep of d.api.endpoints) {
-      const f = requestForm(ep)!;
-      expect(requestProblems(f, d.api, ep.name)).toEqual({});
-      const before = exampleSource("mes_station_rest");
-      const again = await open(before);
-      expect((await again.run(planRequest(f, again.view, again.api, ep).command)).replace(/\s+/g, " ")).toBe(before.replace(/\s+/g, " "));
+    for (const example of ["mes_station_rest", "rest_orders"]) {
+      const before = exampleSource(example);
+      for (const ep of (await open(before)).api.endpoints) {
+        const again = await open(before);
+        const f = requestForm(ep)!;
+        expect(requestProblems(f, again.api, ep.name)).toEqual({});
+        expect((await again.run(planRequest(f, again.view, again.api, ep).command)).replace(/\s+/g, " ")).toBe(before.replace(/\s+/g, " "));
+      }
     }
+    const d = await open(exampleSource("mes_station_rest"));
     const scan = d.api.endpoints.find((e) => e.name === "scan")!;
     const text = await d.run(planRequest({ ...requestForm(scan)!, path: "/v2/scans" }, d.view, d.api, scan).command);
     expect(text).toContain('POST scan(req: ScanRequest) "/v2/scans" -> ScanResult { timeout = 8s }');
@@ -182,7 +184,39 @@ describe("request form", () => {
     });
     expect(requestProblems(form({ path: "/a/{b c}" }), api).path).toContain("spaces");
     expect(requestProblems(form({ path: "/a/{}" }), api).path).toContain("{name}");
-    expect(requestProblems(form({ query: [{ name: "serial", type: "Int", optional: false }] }), api).query).toContain("already used in this request");
+    const one = (name: string) => [{ name, type: "Int", optional: false }];
+    expect(requestProblems(form({ query: [...one("page"), ...one("page")] }), api).query).toContain("there twice");
+    expect(requestProblems(form({ query: one("") }), api).query).toContain("name the server uses");
+    expect(requestProblems(form({ headers: one("If Match") }), api).headers).toContain("If-Match");
+    expect(requestProblems(form({ headers: one("authorization") }), api).headers).toContain("sign-in");
+    expect(requestProblems(form({ headers: [...one("X-Line"), ...one("x-line")] }), api).headers).toContain("there twice");
+  });
+
+  it.runIf(wasmAvailable)("takes the server's names as they are, after ? and in headers, also next to a body (A-64)", async () => {
+    const d = await open(`${EMPTY}\nenum Status { Open, OnHold = "on-hold" }\n`);
+    await d.run(serverCommand({ ...newServer(d.view), name: "Erp", address: "http://erp.local" }, d.view));
+    expect(valueTypes(d.view).map((t) => t.src)).toEqual(["String", "Int", "Float", "Bool", "Status", "List<String>", "List<Int>", "List<Status>"]);
+    const list = form({ name: "items", path: "/items", query: [{ name: "page[size]", type: "Int", optional: true }, { name: "status", type: "List<Status>", optional: false }, { name: "type", type: "String", optional: true }], headers: [{ name: "Accept-Language", type: "String", optional: true }], answer: { kind: "none" } });
+    expect(requestProblems(list, d.api)).toEqual({});
+    expect((await d.run(planRequest(list, d.view, d.api).command)).replace(/\s+/g, " ")).toContain(
+      'GET items( page_size as "page[size]": Int?, status: List<Status>, type_value as "type": String?, header accept_language as "Accept-Language": String? ) "/items" -> Unit',
+    );
+    const change = form({ name: "update", method: "PATCH", path: "/items/{data}", leaveOut: true, query: [{ name: "dryRun", type: "Bool", optional: true }], headers: [{ name: "If-Match", type: "Int", optional: false }], body: { kind: "sample", text: '{ "note": "x", "qty": 1 }' }, answer: { kind: "none" } });
+    const text = await d.run(planRequest(change, d.view, d.api).command);
+    // Every field of a change can be left out.
+    expect(text).toContain("type UpdateRequest = { note: String?, qty: Int? }");
+    expect(text.replace(/\s+/g, " ")).toContain('PATCH update( data: String, query dryRun: Bool?, header if_match as "If-Match": Int, data_2: UpdateRequest ) "/items/{data}" -> Unit { omit_none = true }');
+    expect(d.problems.filter((p) => p.startsWith("E"))).toEqual([]);
+
+    // Another name on the server leaves the calls of the app alone.
+    const was = d.api.endpoints.find((e) => e.name === "items")!;
+    const f = requestForm(was)!;
+    f.query[0]!.name = "per_page";
+    f.headers = [];
+    expect((await d.run(planRequest(f, d.view, d.api, was).command)).replace(/\s+/g, " ")).toContain('GET items(page_size as "per_page": Int?, status: List<Status>, type_value as "type": String?) "/items"');
+    // Without its body, the setting that is about the body goes too.
+    const ch = d.api.endpoints.find((e) => e.name === "update")!;
+    expect(await d.run(planRequest({ ...requestForm(ch)!, body: { kind: "none" }, leaveOut: false }, d.view, d.api, ch).command)).not.toContain("omit_none");
   });
 
   it("suggests a name from the path", () => {

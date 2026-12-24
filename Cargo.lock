@@ -1636,6 +1636,7 @@ dependencies = [
  "futures-util",
  "serde_json",
  "tokio",
+ "url",
 ]
 
 [[package]]
@@ -1665,6 +1666,7 @@ dependencies = [
 name = "gembarq-studio"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
  "blake3",
  "gembarq-host",
  "gembarq-ir",

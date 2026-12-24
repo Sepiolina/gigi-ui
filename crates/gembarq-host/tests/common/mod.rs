@@ -116,6 +116,16 @@ pub async fn harness_with(limits: HttpLimits) -> Harness {
             ..Default::default()
         },
     );
+    profiles.insert(
+        "with_basic".to_string(),
+        gembarq_host::config::ProfileConfig {
+            basic: Some(gembarq_host::config::BasicAuth {
+                user: "station-7".into(),
+                password: format!("file:{}", key_file.display()),
+            }),
+            ..Default::default()
+        },
+    );
     let probe = Arc::new(SendProbe::default());
     let transport = Arc::new(ProbeTransport {
         inner: Arc::new(DirectHttp::new(&profiles).unwrap()),
@@ -125,7 +135,7 @@ pub async fn harness_with(limits: HttpLimits) -> Harness {
         policy,
         transport,
         Arc::clone(&scopes),
-        BTreeSet::from(["mes".to_string()]),
+        BTreeSet::from(["mes".to_string(), "with_basic".to_string()]),
         limits,
     ));
     Harness {

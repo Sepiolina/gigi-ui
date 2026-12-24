@@ -2,7 +2,7 @@
   import { untrack } from "svelte";
   import { nameWords } from "../model/catalog.js";
   import { callMatch } from "../model/connections.js";
-  import { statusWords, type RecordedCall } from "../preview/call-detail.js";
+  import { queryText, statusWords, type RecordedCall } from "../preview/call-detail.js";
   import Modal from "./Modal.svelte";
 
   /** Shows a test server's answer before it is saved next to the app as mock data (A-52). */
@@ -67,7 +67,7 @@
       <select bind:value={into}>{#each scenarios as s (s)}<option value={s}>{s}</option>{/each}</select>
     </label>
     {#if special}
-      <label><input type="checkbox" bind:checked={only} /> Only for this one: <code>{call.path}{Object.keys(call.query).length ? `?${new URLSearchParams(call.query)}` : ""}</code></label>
+      <label><input type="checkbox" bind:checked={only} /> Only for this one: <code>{call.path}{Object.keys(call.query).length ? `?${queryText(call.query)}` : ""}</code></label>
     {/if}
     {#if error}<p class="field-error" role="alert">{error}</p>{/if}
     <div class="actions">

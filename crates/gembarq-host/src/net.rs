@@ -9,6 +9,7 @@ use gembarq_pkg::manifest::{Manifest, ManifestBaseUrl};
 use url::Url;
 
 use crate::config::InstancerConfig;
+use crate::http::SentFields;
 
 /// A request URL that is not allowed.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,12 +72,7 @@ impl NetworkPolicy {
     /// Joins `path` (and `query`) onto the API's base URL. Rejects undeclared APIs, absolute URLs,
     /// `//`, backslashes, dot segments (also percent-encoded), and any result that leaves the
     /// base's scheme, host, port or path prefix.
-    pub fn resolve(
-        &self,
-        api: &str,
-        path: &str,
-        query: &BTreeMap<String, String>,
-    ) -> Result<Url, Denied> {
+    pub fn resolve(&self, api: &str, path: &str, query: &SentFields) -> Result<Url, Denied> {
         let base = self
             .apis
             .get(api)
@@ -92,10 +88,13 @@ impl NetworkPolicy {
         let mut url = base.clone();
         url.set_path(&joined_path);
         url.set_query(None);
-        if !query.is_empty() {
+        // A list that is empty adds nothing, and `?` alone should not appear.
+        if query.values().any(|v| !v.values().is_empty()) {
             let mut q = url.query_pairs_mut();
             for (k, v) in query {
-                q.append_pair(k, v);
+                for v in v.values() {
+                    q.append_pair(k, v);
+                }
             }
         }
         self.check_allowed(&url)?;
@@ -194,7 +193,7 @@ mod tests {
     fn joins_under_base() {
         let p = policy();
         let mut q = BTreeMap::new();
-        q.insert("station".to_string(), "ST 07".to_string());
+        q.insert("station".to_string(), "ST 07".into());
         assert_eq!(
             p.resolve("Mes", "/scans", &q).unwrap().as_str(),
             "http://mes.local:8080/api/v1/scans?station=ST+07"

@@ -103,6 +103,17 @@ fn type_ref(p: &mut Parser<'_>) {
     p.finish_node();
 }
 
+/// `[ "as" STRING ]`: the name the server uses.
+fn wire_name(p: &mut Parser<'_>) {
+    if p.eat(SyntaxKind::AS_KW) {
+        if p.at(SyntaxKind::STRING_START) {
+            exprs::string_lit(p);
+        } else {
+            p.error("expected string literal after 'as'");
+        }
+    }
+}
+
 fn record_type(p: &mut Parser<'_>) {
     p.start_node(SyntaxKind::RECORD_TYPE);
     p.expect(SyntaxKind::L_BRACE);
@@ -116,13 +127,7 @@ fn record_type(p: &mut Parser<'_>) {
         if p.current().is_ident_like() {
             p.start_node(SyntaxKind::FIELD_TYPE);
             p.bump();
-            if p.eat(SyntaxKind::AS_KW) {
-                if p.at(SyntaxKind::STRING_START) {
-                    exprs::string_lit(p);
-                } else {
-                    p.error("expected string literal after 'as'");
-                }
-            }
+            wire_name(p);
             p.expect(SyntaxKind::COLON);
             type_expr(p);
             p.finish_node();
@@ -315,7 +320,7 @@ fn at_param_kind(p: &Parser<'_>) -> bool {
             "path" | "query" | "header" | "body" | "part"
         )
         && p.nth(1).is_ident_like()
-        && p.nth(2) == SyntaxKind::COLON
+        && matches!(p.nth(2), SyntaxKind::COLON | SyntaxKind::AS_KW)
 }
 
 fn api_setting(p: &mut Parser<'_>) {
@@ -344,6 +349,7 @@ fn endpoint_decl(p: &mut Parser<'_>) {
                     p.bump();
                 }
                 p.expect_ident_like();
+                wire_name(p);
                 p.expect(SyntaxKind::COLON);
                 type_expr(p);
                 p.finish_node();

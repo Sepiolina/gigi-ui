@@ -71,6 +71,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
         ("examples/packing_alerts.gembarq", 1),
         ("examples/log_files.gembarq", 1),
         ("examples/report_reader.gembarq", 1),
+        ("examples/rest_orders.gembarq", 3),
         ("examples/work_instructions/work_instructions.gembarq", 1),
     ] {
         let src = fs::read_to_string(repo_root().join(rel))
@@ -239,6 +240,19 @@ fn fixture_fail_e202x_api() {
             DiagnosticCode::E2027,
             DiagnosticCode::E2028,
         ],
+    );
+}
+
+#[test]
+fn fixture_pass_rest_api() {
+    run_sema_fixture("pass_rest_api", &[]);
+}
+
+#[test]
+fn fixture_fail_e2029_server_names() {
+    run_sema_fixture(
+        "fail_e2029_server_names",
+        &[DiagnosticCode::E2029, DiagnosticCode::W2057],
     );
 }
 

@@ -43,6 +43,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
       log_files: (await import("../../../examples/log_files.gembarq?raw")).default,
       report_reader: (await import("../../../examples/report_reader.gembarq?raw")).default,
+      rest_orders: (await import("../../../examples/rest_orders.gembarq?raw")).default,
       work_instructions: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
@@ -55,6 +56,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["torque_log.mocks.json"] = (await import("../../../examples/torque_log.mocks.json?raw")).default;
     files["log_files.mocks.json"] = (await import("../../../examples/log_files.mocks.json?raw")).default;
     files["report_reader.mocks.json"] = (await import("../../../examples/report_reader.mocks.json?raw")).default;
+    files["rest_orders.mocks.json"] = (await import("../../../examples/rest_orders.mocks.json?raw")).default;
     const name = `${example}.gembarq`;
     const host = new MemoryStudioHost(files, name in files ? name : null);
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
@@ -102,6 +104,15 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
       mocks: (await import("../../../examples/mes_station_rest.mocks.json?raw")).default,
+    }),
+  },
+  {
+    id: "rest_orders",
+    title: "Work orders (REST)",
+    blurb: "List, search, add, change and delete on a normal REST server",
+    load: async () => ({
+      source: (await import("../../../examples/rest_orders.gembarq?raw")).default,
+      mocks: (await import("../../../examples/rest_orders.mocks.json?raw")).default,
     }),
   },
   {

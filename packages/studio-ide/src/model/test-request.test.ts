@@ -18,6 +18,7 @@ api Mes {
   json_case = "camel"
   GET item(serial: String, limit: Int?) "/items/{serial}" -> Item
   POST scan(data: Item) "/scans" -> Unit
+  GET list(tags as "tag[]": List<String>, header langs as "Accept-Language": List<String>, header trace as "X-Trace": String?) "/items" -> List<Item>
   POST upload(file: File) "/files" multipart -> Unit
 }
 
@@ -49,6 +50,11 @@ describe("one request by hand (A-52)", () => {
     expect(testSpec(api, ep("scan"), scan, start).body).toEqual({ kind: "json", value: { serialNo: "serial no 1", qty: 1 } });
     expect(valueProblems(scan, { data: "{" })["data"]).toContain("JSON");
     expect(testValues(ep("upload"))).toContain("files");
+
+    const list = testValues(ep("list"));
+    if (typeof list === "string") throw new Error(list);
+    expect(valueProblems(list, {})).toEqual({});
+    expect(testSpec(api, ep("list"), list, { tags: "a, b", langs: "en,th", trace: "" })).toMatchObject({ query: { "tag[]": ["a", "b"] }, headers: { "Accept-Language": "en,th" } });
   });
 
   it.runIf(wasmAvailable)("says when the app could not read the answer", async () => {

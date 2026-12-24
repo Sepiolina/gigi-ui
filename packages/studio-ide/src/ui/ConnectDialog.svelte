@@ -23,7 +23,7 @@
   import { typeWords } from "../model/complete.js";
   import {
     addressWords, formWait, hasBody, METHODS, nameFromPath, newRequest, newServer, pathNames, planRequest, requestForm, requestProblems,
-    serverCommand, serverForm, serverProblems, VALUE_TYPES, waitOf, waitWords, type Content, type Method, type RequestForm, type RequestPlan, type ServerForm,
+    serverCommand, serverForm, serverProblems, VALUE_TYPES, valueTypes, waitOf, waitWords, type Content, type Method, type RequestForm, type RequestPlan, type ServerForm, type ValueRow,
   } from "../model/connections.js";
   import { nameWords } from "../model/catalog.js";
   import { parseSample, type SampleTypes } from "../model/sample-types.js";
@@ -72,6 +72,10 @@
   if (opened.kind === "request" && opened.answer !== undefined) untrack(() => (request.answer = { kind: "sample", text: opened.answer! }));
   /** The name follows the path until the author types one. */
   let named = editing !== undefined;
+  /** A change leaves empty fields out until the author says otherwise. */
+  let chosen = editing !== undefined;
+  const apiLeavesOut = $derived(api?.settings.some((s) => s.name === "omit_none" && s.exprSrc.trim() === "true") ?? false);
+  const kinds = $derived(valueTypes(view));
 
   let tried = $state(false);
   let touched = $state<Record<string, boolean>>({});
@@ -179,9 +183,12 @@
     touched.path = true;
     if (requestBad.path) return;
     const node = api.node;
+    const row = (kind: string) => (q: ValueRow) => ({ name: q.name.trim(), typeSrc: `${q.type}${q.optional ? "?" : ""}`, kind });
+    const named = (q: ValueRow): boolean => q.name.trim() !== "";
     const params = [
       ...pathNames(request.path).map((n) => ({ name: n, typeSrc: request.pathTypes[n] ?? "String" })),
-      ...request.query.filter((q) => q.name.trim()).map((q) => ({ name: q.name.trim(), typeSrc: `${q.type}${q.optional ? "?" : ""}` })),
+      ...request.query.filter(named).map(row("query")),
+      ...request.headers.filter(named).map(row("header")),
     ];
     const ep = { name: request.name.trim() || "request", method: "GET", path: request.path, params, responseSrc: "Json", settings: [], node, span: api.span } as unknown as EndpointView;
     onTry?.(api.name, ep, (answer) => (request.answer = { kind: "sample", text: answer }));
@@ -227,6 +234,29 @@
     {/if}
     {#each t.notes as n (n)}<p class="muted small">{n}</p>{/each}
   </div>
+{/snippet}
+
+{#snippet values(which: "query" | "headers", label: string, addLabel: string, example: string)}
+  {@const what = which === "query" ? "Value" : "Header"}
+  {@const wrong = bad(requestBad, which)}
+  {#if request[which].length}
+    <fieldset>
+      <legend>{label}</legend>
+      {#each request[which] as q, i (i)}
+        <div class="query-row">
+          <input aria-label="{what} {i + 1} name on the server" placeholder={example} bind:value={q.name} aria-invalid={wrong !== undefined} aria-describedby="{uid}-{which}" onblur={touch(which)} spellcheck="false" />
+          <select aria-label="{what} {i + 1} kind" bind:value={q.type}>
+            {#each kinds as t (t.src)}<option value={t.src}>{t.label}</option>{/each}
+            {#if !kinds.some((t) => t.src === q.type)}<option value={q.type}>{typeWords(q.type)}</option>{/if}
+          </select>
+          <label><input type="checkbox" bind:checked={q.optional} /> can be left out</label>
+          <button type="button" class="icon-btn small" aria-label="Remove {what.toLowerCase()} {i + 1}" title="Remove" onclick={() => request[which].splice(i, 1)}><Icon name="close" size={13} /></button>
+        </div>
+      {/each}
+      {@render problem(which, wrong)}
+    </fieldset>
+  {/if}
+  <button type="button" class="link-btn add-value" onclick={() => request[which].push({ name: "", type: "String", optional: false })}><Icon name="plus" size={12} /> {addLabel}</button>
 {/snippet}
 
 {#snippet content(which: "body" | "answer", label: string, pasteLabel: string, help: string, noneLabel: string, types: SampleTypes | null, verb: string)}
@@ -339,7 +369,7 @@
         {/if}
         <label>
           What it does
-          <select value={request.method} onchange={(e) => { request.method = e.currentTarget.value as Method; if (!named) request.name = nameFromPath(request.path, request.method); }}>
+          <select value={request.method} onchange={(e) => { request.method = e.currentTarget.value as Method; if (!chosen) request.leaveOut = request.method === "PATCH"; if (!named) request.name = nameFromPath(request.path, request.method); }}>
             {#each METHODS as m (m.id)}<option value={m.id}>{m.label} ({m.hint})</option>{/each}
           </select>
         </label>
@@ -373,27 +403,17 @@
         </label>
         {@render problem("name", bad(requestBad, "name"))}
 
+        {@render values("query", "Values after ?", "Add a value after ?", "page")}
+        {@render values("headers", "Values in headers", "Add a header", "If-Match")}
+
         {#if hasBody(request.method)}
           {@render content("body", "What the app sends", "Example of what is sent (JSON)", "Studio makes a field to fill in for each value.", "Nothing", plan?.body ?? null, "Sends")}
-        {:else if request.query.length}
-          <fieldset>
-            <legend>Values after ?</legend>
-            {#each request.query as q, i (i)}
-              <div class="query-row">
-                <input aria-label="Value {i + 1} name" placeholder="limit" bind:value={q.name} aria-invalid={bad(requestBad, "query") !== undefined} spellcheck="false" />
-                <select aria-label="Value {i + 1} kind" bind:value={q.type}>
-                  {#each VALUE_TYPES as t (t.src)}<option value={t.src}>{t.label}</option>{/each}
-                  {#if !VALUE_TYPES.some((t) => t.src === q.type)}<option value={q.type}>{typeWords(q.type)}</option>{/if}
-                </select>
-                <label><input type="checkbox" bind:checked={q.optional} /> can be left out</label>
-                <button type="button" class="icon-btn small" aria-label="Remove value {i + 1}" title="Remove" onclick={() => request.query.splice(i, 1)}><Icon name="close" size={13} /></button>
-              </div>
-            {/each}
-            {@render problem("query", bad(requestBad, "query"))}
-          </fieldset>
-        {/if}
-        {#if !hasBody(request.method)}
-          <button type="button" class="link-btn add-value" onclick={() => request.query.push({ name: "", type: "String", optional: false })}><Icon name="plus" size={12} /> Add a value after ?</button>
+          {#if request.body.kind !== "none" && !apiLeavesOut}
+            <div class="with-help">
+              <label><input type="checkbox" checked={request.leaveOut} onchange={(e) => { request.leaveOut = e.currentTarget.checked; chosen = true; }} /> Leave out empty fields</label>
+              <HelpTip topic="leaving out empty fields" text="A field without a value is not sent at all. Most servers then keep what they have. Without this, the app sends null, which many servers read as “clear it”." />
+            </div>
+          {/if}
         {/if}
 
         {@render content("answer", "What the server answers", "Example answer (JSON)", "Copy one real answer. Studio reads the fields from it, and Preview answers with it. It is saved next to the app, so replace private data first.", "Nothing, only that it worked", plan?.answer ?? null, "Answers with")}

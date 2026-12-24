@@ -1126,6 +1126,10 @@
           "description": "Endpoint name.",
           "type": "string"
         },
+        "omit_none": {
+          "description": "Leaves out empty (`none`) fields of what is sent instead of sending `null` (A-64).",
+          "type": "boolean"
+        },
         "params": {
           "description": "Ordered parameters matching call-site argument order.",
           "items": {
@@ -1202,6 +1206,13 @@
             }
           ],
           "description": "Parameter type."
+        },
+        "wire": {
+          "description": "The server's own name (`as \"If-Match\"`, A-64); absent = `name`.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

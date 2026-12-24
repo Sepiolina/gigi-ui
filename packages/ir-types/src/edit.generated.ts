@@ -661,6 +661,10 @@ export interface ParamSpec {
    * Type source.
    */
   typeSrc: string;
+  /**
+   * The server's own name (`as "If-Match"`); `None` = `name`.
+   */
+  wire?: string | null;
 }
 /**
  * An event to insert.
@@ -991,6 +995,10 @@ export interface ParamView {
    * Type source.
    */
   typeSrc: string;
+  /**
+   * The server's own name (`as "If-Match"`), if it has one.
+   */
+  wire?: string | null;
 }
 /**
  * A `name: expr` prop.

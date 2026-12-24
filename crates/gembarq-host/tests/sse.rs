@@ -20,7 +20,7 @@ fn spec(stream_id: u64, path: &str, query: &[(&str, &str)]) -> SseSpec {
         path: path.into(),
         query: query
             .iter()
-            .map(|(k, v)| ((*k).to_string(), (*v).to_string()))
+            .map(|(k, v)| ((*k).to_string(), (*v).into()))
             .collect::<BTreeMap<_, _>>(),
         headers: BTreeMap::new(),
         auth: AuthSpec::None,

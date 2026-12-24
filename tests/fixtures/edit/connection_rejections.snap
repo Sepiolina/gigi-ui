@@ -10,6 +10,7 @@ a quote in the path: InvalidTarget — a path cannot contain quotes, backslashes
 an unfinished type: WouldNotParse — `GET x() "/x" -> List<` is not finished or has a typo (expected type)
 two answers: WouldNotParse — `GET x() "/x" -> String
 GET y() "/y" -> String` is not a single request
+a quote in a server name: InvalidTarget — a server name cannot be empty or contain quotes, backslashes or line breaks
 a parameter kind that does not exist: InvalidTarget — `cookie` is not a kind of parameter
 a type that exists: InvalidTarget — there is already a type `Session`
 something other than a type: WouldNotParse — `station Evil {}` is not a single type
