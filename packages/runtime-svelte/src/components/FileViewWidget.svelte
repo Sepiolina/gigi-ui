@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { IrWidget } from "@gembarq/ir-types";
-  import { isFileValue, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
+  import { isFileValue, wordFinder, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
   import { untrack } from "svelte";
   import { afterFirstLine, decodeLog, textList } from "../file-tools.js";
   import { fillWindow, type HeightRule } from "../fill-window.js";
@@ -132,10 +132,9 @@
     });
   }
 
-  const flagged = (line: string): boolean => {
-    const l = line.toLowerCase();
-    return words.some((w) => l.includes(w));
-  };
+  /** One pass over a line, however many words there are. */
+  let finder = $derived(wordFinder(words));
+  const flagged = (line: string): boolean => finder.any(line.toLowerCase());
   let flaggedCount = $derived(words.length === 0 ? 0 : lines.reduce((n, l) => n + (flagged(l) ? 1 : 0), 0));
   /** Lines shown, as their places in `lines`. */
   let shown = $derived.by<readonly number[] | null>(() => (only && flaggedCount > 0 ? lines.flatMap((l, i) => (flagged(l) ? [i] : [])) : null));

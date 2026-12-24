@@ -193,6 +193,7 @@ describe("@gembarq/mock-sim", () => {
       "tool_batch_processor.mocks.json",
       "torque_log.mocks.json",
       "log_files.mocks.json",
+      "report_reader.mocks.json",
     ]) {
       const res = parseScenarioFile(fs.readFileSync(path.join(repoRoot, "examples", f), "utf8"));
       expect(res.ok ? [] : res.errors).toEqual([]);

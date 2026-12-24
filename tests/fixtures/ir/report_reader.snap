@@ -1,0 +1,1487 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:e449aa1b31d7e96ea850fefc96dc64d49d009d2fce279cdf2a03a369122bc164
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Report Reader",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": "sky",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "Folder@1"
+    ],
+    "host_capabilities": [
+      "dialog",
+      "files",
+      "text"
+    ]
+  },
+  "config": [],
+  "types": [
+    {
+      "id": 0,
+      "name": "Step",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "no",
+            "wire": "no",
+            "ty": {
+              "k": "int"
+            }
+          },
+          {
+            "name": "name",
+            "wire": "name",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "value",
+            "wire": "value",
+            "ty": {
+              "k": "float"
+            }
+          },
+          {
+            "name": "unit",
+            "wire": "unit",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "passed",
+            "wire": "passed",
+            "ty": {
+              "k": "bool"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "enums": [],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Read",
+      "title": {
+        "op": "string",
+        "value": "Tester reports"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "file",
+          "ty": {
+            "k": "opt",
+            "of": {
+              "k": "file"
+            }
+          },
+          "init": {
+            "op": "null"
+          }
+        },
+        {
+          "slot": 1,
+          "name": "codes",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "string"
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": [
+              {
+                "op": "string",
+                "value": "E-102"
+              },
+              {
+                "op": "string",
+                "value": "E-17"
+              },
+              {
+                "op": "string",
+                "value": "E-311"
+              },
+              {
+                "op": "string",
+                "value": "TIMEOUT"
+              },
+              {
+                "op": "string",
+                "value": "NO CONTACT"
+              }
+            ]
+          }
+        },
+        {
+          "slot": 2,
+          "name": "serial",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 3,
+          "name": "tested",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 4,
+          "name": "steps",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "type_ref",
+              "id": 0
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": []
+          }
+        },
+        {
+          "slot": 5,
+          "name": "found",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "string"
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": []
+          }
+        },
+        {
+          "slot": 6,
+          "name": "message",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "Pick a report on the left"
+          }
+        },
+        {
+          "slot": 7,
+          "name": "tone",
+          "ty": {
+            "k": "builtin_enum",
+            "name": "Tone"
+          },
+          "init": {
+            "op": "builtin_variant",
+            "enum_name": "Tone",
+            "variant": "Neutral"
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "Folder",
+          "name": "reports",
+          "props": {
+            "every": {
+              "op": "duration_ms",
+              "ms": 10000
+            },
+            "folder": {
+              "op": "string",
+              "value": "tester_reports"
+            },
+            "pattern": {
+              "op": "string",
+              "value": "*.txt"
+            }
+          },
+          "src": [
+            922,
+            995
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 12
+            },
+            "padding": {
+              "op": "int",
+              "value": 16
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "md": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "Reports"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 2,
+                  "kind": "FileList",
+                  "name": "files",
+                  "props": {
+                    "empty": {
+                      "op": "string",
+                      "value": "No reports yet"
+                    },
+                    "folder": {
+                      "op": "behavior_ref",
+                      "scope": "station",
+                      "behavior": 0
+                    },
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Large"
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 0,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1120,
+                    1212
+                  ]
+                }
+              ],
+              "src": [
+                1061,
+                1220
+              ]
+            },
+            {
+              "id": 3,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "md": {
+                      "op": "int",
+                      "value": 8
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "What the report says"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 4,
+                  "kind": "StatusBanner",
+                  "name": null,
+                  "props": {
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Small"
+                    },
+                    "text": {
+                      "op": "local",
+                      "slot": 6
+                    },
+                    "tone": {
+                      "op": "local",
+                      "slot": 7
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1299,
+                    1368
+                  ]
+                },
+                {
+                  "id": 5,
+                  "kind": "KeyValue",
+                  "name": null,
+                  "props": {
+                    "items": {
+                      "op": "list",
+                      "items": [
+                        {
+                          "op": "record",
+                          "fields": {
+                            "label": {
+                              "op": "string",
+                              "value": "Serial"
+                            },
+                            "value": {
+                              "op": "local",
+                              "slot": 2
+                            }
+                          }
+                        },
+                        {
+                          "op": "record",
+                          "fields": {
+                            "label": {
+                              "op": "string",
+                              "value": "Tested"
+                            },
+                            "value": {
+                              "op": "local",
+                              "slot": 3
+                            }
+                          }
+                        },
+                        {
+                          "op": "record",
+                          "fields": {
+                            "label": {
+                              "op": "string",
+                              "value": "Errors"
+                            },
+                            "value": {
+                              "op": "if",
+                              "cond": {
+                                "op": "bin_op",
+                                "operator": "==",
+                                "lhs": {
+                                  "op": "call_builtin",
+                                  "name": "len",
+                                  "args": [
+                                    {
+                                      "op": "local",
+                                      "slot": 5
+                                    }
+                                  ]
+                                },
+                                "rhs": {
+                                  "op": "int",
+                                  "value": 0
+                                },
+                                "numeric": null
+                              },
+                              "then_expr": {
+                                "op": "string",
+                                "value": "none"
+                              },
+                              "else_expr": {
+                                "op": "call_builtin",
+                                "name": "join",
+                                "args": [
+                                  {
+                                    "op": "local",
+                                    "slot": 5
+                                  },
+                                  {
+                                    "op": "string",
+                                    "value": ", "
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "visible": {
+                      "op": "bin_op",
+                      "operator": "!=",
+                      "lhs": {
+                        "op": "local",
+                        "slot": 2
+                      },
+                      "rhs": {
+                        "op": "string",
+                        "value": ""
+                      },
+                      "numeric": null
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1377,
+                    1723
+                  ]
+                },
+                {
+                  "id": 6,
+                  "kind": "Text",
+                  "name": null,
+                  "props": {
+                    "text": {
+                      "op": "string",
+                      "value": "This is a sample part, not one for the customer."
+                    },
+                    "tone": {
+                      "op": "builtin_variant",
+                      "enum_name": "Tone",
+                      "variant": "Warn"
+                    },
+                    "visible": {
+                      "op": "call_builtin",
+                      "name": "like",
+                      "args": [
+                        {
+                          "op": "local",
+                          "slot": 2
+                        },
+                        {
+                          "op": "string",
+                          "value": "SN-9*"
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1732,
+                    1890
+                  ]
+                },
+                {
+                  "id": 7,
+                  "kind": "DataTable",
+                  "name": "table",
+                  "props": {
+                    "row_key": {
+                      "op": "string",
+                      "value": "no"
+                    },
+                    "rows": {
+                      "op": "local",
+                      "slot": 4
+                    },
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Small"
+                    },
+                    "visible": {
+                      "op": "bin_op",
+                      "operator": ">",
+                      "lhs": {
+                        "op": "call_builtin",
+                        "name": "len",
+                        "args": [
+                          {
+                            "op": "local",
+                            "slot": 4
+                          }
+                        ]
+                      },
+                      "rhs": {
+                        "op": "int",
+                        "value": 0
+                      },
+                      "numeric": null
+                    }
+                  },
+                  "binds": {},
+                  "children": [
+                    {
+                      "id": 8,
+                      "kind": "Column",
+                      "name": null,
+                      "props": {
+                        "title": {
+                          "op": "string",
+                          "value": "Step"
+                        },
+                        "value": {
+                          "op": "field",
+                          "base": {
+                            "op": "row"
+                          },
+                          "field": "name"
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2061,
+                        2099
+                      ]
+                    },
+                    {
+                      "id": 9,
+                      "kind": "Column",
+                      "name": null,
+                      "props": {
+                        "align": {
+                          "op": "string",
+                          "value": "right"
+                        },
+                        "title": {
+                          "op": "string",
+                          "value": "Value"
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "row"
+                                },
+                                "field": "value"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "row"
+                                },
+                                "field": "unit"
+                              }
+                            }
+                          ]
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2110,
+                        2181
+                      ]
+                    },
+                    {
+                      "id": 10,
+                      "kind": "Column",
+                      "name": null,
+                      "props": {
+                        "title": {
+                          "op": "string",
+                          "value": "Result"
+                        },
+                        "tone": {
+                          "op": "if",
+                          "cond": {
+                            "op": "field",
+                            "base": {
+                              "op": "row"
+                            },
+                            "field": "passed"
+                          },
+                          "then_expr": {
+                            "op": "builtin_variant",
+                            "enum_name": "Tone",
+                            "variant": "Success"
+                          },
+                          "else_expr": {
+                            "op": "builtin_variant",
+                            "enum_name": "Tone",
+                            "variant": "Danger"
+                          }
+                        },
+                        "value": {
+                          "op": "if",
+                          "cond": {
+                            "op": "field",
+                            "base": {
+                              "op": "row"
+                            },
+                            "field": "passed"
+                          },
+                          "then_expr": {
+                            "op": "string",
+                            "value": "Pass"
+                          },
+                          "else_expr": {
+                            "op": "string",
+                            "value": "Fail"
+                          }
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2192,
+                        2366
+                      ]
+                    }
+                  ],
+                  "src": [
+                    1899,
+                    2376
+                  ]
+                },
+                {
+                  "id": 11,
+                  "kind": "FileView",
+                  "name": null,
+                  "props": {
+                    "file": {
+                      "op": "local",
+                      "slot": 0
+                    },
+                    "highlight": {
+                      "op": "local",
+                      "slot": 1
+                    },
+                    "size": {
+                      "op": "builtin_variant",
+                      "enum_name": "Size",
+                      "variant": "Small"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2385,
+                    2453
+                  ]
+                }
+              ],
+              "src": [
+                1227,
+                2461
+              ]
+            }
+          ],
+          "src": [
+            1016,
+            2467
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 2,
+            "event": "picked"
+          },
+          "binders": [
+            "file"
+          ],
+          "policy": {
+            "kind": "cancel_previous"
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "reset",
+              "place": {
+                "scope": "local",
+                "slot": 4,
+                "fields": []
+              },
+              "src": [
+                2534,
+                2551
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "read_text",
+                "args": [
+                  {
+                    "op": "binder",
+                    "name": "file"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "text"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "coalesce",
+                        "lhs": {
+                          "op": "call_builtin",
+                          "name": "find",
+                          "args": [
+                            {
+                              "op": "binder",
+                              "name": "text"
+                            },
+                            {
+                              "op": "string",
+                              "value": "\\bSN-[0-9]{6}\\b"
+                            }
+                          ]
+                        },
+                        "rhs": {
+                          "op": "string",
+                          "value": ""
+                        }
+                      },
+                      "src": [
+                        2628,
+                        2686
+                      ]
+                    },
+                    {
+                      "act": "match",
+                      "scrutinee": {
+                        "op": "call_builtin",
+                        "name": "to_time",
+                        "args": [
+                          {
+                            "op": "coalesce",
+                            "lhs": {
+                              "op": "call_builtin",
+                              "name": "find_between",
+                              "args": [
+                                {
+                                  "op": "binder",
+                                  "name": "text"
+                                },
+                                {
+                                  "op": "string",
+                                  "value": "Date: "
+                                },
+                                {
+                                  "op": "string",
+                                  "value": ""
+                                }
+                              ]
+                            },
+                            "rhs": {
+                              "op": "string",
+                              "value": ""
+                            }
+                          }
+                        ]
+                      },
+                      "arms": [
+                        {
+                          "pat": {
+                            "pat": "construct",
+                            "ctor": "Some",
+                            "args": [
+                              {
+                                "pat": "bind",
+                                "name": "at"
+                              }
+                            ]
+                          },
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 3,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "call_builtin",
+                                "name": "format_time",
+                                "args": [
+                                  {
+                                    "op": "binder",
+                                    "name": "at"
+                                  },
+                                  {
+                                    "op": "string",
+                                    "value": "YYYY-MM-DD HH:mm"
+                                  }
+                                ]
+                              },
+                              "src": [
+                                2777,
+                                2831
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "pat": {
+                            "pat": "construct",
+                            "ctor": "None",
+                            "args": []
+                          },
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 3,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "string",
+                                "value": "not in the report"
+                              },
+                              "src": [
+                                2852,
+                                2890
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        2697,
+                        2902
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 5,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "call_builtin",
+                        "name": "find_words",
+                        "args": [
+                          {
+                            "op": "binder",
+                            "name": "text"
+                          },
+                          {
+                            "op": "local",
+                            "slot": 1
+                          }
+                        ]
+                      },
+                      "src": [
+                        2913,
+                        2960
+                      ]
+                    },
+                    {
+                      "act": "for",
+                      "binder": "line",
+                      "iterable": {
+                        "op": "call_builtin",
+                        "name": "lines",
+                        "args": [
+                          {
+                            "op": "binder",
+                            "name": "text"
+                          }
+                        ]
+                      },
+                      "body": [
+                        {
+                          "act": "let",
+                          "name": "part",
+                          "value": {
+                            "op": "call_builtin",
+                            "name": "find_parts",
+                            "args": [
+                              {
+                                "op": "binder",
+                                "name": "line"
+                              },
+                              {
+                                "op": "string",
+                                "value": "^Step ([0-9]+): (.+) = (-?[0-9.,]+) (\\S+) (PASS|FAIL)"
+                              }
+                            ]
+                          },
+                          "src": [
+                            3009,
+                            3094
+                          ]
+                        },
+                        {
+                          "act": "when",
+                          "branches": [
+                            {
+                              "conditions": [
+                                {
+                                  "expr": {
+                                    "op": "bin_op",
+                                    "operator": "==",
+                                    "lhs": {
+                                      "op": "call_builtin",
+                                      "name": "len",
+                                      "args": [
+                                        {
+                                          "op": "binder",
+                                          "name": "part"
+                                        }
+                                      ]
+                                    },
+                                    "rhs": {
+                                      "op": "int",
+                                      "value": 5
+                                    },
+                                    "numeric": null
+                                  },
+                                  "pattern": null
+                                }
+                              ],
+                              "body": [
+                                {
+                                  "act": "set",
+                                  "place": {
+                                    "scope": "local",
+                                    "slot": 4,
+                                    "fields": []
+                                  },
+                                  "op": "+=",
+                                  "value": {
+                                    "op": "list",
+                                    "items": [
+                                      {
+                                        "op": "record",
+                                        "fields": {
+                                          "name": {
+                                            "op": "coalesce",
+                                            "lhs": {
+                                              "op": "index",
+                                              "base": {
+                                                "op": "binder",
+                                                "name": "part"
+                                              },
+                                              "index": {
+                                                "op": "int",
+                                                "value": 1
+                                              }
+                                            },
+                                            "rhs": {
+                                              "op": "string",
+                                              "value": ""
+                                            }
+                                          },
+                                          "no": {
+                                            "op": "coalesce",
+                                            "lhs": {
+                                              "op": "call_builtin",
+                                              "name": "to_int",
+                                              "args": [
+                                                {
+                                                  "op": "coalesce",
+                                                  "lhs": {
+                                                    "op": "index",
+                                                    "base": {
+                                                      "op": "binder",
+                                                      "name": "part"
+                                                    },
+                                                    "index": {
+                                                      "op": "int",
+                                                      "value": 0
+                                                    }
+                                                  },
+                                                  "rhs": {
+                                                    "op": "string",
+                                                    "value": ""
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "rhs": {
+                                              "op": "int",
+                                              "value": 0
+                                            }
+                                          },
+                                          "passed": {
+                                            "op": "bin_op",
+                                            "operator": "==",
+                                            "lhs": {
+                                              "op": "index",
+                                              "base": {
+                                                "op": "binder",
+                                                "name": "part"
+                                              },
+                                              "index": {
+                                                "op": "int",
+                                                "value": 4
+                                              }
+                                            },
+                                            "rhs": {
+                                              "op": "string",
+                                              "value": "PASS"
+                                            },
+                                            "numeric": null
+                                          },
+                                          "unit": {
+                                            "op": "coalesce",
+                                            "lhs": {
+                                              "op": "index",
+                                              "base": {
+                                                "op": "binder",
+                                                "name": "part"
+                                              },
+                                              "index": {
+                                                "op": "int",
+                                                "value": 3
+                                              }
+                                            },
+                                            "rhs": {
+                                              "op": "string",
+                                              "value": ""
+                                            }
+                                          },
+                                          "value": {
+                                            "op": "coalesce",
+                                            "lhs": {
+                                              "op": "call_builtin",
+                                              "name": "to_float",
+                                              "args": [
+                                                {
+                                                  "op": "coalesce",
+                                                  "lhs": {
+                                                    "op": "index",
+                                                    "base": {
+                                                      "op": "binder",
+                                                      "name": "part"
+                                                    },
+                                                    "index": {
+                                                      "op": "int",
+                                                      "value": 2
+                                                    }
+                                                  },
+                                                  "rhs": {
+                                                    "op": "string",
+                                                    "value": ""
+                                                  }
+                                                }
+                                              ]
+                                            },
+                                            "rhs": {
+                                              "op": "float",
+                                              "value": 0.0
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
+                                  },
+                                  "src": [
+                                    3143,
+                                    3446
+                                  ]
+                                }
+                              ]
+                            }
+                          ],
+                          "src": [
+                            3107,
+                            3460
+                          ]
+                        }
+                      ],
+                      "src": [
+                        2971,
+                        3472
+                      ]
+                    },
+                    {
+                      "act": "when",
+                      "branches": [
+                        {
+                          "conditions": [
+                            {
+                              "expr": {
+                                "op": "bin_op",
+                                "operator": "==",
+                                "lhs": {
+                                  "op": "local",
+                                  "slot": 2
+                                },
+                                "rhs": {
+                                  "op": "string",
+                                  "value": ""
+                                },
+                                "numeric": null
+                              },
+                              "pattern": null
+                            }
+                          ],
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 6,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "interp",
+                                "parts": [
+                                  {
+                                    "part": "lit",
+                                    "text": "There is no serial number in "
+                                  },
+                                  {
+                                    "part": "expr",
+                                    "expr": {
+                                      "op": "field",
+                                      "base": {
+                                        "op": "binder",
+                                        "name": "file"
+                                      },
+                                      "field": "name"
+                                    }
+                                  }
+                                ]
+                              },
+                              "src": [
+                                3521,
+                                3583
+                              ]
+                            },
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 7,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "builtin_variant",
+                                "enum_name": "Tone",
+                                "variant": "Warn"
+                              },
+                              "src": [
+                                3596,
+                                3622
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "conditions": [
+                            {
+                              "expr": {
+                                "op": "bin_op",
+                                "operator": "or",
+                                "lhs": {
+                                  "op": "bin_op",
+                                  "operator": ">",
+                                  "lhs": {
+                                    "op": "call_builtin",
+                                    "name": "len",
+                                    "args": [
+                                      {
+                                        "op": "local",
+                                        "slot": 5
+                                      }
+                                    ]
+                                  },
+                                  "rhs": {
+                                    "op": "int",
+                                    "value": 0
+                                  },
+                                  "numeric": null
+                                },
+                                "rhs": {
+                                  "op": "call_builtin",
+                                  "name": "contains",
+                                  "args": [
+                                    {
+                                      "op": "binder",
+                                      "name": "text"
+                                    },
+                                    {
+                                      "op": "string",
+                                      "value": "FAIL"
+                                    }
+                                  ]
+                                },
+                                "numeric": null
+                              },
+                              "pattern": null
+                            }
+                          ],
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 6,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "interp",
+                                "parts": [
+                                  {
+                                    "part": "expr",
+                                    "expr": {
+                                      "op": "local",
+                                      "slot": 2
+                                    }
+                                  },
+                                  {
+                                    "part": "lit",
+                                    "text": " did not pass"
+                                  }
+                                ]
+                              },
+                              "src": [
+                                3706,
+                                3755
+                              ]
+                            },
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 7,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "builtin_variant",
+                                "enum_name": "Tone",
+                                "variant": "Danger"
+                              },
+                              "src": [
+                                3768,
+                                3796
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "conditions": null,
+                          "body": [
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 6,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "interp",
+                                "parts": [
+                                  {
+                                    "part": "expr",
+                                    "expr": {
+                                      "op": "local",
+                                      "slot": 2
+                                    }
+                                  },
+                                  {
+                                    "part": "lit",
+                                    "text": " passed"
+                                  }
+                                ]
+                              },
+                              "src": [
+                                3828,
+                                3871
+                              ]
+                            },
+                            {
+                              "act": "set",
+                              "place": {
+                                "scope": "local",
+                                "slot": 7,
+                                "fields": []
+                              },
+                              "op": "=",
+                              "value": {
+                                "op": "builtin_variant",
+                                "enum_name": "Tone",
+                                "variant": "Success"
+                              },
+                              "src": [
+                                3884,
+                                3913
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3483,
+                        3925
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "reset",
+                      "place": {
+                        "scope": "local",
+                        "slot": 2,
+                        "fields": []
+                      },
+                      "src": [
+                        3966,
+                        3984
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 6,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "field",
+                        "base": {
+                          "op": "binder",
+                          "name": "e"
+                        },
+                        "field": "message"
+                      },
+                      "src": [
+                        3995,
+                        4024
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 7,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "builtin_variant",
+                        "enum_name": "Tone",
+                        "variant": "Danger"
+                      },
+                      "src": [
+                        4035,
+                        4063
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2558,
+                4081
+              ]
+            }
+          ],
+          "src": [
+            2488,
+            4087
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/report_reader.gembarq"
+  }
+}

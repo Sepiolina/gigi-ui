@@ -107,6 +107,31 @@ export function splitPropRows(rows: readonly PropRow[], main: readonly string[],
   return { main: up.sort((a, b) => place(a) - place(b)), more };
 }
 
+/** Which settings stand where, by name. */
+export interface PropPlaces {
+  readonly main: readonly string[];
+  readonly more: readonly string[];
+}
+
+/**
+ * The same settings in the places they had (A-63). {@link splitPropRows} puts written settings first,
+ * so a value that is set or cleared would send its row to another place under the pointer. While
+ * the author stays on one piece, every row stays where it is; new rows go to the end.
+ */
+export function keepPlaces(split: { main: PropRow[]; more: PropRow[] }, was: PropPlaces): { main: PropRow[]; more: PropRow[] } {
+  const rows = new Map([...split.main, ...split.more].map((r) => [r.name, r]));
+  const take = (names: readonly string[]): PropRow[] =>
+    names.flatMap((n) => {
+      const r = rows.get(n);
+      rows.delete(n);
+      return r ? [r] : [];
+    });
+  const main = take(was.main);
+  const more = take(was.more);
+  const isNew = (r: PropRow): boolean => rows.has(r.name);
+  return { main: [...main, ...split.main.filter(isNew)], more: [...more, ...split.more.filter(isNew)] };
+}
+
 /** Types offered in the field form's dropdown (A-32); anything else is written as text. */
 export const BASIC_FIELD_TYPES = ["String", "Int", "Float", "Bool", "Duration", "Timestamp"] as const;
 

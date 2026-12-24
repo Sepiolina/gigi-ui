@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog } from "./overlays.js";
   import { onMount } from "svelte";
   import type { StudioHost } from "../host.js";
 
@@ -33,9 +35,9 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal about" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" onkeydown={onKeydown}>
+  <div class="modal about" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
     <div class="about-head">
       <span class="brand-mark large" aria-hidden="true">G</span>
       <div>

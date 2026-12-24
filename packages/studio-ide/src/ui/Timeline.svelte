@@ -106,10 +106,10 @@
 
 <section class="trace-viewer timeline" aria-label="Timeline">
   <header>
-    <strong>Timeline</strong>
+    <strong class="tl-word">Timeline</strong>
     <input type="search" placeholder="Filter (e.g. Mes.login, failed)" aria-label="Filter timeline" bind:value={filter} />
     <label>
-      Show
+      <span class="tl-word">Show</span>
       <select aria-label="Lowest level shown" value={floor} onchange={(e) => (floor = e.currentTarget.value as LogFloor)}>
         <option value="error">Errors</option>
         <option value="warn">Warnings and errors</option>
@@ -118,7 +118,7 @@
       </select>
     </label>
     <label>
-      From
+      <span class="tl-word">From</span>
       <select aria-label="Category" value={category} onchange={(e) => (category = e.currentTarget.value as typeof category)}>
         <option value="all">Everything</option>
         {#each Object.entries(CATEGORY_WORDS) as [id, words] (id)}
@@ -127,7 +127,7 @@
       </select>
     </label>
     <label title="Add the runtime trace: triggers, busy-policy decisions, scopes and the simulator's activity">
-      <input type="checkbox" bind:checked={engine} /> Show engine details
+      <input type="checkbox" aria-label="Show engine details" bind:checked={engine} /> <span class="tl-word">Show</span> engine details
     </label>
     <label><input type="checkbox" bind:checked={follow} /> Follow</label>
     <span class="count">{shown.length}/{total}</span>

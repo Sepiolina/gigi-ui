@@ -377,9 +377,9 @@
       <Icon name={runningVersion === null ? "play" : "restart"} size={15} />
       <span>{runningVersion === null ? "Run preview" : "Restart"}</span>
     </button>
-    <button class="btn" onclick={stop} disabled={runningVersion === null}><Icon name="stop" size={14} /><span>Stop</span></button>
+    <button class="btn" aria-label="Stop" title="Stop the app" onclick={stop} disabled={runningVersion === null}><Icon name="stop" size={14} /><span class="pt-word">Stop</span></button>
     <span class="run-state" class:running={runningVersion !== null}>
-      <span class="status-dot" aria-hidden="true"></span>{runningVersion === null ? "Not running" : "Running"}
+      <span class="status-dot" aria-hidden="true"></span><span class="run-word">{runningVersion === null ? "Not running" : "Running"}</span>
     </span>
     {#if status}
       <span class="tb-divider" aria-hidden="true"></span>
@@ -408,14 +408,14 @@
       <button class="btn" disabled={filePath === "" || readOnly} title={filePath === "" ? "Save the app first. Test servers belong to the app's file." : "Ask your test servers instead of the simulator"} onclick={() => (choosingLive = true)}>Live mode…</button>
     {/if}
     <label class="live-apply" title="Apply edits to the running app as you type. It stays on the same screen and keeps values whose type did not change.">
-      <input type="checkbox" bind:checked={liveApply} />Apply edits live
+      <input type="checkbox" aria-label="Apply edits live" bind:checked={liveApply} />Apply edits<span class="pt-word"> live</span>
     </label>
     <button
       class="btn toggle"
       aria-pressed={simOpen}
       aria-label={simOpen ? "Hide simulator" : "Show simulator"}
       title={simOpen ? "Hide simulator" : "Show simulator"}
-      onclick={() => (simOpen = !simOpen)}><Icon name="panel-right" size={15} /><span>Simulator</span></button>
+      onclick={() => (simOpen = !simOpen)}><Icon name="panel-right" size={15} /><span class="pt-word">Simulator</span></button>
   </div>
   {#if problem}<p class="preview-problem" role="alert">{problem}</p>{/if}
   <div class="preview-body" class:sim-closed={!simOpen} class:live={live !== null}>

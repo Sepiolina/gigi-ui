@@ -2420,62 +2420,6 @@ impl<'a> TypeChecker<'a> {
                 }
                 Ty::Int
             }
-            "trim" | "lower" | "upper" => {
-                if args.len() != 1 {
-                    self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2003,
-                        range,
-                        format!("'{fname}' expects 1 String argument"),
-                    ));
-                } else {
-                    let aty = self.check_expr(args[0], Some(&Ty::String), ctx);
-                    self.expect_assignable(&aty, &Ty::String, self.hir.exprs[args[0]].range);
-                }
-                Ty::String
-            }
-            "contains" | "starts_with" | "ends_with" => {
-                if args.len() != 2 {
-                    self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2003,
-                        range,
-                        format!("'{fname}' expects 2 String arguments"),
-                    ));
-                } else {
-                    for &a in args {
-                        let aty = self.check_expr(a, Some(&Ty::String), ctx);
-                        self.expect_assignable(&aty, &Ty::String, self.hir.exprs[a].range);
-                    }
-                }
-                Ty::Bool
-            }
-            "format_time" => {
-                if args.len() != 2 {
-                    self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2003,
-                        range,
-                        "'format_time' expects (Timestamp, String)",
-                    ));
-                } else {
-                    let t0 = self.check_expr(args[0], Some(&Ty::Timestamp), ctx);
-                    self.expect_assignable(&t0, &Ty::Timestamp, self.hir.exprs[args[0]].range);
-                    let t1 = self.check_expr(args[1], Some(&Ty::String), ctx);
-                    self.expect_assignable(&t1, &Ty::String, self.hir.exprs[args[1]].range);
-                }
-                Ty::String
-            }
-            "round" | "trunc" => {
-                if args.len() != 1 {
-                    self.diagnostics.push(Diagnostic::error(
-                        DiagnosticCode::E2003,
-                        range,
-                        format!("'{fname}' expects 1 Float argument"),
-                    ));
-                } else {
-                    let aty = self.check_expr(args[0], Some(&Ty::Float), ctx);
-                    self.expect_assignable(&aty, &Ty::Float, self.hir.exprs[args[0]].range);
-                }
-                Ty::Int
-            }
             "abs" => {
                 if args.len() != 1 {
                     self.diagnostics.push(Diagnostic::error(
@@ -2534,6 +2478,9 @@ impl<'a> TypeChecker<'a> {
                 }
                 Ty::Auth
             }
+            _ if self.registry.function(fname).is_some() => {
+                self.check_listed_call(fname, args, range, ctx)
+            }
             _ => {
                 for &a in args {
                     self.check_expr(a, None, ctx);
@@ -2541,6 +2488,45 @@ impl<'a> TypeChecker<'a> {
                 Ty::Error
             }
         }
+    }
+
+    /// A function whose types stand in `functions.json` (A-62). What a pattern says is checked in
+    /// `patterns.rs`.
+    fn check_listed_call(
+        &mut self,
+        fname: &str,
+        args: &[ExprId],
+        range: TextRange,
+        ctx: &CheckCtx,
+    ) -> Ty {
+        let Some(f) = self.registry.function(fname) else {
+            return Ty::Error;
+        };
+        if args.len() != f.args.len() {
+            let names: Vec<&str> = f.args.iter().map(|a| a.name.as_str()).collect();
+            let values = if names.len() == 1 { "value" } else { "values" };
+            self.diagnostics.push(Diagnostic::error(
+                DiagnosticCode::E2003,
+                range,
+                format!(
+                    "'{fname}' takes {} {values}: {fname}({}), found {}",
+                    names.len(),
+                    names.join(", "),
+                    args.len()
+                ),
+            ));
+        }
+        for (i, &a) in args.iter().enumerate() {
+            let want = f.args.get(i).map(|p| match p.ty.as_str() {
+                "Pattern" => Ty::String,
+                ty => parse_descriptor_ty(ty),
+            });
+            let aty = self.check_expr(a, want.as_ref(), ctx);
+            if let Some(want) = want {
+                self.expect_assignable(&aty, &want, self.hir.exprs[a].range);
+            }
+        }
+        parse_descriptor_ty(&f.return_ty)
     }
 
     fn check_json_method(

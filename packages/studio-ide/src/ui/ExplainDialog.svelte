@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog } from "./overlays.js";
   import { onMount } from "svelte";
   import { parseExplain } from "../model/explain.js";
   import HelpLine from "./HelpLine.svelte";
@@ -31,9 +33,9 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal explain" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" onkeydown={onKeydown}>
+  <div class="modal explain" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
     <h3 id="{uid}-title">{title}</h3>
     <div class="explain-body">
       {#if page === undefined}

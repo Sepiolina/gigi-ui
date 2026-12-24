@@ -202,6 +202,27 @@ export interface ThemeDescriptor {
   readonly colors: Readonly<Record<string, string>>;
 }
 
+/** One argument of a function (A-62). */
+export interface FunctionParam {
+  readonly name: string;
+  /** \`Pattern\` is a text pattern written in place, \`Any\` a text, list or map, \`Number\` an Int or Float. */
+  readonly ty: string;
+  /** What Studio writes when the function is picked, as source. */
+  readonly sample?: string;
+}
+
+/** A function that expressions can call (A-62). */
+export interface FunctionDescriptor {
+  readonly name: string;
+  readonly args: readonly FunctionParam[];
+  readonly return_ty: string;
+  /** One line of help. */
+  readonly doc: string;
+  /** The call in plain words; \`{0}\` is the first argument. */
+  readonly words?: { readonly says?: string; readonly asks?: string; readonly names?: string };
+  readonly host_capabilities?: readonly string[];
+}
+
 export interface DescriptorCatalog {
   readonly behaviors: Readonly<Record<string, BehaviorDescriptor>>;
   readonly singletons: Readonly<Record<string, string>>;
@@ -209,6 +230,8 @@ export interface DescriptorCatalog {
   readonly widgets: Readonly<Record<string, WidgetDescriptor>>;
   /** A trigger in plain words, \`{name}\` standing for the thing's noun (A-42). */
   readonly trigger_words: Readonly<Record<string, string>>;
+  /** Functions that expressions can call, in the order Studio lists them (A-62). */
+  readonly functions: readonly FunctionDescriptor[];
   /** Looks an app can choose, in the order Studio shows them (A-55). */
   readonly themes: readonly ThemeDescriptor[];
   /** Tone colours for dark and for light themes, keyed by lower-case tone name (A-55). */

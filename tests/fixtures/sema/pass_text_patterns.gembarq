@@ -1,0 +1,41 @@
+app "Text tools" version "0.1.0" start Main
+
+station Main {
+  local {
+    log: String = "2026-12-01 08:15:00 SN-104233 Torque: 12.5 Nm; FAIL"
+    words: List<String> = ["FAIL", "ERROR"]
+    serial: String = ""
+    torque: Float = 0.0
+    count: Int = 0
+    parts: List<String> = []
+    at: Timestamp? = none
+  }
+
+  behaviors {
+    Timer clock { every: 5s, autostart: true }
+  }
+
+  layout {
+    Panel(title: "Text") {
+      Button#find(text: "Find")
+      Text(text: "Ours", visible: like(local.serial, "SN-*") and matches(local.serial, "SN-[0-9]{{6}}"))
+      Text(text: join(find_words(local.log, local.words), ", "), visible: contains_any(local.log, ["FAIL", "ERROR"]))
+      Text(text: replace(replace_pattern(local.log, "[ \\t]+", " "), ";", "\n"))
+      Text(text: "{local.torque} {local.count} {len(local.parts)} {if local.at == none then "no time" else "a time"}")
+    }
+  }
+
+  events {
+    on find.click {
+      set local.serial = find(local.log, "\\bSN-[0-9]+\\b") ?? ""
+      set local.torque = to_float(find(local.log, "Torque: ([0-9.]+)") ?? "") ?? 0.0
+      set local.count = len(find_all(local.log, "[0-9]+")) + (to_int("42") ?? 0)
+      set local.parts = find_parts(local.log, "(\\w+): ([0-9.]+) (?:Nm|Ncm)")
+      set local.at = to_time(find_between(local.log, "", " SN") ?? "")
+      log.info("{len(split(local.log, ";"))} {len(lines(local.log))}")
+    }
+    on clock.tick when find(local.log, "FAIL") is Some(word) {
+      log.info("{word}")
+    }
+  }
+}

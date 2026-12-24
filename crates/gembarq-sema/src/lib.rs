@@ -16,6 +16,7 @@ pub mod hir;
 pub mod input_flow;
 pub mod lint;
 mod lower;
+mod patterns;
 mod settings;
 mod typeck;
 pub mod types;
@@ -86,6 +87,7 @@ pub fn analyze_with_registry(parsed: &Parse, registry: &'static DescriptorRegist
     lowerer.lower_file(&file);
     let mut diagnostics = lowerer.diagnostics;
     let types = typeck::check(&lowerer.hir, registry, &mut diagnostics);
+    patterns::check(&lowerer.hir, registry, &mut diagnostics);
     settings::check(&lowerer.hir, registry, &types, &mut diagnostics);
     lint::check(&lowerer.hir, &mut diagnostics);
     // Source order, then one error per spot (A-36).

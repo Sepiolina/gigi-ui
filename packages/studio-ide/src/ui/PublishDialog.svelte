@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog } from "./overlays.js";
   import { onMount, untrack } from "svelte";
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import { packageNameFor, type AssetFile, type PublishResult, type SigningKey, type StudioHost } from "../host.js";
@@ -130,8 +132,8 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
-  <div class="modal publish-dialog" role="dialog" aria-modal="true" aria-labelledby="publish-title">
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
+  <div class="modal publish-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="publish-title" use:dialog={{ onClose: onClose }}>
     <h3 id="publish-title">Publish {sourceName}</h3>
     {#if !supported}
       <p>Publishing signs the package with your dev key, so it needs the desktop app. In browser dev mode, use <code>gembarq-c pack</code>.</p>

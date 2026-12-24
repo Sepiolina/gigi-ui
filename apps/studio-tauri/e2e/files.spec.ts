@@ -60,7 +60,7 @@ test("a file list and a viewer work as soon as they are added", async ({ page })
   }
   expect(await text(page)).toContain('Folder logs { folder: "logs" }');
   await expect(page.locator(".frame .gembarq-file")).toHaveCount(3);
-  await expect(page.locator(".fold")).toHaveText("The 1366 × 768 screen ends here");
+  await expect(page.locator(".screen-end")).toHaveText("The 1366 × 768 screen ends here");
 
   await page.getByRole("tab", { name: "Preview" }).click();
   const app = page.frameLocator('iframe[title="Live preview"]');

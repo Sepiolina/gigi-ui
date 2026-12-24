@@ -51,22 +51,16 @@ interface Frame {
   readonly lets: Var[];
 }
 
-const FUNCTIONS: readonly { name: string; args: string; ret: string; info: string }[] = [
-  { name: "len", args: "…", ret: "Int", info: "How many letters or items there are." },
-  { name: "trim", args: "…", ret: "String", info: "The text without spaces at the ends." },
-  { name: "lower", args: "…", ret: "String", info: "The text in small letters." },
-  { name: "upper", args: "…", ret: "String", info: "The text in capital letters." },
-  { name: "contains", args: "…, …", ret: "Bool", info: "Whether a text has another text in it." },
-  { name: "starts_with", args: "…, …", ret: "Bool", info: "Whether a text starts with another text." },
-  { name: "ends_with", args: "…, …", ret: "Bool", info: "Whether a text ends with another text." },
-  { name: "format_time", args: '…, "HH:mm"', ret: "String", info: "A time as text, such as 14:05." },
-  { name: "round", args: "…", ret: "Int", info: "The nearest whole number." },
-  { name: "trunc", args: "…", ret: "Int", info: "The number without its decimals." },
-  { name: "abs", args: "…", ret: "", info: "The number without its minus sign." },
-  { name: "min", args: "…, …", ret: "", info: "The smaller of two numbers." },
-  { name: "max", args: "…, …", ret: "", info: "The larger of two numbers." },
-  { name: "now", args: "", ret: "Timestamp", info: "The time right now. Only inside events." },
-];
+/** The functions of the language, from the catalog the compiler reads (A-62). */
+const FUNCTIONS: readonly { name: string; args: string; ret: string; info: string }[] = BUILTIN_DESCRIPTORS.functions.map((f) => ({
+  name: f.name,
+  args: f.args.map((a, i) => (i > 0 ? (a.sample ?? "…") : "…")).join(", "),
+  ret: f.return_ty === "Number" ? "" : f.return_ty,
+  info: f.doc,
+}));
+
+/** What an empty answer can be replaced with, where a value must be there. */
+const FALLBACK: Readonly<Record<string, string>> = { String: '""', Int: "0", Float: "0.0" };
 
 const KEYS: readonly string[] = [
   "Enter", "Escape", "Tab", "Space", "Backspace", "Up", "Down", "Left", "Right",
@@ -430,7 +424,11 @@ function values(s: Scope, want: string, waits: boolean): Suggestion[] {
     for (const [e, d] of Object.entries(s.catalog.behaviors[b.kind]?.expressions ?? {})) add(`${b.name}.${e}`, "device", fits(d.ty), typeWords(d.ty));
   }
   for (const l of labels(s)) add(`${l}.busy`, "event", fits("Bool"), "yes or no", undefined, "True while that event is still running.");
-  for (const f of FUNCTIONS) add(`${f.name}()`, "function", -5 + (f.ret ? fits(f.ret) / 3 : 0), f.ret ? typeWords(f.ret) : "number", `${f.name}(${f.args})`, f.info);
+  for (const f of FUNCTIONS) {
+    // `find` may find nothing; a text field needs a text all the same.
+    const instead = f.ret === `${w}?` ? FALLBACK[w] : undefined;
+    add(`${f.name}()`, "function", -5 + (f.ret ? fits(f.ret) / 3 : 0), f.ret ? typeWords(f.ret) : "number", `${f.name}(${f.args})${instead ? ` ?? ${instead}` : ""}`, f.info);
+  }
   if (!variants) for (const e of s.view.enums) add(e.name, "type", -8, "choices", `${e.name}.`);
   add("if … then … else …", "block", -10, "one value or another", "if … then … else …");
   if (waits) {

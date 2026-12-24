@@ -11,15 +11,14 @@ import {
   wordParts,
   fillTemplate,
   matchesWidget,
-  patternFromSource,
   quickChoices,
-  testPattern,
   triggerChoices,
   nounWords,
   WIDGET_INFO,
 } from "./catalog.js";
+import { patternFromSource, testPattern } from "./patterns.js";
 import { flowSteps } from "./canvas.js";
-import { splitPropRows, type PropRow } from "./inspector.js";
+import { keepPlaces, splitPropRows, type PropRow } from "./inspector.js";
 
 const node = (path: string) => ({ path }) as never;
 const widget = (kind: string, id: string | null, children: WidgetView[] = []): WidgetView =>
@@ -133,11 +132,25 @@ describe("picker catalog", () => {
     expect(quickChoices("String")).toBeNull();
   });
 
+  const row = (name: string, exprSrc: string | null, required = false): PropRow => ({ name, exprSrc, required, unknown: false });
+
   it("folds the less common props under More", () => {
-    const row = (name: string, exprSrc: string | null, required = false): PropRow => ({ name, exprSrc, required, unknown: false });
     const { main, more } = splitPropRows([row("text", null, true), row("span", "12"), row("variant", null), row("tone", null), row("visible", null)], ["variant"]);
     expect(main.map((r) => r.name)).toEqual(["text", "span", "variant"]);
     expect(more.map((r) => r.name)).toEqual(["tone", "visible"]);
+  });
+
+  it("keeps every setting where it is while it is set and cleared (A-63)", () => {
+    const names = (l: readonly PropRow[]): string[] => l.map((r) => r.name);
+    const first = splitPropRows([row("text", "\"a\""), row("size", null), row("tone", null)], ["size"]);
+    const was = { main: names(first.main), more: names(first.more) };
+    expect(was).toEqual({ main: ["text", "size"], more: ["tone"] });
+    // On its own, a tone that is set would jump up to the first rows.
+    const split = splitPropRows([row("text", null), row("size", null), row("tone", "Tone.Info"), row("icon", null)], ["size"]);
+    const kept = keepPlaces(split, was);
+    expect(names(kept.main)).toEqual(["text", "size"]);
+    expect(names(kept.more)).toEqual(["tone", "icon"]);
+    expect(kept.more[0]!.exprSrc).toBe("Tone.Info");
   });
 });
 

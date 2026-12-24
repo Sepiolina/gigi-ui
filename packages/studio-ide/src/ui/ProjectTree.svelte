@@ -3,6 +3,7 @@
   import { countLabel, type ProblemCount } from "../model/problems.js";
   import { widgetInfo } from "../model/catalog.js";
   import Icon, { type IconName } from "./Icon.svelte";
+  import { fold } from "./motion.js";
 
   interface Props {
     items: readonly OutlineItem[];
@@ -11,6 +12,8 @@
     collapsed: Set<string>;
     onSelect: (item: OutlineItem) => void;
     onToggle: (key: string) => void;
+    /** The button next to the filter: folds every group. */
+    onCollapseAll?: () => void;
     /** Problem counts per station name (A-33). */
     counts?: ReadonlyMap<string, ProblemCount>;
     /** A heading's + button (A-39): the Inspector shows the add form. */
@@ -19,7 +22,7 @@
     more?: readonly AddTarget[];
   }
 
-  let { items, selected, collapsed, onSelect, onToggle, counts, onAdd, more = [] }: Props = $props();
+  let { items, selected, collapsed, onSelect, onToggle, onCollapseAll, counts, onAdd, more = [] }: Props = $props();
   let query = $state("");
 
   /** Rows whose label (or a descendant's) matches the filter; ancestors stay for context. */
@@ -65,7 +68,7 @@
         data-path={item.path}
       >
         {#if item.children.length}
-          <button class="twisty" aria-label={open ? "Collapse" : "Expand"} onclick={() => onToggle(item.key)}><Icon name={open ? "chevron-down" : "chevron-right"} size={14} /></button>
+          <button class="twisty" class:open aria-label={open ? "Collapse" : "Expand"} onclick={() => onToggle(item.key)}><Icon name="chevron-right" size={14} /></button>
         {:else}
           <span class="twisty"></span>
         {/if}
@@ -92,7 +95,7 @@
         {/if}
       </div>
       {#if item.children.length && open}
-        <ul role="group">{@render rows(item.children, depth + 1)}</ul>
+        <ul role="group" transition:fold>{@render rows(item.children, depth + 1)}</ul>
       {/if}
     </li>
   {/each}
@@ -102,6 +105,9 @@
   <div class="tree-filter">
     <span class="search-icon" aria-hidden="true"><Icon name="search" size={14} /></span>
     <input type="search" placeholder="Filter outline…" aria-label="Filter outline" bind:value={query} spellcheck="false" />
+    {#if onCollapseAll}
+      <button class="icon-btn small" aria-label="Collapse all" title="Collapse all" disabled={q !== ""} onclick={onCollapseAll}><Icon name="collapse" size={14} /></button>
+    {/if}
   </div>
   <ul role="tree">{@render rows(shown, 0)}</ul>
   {#if !q && more.length && onAdd}

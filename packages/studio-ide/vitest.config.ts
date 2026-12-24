@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     environment: "happy-dom",
     include: ["src/**/*.test.ts"],
+    setupFiles: ["src/test-setup.ts"],
     // A WASM build older than the Rust sources stops the run with "run pnpm wasm".
     globalSetup: ["../../scripts/vitest-wasm-guard.mjs"],
   },

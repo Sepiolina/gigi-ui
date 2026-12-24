@@ -1087,6 +1087,9 @@ impl<'a> LowerCtx<'a> {
                 let lowered_args: Vec<IrExpr> = args.iter().map(|&a| self.lower_expr(a)).collect();
                 match &self.hir.exprs[*callee].kind {
                     ExprKind::Symbol(ResolvedSymbol::BuiltinFunction(name)) => {
+                        if let Some(f) = self.registry.function(name) {
+                            self.req_caps.extend(f.host_capabilities.iter().cloned());
+                        }
                         IrExpr::CallBuiltin {
                             name: name.clone(),
                             args: lowered_args,

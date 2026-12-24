@@ -12,6 +12,8 @@
     behaviorKinds,
     behaviorPropRows,
     isIdentifier,
+    keepPlaces,
+    type PropPlaces,
     splitPropRows,
     type PropRow,
     widgetPropRows,
@@ -86,6 +88,15 @@
     const kind = behaviorType(row.ty);
     if (!kind) return undefined;
     return behaviorsOf(view, view.stations.find((s) => s.name === station) ?? null, kind).map((b) => ({ label: b.name, src: b.name }));
+  }
+
+  /** Where the settings of the picked piece stood, so none changes place while it is edited (A-63). */
+  let places: { readonly of: string; readonly at: PropPlaces } | null = null;
+
+  function steady(node: NodeRef, split: { main: PropRow[]; more: PropRow[] }): { main: PropRow[]; more: PropRow[] } {
+    const kept = places?.of === node.path ? keepPlaces(split, places.at) : split;
+    places = { of: node.path, at: { main: kept.main.map((r) => r.name), more: kept.more.map((r) => r.name) } };
+    return kept;
   }
 
   const upsertField = (scope: Scope) => (field: StateFieldSpec) =>
@@ -264,7 +275,7 @@
   {:else if selection.kind === "widget"}
     {@const w = selection.widget}
     {@const info = widgetInfo(w.kind)}
-    {@const split = splitPropRows(widgetPropRows(w), info.mainProps ?? [], [...(TALL_PIECES.has(w.kind) ? HEIGHT_PROPS : []), ...(w.kind === "PdfView" ? VIEWER_SETUP_PROPS : [])])}
+    {@const split = steady(w.node, splitPropRows(widgetPropRows(w), info.mainProps ?? [], [...(TALL_PIECES.has(w.kind) ? HEIGHT_PROPS : []), ...(w.kind === "PdfView" ? VIEWER_SETUP_PROPS : [])]))}
     <div class="insp-head">
       <span class="insp-icon glyph" aria-hidden="true">{info.icon}</span>
       <div class="insp-title">
@@ -304,7 +315,7 @@
     </div>
     <h4>Properties</h4>
     <section class="props">
-      {#each behaviorPropRows(b) as row (row.name)}
+      {#each steady(b.node, { main: behaviorPropRows(b), more: [] }).main as row (row.name)}
         <PropEditor {row} {readOnly} kind={b.kind} onCommit={setProp(b.node)} suggest={suggestProp(b.span.from, `${b.kind} ${b.name} { `)} />
       {/each}
     </section>

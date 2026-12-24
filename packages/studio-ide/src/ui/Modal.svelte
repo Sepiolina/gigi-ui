@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog } from "./overlays.js";
   import { onMount, type Snippet } from "svelte";
 
   /** A dialog that keeps the keyboard inside it; Escape closes it. */
@@ -37,9 +39,9 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation">
+<div class="modal-backdrop" role="presentation" out:leave|global>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal connect {kind}" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" bind:this={box} onkeydown={onKeydown}>
+  <div class="modal connect {kind}" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} bind:this={box} onkeydown={onKeydown}>
     <h3 id="{uid}-title">{title}</h3>
     {@render children()}
   </div>

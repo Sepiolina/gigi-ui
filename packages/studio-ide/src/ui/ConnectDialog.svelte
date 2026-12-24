@@ -16,6 +16,8 @@
 </script>
 
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog as dialogBox } from "./overlays.js";
   import { onMount, tick, untrack } from "svelte";
   import type { EditCommand, EndpointView, ViewModel } from "@gembarq/ir-types/edit";
   import { typeWords } from "../model/complete.js";
@@ -259,9 +261,9 @@
   </fieldset>
 {/snippet}
 
-<div class="modal-backdrop" role="presentation">
+<div class="modal-backdrop" role="presentation" out:leave|global>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal connect" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" bind:this={dialog} onkeydown={onKeydown}>
+  <div class="modal connect" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: cancel }} bind:this={dialog} onkeydown={onKeydown}>
     <header>
       <h3 id="{uid}-title">{title}</h3>
       {#if opened.kind === "server" || added}<span class="muted small">Step {step === "server" ? 1 : 2} of 2</span>{/if}

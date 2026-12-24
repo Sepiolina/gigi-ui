@@ -102,6 +102,27 @@ export interface ThemeDescriptor {
   readonly colors: Readonly<Record<string, string>>;
 }
 
+/** One argument of a function (A-62). */
+export interface FunctionParam {
+  readonly name: string;
+  /** `Pattern` is a text pattern written in place, `Any` a text, list or map, `Number` an Int or Float. */
+  readonly ty: string;
+  /** What Studio writes when the function is picked, as source. */
+  readonly sample?: string;
+}
+
+/** A function that expressions can call (A-62). */
+export interface FunctionDescriptor {
+  readonly name: string;
+  readonly args: readonly FunctionParam[];
+  readonly return_ty: string;
+  /** One line of help. */
+  readonly doc: string;
+  /** The call in plain words; `{0}` is the first argument. */
+  readonly words?: { readonly says?: string; readonly asks?: string; readonly names?: string };
+  readonly host_capabilities?: readonly string[];
+}
+
 export interface DescriptorCatalog {
   readonly behaviors: Readonly<Record<string, BehaviorDescriptor>>;
   readonly singletons: Readonly<Record<string, string>>;
@@ -109,6 +130,8 @@ export interface DescriptorCatalog {
   readonly widgets: Readonly<Record<string, WidgetDescriptor>>;
   /** A trigger in plain words, `{name}` standing for the thing's noun (A-42). */
   readonly trigger_words: Readonly<Record<string, string>>;
+  /** Functions that expressions can call, in the order Studio lists them (A-62). */
+  readonly functions: readonly FunctionDescriptor[];
   /** Looks an app can choose, in the order Studio shows them (A-55). */
   readonly themes: readonly ThemeDescriptor[];
   /** Tone colours for dark and for light themes, keyed by lower-case tone name (A-55). */
@@ -2548,6 +2571,536 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     "submit": "When Enter is pressed in {name}",
     "tick": "Every time {name} ticks"
   },
+  "functions": [
+    {
+      "name": "len",
+      "args": [
+        {
+          "name": "of",
+          "ty": "Any"
+        }
+      ],
+      "return_ty": "Int",
+      "doc": "How many letters or items there are."
+    },
+    {
+      "name": "trim",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "String",
+      "doc": "The text without spaces at the ends.",
+      "words": {
+        "names": "{0}"
+      }
+    },
+    {
+      "name": "lower",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "String",
+      "doc": "The text in small letters.",
+      "words": {
+        "names": "{0} in small letters"
+      }
+    },
+    {
+      "name": "upper",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "String",
+      "doc": "The text in capital letters.",
+      "words": {
+        "names": "{0} in capital letters"
+      }
+    },
+    {
+      "name": "contains",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "part",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "Bool",
+      "doc": "Whether a text has another text in it.",
+      "words": {
+        "says": "{0} contains {1}",
+        "asks": "does {0} contain {1}"
+      }
+    },
+    {
+      "name": "starts_with",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "start",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "Bool",
+      "doc": "Whether a text starts with another text.",
+      "words": {
+        "says": "{0} starts with {1}",
+        "asks": "does {0} start with {1}"
+      }
+    },
+    {
+      "name": "ends_with",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "end",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "Bool",
+      "doc": "Whether a text ends with another text.",
+      "words": {
+        "says": "{0} ends with {1}",
+        "asks": "does {0} end with {1}"
+      }
+    },
+    {
+      "name": "contains_any",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "words",
+          "ty": "List<String>",
+          "sample": "[\"FAIL\", \"ERROR\"]"
+        }
+      ],
+      "return_ty": "Bool",
+      "doc": "Whether a text has at least one of these words in it. Capital letters count.",
+      "words": {
+        "says": "{0} contains one of {1}",
+        "asks": "does {0} contain one of {1}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "like",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "mask",
+          "ty": "String",
+          "sample": "\"SN-*\""
+        }
+      ],
+      "return_ty": "Bool",
+      "doc": "Whether the whole text looks like this, where * is any text and ? is one letter.",
+      "words": {
+        "says": "{0} looks like {1}",
+        "asks": "does {0} look like {1}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "matches",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "pattern",
+          "ty": "Pattern",
+          "sample": "\"SN-[0-9]{{6}}\""
+        }
+      ],
+      "return_ty": "Bool",
+      "doc": "Whether the whole text fits a pattern.",
+      "words": {
+        "says": "{0} fits the pattern {1}",
+        "asks": "does {0} fit the pattern {1}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "find",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "pattern",
+          "ty": "Pattern",
+          "sample": "\"SN-[0-9]+\""
+        }
+      ],
+      "return_ty": "String?",
+      "doc": "The first part that fits a pattern, or none. With ( ) in the pattern, only what is inside them.",
+      "words": {
+        "names": "the part of {0} that fits {1}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "find_all",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "pattern",
+          "ty": "Pattern",
+          "sample": "\"SN-[0-9]+\""
+        }
+      ],
+      "return_ty": "List<String>",
+      "doc": "Every part that fits a pattern.",
+      "words": {
+        "names": "the parts of {0} that fit {1}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "find_parts",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "pattern",
+          "ty": "Pattern",
+          "sample": "\"(.+) = (.+)\""
+        }
+      ],
+      "return_ty": "List<String>",
+      "doc": "What each ( ) of a pattern holds at the first place that fits; an empty list when nothing fits.",
+      "words": {
+        "names": "the parts of {0} that fit {1}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "find_between",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "before",
+          "ty": "String",
+          "sample": "\"Serial: \""
+        },
+        {
+          "name": "after",
+          "ty": "String",
+          "sample": "\";\""
+        }
+      ],
+      "return_ty": "String?",
+      "doc": "The text between two others, or none. An empty last text means up to the end of the line.",
+      "words": {
+        "names": "the part of {0} between {1} and {2}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "find_words",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "words",
+          "ty": "List<String>",
+          "sample": "[\"FAIL\", \"ERROR\"]"
+        }
+      ],
+      "return_ty": "List<String>",
+      "doc": "Which of these words a text has in it, in the order of your list. Fast with hundreds of words.",
+      "words": {
+        "names": "the words of {1} in {0}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "replace",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "old",
+          "ty": "String"
+        },
+        {
+          "name": "new",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "String",
+      "doc": "The text with one text replaced by another, everywhere.",
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "replace_pattern",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "pattern",
+          "ty": "Pattern",
+          "sample": "\"[ -]+\""
+        },
+        {
+          "name": "new",
+          "ty": "String",
+          "sample": "\"\""
+        }
+      ],
+      "return_ty": "String",
+      "doc": "The text with every part that fits a pattern replaced.",
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "split",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        },
+        {
+          "name": "separator",
+          "ty": "String",
+          "sample": "\",\""
+        }
+      ],
+      "return_ty": "List<String>",
+      "doc": "The pieces of a text between a separator, such as a comma.",
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "lines",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "List<String>",
+      "doc": "The lines of a text.",
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "join",
+      "args": [
+        {
+          "name": "list",
+          "ty": "List<String>"
+        },
+        {
+          "name": "separator",
+          "ty": "String",
+          "sample": "\", \""
+        }
+      ],
+      "return_ty": "String",
+      "doc": "The texts of a list as one text, with a separator between them.",
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "to_int",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "Int?",
+      "doc": "The whole number a text holds, or none.",
+      "words": {
+        "names": "the number in {0}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "to_float",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "Float?",
+      "doc": "The number a text holds, such as 12.5, or none.",
+      "words": {
+        "names": "the number in {0}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "to_time",
+      "args": [
+        {
+          "name": "text",
+          "ty": "String"
+        }
+      ],
+      "return_ty": "Timestamp?",
+      "doc": "The date and time a text holds, such as 2026-12-01 08:15:00, or none.",
+      "words": {
+        "names": "the time in {0}"
+      },
+      "host_capabilities": [
+        "text"
+      ]
+    },
+    {
+      "name": "format_time",
+      "args": [
+        {
+          "name": "time",
+          "ty": "Timestamp"
+        },
+        {
+          "name": "format",
+          "ty": "String",
+          "sample": "\"HH:mm\""
+        }
+      ],
+      "return_ty": "String",
+      "doc": "A time as text, such as 14:05."
+    },
+    {
+      "name": "round",
+      "args": [
+        {
+          "name": "number",
+          "ty": "Float"
+        }
+      ],
+      "return_ty": "Int",
+      "doc": "The nearest whole number."
+    },
+    {
+      "name": "trunc",
+      "args": [
+        {
+          "name": "number",
+          "ty": "Float"
+        }
+      ],
+      "return_ty": "Int",
+      "doc": "The number without its decimals."
+    },
+    {
+      "name": "abs",
+      "args": [
+        {
+          "name": "number",
+          "ty": "Number"
+        }
+      ],
+      "return_ty": "Number",
+      "doc": "The number without its minus sign."
+    },
+    {
+      "name": "min",
+      "args": [
+        {
+          "name": "a",
+          "ty": "Number"
+        },
+        {
+          "name": "b",
+          "ty": "Number"
+        }
+      ],
+      "return_ty": "Number",
+      "doc": "The smaller of two numbers."
+    },
+    {
+      "name": "max",
+      "args": [
+        {
+          "name": "a",
+          "ty": "Number"
+        },
+        {
+          "name": "b",
+          "ty": "Number"
+        }
+      ],
+      "return_ty": "Number",
+      "doc": "The larger of two numbers."
+    },
+    {
+      "name": "now",
+      "args": [],
+      "return_ty": "Timestamp",
+      "doc": "The time right now. Only inside events."
+    }
+  ],
   "themes": [
     {
       "id": "industrial-dark",

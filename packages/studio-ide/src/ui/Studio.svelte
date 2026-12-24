@@ -1,4 +1,7 @@
 <script lang="ts">
+  import Messages from "./Messages.svelte";
+  import { rise } from "./motion.js";
+  import { tips } from "./tips.js";
   import { onDestroy, tick, untrack } from "svelte";
   import { UNKNOWN_WINDOW, type WindowFrame, type WindowState } from "@gembarq/host-bridge";
   import type { IrApp } from "@gembarq/ir-types";
@@ -13,6 +16,7 @@
   import { newAppSource, projectSlug, scaffoldProject } from "../model/project.js";
   import NewProjectDialog from "./NewProjectDialog.svelte";
   import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
+  import PatternDialog from "./PatternDialog.svelte";
   import ShortcutsDialog from "./ShortcutsDialog.svelte";
   import AboutDialog from "./AboutDialog.svelte";
   import GuidePanel from "./GuidePanel.svelte";
@@ -63,6 +67,7 @@
   import { setProblemsCtx } from "./problems-ctx.js";
   import {
     LIMITS,
+    fitPanels,
     clamp,
     loadLayout,
     saveLayout,
@@ -496,14 +501,22 @@
   }
 
   /** Drag handle between panels: pointer capture, clamped, saved on release. */
+  /** The window, for {@link fitPanels}. */
+  let windowWidth = $state(1440);
+  let windowHeight = $state(900);
+  const panel = $derived(fitPanels(layout, { width: windowWidth, height: windowHeight }, { left: layout.leftOpen, right: inspectorShown }));
+  /** A handle is held: the panel follows the pointer at once instead of gliding after it. */
+  let sizing = $state(false);
+
   function startResize(e: PointerEvent, which: "left" | "right" | "bottom"): void {
     if (e.button !== 0) return;
+    sizing = true;
     e.preventDefault();
     const el = e.currentTarget as HTMLElement;
     el.setPointerCapture(e.pointerId);
     const x0 = e.clientX;
     const y0 = e.clientY;
-    const start = which === "left" ? layout.leftWidth : which === "right" ? layout.rightWidth : layout.bottomHeight;
+    const start = panel[which];
     const move = (ev: PointerEvent): void => {
       if (which === "left") layout.leftWidth = clamp(start + ev.clientX - x0, LIMITS.left);
       else if (which === "right") layout.rightWidth = clamp(start - (ev.clientX - x0), LIMITS.right);
@@ -511,6 +524,7 @@
       textView?.view.requestMeasure();
     };
     const up = (): void => {
+      sizing = false;
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
@@ -526,9 +540,9 @@
     const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? step : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -step : 0;
     if (d === 0) return;
     e.preventDefault();
-    if (which === "left") layout.leftWidth = clamp(layout.leftWidth + d, LIMITS.left);
-    else if (which === "right") layout.rightWidth = clamp(layout.rightWidth - d, LIMITS.right);
-    else layout.bottomHeight = clamp(layout.bottomHeight + d, LIMITS.bottom);
+    if (which === "left") layout.leftWidth = clamp(panel.left + d, LIMITS.left);
+    else if (which === "right") layout.rightWidth = clamp(panel.right - d, LIMITS.right);
+    else layout.bottomHeight = clamp(panel.bottom + d, LIMITS.bottom);
     textView?.view.requestMeasure();
   }
   let canvasStation = $state<string | null>(null);
@@ -1017,6 +1031,7 @@
 
   let templatesOpen = $state(false);
   let shortcutsOpen = $state(false);
+  let patternOpen = $state(false);
 
   // --- Help, guides and signing setup (A-34) ---
   let helpOpen = $state(false);
@@ -1248,6 +1263,9 @@
       case "signing":
         openSigning();
         break;
+      case "pattern":
+        patternOpen = true;
+        break;
       case "shortcuts":
         shortcutsOpen = true;
         break;
@@ -1350,7 +1368,7 @@
   void start();
 </script>
 
-<svelte:window onkeydown={onKeydown} />
+<svelte:window onkeydown={onKeydown} bind:innerWidth={windowWidth} bind:innerHeight={windowHeight} />
 
 <!-- The top bar moves the window; so does its strip above an open dialog. -->
 <div
@@ -1359,6 +1377,7 @@
   class:framed={frame && !win.fullscreen}
   class:away={frame && !win.focused}
   class:edged={frame?.edge === "page" && !win.maximized && !win.fullscreen}
+  use:tips
   use:windowDrag={{ frame, where: overTopBar }}
 >
   <TopBar
@@ -1401,51 +1420,50 @@
     onGuide={startGuide}
     onSigning={() => openSigning()}
     onShortcuts={() => (shortcutsOpen = true)}
+    onPattern={() => (patternOpen = true)}
     onExample={(ex) => void openExample(ex)}
     onAbout={() => (aboutOpen = true)}
     onPublish={() => (publishing = true)}
   />
 
-  {#if conflict}
-    <div class="banner warn" role="alert">
-      <Icon name="warning" />
-      <span class="banner-text">{file?.name} changed on disk.</span>
-      <button class="btn" onclick={() => conflict && reloadFrom(conflict)}>Reload (discard my changes)</button>
-      <button class="btn" onclick={keepMine}>Keep mine</button>
-    </div>
-  {/if}
-  {#if recovery && store}
-    <div class="banner info recovery" role="alert">
-      <Icon name="info" />
-      <span class="banner-text">
-        Unsaved changes to <b>{recovery.name}</b> from {whenLabel(recovery.at)} were kept when Studio closed.
-        {#if file && recovery.baseText !== file.text}The file has changed on disk since then.{/if}
-      </span>
-      <button class="btn primary" onclick={restoreDraft}>Restore</button>
-      <button class="btn" onclick={discardDraft}>Discard</button>
-    </div>
-  {/if}
-  {#if store && readOnly}
-    <div class="banner danger" role="status">
-      <Icon name="error" />
-      <span class="banner-text">Text has errors — fix to resume visual editing.</span>
-      {#if firstError}<button class="btn" onclick={() => firstError && reveal(firstError)}>Go to line {lineOf(firstError.span.from)}</button>{/if}
-    </div>
-  {/if}
-  {#if notice}
-    <div class="banner {notice.kind === 'error' ? 'danger' : 'info'} notice" role={notice.kind === "error" ? "alert" : "status"}>
-      <Icon name={notice.kind === "error" ? "error" : "check"} />
-      <span class="banner-text">{notice.text}</span>
-      <button class="icon-btn small" aria-label="Dismiss" title="Dismiss" onclick={() => (notice = null)}><Icon name="close" size={14} /></button>
-    </div>
-  {/if}
+  <Messages
+    {notice}
+    locked={store !== null && readOnly && !codeOnly}
+    above={layout.bottomOpen && !codeOnly ? panel.bottom : 0}
+    errorLine={firstError ? lineOf(firstError.span.from) : null}
+    onGoToError={() => firstError && reveal(firstError)}
+    onDismiss={() => (notice = null)}
+  >
+    {#if conflict}
+      <div class="message warn" role="alert" transition:rise>
+        <Icon name="warning" />
+        <span class="message-text">{file?.name} changed on disk.</span>
+        <button class="btn small" onclick={() => conflict && reloadFrom(conflict)}>Reload (discard my changes)</button>
+        <button class="btn small" onclick={keepMine}>Keep mine</button>
+      </div>
+    {/if}
+    {#if recovery && store}
+      <div class="message info recovery" role="alert" transition:rise>
+        <Icon name="info" />
+        <span class="message-text">
+          Unsaved changes to <b>{recovery.name}</b> from {whenLabel(recovery.at)} were kept when Studio closed.
+          {#if file && recovery.baseText !== file.text}The file has changed on disk since then.{/if}
+        </span>
+        <button class="btn small primary" onclick={restoreDraft}>Restore</button>
+        <button class="btn small" onclick={discardDraft}>Discard</button>
+      </div>
+    {/if}
+  </Messages>
 
   {#if store && view && snapshot}
     <main
       class="panes"
       class:previewing
-      style:--left-w="{layout.leftOpen ? layout.leftWidth : 0}px"
-      style:--right-w="{inspectorShown ? layout.rightWidth : 0}px"
+      class:sizing
+      style:--left="{panel.left}px"
+      style:--right="{panel.right}px"
+      style:--left-w="{layout.leftOpen ? panel.left : 0}px"
+      style:--right-w="{inspectorShown ? panel.right : 0}px"
     >
       <nav class="activity-bar" aria-label="Panels">
         <button
@@ -1483,15 +1501,12 @@
             <h2 class="panel-title">Outline</h2>
           {/if}
           <span class="spacer"></span>
-          {#if !widgetsShown}
-            <button class="icon-btn small" aria-label="Collapse all" title="Collapse all" onclick={() => (collapsed = new Set(outline.filter((o) => o.children.length).map((o) => o.key)))}><Icon name="collapse" size={14} /></button>
-          {/if}
           <button class="icon-btn small" aria-label="Hide outline" title="Hide the left column (Ctrl+B)" onclick={() => setLayout({ ...layout, leftOpen: false })}><Icon name="panel-left" size={14} /></button>
         </div>
         {#if widgetsShown}
           <WidgetPalette handlers={paletteHandlers} />
         {:else}
-          <ProjectTree items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} onAdd={startAdd} more={readOnly || !view ? [] : addableToApp(view)} />
+          <ProjectTree onCollapseAll={() => (collapsed = new Set(outline.filter((o) => o.children.length).map((o) => o.key)))} items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} onAdd={startAdd} more={readOnly || !view ? [] : addableToApp(view)} />
         {/if}
         <!-- A focusable separator is the ARIA window-splitter pattern (drag or arrow keys). -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -1500,7 +1515,7 @@
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize outline"
-          aria-valuenow={layout.leftWidth}
+          aria-valuenow={panel.left}
           aria-valuemin={LIMITS.left.min}
           aria-valuemax={LIMITS.left.max}
           tabindex="0"
@@ -1512,7 +1527,7 @@
         class="center"
         class:code-only={codeOnly}
         class:bottom-open={layout.bottomOpen}
-        style:--bottom-h="{layout.bottomHeight}px"
+        style:--bottom-h="{panel.bottom}px"
       >
         <div class="visual-pane" role="tabpanel" hidden={codeOnly}>
           {#if pane === "layout"}
@@ -1620,7 +1635,7 @@
           role="separator"
           aria-orientation="horizontal"
           aria-label="Resize bottom panel"
-          aria-valuenow={layout.bottomHeight}
+          aria-valuenow={panel.bottom}
           aria-valuemin={LIMITS.bottom.min}
           aria-valuemax={LIMITS.bottom.max}
           tabindex="0"
@@ -1677,7 +1692,7 @@
           role="separator"
           aria-orientation="vertical"
           aria-label="Resize inspector"
-          aria-valuenow={layout.rightWidth}
+          aria-valuenow={panel.right}
           aria-valuemin={LIMITS.right.min}
           aria-valuemax={LIMITS.right.max}
           tabindex="0"
@@ -1773,6 +1788,9 @@
       onForgetRecent={forgetRecent}
       onGuide={startGuide}
     />
+  {/if}
+  {#if patternOpen}
+    <PatternDialog onClose={() => (patternOpen = false)} />
   {/if}
   {#if shortcutsOpen}
     <ShortcutsDialog onClose={() => (shortcutsOpen = false)} />

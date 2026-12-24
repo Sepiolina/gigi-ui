@@ -268,3 +268,19 @@ fn folders_ask_for_the_files_capability() {
         insta::assert_snapshot!("log_files", doc);
     });
 }
+
+/// A-62: an Instancer that does not know the text functions refuses the app.
+#[test]
+fn text_functions_ask_for_the_text_capability() {
+    let (ir, _canonical, digest) = compile_example("examples/report_reader.gembarq");
+    assert!(ir.requires.host_capabilities.iter().any(|c| c == "text"));
+    // `contains` and the other old ones ask for nothing.
+    let (old, _, _) = compile_example("examples/log_files.gembarq");
+    assert!(!old.requires.host_capabilities.iter().any(|c| c == "text"));
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    // Golden IR consumed by the TypeScript runtime tests (`report-reader.test.ts`).
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("report_reader", doc);
+    });
+}

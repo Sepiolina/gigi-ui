@@ -1,0 +1,13 @@
+{
+  "scenarios": {
+    "default": {}
+  },
+  "folders": {
+    "tester_reports": {
+      "report_0107.txt": "Tester TB-03  Operator 1042\r\nSerial: SN-104233;  Program: PSU-12\r\nDate: 2026-12-01 08:15:00\r\n----------------------------\r\nStep 1: Supply voltage = 12.08 V PASS\r\nStep 2: Idle current = 0.52 A PASS\r\nStep 3: Contact resistance = 48.1 mOhm FAIL\r\nStep 4: Insulation = 512 MOhm PASS\r\nE-311 contact resistance above 20 mOhm\r\n",
+      "report_0106.txt": "Tester TB-03  Operator 1042\r\nSerial: SN-104232;  Program: PSU-12\r\nDate: 2026-12-01 08:02:30\r\n----------------------------\r\nStep 1: Supply voltage = 12.11 V PASS\r\nStep 2: Idle current = 0.49 A PASS\r\nStep 3: Contact resistance = 8.4 mOhm PASS\r\nStep 4: Insulation = 498 MOhm PASS\r\n",
+      "report_0105.txt": "Tester TB-03  Operator 1042\r\nSerial: SN-900001;  Program: PSU-12\r\nDate: 2026-12-01 07:55:00\r\n----------------------------\r\nStep 1: Supply voltage = 11,98 V PASS\r\nStep 2: Idle current = 0,55 A PASS\r\n",
+      "report_0104.txt": "Tester TB-03  Operator 1042\r\nTIMEOUT waiting for the part\r\n"
+    }
+  }
+}

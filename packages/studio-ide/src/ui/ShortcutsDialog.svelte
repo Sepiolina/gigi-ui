@@ -75,6 +75,8 @@
 </script>
 
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog } from "./overlays.js";
   import { onMount } from "svelte";
 
   interface Props {
@@ -105,9 +107,9 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal shortcuts" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" onkeydown={onKeydown}>
+  <div class="modal shortcuts" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
     <h3 id="{uid}-title">Keyboard shortcuts</h3>
     <div class="shortcut-groups">
       {#each SHORTCUTS as g (g.group)}

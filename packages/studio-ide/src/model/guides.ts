@@ -20,6 +20,7 @@ export type GuideAction =
   | "publish"
   | "signing"
   | "shortcuts"
+  | "pattern"
   | `example:${string}`;
 
 /** What the checks can see. */
@@ -433,6 +434,47 @@ export const GUIDES: readonly Guide[] = [
         body: ["Preview has made-up files. For your own, open the scenario editor and write them under \"folders\": a folder name, then file names with their text."],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => c.visited.has("preview"),
+      },
+    ],
+  },
+  {
+    id: "text_patterns",
+    title: "Pull values out of a text",
+    blurb: "Serial numbers, measurements and error codes from logs and reports",
+    steps: [
+      {
+        id: "example",
+        title: "See it working",
+        body: ["The report reader example reads a tester's text report: it finds the serial number, the date, every measured step and the error codes."],
+        action: { label: "Open the example", run: "example:report_reader" },
+      },
+      {
+        id: "simple",
+        title: "Start with the simple ones",
+        body: [
+          "find_between(text, \"Serial: \", \";\") gives what stands between two texts. like(local.serial, \"SN-*\") checks a value, where * is any text and ? is one letter.",
+          "find_words(text, local.codes) says which words of a list are in a text. Hundreds of error codes are as quick as one.",
+        ],
+      },
+      {
+        id: "pattern",
+        title: "Build a pattern",
+        body: ["A pattern describes text that changes, such as SN- and six digits. Paste a line of your own log, mark a serial number and make the pattern from it. What it finds lights up at once."],
+        action: { label: "Try a text pattern…", run: "pattern" },
+      },
+      {
+        id: "use",
+        title: "Use it in an event",
+        body: [
+          "find gives the first part that fits, find_all gives every one, and find_parts gives what each ( ) holds. When nothing fits, find gives none: add ?? \"\" for an empty text.",
+          "In a condition, choose “fits the pattern” or “looks like” next to the value.",
+        ],
+        action: { label: "Open the Event Sheet", run: "show-events" },
+      },
+      {
+        id: "numbers",
+        title: "Turn text into numbers and times",
+        body: ["to_int, to_float and to_time read a text and give none when there is no number or time in it. 12.5 and 12,5 are both fine."],
       },
     ],
   },

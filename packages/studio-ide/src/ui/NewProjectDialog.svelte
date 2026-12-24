@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
   import { projectFileAbout, projectNameProblem, scaffoldProject } from "../model/project.js";
 
@@ -56,9 +58,9 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal new-project" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" bind:this={dialog} onkeydown={onKeydown}>
+  <div class="modal new-project" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: onClose }} bind:this={dialog} onkeydown={onKeydown}>
     <h3 id="{uid}-title">New project</h3>
     <form onsubmit={create}>
       <label>

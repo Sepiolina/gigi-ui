@@ -25,6 +25,8 @@ export function floating(node: HTMLElement, options: FloatOptions = {}): { updat
     // Not connected yet, or already open.
   }
 
+  let up: boolean | null = null;
+
   const place = (): void => {
     const a = anchor();
     if (!a) return;
@@ -38,7 +40,11 @@ export function floating(node: HTMLElement, options: FloatOptions = {}): { updat
     const above = r.top - gap - margin;
     const max = opts.maxHeight ?? 440;
     const want = Math.min(node.scrollHeight || max, max);
-    const up = below < want && above > below;
+    // The panel keeps the side it opened on while that still fits: it must not hop over its anchor
+    // each time what is in it grows or shrinks a little (A-63).
+    const [here, there] = up ? [above, below] : [below, above];
+    if (up === null) up = below < want && above > below;
+    else if (here < Math.min(want, 240) && there > here + 80) up = !up;
     const room = Math.max(120, Math.min(max, up ? above : below));
     node.style.maxHeight = `${room}px`;
     node.style.left = `${Math.max(margin, Math.min(r.left, window.innerWidth - node.offsetWidth - margin))}px`;

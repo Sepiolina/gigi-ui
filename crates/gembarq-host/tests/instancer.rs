@@ -98,6 +98,13 @@ fn instancer_lists_match_the_compiler() {
             assert!(SUPPORTED_CAPABILITIES.contains(&cap.as_str()), "{cap}");
         }
     }
+    for cap in registry
+        .functions()
+        .iter()
+        .flat_map(|f| &f.host_capabilities)
+    {
+        assert!(SUPPORTED_CAPABILITIES.contains(&cap.as_str()), "{cap}");
+    }
 }
 
 #[tokio::test]

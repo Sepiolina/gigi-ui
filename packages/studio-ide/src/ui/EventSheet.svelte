@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from "svelte";
+  import { tick, untrack } from "svelte";
   import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
   import { nameWords, policyWords, triggerChoices } from "../model/catalog.js";
@@ -10,6 +10,7 @@
   import HelpNote from "./HelpNote.svelte";
   import HelpToggle from "./HelpToggle.svelte";
   import Icon from "./Icon.svelte";
+  import { fold, glideFrom, placesOf, still, type Places } from "./motion.js";
   import LookIcon from "./LookIcon.svelte";
   import SheetBlock from "./SheetBlock.svelte";
   import { STEP_HELP, type SheetCtx } from "./sheet-ctx.js";
@@ -221,6 +222,17 @@
   /** Stays with the event when others are added before it (node paths count from the top). */
   const foldKey = (ev: EventView): string => `${current.id}|${ev.label ?? ""}|${ev.triggerSrc}|${ev.guardSrc ?? ""}`;
   const shown = $derived(events.map((ev, i) => ({ ev, i })).filter(({ ev }) => eventMatches(ev, query)));
+  /** Events glide to their new places when one is added, moved, removed or grows (A-63). */
+  $effect.pre(() => {
+    void events;
+    untrack(() => {
+      if (!sheetEl || still()) return;
+      const places = (): Places => placesOf(sheetEl?.querySelectorAll<HTMLElement>(":scope > .event") ?? [], (el) => el.dataset["key"] ?? "");
+      const before = places();
+      void tick().then(() => glideFrom(before, places()));
+    });
+  });
+
   const allFolded = $derived(events.length > 0 && events.every((ev) => folded.has(foldKey(ev))));
 
   function setFolded(ev: EventView, on: boolean): void {
@@ -304,7 +316,7 @@
       <HelpToggle topic="sheet" />
     </span>
   </header>
-  <HelpNote topic="sheet" text="Read each event like a sentence: when this happens (left), do these things (right). Click any part to change it." />
+  <HelpNote topic="sheet" text="Read each event like a sentence: when this happens, do these things. Click any part to change it." />
   {#if error}<p class="notice error" role="alert">{error} <button class="link" aria-label="Dismiss" onclick={() => (error = null)}>×</button></p>{/if}
 
   <div class="sheet" class:dragging={drag !== null} role="list" aria-label="Events" bind:this={sheetEl}>
@@ -412,20 +424,21 @@
         role="listitem"
         tabindex="0"
         data-index={i}
+        data-key={foldKey(ev)}
         aria-label={`Event ${i + 1}: on ${ev.triggerSrc}`}
         onclickcapture={() => onSelect(ev.node.path)}
         onkeydown={(e) => eventKey(e, ev, i)}
       >
         {#if isFolded}
           {@const n = countActions(ev.body)}
-          <button class="folded-row" aria-label="Unfold event" onclick={() => setFolded(ev, false)}>
+          <button class="folded-row" aria-label="Unfold event" transition:fold onclick={() => setFolded(ev, false)}>
             <Icon name="chevron-right" size={14} />
             <LookIcon look={triggerLook(ev.triggerSrc, view, station)} size={24} />
             <span class="folded-words">{ev.triggerWords || ev.triggerSrc}</span>
             <span class="muted">{n} {n === 1 ? "action" : "actions"}</span>
           </button>
         {:else}
-          <SheetBlock {ctx} holder={ev.node} body={ev.body} depth={0} head={eventHead} kind="event-head" {place} />
+          <div class="event-body" transition:fold><SheetBlock {ctx} holder={ev.node} body={ev.body} depth={0} head={eventHead} kind="event-head" {place} /></div>
         {/if}
       </div>
     {:else}

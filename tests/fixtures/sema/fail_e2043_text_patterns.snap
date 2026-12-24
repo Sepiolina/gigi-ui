@@ -1,0 +1,78 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2043]: invalid pattern: missing ')'
+  --> 11:37
+   |
+11 |       log.info("{matches(local.log, "SN-(")}")
+   |                                     ^^^^^^
+
+error[E2043]: a pattern must be written here in quotes, such as "[0-9]+"
+  --> 12:37
+   |
+12 |       log.info("{matches(local.log, local.log)}")
+   |                                     ^^^^^^^^^
+
+error[E2043]: the pattern repeats a part that can be empty, such as '(a*)*'; remove one of the two repeats
+  --> 13:37
+   |
+13 |       log.info("{matches(local.log, "(a*)*")}")
+   |                                     ^^^^^^^
+
+error[E2043]: the pattern is too large; repeat fewer times, or use '+'
+  --> 14:37
+   |
+14 |       log.info("{matches(local.log, "(?:x{{999}}){{999}}")}")
+   |                                     ^^^^^^^^^^^^^^^^^^^^^
+
+warning[W2056]: in a pattern, '*' repeats the letter before it, so "SN-*" does not mean 'any text'
+  --> 15:37
+   |
+15 |       log.info("{matches(local.log, "SN-*")}")
+   |                                     ^^^^^^
+   = help: use like(…, "SN-*"), or write '.*' for any text
+
+error[E2043]: this pattern fits an empty text, so 'find' would find nothing everywhere; use '+' instead of '*', or add what must be there
+  --> 16:34
+   |
+16 |       log.info("{find(local.log, "[0-9]*") ?? ""}")
+   |                                  ^^^^^^^^
+
+error[E2043]: 'find' gives back one part, but the pattern has 2 pairs of '( )'; use 'find_parts', or write '(?: )' for the others
+  --> 17:34
+   |
+17 |       log.info("{find(local.log, "([A-Z]+)-([0-9]+)") ?? ""}")
+   |                                  ^^^^^^^^^^^^^^^^^^^
+
+error[E2043]: put '( )' around each part of the pattern that you want back
+  --> 18:40
+   |
+18 |       log.info("{find_parts(local.log, "SN-[0-9]+")}")
+   |                                        ^^^^^^^^^^^
+
+error[E2001]: type mismatch: expected 'Int' (a whole number), found 'Int?' (can be empty)
+  --> 19:21
+   |
+19 |       set local.n = to_int(local.log)
+   |                     ^^^^^^^^^^^^^^^^^
+   = help: This value can be empty (`none`). Give a fallback with `value ?? default`, or `match` on `Some(x)` and `none`.
+
+error[E2001]: type mismatch: expected 'List<String>' (a list), found 'String' (text)
+  --> 20:42
+   |
+20 |       log.info("{contains_any(local.log, "FAIL")}")
+   |                                          ^^^^^^
+
+error[E2003]: 'like' takes 2 values: like(text, mask), found 1
+  --> 21:18
+   |
+21 |       log.info("{like(local.log)}")
+   |                  ^^^^^^^^^^^^^^^
+
+error[E1001]: unresolved identifier 'finds'
+  --> 22:18
+   |
+22 |       log.info("{finds(local.log, "x")}")
+   |                  ^^^^^
+   = help: Did you mean `find`?

@@ -565,7 +565,7 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 | E2040 | `steps` is missing, empty, or not a list of widget names (a typo, a non-widget, another station's widget). |
 | E2041 | A step is not one of `TextInput`, `NumberInput`, `Select`, `Toggle`, `Button`, or a `Button` is not the last step. |
 | E2042 | A widget is listed twice in one flow, or in two flows. |
-| E2043 | `pattern` is not a string literal, uses `{…}` interpolation, or is not in the portable regex subset: literals, `.`, `\d \D \w \W \s \S \n \r \t`, escaped syntax characters, `[…]` classes and ranges, `(…)` and `(?:…)`, `\|`, and the quantifiers `* + ? {n} {n,} {n,m}` (lazy forms allowed). Inline flags, named groups, look-around, back-references, `\p{…}` and `\A`-style escapes are refused, so the pattern means the same in Rust and JavaScript. The pattern always matches the whole value (`^` and `$` are accepted but not needed). Literal braces in a DSL string are written doubled: `"[0-9]{{8}}"`. |
+| E2043 | `pattern` is not a string literal, uses `{…}` interpolation, or is not in the portable regex subset: literals, `.`, `\d \D \w \W \s \S \n \r \t`, the edge of a word `\b` (A-62), escaped syntax characters, `[…]` classes and ranges, `(…)` and `(?:…)`, `\|`, and the quantifiers `* + ? {n} {n,} {n,m}` (lazy forms allowed). Inline flags, named groups, look-around, back-references, `\p{…}` and `\A`-style escapes are refused, so the pattern means the same in Rust and JavaScript. The pattern of a widget always matches the whole value (`^` and `$` are accepted but not needed). The text functions of §6.9 have more rules. Literal braces in a DSL string are written doubled: `"[0-9]{{8}}"`. |
 | E2044 | A `TextInput` that auto-advances has neither `pattern` nor `max_length`, so it would never be known to be complete. |
 | W2045 | An auto-advancing `pattern` can match values of different lengths (e.g. `[A-Z]+`): the step moves on as soon as the shortest match is typed. Use a fixed length, add `max_length`, or confirm with Enter. |
 | E2050 | A `RecordStore` is set up wrong: `file` is not a plain name of letters, digits, `-` and `_`, or uses `{…}`; `rows` is not a `local`/`global` field holding a `List` of a record type; or two record stores keep the same file with different fields (A-44). |
@@ -592,6 +592,27 @@ Every diagnostic carries a code, severity, primary span, secondary labels, notes
 
 - **Settings that do nothing** (A-61) are warnings in every check, not only the strict ones. W2054: the value is not one the setting takes (`align: "middle"`), is outside its limits, or `row_key` names no field of the row. W2055: a setting the piece needs is missing (a `PdfView` with neither `src` nor `file`), or a `Timer` has neither `every` nor `once` and no event starts it. What a setting takes is written once, in the descriptors (`values`, `min`, `max`); the checks, the suggestions in the Code editor and the buttons in the Inspector all read it there.
 - **A setting written twice** in one widget or behavior is an error (E1002): before, the last one won without a word.
+
+### 6.9 Text functions (A-62)
+
+Testers and older machines write text. These functions check it and pull values out of it. Their names, types, help and plain words stand once, in `gembarq-behaviors/descriptors/functions.json`; the type checker, the Event Sheet, the suggestions and the generated docs read them there.
+
+| Function | Gives |
+|---|---|
+| `contains_any(text, words)`, `find_words(text, words)` | `Bool`; the words of the list that are in the text, in the order of the list |
+| `like(text, "SN-*")` | `Bool` for the whole text; `*` is any text, `?` is one letter |
+| `matches(text, "pattern")` | `Bool`; the whole text fits, as with `TextInput.pattern` |
+| `find`, `find_all` `(text, "pattern")` | `String?`, `List<String>`; what fits, or what the only `( )` holds |
+| `find_parts(text, "pattern")` | `List<String>`; what each `( )` holds at the first place that fits, empty when there is none |
+| `find_between(text, before, after)` | `String?`; an empty `after` is the end of the line |
+| `replace(text, old, new)`, `replace_pattern(text, "pattern", new)` | `String`; `new` is used as written, `$1` means nothing |
+| `split(text, separator)`, `lines(text)`, `join(list, separator)` | `List<String>`, `List<String>`, `String` |
+| `to_int`, `to_float`, `to_time` `(text)` | `Int?`, `Float?`, `Timestamp?`; numbers and times are read as `CsvReader` reads them |
+
+- **Patterns** are string literals in the subset of E2043, so the compiler can check them. E2043 also refuses: a pattern for searching that fits an empty text (`[0-9]*`), more than one `( )` in `find` or `find_all`, none in `find_parts`, a repeat of something that can be empty (`(a*)*`), and a pattern of more than 2,000 steps. When searching, `^` and `$` are the start and end of a line.
+- **W2056:** a pattern that reads like a file-name wildcard (`"SN-*"`). The help names `like`.
+- **Time.** An operator's screen must not stand still because of an unlucky text. The runtime has its own matcher (`runtime-core/src/pattern.ts`) that follows all ways through a pattern at the same time, so its time grows with the length of the text only, never with 2ⁿ as a backtracking `RegExp` can. It gives the same answers as `RegExp` with the flags `um`; a test compares them on 24,000 random cases. Lists of words use Aho-Corasick (`word-finder.ts`): one pass over the text, whatever the number of words.
+- **Capability.** An app that uses a function of this table requires the host capability `text`, so an older Instancer refuses it with a reason instead of failing later. The functions from before A-62 ask for nothing, and the IR of existing apps is unchanged.
 
 ---
 
@@ -863,7 +884,7 @@ type Snapshot = {
 
 ### 8.4 Text with syntax errors
 
-While the text has parse errors, the visual panes show the **last good snapshot as read-only**, with a banner "Text has errors — fix to resume visual editing" that links to the first error (D-03). The resilient parser still gives partial trees for highlighting and diagnostics. External edits (VS Code, `git pull`) are picked up by a file watcher in the Studio shell, then go through `applyText` as one undoable "Reload from disk" step, and the cursor is restored by semantic path where possible (`nodeAt` before, `resolve` after). If the document has unsaved changes, Studio asks first (Reload / Keep mine) (A-18).
+While the text has parse errors, the visual panes show the **last good snapshot as read-only**, with a message "Text has errors — fix to resume visual editing" (a floating card since A-63) that links to the first error (D-03). The resilient parser still gives partial trees for highlighting and diagnostics. External edits (VS Code, `git pull`) are picked up by a file watcher in the Studio shell, then go through `applyText` as one undoable "Reload from disk" step, and the cursor is restored by semantic path where possible (`nodeAt` before, `resolve` after). If the document has unsaved changes, Studio asks first (Reload / Keep mine) (A-18).
 
 ### 8.5 Live Preview & REST Mock Simulator
 
@@ -917,6 +938,15 @@ While the text has parse errors, the visual panes show the **last good snapshot 
 - **Popups** (A-54): the action list offers **Show a popup with an OK button**, **Ask with a popup and buttons**, **Show an alert that is hard to close** and **Show an alert that needs a code** (§9.12). Each is a fill-in form: how it closes, its colour, title, message and buttons. An ask has one row per button in the sheet ("If “Scrap it” is pressed"); renaming a button renames its row, and adding or dropping a button adds or drops one. In Preview popups work as on a client PC, simulated scans included.
 - **Looks and colours** (A-55): **Look** in the Layout toolbar (and in the Inspector of the app) shows every theme (§10.8) as a small picture, grouped by colour and then by style (A-59); one press changes the app's `theme`, and the standard look removes the line. The quick bar of a widget that has a `tone` offers its colours as dots.
 - **Studio's own look** (A-55): **Appearance** in the top bar has Light, Dark and Automatic, and seven colours. They are kept on this computer and never touch the app being made.
+- **Calm and in order** (A-63, Studio only): nothing in Studio blinks, jumps or lies on something else, in a window from 1024 × 640 up.
+  - **Movement:** what opens, closes or changes its size or place glides there in 0.2 s: the columns and the bottom panel, rows of the outline and the Event Sheet, the marks on the canvas. Dragging an edge follows the pointer at once. With **reduce motion** set on the computer nothing glides.
+  - **While an edit is applied** the canvas keeps showing the last picture with its marks and quick bar until the new one is ready. Settings stay usable, and what is typed meanwhile is kept.
+  - **Settings keep their places** while one piece is picked. A value that is set or removed no longer sends its row to another part of the Inspector; the usual order (settings in use first) is made when a piece is picked.
+  - **Messages** are cards that float over the work instead of bars that push it down, above the bottom panel when that is open. Good news leaves by itself (3.5 s, more for a longer text); errors and questions stay. "Text has errors" waits 0.7 s, because half-typed code is wrong at every word.
+  - **Small windows:** every toolbar is one row. With less room it first drops words, then puts the screen sizes into one menu, then leaves out zoom (Ctrl + scroll still works). Columns give way to the middle, which keeps at least 380 × 220, and get their saved size back with the room. An outline row shows its name before its type.
+  - **Menus and dialogs** behave alike: one marked row, moved by the arrow keys and by the pointer; Escape closes the one on top from anywhere; the focus goes back to where it was. A dialog taller than the window scrolls under its buttons.
+  - **Tips** have Studio's own style, show the keys apart from the words, and never lie over a panel that the button opened.
+  - **Suggestions** keep one width and place while the choice moves.
 - **Window frame** (A-55): the desktop shell has no system title bar. The top bar moves the window, a double press on it maximizes, and minimize, maximize and close stand at its right end, above any dialog. The panels are cards on one tinted frame. In a browser tab there are no window buttons.
 - **PDFs and pictures** (A-56): a `PdfView` or `Image` has a **Choose a PDF…** (or picture) button in the quick bar and the Inspector. It lists the files of the app's `assets` folder and adds one from this computer: Studio copies it there, never over another file, and writes its name. Files added to an app that was not saved yet are written with its first Save. The Preview shows the real file; a PDF that a server would send is a made-up sample. A missing file is named next to the setting and before publishing. **Size and view** in the quick bar and the Inspector holds the height (Fill, Third, Half, Most, Whole, or pixels), how a document opens and the bar with buttons; the lower edge can also be dragged. Each choice is one step to undo (A-57). Other pieces have the same panel under **Size**: a width for small, medium and large screens, and a height for tables, logs and pictures. **All screens** shows the layout on all eight sizes at once and names what does not fit, with a button that fixes it where one change can (A-58).
 - **Files and folders** (A-60): a file list, viewer or folder field works as soon as it is added: Studio adds the `Folder` and the value for the picked file, and pieces on one screen share them. The Inspector of a folder shows the lines each client PC needs in `instancer.toml`, ready to copy. **Log files** is a finished screen to start from. The canvas shows a screen that is taller than the display as a whole, with a line where the display ends, and scrolls to a piece that is added or picked.

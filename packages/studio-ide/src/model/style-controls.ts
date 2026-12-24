@@ -4,7 +4,8 @@
  * bare text field. The text field stays for any other value. Pure: no DOM.
  */
 import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
-import { BUILTIN_ENUMS, PATTERN_PRESETS } from "./catalog.js";
+import { BUILTIN_ENUMS } from "./catalog.js";
+import { PATTERN_PRESETS } from "./patterns.js";
 
 /** One button of a choice control. */
 export interface StyleOption {

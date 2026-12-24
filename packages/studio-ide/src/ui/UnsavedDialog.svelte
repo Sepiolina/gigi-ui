@@ -4,6 +4,8 @@
 </script>
 
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
 
   interface Props {
@@ -34,14 +36,14 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onChoose("cancel")}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onChoose("cancel")}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div
     class="modal unsaved-dialog"
     role="alertdialog"
     tabindex="-1"
     aria-modal="true"
-    aria-labelledby="unsaved-title"
+    aria-labelledby="unsaved-title" use:dialogBox={{ onClose: () => onChoose("cancel") }}
     aria-describedby="unsaved-text"
     bind:this={dialog}
     onkeydown={onKeydown}

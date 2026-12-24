@@ -163,11 +163,10 @@ test("size and view are set in one panel or by dragging, without typing", async 
   await expect(page.getByRole("tree")).toBeVisible();
   await page.getByRole("tree").getByText("PDF viewer #instruction", { exact: true }).click();
   const widget = page.locator('.frame [data-widget-id] .gembarq-pdf');
-  const frame = (await page.locator(".frame").boundingBox())!;
   const share = async (): Promise<number | null> => {
-    const box = await widget.boundingBox();
+    const [box, frame] = [await widget.boundingBox(), await page.locator(".frame").boundingBox()];
     // Nothing to measure for the moment in which the canvas draws the app anew.
-    return box && Math.round((box.height / frame.height) * 100);
+    return box && frame && Math.round((box.height / frame.height) * 100);
   };
   await page.getByRole("button", { name: "Size and view", exact: true }).click();
   const panel = page.locator(".setup-panel");

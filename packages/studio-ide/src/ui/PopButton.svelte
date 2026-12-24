@@ -2,6 +2,7 @@
   /** A button that opens a small panel next to it; Escape or a press elsewhere closes it (A-55). */
   import type { Snippet } from "svelte";
   import { floating } from "./floating.js";
+  import { leave } from "./motion.js";
 
   interface Props {
     /** Name of the button and of its panel. */
@@ -47,7 +48,7 @@
   <button type="button" class={kind} class:on={open} bind:this={trigger} aria-label={label} aria-haspopup="dialog" aria-expanded={open} {title} {disabled} onclick={() => (open = !open)}>{@render button()}</button>
   {#if open}
     <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="floating pop-panel {panel}" role="dialog" aria-label={label} bind:this={pop} use:floating={{ maxHeight, onAway: () => (open = false) }} onkeydown={onKeydown}>
+    <div class="floating pop-panel {panel}" role="dialog" aria-label={label} bind:this={pop} use:floating={{ maxHeight, onAway: () => (open = false) }} onkeydown={onKeydown} out:leave>
       {@render children()}
     </div>
   {/if}

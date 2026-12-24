@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import type { Guide } from "../model/guides.js";
   import type { StudioExample } from "./api.js";
   import Icon from "./Icon.svelte";
+  import { leave } from "./motion.js";
+  import { menu } from "./overlays.js";
 
   /** The top bar's Help menu (A-34): guides, signing setup, shortcuts, examples and About. F1 opens it. Export docs moved to the File menu (A-39). */
   interface Props {
@@ -12,22 +13,16 @@
     onGuide: (id: string) => void;
     onSigning: () => void;
     onShortcuts: () => void;
+    /** Opens the window that builds and tries a text pattern (A-62). */
+    onPattern: () => void;
     onExample: (ex: StudioExample) => void;
     onAbout: () => void;
   }
 
-  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onExample, onAbout }: Props = $props();
+  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onPattern, onExample, onAbout }: Props = $props();
   const uid = $props.id();
   let root = $state<HTMLElement | undefined>(undefined);
   let button = $state<HTMLButtonElement | undefined>(undefined);
-  let menu = $state<HTMLElement | undefined>(undefined);
-
-  const items = (): HTMLElement[] => [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
-
-  // Focus the first item whenever the menu opens (from the button or from F1).
-  $effect(() => {
-    if (open) void tick().then(() => items()[0]?.focus());
-  });
 
   function close(refocus = true): void {
     open = false;
@@ -37,25 +32,6 @@
   function choose(run: () => void): void {
     close(false);
     run();
-  }
-
-  function onKeydown(e: KeyboardEvent): void {
-    const list = items();
-    const i = list.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const d = e.key === "ArrowDown" ? 1 : -1;
-      list[(i + d + list.length) % list.length]?.focus();
-    } else if (e.key === "Home" || e.key === "End") {
-      e.preventDefault();
-      (e.key === "Home" ? list[0] : list[list.length - 1])?.focus();
-    } else if (e.key === "Tab") {
-      close(false);
-    }
   }
 
   function onWindowPointer(e: PointerEvent): void {
@@ -77,8 +53,7 @@
     title="Help, guides and shortcuts (F1)"
     onclick={() => (open = !open)}><span class="help-glyph" aria-hidden="true">?</span></button>
   {#if open}
-    <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="menu help-dropdown" id="{uid}-menu" role="menu" aria-label="Help" bind:this={menu} onkeydown={onKeydown}>
+    <div class="menu help-dropdown" id="{uid}-menu" role="menu" aria-label="Help" tabindex="-1" use:menu={{ onClose: close }} out:leave>
       <p class="menu-label" id="{uid}-guides">Step-by-step guides</p>
       {#each guides as g (g.id)}
         <button role="menuitem" tabindex="-1" onclick={() => choose(() => onGuide(g.id))}>
@@ -87,6 +62,7 @@
       {/each}
       <hr />
       <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>Set up signing…</b><small>Keys and PC trust files</small></span></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onPattern)}><Icon name="search" size={14} /><span><b>Try a text pattern…</b><small>Find or check parts of a text</small></span></button>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onShortcuts)}><Icon name="keyboard" size={14} /><span><b>Keyboard shortcuts</b></span><kbd>Ctrl /</kbd></button>
       {#if examples.length > 0}
         <hr />

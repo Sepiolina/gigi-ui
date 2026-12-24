@@ -9,7 +9,7 @@
 //!   → "When F12 is pressed".
 
 use crate::flow::FlowTrigger;
-use gembarq_behaviors::DescriptorRegistry;
+use gembarq_behaviors::{DescriptorRegistry, FunctionDescriptor};
 
 /// `badge_scanner` → `badge scanner`, `badgeScanner` → `badge scanner`.
 #[must_use]
@@ -70,13 +70,69 @@ pub fn subject_words(expr: &str) -> String {
             .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.')
     };
     if !simple(e) || e.is_empty() {
-        return e.to_string();
+        return found_words(e).unwrap_or_else(|| e.to_string());
     }
     if let Some(r) = e.strip_prefix("config.") {
         return format!("the {} setting", name_words(r));
     }
     let last = e.rsplit('.').next().unwrap_or(e);
     format!("the {}", name_words(last))
+}
+
+/// A call of a built-in function: its descriptor and its arguments as written.
+fn call(e: &str) -> Option<(&'static FunctionDescriptor, Vec<&str>)> {
+    let (name, rest) = e.trim().split_once('(')?;
+    let f = DescriptorRegistry::builtin().function(name.trim())?;
+    let inner = rest.strip_suffix(')')?;
+    // `f(a) + g(b)` also ends in a bracket, but not in its own.
+    if split_top(&format!("({inner})."), ".").is_none_or(|(_, after)| !after.is_empty()) {
+        return None;
+    }
+    let args = conditions(inner);
+    (args.len() == f.args.len()).then_some((f, args))
+}
+
+/// `{0} contains {1}` with the arguments put in as words.
+fn filled(form: &str, args: &[&str]) -> String {
+    let mut out = String::with_capacity(form.len() + 32);
+    let mut rest = form;
+    while let Some((before, after)) = rest.split_once('{') {
+        out.push_str(before);
+        let (n, after) = after.split_once('}').unwrap_or((after, ""));
+        if let Some(a) = n.parse::<usize>().ok().and_then(|i| args.get(i)) {
+            out.push_str(&argument_words(a));
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
+}
+
+/// An argument as an author reads it: a text without its doubled braces and backslashes, and a
+/// list without its brackets.
+fn argument_words(a: &str) -> String {
+    let a = a.trim();
+    if a.len() > 1 && a.starts_with('"') && a.ends_with('"') {
+        return a
+            .replace("{{", "{")
+            .replace("}}", "}")
+            .replace("\\\\", "\\");
+    }
+    if let Some(list) = a.strip_prefix('[').and_then(|l| l.strip_suffix(']')) {
+        let items: Vec<String> = conditions(list).iter().map(|i| argument_words(i)).collect();
+        return items.join(", ");
+    }
+    if a.contains('(') {
+        return subject_words(a);
+    }
+    value_words(a)
+}
+
+/// `find(local.log, "SN-[0-9]+")` → `the part of the log that fits "SN-[0-9]+"`.
+fn found_words(e: &str) -> Option<String> {
+    let (f, args) = call(e)?;
+    let names = f.words.as_ref()?.names.as_ref()?;
+    Some(filled(names, &args))
 }
 
 /// The value side of a comparison in words: `Verdict.Pass` → `Pass`, `local.limit` → `the limit`.
@@ -101,6 +157,8 @@ pub fn value_words(v: &str) -> String {
 struct Clause {
     subject: String,
     pred: String,
+    /// Question and statement of a function that has its own words, such as `contains`.
+    own: Option<(String, String)>,
 }
 
 impl Clause {
@@ -108,12 +166,40 @@ impl Clause {
         Self {
             subject,
             pred: pred.into(),
+            own: None,
         }
     }
+    /// A yes-or-no function: `does the log contain "FAIL"` / `the log contains "FAIL"`.
+    fn of_call(c: &str, not: bool) -> Option<Self> {
+        let (f, args) = call(c)?;
+        let words = f.words.as_ref()?;
+        let (says, asks) = (words.says.as_ref()?, words.asks.as_ref()?);
+        let own = if not {
+            // `does {0} contain {1}` → `{0} does not contain {1}`.
+            let rest = asks.strip_prefix("does {0} ")?;
+            (
+                filled(&format!("does {{0}} not {rest}"), &args),
+                filled(&format!("{{0}} does not {rest}"), &args),
+            )
+        } else {
+            (filled(asks, &args), filled(says, &args))
+        };
+        Some(Self {
+            subject: String::new(),
+            pred: String::new(),
+            own: Some(own),
+        })
+    }
     fn question(&self) -> String {
+        if let Some((q, _)) = &self.own {
+            return q.clone();
+        }
         format!("is {} {}", self.subject, self.pred)
     }
     fn statement(&self) -> String {
+        if let Some((_, s)) = &self.own {
+            return s.clone();
+        }
         format!("{} is {}", self.subject, self.pred)
     }
 }
@@ -126,16 +212,29 @@ fn clause(c: &str) -> Clause {
     };
     if let Some(r) = c.strip_prefix("not ") {
         let r = r.trim();
+        if let Some(own) = Clause::of_call(r, true) {
+            return own;
+        }
         if simple(r) {
             return Clause::new(subject_words(r), "false");
         }
         return Clause::new("it".into(), format!("false that {r}"));
     }
+    if let Some(own) = Clause::of_call(c, false) {
+        return own;
+    }
     if let Some((lhs, pat)) = split_top(c, " is ") {
         let s = subject_words(lhs);
         let p = pat.trim();
         return if p.starts_with("Some") {
-            Clause::new(s, "set")
+            Clause::new(
+                s,
+                if found_words(lhs).is_some() {
+                    "there"
+                } else {
+                    "set"
+                },
+            )
         } else if p == "None" || p == "none" {
             Clause::new(s, "missing")
         } else {
@@ -161,6 +260,7 @@ fn clause(c: &str) -> Clause {
             let not = if neg { "not " } else { "" };
             return match r {
                 "\"\"" => Clause::new(s, format!("{not}empty")),
+                "none" if neg && found_words(lhs).is_some() => Clause::new(s, "there"),
                 "none" => Clause::new(s, if neg { "set" } else { "missing" }),
                 "true" => Clause::new(s, if neg { "false" } else { "true" }),
                 "false" => Clause::new(s, if neg { "true" } else { "false" }),
@@ -188,6 +288,11 @@ pub fn split_top<'a>(s: &'a str, sep: &str) -> Option<(&'a str, &'a str)> {
     while i < bytes.len() {
         let c = bytes[i];
         match c {
+            // `"\""` does not end at its second quote.
+            b'\\' if in_str => {
+                i += 2;
+                continue;
+            }
             b'"' => in_str = !in_str,
             b'(' | b'[' | b'{' if !in_str => depth += 1,
             b')' | b']' | b'}' if !in_str => depth -= 1,
@@ -459,5 +564,47 @@ mod tests {
             "Is the a equal to 1 or is the b set?"
         );
         assert_eq!(conditions("a, f(b, c), d"), vec!["a", "f(b, c)", "d"]);
+        assert_eq!(conditions(r#"f("\"", a), b"#), vec![r#"f("\"", a)"#, "b"]);
+    }
+
+    #[test]
+    fn text_functions_read_as_sentences() {
+        for (src, says) in [
+            (
+                r#"contains(local.log, "FAIL")"#,
+                r#"the log contains "FAIL""#,
+            ),
+            (
+                r#"not like(local.serial, "SN-*")"#,
+                r#"the serial does not look like "SN-*""#,
+            ),
+            (
+                r#"matches(local.serial, "\\d{{6}}")"#,
+                r#"the serial fits the pattern "\d{6}""#,
+            ),
+            (
+                r#"contains_any(lower(local.log), ["fail", local.word])"#,
+                r#"the log in small letters contains one of "fail", the word"#,
+            ),
+            (
+                r#"find(local.log, "SN-[0-9]+") is Some(sn)"#,
+                r#"the part of the log that fits "SN-[0-9]+" is there"#,
+            ),
+            (
+                "to_int(local.count) == none",
+                "the number in the count is missing",
+            ),
+            // Not one call, so it stays as written.
+            (
+                r#"starts_with(local.a, "x") == ends_with(local.b, "y")"#,
+                r#"starts_with(local.a, "x") is ends_with(local.b, "y")"#,
+            ),
+        ] {
+            assert_eq!(statement(src), says);
+        }
+        assert_eq!(
+            question(r#"contains(local.log, "FAIL") and not starts_with(local.a, "x")"#),
+            r#"Does the log contain "FAIL" and does the a not start with "x"?"#
+        );
     }
 }

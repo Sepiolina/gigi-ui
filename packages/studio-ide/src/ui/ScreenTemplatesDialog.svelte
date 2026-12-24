@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
   import { SCREEN_TEMPLATES, type ScreenTemplate } from "../model/templates.js";
   import Icon, { type IconName } from "./Icon.svelte";
@@ -36,9 +38,9 @@
   };
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal screen-templates" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" bind:this={dialog} onkeydown={onKeydown}>
+  <div class="modal screen-templates" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: onClose }} bind:this={dialog} onkeydown={onKeydown}>
     <h3 id="{uid}-title">Add a screen</h3>
     <p class="muted">A working station with its fields, layout and events. Change anything afterwards; Undo removes it.</p>
     <ul class="template-list">
