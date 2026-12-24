@@ -859,6 +859,22 @@ button.add.big:hover:not(:disabled) { background: var(--st-accent-soft); }
 .starters button:hover:not(:disabled) { border-color: var(--st-accent); transform: translateY(-1px); box-shadow: var(--st-shadow-sm); }
 
 .menu-anchor { position: relative; display: inline-flex; }
+/* What a right-click opens (A-67). It stays inside the window and names what it is for. */
+.context-menu { position: fixed; inset: auto; margin: 0; width: max-content; min-width: 208px; max-width: 300px; max-height: calc(100vh - 16px); overflow: auto; padding: 6px; border: 1px solid var(--st-border); border-radius: 12px; background: var(--st-panel); color: var(--st-fg); box-shadow: var(--st-shadow-lg); animation: st-fade 0.1s var(--st-ease); }
+.context-menu:focus { outline: none; }
+.context-title { margin: 3px 10px 5px; font-size: 11.5px; font-weight: 600; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.context-menu hr { border: none; border-top: 1px solid var(--st-border); margin: 5px 4px; }
+.context-menu > button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; min-height: 32px; padding: 0 10px; border: none; border-radius: 8px; background: transparent; color: var(--st-fg); text-align: left; }
+.context-menu > button > svg { flex: none; color: var(--st-muted); }
+.context-menu > button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.context-menu > button kbd { flex: none; margin-left: 14px; font-size: 10.5px; }
+.context-menu > button:disabled { opacity: 0.45; }
+.studio .context-menu > button:hover { background: transparent; }
+.studio .context-menu > button:focus { background: var(--st-accent-soft); color: var(--st-fg-strong); outline: none; box-shadow: none; }
+.context-menu > button.danger, .context-menu > button.danger > svg { color: var(--st-error); }
+.studio .context-menu > button.danger:focus { background: var(--st-error-soft); color: var(--st-error); }
+.project-tree .row:has([data-menu-open]), .action[data-menu-open], .row[data-menu-open] { box-shadow: inset 0 0 0 1.5px var(--st-accent); border-radius: 8px; }
+
 .event-menu { width: 264px; padding: 6px; display: flex; flex-direction: column; gap: 1px; }
 .event-menu > button { justify-content: flex-start; gap: 10px; min-height: 32px; padding: 0 10px; border: none; background: none; }
 .event-menu > button kbd { margin-left: auto; }

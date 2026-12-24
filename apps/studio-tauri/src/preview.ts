@@ -1,5 +1,5 @@
 import { mount, unmount } from "svelte";
-import { servePreview } from "@gembarq/studio-ide";
+import { keepsOwnMenu, servePreview } from "@gembarq/studio-ide";
 import { PreviewApp } from "@gembarq/studio-ide/svelte";
 import { DomKeyEventSource } from "@gembarq/runtime-svelte";
 
@@ -9,6 +9,13 @@ import { DomKeyEventSource } from "@gembarq/runtime-svelte";
  */
 const target = document.getElementById("preview");
 if (target && window.parent !== window) {
+  // As in Studio around it (A-67): in the desktop app the browser's menu would offer Reload, which
+  // loses unsaved work. The page has the same origin as Studio, so it can look.
+  if ("__TAURI_INTERNALS__" in window.parent) {
+    window.addEventListener("contextmenu", (e) => {
+      if (!keepsOwnMenu(e)) e.preventDefault();
+    });
+  }
   servePreview({
     self: window,
     parent: window.parent,

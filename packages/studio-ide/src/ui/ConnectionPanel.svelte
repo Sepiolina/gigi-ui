@@ -11,7 +11,7 @@
   import { nameWords } from "../model/catalog.js";
   import { typeWords } from "../model/complete.js";
   import { addressWords, pcSetup, requestForm, requestWords, serverForm, triesAgain, waitOf, waitWords } from "../model/connections.js";
-  import type { ConnectTarget } from "./ConnectDialog.svelte";
+  import type { ConnectTarget } from "./connect-target.js";
   import Icon from "./Icon.svelte";
   import Snippet from "./Snippet.svelte";
 

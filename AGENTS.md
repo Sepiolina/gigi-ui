@@ -112,7 +112,8 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
   programmers ("When the scan button is pressed", not "on scan.click"). Errors say what is wrong
   and how to fix it.
 - **Studio stays calm** (A-63). What changes size or place glides (`ui/motion.ts`, `--st-move`), and
-  nothing blinks while an edit is applied. Menus use `use:menu`, dialogs `use:dialog`
+  nothing blinks while an edit is applied. Right-click menus go through `openMenu`
+  (`ui/context-menu.ts`). Menus use `use:menu`, dialogs `use:dialog`
   (`ui/overlays.ts`). Every bar fits in one row in a 1024 × 640 window; `e2e/polish.spec.ts` checks.
 - **Svelte 5 runes** (`$state`, `$derived`, `$props`). In happy-dom tests, `<select bind:value>`
   doesn't follow `fireEvent.change`, so use `value=` plus `onchange`.

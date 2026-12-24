@@ -55,7 +55,8 @@ export function fillScreen(text: string, view: Pick<ViewModel, "stations" | "typ
 }
 
 /** Names already used on a screen or by the app, which a new piece must not take. */
-function namesTaken(view: ViewModel, s: StationView): Set<string> {
+/** Names in use on a screen: its pieces, and the values, devices and timers it can see. */
+export function namesTaken(view: ViewModel, s: StationView): Set<string> {
   return new Set([
     ...eachWidget(s.widgets).flatMap((w) => (w.id ? [w.id] : [])),
     ...[...s.behaviors, ...view.behaviors, ...s.locals, ...view.globals].map((x) => x.name),

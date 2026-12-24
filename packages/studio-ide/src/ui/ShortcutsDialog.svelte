@@ -17,6 +17,7 @@
         ["Shift+Alt+F", "Format the document (code view)"],
         ["Enter", "Apply a value you are editing"],
         ["Esc", "Cancel editing a value"],
+        ["Right-click", "What you can do with it (outline, canvas, Event Sheet); also Shift+F10"],
       ],
     },
     {
@@ -35,6 +36,7 @@
         ["Mod+=", "Zoom in (also Mod+wheel)"],
         ["Mod+-", "Zoom out"],
         ["Mod+0", "Fit the screen to the window"],
+        ["Mod+D", "Make a copy of the selected widget"],
         ["Delete", "Delete the selected widget"],
       ],
     },

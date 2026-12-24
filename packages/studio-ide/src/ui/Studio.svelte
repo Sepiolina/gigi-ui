@@ -7,7 +7,7 @@
   import type { IrApp } from "@gembarq/ir-types";
   import { windowDrag } from "@gembarq/runtime-svelte";
   import { WindowButtons } from "@gembarq/runtime-svelte/svelte";
-  import type { DiagnosticView, DiagramStyle, EditCommand, EndpointView, Snapshot, Span, StationView, WidgetView } from "@gembarq/ir-types/edit";
+  import type { DiagnosticView, DiagramStyle, EditCommand, EndpointView, NodeRef, Snapshot, Span, StationView, WidgetView } from "@gembarq/ir-types/edit";
   import { DocumentStore } from "../document/store.js";
   import type { EngineClient } from "../engine/client.js";
   import { createTextView, type TextView } from "../editor/text-view.js";
@@ -32,6 +32,10 @@
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
   import { loadDensity, loadDiagramStyle, loadHelper, loadHelperOn, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveHelperOn, saveStrict, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
+  import { eachWidget } from "../model/catalog.js";
+  import { widgetParent } from "../model/canvas.js";
+  import { copyPiece } from "../model/piece-copy.js";
+  import type { Message } from "./messages.js";
   import { ancestorKeys, addableToApp, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
   import DiagramsPane from "./DiagramsPane.svelte";
   import EventSheet from "./EventSheet.svelte";
@@ -65,7 +69,11 @@
   import TestRequestDialog from "./TestRequestDialog.svelte";
   import type { RecordedCall } from "../preview/call-detail.js";
   import type { SendStep } from "../model/send.js";
-  import ConnectDialog, { type Connected, type ConnectTarget } from "./ConnectDialog.svelte";
+  import ContextMenu from "./ContextMenu.svelte";
+  import { keepsOwnMenu, openMenu, type OpenMenu } from "./context-menu.js";
+  import { outlineMenu, type OutlineActions } from "./outline-menu.js";
+  import ConnectDialog, { type Connected } from "./ConnectDialog.svelte";
+  import type { ConnectTarget } from "./connect-target.js";
   import { AssetShelf, setAssetShelf } from "./asset-shelf.svelte.js";
   import { setProblemsCtx } from "./problems-ctx.js";
   import {
@@ -111,7 +119,7 @@
   let canRedo = $state(false);
   let selectedPath = $state<string | null>(null);
   let collapsed = $state(new Set<string>());
-  let notice = $state<{ kind: "info" | "error"; text: string } | null>(null);
+  let notice = $state.raw<Message | null>(null);
   let conflict = $state.raw<ExternalChange | null>(null);
   let editorHost = $state<HTMLElement | undefined>(undefined);
   let textView: TextView | null = null;
@@ -492,6 +500,91 @@
     previewPane?.mocksChanged(change, next, true);
     notice = { kind: "info", text: `Saved in ${name}.` };
     return null;
+  }
+
+  // --- Right-click menus (A-67) -----------------------------------------------------------------
+  /** The menu on screen; one at a time. */
+  let menuOpen = $state.raw<OpenMenu | null>(null);
+
+  /** Puts a copy of a piece right after it, with names and values of its own. */
+  async function duplicatePiece(w: WidgetView, station: string): Promise<void> {
+    const s = store;
+    if (!s || readOnly) return;
+    await s.settled();
+    const now = s.snapshot.view;
+    const at = now.stations.find((x) => x.name === station);
+    const place = at ? widgetParent(at, w.node.path) : null;
+    const piece = at && eachWidget(at.widgets).find((x) => x.node.path === w.node.path);
+    if (!at || !place || !piece) return;
+    const made = copyPiece(piece, now, at);
+    const index = place.index + 1;
+    const err = await s.asOneStep("Copy a piece", async () => {
+      let e = await run({ kind: "insert_widget", parent: place.parent?.node ?? at.layout ?? at.node, index, widget: made.widget });
+      for (const field of made.fields) e ??= await run({ kind: "upsert_state_field", scope: { station }, field });
+      return e;
+    });
+    if (err) {
+      notice = { kind: "error", text: err };
+      return;
+    }
+    const after = s.snapshot.view.stations.find((x) => x.name === station);
+    const added = (place.parent ? eachWidget(after?.widgets ?? []).find((x) => x.node.path === place.parent!.node.path)?.children : after?.widgets)?.[index];
+    if (added) select(added.node.path);
+  }
+
+  async function removeNode(node: NodeRef, what: string): Promise<void> {
+    const err = await run({ kind: "delete_node", node });
+    notice = err ? { kind: "error", text: err } : { kind: "info", text: `Deleted ${what}.`, undo: () => void store?.undo() };
+  }
+
+  async function edit(cmd: EditCommand): Promise<void> {
+    const err = await run(cmd);
+    if (err) notice = { kind: "error", text: err };
+  }
+
+  const outlineActions: OutlineActions = {
+    get readOnly() { return readOnly; },
+    showScreen: (_, path) => {
+      showPane("layout");
+      pick(path);
+    },
+    showEvent: openSheetFromDiagram,
+    openPieceEvent: (w, station) => {
+      canvasStation = station;
+      void openPieceEvent(w);
+    },
+    copyPiece: (w, station) => void duplicatePiece(w, station),
+    add: startAdd,
+    addScreen: () => (templatesOpen = true),
+    connect: (target) => (connecting = { target }),
+    rename: (path) => {
+      pick(path);
+      // A panel that is sliding open takes the focus only once it has started to show.
+      const enter = (tries: number): void => {
+        const name = document.querySelector<HTMLInputElement>(".inspector .rename input");
+        name?.focus();
+        name?.select();
+        if (tries > 0 && document.activeElement !== name) requestAnimationFrame(() => enter(tries - 1));
+      };
+      void tick().then(() => enter(10));
+    },
+    move: (node, newParent, index) => void edit({ kind: "move_node", node, newParent, index }),
+    showCode: revealFromDiagram,
+    remove: (node, what) => void removeNode(node, what),
+  };
+
+  function onOutlineMenu(e: MouseEvent, item: OutlineItem): void {
+    if (!view) return;
+    const row = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(".label");
+    const m = openMenu(e, item.label, outlineMenu(item, item.path ? index.get(item.path) : undefined, view, outlineActions), row);
+    if (!m) return;
+    if (item.path) select(item.path);
+    menuOpen = m;
+  }
+
+  /** Elsewhere the desktop app shows no menu: the browser's has Reload, which would lose the work. */
+  function onOtherContextMenu(e: MouseEvent): void {
+    if (host.kind === "tauri" && !keepsOwnMenu(e)) e.preventDefault();
   }
 
   function startAdd(t: AddTarget): void {
@@ -1383,6 +1476,7 @@
 <svelte:window onkeydown={onKeydown} bind:innerWidth={windowWidth} bind:innerHeight={windowHeight} />
 
 <!-- The top bar moves the window; so does its strip above an open dialog. -->
+<!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
   class="studio"
   class:has-doc={store !== null}
@@ -1391,6 +1485,7 @@
   class:edged={frame?.edge === "page" && !win.maximized && !win.fullscreen}
   use:tips
   use:windowDrag={{ frame, where: overTopBar }}
+  oncontextmenu={onOtherContextMenu}
 >
   <TopBar
     hasDoc={store !== null}
@@ -1518,7 +1613,7 @@
         {#if widgetsShown}
           <WidgetPalette handlers={paletteHandlers} />
         {:else}
-          <ProjectTree onCollapseAll={() => (collapsed = new Set(outline.filter((o) => o.children.length).map((o) => o.key)))} items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} onAdd={startAdd} more={readOnly || !view ? [] : addableToApp(view)} />
+          <ProjectTree onCollapseAll={() => (collapsed = new Set(outline.filter((o) => o.children.length).map((o) => o.key)))} items={outline} selected={selectedPath} {collapsed} onSelect={onSelectItem} {onToggle} counts={placed.byStation} onAdd={startAdd} more={readOnly || !view ? [] : addableToApp(view)} onMenu={onOutlineMenu} />
         {/if}
         <!-- A focusable separator is the ARIA window-splitter pattern (drag or arrow keys). -->
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -1554,7 +1649,7 @@
                 sourceFile={file?.name ?? "app.gembarq"}
                 asset={async (path) => (await docHost.readAsset?.(file?.path ?? "", path)) ?? null}
                 {run}
-                onSelect={(p) => pick(p)}
+                onSelect={(p, quiet) => (quiet ? select(p) : pick(p))}
                 onStation={(n) => {
                   canvasStation = n;
                   sheetScope = `station:${n}`;
@@ -1562,6 +1657,9 @@
                 onAddScreen={() => (templatesOpen = true)}
                 onFill={(t) => void fillBlank(t)}
                 onEvent={(w) => void openPieceEvent(w)}
+                onCopy={(w) => void duplicatePiece(w, shownStation)}
+                onMenu={(m) => (menuOpen = m)}
+                onReveal={revealFromDiagram}
                 paletteOpen={layout.leftOpen && widgetsShown}
                 onTogglePalette={togglePalette}
                 bind:inserter={paletteHandlers}
@@ -1575,7 +1673,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet bind:ask={askActions} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={(change) => connectFromSheet(view?.stations.find((x) => `station:${x.name}` === shownScope) ?? null, change)} {ran} onScope={(sc) => {
+            <EventSheet bind:ask={askActions} onMenu={(m) => (menuOpen = m)} onReveal={revealFromDiagram} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={(change) => connectFromSheet(view?.stations.find((x) => `station:${x.name}` === shownScope) ?? null, change)} {ran} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1929,6 +2027,9 @@
       onBlank={(n) => void newBlank(n)}
       onClose={() => (newProjectOpen = false)}
     />
+  {/if}
+  {#if menuOpen}
+    <ContextMenu menu={menuOpen} onClose={() => (menuOpen = null)} />
   {/if}
   {#if frame && !win.fullscreen}
     <div class="frame-buttons"><WindowButtons {frame} state={win} /></div>

@@ -20,9 +20,11 @@
     onAdd?: (target: AddTarget) => void;
     /** Things the app has none of yet, offered below the tree (A-53). */
     more?: readonly AddTarget[];
+    /** A right-click on a row (A-67). */
+    onMenu?: ((e: MouseEvent, item: OutlineItem) => void) | undefined;
   }
 
-  let { items, selected, collapsed, onSelect, onToggle, onCollapseAll, counts, onAdd, more = [] }: Props = $props();
+  let { items, selected, collapsed, onSelect, onToggle, onCollapseAll, counts, onAdd, more = [], onMenu }: Props = $props();
   let query = $state("");
 
   /** Rows whose label (or a descendant's) matches the filter; ancestors stay for context. */
@@ -66,6 +68,8 @@
         class:selected={item.path !== undefined && item.path === selected}
         style:--depth={depth}
         data-path={item.path}
+        role="presentation"
+        oncontextmenu={(e) => onMenu?.(e, item)}
       >
         {#if item.children.length}
           <button class="twisty" class:open aria-label={open ? "Collapse" : "Expand"} onclick={() => onToggle(item.key)}><Icon name="chevron-right" size={14} /></button>

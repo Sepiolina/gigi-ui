@@ -1,15 +1,6 @@
 <script lang="ts" module>
   import type { SendStep } from "../model/send.js";
 
-  /** What the dialog is opened for (A-49). */
-  export type ConnectTarget =
-    /** A new server, then its first request. */
-    | { readonly kind: "server" }
-    /** Address, sign-in and waiting time of a server. */
-    | { readonly kind: "settings"; readonly api: string }
-    /** A request: a new one, or `endpoint` to change it. Without `api`, the author picks the server. */
-    | { readonly kind: "request"; readonly api?: string; readonly endpoint?: string; /** An example answer to start with. */ readonly answer?: string };
-
   export interface Connected {
     readonly api: string;
     /** Missing when only the server was added or changed. */
@@ -20,6 +11,7 @@
 </script>
 
 <script lang="ts">
+  import type { ConnectTarget } from "./connect-target.js";
   import { fold, leave } from "./motion.js";
   import { dialog as dialogBox } from "./overlays.js";
   import { onMount, tick, untrack } from "svelte";

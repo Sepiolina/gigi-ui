@@ -2,7 +2,7 @@
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
   import { armBody, copyable, isProblem, openAnswers, sentValues, withAnswer, withSteps } from "../model/answers.js";
-  import { actionParts, describeHead, describePattern } from "../model/catalog.js";
+  import { actionParts, describeAction, describeHead, describePattern } from "../model/catalog.js";
   import { insideBlock, suggestIn, type FieldPlace } from "../model/complete.js";
   import { actionLook, countActions } from "../model/look.js";
   import { condWords, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
@@ -32,9 +32,11 @@
     kind: string;
     /** Where this block's steps stand in the file: which names they can use (A-47). */
     place: () => FieldPlace;
+    /** A right-click on the first row (A-67); without it the event's own menu opens. */
+    onMenu?: ((e: MouseEvent) => void) | undefined;
   }
 
-  let { ctx, holder, body, depth, head, dragNode, kind, place }: Props = $props();
+  let { ctx, holder, body, depth, head, dragNode, kind, place, onMenu }: Props = $props();
 
   const segs = $derived(segments(body));
   const first = $derived(segs[0]?.kind === "actions" ? segs[0] : null);
@@ -64,6 +66,35 @@
 
   async function insert(index: number, stmtSrc: string): Promise<string | null> {
     return ctx.run({ kind: "insert_stmt", block: holder, index, stmtSrc });
+  }
+
+  /** The menu of a step, or of a block with steps in it, that stands at `index` of this list (A-67). */
+  function stepMenu(e: MouseEvent, step: StmtView, index: number, what: string, title: string): void {
+    const row = e.currentTarget as HTMLElement;
+    const change = row.querySelector<HTMLElement>('.chip[aria-haspopup="dialog"]');
+    const off = ctx.readOnly;
+    const src = ctx.text.slice(step.span.from, step.span.to);
+    const to = (i: number) => () => void ctx.run({ kind: "move_node", node: step.node, newParent: holder, index: i });
+    ctx.menu(e, title, [
+      change && { label: "Change…", icon: "pencil", disabled: off, run: () => change.click() },
+      // A name can be given once, so a step that gives one cannot stand there twice.
+      { label: "Make a copy", icon: "copy", disabled: off || /^let\s/.test(src), run: () => void insert(index + 1, src) },
+      { label: "Move up", icon: "arrow-up", disabled: off || index === 0, run: to(index - 1) },
+      { label: "Move down", icon: "arrow-down", disabled: off || index === body.length - 1, run: to(index + 1) },
+      "line",
+      ctx.reveal && { label: "Show in the code", icon: "code", run: () => ctx.reveal?.(step.span) },
+      "line",
+      { label: `Delete ${what}`, icon: "trash", danger: true, disabled: off, run: () => void ctx.remove(step.node, what) },
+    ]);
+  }
+
+  /** The menu of an "Or if", an "Otherwise" or an answer: it can only go, or be looked at. */
+  function branchMenu(e: MouseEvent, b: BranchView, what: string, title: string): void {
+    ctx.menu(e, title, [
+      ctx.reveal && { label: "Show in the code", icon: "code", run: () => ctx.reveal?.(b.span) },
+      "line",
+      { label: `Delete ${what}`, icon: "trash", danger: true, disabled: ctx.readOnly, run: () => void ctx.remove(b.node, what) },
+    ]);
   }
 
   function dragStart(e: DragEvent, node: NodeRef, slot: StmtSlot): void {
@@ -168,6 +199,7 @@
     data-path={stmt.node.path}
     draggable={canDrag}
     role="listitem"
+    oncontextmenu={(e) => stepMenu(e, stmt, index, "action", describeAction(stmt.src ?? "", kindOf) ?? "This action")}
     ondragstart={(e) => dragStart(e, stmt.node, { holder, index })}
     ondragover={(e) => dragOver(e, index)}
     ondrop={dropHere}
@@ -234,6 +266,7 @@
   style:--depth={depth}
   data-path={holder.path}
   draggable={dragNode && canDrag ? true : undefined}
+  oncontextmenu={onMenu}
   ondragstart={dragNode ? (e) => dragStart(e, dragNode.node, dragNode.slot) : undefined}
   ondragend={dragEnd}
 >
@@ -281,6 +314,11 @@
         kind="branch {b.kind}"
         place={within(b)}
         dragNode={k === 0 ? { node: sub.node, slot: { holder, index: seg.index } } : undefined}
+        onMenu={(e) => {
+          const words = b.kind === "else" ? "Otherwise" : `${k === 0 ? "If" : "Or if"}…`;
+          if (k === 0) stepMenu(e, sub, seg.index, "sub-event", words);
+          else branchMenu(e, b, "branch", words);
+        }}
       />
     {/each}
     {#if !ctx.readOnly}
@@ -310,6 +348,7 @@
       data-path={m.node.path}
       draggable={canDrag}
       role="group"
+      oncontextmenu={(e) => stepMenu(e, m, seg.index, "question", describeHead(m.head ?? "", ctx.view))}
       ondragstart={(e) => dragStart(e, m.node, { holder, index: seg.index })}
       ondragend={dragEnd}
     >
@@ -389,7 +428,7 @@
         </div>
       {/snippet}
       {#if !folded || !isProblem(arm.condSrc)}
-        <SheetBlock {ctx} holder={arm.node} body={arm.body} depth={depth + 2} head={armHead} kind="arm" place={within(arm, arm.condSrc)} />
+        <SheetBlock {ctx} holder={arm.node} body={arm.body} depth={depth + 2} head={armHead} kind="arm" place={within(arm, arm.condSrc)} onMenu={(e) => branchMenu(e, arm, "answer", patternWords(arms, k))} />
       {/if}
     {/each}
     <!-- Every button of a popup has its row: nothing else can be answered. -->
@@ -438,7 +477,7 @@
         </span>
       </div>
     {/snippet}
-    <SheetBlock {ctx} holder={f.node} body={f.body ?? []} depth={depth + 1} head={forHead} kind="loop" place={within(f)} dragNode={{ node: f.node, slot: { holder, index: seg.index } }} />
+    <SheetBlock {ctx} holder={f.node} body={f.body ?? []} depth={depth + 1} head={forHead} kind="loop" place={within(f)} dragNode={{ node: f.node, slot: { holder, index: seg.index } }} onMenu={(e) => stepMenu(e, f, seg.index, "loop", describeHead(f.head ?? "", ctx.view))} />
   {/if}
 {/each}
 

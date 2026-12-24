@@ -64,6 +64,7 @@
     >
       <Icon name={notice.kind === "error" ? "error" : "check"} />
       <span class="message-text">{notice.text}</span>
+      {#if notice.undo}<button class="btn small" onclick={() => (notice?.undo?.(), onDismiss())}>Undo</button>{/if}
       <button class="icon-btn small" aria-label="Dismiss" title="Dismiss" onclick={onDismiss}><Icon name="close" size={14} /></button>
     </div>
   {/if}
