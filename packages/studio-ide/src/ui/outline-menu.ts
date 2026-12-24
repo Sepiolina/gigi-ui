@@ -1,6 +1,7 @@
 import type { NodeRef, Span, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { widgetParent } from "../model/canvas.js";
 import { widgetInfo } from "../model/catalog.js";
+import { searchOf } from "../model/languages.js";
 import { addLabel, type AddTarget, type OutlineItem, type Selection } from "../model/outline.js";
 import { eventOf, MAIN_TRIGGER } from "../model/starters.js";
 import type { ConnectTarget } from "./connect-target.js";
@@ -15,6 +16,8 @@ export interface OutlineActions {
   showEvent(path: string): void;
   /** Shows what happens when a piece is used, adding the event first if there is none. */
   openPieceEvent(w: WidgetView, station: string): void;
+  /** Opens the translations, showing the texts with `find` in them (A-68). */
+  translate(find: string): void;
   copyPiece(w: WidgetView, station: string): void;
   add(t: AddTarget): void;
   addScreen(): void;
@@ -46,7 +49,7 @@ export function outlineMenu(item: OutlineItem, sel: Selection | undefined, view:
 
   switch (sel.kind) {
     case "app":
-      return [code(sel.span)];
+      return [{ label: "Languages…", icon: "language", run: () => act.translate("") }, "line", code(sel.span)];
     case "station": {
       const s = sel.station;
       return [
@@ -65,10 +68,12 @@ export function outlineMenu(item: OutlineItem, sel: Selection | undefined, view:
       const station = view.stations.find((s) => s.name === sel.station);
       const at = station ? widgetParent(station, path) : null;
       const main = MAIN_TRIGGER[w.kind];
+      const text = searchOf(w);
       return [
         main && { label: main.label, icon: "events", disabled: off && !(station && eventOf(station, w)), run: () => act.openPieceEvent(w, sel.station) },
         "line",
         { label: "Make a copy", icon: "copy", disabled: off, run: () => act.copyPiece(w, sel.station) },
+        text !== null && { label: "Translate…", icon: "language", run: () => act.translate(text) },
         ...(at && station ? moves(w.node, at.parent?.node ?? station.layout ?? station.node, at.index, (at.parent?.children ?? station.widgets).length) : []),
         "line",
         w.id ? rename : null,

@@ -9,10 +9,10 @@
   },
   "triggers": {},
   "actions": {
-    "info": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
-    "success": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
-    "warn": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true },
-    "error": { "args": [{ "name": "msg", "ty": "String" }], "return_ty": "Unit", "async": false, "idempotent": true }
+    "info": { "args": [{ "name": "msg", "ty": "String", "shown": true }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "success": { "args": [{ "name": "msg", "ty": "String", "shown": true }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "warn": { "args": [{ "name": "msg", "ty": "String", "shown": true }], "return_ty": "Unit", "async": false, "idempotent": true },
+    "error": { "args": [{ "name": "msg", "ty": "String", "shown": true }], "return_ty": "Unit", "async": false, "idempotent": true }
   },
   "expressions": {},
   "host_capabilities": []

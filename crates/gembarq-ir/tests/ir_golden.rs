@@ -314,3 +314,33 @@ fn server_names_lists_and_left_out_fields_ask_for_the_rest_capability() {
         insta::assert_snapshot!("rest_orders", doc);
     });
 }
+
+/// A-68: an Instancer that knows one language only refuses the app, and other apps ask for nothing.
+#[test]
+fn translations_ask_for_the_languages_capability() {
+    let (ir, _canonical, digest) = compile_example("examples/count_boxes.gembarq");
+    assert!(
+        ir.requires
+            .host_capabilities
+            .iter()
+            .any(|c| c == "languages")
+    );
+    let th = &ir.languages[0];
+    assert_eq!(th.code, "th");
+    assert_eq!(th.texts["Box damaged"], "กล่องเสียหาย");
+    assert_eq!(th.templates["{1} of {2} boxes"].len(), 4);
+    let (old, _, _) = compile_example("examples/packing_alerts.gembarq");
+    assert!(old.languages.is_empty());
+    assert!(
+        !old.requires
+            .host_capabilities
+            .iter()
+            .any(|c| c == "languages")
+    );
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    // Golden IR consumed by the TypeScript runtime tests (`languages.test.ts`).
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("count_boxes", doc);
+    });
+}

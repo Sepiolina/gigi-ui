@@ -789,6 +789,13 @@
           "minimum": 0.0,
           "type": "integer"
         },
+        "language": {
+          "description": "Language the app is written in (`language = \"th\"`, A-68); English when it is not given.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "description": "Human-readable application name.",
           "type": "string"
@@ -2051,6 +2058,13 @@
         {
           "description": "String interpolation (`\"Submitting {code}…\"`).",
           "properties": {
+            "key": {
+              "description": "Finds the translations of the text (A-68). Only given when it has one.",
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "op": {
               "enum": [
                 "interp"
@@ -2359,6 +2373,38 @@
           "type": "object"
         }
       ]
+    },
+    "IrLanguage": {
+      "description": "Translations into one language (A-68).",
+      "properties": {
+        "code": {
+          "description": "Language code (`th`, `pt-BR`).",
+          "type": "string"
+        },
+        "templates": {
+          "additionalProperties": {
+            "items": {
+              "$ref": "#/definitions/IrTextPart"
+            },
+            "type": "array"
+          },
+          "description": "Texts with values, by [`IrExpr::Interp`]'s `key`.",
+          "type": "object"
+        },
+        "texts": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Texts without values, by the text as the app shows it.",
+          "type": "object"
+        }
+      },
+      "required": [
+        "code",
+        "templates",
+        "texts"
+      ],
+      "type": "object"
     },
     "IrLocalSlot": {
       "description": "Station-private `local` state slot.",
@@ -3156,6 +3202,53 @@
       ],
       "type": "object"
     },
+    "IrTextPart": {
+      "description": "Piece of a translated text with values.",
+      "oneOf": [
+        {
+          "description": "Literal text.",
+          "properties": {
+            "part": {
+              "enum": [
+                "lit"
+              ],
+              "type": "string"
+            },
+            "text": {
+              "description": "The text.",
+              "type": "string"
+            }
+          },
+          "required": [
+            "part",
+            "text"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "A value of the text.",
+          "properties": {
+            "index": {
+              "description": "Which one, from 0 in the order of the text.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            },
+            "part": {
+              "enum": [
+                "value"
+              ],
+              "type": "string"
+            }
+          },
+          "required": [
+            "index",
+            "part"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "IrTrigger": {
       "description": "Resolved event trigger source.",
       "oneOf": [
@@ -3832,6 +3925,13 @@
       "format": "uint32",
       "minimum": 0.0,
       "type": "integer"
+    },
+    "languages": {
+      "description": "Translations of the texts the app shows (`language th { … }`, A-68). Left out of the JSON when there are none, so apps without them keep their digests.",
+      "items": {
+        "$ref": "#/definitions/IrLanguage"
+      },
+      "type": "array"
     },
     "requires": {
       "allOf": [

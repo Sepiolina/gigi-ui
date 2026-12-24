@@ -26,8 +26,10 @@ export interface AlertView {
   readonly message: string;
   /** Lower-case `Tone` variant (`info`, `warn`, `danger`, …). */
   readonly tone: string;
-  /** Texts of its buttons; empty for `unlock`. */
+  /** Its buttons as the app names them, which is what `ask` answers; empty for `unlock`. */
   readonly buttons: readonly string[];
+  /** The buttons as the operator reads them, in the language of the screen (A-68). */
+  readonly labels: readonly string[];
   /** How long the button must be held (`hold` only, else 0). */
   readonly holdMs: number;
   /** The button is being held right now. */
@@ -86,8 +88,9 @@ export class AlertQueue {
   /**
    * Shows a popup. Resolves with the pressed button's text (`ask`), the code (`unlock`) or `null`
    * when it closes, and with `null` when `signal` aborts: its event stopped, so it goes away.
+   * `seen` has the arguments in the language of the screen, and `ok` its word for OK.
    */
-  open(kind: AlertKind, args: readonly RuntimeValue[], signal: AbortSignal): Promise<RuntimeValue> {
+  open(kind: AlertKind, args: readonly RuntimeValue[], signal: AbortSignal, seen: readonly RuntimeValue[] = args, ok = "OK"): Promise<RuntimeValue> {
     if (signal.aborted) return Promise.resolve(null);
     const codes = kind === "unlock" ? texts(args[2]) : [];
     let shown: AlertKind = kind;
@@ -97,8 +100,10 @@ export class AlertQueue {
       this.onNoCode();
     }
     const last = args[kind === "show" ? 2 : 3];
-    const named = kind === "ask" ? texts(args[2]) : kind === "hold" ? texts([args[2] ?? ""]) : [];
+    const names = (from: readonly RuntimeValue[]): string[] => (kind === "ask" ? texts(from[2]) : kind === "hold" ? texts([from[2] ?? ""]) : []);
+    const named = names(args);
     const buttons = shown === "unlock" ? [] : named.length ? named : ["OK"];
+    const labels = shown === "unlock" ? [] : named.length ? names(seen) : [ok];
     return new Promise((resolve) => {
       const onAbort = (): void => entry.close(null);
       const entry: Entry = {
@@ -106,10 +111,11 @@ export class AlertQueue {
         view: {
           id: this.nextId++,
           kind: shown,
-          title: formatValue(args[0] ?? ""),
-          message: formatValue(args[1] ?? ""),
+          title: formatValue(seen[0] ?? ""),
+          message: formatValue(seen[1] ?? ""),
           tone: last !== undefined && isBuiltinEnumValue(last) ? last.variant.toLowerCase() : DEFAULT_TONE[kind],
           buttons,
+          labels: labels.length === buttons.length ? labels : buttons,
           holdMs: shown === "hold" ? ALERT_HOLD_MS : 0,
           holding: false,
           note: null,

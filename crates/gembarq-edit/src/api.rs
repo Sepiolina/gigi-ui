@@ -146,6 +146,15 @@ pub struct EndpointSpec {
     pub settings: Vec<PropSpec>,
 }
 
+/// A translation to write, or to take out with `translation: null` (A-68).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct TranslationSpec {
+    /// Key of the text, from the view.
+    pub key: String,
+    /// The translation as typed: `{1}` is a value of the text, other braces are themselves.
+    pub translation: Option<String>,
+}
+
 /// Concurrency policy of an event.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct PolicySpec {
@@ -321,6 +330,14 @@ pub enum EditCommand {
         #[serde(default)]
         api_settings: Vec<SettingSpec>,
     },
+    /// Write translations into one language (A-68); its block is made when there is none.
+    #[serde(rename_all = "camelCase")]
+    SetTranslations {
+        /// Language code (`th`, `pt-BR`).
+        language: String,
+        /// The texts to change; the others stay.
+        texts: Vec<TranslationSpec>,
+    },
     /// Insert an event into a scope's event sheet.
     #[serde(rename_all = "camelCase")]
     InsertEvent {
@@ -427,6 +444,7 @@ impl EditCommand {
             Self::UpsertBehavior { behavior, .. } => format!("Edit behavior {}", behavior.name),
             Self::UpsertApi { api, .. } => format!("Edit connection {}", api.name),
             Self::UpsertEndpoint { endpoint, .. } => format!("Edit request {}", endpoint.name),
+            Self::SetTranslations { language, .. } => format!("Translate into {language}"),
             Self::InsertEvent { event, .. } => format!("Insert event {}", event.trigger_src),
             Self::InsertStmt { .. } => "Insert action".into(),
             Self::ReplaceStmt { .. } => "Edit action".into(),

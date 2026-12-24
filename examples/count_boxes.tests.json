@@ -1,0 +1,25 @@
+{
+  "tests": [
+    {
+      "name": "Good boxes are counted",
+      "steps": [
+        { "press": "Count a good box" },
+        { "press": "Count a good box" },
+        { "see": "2 of 40 boxes" },
+        { "press": "Take one back" },
+        { "value": "local.good", "is": 1 }
+      ]
+    },
+    {
+      "name": "A bad box is put on hold",
+      "steps": [
+        { "choose": "Wrong label", "in": "What is wrong with the box?" },
+        { "press": "Hold this box" },
+        { "see": "Wrong label. Put it on the red pallet." },
+        { "press": "Hold it" },
+        { "see": "A box is on hold" },
+        { "value": "local.held", "is": 1 }
+      ]
+    }
+  ]
+}

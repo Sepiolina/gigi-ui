@@ -33,6 +33,7 @@ pub(crate) fn source_file(p: &mut Parser<'_>) {
             SyntaxKind::BEHAVIORS_KW => decls::behaviors_block(p),
             SyntaxKind::EVENTS_KW => events::events_block(p),
             SyntaxKind::STATION_KW => decls::station_decl(p),
+            SyntaxKind::IDENT if p.at_contextual("language") => decls::language_decl(p),
             SyntaxKind::APP_KW => {
                 p.error("duplicate 'app' header");
                 app_header(p);

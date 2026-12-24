@@ -137,6 +137,12 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
 **Add a widget prop.** Add it to the widget in `widgets.json` with a `doc` line (Studio shows it as
 help), then do step 3 above.
 
+A prop whose text operators read also needs `"shown": true`, or it cannot be translated (A-68).
+
+**Add a language to Gembarq's own texts** ("Browse…", "Hold for 3 seconds"). Add one catalog to
+`CATALOGS` in `packages/runtime-core/src/builtin-texts.ts`; `tsc` names the texts that are missing.
+A new text of Gembarq's own on an operator's screen goes through `say("…")` and into every catalog.
+
 **Add a function** (such as `find`).
 1. Add it to `crates/gembarq-behaviors/descriptors/functions.json` with a `doc` line, `words`, and
    `host_capabilities` so that older Instancers refuse apps that use it.

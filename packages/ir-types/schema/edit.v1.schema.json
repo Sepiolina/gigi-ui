@@ -255,6 +255,13 @@
             "null"
           ]
         },
+        "language": {
+          "description": "Language the app is written in (`language = \"…\"`), without quotes (A-68).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "nameSrc": {
           "description": "App name source (quoted).",
           "type": "string"
@@ -1062,6 +1069,34 @@
               "enum": [
                 "upsert_endpoint"
               ]
+            }
+          }
+        },
+        {
+          "description": "Write translations into one language (A-68); its block is made when there is none.",
+          "type": "object",
+          "required": [
+            "kind",
+            "language",
+            "texts"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "set_translations"
+              ]
+            },
+            "language": {
+              "description": "Language code (`th`, `pt-BR`).",
+              "type": "string"
+            },
+            "texts": {
+              "description": "The texts to change; the others stay.",
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/TranslationSpec"
+              }
             }
           }
         },
@@ -2537,6 +2572,27 @@
         }
       }
     },
+    "LanguageView": {
+      "description": "Translations into one language.",
+      "type": "object",
+      "required": [
+        "code",
+        "texts"
+      ],
+      "properties": {
+        "code": {
+          "description": "Language code (`th`, `pt-BR`).",
+          "type": "string"
+        },
+        "texts": {
+          "description": "Translated texts in file order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TranslationView"
+          }
+        }
+      }
+    },
     "NamedView": {
       "description": "A named declaration with only a source body.",
       "type": "object",
@@ -3853,6 +3909,36 @@
         }
       ]
     },
+    "TextView": {
+      "description": "A text operators can read.",
+      "type": "object",
+      "required": [
+        "key",
+        "needed",
+        "text"
+      ],
+      "properties": {
+        "key": {
+          "description": "What its translations are found by.",
+          "type": "string"
+        },
+        "needed": {
+          "description": "A language is complete only with this text. Codes, and texts that are kept in a value first, may do without.",
+          "type": "boolean"
+        },
+        "station": {
+          "description": "The first screen that shows it; none for messages of the whole app.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The text to read, with `{1}`, `{2}` for its values.",
+          "type": "string"
+        }
+      }
+    },
     "TokenLegend": {
       "description": "Token legend for [`Snapshot::semantic_tokens`].",
       "type": "object",
@@ -3874,6 +3960,49 @@
           "items": {
             "type": "string"
           }
+        }
+      }
+    },
+    "TranslationSpec": {
+      "description": "A translation to write, or to take out with `translation: null` (A-68).",
+      "type": "object",
+      "required": [
+        "key"
+      ],
+      "properties": {
+        "key": {
+          "description": "Key of the text, from the view.",
+          "type": "string"
+        },
+        "translation": {
+          "description": "The translation as typed: `{1}` is a value of the text, other braces are themselves.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "TranslationView": {
+      "description": "One translated text.",
+      "type": "object",
+      "required": [
+        "key",
+        "text",
+        "translation"
+      ],
+      "properties": {
+        "key": {
+          "description": "The text, as in [`TextView::key`].",
+          "type": "string"
+        },
+        "text": {
+          "description": "The text to read, as in [`TextView::text`].",
+          "type": "string"
+        },
+        "translation": {
+          "description": "The translation as people type it: `{1}` is a value, other braces are themselves.",
+          "type": "string"
         }
       }
     },
@@ -3948,11 +4077,25 @@
             "$ref": "#/definitions/FieldView"
           }
         },
+        "languages": {
+          "description": "Translations, one per language (A-68).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/LanguageView"
+          }
+        },
         "stations": {
           "description": "Stations in file order.",
           "type": "array",
           "items": {
             "$ref": "#/definitions/StationView"
+          }
+        },
+        "texts": {
+          "description": "Every text operators can read (A-68).",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TextView"
           }
         },
         "types": {

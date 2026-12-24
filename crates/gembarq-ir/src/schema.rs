@@ -22,6 +22,10 @@ pub struct IrApp {
     pub app: IrAppMeta,
     /// Required behaviors and host capabilities inferred from the application.
     pub requires: IrRequires,
+    /// Translations of the texts the app shows (`language th { … }`, A-68). Left out of the JSON
+    /// when there are none, so apps without them keep their digests.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub languages: Vec<IrLanguage>,
     /// Declared `config` fields.
     pub config: Vec<IrConfigField>,
     /// Declared user `type` aliases (indexed by `id`).
@@ -51,8 +55,38 @@ pub struct IrAppMeta {
     pub lang: u32,
     /// Name of the app's look (`midnight`, `paper`, …), a built-in theme from `themes.json`.
     pub theme: Option<String>,
+    /// Language the app is written in (`language = "th"`, A-68); English when it is not given.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     /// Station ID entered automatically after `app.start`.
     pub start_station: u32,
+}
+
+/// Translations into one language (A-68).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct IrLanguage {
+    /// Language code (`th`, `pt-BR`).
+    pub code: String,
+    /// Texts without values, by the text as the app shows it.
+    pub texts: BTreeMap<String, String>,
+    /// Texts with values, by [`IrExpr::Interp`]'s `key`.
+    pub templates: BTreeMap<String, Vec<IrTextPart>>,
+}
+
+/// Piece of a translated text with values.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "part", rename_all = "snake_case")]
+pub enum IrTextPart {
+    /// Literal text.
+    Lit {
+        /// The text.
+        text: String,
+    },
+    /// A value of the text.
+    Value {
+        /// Which one, from 0 in the order of the text.
+        index: u32,
+    },
 }
 
 /// Runtime and host capability requirements inferred during compilation.
@@ -969,6 +1003,9 @@ pub enum IrExpr {
     Interp {
         /// Ordered literal and expression parts.
         parts: Vec<IrInterpPart>,
+        /// Finds the translations of the text (A-68). Only given when it has one.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
     },
     /// Await an HTTP endpoint call (`await Mes.scan(...)`).
     AwaitEndpoint {

@@ -192,4 +192,22 @@ describe("Instancer shell", () => {
     await waitFor(() => expect(host.bootCalls).toBe(2));
     expect(host.logEntries.some((e) => e.op === "scope_close" && e.scopeId === "app")).toBe(true);
   });
+
+  it("starts in the language of the PC, and an update keeps the one an operator picked (A-68)", async () => {
+    const host = new InstancerFakeHost();
+    const thai: BootInfo = { ...info("dev_signed", "share offline"), ir: goldenIr("count_boxes.snap"), configView: {}, language: "th-TH" };
+    host.boots = [{ ok: true, info: thai }];
+    render(Instancer, { props: { host, reloadIdleMs: 0, frame: fakeFrame().frame } });
+    expect(await screen.findByRole("button", { name: "นับกล่องที่ดี" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "ปิด" })).toBeTruthy();
+    expect(screen.getByTestId("instancer-bar").textContent).toContain("แพ็กเกจล่าสุด");
+
+    await fireEvent.click(screen.getByRole("button", { name: "English" }));
+    expect(await screen.findByRole("button", { name: "Count a good box" })).toBeTruthy();
+    expect(screen.getByTestId("instancer-bar").textContent).toContain("last cached package");
+    await waitFor(() => expect(host.onUpdate).not.toBeNull());
+    host.onUpdate!({ kind: "update_available", version: "1.1.0", sequence: 2 });
+    await waitFor(() => expect(host.bootCalls).toBe(2), { timeout: 3000 });
+    expect(await screen.findByRole("button", { name: "Count a good box" })).toBeTruthy();
+  });
 });

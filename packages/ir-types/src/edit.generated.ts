@@ -151,6 +151,17 @@ export type EditCommand =
       kind: "upsert_endpoint";
     }
   | {
+      kind: "set_translations";
+      /**
+       * Language code (`th`, `pt-BR`).
+       */
+      language: string;
+      /**
+       * The texts to change; the others stay.
+       */
+      texts: TranslationSpec[];
+    }
+  | {
       /**
        * The event.
        */
@@ -793,6 +804,22 @@ export interface ParamSpec {
   wire?: string | null;
 }
 /**
+ * A translation to write, or to take out with `translation: null` (A-68).
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "TranslationSpec".
+ */
+export interface TranslationSpec {
+  /**
+   * Key of the text, from the view.
+   */
+  key: string;
+  /**
+   * The translation as typed: `{1}` is a value of the text, other braces are themselves.
+   */
+  translation?: string | null;
+}
+/**
  * An event to insert.
  *
  * This interface was referenced by `EditContract`'s JSON-Schema
@@ -1010,9 +1037,17 @@ export interface ViewModel {
    */
   globals: FieldView[];
   /**
+   * Translations, one per language (A-68).
+   */
+  languages?: LanguageView[];
+  /**
    * Stations in file order.
    */
   stations: StationView[];
+  /**
+   * Every text operators can read (A-68).
+   */
+  texts?: TextView[];
   /**
    * Type aliases.
    */
@@ -1157,6 +1192,10 @@ export interface AppView {
    * `///` description written above it, without the markers (A-35).
    */
   doc?: string | null;
+  /**
+   * Language the app is written in (`language = "…"`), without quotes (A-68).
+   */
+  language?: string | null;
   /**
    * App name source (quoted).
    */
@@ -1407,6 +1446,42 @@ export interface BranchView {
   span: Span;
 }
 /**
+ * Translations into one language.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "LanguageView".
+ */
+export interface LanguageView {
+  /**
+   * Language code (`th`, `pt-BR`).
+   */
+  code: string;
+  /**
+   * Translated texts in file order.
+   */
+  texts: TranslationView[];
+}
+/**
+ * One translated text.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "TranslationView".
+ */
+export interface TranslationView {
+  /**
+   * The text, as in [`TextView::key`].
+   */
+  key: string;
+  /**
+   * The text to read, as in [`TextView::text`].
+   */
+  text: string;
+  /**
+   * The translation as people type it: `{1}` is a value, other braces are themselves.
+   */
+  translation: string;
+}
+/**
  * Station.
  *
  * This interface was referenced by `EditContract`'s JSON-Schema
@@ -1485,6 +1560,30 @@ export interface WidgetView {
    * Span.
    */
   span: Span;
+}
+/**
+ * A text operators can read.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "TextView".
+ */
+export interface TextView {
+  /**
+   * What its translations are found by.
+   */
+  key: string;
+  /**
+   * A language is complete only with this text. Codes, and texts that are kept in a value first, may do without.
+   */
+  needed: boolean;
+  /**
+   * The first screen that shows it; none for messages of the whole app.
+   */
+  station?: string | null;
+  /**
+   * The text to read, with `{1}`, `{2}` for its values.
+   */
+  text: string;
 }
 /**
  * A named declaration with only a source body.

@@ -42,6 +42,7 @@ const TEXTS_OF: Readonly<Record<string, readonly string[]>> = {
   Panel: ["title"],
   ProgressBar: ["label"],
   Image: ["alt"],
+  LanguagePicker: ["label"],
   ...LABEL_OF,
 };
 

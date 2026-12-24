@@ -15,6 +15,8 @@ export interface PropDescriptor {
   /** Smallest and largest number that make sense; milliseconds for a Duration. */
   readonly min?: number;
   readonly max?: number;
+  /** Operators read it, so it can be translated (A-68). */
+  readonly shown?: boolean;
   /** One-line help Studio shows next to the setting (A-33). */
   readonly doc?: string;
 }
@@ -24,6 +26,8 @@ export interface ParamDescriptor {
   readonly ty: string;
   /** May be left out of a call (A-54). */
   readonly optional?: boolean;
+  /** Operators read it, so it can be translated (A-68). */
+  readonly shown?: boolean;
 }
 
 export interface TriggerDescriptor {
@@ -154,15 +158,18 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "title",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "message",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "buttons",
-              "ty": "List<String>"
+              "ty": "List<String>",
+              "shown": true
             },
             {
               "name": "tone",
@@ -179,15 +186,18 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "title",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "message",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "button",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "tone",
@@ -204,11 +214,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "title",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "message",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "tone",
@@ -225,11 +237,13 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "title",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "message",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             },
             {
               "name": "codes",
@@ -1190,7 +1204,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "msg",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             }
           ],
           "variadic": false,
@@ -1202,7 +1217,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "msg",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             }
           ],
           "variadic": false,
@@ -1214,7 +1230,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "msg",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             }
           ],
           "variadic": false,
@@ -1226,7 +1243,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "args": [
             {
               "name": "msg",
-              "ty": "String"
+              "ty": "String",
+              "shown": true
             }
           ],
           "variadic": false,
@@ -1288,6 +1306,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Short label, such as a status."
         }
       },
@@ -1317,6 +1336,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Label on the button."
         },
         "variant": {
@@ -1358,6 +1378,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Column heading."
         },
         "value": {
@@ -1365,6 +1386,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "What the cell shows, using row: row.serial or \"{row.qty} pcs\"."
         },
         "width": {
@@ -1451,6 +1473,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text shown inside the drop area."
         },
         "multiple": {
@@ -1499,6 +1522,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text shown with the field."
         },
         "placeholder": {
@@ -1506,6 +1530,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text shown while no file is picked."
         }
       },
@@ -1561,6 +1586,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text shown when there are no files."
         },
         "fill": {
@@ -1779,6 +1805,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text shown with the field."
         }
       },
@@ -1853,6 +1880,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "The heading text. Use {braces} to show values."
         }
       },
@@ -1868,6 +1896,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text read out when the picture cannot be seen."
         },
         "fill": {
@@ -1912,10 +1941,30 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Rows of { label, value } shown as a two-column list."
         }
       },
       "triggers": {}
+    },
+    "LanguagePicker": {
+      "kind": "LanguagePicker",
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "label": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "shown": true,
+          "doc": "Text shown with the buttons."
+        }
+      },
+      "triggers": {},
+      "noun": {
+        "word": "language picker"
+      }
     },
     "LogView": {
       "kind": "LogView",
@@ -1999,6 +2048,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Help text under the field."
         },
         "keep_value": {
@@ -2013,6 +2063,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Label above the field."
         },
         "max": {
@@ -2081,6 +2132,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Heading shown at the top of the panel."
         }
       },
@@ -2195,6 +2247,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text shown with the bar."
         },
         "max": {
@@ -2245,6 +2298,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Label above the list."
         },
         "options": {
@@ -2252,6 +2306,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "The choices, such as [\"L01\", \"L02\"]."
         }
       },
@@ -2306,6 +2361,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "The message. Pair it with tone for colour."
         }
       },
@@ -2328,6 +2384,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Text on the tab."
         }
       },
@@ -2393,6 +2450,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": true,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "The text. Use {braces} to show values."
         }
       },
@@ -2429,6 +2487,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Help text under the field."
         },
         "keep_value": {
@@ -2443,6 +2502,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Label above the field."
         },
         "max_length": {
@@ -2465,6 +2525,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Grey hint inside the empty field."
         },
         "readonly": {
@@ -2532,6 +2593,7 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "required": false,
           "default": null,
           "writes": false,
+          "shown": true,
           "doc": "Label beside the switch."
         }
       },

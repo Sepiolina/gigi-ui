@@ -51,17 +51,23 @@
     return String(idx);
   }
 
-  /** Titles and cells may use values of the screen, so they are worked out again at every change. */
+  /** Settings and cells may use values of the screen, so they are worked out again at every change. */
   function shown(col: IrWidget, prop: string): RuntimeValue | undefined {
     void rev;
     const expr = col.props[prop];
     return expr ? runtime.evalPureExpr(expr) : undefined;
   }
 
+  function title(col: IrWidget): string {
+    void rev;
+    const expr = col.props["title"];
+    return expr ? asText(runtime.evalText(expr)) : "";
+  }
+
   function cell(col: IrWidget, prop: string, row: RuntimeValue): RuntimeValue | undefined {
     void rev;
     const expr = col.props[prop];
-    return expr ? runtime.evalExprWithRow(expr, row) : undefined;
+    return expr ? (prop === "value" ? runtime.evalTextWithRow(expr, row) : runtime.evalExprWithRow(expr, row)) : undefined;
   }
 
   function alignStyle(col: IrWidget): string {
@@ -92,9 +98,8 @@
     <thead>
       <tr>
         {#each columns as col (col.id)}
-          {@const title = asText(shown(col, "title"))}
           {@const width = asNumber(shown(col, "width"), 0)}
-          <th style={`${alignStyle(col)}${width > 0 ? `width:calc(${width}px * var(--gembarq-scale));` : ""}` || undefined}>{title}</th>
+          <th style={`${alignStyle(col)}${width > 0 ? `width:calc(${width}px * var(--gembarq-scale));` : ""}` || undefined}>{title(col)}</th>
         {/each}
       </tr>
     </thead>

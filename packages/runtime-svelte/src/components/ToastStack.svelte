@@ -1,12 +1,15 @@
 <script lang="ts">
   import type { ToastMessage } from "@gembarq/runtime-core";
 
+  import type { Say } from "../widget-utils.js";
+
   interface Props {
     toasts: readonly ToastMessage[];
+    say: Say;
     onDismiss: (id: number) => void;
   }
 
-  let { toasts, onDismiss }: Props = $props();
+  let { toasts, say, onDismiss }: Props = $props();
 
   // RFC-001 §10.8: max 3 visible toasts, icon + color severity (not color alone).
   let visibleToasts = $derived(toasts.slice(-3));
@@ -26,7 +29,7 @@
 </script>
 
 {#if visibleToasts.length > 0}
-  <div class="gembarq-toast-stack" role="region" aria-label="Notifications">
+  <div class="gembarq-toast-stack" role="region" aria-label={say("Notifications")}>
     {#each visibleToasts as toast (toast.id)}
       <div
         class="gembarq-toast"
@@ -38,7 +41,7 @@
         <button
           type="button"
           class="gembarq-toast-dismiss"
-          aria-label="Dismiss notification"
+          aria-label={say("Dismiss notification")}
           onclick={() => onDismiss(toast.id)}
         >
           ×

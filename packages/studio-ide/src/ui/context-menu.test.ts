@@ -63,7 +63,7 @@ describe.runIf(wasmAvailable)("the outline's menu (A-67)", () => {
     const calls: string[] = [];
     const log = (name: string) => (...args: unknown[]) => void calls.push(`${name} ${args.filter((x) => typeof x !== "object").join(" ")}`.trim());
     const act = (readOnly: boolean): OutlineActions => ({
-      readOnly, showScreen: log("screen"), showEvent: log("event"), openPieceEvent: log("piece"), copyPiece: log("copy"), add: log("add"),
+      readOnly, showScreen: log("screen"), showEvent: log("event"), openPieceEvent: log("piece"), translate: log("translate"), copyPiece: log("copy"), add: log("add"),
       addScreen: log("addScreen"), connect: log("connect"), rename: log("rename"), move: log("move"), showCode: log("code"), remove: log("remove"),
     });
     const all: OutlineItem[] = [];
@@ -76,7 +76,7 @@ describe.runIf(wasmAvailable)("the outline's menu (A-67)", () => {
     expect(kinds.get("event")).toEqual(["Open in the Event Sheet", "Move up", "Move down", "Show in the code", "Delete event"]);
     expect(kinds.get("api")).toEqual(["Add a request…", "Change server…", "Rename…", "Show in the code", "Delete"]);
     expect(kinds.get("request")).toEqual(["Change request…", "Rename…", "Show in the code", "Delete"]);
-    expect(kinds.get("app")).toEqual(["Show in the code"]);
+    expect(kinds.get("app")).toEqual(["Languages…", "Show in the code"]);
     for (const o of all.filter((x) => x.path)) {
       expect(rows(o).some((r) => r.label === "Show in the code"), o.label).toBe(true);
       // Without a readable text nothing can be changed; looking still works.

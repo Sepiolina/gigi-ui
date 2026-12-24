@@ -22,6 +22,7 @@ mod engine;
 pub mod flow;
 mod format;
 mod how_to_use;
+pub mod languages;
 mod ops;
 pub mod path;
 mod snippet;
@@ -34,7 +35,7 @@ pub use crate::api::{
     ApiSpec, Applied, BehaviorSpec, CommandResult, DiagnosticView, EditCommand, EndpointSpec,
     EventSpec, NodeRef, ParamSpec, PolicyKind, PolicySpec, PropSpec, RejectReason, Rejected, Scope,
     ScopeKeyword, SettingSpec, Snapshot, Span, StateFieldSpec, SymbolInfo, SymbolRef, TextApplied,
-    TextResult, TokenLegend, WidgetSpec, edit_json_schema_pretty,
+    TextResult, TokenLegend, TranslationSpec, WidgetSpec, edit_json_schema_pretty,
 };
 pub use crate::app_tests::{AppTest, AppTests, TestStep, TestStepKind, read_tests};
 pub use crate::diagram::{Diagram, DiagramRef};

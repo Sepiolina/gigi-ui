@@ -7,7 +7,8 @@ use common::{URI, base, engine_with, r, run};
 use gembarq_edit::{
     ApiSpec, BehaviorSpec, CommandResult, EditCommand, EndpointSpec, Engine, EventSpec,
     OffsetEncoding, ParamSpec, PolicyKind, PolicySpec, PropSpec, RejectReason, Scope, ScopeKeyword,
-    SettingSpec, Span, StateFieldSpec, SymbolRef, TextEdit, TextResult, WidgetSpec,
+    SettingSpec, Span, StateFieldSpec, SymbolRef, TextEdit, TextResult, TranslationSpec,
+    WidgetSpec,
 };
 
 fn snapshot(name: &str, body: &str) {
@@ -1378,4 +1379,70 @@ fn set_prop_sets_changes_and_removes_the_theme() {
     }
     let out = set(&mut e, Some("Tone.Info"));
     assert!(out.contains("a theme is a name in quotes"), "{out}");
+}
+
+/// A-68: translations are added, changed and taken out line by line, and comments stay.
+#[test]
+fn set_translations_writes_one_language() {
+    let set = |e: &mut Engine, language: &str, texts: &[(&str, Option<&str>)]| {
+        let texts = texts
+            .iter()
+            .map(|(key, t)| TranslationSpec {
+                key: (*key).into(),
+                translation: t.map(Into::into),
+            })
+            .collect();
+        let language = language.into();
+        run(e, EditCommand::SetTranslations { language, texts })
+    };
+    let start = "app \"A\" version \"0.1.0\" start Main\n\nstation Main {\n  local { n: Int = 0 }\n  layout {\n    Text(text: \"Part {local.n}\")\n    Text(text: \"Go\")\n  }\n}\n";
+    let mut e = engine_with(start);
+    let snap = e.snapshot(URI).unwrap();
+    let keys: Vec<_> = snap.view.texts.iter().map(|t| t.key.as_str()).collect();
+    assert_eq!(keys, ["Part {1}", "Go"]);
+
+    let out = set(&mut e, "pt-BR", &[("Go", Some("Vá \"já\" {x}"))]);
+    assert!(out.ends_with("select: language:pt-BR\n"), "{out}");
+    assert!(
+        e.text(URI)
+            .unwrap()
+            .ends_with("}\n\nlanguage pt_BR {\n  \"Go\" = \"Vá \\\"já\\\" {{x}}\"\n}\n"),
+        "{}",
+        e.text(URI).unwrap()
+    );
+    let view = e.snapshot(URI).unwrap().view.clone();
+    assert_eq!(view.languages[0].code, "pt-BR");
+    assert_eq!(view.languages[0].texts[0].translation, "Vá \"já\" {x}");
+
+    // A comment above a line stays when the line changes, and the order of the file too.
+    let src = format!(
+        "{start}\nlanguage th {{\n  // Short, it is on a button.\n  \"Go\" = \"ไป\"\n  \"Old\" = \"เก่า\"\n}}\n"
+    );
+    let mut e = engine_with(&src);
+    set(
+        &mut e,
+        "th",
+        &[
+            ("Old", None),
+            ("Part {1}", Some("ชิ้น {1}")),
+            ("Go", Some("ไปเลย")),
+        ],
+    );
+    assert!(
+        e.text(URI).unwrap().ends_with(
+            "language th {\n  // Short, it is on a button.\n  \"Go\" = \"ไปเลย\"\n  \"Part {1}\" = \"ชิ้น {1}\"\n}\n"
+        ),
+        "{}",
+        e.text(URI).unwrap()
+    );
+
+    // A language that is new and has no texts yet, and taking one out.
+    set(&mut e, "de", &[]);
+    assert!(e.text(URI).unwrap().contains("language de {}\n"));
+    let v = e.version(URI).unwrap();
+    let node = r("language:de", v);
+    run(&mut e, EditCommand::DeleteNode { node });
+    assert!(!e.text(URI).unwrap().contains("language de"));
+    let out = set(&mut e, "not a language", &[]);
+    assert!(out.starts_with("rejected"), "{out}");
 }

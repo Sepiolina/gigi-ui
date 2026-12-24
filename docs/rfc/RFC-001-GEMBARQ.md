@@ -335,10 +335,14 @@ This keeps one-statement-per-line text readable without semicolons. It also remo
 File            = AppHeader , { Item } , EOF ;
 
 AppHeader       = "app" , STRING , "version" , STRING , "start" , IDENT , [ MetaBlock ] ;
-MetaBlock       = "{" , { IDENT , "=" , Literal , Terminator } , "}" ;   (* lang = 1, theme = "industrial-dark" *)
+MetaBlock       = "{" , { IDENT , "=" , Literal , Terminator } , "}" ;   (* lang = 1, theme = "industrial-dark", language = "en" *)
 
 Item            = EnumDecl | TypeDecl | ConfigBlock | GlobalBlock | ApiDecl
-                | BehaviorsBlock | EventsBlock | StationDecl ;            (* top-level behaviors/events = app scope *)
+                | BehaviorsBlock | EventsBlock | StationDecl              (* top-level behaviors/events = app scope *)
+                | LanguageBlock ;
+
+(* ---------- Translations (A-68, §6.10) ---------- *)
+LanguageBlock   = "language" , IDENT , "{" , { STRING , "=" , STRING , Terminator } , "}" ;   (* language th { "Save" = "…" } *)
 
 (* ---------- Types ---------- *)
 EnumDecl        = "enum" , IDENT , "{" , Variant , { "," , Variant } , [ "," ] , "}" ;
@@ -617,6 +621,29 @@ Testers and older machines write text. These functions check it and pull values 
 - **W2056:** a pattern that reads like a file-name wildcard (`"SN-*"`). The help names `like`.
 - **Time.** An operator's screen must not stand still because of an unlucky text. The runtime has its own matcher (`runtime-core/src/pattern.ts`) that follows all ways through a pattern at the same time, so its time grows with the length of the text only, never with 2ⁿ as a backtracking `RegExp` can. It gives the same answers as `RegExp` with the flags `um`; a test compares them on 24,000 random cases. Lists of words use Aho-Corasick (`word-finder.ts`): one pass over the text, whatever the number of words.
 - **Capability.** An app that uses a function of this table requires the host capability `text`, so an older Instancer refuses it with a reason instead of failing later. The functions from before A-62 ask for nothing, and the IR of existing apps is unchanged.
+
+### 6.10 Languages (A-68)
+
+An app is written in one language, its **main language**, and can hold translations of its texts:
+
+```gembarq
+app "Count Boxes" version "0.1.0" start Counting {
+  language = "en"
+}
+
+language th {
+  "Hold this box" = "กักกล่องนี้"
+  "{1} of {2} boxes" = "{1} จาก {2} กล่อง"
+}
+```
+
+- **The text itself is the name of a translation.** There are no keys to invent, and the app stays readable. `{1}`, `{2}` stand for the values in the text, in their order; a translation may put them in another order. The code is written as `en`, `th` or `pt_BR` (`_` in the file, `pt-BR` everywhere else).
+- **What is translated:** every text an operator sees, which is the text of widgets, titles, choices, tables, popups and messages. A setting that shows text carries `shown` in the descriptors, and only those are looked at. Text that a value holds is looked up when it is drawn, so `local.last` in a banner is shown in Thai while the app goes on comparing and sending the main text. A value that comes from a server or a file is looked up too when the whole of it is the name of a translation, so `"RELEASED" = "…"` works; anything else is shown as it is.
+- **What is not:** `log.*` lines, requests, saved records, comparisons, the text of `LogView` and files. They are the same in every language. `alert.ask` gives the main text of the button that was pressed, so `match` keeps working.
+- **E2058** (error): a language that is written twice or is the main one, a code that is not a language, a text translated twice, a translation with a value the text does not have. **W2059**: texts that have no translation or an empty one; they are shown in the main language. **W2060**: a translation that no text of the app uses.
+- **IR.** `languages` and `app.language` are there only when the app has them, and so is the `key` of a text with values. The digests of apps without translations do not change. An app with translations requires the host capability `languages`, so an older Instancer refuses it with a reason.
+
+**Which language an operator sees**, first match wins: the one picked with a `LanguagePicker` widget (kept until the app is started again, also when a new package arrives), `language` in `instancer.toml` (§10.11), the main language of the app. `pt-PT` falls back to another `pt`. Gembarq's own texts ("Browse…", "Yesterday", the words of popups) come in English and Thai (`runtime-core/src/builtin-texts.ts`) and follow the language of the app; in an app without translations they follow the PC. In a language that Gembarq does not know they are English. The boot error screen is for administrators and stays English.
 
 ---
 
@@ -954,6 +981,7 @@ While the text has parse errors, the visual panes show the **last good snapshot 
 - **Popups** (A-54): the action list offers **Show a popup with an OK button**, **Ask with a popup and buttons**, **Show an alert that is hard to close** and **Show an alert that needs a code** (§9.12). Each is a fill-in form: how it closes, its colour, title, message and buttons. An ask has one row per button in the sheet ("If “Scrap it” is pressed"); renaming a button renames its row, and adding or dropping a button adds or drops one. In Preview popups work as on a client PC, simulated scans included.
 - **Looks and colours** (A-55): **Look** in the Layout toolbar (and in the Inspector of the app) shows every theme (§10.8) as a small picture, grouped by colour and then by style (A-59); one press changes the app's `theme`, and the standard look removes the line. The quick bar of a widget that has a `tone` offers its colours as dots.
 - **Studio's own look** (A-55): **Appearance** in the top bar has Light, Dark and Automatic, and seven colours. They are kept on this computer and never touch the app being made.
+- **Languages** (A-68): **File → Languages…** shows every text of the app next to its translation, grouped by screen, and says how many are missing. Enter keeps a translation and goes to the next text. A translation that drops or invents a value is refused there. **Add a language** offers the usual ones and takes any other code. Words that only a server or a file knows are added at the bottom. **Translate…** in the right-click menu of a piece shows its texts only. The Preview has a choice of language in the Simulator, and Publish says when texts are missing.
 - **Right-click menus** (A-67): a right-click on something, or Shift+F10 or the menu key when it has the focus, shows what can be done with it. The menu names the thing in its first line, marks it, and stays inside the window. Its rows do what buttons and keys already do.
   - **A piece on the canvas:** what happens when it is used, **Make a copy** (also Ctrl+D), move it (left, right, up or down, as it looks there), pick the box around it, show it in the code, remove it. The empty canvas offers a widget, a screen, the zoom and all screen sizes. The Inspector does not open, so the screen does not move under the menu.
   - **A copy of a piece** stands right after it, with everything in it, under names of its own (`qty` → `qty2`). A box to fill in gets a value of its own, and the rest of the copy uses that value. Events stay with the original. It is one step to undo.
@@ -1162,7 +1190,7 @@ An `alert` call stops its event until the operator has closed the popup. There a
 2. Build the seams from config: `PackageSource`, `TrustVerifier`, `ApiTransport` (+ credential profiles).
 3. `PackageSource.fetch` → `TrustVerifier.verify` (§11.4) → check `requires` (runtime range, behaviors, host capabilities) → resolve `config` keys (missing required key = boot error screen, not a crash).
 4. Build the **network allowlist** from the manifest's declared APIs plus the resolved `base_url`s.
-5. Show the window. The webview loads the bundled runtime (`tauri://` assets). It calls `boot` → `BootInfo { ir, trust: { level, keyIds }, configView, assetsBase, package, stationId, kiosk, transport }`, or a `BootError { stage, message, stationId?, configPath }` that the Instancer shows on an error screen with a Retry button. Package assets (audio, images) are served through a custom URI scheme at `gembarq-asset://localhost/<digest hex>/<path>` (`http://gembarq-asset.localhost/<digest hex>/<path>` on Windows, where WebView2 maps custom schemes to `http://<scheme>.localhost`); a request for another package's digest gets 404 (A-10).
+5. Show the window. The webview loads the bundled runtime (`tauri://` assets). It calls `boot` → `BootInfo { ir, trust: { level, keyIds }, configView, assetsBase, package, stationId, kiosk, transport, language? }`, or a `BootError { stage, message, stationId?, configPath }` that the Instancer shows on an error screen with a Retry button. Package assets (audio, images) are served through a custom URI scheme at `gembarq-asset://localhost/<digest hex>/<path>` (`http://gembarq-asset.localhost/<digest hex>/<path>` on Windows, where WebView2 maps custom schemes to `http://<scheme>.localhost`); a request for another package's digest gets 404 (A-10).
 6. `runtime-core` starts the app scope (`app.start`), then enters the `start` station.
 7. If `trust.level == DevUnsigned`, a persistent **"UNSIGNED DEV PACKAGE"** pill is shown in Instancer chrome. The runtime enforces it and app code cannot hide it.
 
@@ -1352,6 +1380,7 @@ A behavior is **three coordinated artifacts**, versioned together:
 # Windows: %ProgramData%\Gembarq\instancer.toml   Linux: /etc/gembarq/instancer.toml
 instancer_id = "LINE01-ST07"       # this PC; `station_id` (before A-46) is still read
 kiosk      = false
+language   = "th"                           # A-68; optional, the language operators see first
 
 [window]                                    # A-57; optional, the size is ignored in kiosk mode
 width     = 1280                            # the size the program opens with, at least 480 x 360

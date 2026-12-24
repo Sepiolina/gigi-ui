@@ -1811,3 +1811,31 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .prop .pattern-open { grid-column: 1 / -1; justify-self: start; margin-top: 4px; font-size: 12px; }
 .value-field .error { flex-basis: 100%; font-size: 12px; }
 .value-field .mono-input, .fill-form .pattern-dialog .mono-input { font-family: var(--st-mono); }
+
+/* --- Languages (A-68) --- */
+.modal.connect.languages { width: min(860px, 94vw); height: min(760px, 90vh); }
+.languages > p { margin: 0; }
+.lang-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.lang-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.lang-tabs .count { color: var(--st-muted); font-size: 11.5px; }
+.lang-tools { display: flex; align-items: center; gap: 12px; }
+.lang-tools input[type="search"] { width: 220px; }
+.lang-tools label { white-space: nowrap; }
+.tr-list { list-style: none; margin: 0; padding: 0; flex: 1 1 220px; min-height: 160px; overflow: auto; border: 1px solid var(--st-border); border-radius: var(--st-r); }
+.tr-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: start; padding: 6px 10px; border-bottom: 1px solid var(--st-border); }
+.tr-row:last-child { border-bottom: none; }
+.tr-row.open { box-shadow: inset 3px 0 0 var(--st-warn); }
+.tr-text { padding: 5px 0; color: var(--st-fg); white-space: pre-wrap; overflow-wrap: anywhere; }
+.tr-text small { display: block; color: var(--st-muted); font-size: 11px; }
+.tr-field { display: flex; flex-direction: column; gap: 3px; }
+.tr-field input, .tr-add input { width: 100%; font-family: inherit; }
+.tr-trouble { color: var(--st-muted); font-size: 11.5px; }
+.tr-none { padding: 24px; text-align: center; color: var(--st-muted); }
+.lang-help { font-size: 12px; line-height: 1.5; }
+.tr-list.others { min-height: 0; max-height: 150px; }
+.tr-list.others:empty { display: none; }
+.tr-add { display: grid !important; grid-template-columns: 1fr 1fr auto; gap: 8px !important; margin-top: 8px; }
+.lang-empty { flex: 1; display: grid; align-content: center; justify-items: center; text-align: center; gap: 6px; }
+.lang-empty p { margin: 0; max-width: 52ch; line-height: 1.5; }
+.lang-open { justify-content: flex-start; margin-top: 8px; }
+.lang-open span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

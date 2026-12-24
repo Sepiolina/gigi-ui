@@ -83,6 +83,8 @@ export type PreviewCommand =
   /** Extra latency for every response. */
   | { readonly kind: "latency"; readonly ms: number }
   | { readonly kind: "scenario"; readonly name: string }
+  /** Shows the app in another of its languages (A-68). */
+  | { readonly kind: "language"; readonly code: string }
   /** Turns Live mode on, changes it, or turns it off (`null`) (A-52). */
   | { readonly kind: "live"; readonly mode: LiveMode | null }
   /** Adds a mock file (files pick and drop by name; the first with a name wins). */
@@ -113,6 +115,9 @@ export interface TraceRow {
 export interface PreviewStatus {
   readonly station: string | null;
   readonly busy: boolean;
+  /** The languages of the app, and the one it shows (A-68). */
+  readonly languages: readonly string[];
+  readonly language: string;
   readonly scenario: string;
   readonly scenarios: readonly string[];
   readonly latencyMs: number;
@@ -497,6 +502,8 @@ export class PreviewSession {
     return {
       station: this.runtime.currentStationName,
       busy: this.runtime.isBusy,
+      languages: this.runtime.languages,
+      language: this.runtime.language,
       scenario: this.host.currentScenario,
       scenarios: this.host.listScenarios(),
       latencyMs: this.latencyMs,
@@ -633,6 +640,9 @@ export class PreviewSession {
         if (!cmd.name || !this.host.listScenarios().includes(cmd.name)) return `Unknown scenario ${cmd.name}.`;
         this.host.setScenario(cmd.name);
         note(`scenario ${cmd.name}`);
+        return null;
+      case "language":
+        this.runtime.setLanguage(cmd.code);
         return null;
       case "live":
         this.live = cmd.mode;

@@ -7,7 +7,15 @@ These two `.gembarq` applications validate every v1 milestone from parsing (PR-0
 
 ## Tests
 
-Eight of the apps have tests next to them (`<app>.tests.json`, Amendment A-66). Open an example in Studio, then **Preview**, **Tests** and **Run all tests**, or run them all with `gembarq-test` ([docs/app-tests.md](../docs/app-tests.md)). CI does the latter.
+Nine of the apps have tests next to them (`<app>.tests.json`, Amendment A-66). Open an example in Studio, then **Preview**, **Tests** and **Run all tests**, or run them all with `gembarq-test` ([docs/app-tests.md](../docs/app-tests.md)). CI does the latter.
+
+## `count_boxes.gembarq`
+
+**One app in two languages** (Amendment A-68). It is written in English, and `language th` at its end holds the Thai texts. Operators change the language with the buttons at the top, also in Studio's Preview. What the app keeps and logs stays English. In Studio, **File → Languages…** shows the texts next to each other. To start a client PC in Thai, put this at the top of its `instancer.toml`:
+
+```toml
+language = "th"
+```
 
 ## `rest_orders.gembarq`
 

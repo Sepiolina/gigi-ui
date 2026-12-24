@@ -71,3 +71,8 @@ fn fixture_04_events_and_newline_rule() {
 fn fixture_05_error_recovery() {
     run_fixture("05_error_recovery", false);
 }
+
+#[test]
+fn fixture_06_languages() {
+    run_fixture("06_languages", false);
+}

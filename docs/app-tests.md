@@ -25,6 +25,9 @@ A test finds things as an operator does: a button by its text, a field by its la
 of a button and the tests that press it fail and say which buttons there are. For something without a
 text of its own, use its name with a `#`: `"#save"`.
 
+An app with translations is tested in the language it is written in, so one set of tests is enough.
+Look at the other languages in Preview: the **Simulator** tab has a choice of language.
+
 **Run all tests** runs them on the app as it is now, saved or not. Open a test to see its steps; the
 one that failed says why. **Publish…** runs them too and shows the result in its checklist. A failed
 test is a warning there, not a lock.

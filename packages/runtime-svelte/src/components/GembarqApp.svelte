@@ -3,6 +3,7 @@
   import type { AlertView, GembarqRuntime, ToastMessage } from "@gembarq/runtime-core";
   import { FileDropZoneRegistry } from "../drop-hit-test.js";
   import { provideScale, watchScale } from "../scale.js";
+  import { speaker } from "../widget-utils.js";
   import AlertDialog from "./AlertDialog.svelte";
   import ToastStack from "./ToastStack.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
@@ -35,6 +36,7 @@
   $effect.pre(() => (rootEl ? watchScale(rootEl, (s) => (screen = s)) : undefined));
 
   let rev = $state(0);
+  const say = speaker(() => runtime, () => rev);
   let toasts = $state<ToastMessage[]>([]);
   // A popup (A-54). The view is replaced on every change, so it needs no deep reactivity.
   let alert = $state.raw<AlertView | null>(null);
@@ -67,6 +69,12 @@
     return runtime.getCurrentStationDef();
   });
 
+  /** For screen readers, and for the shapes of letters that languages share. */
+  let language = $derived.by(() => {
+    void rev;
+    return runtime.language;
+  });
+
   let theme = $derived(runtime.ir.app.theme ?? "industrial-dark");
   /** Shapes and lettering of the theme (A-59); a name this version does not know gets the standard ones. */
   let look = $derived(BUILTIN_DESCRIPTORS.themes.find((t) => t.id === theme)?.style ?? "standard");
@@ -76,11 +84,11 @@
   }
 </script>
 
-<div class="gembarq-root" bind:this={rootEl} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""}>
+<div class="gembarq-root" lang={language} bind:this={rootEl} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""}>
   {#if trustLevel === "dev_unsigned"}
     <div class="gembarq-trust-pill" role="status" data-testid="trust-pill">
       <span aria-hidden="true">⚠</span>
-      <span>UNSIGNED DEV PACKAGE</span>
+      <span>{say("UNSIGNED DEV PACKAGE")}</span>
     </div>
   {/if}
 
@@ -97,6 +105,7 @@
       <AlertDialog
         {alert}
         {waiting}
+        {say}
         onPress={(id, i) => runtime.pressAlert(id, i)}
         onHold={(id, down) => runtime.holdAlert(id, down)}
         onCode={(id, code) => runtime.tryAlertCode(id, code)}
@@ -104,5 +113,5 @@
     {/key}
   {/if}
 
-  <ToastStack {toasts} onDismiss={dismissToast} />
+  <ToastStack {toasts} {say} onDismiss={dismissToast} />
 </div>

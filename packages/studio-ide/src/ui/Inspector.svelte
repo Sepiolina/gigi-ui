@@ -34,6 +34,8 @@
   import { VIEWER_SETUP_PROPS } from "../model/viewer-setup.js";
   import { behaviorType, behaviorsOf, folderName, folderSetup, savesIn } from "../model/folders.js";
   import { HEIGHT_PROPS, TALL_PIECES } from "../model/size-setup.js";
+  import { languageName } from "@gembarq/runtime-core";
+  import { mainLanguage } from "../model/languages.js";
   import { setThemeCommand, themeOf } from "../model/looks.js";
   import Icon from "./Icon.svelte";
   import Snippet from "./Snippet.svelte";
@@ -64,11 +66,13 @@
     onConnect?: ((t: ConnectTarget) => void) | undefined;
     /** Opens the test server tools (A-52). */
     onTool?: ((t: ConnectionTool) => void) | undefined;
+    /** Opens the translations of the app (A-68). */
+    onLanguages?: (() => void) | undefined;
     canTest?: boolean;
     onSelect?: ((path: string) => void) | undefined;
   }
 
-  let { view, text = "", selection, readOnly, run, setProps, onAskHelper, adding = null, onAdd, onCancelAdd, onConnect, onTool, canTest = false, onSelect }: Props = $props();
+  let { view, text = "", selection, readOnly, run, setProps, onAskHelper, adding = null, onAdd, onCancelAdd, onConnect, onTool, onLanguages, canTest = false, onSelect }: Props = $props();
 
   let newBehaviorKind = $state("");
   let newBehaviorName = $state("");
@@ -270,6 +274,9 @@
         <summary>Look: {themeOf(app.theme).label}</summary>
         <ThemeGrid current={themeOf(app.theme).id} disabled={readOnly} onPick={(id) => void run(setThemeCommand(app, id))} />
       </details>
+      {#if onLanguages}
+        <button class="btn lang-open" onclick={onLanguages}><Icon name="language" size={14} /><span>Languages: {[mainLanguage(view), ...(view.languages ?? []).map((l) => l.code)].map(languageName).join(", ")}</span></button>
+      {/if}
     {/if}
     {@render addButtons([{ what: "field", scope: "global" }, { what: "behavior", scope: "app" }, { what: "server", scope: "app" }])}
   {:else if selection.kind === "widget"}

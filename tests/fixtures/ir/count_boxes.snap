@@ -1,0 +1,987 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:50c9c408a466476400e51803d9f7d02b0e81234b46e1de81d459ec2d39cf1f29
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Count Boxes",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": null,
+    "language": "en",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "Alert@1",
+      "Log@1",
+      "Toast@1"
+    ],
+    "host_capabilities": [
+      "languages"
+    ]
+  },
+  "languages": [
+    {
+      "code": "th",
+      "texts": {
+        "A box is on hold": "กักกล่องไว้หนึ่งกล่อง",
+        "Box damaged": "กล่องเสียหาย",
+        "Count a good box": "นับกล่องที่ดี",
+        "Count boxes": "นับกล่อง",
+        "Go back": "ย้อนกลับ",
+        "Good": "ดี",
+        "Hold it": "กักไว้",
+        "Hold this box": "กักกล่องนี้",
+        "Hold this box?": "กักกล่องนี้ใช่ไหม",
+        "On hold": "กักไว้",
+        "One box was taken back": "ลดไปหนึ่งกล่องแล้ว",
+        "Ready for the first box": "พร้อมสำหรับกล่องแรก",
+        "Take one back": "ลดหนึ่งกล่อง",
+        "The box is counted": "นับกล่องแล้ว",
+        "Too light": "เบาเกินไป",
+        "What is wrong with the box?": "กล่องมีปัญหาอะไร",
+        "Wrong label": "ฉลากผิด"
+      },
+      "templates": {
+        "All {1} boxes are done": [
+          {
+            "part": "lit",
+            "text": "ครบ "
+          },
+          {
+            "part": "value",
+            "index": 0
+          },
+          {
+            "part": "lit",
+            "text": " กล่องแล้ว"
+          }
+        ],
+        "Line {1}": [
+          {
+            "part": "lit",
+            "text": "สายการผลิต "
+          },
+          {
+            "part": "value",
+            "index": 0
+          }
+        ],
+        "{1} of {2} boxes": [
+          {
+            "part": "value",
+            "index": 0
+          },
+          {
+            "part": "lit",
+            "text": " จาก "
+          },
+          {
+            "part": "value",
+            "index": 1
+          },
+          {
+            "part": "lit",
+            "text": " กล่อง"
+          }
+        ],
+        "{1}. Put it on the red pallet.": [
+          {
+            "part": "value",
+            "index": 0
+          },
+          {
+            "part": "lit",
+            "text": " วางกล่องบนพาเลทสีแดง"
+          }
+        ]
+      }
+    }
+  ],
+  "config": [
+    {
+      "slot": 0,
+      "key": "line",
+      "ty": {
+        "k": "string"
+      },
+      "default": {
+        "op": "string",
+        "value": "L-01"
+      }
+    }
+  ],
+  "types": [],
+  "enums": [],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Counting",
+      "title": {
+        "op": "string",
+        "value": "Count boxes"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "good",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 0
+          }
+        },
+        {
+          "slot": 1,
+          "name": "held",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 0
+          }
+        },
+        {
+          "slot": 2,
+          "name": "goal",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 40
+          }
+        },
+        {
+          "slot": 3,
+          "name": "reason",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "Box damaged"
+          }
+        },
+        {
+          "slot": 4,
+          "name": "last",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": "Ready for the first box"
+          }
+        }
+      ],
+      "behaviors": [],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 16
+            },
+            "padding": {
+              "op": "int",
+              "value": 24
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Heading",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 7
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Line "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "config",
+                        "slot": 0,
+                        "key": "line"
+                      }
+                    }
+                  ],
+                  "key": "Line {1}"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                808,
+                868
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "LanguagePicker",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 5
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                875,
+                914
+              ]
+            },
+            {
+              "id": 3,
+              "kind": "StatusBanner",
+              "name": null,
+              "props": {
+                "size": {
+                  "op": "builtin_variant",
+                  "enum_name": "Size",
+                  "variant": "Large"
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "local",
+                  "slot": 4
+                },
+                "tone": {
+                  "op": "if",
+                  "cond": {
+                    "op": "bin_op",
+                    "operator": ">",
+                    "lhs": {
+                      "op": "local",
+                      "slot": 1
+                    },
+                    "rhs": {
+                      "op": "int",
+                      "value": 0
+                    },
+                    "numeric": null
+                  },
+                  "then_expr": {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Warn"
+                  },
+                  "else_expr": {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Neutral"
+                  }
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                921,
+                1078
+              ]
+            },
+            {
+              "id": 4,
+              "kind": "ProgressBar",
+              "name": null,
+              "props": {
+                "label": {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "local",
+                        "slot": 0
+                      }
+                    },
+                    {
+                      "part": "lit",
+                      "text": " of "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "local",
+                        "slot": 2
+                      }
+                    },
+                    {
+                      "part": "lit",
+                      "text": " boxes"
+                    }
+                  ],
+                  "key": "{1} of {2} boxes"
+                },
+                "max": {
+                  "op": "local",
+                  "slot": 2
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "value": {
+                  "op": "local",
+                  "slot": 0
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1085,
+                1228
+              ]
+            },
+            {
+              "id": 5,
+              "kind": "Button",
+              "name": "count_good",
+              "props": {
+                "size": {
+                  "op": "builtin_variant",
+                  "enum_name": "Size",
+                  "variant": "Large"
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 6
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Count a good box"
+                },
+                "variant": {
+                  "op": "builtin_variant",
+                  "enum_name": "Variant",
+                  "variant": "Primary"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1235,
+                1388
+              ]
+            },
+            {
+              "id": 6,
+              "kind": "Button",
+              "name": "undo",
+              "props": {
+                "enabled": {
+                  "op": "bin_op",
+                  "operator": ">",
+                  "lhs": {
+                    "op": "local",
+                    "slot": 0
+                  },
+                  "rhs": {
+                    "op": "int",
+                    "value": 0
+                  },
+                  "numeric": null
+                },
+                "size": {
+                  "op": "builtin_variant",
+                  "enum_name": "Size",
+                  "variant": "Large"
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 6
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Take one back"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1395,
+                1538
+              ]
+            },
+            {
+              "id": 7,
+              "kind": "Select",
+              "name": "why",
+              "props": {
+                "label": {
+                  "op": "string",
+                  "value": "What is wrong with the box?"
+                },
+                "options": {
+                  "op": "list",
+                  "items": [
+                    {
+                      "op": "string",
+                      "value": "Box damaged"
+                    },
+                    {
+                      "op": "string",
+                      "value": "Wrong label"
+                    },
+                    {
+                      "op": "string",
+                      "value": "Too light"
+                    }
+                  ]
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 6
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 3,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                1545,
+                1733
+              ]
+            },
+            {
+              "id": 8,
+              "kind": "Button",
+              "name": "hold",
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 6
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Hold this box"
+                },
+                "variant": {
+                  "op": "builtin_variant",
+                  "enum_name": "Variant",
+                  "variant": "Danger"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1740,
+                1857
+              ]
+            },
+            {
+              "id": 9,
+              "kind": "KeyValue",
+              "name": null,
+              "props": {
+                "items": {
+                  "op": "list",
+                  "items": [
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "Good"
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 0
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "op": "record",
+                      "fields": {
+                        "label": {
+                          "op": "string",
+                          "value": "On hold"
+                        },
+                        "value": {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 1
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  ]
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1864,
+                2034
+              ]
+            }
+          ],
+          "src": [
+            763,
+            2040
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 5,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "+=",
+              "value": {
+                "op": "int",
+                "value": 1
+              },
+              "src": [
+                2089,
+                2108
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 4,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "string",
+                "value": "The box is counted"
+              },
+              "src": [
+                2115,
+                2152
+              ]
+            },
+            {
+              "act": "when",
+              "branches": [
+                {
+                  "conditions": [
+                    {
+                      "expr": {
+                        "op": "bin_op",
+                        "operator": "==",
+                        "lhs": {
+                          "op": "local",
+                          "slot": 0
+                        },
+                        "rhs": {
+                          "op": "local",
+                          "slot": 2
+                        },
+                        "numeric": null
+                      },
+                      "pattern": null
+                    }
+                  ],
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "success",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "All "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 2
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " boxes are done"
+                            }
+                          ],
+                          "key": "All {1} boxes are done"
+                        }
+                      ],
+                      "src": [
+                        2199,
+                        2247
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2159,
+                2255
+              ]
+            }
+          ],
+          "src": [
+            2061,
+            2261
+          ]
+        },
+        {
+          "id": 1,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 6,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 0,
+                "fields": []
+              },
+              "op": "-=",
+              "value": {
+                "op": "int",
+                "value": 1
+              },
+              "src": [
+                2289,
+                2308
+              ]
+            },
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 4,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "string",
+                "value": "One box was taken back"
+              },
+              "src": [
+                2315,
+                2356
+              ]
+            }
+          ],
+          "src": [
+            2267,
+            2362
+          ]
+        },
+        {
+          "id": 2,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 8,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_singleton",
+                "singleton": "alert",
+                "action": "ask",
+                "args": [
+                  {
+                    "op": "string",
+                    "value": "Hold this box?"
+                  },
+                  {
+                    "op": "interp",
+                    "parts": [
+                      {
+                        "part": "expr",
+                        "expr": {
+                          "op": "local",
+                          "slot": 3
+                        }
+                      },
+                      {
+                        "part": "lit",
+                        "text": ". Put it on the red pallet."
+                      }
+                    ],
+                    "key": "{1}. Put it on the red pallet."
+                  },
+                  {
+                    "op": "list",
+                    "items": [
+                      {
+                        "op": "string",
+                        "value": "Hold it"
+                      },
+                      {
+                        "op": "string",
+                        "value": "Go back"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Warn"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "string",
+                    "value": "Hold it"
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 1,
+                        "fields": []
+                      },
+                      "op": "+=",
+                      "value": {
+                        "op": "int",
+                        "value": 1
+                      },
+                      "src": [
+                        2598,
+                        2617
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 4,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "string",
+                        "value": "A box is on hold"
+                      },
+                      "src": [
+                        2628,
+                        2663
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "log",
+                      "action": "info",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Box on hold: "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 3
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        2674,
+                        2713
+                      ]
+                    },
+                    {
+                      "act": "reset",
+                      "place": {
+                        "scope": "local",
+                        "slot": 3,
+                        "fields": []
+                      },
+                      "src": [
+                        2724,
+                        2742
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "string",
+                    "value": "Go back"
+                  },
+                  "body": [
+                    {
+                      "act": "stop",
+                      "src": [
+                        2774,
+                        2778
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2403,
+                2786
+              ]
+            }
+          ],
+          "src": [
+            2368,
+            2792
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/count_boxes.gembarq"
+  }
+}

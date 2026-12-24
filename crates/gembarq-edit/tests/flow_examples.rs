@@ -36,6 +36,7 @@ fn every_example_builds_every_diagram() {
         "log_files",
         "report_reader",
         "rest_orders",
+        "count_boxes",
         "work_instructions/work_instructions",
     ] {
         let m = flow_model(&example(name));
@@ -345,6 +346,7 @@ fn official_flowcharts_ask_only_yes_no_questions() {
         "log_files",
         "report_reader",
         "rest_orders",
+        "count_boxes",
         "work_instructions/work_instructions",
     ] {
         let m = flow_model(&example(name));

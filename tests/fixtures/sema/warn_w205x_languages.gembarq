@@ -1,0 +1,16 @@
+app "Languages" version "0.1.0" start Main
+
+station Main {
+  local { name: String = "" }
+  layout {
+    Text(text: "Hello {local.name}")
+    Text(text: "Plain")
+    Text(text: "Other")
+  }
+}
+
+language th {
+  "Hello {1}" = "สวัสดี"
+  "Goodbye {1}" = "ลาก่อน {1}"
+  "Plain" = ""
+}

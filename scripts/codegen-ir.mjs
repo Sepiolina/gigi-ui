@@ -115,6 +115,8 @@ export interface PropDescriptor {
   /** Smallest and largest number that make sense; milliseconds for a Duration. */
   readonly min?: number;
   readonly max?: number;
+  /** Operators read it, so it can be translated (A-68). */
+  readonly shown?: boolean;
   /** One-line help Studio shows next to the setting (A-33). */
   readonly doc?: string;
 }
@@ -124,6 +126,8 @@ export interface ParamDescriptor {
   readonly ty: string;
   /** May be left out of a call (A-54). */
   readonly optional?: boolean;
+  /** Operators read it, so it can be translated (A-68). */
+  readonly shown?: boolean;
 }
 
 export interface TriggerDescriptor {

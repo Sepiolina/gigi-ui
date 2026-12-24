@@ -1,0 +1,59 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2058]: `Thai language` is not the code of a language
+  --> 2:14
+   |
+ 2 |   language = "Thai language"
+   |              ^^^^^^^^^^^^^^^
+   = help: Use the short code: `th` for Thai, `de` for German, `my` for Burmese, `pt_BR` for the Portuguese of Brazil.
+
+error[E2058]: only the values of the text can stand here
+  --> 19:37
+   |
+19 |   "Hello {1}" = "สวัสดี {2}"
+   |                         ^^^
+   = help: Write {1} where the value goes.
+
+error[E2058]: "Hello {1}" is translated twice
+  --> 20:3
+   |
+20 |   "Hello {1}" = "สวัสดี {1}"
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: Keep one of the two.
+
+error[E2058]: this text has no values in it
+  --> 21:33
+   |
+21 |   "Plain" = "ธรรมดา {1}"
+   |                     ^^^
+   = help: Write { twice to show one: {{.
+
+error[E2058]: "Plain" is translated twice
+  --> 22:3
+   |
+22 |   "Plain" = "ธรรมดา"
+   |   ^^^^^^^^^^^^^^^^^^
+   = help: Keep one of the two.
+
+error[E2058]: the language `th` has two blocks
+  --> 25:10
+   |
+25 | language th {
+   |          ^^
+   = help: Put all translations of a language in one block.
+
+warning[W2059]: no `th` translation yet for "Plain"
+  --> 25:10
+   |
+25 | language th {
+   |          ^^
+   = help: Until there is one, the text is shown as the app has it. In Studio, Languages lists what is missing.
+
+error[E2058]: only the values of the text can stand here
+  --> 26:10
+   |
+26 |   "Hello {name}" = "สวัสดี {name}"
+   |          ^^^^^^
+   = help: Write {1} where the value goes.

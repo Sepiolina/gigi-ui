@@ -57,7 +57,12 @@ impl Document {
                     map: &map,
                     version,
                 };
-                (vb.build(&root), version)
+                let mut view = vb.build(&root);
+                if let Some(s) = &sema {
+                    view.languages = crate::languages::languages(&s.hir);
+                    view.texts = crate::languages::texts(&s.hir);
+                }
+                (view, version)
             }
         };
 

@@ -243,6 +243,10 @@ define_syntax_kind! {
     ENUM_DECL,
     /// Single enum variant (`Passed` or `Passed = "PASSED"`).
     ENUM_VARIANT,
+    /// `language th { "text" = "translation" }` (A-68)
+    LANGUAGE_DECL,
+    /// Single `"text" = "translation"` inside [`Self::LANGUAGE_DECL`].
+    TEXT_ENTRY,
     /// `type Name = TypeExpr`
     TYPE_DECL,
     /// Named type reference (`List<WorkItem>`).

@@ -6,7 +6,7 @@
   import { changedText, matchingFiles, sentence, sizeText, type Period } from "../file-tools.js";
   import { useScale } from "../scale.js";
   import { computeVirtualWindow } from "../virtualize.js";
-  import { asBool, asText } from "../widget-utils.js";
+  import { asBool, asText, speaker } from "../widget-utils.js";
   import FolderBar from "./FolderBar.svelte";
 
   interface Props {
@@ -32,6 +32,7 @@
     return place ? runtime.readPlaceValue(place) : null;
   }
 
+  const say = speaker(() => runtime, () => rev);
   const scale = useScale();
   /** As in themes.css. */
   const rowHeight = $derived(44 * scale());
@@ -47,7 +48,10 @@
   });
   let choose = $derived(asBool(prop("choose"), false));
   let withSearch = $derived(asBool(prop("search"), true));
-  let empty = $derived(asText(prop("empty"), ""));
+  let empty = $derived.by(() => {
+    void rev;
+    return widget.props["empty"] ? asText(runtime.evalText(widget.props["empty"]), "") : "";
+  });
   let ticking = $derived(widget.binds["checked"] !== undefined);
 
   let search = $state("");
@@ -133,26 +137,26 @@
     loaded: true,
   };
 
-  const PERIODS: readonly (readonly [Period, string])[] = [["all", "All"], ["today", "Today"], ["week", "7 days"]];
+  const PERIODS: readonly (readonly [Period, "All" | "Today" | "7 days"])[] = [["all", "All"], ["today", "Today"], ["week", "7 days"]];
 </script>
 
 <div class="gembarq-fill-slot" use:fillWindow={rule}>
   <div class="gembarq-files" data-widget-kind="FileList" data-widget-name={widget.name ?? undefined}>
-    <FolderBar {folder} {view} {choose} disabled={locked} />
+    <FolderBar {folder} {view} {say} {choose} disabled={locked} />
     {#if withSearch}
       <div class="gembarq-files-search">
         <input
           type="search"
           class="gembarq-input"
-          placeholder="Search files"
-          aria-label="Search files"
+          placeholder={say("Search files")}
+          aria-label={say("Search files")}
           disabled={locked}
           value={search}
           oninput={(ev) => (search = ev.currentTarget.value)}
         />
-        <div class="gembarq-files-periods" role="group" aria-label="Changed">
+        <div class="gembarq-files-periods" role="group" aria-label={say("Changed")}>
           {#each PERIODS as [value, label] (value)}
-            <button type="button" class="gembarq-mini-btn" aria-pressed={period === value} disabled={locked} onclick={() => (period = value)}>{label}</button>
+            <button type="button" class="gembarq-mini-btn" aria-pressed={period === value} disabled={locked} onclick={() => (period = value)}>{say(label)}</button>
           {/each}
         </div>
       </div>
@@ -164,7 +168,7 @@
       class="gembarq-files-list"
       role="listbox"
       tabindex={locked ? -1 : 0}
-      aria-label="Files"
+      aria-label={say("Files")}
       aria-disabled={locked}
       aria-multiselectable={ticking}
       aria-activedescendant={pickedId !== null && files.some((f) => f.id === pickedId) ? `${id}-${pickedId}` : undefined}
@@ -175,8 +179,8 @@
         <p class="gembarq-files-note" data-tone="danger" role="alert">{sentence(view.problem)}</p>
       {:else if files.length === 0 && view?.loaded}
         <p class="gembarq-files-note">
-          {#if view.count > 0}No file fits. <button type="button" class="gembarq-link" onclick={() => { search = ""; period = "all"; }}>Show all</button>
-          {:else}{empty || "There are no files here yet."}{/if}
+          {#if view.count > 0}{say("No file fits.")} <button type="button" class="gembarq-link" onclick={() => { search = ""; period = "all"; }}>{say("Show all")}</button>
+          {:else}{empty || say("There are no files here yet.")}{/if}
         </p>
       {:else}
         <div style:height={`${slice.topSpacerPx}px`} aria-hidden="true"></div>
@@ -196,7 +200,7 @@
               <input
                 type="checkbox"
                 tabindex="-1"
-                aria-label={`Tick ${f.name}`}
+                aria-label={say("Tick {1}", f.name)}
                 disabled={locked}
                 checked={ticked.has(f.id)}
                 onclick={(ev) => ev.stopPropagation()}
@@ -207,7 +211,7 @@
             <span class="gembarq-file-name" title={f.folder ? `${f.folder}/${f.name}` : f.name}>
               {#if f.folder}<small>{f.folder}/</small>{/if}{f.name}
             </span>
-            <span class="gembarq-file-when">{changedText(f.modified, Date.now())}</span>
+            <span class="gembarq-file-when">{changedText(f.modified, Date.now(), say("Yesterday"))}</span>
             <span class="gembarq-file-size">{sizeText(f.size)}</span>
           </div>
         {/each}
@@ -217,10 +221,10 @@
 
     <div class="gembarq-files-foot">
       {#if ticking && files.length > 0}
-        <label><input type="checkbox" disabled={locked} checked={allTicked} indeterminate={!allTicked && files.some((f) => ticked.has(f.id))} onchange={(ev) => setTicked(files, ev.currentTarget.checked)} /> {ticked.size === 0 ? "Tick all" : `${ticked.size} ticked`}</label>
+        <label><input type="checkbox" disabled={locked} checked={allTicked} indeterminate={!allTicked && files.some((f) => ticked.has(f.id))} onchange={(ev) => setTicked(files, ev.currentTarget.checked)} /> {ticked.size === 0 ? say("Tick all") : say("{1} ticked", ticked.size)}</label>
       {/if}
       <span>
-        {#if view && view.count > view.files.length}the newest {view.files.length} of {view.count} files{:else if view}{files.length === 1 ? "1 file" : `${files.length} files`}{/if}
+        {#if view && view.count > view.files.length}{say("the newest {1} of {2} files", view.files.length, view.count)}{:else if view}{files.length === 1 ? say("1 file") : say("{1} files", files.length)}{/if}
       </span>
     </div>
   </div>

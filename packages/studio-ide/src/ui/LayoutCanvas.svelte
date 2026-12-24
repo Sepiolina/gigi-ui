@@ -33,6 +33,7 @@
   import { eventOf, firstGrid, isBlank, MAIN_TRIGGER, readyPiece, withSpan } from "../model/starters.js";
   import type { ScreenTemplate } from "../model/templates.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
+  import { searchOf } from "../model/languages.js";
   import { setThemeCommand, themeOf } from "../model/looks.js";
   import { byKeyboard, openMenu, type MenuEntry, type OpenMenu } from "./context-menu.js";
   import PopButton from "./PopButton.svelte";
@@ -75,6 +76,8 @@
     /** Shows the event of a piece, adding it first if there is none (A-53). */
     onEvent?: ((w: WidgetView) => void) | undefined;
     /** Puts a copy of a piece after it (A-67). */
+    /** Opens the translations of a text (A-68). */
+    onTranslate?: ((find: string) => void) | undefined;
     onCopy?: ((w: WidgetView) => void) | undefined;
     /** Shows a right-click menu (A-67); without it the browser's own opens. */
     onMenu?: ((m: OpenMenu) => void) | undefined;
@@ -103,6 +106,7 @@
     onAddScreen,
     onFill,
     onEvent,
+    onTranslate,
     onCopy,
     onMenu,
     onReveal,
@@ -817,6 +821,7 @@
     const siblings = around?.children ?? s.widgets;
     const parent = around?.node ?? s.layout ?? s.node;
     const event = MAIN_TRIGGER[w.kind];
+    const text = searchOf(w);
     const step = (by: -1 | 1): MenuEntry => {
       const next = siblings[at.index + by];
       const side = sideOf(w, next, by);
@@ -826,6 +831,7 @@
       event && onEvent && { label: event.label, icon: "events", disabled: readOnly, run: () => onEvent(w) },
       "line",
       onCopy && { label: "Make a copy", icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => onCopy(w) },
+      onTranslate && text !== null && { label: "Translate…", icon: "language", run: () => onTranslate(text) },
       step(-1),
       step(1),
       "line",

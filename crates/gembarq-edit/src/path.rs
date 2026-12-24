@@ -7,6 +7,7 @@
 //! config | config/<field>             config block / field
 //! global | global/<field>             global block / state field
 //! enum:<Name>[/<Variant>]             enum / variant
+//! language:<code>                      translations into a language (`pt-BR`)
 //! type:<Name>                         type alias
 //! api:<Name>[/<endpoint>]             api / endpoint
 //! behaviors[/<name>]                  app behaviors block / instance
@@ -38,6 +39,9 @@ pub(crate) fn decl_name(node: &SyntaxNode) -> Option<String> {
         | SyntaxKind::ENUM_DECL
         | SyntaxKind::TYPE_DECL
         | SyntaxKind::API_DECL => idents(node).into_iter().nth(1),
+        SyntaxKind::LANGUAGE_DECL => {
+            return idents(node).get(1).map(|t| t.text().replace('_', "-"));
+        }
         SyntaxKind::BEHAVIOR_INST | SyntaxKind::ENDPOINT_DECL => idents(node).into_iter().nth(1),
         SyntaxKind::STATE_FIELD
         | SyntaxKind::CONFIG_FIELD
@@ -154,6 +158,12 @@ pub fn resolve(root: &SyntaxNode, path: &str) -> Option<SyntaxNode> {
             [v] => find_named(children(&e, SyntaxKind::ENUM_VARIANT), v),
             _ => None,
         };
+    }
+    if let Some(code) = first.strip_prefix("language:") {
+        return rest
+            .is_empty()
+            .then(|| find_named(children(root, SyntaxKind::LANGUAGE_DECL), code))
+            .flatten();
     }
     if let Some(name) = first.strip_prefix("type:") {
         return rest
@@ -285,6 +295,7 @@ pub fn path_of(node: &SyntaxNode) -> Option<String> {
         SyntaxKind::STATION_DECL => Some(format!("station:{}", decl_name(node)?)),
         SyntaxKind::ENUM_DECL => Some(format!("enum:{}", decl_name(node)?)),
         SyntaxKind::ENUM_VARIANT => Some(format!("{}/{}", path_of(&parent?)?, decl_name(node)?)),
+        SyntaxKind::LANGUAGE_DECL => Some(format!("language:{}", decl_name(node)?)),
         SyntaxKind::TYPE_DECL => Some(format!("type:{}", decl_name(node)?)),
         SyntaxKind::API_DECL => Some(format!("api:{}", decl_name(node)?)),
         SyntaxKind::ENDPOINT_DECL => Some(format!("{}/{}", path_of(&parent?)?, decl_name(node)?)),
