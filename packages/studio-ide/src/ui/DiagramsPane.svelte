@@ -5,6 +5,8 @@
   import { diagramSvg, groupSizes, layoutDiagram, problemsByNode, type DiagramLayout, type PlacedNode } from "../model/diagram-layout.js";
   import DiagramCanvas from "./DiagramCanvas.svelte";
   import Icon from "./Icon.svelte";
+  import { leave } from "./motion.js";
+  import { menu } from "./overlays.js";
 
   /**
    * The Diagrams pane (A-35): app map, swimlanes, one flowchart per event, state diagrams and
@@ -305,11 +307,11 @@
     });
   }
 
-  function onExportKey(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      e.stopPropagation();
-      exportOpen = false;
-    }
+  let exportButton = $state<HTMLButtonElement | undefined>(undefined);
+
+  function closeExport(refocus: boolean): void {
+    exportOpen = false;
+    if (refocus) exportButton?.focus();
   }
 
   function onPaneKey(e: KeyboardEvent): void {
@@ -375,10 +377,10 @@
         <button class="icon-btn" aria-label="Fit" title="Fit the diagram in the window (Ctrl+0)" onclick={() => fit()}><Icon name="fit" size={16} /></button>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="help-menu" onkeydown={onExportKey}>
-        <button class="btn" aria-haspopup="menu" aria-expanded={exportOpen} disabled={!layout} onclick={() => (exportOpen = !exportOpen)}><Icon name="download" size={14} /> Export</button>
+      <div class="help-menu">
+        <button class="btn" bind:this={exportButton} aria-label="Export" aria-haspopup="menu" aria-expanded={exportOpen} disabled={!layout} onclick={() => (exportOpen = !exportOpen)}><Icon name="download" size={14} /><span class="dg-word">Export</span></button>
         {#if exportOpen}
-          <div class="help-dropdown dg-export" role="menu" aria-label="Export">
+          <div class="help-dropdown dg-export" role="menu" tabindex="-1" aria-label="Export" use:menu={{ onClose: closeExport }} out:leave>
             <button role="menuitem" onclick={exportSvg}><Icon name="diagram" size={16} /><span><b>SVG image</b><small class="muted">Sharp at any size; for docs and slides</small></span></button>
             <button role="menuitem" onclick={exportPng}><Icon name="diagram" size={16} /><span><b>PNG image</b><small class="muted">For chat, email and tickets</small></span></button>
             <hr />

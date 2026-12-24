@@ -79,11 +79,13 @@
     }
     const spec: StateFieldSpec = { name, typeSrc, initSrc: initSrc.trim() };
     if (writableOptions) spec.writableBy = restrict ? writable : null;
+    // Saving may close this form, and what it was given is gone then.
+    const blank = defaultInitial(base, optional, typeChoices);
     error = await onSave(spec);
     if (!error && field === null) {
       name = "";
       initAuto = true;
-      initSrc = defaultInitial(base, optional, typeChoices);
+      initSrc = blank;
     }
   }
 

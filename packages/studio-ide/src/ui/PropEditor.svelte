@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
   import { nameWords } from "../model/catalog.js";
   import { testPattern } from "../model/patterns.js";
@@ -27,7 +28,6 @@
   let { row, readOnly, onCommit, kind, suggest, choices }: Props = $props();
   let draft = $state("");
   let error = $state<string | null>(null);
-  let busy = $state(false);
   const control = $derived<StyleControl | null>(choices ? { kind: "list", options: choices } : styleControl(row.name, row.ty, kind));
   /** The setting names a PDF or picture of the app (A-56). */
   const asset = $derived(assetProp(kind, row.name));
@@ -39,35 +39,46 @@
   let patternOpen = $state(false);
   const sampleResult = $derived(row.name === "pattern" && sample !== "" ? testPattern(row.exprSrc, sample) : null);
 
-  async function choose(src: string): Promise<void> {
-    if (busy || src === (row.exprSrc ?? "")) return;
-    draft = src;
-    busy = true;
-    error = await onCommit(row.name, src === "" ? null : src);
-    busy = false;
+  let el = $state<HTMLInputElement | undefined>();
+  /** The setting shown here. A field that goes away while typing still saves to that one. */
+  let shown: Pick<Props, "row" | "onCommit"> | null = null;
+  /** The last value sent, and the one on its way. The field stays usable meanwhile (A-63). */
+  let sent: string | null = null;
+  let onItsWay: string | null = null;
+  let last: Promise<void> = Promise.resolve();
+
+  $effect.pre(() => {
+    const written = row.exprSrc ?? "";
+    shown = { row, onCommit };
+    error = null;
+    untrack(() => {
+      // More was typed while the value before it was being written: keep what is in the field.
+      if (written === sent && draft !== sent && el !== undefined && document.activeElement === el) return;
+      draft = written;
+    });
+  });
+
+  /** Writes a value, after the one before it. */
+  function send(value: string): Promise<void> {
+    const to = shown;
+    if (!to || value === (onItsWay ?? to.row.exprSrc ?? "")) return last;
+    sent = onItsWay = value;
+    last = last
+      .then(() => to.onCommit(to.row.name, value === "" ? null : value))
+      .then((err) => {
+        if (onItsWay === value) onItsWay = null;
+        error = err;
+      });
+    return last;
   }
 
-  $effect.pre(() => {
-    draft = row.exprSrc ?? "";
-    error = null;
-  });
+  function choose(src: string): void {
+    draft = src;
+    void send(src);
+  }
 
-  /** The setting last shown here. A field that goes away while typing still saves to that one. */
-  let shown: Pick<Props, "row" | "onCommit"> | null = null;
-  $effect.pre(() => {
-    shown = { row, onCommit };
-  });
-
-  async function commit(): Promise<void> {
-    if (!shown) return;
-    const { row: to, onCommit: send } = shown;
-    const value = draft.trim();
-    const current = to.exprSrc ?? "";
-    if (value === current || busy) return;
-    if (value === "" && to.exprSrc === null) return;
-    busy = true;
-    error = await send(to.name, value === "" ? null : value);
-    busy = false;
+  function commit(): void {
+    void send(draft.trim());
   }
 </script>
 
@@ -79,25 +90,26 @@
       label={row.name}
       invalid={error !== null}
       placeholder={row.placeholder ?? ""}
-      disabled={readOnly || busy}
+      disabled={readOnly}
       bind:value={draft}
       suggest={suggest ? (d, at) => suggest(row.name, d, at) : undefined}
-      onEnter={() => void commit()}
+      onEnter={commit}
       onEscape={() => {
         draft = row.exprSrc ?? "";
         error = null;
       }}
-      onBlur={() => void commit()}
+      onBlur={commit}
+      bind:el
     />
   </label>
-  {#if asset}<AssetButton kind={asset} src={row.exprSrc} disabled={readOnly || busy} onPick={(src) => void choose(src)} />{/if}
+  {#if asset}<AssetButton kind={asset} src={row.exprSrc} disabled={readOnly} onPick={choose} />{/if}
   {#if control?.kind === "list"}
     <select
       class="quick"
       aria-label="Choose {row.name}"
-      disabled={readOnly || busy}
+      disabled={readOnly}
       value={control.options.some((c) => c.src === row.exprSrc) ? row.exprSrc : ""}
-      onchange={(e) => void choose(e.currentTarget.value)}
+      onchange={(e) => choose(e.currentTarget.value)}
     >
       <option value="">{custom ? "custom" : "default"}</option>
       {#each control.options as c (c.src)}<option value={c.src}>{c.label}</option>{/each}
@@ -115,8 +127,8 @@
           title={control.kind === "space" ? `${o.label} px` : o.src}
           data-value={o.label.toLowerCase()}
           style:--tone={control.kind === "choice" && control.look === "tone" ? BUILTIN_DESCRIPTORS.tones.dark[o.label.toLowerCase()]?.border : undefined}
-          disabled={readOnly || busy}
-          onclick={() => void choose(o.src)}
+          disabled={readOnly}
+          onclick={() => choose(o.src)}
         >
           {#if control.kind === "space"}<span class="space-bar" style:width="{Math.max(2, Number(o.label) / 2)}px" aria-hidden="true"></span>{/if}
           {#if o.glyph}<span class="glyph" aria-hidden="true">{o.glyph}</span>{/if}
@@ -127,12 +139,12 @@
     {#if custom}<p class="custom-note muted">Set by the expression above. Pick a button to replace it.</p>{/if}
   {/if}
   {#if row.exprSrc !== null && !readOnly}
-    <button class="remove" title="Remove {row.name}" aria-label="Remove {row.name}" onclick={() => onCommit(row.name, null).then((e) => (error = e))}>×</button>
+    <button class="remove" title="Remove {row.name}" aria-label="Remove {row.name}" onclick={() => choose("")}>×</button>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   {#if isPattern && !readOnly}<button type="button" class="link pattern-open" onclick={() => (patternOpen = true)}>Build and try a pattern…</button>{/if}
   {#if patternOpen}
-    <PatternDialog src={row.exprSrc} use="whole" onUse={(p) => { patternOpen = false; void choose(p); }} onClose={() => (patternOpen = false)} />
+    <PatternDialog src={row.exprSrc} use="whole" onUse={(p) => { patternOpen = false; choose(p); }} onClose={() => (patternOpen = false)} />
   {/if}
   {#if isPattern && row.exprSrc !== null}
     <label class="try">

@@ -3,6 +3,8 @@ import {
   DEFAULT_LAYOUT,
   LAYOUT_KEY,
   LIMITS,
+  WORK_AREA,
+  fitPanels,
   loadLayout,
   parseLayout,
   saveLayout,
@@ -57,5 +59,17 @@ describe("Studio layout", () => {
     expect(p).toMatchObject({ bottomOpen: true, bottomTab: "problems" });
     expect(showTab(p, "problems", true).bottomOpen).toBe(false);
     expect(showTab(p, "problems").bottomOpen).toBe(true);
+  });
+
+  it("makes panels smaller in a small window and gives the size back with the room (A-63)", () => {
+    const l = { ...DEFAULT_LAYOUT, leftWidth: 320, rightWidth: 420, bottomHeight: 480 };
+    const both = { left: true, right: true };
+    expect(fitPanels(l, { width: 1600, height: 1000 }, both)).toEqual({ left: 320, right: 420, bottom: 480 });
+    const small = fitPanels(l, { width: 1024, height: 700 }, both);
+    expect(1024 - small.left - small.right).toBeGreaterThanOrEqual(WORK_AREA.width);
+    expect(small.right).toBeGreaterThanOrEqual(LIMITS.right.min);
+    expect(700 - small.bottom).toBeGreaterThanOrEqual(WORK_AREA.height);
+    // A closed column takes no room.
+    expect(fitPanels(l, { width: 1024, height: 700 }, { left: true, right: false }).left).toBe(320);
   });
 });

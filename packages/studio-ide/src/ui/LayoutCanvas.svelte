@@ -8,6 +8,7 @@
   import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
   import type { DocumentStore } from "../document/store.js";
   import {
+    ALL_SCREENS,
     BREAKPOINTS,
     DROP_CONTAINERS,
     barSpot,
@@ -48,6 +49,7 @@
   import type { PaletteHandlers } from "./WidgetPalette.svelte";
   import StatePreview from "./StatePreview.svelte";
   import Icon from "./Icon.svelte";
+  import { glideFrom, MOVE_MS, placesOf, still, type Places } from "./motion.js";
 
   interface Props {
     store: DocumentStore;
@@ -129,6 +131,7 @@
 
   onDestroy(() => {
     if (buildTimer) clearTimeout(buildTimer);
+    clearTimeout(glideEnd);
     runtime?.dispose();
   });
 
@@ -177,6 +180,7 @@
       if (f && val?.ok) rt.writeTwoWayBind(f.place, val.value);
     }
     const off = rt.onFlush(() => (rev += 1));
+    untrack(() => glideToNew(station));
     runtime = rt;
     untrack(() => (rev += 1));
     return () => {
@@ -184,6 +188,42 @@
       rt.dispose();
     };
   });
+
+  /** The app on the canvas is drawn anew after each edit; what moved glides to its new place (A-63). */
+  let drawnStation: string | null = null;
+  let gliding = $state(false);
+  let glideEnd: ReturnType<typeof setTimeout> | undefined;
+
+  function widgetPlaces(): Places {
+    const all = frameEl?.querySelectorAll<HTMLElement>("[data-widget-id]") ?? [];
+    return placesOf(all, (el) => el.dataset["widgetName"] || (el.className.split(" ").find((c) => c.startsWith("gembarq-")) ?? ""));
+  }
+
+  function glideToNew(next: string): void {
+    if (drawnStation !== next || still()) {
+      drawnStation = next;
+      return;
+    }
+    const before = widgetPlaces();
+    void tick().then(() => {
+      if (!frameEl) return;
+      const now = widgetPlaces();
+      measure();
+      settle();
+      glideFrom(before, now, scale);
+    });
+  }
+
+  /** The marks on the canvas glide along, and are measured again once everything stands still. */
+  function settle(): void {
+    if (still()) return;
+    clearTimeout(glideEnd);
+    gliding = true;
+    glideEnd = setTimeout(() => {
+      gliding = false;
+      measure();
+    }, MOVE_MS + 30);
+  }
 
   function setOverride(key: string, wire: unknown | undefined): void {
     const next = new Map(overrides);
@@ -204,12 +244,15 @@
     bp = b;
     allScreens = false;
   }
+  let paneWidth = $state(0);
+  /** Too narrow for a button per screen size: they are all in the menu then (0 is not measured yet). */
+  const narrow = $derived(paneWidth > 0 && paneWidth < 640);
   let stageWidth = $state(800);
   let stageEl = $state<HTMLElement | undefined>(undefined);
   let contentEl = $state<HTMLElement | undefined>(undefined);
   let frameEl = $state<HTMLElement | undefined>(undefined);
   /** Fit-to-width scale, or a fixed zoom the author picked (A-32). */
-  const fitScale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 32) / bp.width)));
+  const fitScale = $derived(Math.min(1, Math.max(0.2, (stageWidth - 48) / bp.width)));
   let zoom = $state<"fit" | number>("fit");
   const scale = $derived(zoom === "fit" ? fitScale : zoom);
 
@@ -308,16 +351,18 @@
   }
 
   const selectedWidget = $derived(selected ? (byPath.get(selected) ?? null) : null);
-  /**
-   * The piece the quick bar is for. While the size panel is open it stays the same one through the
-   * moment after each choice when the canvas has no app for the new text yet, so nothing blinks.
-   */
-  const barWidget = $derived(selectedWidget?.w ?? (setupOpen && stationView ? (eachWidget(stationView.widgets).find((w) => w.node.path === selected) ?? null) : null));
+  /** An edit was made and the app for it is on its way: the marks stay as they are meanwhile (A-63). */
+  const settling = $derived(!live && !readOnly && ir !== null && buildErrors === 0);
+  const steady = $derived(live || settling);
+  /** The piece the marks and the quick bar are for, also through that moment, so nothing blinks. */
+  const barWidget = $derived(selectedWidget?.w ?? (steady && stationView ? (eachWidget(stationView.widgets).find((w) => w.node.path === selected) ?? null) : null));
   const selectedParent = $derived(barWidget && stationView ? widgetParent(stationView, barWidget.node.path) : null);
   const inGrid = $derived(selectedParent?.parent?.kind === "Grid");
   const gridCols = $derived(gridColumns(selectedParent?.parent));
   const spanSrc = $derived(barWidget?.props.find((p) => p.name === "span")?.exprSrc ?? null);
-  const span = $derived(parseSpan(spanSrc));
+  /** The width asked for last, shown at once: quick presses count on from it, not from the app that is still being drawn. */
+  let askedSpan = $state<{ readonly path: string; readonly src: string } | null>(null);
+  const span = $derived(parseSpan(askedSpan && askedSpan.path === barWidget?.node.path ? askedSpan.src : spanSrc));
 
   // Numbered badges on every InputFlow step, so the fill-in order is visible while designing.
   type StepBadge = { key: string; label: string; title: string; flowIndex: number; left: number; top: number };
@@ -409,24 +454,32 @@
   }
 
   function measure(): void {
+    // On the way to its new place, nothing stands where it will.
+    if (gliding || !contentEl?.isConnected) return;
     if (contentEl) {
       measureSteps();
       measureDots();
     }
-    if (!selectedWidget && barWidget) return;
+    if (!selectedWidget && barWidget && selBox) return;
     if (!contentEl || !selectedWidget) {
       selBox = null;
+      marked = null;
       return;
     }
     const el = elFor(selectedWidget.id);
     measureOthers(selectedWidget.w);
+    const was = marked;
+    marked = selected;
     selBox = el ? rel(el.getBoundingClientRect()) : null;
+    if (was !== null && was !== marked && selBox) settle();
     if (el && selected !== revealed) {
       revealed = selected;
       reveal(el);
     }
   }
 
+  /** The piece the box was drawn around last. */
+  let marked: string | null = null;
   /** The piece the canvas was scrolled to last. */
   let revealed: string | null = null;
 
@@ -698,10 +751,16 @@
   }
 
   async function stepSpan(delta: number): Promise<void> {
-    if (!selectedWidget || !span) return;
+    const w = barWidget;
+    if (!w || !span || readOnly) return;
     const cur = effectiveSpan(bp.width, span);
     const next = Math.max(1, Math.min(12, cur + delta));
-    if (next !== cur) notice = await run({ kind: "set_prop", node: selectedWidget.w.node, prop: "span", exprSrc: setSpan(span, bp.width, next) });
+    if (next === cur) return;
+    const asked = { path: w.node.path, src: setSpan(span, bp.width, next) };
+    askedSpan = asked;
+    notice = await run({ kind: "set_prop", node: w.node, prop: "span", exprSrc: asked.src });
+    await store.settled();
+    if (askedSpan?.path === asked.path && askedSpan.src === asked.src) askedSpan = null;
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -725,7 +784,7 @@
   }
 </script>
 
-<section class="layout-canvas" aria-label="Layout Canvas" data-live={live}>
+<section class="layout-canvas" aria-label="Layout Canvas" data-live={live} bind:clientWidth={paneWidth}>
   <header class="pane-toolbar">
     <button
       class="btn toggle"
@@ -741,15 +800,17 @@
       </select>
     </label>
     {#if onAddScreen}
-      <button class="icon-btn" aria-label="Add a screen…" title="Add a screen from a template" aria-haspopup="dialog" disabled={readOnly} onclick={onAddScreen}><Icon name="plus" size={15} /></button>
+      <button class="icon-btn add-screen" aria-label="Add a screen…" title="Add a screen from a template" aria-haspopup="dialog" disabled={readOnly} onclick={onAddScreen}><Icon name="plus" size={15} /></button>
     {/if}
+    {#if !narrow}
     <div class="segmented" role="radiogroup" aria-label="Breakpoint">
       {#each BREAKPOINTS as b (b.id)}
         <button role="radio" aria-checked={!allScreens && bp.id === b.id} class:active={!allScreens && bp.id === b.id} aria-label={b.label} title="Screen size {b.label}" onclick={() => pickScreen(b)}><span>{b.width}<span class="bp-high">&nbsp;× {b.height}</span></span></button>
       {/each}
     </div>
-    <ScreenSizeMenu current={allScreens ? null : bp} onPick={pickScreen} />
-    <button class="btn toggle" aria-pressed={allScreens} aria-label="All screens" title="See the screen on every size at once, and what does not fit" disabled={!runtime} onclick={() => (allScreens = !allScreens)}><Icon name="screens" size={15} /><span>All<span class="bp-high">&nbsp;screens</span></span></button>
+    {/if}
+    <ScreenSizeMenu current={allScreens ? null : bp} onPick={pickScreen} {...narrow ? { screens: ALL_SCREENS, label: "Screen size" } : {}} />
+    <button class="btn toggle" aria-pressed={allScreens} aria-label="All screens" title="See the screen on every size at once, and what does not fit" disabled={!runtime} onclick={() => (allScreens = !allScreens)}><Icon name="screens" size={15} /><span class="all-word">All<span class="bp-high">&nbsp;screens</span></span></button>
     {#if !allScreens}
     <div class="zoom-ctl" role="group" aria-label="Zoom">
       <button class="icon-btn small" aria-label="Zoom out" title="Zoom out (Ctrl+−, or Ctrl+wheel)" disabled={scale <= ZOOM_STEPS[0]!} onclick={() => zoomBy(-1)}>−</button>
@@ -762,7 +823,7 @@
       <button class="icon-btn small" aria-label="Zoom in" title="Zoom in (Ctrl+=, or Ctrl+wheel)" disabled={scale >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onclick={() => zoomBy(1)}>+</button>
     </div>
     <button
-      class="icon-btn"
+      class="icon-btn pan-btn"
       aria-pressed={panTool}
       aria-label="Pan"
       title="Pan: drag to move around the canvas. Or drag the empty space, hold Space and drag, or drag with the middle mouse button."
@@ -779,9 +840,7 @@
     <button class="btn toggle" aria-pressed={previewOn} aria-label="State preview" onclick={() => (previewOn = !previewOn)} title="State preview: try values for the station's state on the canvas"><Icon name="state" size={15} /><span class="btn-label">State preview</span></button>
   </header>
 
-  {#if readOnly}
-    <p class="canvas-note"><Icon name="warning" size={14} /> Showing the last good layout (read-only) until the text errors are fixed.</p>
-  {:else if ir && irVersion !== viewVersion && buildErrors > 0}
+  {#if !readOnly && ir && irVersion !== viewVersion && buildErrors > 0}
     <p class="canvas-note"><Icon name="warning" size={14} /> Showing the last version that compiled. Fix {buildErrors} error{buildErrors === 1 ? "" : "s"} in Problems to edit the layout.</p>
   {/if}
   {#if notice}<p class="notice error" role="alert">{notice} <button class="link" aria-label="Dismiss" onclick={() => (notice = null)}>×</button></p>{/if}
@@ -816,7 +875,7 @@
       onpointerenter={() => (overStage = true)}
       onpointerleave={() => (overStage = false)}
     >
-      <div class="stage-content" bind:this={contentEl} style:width="{bp.width * scale}px" style:height="{frameHeight * scale}px">
+      <div class="stage-content" class:gliding bind:this={contentEl} style:--room="{Math.max(200, stageWidth - 48)}px" style:width="{bp.width * scale}px" style:height="{frameHeight * scale}px">
         <div
           class="frame"
           bind:this={frameEl}
@@ -841,7 +900,7 @@
           {/if}
         </div>
         {#if frameHeight > bp.height + 1}
-          <div class="fold" style:top="{bp.height * scale}px"><span>The {bp.width} × {bp.height} screen ends here</span></div>
+          <div class="screen-end" style:top="{bp.height * scale}px"><span>The {bp.width} × {bp.height} screen ends here</span></div>
         {/if}
         {#if !dragging}
           {#each stepBadges as b (b.key)}
@@ -855,17 +914,18 @@
         {/if}
         {#if selBox && !dragging}
           <div class="sel-box" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
-            <span class="sel-label">{selectedWidget ? pieceTitle(selectedWidget.w) : ""}</span>
-            {#if inGrid && live}
+            <span class="sel-label">{barWidget ? pieceTitle(barWidget) : ""}</span>
+            {#if inGrid && steady}
               <span class="resize-handle" role="slider" aria-label="Resize span" aria-valuenow={span ? effectiveSpan(bp.width, span) : 12} aria-valuemin={1} aria-valuemax={12} tabindex="-1" onpointerdown={onResizePointerDown}></span>
             {/if}
-            {#if live && selectedWidget && TALL_PIECES.has(selectedWidget.w.kind)}
-              <span class="resize-handle tall" role="slider" aria-label="Height" title="Drag to make it taller or shorter" aria-orientation="vertical" aria-valuenow={Math.round(selBox.height / scale / drawn)} aria-valuemin={heightLimits(selectedWidget.w.kind).min} aria-valuemax={heightLimits(selectedWidget.w.kind).max} tabindex="0" onpointerdown={onHeightPointerDown} onkeydown={onHeightKey}></span>
+            {#if barWidget && TALL_PIECES.has(barWidget.kind)}
+              <span class="resize-handle tall" role="slider" aria-label="Height" title="Drag to make it taller or shorter" aria-orientation="vertical" aria-valuenow={Math.round(selBox.height / scale / drawn)} aria-valuemin={heightLimits(barWidget.kind).min} aria-valuemax={heightLimits(barWidget.kind).max} tabindex="0" onpointerdown={onHeightPointerDown} onkeydown={onHeightKey}></span>
             {/if}
           </div>
         {/if}
-        {#if selBox && barWidget && (live || setupOpen) && !dragging && !panTool && !spaceDown}
+        {#if selBox && barWidget && (steady || setupOpen) && !dragging && !panTool && !spaceDown}
           {@const w = barWidget}
+          {#key w.node.path}
           <QuickBar
             widget={w}
             hasEvent={stationView !== null && eventOf(stationView, w) !== null}
@@ -892,6 +952,7 @@
               </span>
             {/if}
           </QuickBar>
+          {/key}
         {/if}
         {#if dragging === "resize" && selBox && resizeSpan !== null}
           <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">

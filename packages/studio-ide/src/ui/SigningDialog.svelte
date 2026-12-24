@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
   import type { KeyTrust, SigningKey, StudioHost, TrustFileWrite } from "../host.js";
   import {
@@ -138,9 +140,9 @@
   const STEPS = ["Create a key", "Trust it on PCs", "Publish and check"] as const;
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && onClose()}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal signing" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" bind:this={dialog} onkeydown={onKeydown}>
+  <div class="modal signing" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: onClose }} bind:this={dialog} onkeydown={onKeydown}>
     <h3 id="{uid}-title">Set up signing</h3>
     <p class="muted">PCs only run packages signed by a key they trust. Three steps, once per key.</p>
 

@@ -41,7 +41,7 @@ export interface StudioLayout {
 export const LAYOUT_KEY = "gembarq.studio.layout.v2";
 
 export const LIMITS = {
-  left: { min: 180, max: 480 },
+  left: { min: 200, max: 480 },
   right: { min: 240, max: 520 },
   bottom: { min: 120, max: 720 },
 } as const;
@@ -67,6 +67,30 @@ export const DEFAULT_LAYOUT: StudioLayout = {
 
 export function clamp(n: number, lim: { min: number; max: number }): number {
   return Math.round(Math.min(lim.max, Math.max(lim.min, n)));
+}
+
+/** The room the screen or the sheet keeps, however wide the columns beside it were dragged. */
+export const WORK_AREA = { width: 380, height: 220 } as const;
+/** The activity bar and the gaps; the bars above and below the panels. */
+const FRAME = { width: 54, height: 116 } as const;
+
+/**
+ * The sizes to draw in a window: as saved while there is room, else smaller, so the middle always
+ * stays usable. The saved sizes come back with the room.
+ */
+export function fitPanels(l: StudioLayout, window: { width: number; height: number }, open: { left: boolean; right: boolean }): { left: number; right: number; bottom: number } {
+  const room = window.width - FRAME.width - WORK_AREA.width;
+  let left = l.leftWidth;
+  let right = l.rightWidth;
+  let over = (open.left ? left : 0) + (open.right ? right : 0) - room;
+  if (over > 0 && open.right) {
+    const cut = Math.min(over, right - LIMITS.right.min);
+    right -= cut;
+    over -= cut;
+  }
+  if (over > 0 && open.left) left -= Math.min(over, left - LIMITS.left.min);
+  const bottom = Math.max(LIMITS.bottom.min, Math.min(l.bottomHeight, window.height - FRAME.height - WORK_AREA.height));
+  return { left, right, bottom };
 }
 
 const TABS: readonly BottomTab[] = ["code", "problems", "timeline"];

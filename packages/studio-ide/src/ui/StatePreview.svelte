@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { IrApp } from "@gembarq/ir-types";
   import type { GembarqRuntime } from "@gembarq/runtime-core";
+  import { drawer } from "./motion.js";
   import { fromWire, previewFields, toWire, type PreviewField } from "../model/state-preview.js";
 
   interface Props {
@@ -47,7 +48,7 @@
   }
 </script>
 
-<aside class="state-preview" aria-label="State preview">
+<aside class="state-preview" aria-label="State preview" transition:drawer>
   <header>
     <h4>State preview</h4>
     <button class="link" disabled={overrides.size === 0} onclick={() => { for (const k of overrides.keys()) onChange(k, undefined); }}>Reset all</button>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { leave } from "./motion.js";
+  import { dialog } from "./overlays.js";
   import { onMount, untrack } from "svelte";
   import type { DiagnosticView, Span, ViewModel } from "@gembarq/ir-types/edit";
   import { isLoopbackUrl } from "../host.js";
@@ -106,9 +108,9 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" onclick={(e) => e.target === e.currentTarget && phase !== "working" && onClose()}>
+<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && phase !== "working" && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal helper" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" onkeydown={onKeydown}>
+  <div class="modal helper" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
     <h3 id="{uid}-title">Helper: {label}</h3>
     <p class="muted helper-scope">
       It changes this event only. A model on this computer writes it, the compiler checks it, and nothing changes until you

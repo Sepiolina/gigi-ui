@@ -1,6 +1,7 @@
 <script lang="ts">
   import { rankSuggestions, type Suggestion, type SuggestResult } from "../model/complete.js";
   import { floating } from "./floating.js";
+  import { pointerMoved } from "./overlays.js";
 
   /**
    * A one-line field that suggests while typing (A-47), as code editors do: arrow keys choose,
@@ -71,6 +72,11 @@
     });
   }
 
+  /** The pointer chooses only when it moves, not when the list scrolls under it. */
+  function point(e: PointerEvent, i: number): void {
+    if (pointerMoved(e)) active = i;
+  }
+
   function onKeydown(e: KeyboardEvent): void {
     if (open && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
       e.preventDefault();
@@ -132,13 +138,13 @@
     <ul id="{uid}-list" role="listbox" aria-label="Suggestions for {label}">
       {#each list as s, i (s.kind + s.label + i)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
-        <li id="{uid}-{i}" role="option" aria-selected={i === active} class:active={i === active} onpointermove={() => (active = i)} onclick={() => take(s)}>
+        <li id="{uid}-{i}" role="option" aria-selected={i === active} class:active={i === active} onpointermove={(e) => point(e, i)} onclick={() => take(s)}>
           <span class="sg-icon sg-{s.kind}" aria-hidden="true"></span>
           <span class="sg-label">{s.label}</span>
           {#if s.detail}<span class="sg-detail">{s.detail}</span>{/if}
         </li>
       {/each}
     </ul>
-    <p class="suggest-foot">{current?.info ?? ""}<span><kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Tab</kbd> take it</span></p>
+    <p class="suggest-foot"><span class="sg-info" title={current?.info}>{current?.info ?? ""}</span><span class="sg-keys"><kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Tab</kbd> take it</span></p>
   </div>
 {/if}

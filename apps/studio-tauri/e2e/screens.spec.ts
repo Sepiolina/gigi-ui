@@ -46,7 +46,8 @@ test("what does not fit is named, and one click makes it fit", async ({ page }) 
   await page.getByRole("button", { name: "All screens" }).click();
   const all = page.getByRole("region", { name: "All screens" });
   const small = all.getByRole("article", { name: "800 × 600" });
-  await expect(all.getByRole("status")).toContainText("Something does not fit on");
+  // The apps in the pictures have status texts of their own.
+  await expect(all.locator(".as-head")).toContainText("Something does not fit on");
   await expect(small).toContainText("is too narrow to type in");
   await expect(small).toContainText("covers what is next to it");
   await expect(all.getByRole("article", { name: "2560 × 1440" })).toContainText("Fits");

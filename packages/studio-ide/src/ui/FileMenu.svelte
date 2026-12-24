@@ -1,8 +1,9 @@
 <script lang="ts">
-  import { tick } from "svelte";
   import type { RecentFile } from "./prefs.js";
   import { shortFolder } from "./prefs.js";
   import Icon from "./Icon.svelte";
+  import { leave } from "./motion.js";
+  import { menu } from "./overlays.js";
 
   /**
    * The top bar's File menu (A-39): one labelled button in place of a row of file icons. Save,
@@ -29,13 +30,6 @@
   let open = $state(false);
   let root = $state<HTMLElement | undefined>(undefined);
   let button = $state<HTMLButtonElement | undefined>(undefined);
-  let menu = $state<HTMLElement | undefined>(undefined);
-
-  const items = (): HTMLElement[] => [...(menu?.querySelectorAll<HTMLElement>('[role="menuitem"]:not(:disabled)') ?? [])];
-
-  $effect(() => {
-    if (open) void tick().then(() => items()[0]?.focus());
-  });
 
   function close(refocus = true): void {
     open = false;
@@ -45,25 +39,6 @@
   function choose(run: () => void): void {
     close(false);
     run();
-  }
-
-  function onKeydown(e: KeyboardEvent): void {
-    const list = items();
-    const i = list.indexOf(document.activeElement as HTMLElement);
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      close();
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-      e.preventDefault();
-      const d = e.key === "ArrowDown" ? 1 : -1;
-      list[(i + d + list.length) % list.length]?.focus();
-    } else if (e.key === "Home" || e.key === "End") {
-      e.preventDefault();
-      (e.key === "Home" ? list[0] : list[list.length - 1])?.focus();
-    } else if (e.key === "Tab") {
-      close(false);
-    }
   }
 
   function onWindowPointer(e: PointerEvent): void {
@@ -84,8 +59,7 @@
     title="New, open, save, export"
     onclick={() => (open = !open)}>File<Icon name="chevron-down" size={13} /></button>
   {#if open}
-    <!-- svelte-ignore a11y_interactive_supports_focus -->
-    <div class="menu help-dropdown file-dropdown" id="{uid}-menu" role="menu" aria-label="File" bind:this={menu} onkeydown={onKeydown}>
+    <div class="menu help-dropdown file-dropdown" id="{uid}-menu" role="menu" aria-label="File" tabindex="-1" use:menu={{ onClose: close }} out:leave>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onNewProject)}><Icon name="folder" size={14} /><span><b>New project…</b><small>An app in its own folder, ready for Git</small></span></button>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onNewApp)}><Icon name="plus" size={14} /><span><b>New app</b><small>Blank and unsaved; Save asks where</small></span></button>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onOpen)}><Icon name="open" size={14} /><span><b>Open…</b></span><kbd>Ctrl O</kbd></button>
