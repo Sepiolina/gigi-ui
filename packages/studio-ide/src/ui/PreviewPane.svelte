@@ -5,9 +5,10 @@
   import { mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
   import { addressWords } from "../model/connections.js";
   import type { DocumentStore } from "../document/store.js";
-  import type { ViewModel } from "@gembarq/ir-types/edit";
+  import type { TestStep, ViewModel } from "@gembarq/ir-types/edit";
   import type { StudioHost } from "../host.js";
   import { PreviewClient } from "../preview/frame.js";
+  import type { Recording } from "../apptest/recorder.js";
   import { ALL_SCREENS, type Breakpoint } from "../model/canvas.js";
   import ScreenSizeMenu from "./ScreenSizeMenu.svelte";
   import { ranSteps, type RanSteps } from "../model/ran.js";
@@ -16,7 +17,10 @@
   import { starterScenarios } from "../preview/sample-mocks.js";
   import LiveDialog from "./LiveDialog.svelte";
   import ScenarioEditor from "./ScenarioEditor.svelte";
+  import RecordBar from "./RecordBar.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
+  import { TestBench } from "./test-bench.svelte.js";
+  import TestsPanel from "./TestsPanel.svelte";
 
   /**
    * Live Preview (RFC-001 §8.5): one click builds the IR in the worker and boots the runtime in
@@ -94,7 +98,7 @@
   let appliedFlash = $state(false);
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
   let problem = $state<string | null>(null);
-  let side = $state<"simulator" | "scenarios">("simulator");
+  let side = $state<"simulator" | "scenarios" | "tests">("simulator");
   let mocksText = $state("");
   let savedMocksText = $state<string | null>(null);
   let mocksLoaded = $state(false);
@@ -115,13 +119,72 @@
     if (runningVersion !== null) void runCmd({ kind: "live", mode });
   }
 
+  /** Nothing is on any screen: say so instead of showing an empty one. */
+  const blank = $derived(ir !== null && ir.stations.every((x) => x.layout.length === 0));
+
+  // --- Tests of the app (A-66) ---
+  const bench = new TestBench(() => ({ client: store.client, host, path: filePath, name: sourceFile }));
+  /** The test being recorded, and the scenario it started with. */
+  let recording = $state.raw<Recording | null>(null);
+  let recordingIn = "";
+  let recordedWords = $state.raw<readonly TestStep[]>([]);
+  let openTest = $state<string | null>(null);
+  const cannotRecord = $derived(readOnly ? "The app is read-only now." : blank ? "Put something on the screen first." : null);
+  const failedTests = $derived(Object.values(bench.results).filter((t) => !t.ok).length);
+
+  /** The app starts again, as a test does, and what is done from then on is written down. */
+  async function startRecording(): Promise<void> {
+    live = null;
+    recordedWords = [];
+    // What a scanner or a server does is recorded too.
+    side = "simulator";
+    recording = { steps: [], texts: [], buttons: [], note: null };
+    await start();
+    if (problem !== null || runningVersion === null) recording = null;
+  }
+
+  /** The steps in the words the compiler has for them. */
+  async function recorded(r: Recording): Promise<void> {
+    if (!recording) return;
+    recording = r;
+    const read = await store.client.readTests(JSON.stringify({ tests: [{ name: "Recording", steps: r.steps }] }));
+    if (recording === r && read.tests[0]) recordedWords = read.tests[0].steps;
+  }
+
+  function endRecording(): void {
+    client?.record("end");
+    recording = null;
+    side = "tests";
+  }
+
+  async function saveTest(name: string): Promise<string | null> {
+    if (!recording) return null;
+    const several = (status?.scenarios.length ?? 0) > 1;
+    const err = await bench.add({ name, ...(several && recordingIn ? { scenario: recordingIn } : {}), steps: recording.steps });
+    if (err !== null) return err;
+    endRecording();
+    openTest = name;
+    void runTests(name);
+    return null;
+  }
+
+  async function runTests(only?: string): Promise<void> {
+    await store.settled();
+    if (!mocksLoaded) await loadMocks();
+    await bench.run(store.text, viewVersion, mocksText.trim() === "" ? null : mocksText, only);
+  }
+
+  /** Opens the tests beside the app. */
+  export function showTests(): void {
+    simOpen = true;
+    side = "tests";
+  }
+
   const mocksName = $derived(mocksFileName(sourceFile));
   const stale = $derived(runningVersion !== null && runningVersion !== viewVersion);
   const endpoints = $derived(
     ir ? ir.apis.flatMap((a) => a.endpoints.map((e) => `${a.name}.${e.name}`)) : [],
   );
-  /** Nothing is on any screen: say so instead of showing an empty one. */
-  const blank = $derived(ir !== null && ir.stations.every((x) => x.layout.length === 0));
   const canSaveMocks = $derived(typeof host.writeCompanion === "function");
 
   async function loadMocks(): Promise<void> {
@@ -177,7 +240,7 @@
    * that still fit. Text that does not compile leaves the last good version running.
    */
   async function doApply(): Promise<boolean> {
-    if (applying || starting || runningVersion === null) return false;
+    if (applying || starting || recording || runningVersion === null) return false;
     applying = true;
     try {
       const version = viewVersion;
@@ -211,7 +274,7 @@
   // Edits apply by themselves a moment after typing stops.
   $effect(() => {
     const v = viewVersion;
-    if (!liveApply || readOnly || runningVersion === null || v === runningVersion) return;
+    if (!liveApply || readOnly || recording || runningVersion === null || v === runningVersion) return;
     const t = setTimeout(() => void applyEdits(), 350);
     return () => clearTimeout(t);
   });
@@ -222,6 +285,7 @@
    */
   export async function runEvent(scope: string | null, index: number, binders: readonly string[]): Promise<string | null> {
     if (readOnly) return "The preview does not run in read-only mode.";
+    if (recording) return "A test is being recorded. Finish it first.";
     if (runningVersion === null || startJob) {
       await start();
       if (runningVersion === null) return problem ?? "The preview did not start.";
@@ -278,7 +342,9 @@
     held = null;
     runningVersion = version;
     const scenario = status?.scenario;
-    client?.load({ ir: next, mocks, ...(scenario && scenario in mocks.scenarios ? { scenario } : {}), ...(live ? { live } : {}) });
+    const known = scenario && scenario in mocks.scenarios ? scenario : undefined;
+    recordingIn = known ?? Object.keys(mocks.scenarios)[0] ?? "";
+    client?.load({ ir: next, mocks, ...(known ? { scenario: known } : {}), ...(live ? { live } : {}), ...(recording ? { record: true } : {}) });
   }
 
   // The marks fit the text the app was built from: an edit hides them until the app runs it.
@@ -288,6 +354,7 @@
 
   function stop(): void {
     client?.stop();
+    recording = null;
     live = null;
     runningVersion = null;
     status = null;
@@ -295,6 +362,8 @@
 
   /** New scenarios reach the running app without a restart (A-41). */
   function apply(mocks: MockScenarioFile): void {
+    // The recording goes on with the answers it started with.
+    if (recording) return;
     if (ir && runningVersion !== null) {
       client?.apply({ ir, mocks, ...(status?.scenario ? { scenario: status.scenario } : {}) });
     } else void start();
@@ -352,14 +421,19 @@
       onStatus: (s) => {
         if (runningVersion !== null) status = s;
       },
+      onRecording: (r) => void recorded(r),
       // This side decides, whatever the page asks for.
       onLive: async (spec, signal) => {
         if (!live || !host.liveRequest || routeLive(live, spec) !== "send") return { ok: false, error: { tag: "Denied", message: "Live mode is off for this request." } };
         return host.liveRequest(filePath, $state.snapshot(spec) as typeof spec, live.changes, signal);
       },
       onAsset: async (path) => (await host.readAsset?.(filePath, path)) ?? null,
-      onFault: (m) => (problem = `Preview stopped: ${m}`),
+      onFault: (m) => {
+        problem = `Preview stopped: ${m}`;
+        recording = null;
+      },
     });
+    void bench.load();
     if (!readOnly) void start();
   });
 
@@ -373,11 +447,11 @@
 
 <div class="preview-pane" class:hidden>
   <div class="preview-toolbar">
-    <button class="btn primary" onclick={() => void start()} disabled={starting || readOnly} title="Build the current text and restart">
+    <button class="btn primary" onclick={() => void start()} disabled={starting || readOnly || recording !== null} title="Build the current text and restart">
       <Icon name={runningVersion === null ? "play" : "restart"} size={15} />
       <span>{runningVersion === null ? "Run preview" : "Restart"}</span>
     </button>
-    <button class="btn" aria-label="Stop" title="Stop the app" onclick={stop} disabled={runningVersion === null}><Icon name="stop" size={14} /><span class="pt-word">Stop</span></button>
+    <button class="btn" aria-label="Stop" title="Stop the app" onclick={stop} disabled={runningVersion === null || recording !== null}><Icon name="stop" size={14} /><span class="pt-word">Stop</span></button>
     <span class="run-state" class:running={runningVersion !== null}>
       <span class="status-dot" aria-hidden="true"></span><span class="run-word">{runningVersion === null ? "Not running" : "Running"}</span>
     </span>
@@ -405,7 +479,7 @@
       <button class="btn" onclick={() => (choosingLive = true)}>Live mode…</button>
       <button class="btn" onclick={() => setLive(null)}>Turn Live off</button>
     {:else if canLive && liveApis.length}
-      <button class="btn" disabled={filePath === "" || readOnly} title={filePath === "" ? "Save the app first. Test servers belong to the app's file." : "Ask your test servers instead of the simulator"} onclick={() => (choosingLive = true)}>Live mode…</button>
+      <button class="btn" disabled={filePath === "" || readOnly || recording !== null} title={filePath === "" ? "Save the app first. Test servers belong to the app's file." : "Ask your test servers instead of the simulator"} onclick={() => (choosingLive = true)}>Live mode…</button>
     {/if}
     <label class="live-apply" title="Apply edits to the running app as you type. It stays on the same screen and keeps values whose type did not change.">
       <input type="checkbox" aria-label="Apply edits live" bind:checked={liveApply} />Apply edits<span class="pt-word"> live</span>
@@ -441,12 +515,28 @@
       {/if}
     </div>
     <aside class="preview-side" hidden={!simOpen}>
+      {#if recording}
+        <RecordBar
+          {recording}
+          words={recordedWords}
+          fileName={bench.fileName}
+          canSave={bench.canSave}
+          taken={(n) => bench.taken(n)}
+          onAdd={(step) => client?.record({ add: $state.snapshot(step) })}
+          onRemove={(i) => client?.record({ remove: i })}
+          onSave={saveTest}
+          onCancel={endRecording}
+        />
+      {/if}
       <div class="side-tabs" role="tablist" aria-label="Preview tools">
         <button role="tab" aria-selected={side === "simulator"} class:active={side === "simulator"} onclick={() => (side = "simulator")}>Simulator</button>
         <button role="tab" aria-selected={side === "scenarios"} class:active={side === "scenarios"} onclick={() => (side = "scenarios")}>Scenarios</button>
+        <button role="tab" data-guide="tests-tab" aria-selected={side === "tests"} class:active={side === "tests"} class:failing={failedTests > 0} onclick={() => (side = "tests")}>Tests</button>
       </div>
       {#if side === "simulator"}
         <SimulatorPanel {status} {endpoints} run={runCmd} />
+      {:else if side === "tests"}
+        <TestsPanel {bench} version={viewVersion} cannotRecord={recording ? "A test is being recorded." : cannotRecord} onRun={(only) => void runTests(only)} onRecord={() => void startRecording()} bind:open={openTest} />
       {:else}
         <ScenarioEditor
           text={mocksText}

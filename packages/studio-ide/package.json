@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./svelte": "./src/ui/index.ts",
+    "./apptest": "./src/apptest/index.ts",
     "./worker": "./src/engine/worker.ts",
     "./studio.css": "./src/ui/studio.css"
   },

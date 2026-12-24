@@ -1,0 +1,28 @@
+{
+  "tests": [
+    {
+      "name": "A log shows its readings",
+      "steps": [
+        { "pick_file": "SN-0007.csv" },
+        { "see": "SN-0007.csv: 4 lines" },
+        { "see": "Contact resistance" },
+        { "see": "48.1 mOhm" }
+      ]
+    },
+    {
+      "name": "A log that is not CSV only shows its text",
+      "steps": [
+        { "pick_file": "tester.log" },
+        { "not_see": "lines" },
+        { "value": "local.readings", "is": [] }
+      ]
+    },
+    {
+      "name": "A file with other columns says so",
+      "steps": [
+        { "pick_file": "SN-0100.csv" },
+        { "value": "local.failed", "is": true }
+      ]
+    }
+  ]
+}

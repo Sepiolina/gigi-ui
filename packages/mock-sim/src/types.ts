@@ -123,6 +123,8 @@ export interface MockHostOptions {
   readonly initialScenario?: string;
   /** Optional virtual timer function for deterministic latency tests; defaults to `globalThis.setTimeout`. */
   readonly schedule?: (fn: () => void, ms: number, signal: AbortSignal) => void;
+  /** The time that files and new rows of a collection get; defaults to `Date.now`. */
+  readonly now?: () => number;
   /**
    * The answer to an endpoint that no scenario in the file mentions yet (A-48). Without it such a
    * call fails with "No mock rule".

@@ -52,11 +52,19 @@ export async function pickHost(search: string): Promise<StudioHost> {
     );
     // Scenarios for Live Preview (RFC-001 §8.5) sit next to the source.
     files["mes_station_rest.mocks.json"] = (await import("../../../examples/mes_station_rest.mocks.json?raw")).default;
+    files["mes_station_rest.tests.json"] = (await import("../../../examples/mes_station_rest.tests.json?raw")).default;
     files["tool_batch_processor.mocks.json"] = (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default;
+    files["tool_batch_processor.tests.json"] = (await import("../../../examples/tool_batch_processor.tests.json?raw")).default;
     files["torque_log.mocks.json"] = (await import("../../../examples/torque_log.mocks.json?raw")).default;
+    files["torque_log.tests.json"] = (await import("../../../examples/torque_log.tests.json?raw")).default;
     files["log_files.mocks.json"] = (await import("../../../examples/log_files.mocks.json?raw")).default;
+    files["log_files.tests.json"] = (await import("../../../examples/log_files.tests.json?raw")).default;
     files["report_reader.mocks.json"] = (await import("../../../examples/report_reader.mocks.json?raw")).default;
+    files["report_reader.tests.json"] = (await import("../../../examples/report_reader.tests.json?raw")).default;
     files["rest_orders.mocks.json"] = (await import("../../../examples/rest_orders.mocks.json?raw")).default;
+    files["rest_orders.tests.json"] = (await import("../../../examples/rest_orders.tests.json?raw")).default;
+    files["guided_entry.tests.json"] = (await import("../../../examples/guided_entry.tests.json?raw")).default;
+    files["packing_alerts.tests.json"] = (await import("../../../examples/packing_alerts.tests.json?raw")).default;
     const name = `${example}.gembarq`;
     const host = new MemoryStudioHost(files, name in files ? name : null);
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
@@ -104,6 +112,7 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
       mocks: (await import("../../../examples/mes_station_rest.mocks.json?raw")).default,
+      tests: (await import("../../../examples/mes_station_rest.tests.json?raw")).default,
     }),
   },
   {
@@ -113,6 +122,7 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/rest_orders.gembarq?raw")).default,
       mocks: (await import("../../../examples/rest_orders.mocks.json?raw")).default,
+      tests: (await import("../../../examples/rest_orders.tests.json?raw")).default,
     }),
   },
   {
@@ -122,13 +132,17 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
       mocks: (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default,
+      tests: (await import("../../../examples/tool_batch_processor.tests.json?raw")).default,
     }),
   },
   {
     id: "guided_entry",
     title: "Guided entry",
     blurb: "The next box opens when the one before is filled in",
-    load: async () => ({ source: (await import("../../../examples/guided_entry.gembarq?raw")).default }),
+    load: async () => ({
+      source: (await import("../../../examples/guided_entry.gembarq?raw")).default,
+      tests: (await import("../../../examples/guided_entry.tests.json?raw")).default,
+    }),
   },
   {
     id: "torque_log",
@@ -137,13 +151,17 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/torque_log.gembarq?raw")).default,
       mocks: (await import("../../../examples/torque_log.mocks.json?raw")).default,
+      tests: (await import("../../../examples/torque_log.tests.json?raw")).default,
     }),
   },
   {
     id: "packing_alerts",
     title: "Packing alerts",
     blurb: "Popups with buttons, and alerts that are hard to close by accident",
-    load: async () => ({ source: (await import("../../../examples/packing_alerts.gembarq?raw")).default }),
+    load: async () => ({
+      source: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
+      tests: (await import("../../../examples/packing_alerts.tests.json?raw")).default,
+    }),
   },
   {
     id: "log_files",
@@ -152,6 +170,7 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/log_files.gembarq?raw")).default,
       mocks: (await import("../../../examples/log_files.mocks.json?raw")).default,
+      tests: (await import("../../../examples/log_files.tests.json?raw")).default,
     }),
   },
   {
@@ -161,6 +180,7 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/report_reader.gembarq?raw")).default,
       mocks: (await import("../../../examples/report_reader.mocks.json?raw")).default,
+      tests: (await import("../../../examples/report_reader.tests.json?raw")).default,
     }),
   },
   {

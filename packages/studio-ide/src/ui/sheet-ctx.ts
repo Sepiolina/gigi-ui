@@ -1,5 +1,6 @@
 import type { EditCommand, NodeRef, StationView, ViewModel } from "@gembarq/ir-types/edit";
 import type { RanSteps } from "../model/ran.js";
+import type { SendStep } from "../model/send.js";
 import type { StmtSlot } from "../model/sheet.js";
 
 /** What every Event Sheet row needs (one object per sheet, shared down the row tree). */
@@ -21,10 +22,10 @@ export interface SheetCtx {
   remove(node: NodeRef, what: string): Promise<void>;
   select(path: string): void;
   /**
-   * Opens the form that connects a server or describes a request (A-49), and resolves to the
-   * request to ask, or `null`. Missing where no form can be shown.
+   * Opens the window that describes a request (A-49, A-65), and resolves to the request to ask, or
+   * `null`. `change`: the request of a step that is there already. Missing where no window can be shown.
    */
-  readonly connect: (() => Promise<{ readonly api: string; readonly endpoint: string } | null>) | undefined;
+  readonly connect: ((change?: { readonly api: string; readonly endpoint: string }) => Promise<{ readonly api: string; readonly endpoint: string; readonly step?: SendStep } | null>) | undefined;
   /** What the last run of each event did in Preview, or `null` when nothing ran since the last edit (A-50). */
   readonly ran: RanSteps | null;
   /** Block whose "+ Action" list opens by itself: a new event or sub-event (A-47). */

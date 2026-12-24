@@ -15,6 +15,7 @@
     publishChecks,
     undescribed,
     recordPublish,
+    type TestCheck,
   } from "../model/publish-check.js";
   import { assetRefs, missingAssets } from "../model/assets.js";
   import Icon from "./Icon.svelte";
@@ -40,6 +41,8 @@
     errorCount?: number;
     /** Text of the app's mocks file, or `null`. */
     mocks?: () => Promise<string | null>;
+    /** Runs the app's tests; `null` when it has none (A-66). */
+    tests?: () => Promise<TestCheck | null>;
     /** Sets the app version (the Bump button). */
     onBump?: (version: string) => Promise<void>;
     /** Opens the signing setup (A-34). */
@@ -48,7 +51,7 @@
     onPublished?: () => void;
   }
 
-  let { host, sourceName, sourcePath = "", assets = null, source, hasErrors, onClose, view = null, errorCount, mocks, onBump, onSetupSigning, onPublished }: Props = $props();
+  let { host, sourceName, sourcePath = "", assets = null, source, hasErrors, onClose, view = null, errorCount, mocks, tests, onBump, onSetupSigning, onPublished }: Props = $props();
 
   const supported = $derived(typeof host.publish === "function");
   // The dialog opens for one file; the name can be changed from there.
@@ -68,6 +71,7 @@
 
   // --- Checklist (A-33) ---
   let mocksText = $state<string | null>(null);
+  let tested = $state.raw<TestCheck | "running" | null | undefined>(untrack(() => (tests ? "running" : undefined)));
   /** Bumped after a publish is recorded, so the checklist reads the new record. */
   let records = $state(0);
   const last = $derived((void records, nameOk ? lastPublish(name) : null));
@@ -78,13 +82,17 @@
   });
   const checks = $derived(
     view
-      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText, undescribed: undescribed(view), assets: assetCheck })
+      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText, tests: tested, undescribed: undescribed(view), assets: assetCheck })
       : [],
   );
   const changes = $derived(view && last ? changesSince(last.inventory, inventoryOf(view)) : []);
   const bumpTo = $derived(last && compareVersions(version, last.version) <= 0 ? nextPatch(last.version) : null);
 
   onMount(async () => {
+    void tests?.().then(
+      (t) => (tested = t),
+      (e: unknown) => (tested = { total: 0, failed: [], error: e instanceof Error ? e.message : String(e) }),
+    );
     try {
       mocksText = (await mocks?.()) ?? null;
     } catch {
@@ -143,7 +151,7 @@
           <ul class="checklist">
             {#each checks as c (c.id)}
               <li class="check {c.state}">
-                <span class="check-icon" aria-hidden="true"><Icon name={c.state === "ok" ? "check" : c.state === "warn" ? "warning" : "error"} size={14} /></span>
+                <span class="check-icon" aria-hidden="true"><Icon name={c.state === "ok" ? "check" : c.state === "warn" ? "warning" : c.state === "wait" ? "clock" : "error"} size={14} /></span>
                 <span class="check-text">
                   <b>{c.label}</b>{#if c.detail}<small>{c.detail}</small>{/if}
                 </span>

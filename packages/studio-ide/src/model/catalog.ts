@@ -103,6 +103,8 @@ export interface PickItem {
   readonly group: string;
   /** The source needs editing before it is complete. */
   readonly needsInput: boolean;
+  /** More words that find it: what people call it elsewhere. */
+  readonly also?: string;
 }
 
 /** `badge_scanner` → `badge scanner` (A-40; `gembarq-edit/src/words.rs::name_words` matches). */
@@ -380,7 +382,7 @@ export function condSubjects(
 /** `true` if `query` matches a pick item's words or source. */
 export function matchesPick(item: PickItem, query: string): boolean {
   const q = query.trim().toLowerCase();
-  return !q || item.label.toLowerCase().includes(q) || item.src.toLowerCase().includes(q);
+  return !q || item.label.toLowerCase().includes(q) || item.src.toLowerCase().includes(q) || (item.also?.includes(q) ?? false);
 }
 
 /** Replaces the `…` placeholders with nothing, leaving the cursor where the first one was. */

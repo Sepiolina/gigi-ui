@@ -4,11 +4,16 @@ How to describe the requests of an ordinary REST server in a `.gembarq` app. The
 [`rest_orders`](../examples/rest_orders.gembarq) uses most of this page: it lists, searches, pages,
 opens, creates, changes and deletes work orders.
 
-There are three ways to add requests. They write the same code.
+There are four ways to add requests. They write the same code.
 
+- **From an event:** in Studio's Events, **+ Action**, then **Send a request to a server…**. Paste the
+  address, such as `http://erp.local:8080/orders?page=1`, and press **Add to the event**. Studio finds
+  the server the address belongs to, or adds it. The rest is optional: an example answer to use its
+  values, and headers and more under **More options**. To change it later, click the step
+  ("Ask Erp for …"), then **Change the request or its server…**.
 - **From an OpenAPI file:** select the server in Studio's outline, then **From an OpenAPI file…**.
   Names, types, headers, lists and web forms are read from the file.
-- **With the form:** **Add a request**. Type the names as the server spells them (`pageSize`,
+- **From the server's page:** select the server in the outline, then **Add a request**. Type the names as the server spells them (`pageSize`,
   `If-Match`) and paste one real answer. Studio makes the types.
 - **In code**, as below.
 
@@ -21,6 +26,23 @@ api OrderServer {
   timeout = 5s
   retry = { max: 2, backoff: 300ms }    // only for requests that are safe to send twice
   json_case = "camel"                   // the server writes partNo, the app part_no
+}
+```
+
+**Several servers.** An app can have any number of `api` blocks, one for each server, and each has its
+own address, sign-in and waiting time. Events run side by side, so a slow server does not hold up a
+request to another one. Inside one event the requests run one after another, because the next step may
+need the answer. To ask two servers at once, use two events.
+
+```text
+api Erp {
+  base_url = config.erp_url
+  auth = profile("erp")
+}
+
+api Quality {
+  base_url = config.quality_url
+  auth = profile("quality")
 }
 ```
 

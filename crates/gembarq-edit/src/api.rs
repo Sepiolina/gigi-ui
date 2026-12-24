@@ -666,6 +666,8 @@ pub struct EditContract {
     pub diagram_refs: Vec<crate::diagram::DiagramRef>,
     /// Generated documentation pages (A-35).
     pub doc_files: Vec<crate::docs::DocFile>,
+    /// The tests of an app, as read from its tests file (A-66).
+    pub app_tests: crate::app_tests::AppTests,
 }
 
 /// JSON Schema (draft-07) of the edit contract, pretty-printed.

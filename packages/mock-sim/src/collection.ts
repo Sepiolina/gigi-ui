@@ -25,6 +25,7 @@ export class MemoryCollection {
   constructor(
     private readonly name: string,
     private readonly spec: MockCollection,
+    private readonly now: () => number = Date.now,
   ) {
     this.key = spec.key ?? "id";
     this.rows = structuredClone(spec.rows ?? []) as Row[];
@@ -62,7 +63,7 @@ export class MemoryCollection {
   private add(sent: Row): MockResponseRule {
     const given = sent[this.key];
     if (given !== undefined && given !== null && this.rows.some((r) => String(r[this.key]) === String(given))) return no(409, `${String(given)} is already there`);
-    const now = new Date().toISOString();
+    const now = new Date(this.now()).toISOString();
     const fresh = Object.fromEntries(Object.entries(this.spec.new ?? {}).map(([k, v]) => [k, v === "$now" ? now : v]));
     const row: Row = { ...fresh, ...sent, [this.key]: given ?? this.nextKey() };
     this.rows.unshift(row);

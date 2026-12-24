@@ -5,7 +5,9 @@ import {
   type Diagram,
   type DiagramRef,
   type DiagramStyle,
+  type AppTests,
   type DocFile,
+  type DocsNear,
   type EditCommand,
   type FormatResult,
   type NodeRef,
@@ -45,7 +47,9 @@ export interface EngineClient {
   /** What a diagnostic code means, with an example and the fix (Markdown, A-36). */
   explain(code: string): Promise<string | undefined>;
   /** Markdown documentation pages for the document (A-35). */
-  docs(uri: string, file: string, mocks?: string, style?: DiagramStyle): Promise<DocFile[] | undefined>;
+  docs(uri: string, file: string, near?: DocsNear, style?: DiagramStyle): Promise<DocFile[] | undefined>;
+  /** The tests in the text of a tests file, with each step in words (A-66). */
+  readTests(text: string): Promise<AppTests>;
   /** Stops the worker, if any. */
   dispose(): void;
 }
@@ -119,8 +123,12 @@ export class LocalEngineClient implements EngineClient {
     return run(() => this.engine.explain(code));
   }
 
-  docs(uri: string, file: string, mocks?: string, style: DiagramStyle = "modern"): Promise<DocFile[] | undefined> {
-    return run(() => this.engine.docs(uri, file, mocks, style));
+  docs(uri: string, file: string, near: DocsNear = {}, style: DiagramStyle = "modern"): Promise<DocFile[] | undefined> {
+    return run(() => this.engine.docs(uri, file, near, style));
+  }
+
+  readTests(text: string): Promise<AppTests> {
+    return run(() => this.engine.readTests(text));
   }
   dispose(): void {}
 }

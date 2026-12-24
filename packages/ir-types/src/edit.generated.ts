@@ -4,6 +4,42 @@
  */
 
 /**
+ * What a step does or checks. The key it has in the file is its name here.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "TestStepKind".
+ */
+export type TestStepKind =
+  | "press"
+  | "type"
+  | "enter"
+  | "choose"
+  | "turn_on"
+  | "turn_off"
+  | "open_tab"
+  | "pick_row"
+  | "pick_file"
+  | "open_file"
+  | "drop_files"
+  | "scan"
+  | "key"
+  | "unlock"
+  | "wait"
+  | "scenario"
+  | "answer"
+  | "next_file"
+  | "next_save"
+  | "message"
+  | "new_file"
+  | "screen"
+  | "see"
+  | "not_see"
+  | "value"
+  | "can_press"
+  | "cannot_press"
+  | "sent"
+  | "not_sent";
+/**
  * A semantic edit command from a visual pane (RFC-001 §8.3).
  *
  * This interface was referenced by `EditContract`'s JSON-Schema
@@ -432,6 +468,10 @@ export type TextResult = TextApplied | Rejected;
  */
 export interface EditContract {
   /**
+   * The tests of an app, as read from its tests file (A-66).
+   */
+  appTests: AppTests;
+  /**
    * Command.
    */
   command: EditCommand;
@@ -471,6 +511,92 @@ export interface EditContract {
    * Text result.
    */
   textResult: TextResult;
+}
+/**
+ * A tests file as read: its tests, or what is wrong with it.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "AppTests".
+ */
+export interface AppTests {
+  /**
+   * What is wrong, each with its place: `"Sign in", step 3: …`.
+   */
+  errors: string[];
+  /**
+   * The tests, in order. Those with a mistake are left out.
+   */
+  tests: AppTest[];
+}
+/**
+ * One test of the app.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "AppTest".
+ */
+export interface AppTest {
+  /**
+   * Why it matters, if the author says so.
+   */
+  about?: string | null;
+  /**
+   * What it proves: `An order can be saved`.
+   */
+  name: string;
+  /**
+   * The scenario of `<app>.mocks.json` it runs with (default: the first).
+   */
+  scenario?: string | null;
+  /**
+   * What is done and checked, in order.
+   */
+  steps: TestStep[];
+}
+/**
+ * One step, ready to run.
+ *
+ * This interface was referenced by `EditContract`'s JSON-Schema
+ * via the `definition` "TestStep".
+ */
+export interface TestStep {
+  /**
+   * It checks something; otherwise it does something.
+   */
+  check: boolean;
+  /**
+   * Other data: the files, the message, the expected value (`is`), the answer, or what was sent (`with`).
+   */
+  data?: {
+    [k: string]: unknown;
+  };
+  /**
+   * What it does or checks.
+   */
+  kind: TestStepKind;
+  /**
+   * Milliseconds of `wait`.
+   */
+  ms?: number | null;
+  /**
+   * Which one, when several fit (1 is the first).
+   */
+  nth?: number | null;
+  /**
+   * The widget, request, screen or place the step is about: a text the operator sees, or `#name`.
+   */
+  target?: string | null;
+  /**
+   * The text that is typed, chosen, scanned or looked for.
+   */
+  text?: string | null;
+  /**
+   * How often a request was sent.
+   */
+  times?: number | null;
+  /**
+   * The step in words: `Press "Save"`.
+   */
+  words: string;
 }
 /**
  * Reference to a node: a semantic path plus the snapshot version it was taken from.

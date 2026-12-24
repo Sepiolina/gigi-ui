@@ -15,7 +15,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::{NodeRef, Span};
 use crate::flow::{FlowEvent, FlowField, FlowModel, FlowStation, FlowStep, each_step};
-use crate::words::{event_words, question, split_all, statement, subject_words, value_words};
+use crate::words::{
+    binders, event_words, question, split_all, statement, subject_words, trigger_words, value_words,
+};
 
 /// A generated diagram.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
@@ -386,6 +388,40 @@ fn all_fields(m: &FlowModel) -> Vec<(Option<&FlowStation>, &FlowField)> {
     out
 }
 
+/// What makes the app go to another screen, for the arrow between them: the trigger without its
+/// other conditions, with the key when `match key { Key.Escape => goto … }` picks it.
+fn move_label(e: &FlowEvent) -> String {
+    let (words, _) = event_words(&e.trigger, e.guard.as_deref());
+    let mut keys: Vec<&str> = Vec::new();
+    if words == trigger_words(&e.trigger)
+        && e.trigger.member == "hotkey"
+        && let Some(key) = binders(&e.trigger.src).first()
+    {
+        for st in e
+            .steps
+            .iter()
+            .filter(|s| s.src.trim() == format!("match {key}"))
+        {
+            for arm in &st.branches {
+                let mut leaves = false;
+                each_step(&arm.steps, &mut |s: &FlowStep| leaves |= s.goto.is_some());
+                if leaves {
+                    keys.extend(
+                        arm.label
+                            .split('|')
+                            .filter_map(|p| p.trim().strip_prefix("Key.")),
+                    );
+                }
+            }
+        }
+    }
+    if keys.is_empty() {
+        words
+    } else {
+        format!("When {} is pressed", keys.join(" or "))
+    }
+}
+
 /// Screens and how the app moves between them. Each station holds the events that leave it.
 fn app_map(m: &FlowModel) -> Diagram {
     let mut b = Builder::new(
@@ -431,7 +467,7 @@ fn app_map(m: &FlowModel) -> Diagram {
                 continue;
             }
             let ev = b.node(
-                &e.summary,
+                &move_label(e),
                 "event",
                 Some(owner),
                 None,

@@ -397,7 +397,7 @@ pub fn trigger_words(t: &FlowTrigger) -> String {
 }
 
 /// The binder names of a trigger: `app_keys.hotkey(key)` → `["key"]`.
-fn binders(src: &str) -> Vec<&str> {
+pub(crate) fn binders(src: &str) -> Vec<&str> {
     src.split_once('(')
         .and_then(|(_, r)| r.rsplit_once(')'))
         .map(|(inner, _)| {

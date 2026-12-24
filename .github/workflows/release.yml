@@ -117,6 +117,9 @@ jobs:
             cp target/release/gembarq-c.exe out/gembarq-c-windows-x64.exe
           else
             tar -czf out/gembarq-c-linux-x64.tar.gz -C target/release gembarq-c
+            # Runs on every system that has Node, so one job makes it.
+            pnpm --filter @gembarq/test-runner build
+            cp apps/test-runner/dist/gembarq-test.mjs out/
           fi
           ls -la out
 
@@ -159,6 +162,7 @@ jobs:
           | \`Gembarq-Instancer_*_x64-setup.exe\` / \`.msi\` | Gembarq Instancer for Windows (runs packages on a client PC) |
           | \`*.deb\` / \`*.AppImage\` | The same two apps for Linux (Ubuntu 22.04+, Debian 12+) |
           | \`gembarq-c-windows-x64.exe\` / \`gembarq-c-linux-x64.tar.gz\` | The command-line compiler (\`check\`, \`fmt\`, \`build\`, \`pack\`, \`sign\`, …) |
+          | \`gembarq-test.mjs\` | Runs the tests of apps on a build server: \`node gembarq-test.mjs <folder>\` (needs Node 20 or newer) |
           | \`SHA256SUMS.txt\` | Checksums of every file |
 
           **Not code-signed.** Windows SmartScreen may say "Windows protected your PC": choose *More info → Run anyway*.

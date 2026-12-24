@@ -270,6 +270,16 @@ jobs:
           REQUIRE_WASM: "1"
         run: pnpm --filter @gembarq/studio-ide test
 
+      # The command app authors run on their own build server (A-66), on our example apps.
+      - name: Build gembarq-test and run the tests of the example apps
+        shell: bash
+        env:
+          REQUIRE_WASM: "1"
+        run: |
+          pnpm --filter @gembarq/test-runner test
+          pnpm --filter @gembarq/test-runner build
+          node apps/test-runner/dist/gembarq-test.mjs examples
+
       - name: Install Playwright Chromium
         run: pnpm --filter @gembarq/studio-app exec playwright install --with-deps chromium
 

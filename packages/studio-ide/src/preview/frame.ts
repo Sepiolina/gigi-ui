@@ -2,6 +2,7 @@ import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { CallDetail } from "./call-detail.js";
 import type { EventRun, LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
 import { PreviewSession } from "./session.js";
+import { TestRecorder, type RawStep, type Recording } from "../apptest/recorder.js";
 import type { KeyEventSource } from "@gembarq/runtime-core";
 
 /**
@@ -18,7 +19,12 @@ export type ToFrame =
   | { readonly gembarqPreview: 1; readonly type: "live_answer"; readonly id: number; readonly response: HttpResponse }
   /** Bytes of a file of the app, or `null` if there is none (A-56). */
   | { readonly gembarqPreview: 1; readonly type: "asset_answer"; readonly id: number; readonly bytes: Uint8Array | null }
+  /** While a test is recorded (A-66): adds a check, takes a step out, or ends the recording. */
+  | { readonly gembarqPreview: 1; readonly type: "record"; readonly op: RecordOp }
   | { readonly gembarqPreview: 1; readonly type: "stop" };
+
+/** A change to the recording that comes from Studio. */
+export type RecordOp = { readonly add: RawStep } | { readonly remove: number } | "end";
 
 export type FromFrame =
   | { readonly gembarqPreview: 1; readonly type: "ready" }
@@ -30,6 +36,8 @@ export type FromFrame =
   /** What the last run of each event did (A-50): the whole list, when it changed. */
   | { readonly gembarqPreview: 1; readonly type: "runs"; readonly runs: readonly EventRun[] }
   | { readonly gembarqPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
+  /** The steps recorded so far, when they or the screen changed (A-66). */
+  | { readonly gembarqPreview: 1; readonly type: "recording"; readonly recording: Recording }
   | { readonly gembarqPreview: 1; readonly type: "result"; readonly id: number; readonly error: string | null }
   /** Live mode (A-52): asks Studio to send a call to the test server, or to stop one. */
   | { readonly gembarqPreview: 1; readonly type: "live"; readonly id: number; readonly spec: HttpRequestSpec }
@@ -72,6 +80,8 @@ export function servePreview(opts: {
   let pendingLog: LogRow[] = [];
   let pendingCalls: CallDetail[] = [];
   let sentRuns = 0;
+  let recorder: TestRecorder | null = null;
+  let sentRecording = "";
   let timer: ReturnType<typeof setTimeout> | null = null;
   const post = (m: Msg<FromFrame>) => parent.postMessage({ gembarqPreview: 1, ...m }, "*");
 
@@ -119,6 +129,12 @@ export function servePreview(opts: {
     pending = [];
     pendingLog = [];
     post({ type: "status", status: session.status() });
+    if (recorder) {
+      const recording = recorder.state();
+      const text = JSON.stringify(recording);
+      if (text !== sentRecording) post({ type: "recording", recording: JSON.parse(text) as Recording });
+      sentRecording = text;
+    }
   };
   const schedule = () => {
     timer ??= setTimeout(flush, 16);
@@ -131,6 +147,9 @@ export function servePreview(opts: {
     pendingLog = [];
     pendingCalls = [];
     sentRuns = 0;
+    recorder?.dispose();
+    recorder = null;
+    sentRecording = "";
     unmount?.();
     unmount = null;
     session?.dispose();
@@ -166,6 +185,7 @@ export function servePreview(opts: {
           schedule();
         });
         s.onChange(schedule);
+        if (m.load.record) recorder = new TestRecorder(s, schedule);
         // Start first: the renderer reads the entered station when it mounts.
         s.start();
         unmount = mount(s);
@@ -175,6 +195,12 @@ export function servePreview(opts: {
         const error = session ? session.run(m.cmd) : "The preview is not running.";
         post({ type: "result", id: m.id, error });
         schedule();
+      } else if (m.type === "record") {
+        if (m.op === "end") {
+          recorder?.dispose();
+          recorder = null;
+        } else if ("add" in m.op) recorder?.add(m.op.add);
+        else recorder?.remove(m.op.remove);
       } else if (m.type === "live_answer") {
         liveWaiting.get(m.id)?.(m.response);
       } else if (m.type === "asset_answer") {
@@ -217,6 +243,8 @@ export class PreviewClient {
       readonly onCalls?: (calls: readonly CallDetail[]) => void;
       readonly onRuns?: (runs: readonly EventRun[]) => void;
       readonly onStatus?: (s: PreviewStatus) => void;
+      /** The steps of the test being recorded changed (A-66). */
+      readonly onRecording?: (r: Recording) => void;
       /** Sends a call to the test server (A-52). Without it every live call is refused. */
       readonly onLive?: (spec: HttpRequestSpec, signal: AbortSignal) => Promise<HttpResponse>;
       /** Reads a file from the app's `assets` folder (A-56). */
@@ -254,6 +282,9 @@ export class PreviewClient {
           break;
         case "runs":
           this.handlers.onRuns?.(m.runs);
+          break;
+        case "recording":
+          this.handlers.onRecording?.(m.recording);
           break;
         case "status":
           this.handlers.onStatus?.(m.status);
@@ -339,6 +370,11 @@ export class PreviewClient {
     this.stopLive();
     this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
     this.send({ gembarqPreview: 1, type: "stop" });
+  }
+
+  /** Changes or ends the recording of a test (A-66), started with `load({ …, record: true })`. */
+  record(op: RecordOp): void {
+    this.send({ gembarqPreview: 1, type: "record", op });
   }
 
   /** Runs a simulator command; resolves to why nothing happened, or `null`. */

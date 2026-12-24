@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { IrWidget } from "@gembarq/ir-types";
-  import { isFileValue, makeFileValue, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
+  import { isFileValue, makeFileValue, pickFile, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
   import { dialogFilters, sizeText, textList } from "../file-tools.js";
   import { asText } from "../widget-utils.js";
 
@@ -46,8 +46,8 @@
       const files = await runtime.pickFiles(dialogFilters(textList(prop("accept"))), false);
       if (!files?.[0]) return;
       const file = makeFileValue(files[0]);
-      keep(file);
-      runtime.emitWidgetEvent(widget.id, "picked", [file]);
+      own = file;
+      pickFile(runtime, widget, file);
     } finally {
       asking = false;
     }

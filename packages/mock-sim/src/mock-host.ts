@@ -180,7 +180,8 @@ export class MockHost implements HostBridge {
   /** Made-up REST resources of this Preview session (A-64); kept until their part of the file changes. */
   private collections = new Map<string, MemoryCollection>();
   /** Files of a folder keep the times they got when Preview started. */
-  private readonly startedAt = Date.now();
+  private readonly startedAt: number;
+  private readonly now: () => number;
 
   private scenarioFile: MockScenarioFile;
   private activeScenario: string;
@@ -205,6 +206,8 @@ export class MockHost implements HostBridge {
     const scenarioNames = Object.keys(this.scenarioFile.scenarios);
     this.activeScenario = options.initialScenario ?? scenarioNames[0] ?? "default";
     this.scheduleFn = options.schedule ?? defaultSchedule;
+    this.now = options.now ?? Date.now;
+    this.startedAt = this.now();
     this.sample = options.sample;
     this.live = options.live;
     this.asset = options.asset;
@@ -235,7 +238,7 @@ export class MockHost implements HostBridge {
   }
 
   private seedCollections(): void {
-    this.collections = new Map(Object.entries(this.scenarioFile.collections ?? {}).map(([name, c]) => [name, new MemoryCollection(name, c)]));
+    this.collections = new Map(Object.entries(this.scenarioFile.collections ?? {}).map(([name, c]) => [name, new MemoryCollection(name, c, this.now)]));
   }
 
   private seedFolders(): void {
@@ -669,7 +672,7 @@ export class MockHost implements HostBridge {
   folderSave(folder: string, fileId: string, name: string, _signal: AbortSignal): Promise<string> {
     const text = this.contentOf(fileId);
     if (text === undefined) return Promise.reject(new Error("the file is not there any more"));
-    const got = this.folders.save(folder, name, text, Date.now());
+    const got = this.folders.save(folder, name, text, this.now());
     this.emit({ kind: "folder", detail: `${folder}: saved ${got}` });
     return Promise.resolve(got);
   }

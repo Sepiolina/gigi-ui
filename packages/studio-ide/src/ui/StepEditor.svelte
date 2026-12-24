@@ -1,11 +1,14 @@
 <script lang="ts">
   import { onMount, tick, untrack } from "svelte";
+  import type { StateFieldSpec } from "@gembarq/ir-types/edit";
   import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, triggerChoices, type PickItem } from "../model/catalog.js";
   import { blocksAt, scopeAt, suggestIn, usedBefore, type FieldPlace } from "../model/complete.js";
   import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt } from "../model/forms.js";
   import { actionLook, triggerLook, type Look } from "../model/look.js";
   import FillForm from "./FillForm.svelte";
   import { snakeName } from "../model/sample-types.js";
+  import { requestForm } from "../model/connections.js";
+  import { withThen, type SendStep } from "../model/send.js";
   import { floating } from "./floating.js";
   import HelpNote from "./HelpNote.svelte";
   import HelpToggle from "./HelpToggle.svelte";
@@ -53,7 +56,7 @@
   const at = $derived(known.at);
   const scope = $derived(known.scope);
   // svelte-ignore state_referenced_locally
-  const opened = { src, blocks: untrack(() => blocksAt(at)) };
+  const opened: { src: string; blocks: string | null } = { src, blocks: untrack(() => blocksAt(at)) };
   // svelte-ignore state_referenced_locally
   const kind = what;
   // svelte-ignore state_referenced_locally
@@ -69,20 +72,18 @@
       .map((u) => ({ src: u.src, label: kind === "condition" ? `If ${u.words ?? u.src}` : (describeAction(u.src, kindOf) ?? u.src), group: "Used before", needsInput: false }));
     return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [
       ...used,
+      ...connectChoice(),
       ...askChoices(view, scope),
-      // With no server yet, everyday actions come first (A-53).
-      ...(view.apis.length ? connectChoice() : []),
       ...newFieldChoice(),
       ...actionChoices(view, station),
-      ...(view.apis.length ? [] : connectChoice()),
     ];
   }
 
-  /** Stands for "open the connection form" in the list; never written to the file. */
+  /** Stands for "open the request window" in the list; never written to the file. */
   const CONNECT = "connect";
   function connectChoice(): PickItem[] {
     if (!ctx.connect || !isNew) return [];
-    return [{ src: CONNECT, label: view.apis.length ? "Ask a server for something new…" : "Connect to a server…", group: "Ask a server", needsInput: true }];
+    return [{ src: CONNECT, label: "Send a request to a server…", group: "Servers", needsInput: true, also: "rest api http https url get post put patch delete fetch call ask connect" }];
   }
   /** Stands for "make a field, then set it" in the list; never written to the file. */
   const NEW_FIELD = "new field";
@@ -142,7 +143,10 @@
   let connecting = $state(false);
   let panel = $state<HTMLElement | undefined>(undefined);
 
-  /** Adds a server or a request, then goes on with the question to it. */
+  /** The value that keeps the answer. It is made together with the step, so that Close leaves nothing behind. */
+  let keep: StateFieldSpec | null = null;
+
+  /** Describes a request, then goes on with the step that sends it (A-65). */
   async function connect(): Promise<void> {
     connecting = true;
     const made = await ctx.connect?.();
@@ -151,9 +155,52 @@
     connecting = false;
     await tick();
     const ask = made && items.find((i) => i.src.startsWith(`match await ${made.api}.${made.endpoint}(`));
-    if (ask) pick(ask);
+    if (ask && made.step) {
+      const params = view.apis.find((a) => a.name === made.api)?.endpoints.find((e) => e.name === made.endpoint)?.params ?? [];
+      keep = made.step.keep;
+      draft = withExamples(withKnown(withThen(ask.src, made.step)), params.map((p) => p.name), made.step.values);
+      // Nothing to fill in: the step is done.
+      if (!ask.needsInput) return void commit();
+      mode = "fill";
+    } else if (ask) pick(ask);
     await tick();
     panel?.querySelector<HTMLElement>("input:not([type='checkbox']), select, button.primary")?.focus();
+  }
+
+  /** Blanks that are left start with what stood in the example, so the author sees what belongs there. */
+  function withExamples(s: string, params: readonly string[], values: SendStep["values"]): string {
+    for (const p of toForm(s)?.parts ?? []) {
+      if (p.kind !== "value" || p.src !== BLANK) continue;
+      const [i, field] = p.id.split(".");
+      const v = values[field === undefined ? params[Number(i)]! : `body.${field}`];
+      if (v !== undefined) s = toForm(s)!.with(p.id, v);
+    }
+    return s;
+  }
+
+  /** The request an existing step sends, when the window can show it. */
+  const asked = $derived.by(() => {
+    const m = kind === "action" && !isNew && ctx.connect ? /^match\s+await\s+(\w+)\.(\w+)\(/.exec(src) : null;
+    const ep = m && ctx.view.apis.find((a) => a.name === m[1])?.endpoints.find((e) => e.name === m[2]);
+    return m && ep && requestForm(ep) ? { api: m[1]!, endpoint: m[2]! } : null;
+  });
+
+  /** Changes the request behind this step. Its blanks follow: new ones are empty, gone ones drop out. */
+  async function changeRequest(): Promise<void> {
+    if (!asked) return;
+    connecting = true;
+    const made = await ctx.connect?.(asked);
+    await ctx.settled();
+    await tick();
+    known = read();
+    connecting = false;
+    if (!made) return;
+    // A new name is written into the step itself.
+    opened.src = src;
+    opened.blocks = place ? blocksAt(place()) : "";
+    const f = toForm(src);
+    const first = f?.parts.find((p) => p.kind === "value");
+    draft = f && first?.kind === "value" ? withKnown(f.with(first.id, first.src)) : src;
   }
 
   /** The field being made, and what the step says once it is there. */
@@ -191,6 +238,7 @@
 
   function pick(item: PickItem): void {
     error = null;
+    keep = null;
     if (item.src === NEW_FIELD) {
       makeField({}, (field) => `set ${field} = ${BLANK}`);
       return;
@@ -227,8 +275,17 @@
     busy = true;
     // Steps are found by their place in the file. An edit still under way may move them, and the
     // engine refuses a place from before it: let it finish, then make sure this is the same step.
+    if (keep) {
+      error = await ctx.run({ kind: "upsert_state_field", scope: { station: ctx.station!.name }, field: keep });
+      if (error) {
+        busy = false;
+        return;
+      }
+      keep = null;
+      opened.blocks = null;
+    }
     await ctx.settled();
-    const same = src === opened.src && (!place || blocksAt(place()) === opened.blocks);
+    const same = src === opened.src && (!place || opened.blocks === null || blocksAt(place()) === opened.blocks);
     error = same ? await onCommit(next) : "This part of the sheet changed meanwhile. Check it, then save again.";
     if (!same) opened.blocks = place ? blocksAt(place()) : "";
     opened.src = src;
@@ -277,10 +334,13 @@
   {:else if form}
     <FillForm {form} {view} place={at} {scope} onChange={(s) => { draft = s; error = null; }} onEnter={() => void commit()} onEscape={onClose} onNew={ctx.readOnly ? undefined : newFor} />
     {#if sheetPrefs.showCode}<code class="step-src">{draft.split("\n")[0]}</code>{/if}
-  {:else if !oneLine}
+  {:else if !oneLine && !asked}
     <p class="muted">This has several lines. Change it in the Code view.</p>
   {:else}
     <SuggestInput bind:value={draft} bind:el={codeEl} label={codeLabel} placeholder={EXAMPLE[kind]} invalid={error !== null} disabled={busy} openOnFocus={isNew} {suggest} onEnter={() => void commit()} onEscape={onClose} />
+  {/if}
+  {#if asked && mode === "fill"}
+    <button type="button" class="link change-request" onclick={() => void changeRequest()}><Icon name="server" size={14} /> Change the request or its server…</button>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 

@@ -4,6 +4,7 @@
   "description": "Root type bundling the whole contract for JSON Schema generation.",
   "type": "object",
   "required": [
+    "appTests",
     "command",
     "commandResult",
     "diagram",
@@ -16,6 +17,14 @@
     "textResult"
   ],
   "properties": {
+    "appTests": {
+      "description": "The tests of an app, as read from its tests file (A-66).",
+      "allOf": [
+        {
+          "$ref": "#/definitions/AppTests"
+        }
+      ]
+    },
     "command": {
       "description": "Command.",
       "allOf": [
@@ -167,6 +176,65 @@
               "$ref": "#/definitions/Span"
             }
           ]
+        }
+      }
+    },
+    "AppTest": {
+      "description": "One test of the app.",
+      "type": "object",
+      "required": [
+        "name",
+        "steps"
+      ],
+      "properties": {
+        "about": {
+          "description": "Why it matters, if the author says so.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "description": "What it proves: `An order can be saved`.",
+          "type": "string"
+        },
+        "scenario": {
+          "description": "The scenario of `<app>.mocks.json` it runs with (default: the first).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "steps": {
+          "description": "What is done and checked, in order.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/TestStep"
+          }
+        }
+      }
+    },
+    "AppTests": {
+      "description": "A tests file as read: its tests, or what is wrong with it.",
+      "type": "object",
+      "required": [
+        "errors",
+        "tests"
+      ],
+      "properties": {
+        "errors": {
+          "description": "What is wrong, each with its place: `\"Sign in\", step 3: …`.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "tests": {
+          "description": "The tests, in order. Those with a mistake are left out.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/AppTest"
+          }
         }
       }
     },
@@ -3429,6 +3497,285 @@
               ]
             }
           }
+        }
+      ]
+    },
+    "TestStep": {
+      "description": "One step, ready to run.",
+      "type": "object",
+      "required": [
+        "check",
+        "kind",
+        "words"
+      ],
+      "properties": {
+        "check": {
+          "description": "It checks something; otherwise it does something.",
+          "type": "boolean"
+        },
+        "data": {
+          "description": "Other data: the files, the message, the expected value (`is`), the answer, or what was sent (`with`)."
+        },
+        "kind": {
+          "description": "What it does or checks.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/TestStepKind"
+            }
+          ]
+        },
+        "ms": {
+          "description": "Milliseconds of `wait`.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "nth": {
+          "description": "Which one, when several fit (1 is the first).",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "target": {
+          "description": "The widget, request, screen or place the step is about: a text the operator sees, or `#name`.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "description": "The text that is typed, chosen, scanned or looked for.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "times": {
+          "description": "How often a request was sent.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0.0
+        },
+        "words": {
+          "description": "The step in words: `Press \"Save\"`.",
+          "type": "string"
+        }
+      }
+    },
+    "TestStepKind": {
+      "description": "What a step does or checks. The key it has in the file is its name here.",
+      "oneOf": [
+        {
+          "description": "`{ \"press\": \"Save\" }`: a button on the screen or on a popup.",
+          "type": "string",
+          "enum": [
+            "press"
+          ]
+        },
+        {
+          "description": "`{ \"type\": \"WO-1\", \"into\": \"Order\" }`",
+          "type": "string",
+          "enum": [
+            "type"
+          ]
+        },
+        {
+          "description": "`{ \"enter\": \"Order\" }`: the Enter key in a field.",
+          "type": "string",
+          "enum": [
+            "enter"
+          ]
+        },
+        {
+          "description": "`{ \"choose\": \"Line 2\", \"in\": \"Line\" }`",
+          "type": "string",
+          "enum": [
+            "choose"
+          ]
+        },
+        {
+          "description": "`{ \"turn_on\": \"Urgent\" }`",
+          "type": "string",
+          "enum": [
+            "turn_on"
+          ]
+        },
+        {
+          "description": "`{ \"turn_off\": \"Urgent\" }`",
+          "type": "string",
+          "enum": [
+            "turn_off"
+          ]
+        },
+        {
+          "description": "`{ \"open_tab\": \"Details\" }`",
+          "type": "string",
+          "enum": [
+            "open_tab"
+          ]
+        },
+        {
+          "description": "`{ \"pick_row\": \"WO-1001\" }`: the first row that shows this text.",
+          "type": "string",
+          "enum": [
+            "pick_row"
+          ]
+        },
+        {
+          "description": "`{ \"pick_file\": \"log.csv\" }`: in a file field or a file list.",
+          "type": "string",
+          "enum": [
+            "pick_file"
+          ]
+        },
+        {
+          "description": "`{ \"open_file\": \"log.csv\" }`: a double click in a file list.",
+          "type": "string",
+          "enum": [
+            "open_file"
+          ]
+        },
+        {
+          "description": "`{ \"drop_files\": [\"log.csv\"] }`",
+          "type": "string",
+          "enum": [
+            "drop_files"
+          ]
+        },
+        {
+          "description": "`{ \"scan\": \"SN-1\" }`",
+          "type": "string",
+          "enum": [
+            "scan"
+          ]
+        },
+        {
+          "description": "`{ \"key\": \"F12\" }`",
+          "type": "string",
+          "enum": [
+            "key"
+          ]
+        },
+        {
+          "description": "`{ \"unlock\": \"1234\" }`: a code typed into a popup.",
+          "type": "string",
+          "enum": [
+            "unlock"
+          ]
+        },
+        {
+          "description": "`{ \"wait\": \"5s\" }`",
+          "type": "string",
+          "enum": [
+            "wait"
+          ]
+        },
+        {
+          "description": "`{ \"scenario\": \"server_down\" }`: how the made-up servers answer from now on.",
+          "type": "string",
+          "enum": [
+            "scenario"
+          ]
+        },
+        {
+          "description": "`{ \"answer\": \"Erp.save\", \"status\": 500 }`: the next answer of one request.",
+          "type": "string",
+          "enum": [
+            "answer"
+          ]
+        },
+        {
+          "description": "`{ \"next_file\": \"log.csv\" }`: the answer of the next file dialog (`null`: Cancel).",
+          "type": "string",
+          "enum": [
+            "next_file"
+          ]
+        },
+        {
+          "description": "`{ \"next_save\": \"cancelled\" }`: the answer of the next Save As dialog.",
+          "type": "string",
+          "enum": [
+            "next_save"
+          ]
+        },
+        {
+          "description": "`{ \"message\": { … } }`: a live message from a server.",
+          "type": "string",
+          "enum": [
+            "message"
+          ]
+        },
+        {
+          "description": "`{ \"new_file\": \"log.csv\" }`: a file appears in a watched folder.",
+          "type": "string",
+          "enum": [
+            "new_file"
+          ]
+        },
+        {
+          "description": "`{ \"screen\": \"Orders\" }`",
+          "type": "string",
+          "enum": [
+            "screen"
+          ]
+        },
+        {
+          "description": "`{ \"see\": \"Order saved\" }`",
+          "type": "string",
+          "enum": [
+            "see"
+          ]
+        },
+        {
+          "description": "`{ \"not_see\": \"Error\" }`",
+          "type": "string",
+          "enum": [
+            "not_see"
+          ]
+        },
+        {
+          "description": "`{ \"value\": \"global.order_id\", \"is\": \"WO-1\" }`",
+          "type": "string",
+          "enum": [
+            "value"
+          ]
+        },
+        {
+          "description": "`{ \"can_press\": \"Save\" }`",
+          "type": "string",
+          "enum": [
+            "can_press"
+          ]
+        },
+        {
+          "description": "`{ \"cannot_press\": \"Save\" }`",
+          "type": "string",
+          "enum": [
+            "cannot_press"
+          ]
+        },
+        {
+          "description": "`{ \"sent\": \"Erp.save\", \"with\": { \"body.status\": \"done\" }, \"times\": 1 }`",
+          "type": "string",
+          "enum": [
+            "sent"
+          ]
+        },
+        {
+          "description": "`{ \"not_sent\": \"Erp.save\" }`",
+          "type": "string",
+          "enum": [
+            "not_sent"
+          ]
         }
       ]
     },

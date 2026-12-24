@@ -180,8 +180,9 @@ describe("request form", () => {
     expect(requestProblems(form({ name: "login", path: "items?x=1", answer: { kind: "sample", text: "" } }), api)).toEqual({
       name: "“login” is already used in this connection. Pick another name.",
       path: "Start with /. The server's address goes in front of it.",
-      answer: "Paste what the server answers.",
     });
+    // Nothing pasted means nothing in a new request; one in use has to say so itself.
+    expect(requestProblems(form({ answer: { kind: "sample", text: "" } }), api, "scan")).toEqual({ answer: "Paste an example, or choose Nothing." });
     expect(requestProblems(form({ path: "/a/{b c}" }), api).path).toContain("spaces");
     expect(requestProblems(form({ path: "/a/{}" }), api).path).toContain("{name}");
     const one = (name: string) => [{ name, type: "Int", optional: false }];

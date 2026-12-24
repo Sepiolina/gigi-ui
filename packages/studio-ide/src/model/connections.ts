@@ -281,6 +281,8 @@ export interface ValueRow {
   optional: boolean;
   /** Its name in the app when it has one already: calls keep working when the server's name changes. */
   own?: string;
+  /** The value it had in a pasted address, as source (`2`, `"open"`), to start with in the event. */
+  example?: string;
 }
 
 /** What is sent or answered: nothing, one of the app's types, or whatever a pasted sample shows. */
@@ -329,6 +331,9 @@ export function pathNames(path: string): string[] {
 export function newRequest(): RequestForm {
   return { name: "", method: "GET", path: "/", pathTypes: {}, query: [], headers: [], body: { kind: "sample", text: "" }, answer: { kind: "sample", text: "" }, leaveOut: false, twice: false };
 }
+
+/** An example nobody pasted stands for "nothing". */
+const isNothing = (c: Content): boolean => c.kind === "none" || (c.kind === "sample" && !c.text.trim());
 
 const contentOf = (ty: string | undefined): Content => (ty === undefined || ty === "Unit" ? { kind: "none" } : { kind: "type", src: ty });
 
@@ -431,8 +436,13 @@ export function requestProblems(f: RequestForm, api: ApiView | null, editing?: s
   if (headers) out.headers = headers;
   const sample = (c: Content, what: "body" | "answer"): void => {
     if (c.kind !== "sample") return;
+    if (isNothing(c)) {
+      // In a new request an empty example stands for nothing. A request in use says so itself.
+      if (editing !== undefined) out[what] = "Paste an example, or choose Nothing.";
+      return;
+    }
     const p = parseSample(c.text);
-    if (!p.ok) out[what] = c.text.trim() ? p.message : what === "body" ? "Paste an example of what you send." : p.message;
+    if (!p.ok) out[what] = p.message;
   };
   if (hasBody(f.method)) sample(f.body, "body");
   sample(f.answer, "answer");
@@ -486,7 +496,7 @@ export function planRequest(f: RequestForm, view: ViewModel, api: ApiView, was?:
   const oldBody = was && hasBody(was.method) ? was.params.find((p) => !inPath.has(p.name) && (p.kind ?? "body") === "body") : undefined;
   if (oldBody) names.add(oldBody.name);
   params.push(...rowParams(f.query, names, body ? "query" : null), ...rowParams(f.headers, names, "header"));
-  if (body && f.body.kind !== "none") params.push({ name: oldBody?.name ?? ownName("data", names), typeSrc: src(f.body, sent), ...(oldBody?.kind ? { kind: oldBody.kind } : {}) });
+  if (body && !isNothing(f.body)) params.push({ name: oldBody?.name ?? ownName("data", names), typeSrc: src(f.body, sent), ...(oldBody?.kind ? { kind: oldBody.kind } : {}) });
   const settings = (was?.settings ?? []).filter((s) => s.name !== "idempotent" && (s.name !== "omit_none" || (!leaveOut && s.exprSrc.trim() !== "true"))).map((s) => ({ name: s.name, exprSrc: s.exprSrc }));
   if (leaveOut) settings.push({ name: "omit_none", exprSrc: "true" });
   const old = was && settingOf(was.settings, "idempotent");

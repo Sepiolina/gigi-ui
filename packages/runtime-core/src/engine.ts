@@ -45,6 +45,7 @@ import { AlertQueue, type AlertKind, type AlertView } from "./alerts.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
 import { RuntimeLogger, type LogLevels } from "./logger.js";
+import type { OutsideInput } from "./operator.js";
 import { patternOf } from "./pattern.js";
 import { linkSignal } from "./signal.js";
 import { formatTraceValue, TraceLog } from "./trace.js";
@@ -138,6 +139,7 @@ export class GembarqRuntime {
   private readonly globalValues: RuntimeValue[] = [];
   private readonly flushListeners = new Set<() => void>();
   private readonly stepListeners = new Set<(step: RunStep) => void>();
+  private readonly inputListeners = new Set<(input: OutsideInput) => void>();
   private readonly toastListeners = new Set<(toast: ToastMessage) => void>();
   readonly toasts: ToastMessage[] = [];
   private readonly alerts: AlertQueue;
@@ -301,6 +303,32 @@ export class GembarqRuntime {
     };
   }
 
+  /**
+   * Calls `listener` for what an operator, a scanner or a timer does, before the app hears it: a
+   * recorder of tests in Studio (A-66). Typed and scanned values are in it, so never log them.
+   */
+  onInput(listener: (input: OutsideInput) => void): () => void {
+    this.inputListeners.add(listener);
+    return () => {
+      this.inputListeners.delete(listener);
+    };
+  }
+
+  private input(i: OutsideInput): void {
+    for (const l of this.inputListeners) l(i);
+  }
+
+  /** Tells {@link onInput} about a trigger that came from outside the app. */
+  private noteInput(ev: TriggerEvent): void {
+    if (this.inputListeners.size === 0) return;
+    if (ev.kind === "widget") return this.input({ kind: "widget", widget: ev.widget, event: ev.event, binders: ev.binders });
+    const defs = ev.kind === "station_behavior" ? this.ir.stations[ev.stationId]?.behaviors : ev.kind === "app_behavior" ? this.ir.app_scope.behaviors : undefined;
+    if (!defs || (ev.kind !== "station_behavior" && ev.kind !== "app_behavior")) return;
+    const kind = defs[ev.behavior]?.kind;
+    if (kind === "Timer") this.input({ kind: "timer" });
+    else if (kind === "KeyInput" && (ev.event === "scan" || ev.event === "hotkey")) this.input({ kind: ev.event, value: ev.binders[0] ?? null });
+  }
+
   private step(run: RunContext, action: readonly [number, number] | null, part?: number): void {
     if (this.stepListeners.size === 0) return;
     const s: RunStep = { runId: run.runId, event: run.handlerState.handler.src, action, ...(part !== undefined ? { part } : {}) };
@@ -334,17 +362,24 @@ export class GembarqRuntime {
 
   /** Reports a press on button `index` of popup `id`. */
   pressAlert(id: number, index: number): void {
+    const button = this.alert?.id === id ? this.alert.buttons[index] : undefined;
+    if (button !== undefined) this.input({ kind: "popup", button });
     this.alerts.press(id, index);
   }
 
   /** Reports that the button of a hold-to-close popup is pressed down (`true`) or let go. */
   holdAlert(id: number, down: boolean): void {
+    const open = this.alert;
+    if (open?.id === id && open.kind === "hold" && open.holding !== down) {
+      this.input(down ? { kind: "popup", button: open.buttons[0] ?? "" } : { kind: "popup_let_go" });
+    }
     if (down) this.alerts.holdStart(id);
     else this.alerts.holdStop(id);
   }
 
   /** Reports a code typed into popup `id`. `true` when it opened it. */
   tryAlertCode(id: number, code: string): boolean {
+    if (this.alert?.id === id && code.trim() !== "") this.input({ kind: "popup_code", code });
     const ok = this.alerts.tryCode(id, code);
     if (!ok && code.trim() !== "") this.logger.log("event", "warn", "A wrong code was typed into an alert", {});
     return ok;
@@ -604,6 +639,7 @@ export class GembarqRuntime {
 
   /** Reports Enter on an input, or a click on a Button step. */
   inputFlowConfirm(widgetId: number): FlowConfirmResult {
+    this.input({ kind: "confirm", widget: widgetId });
     return this.flowFor(widgetId)?.onConfirm(widgetId) ?? "ignored";
   }
 
@@ -1023,6 +1059,7 @@ export class GembarqRuntime {
   // ---- Trigger Dispatcher FIFO & Policies (RFC-001 §9.3, §9.4) ----
 
   private enqueueTrigger(ev: TriggerEvent): void {
+    this.noteInput(ev);
     if (this.disposed || this.heldByAlert(ev)) return;
     this.triggerFifo.push(ev);
     this.drainFifo();

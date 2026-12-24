@@ -109,9 +109,9 @@ station M {
     // A request that sends a body, from the Inspector's page of the server.
     await fireEvent.click(within(screen.getByRole("tree")).getByRole("button", { name: /^Mes/ }));
     await fireEvent.click(await screen.findByRole("button", { name: "Add a request" }));
-    form = await screen.findByRole("dialog", { name: "Describe a request" });
-    await fireEvent.change(within(form).getByLabelText("What it does"), { target: { value: "POST" } });
-    await fireEvent.input(within(form).getByLabelText("Path"), { target: { value: "/labels" } });
+    form = await screen.findByRole("dialog", { name: "Send a request" });
+    await fireEvent.change(within(form).getByLabelText("Method"), { target: { value: "POST" } });
+    await fireEvent.input(within(form).getByLabelText("Address"), { target: { value: "/labels" } });
     await fireEvent.input(within(form).getByLabelText("Example of what is sent (JSON)"), { target: { value: '{ "copies": 1 }' } });
     await fireEvent.input(within(form).getByLabelText("Example answer (JSON)"), { target: { value: '{ "zplText": "^XA" }' } });
     await fireEvent.click(within(form).getByRole("button", { name: "Add request" }));
@@ -121,8 +121,9 @@ station M {
     // Changing its name keeps the rest.
     await fireEvent.click(await screen.findByRole("button", { name: "Change request…" }));
     form = await screen.findByRole("dialog", { name: /Change the request/ });
-    await fireEvent.input(within(form).getByLabelText("Name in this app"), { target: { value: "print" } });
-    await fireEvent.change(within(form).getByLabelText("What the server answers"), { target: { value: "none" } });
+    await fireEvent.click(within(form).getByRole("button", { name: "More options" }));
+    await fireEvent.input(within(form).getByLabelText("Name of the request"), { target: { value: "print" } });
+    await fireEvent.change(within(form).getByLabelText("Example answer: how"), { target: { value: "none" } });
     await fireEvent.click(within(form).getByRole("button", { name: "Save" }));
     await waitFor(() => expect(api.store!.text).toContain('POST print(data: SendLabelRequest) "/labels" -> Unit'));
     expect(api.store!.snapshot.diagnostics.filter((d) => d.severity === "error")).toEqual([]);

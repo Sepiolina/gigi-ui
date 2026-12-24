@@ -110,6 +110,19 @@ importers:
         specifier: ^8.4.4
         version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)
 
+  apps/test-runner:
+    dependencies:
+      '@gembarq/ir-types':
+        specifier: workspace:*
+        version: link:../../packages/ir-types
+      '@gembarq/studio-ide':
+        specifier: workspace:*
+        version: link:../../packages/studio-ide
+    devDependencies:
+      vite:
+        specifier: ^8.4.4
+        version: 8.4.4(@types/node@26.6.12)(esbuild@0.28.2)
+
   packages/host-bridge:
     dependencies:
       '@gembarq/ir-types':

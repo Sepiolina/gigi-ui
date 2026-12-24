@@ -1,15 +1,25 @@
 /**
  * Pre-publish checklist (A-33): no errors, the version moved on since the last publish, every
- * API endpoint has a mock answer, and a summary of what changed since the last publish. Only
+ * API endpoint has a mock answer, the app's tests pass (A-66), and a summary of what changed since the last publish. Only
  * errors block Publish; the rest are warnings an author may knowingly accept.
  */
 import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { unquote } from "./outline.js";
 
-export type CheckState = "ok" | "warn" | "fail";
+/** `wait`: still being looked at. */
+export type CheckState = "ok" | "warn" | "fail" | "wait";
+
+/** What the tests of the app say (A-66). */
+export interface TestCheck {
+  readonly total: number;
+  /** Names of those that failed. */
+  readonly failed: readonly string[];
+  /** Why they could not run. */
+  readonly error?: string;
+}
 
 export interface CheckItem {
-  readonly id: "errors" | "version" | "mocks" | "docs" | "assets";
+  readonly id: "errors" | "version" | "tests" | "mocks" | "docs" | "assets";
   readonly state: CheckState;
   readonly label: string;
   readonly detail?: string;
@@ -150,6 +160,8 @@ export interface CheckInput {
   readonly endpoints: readonly string[];
   /** Text of `<app>.mocks.json`, or `null` if there is none. */
   readonly mocks: string | null;
+  /** What its tests say; `null` when it has none, `"running"` until they are done (A-66). */
+  readonly tests?: TestCheck | "running" | null | undefined;
   /** The app and screens with no description (A-35); see {@link undescribed}. */
   readonly undescribed?: readonly string[];
   /**
@@ -162,6 +174,15 @@ export interface CheckInput {
 /** The app and the screens that have no `///` description (A-35). */
 export function undescribed(view: ViewModel): string[] {
   return [...(view.app && !view.app.doc?.trim() ? ["the app"] : []), ...view.stations.filter((s) => !s.doc?.trim()).map((s) => s.name)];
+}
+
+function testItem(t: TestCheck | "running" | null): CheckItem {
+  if (t === "running") return { id: "tests", state: "wait", label: "Running the tests…" };
+  if (t === null) return { id: "tests", state: "warn", label: "No tests yet", detail: "Record one in Preview, under Tests. It then shows here whether the app still works." };
+  if (t.error) return { id: "tests", state: "warn", label: "The tests could not run", detail: t.error };
+  const n = t.failed.length;
+  if (n > 0) return { id: "tests", state: "warn", label: `${n} of ${t.total} test${t.total === 1 ? "" : "s"} failed`, detail: `${t.failed.join(", ")}. See why in Preview, under Tests.` };
+  return { id: "tests", state: "ok", label: t.total === 1 ? "The test passed" : `All ${t.total} tests passed` };
 }
 
 export function publishChecks(c: CheckInput): CheckItem[] {
@@ -187,6 +208,9 @@ export function publishChecks(c: CheckInput): CheckItem[] {
           },
     );
   }
+
+  // Tests of an app that does not compile say nothing new.
+  if (c.tests !== undefined && c.errors === 0) items.push(testItem(c.tests));
 
   if (c.endpoints.length === 0) {
     items.push({ id: "mocks", state: "ok", label: "No API endpoints to mock" });

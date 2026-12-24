@@ -29,6 +29,8 @@ export interface StudioExample {
   load(): Promise<{
     readonly source: string;
     readonly mocks?: string | undefined;
+    /** Its `<id>.tests.json` (A-66). */
+    readonly tests?: string | undefined;
     /** Files of its `assets` folder, by path (A-56). */
     readonly assets?: Readonly<Record<string, Uint8Array>> | undefined;
   }>;

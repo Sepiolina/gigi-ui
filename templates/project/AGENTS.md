@@ -9,7 +9,8 @@ it too.
 | --- | --- |
 | `{{main}}` | The whole app: types, state, APIs, screens ("stations"), layouts and events. |
 | `{{mocks}}` | Mock API answers for Studio's Live Preview. Never shipped in packages. |
-| `docs/` | Documentation generated from the code (`gembarq-c doc`). Don't edit generated pages by hand. |
+| `{{tests}}` | Tests: steps an operator takes and what must be on the screen. Missing until the first test is written. |
+| `docs/` | Documentation generated from the code (`gembarq-c doc`), with a manual for operators. Don't edit generated pages by hand. |
 
 ## Work in this loop
 
@@ -24,9 +25,13 @@ it too.
    fails.
 6. Try it in Gembarq Studio's **Preview** with the scenarios in `{{mocks}}`, and add a mock answer
    for every endpoint you add.
-7. If you changed what the app does, regenerate the docs: `gembarq-c doc {{main}}`.
+7. Add or change a test in `{{tests}}` for what you changed (see [Tests](#tests)) and run them all:
+   `node gembarq-test.mjs .`, or **Run all tests** in Preview. Don't change a test only to make it
+   pass: first find out whether the app or the test is right.
+8. If you changed what the app does, regenerate the docs: `gembarq-c doc {{main}}`.
 
-If `gembarq-c` is not on the PATH, ask the user where it is. It ships with Gembarq Studio.
+If `gembarq-c` is not on the PATH, or you cannot find `gembarq-test.mjs`, ask the user where it is.
+Both come with a Gembarq Studio release.
 Don't guess whether code compiles: run the check.
 
 ## Shape of an app
@@ -441,6 +446,56 @@ is the shape around the rows; without it the list itself is the answer.
 }
 ```
 
+## Tests
+
+Tests are in `{{tests}}`, next to the app. They use the app as an operator does, on made-up time and
+with the answers of `{{mocks}}`. Name a button by its text and a field by its label; use `"#name"`
+only for a widget without a text. These two are for the [complete example](#a-complete-example)
+below:
+
+```json
+{
+  "tests": [
+    {
+      "name": "Rework is recorded with the operator's name",
+      "steps": [
+        { "type": "OP-17", "into": "Badge" },
+        { "press": "Start" },
+        { "screen": "Rework" },
+        { "scan": "SN-1001" },
+        { "choose": "Damaged", "in": "Reason" },
+        { "answer": "Mes.record", "status": 201, "body": { "serial": "SN-1001", "reason": "Damaged", "operator": "OP-17", "at": "2026-01-05T08:00:00Z" } },
+        { "press": "Record rework" },
+        { "sent": "Mes.record", "with": { "body": { "serial": "SN-1001", "reason": "Damaged", "operator": "OP-17" } }, "times": 1 },
+        { "see": "Recorded SN-1001" }
+      ]
+    },
+    {
+      "name": "It says when the server does not answer",
+      "steps": [
+        { "type": "OP-17", "into": "Badge" },
+        { "press": "Start" },
+        { "scan": "SN-1001" },
+        { "answer": "Mes.record", "fault": "timeout" },
+        { "press": "Record rework" },
+        { "see": "Not recorded" },
+        { "value": "local.serial", "is": "SN-1001" }
+      ]
+    }
+  ]
+}
+```
+
+- **Does:** `press`, `type` + `into`, `enter`, `choose` + `in`, `turn_on`, `turn_off`, `open_tab`,
+  `pick_row`, `pick_file`, `open_file`, `drop_files`, `unlock`.
+- **Happens:** `scan`, `key`, `wait` (`"5s"`), `scenario`, `answer` + `status`, `body` or `fault` (the
+  next answer of one request), `message`, `new_file`, `next_file`, `next_save`.
+- **Checks:** `screen`, `see`, `not_see`, `can_press`, `cannot_press`, `value` + `is`, `sent` + `with`,
+  `times`, `not_sent`.
+- One thing per step. `"nth": 2` means the second one with the same text.
+- Checks wait for answers by themselves. Use `wait` only for timers.
+- Cover the normal way, what the server refuses, and the server not answering.
+
 ## A complete example
 
 This app compiles with `gembarq-c check --strict` and no warnings. Copy its patterns: a sign-in
@@ -600,6 +655,6 @@ station Rework {
 - Text on screen is for operators: short and concrete ("Scan a serial number", "Not recorded:
   MES timeout"), never code or internal names.
 - Put a `///` line above stations, events and fields to describe them. Studio shows it, and
-  `gembarq-c doc` uses it.
+  `gembarq-c doc` uses it in the manual for operators, so write it for them.
 - Keep `gembarq-c fmt` formatting. Diffs stay small and reviews easy.
 - Don't commit `*.gembarq.pkg` or signing keys (`.gitignore` already leaves them out).

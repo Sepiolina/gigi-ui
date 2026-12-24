@@ -1,0 +1,50 @@
+{
+  "tests": [
+    {
+      "name": "A batch is uploaded and its results show",
+      "steps": [
+        { "cannot_press": "Continue" },
+        { "type": "1042", "into": "Operator ID" },
+        { "press": "Continue" },
+        { "screen": "Processor" },
+        { "cannot_press": "Upload & process" },
+        { "next_file": "batch_ok.csv" },
+        { "press": "Browse…" },
+        { "see": "1 file(s) selected" },
+        { "press": "Upload & process" },
+        { "sent": "Tools.upload" },
+        { "see": "Batch JOB-101 done" },
+        { "see": "Done: 3 results, 1 failed" },
+        { "next_save": "cancelled" },
+        { "press": "Save report as…" },
+        { "not_see": "Saved" },
+        { "next_save": "saved" },
+        { "press": "Save report as…" },
+        { "see": "Saved" }
+      ]
+    },
+    {
+      "name": "Files can be dropped, and a message comes live",
+      "steps": [
+        { "type": "1042", "into": "Operator ID" },
+        { "press": "Continue" },
+        { "drop_files": ["batch_ok.csv"] },
+        { "see": "1 file(s) selected" },
+        { "press": "Upload & process" },
+        { "see": "batch_ok.csv: 3 rows" }
+      ]
+    },
+    {
+      "name": "The operator sees that the upload failed",
+      "scenario": "upload_failed",
+      "steps": [
+        { "type": "1042", "into": "Operator ID" },
+        { "press": "Continue" },
+        { "drop_files": ["batch_ok.csv"] },
+        { "press": "Upload & process" },
+        { "see": "Upload failed" },
+        { "not_sent": "Tools.results" }
+      ]
+    }
+  ]
+}

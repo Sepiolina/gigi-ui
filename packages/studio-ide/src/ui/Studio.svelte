@@ -13,6 +13,8 @@
   import { createTextView, type TextView } from "../editor/text-view.js";
   import { textHash, type ExternalChange, type SaveResult, type StudioFile, type StudioHost } from "../host.js";
   import { mocksFileName, parseScenarioFile } from "@gembarq/mock-sim";
+  import { testsFileName } from "../apptest/file.js";
+  import { testApp } from "../apptest/suite.js";
   import { newAppSource, projectSlug, scaffoldProject } from "../model/project.js";
   import NewProjectDialog from "./NewProjectDialog.svelte";
   import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
@@ -55,13 +57,14 @@
   import { logTarget, logText, traceTarget } from "../model/trace-link.js";
   import type { CallDetail } from "../preview/call-detail.js";
   import { NO_PROBLEMS, placeProblems } from "../model/problems.js";
-  import { withVersion } from "../model/publish-check.js";
+  import { withVersion, type TestCheck } from "../model/publish-check.js";
   import { addressWords, requestForm, withMockAnswer, withRecorded } from "../model/connections.js";
   import type { ConnectionTool } from "./ConnectionPanel.svelte";
   import ImportDialog from "./ImportDialog.svelte";
   import RecordDialog from "./RecordDialog.svelte";
   import TestRequestDialog from "./TestRequestDialog.svelte";
   import type { RecordedCall } from "../preview/call-detail.js";
+  import type { SendStep } from "../model/send.js";
   import ConnectDialog, { type Connected, type ConnectTarget } from "./ConnectDialog.svelte";
   import { AssetShelf, setAssetShelf } from "./asset-shelf.svelte.js";
   import { setProblemsCtx } from "./problems-ctx.js";
@@ -376,13 +379,15 @@
 
   // --- Server connections (A-49) ----------------------------------------------------------------
   /** The connection forms on screen; `resolve` when an action list waits for the request. */
-  let connecting = $state.raw<{ target: ConnectTarget; resolve?: (made: Connected | null) => void } | null>(null);
+  let connecting = $state.raw<{ target: ConnectTarget; sheet?: { locals: readonly string[] | null }; resolve?: (made: Connected | null) => void } | null>(null);
 
-  function connectFromSheet(): Promise<{ api: string; endpoint: string } | null> {
+  /** The request window for a step in the Event Sheet: a new request, or the one it sends (A-65). */
+  function connectFromSheet(station: StationView | null, change?: { api: string; endpoint: string }): Promise<{ api: string; endpoint: string; step?: SendStep } | null> {
     return new Promise((resolve) => {
       connecting = {
-        target: view?.apis.length ? { kind: "request" } : { kind: "server" },
-        resolve: (made) => resolve(made?.endpoint ? { api: made.api, endpoint: made.endpoint } : null),
+        target: { kind: "request", ...change },
+        ...(change ? {} : { sheet: { locals: station ? station.locals.map((f) => f.name) : null } }),
+        resolve: (made) => resolve(made?.endpoint ? { api: made.api, endpoint: made.endpoint, ...(made.step ? { step: made.step } : {}) } : null),
       };
     });
   }
@@ -429,6 +434,18 @@
       const endpoint = t.kind === "try" ? view?.apis.find((a) => a.name === t.api)?.endpoints.find((e) => e.name === t.endpoint) : undefined;
       testing = { api: t.api, ...(endpoint ? { endpoint } : {}) };
     }
+  }
+
+  /** Runs the app's tests for the checklist before Publish (A-66); `null` when it has none. */
+  async function runTests(): Promise<TestCheck | null> {
+    if (!store || !file) return null;
+    const tests = (await docHost.readCompanion?.(file.path, testsFileName(file.name))) ?? "";
+    if (tests.trim() === "") return null;
+    await store.settled();
+    const mocks = (await docHost.readCompanion?.(file.path, mocksFileName(file.name))) ?? null;
+    const r = await testApp(store.client, { name: file.name, source: store.text, mocks, tests });
+    if (r.errors[0]) return { total: 0, failed: [], error: r.errors[0] };
+    return r.tests.length ? { total: r.tests.length, failed: r.results.filter((t) => !t.ok).map((t) => t.name) } : null;
   }
 
   async function currentIr(): Promise<IrApp | null> {
@@ -849,9 +866,9 @@
 
   async function openExample(ex: StudioExample): Promise<void> {
     if (!(await confirmLeave("open an example"))) return;
-    const { source, mocks, assets } = await ex.load();
+    const { source, mocks, tests, assets } = await ex.load();
     const name = `${ex.id}.gembarq`;
-    await open({ path: "", name, text: source }, mocks ? { [mocksFileName(name)]: mocks } : {}, assets);
+    await open({ path: "", name, text: source }, { ...(mocks ? { [mocksFileName(name)]: mocks } : {}), ...(tests ? { [testsFileName(name)]: tests } : {}) }, assets);
     notice = { kind: "info", text: `${ex.title} is open as a copy. Save keeps it as your own file.` };
   }
 
@@ -937,11 +954,12 @@
     try {
       await s.settled();
       const mocks = (await host.readCompanion?.(f.path, mocksFileName(f.name))) ?? undefined;
+      const tests = (await host.readCompanion?.(f.path, testsFileName(f.name))) ?? undefined;
       if (snapshot?.diagnostics.some((d) => d.code === "syntax")) {
         notice = { kind: "error", text: "Fix the syntax errors first, then export the docs again." };
         return;
       }
-      const pages = await s.client.docs(s.uri, f.name, mocks, diagramStyle);
+      const pages = await s.client.docs(s.uri, f.name, { mocks, tests }, diagramStyle);
       if (!pages) return;
       const dir = await host.writeDocs(f.path, pages);
       notice = { kind: "info", text: `Wrote ${pages.length} docs pages to ${dir}. Commit them with the source.` };
@@ -964,10 +982,10 @@
     file = f;
     unwatch = host.watch(f.path, onExternalChange);
     remember(f);
-    // An example's mocks (or scenarios saved in Preview) go next to the new file.
+    // An example's mocks and tests (or those saved in Preview) go next to the new file.
     if (wasUntitled && host.writeCompanion) {
       for (const [name, body] of scratch) {
-        const target = name.endsWith(".mocks.json") ? mocksFileName(f.name) : name;
+        const target = name.endsWith(".mocks.json") ? mocksFileName(f.name) : name.endsWith(".tests.json") ? testsFileName(f.name) : name;
         await host.writeCompanion(f.path, target, body);
       }
     }
@@ -1244,12 +1262,6 @@
       case "show-events":
       case "show-preview":
         if (needDoc()) showPane(a.slice(5) as "layout" | "events" | "diagrams" | "preview");
-        break;
-      case "connect-server":
-        if (needDoc()) {
-          if (readOnly) notice = { kind: "error", text: "Fix the errors in Problems first." };
-          else connecting = { target: { kind: "server" } };
-        }
         break;
       case "show-code":
         if (needDoc() && viewMode === "design") setViewMode("split");
@@ -1563,7 +1575,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet bind:ask={askActions} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={connectFromSheet} {ran} onScope={(sc) => {
+            <EventSheet bind:ask={askActions} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={(change) => connectFromSheet(view?.stations.find((x) => `station:${x.name}` === shownScope) ?? null, change)} {ran} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1765,6 +1777,7 @@
         {view}
         {errorCount}
         mocks={async () => (await docHost.readCompanion?.(file?.path ?? "", mocksFileName(file?.name ?? "app.gembarq"))) ?? null}
+        tests={runTests}
         onBump={bumpVersion}
         onSetupSigning={() => openSigning(true)}
         onPublished={() => (published = true)}
@@ -1828,25 +1841,28 @@
     />
   {/if}
   {#if connecting && view}
-    <ConnectDialog
-      {view}
-      target={connecting.target}
-      run={async (cmd) => {
-        const err = await run(cmd);
-        await store?.settled();
-        return err;
-      }}
-      onSample={useSample}
-      onTry={canTest && !untitled ? (api, endpoint, use) => (testing = { api, endpoint, use }) : undefined}
-      onImport={connecting.resolve
-        ? undefined
-        : (api) => {
-            connecting = null;
-            importing = api;
-          }}
-      finish={connecting.resolve ? "Add to the event" : "Add request"}
-      onDone={connected}
-    />
+    <!-- A window that is still fading out must not be reused for the next request. -->
+    {#key connecting}
+      <ConnectDialog
+        {view}
+        target={connecting.target}
+        run={async (cmd) => {
+          const err = await run(cmd);
+          await store?.settled();
+          return err;
+        }}
+        onSample={useSample}
+        onTry={canTest && !untitled ? (api, endpoint, use) => (testing = { api, endpoint, use }) : undefined}
+        onImport={connecting.resolve
+          ? undefined
+          : (api) => {
+              connecting = null;
+              importing = api;
+            }}
+        sheet={connecting.sheet}
+        onDone={connected}
+      />
+    {/key}
   {/if}
   {#if importing && view}
     {@const api = view.apis.find((a) => a.name === importing)}

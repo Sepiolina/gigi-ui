@@ -361,7 +361,7 @@ export function askChoices(view: ViewModel, scope: PlaceScope, catalog: Descript
       // A stream is listened to with an HttpStream behavior, not asked.
       if (e.method === "SSE") continue;
       const params = scope.endpoint(api.name, e.name)?.params;
-      if (params) add(`Ask ${api.name} for “${nameWords(e.name)}”`, `${api.name}.${e.name}`, params, "Ask a server");
+      if (params) add(`Ask ${api.name} for “${nameWords(e.name)}”`, `${api.name}.${e.name}`, params, "Servers");
     }
   }
   for (const b of [...(scope.station?.behaviors ?? []), ...view.behaviors]) {

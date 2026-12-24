@@ -139,7 +139,8 @@ test("descriptions go into the code, the diagrams and the exported docs", async 
   // File → Export docs saves the copy, then writes docs/ next to it.
   await page.getByRole("button", { name: "File" }).click();
   await page.getByRole("menuitem", { name: /Export docs/ }).click();
-  await expect(page.getByRole("status").filter({ hasText: /Wrote 3 docs pages to docs/ })).toBeVisible();
+  // The overview, two screens, the manual for operators and the tests (A-66).
+  await expect(page.getByRole("status").filter({ hasText: /Wrote 5 docs pages to docs/ })).toBeVisible();
 });
 
 // Amendment A-37: the official style — a classic flowchart that asks yes/no questions.

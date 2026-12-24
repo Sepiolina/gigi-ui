@@ -456,28 +456,17 @@ impl Engine {
     }
 
     /// Markdown documentation pages for an open document (same output as `gembarq-c doc`).
-    /// `file` names the source in the generated header; `mocks` is the mocks JSON, if any.
+    /// `file` names the source in the generated header; `near` is what lies next to it.
     #[must_use]
     pub fn docs(
         &self,
         uri: &str,
         file: &str,
-        mocks: Option<&str>,
-    ) -> Option<Vec<crate::docs::DocFile>> {
-        self.docs_in(uri, file, mocks, crate::diagram::DiagramStyle::Modern)
-    }
-
-    /// [`Self::docs`] with the diagrams in a style (A-37).
-    #[must_use]
-    pub fn docs_in(
-        &self,
-        uri: &str,
-        file: &str,
-        mocks: Option<&str>,
+        near: crate::docs::DocsNear<'_>,
         style: crate::diagram::DiagramStyle,
     ) -> Option<Vec<crate::docs::DocFile>> {
         self.text(uri)
-            .map(|t| crate::docs::docs_in(t, file, mocks, style))
+            .map(|t| crate::docs::docs(t, file, near, style))
     }
 
     /// Span of the node a reference points to (for reveal/selection), if it still resolves.

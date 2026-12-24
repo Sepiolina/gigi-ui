@@ -10,6 +10,7 @@ too: it is the shortest route into the project.
 | Change Gembarq itself (compiler, runtime, Studio, Instancer) | this file |
 | Write a Gembarq **app** (a `.gembarq` file) with an AI assistant | [templates/project/AGENTS.md](templates/project/AGENTS.md). Studio's New project adds it when the author ticks **Add files for AI coding assistants**; copy it into an existing app folder yourself. |
 | Describe the requests of a REST server | [docs/rest-apis.md](docs/rest-apis.md) |
+| Test an app, and make its manual | [docs/app-tests.md](docs/app-tests.md) |
 | Use the optional **AI helper inside Studio** (off by default; a small local model that rewrites one event) | [docs/ai-helper.md](docs/ai-helper.md) |
 
 Which file each tool reads: Codex, Cursor, Windsurf, Copilot's coding agent and Antigravity read
@@ -48,7 +49,8 @@ change.** It says where each feature lives and what trips people up.
 | `packages/runtime-core` | The event-sheet runtime (`engine.ts` + `engine-*.ts`), behaviors, no DOM |
 | `packages/runtime-svelte` | Renders a running app |
 | `packages/mock-sim` | Mock APIs for Studio's preview |
-| `packages/studio-ide` | Studio: `ui/` (Svelte components), `model/` (pure logic), `preview/`, `engine/` (WASM worker client) |
+| `packages/studio-ide` | Studio: `ui/` (Svelte components), `model/` (pure logic), `preview/`, `apptest/` (tests of an app: runner and recorder), `engine/` (WASM worker client) |
+| `apps/test-runner` | `gembarq-test`, the command that runs the tests of apps; one file with the compiler inside |
 | `apps/studio-tauri`, `apps/instancer-tauri` | Desktop shells; Playwright suite in `apps/studio-tauri/e2e` |
 | `examples/` | Reference apps. Their IR digests are pinned in `tests/fixtures/ir/digests.json` |
 | `tests/fixtures` | Golden files: parse, fmt, sema, IR, edit |
@@ -69,6 +71,7 @@ After cloning, run `pnpm install`.
 | Playwright | `pnpm e2e` (stop any `vite preview` on port 1430 first) |
 | Regenerate TS from Rust | `pnpm codegen:ir` |
 | Rewrite golden files | `pnpm goldens` (`--pkg`, `--e2e`), then review the list of changed files it prints |
+| Run the tests of the example apps | `pnpm --filter @gembarq/test-runner build`, then `node apps/test-runner/dist/gembarq-test.mjs examples` |
 | Try the compiler | `cargo run -p gembarq-c -- check examples/guided_entry.gembarq` |
 
 Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
@@ -154,9 +157,15 @@ help), then do step 3 above.
 the Help menu and on the welcome screen.
 
 **Change the app-writing guide** (`templates/project/AGENTS.md`). Run `pnpm codegen:ir` so Studio's
-New project writes the new text. `{{app}}`, `{{main}}` and `{{mocks}}` are filled in per project.
+New project writes the new text. `{{app}}`, `{{main}}`, `{{mocks}}` and `{{tests}}` are filled in per project.
 `cargo test -p gembarq-c --test cli_check` compiles every complete example app in it with
 `--strict`. Update the guide when a language rule, widget or command that app authors use changes.
+
+**Add a kind of test step** (`<app>.tests.json`).
+1. Add it to `TestStepKind` and `RULES` in `crates/gembarq-edit/src/app_tests.rs`, with its words.
+2. Do it or check it in `packages/studio-ide/src/apptest/run.ts`, and add it to the big test there:
+   one test fails until every kind has run. If operators can do it, let `recorder.ts` write it.
+3. Run `pnpm codegen:ir`, then `pnpm wasm`. Add it to `docs/app-tests.md` and the app-writing guide.
 
 **Change the helper's prompt.** Edit `crates/gembarq-c/src/language-sheet.txt` and run
 `pnpm codegen:ir`. Training data (`gembarq-c corpus`) and Studio then use the same words.

@@ -1,0 +1,96 @@
+{
+  "tests": [
+    {
+      "name": "A new order is sent and shows in the list",
+      "steps": [
+        { "see": "WO-1019" },
+        { "press": "New order" },
+        { "screen": "AddOrder" },
+        { "cannot_press": "Create order" },
+        { "type": "PCB-900", "into": "Part number" },
+        { "type": "12", "into": "Quantity" },
+        { "type": "First batch", "into": "Note" },
+        { "press": "Create order" },
+        { "sent": "OrderServer.create", "with": { "body.partNo": "PCB-900", "body.quantity": 12, "body.note": "First batch" }, "times": 1 },
+        { "see": "created" },
+        { "screen": "Orders" },
+        { "see": "PCB-900" }
+      ]
+    },
+    {
+      "name": "The server says what is wrong with a new order",
+      "steps": [
+        { "press": "New order" },
+        { "type": "BAD-1", "into": "Part number" },
+        { "press": "Create order" },
+        { "see": "There is no part with this number" },
+        { "screen": "AddOrder" },
+        { "press": "Cancel" },
+        { "screen": "Orders" }
+      ]
+    },
+    {
+      "name": "Only what changed is sent when an order is saved",
+      "steps": [
+        { "pick_row": "WO-1018" },
+        { "screen": "OrderDetail" },
+        { "see": "Rush order" },
+        { "choose": "Done", "in": "Status" },
+        { "press": "Save" },
+        { "sent": "OrderServer.update", "with": { "path": "/orders/WO-1018", "headers.If-Match": "1", "body": { "status": "done" } } },
+        { "see": "WO-1018 saved" },
+        { "screen": "Orders" },
+        { "not_see": "Rush order" }
+      ]
+    },
+    {
+      "name": "Somebody else changed the order first",
+      "scenario": "changed_by_somebody_else",
+      "steps": [
+        { "pick_row": "WO-1018" },
+        { "type": "Later", "into": "Note" },
+        { "press": "Save" },
+        { "see": "Somebody else changed this order" },
+        { "screen": "OrderDetail" }
+      ]
+    },
+    {
+      "name": "An order is deleted only after a question",
+      "steps": [
+        { "pick_row": "WO-1019" },
+        { "press": "Delete order" },
+        { "see": "Delete this order?" },
+        { "press": "Keep it" },
+        { "not_sent": "OrderServer.remove" },
+        { "press": "Delete order" },
+        { "press": "Delete" },
+        { "sent": "OrderServer.remove", "with": { "path": "/orders/WO-1019" } },
+        { "screen": "Orders" },
+        { "see": "13 orders" }
+      ]
+    },
+    {
+      "name": "Search waits until the operator stops typing",
+      "steps": [
+        { "type": "CAB", "into": "Search" },
+        { "see": "WO-1017" },
+        { "not_see": "WO-1019" },
+        { "sent": "OrderServer.orders", "with": { "query.q": "CAB" }, "times": 1 }
+      ]
+    },
+    {
+      "name": "The list says when the server cannot be reached, and works again later",
+      "scenario": "server_down",
+      "steps": [
+        { "see": "The orders could not be loaded" },
+        { "scenario": "normal" },
+        { "choose": "All", "in": "Show" },
+        { "see": "19 orders" },
+        { "not_see": "could not be loaded" },
+        { "press": "Next" },
+        { "see": "Page 2" },
+        { "can_press": "Previous" }
+      ]
+    }
+  ]
+}

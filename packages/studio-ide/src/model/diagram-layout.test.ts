@@ -180,6 +180,35 @@ describe("official diagram style (A-37)", () => {
   });
 });
 
+describe.runIf(wasmAvailable)("the app map (A-65)", () => {
+  it("starts at Start on the left, in both styles, and every step on goes to the right", async () => {
+    for (const ex of ["mes_station_rest", "rest_orders", "guided_entry", "tool_batch_processor"]) {
+      const c = new LocalEngineClient(loadWasm());
+      const uri = `file:///${ex}.gembarq`;
+      await c.open(uri, readRepoFile(`examples/${ex}.gembarq`));
+      for (const style of ["modern", "official"] as const) {
+        const l = await layoutDiagram((await c.diagram(uri, "map", [], style))!);
+        const start = l.nodes.find((n) => n.shape === "start")!;
+        const screens = l.nodes.filter((n) => n.shape === "screen");
+        const to = l.edges.find((e) => e.from === start.id)!.to;
+        const first = screens.find((n) => n.id === to)!;
+        expect(start.x + start.w, `${ex} ${style}`).toBeLessThan(first.x);
+        for (const n of screens) if (n !== first) expect(n.x, `${ex} ${style}: ${n.label}`).toBeGreaterThan(first.x + first.w);
+        // Every arrow still starts at one box and ends at the other, also the ones that go back.
+        const by = new Map(l.nodes.map((n) => [n.id, n]));
+        for (const e of l.edges) {
+          for (const [p, n] of [[e.points[0]!, by.get(e.from)!], [e.points.at(-1)!, by.get(e.to)!]] as const) {
+            expect(p.x >= n.x - 1 && p.x <= n.x + n.w + 1 && p.y >= n.y - 1 && p.y <= n.y + n.h + 1, `${ex} ${style}: ${e.from} → ${e.to}`).toBe(true);
+          }
+        }
+        // What moves the app on is a text, so nothing of the map folds.
+        expect(l.nodes.some((n) => n.shape === "event")).toBe(false);
+        expect(groupSizes((await c.diagram(uri, "map", [], style))!).size).toBe(0);
+      }
+    }
+  });
+});
+
 describe.runIf(wasmAvailable)("official flowcharts of the examples (A-37)", () => {
   it("never send a No branch back to the left, except up to a loop", async () => {
     for (const ex of ["mes_station_rest", "tool_batch_processor", "guided_entry"]) {

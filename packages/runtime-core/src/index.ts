@@ -12,6 +12,7 @@ export * from "./engine.js";
 export type { RunStep } from "./engine-state.js";
 export * from "./eval.js";
 export * from "./logger.js";
+export * from "./operator.js";
 export { patternOf, patternProblem, Pattern, type Hit } from "./pattern.js";
 export * from "./sample.js";
 export * from "./signal.js";

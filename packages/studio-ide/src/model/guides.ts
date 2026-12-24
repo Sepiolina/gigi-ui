@@ -15,7 +15,6 @@ export type GuideAction =
   | "show-events"
   | "show-preview"
   | "show-code"
-  | "connect-server"
   | "save"
   | "publish"
   | "signing"
@@ -212,19 +211,19 @@ export const GUIDES: readonly Guide[] = [
       },
       {
         id: "declare",
-        title: "Connect to the server",
+        title: "Send a request from an event",
         body: [
-          "Type the server's address, whether it asks for a key, and how long to wait. Then describe one request: its path, and one real answer to paste. Studio reads the fields from the answer and writes the types for you.",
-          "Change it later under Servers in the outline.",
+          "In Events, press + Action and pick “Send a request to a server…”. Paste the address. If you have a real answer, paste it too: Studio reads its fields, so you can keep one of them on the screen.",
+          "Another address simply becomes another server. An app can use as many as it needs.",
         ],
-        action: { label: "Connect to a server…", run: "connect-server" },
+        action: { label: "Open Events", run: "show-events" },
         done: (c) => !!c.view && endpointsOf(c.view).length > 0,
       },
       {
         id: "call",
-        title: "Call it from an event",
+        title: "Say what happens next",
         body: [
-          "In Events, add an action and pick your request under Ask a server. It comes with one place for what happens when it worked and one for when it did not.",
+          "The step has one row for when it worked and one for when it did not. Add actions to both. To change the address, the server or its sign-in, click “Ask … for …” and pick “Change the request or its server…”.",
         ],
         action: { label: "Open Events", run: "show-events" },
       },
@@ -291,6 +290,49 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    id: "app_tests",
+    title: "Check that your app still works",
+    blurb: "Record what an operator does once, and repeat it with one press after every change",
+    steps: [
+      {
+        id: "example",
+        title: "See the tests of an example",
+        body: ["The work orders example has seven tests. In Preview, open Tests beside the app and press Run all tests. Press a test to see its steps."],
+        action: { label: "Open the example", run: "example:rest_orders" },
+        point: ['[data-guide="tests-tab"]'],
+      },
+      {
+        id: "record",
+        title: "Record your own",
+        body: [
+          "Open your app, go to Preview, then Tests, and press Record. The app starts from the beginning.",
+          "Use it as an operator would. Each thing you do shows up in words. Scan a code or press a key in the Simulator below the steps.",
+        ],
+        action: { label: "Open Preview", run: "show-preview" },
+        point: ['[data-guide="record-test"]', '[data-guide="tests-tab"]'],
+        done: (c) => c.visited.has("preview"),
+      },
+      {
+        id: "check",
+        title: "Say what must be on the screen",
+        body: ["Press Check something… and pick a text, such as the message after saving. Without a check, a test only fails when a step cannot be done."],
+      },
+      {
+        id: "keep",
+        title: "Name it and keep it",
+        body: [
+          "Press Done and say what the test shows, such as “An order can be saved”. It is kept in a file next to your app.",
+          "From now on, press Run all tests after each change. Publish runs them too and tells you when one fails.",
+        ],
+      },
+      {
+        id: "docs",
+        title: "Make the manual",
+        body: ["File → Export docs… writes a manual for your operators, a list of what is tested, and diagrams. The words come from your labels and the Description boxes in the Inspector."],
+      },
+    ],
+  },
+  {
     id: "sign_publish",
     title: "Put your app on the PCs",
     blurb: "Put your finished app safely on the factory PCs",
@@ -317,7 +359,7 @@ export const GUIDES: readonly Guide[] = [
         id: "check",
         title: "Clear the checklist",
         body: [
-          "Publish checks the app first: no errors, a higher version than last time, and a mock for every endpoint. Fix what it lists; “Bump to …” raises the version for you.",
+          "Publish checks the app first: no errors, a higher version than last time, tests that pass, and a mock for every endpoint. Fix what it lists; “Bump to …” raises the version for you.",
         ],
         action: { label: "Publish…", run: "publish" },
         done: (c) => c.hasDoc && c.errors === 0,
@@ -452,9 +494,10 @@ export const GUIDES: readonly Guide[] = [
         id: "server",
         title: "Connect your server",
         body: [
-          "Give the server's address and say whether it asks for a key. The key itself is never in the app: each PC has its own. A key in a header, a token, and a user name with a password all work.",
+          "The quick way: add the action “Send a request to a server…” to an event and paste the address. Studio adds the server for you, and one more for each other address.",
+          "Say whether the server asks for a key. The key itself is never in the app: each PC has its own. A key in a header, a token, and a user name with a password all work.",
         ],
-        action: { label: "Connect to a server…", run: "connect-server" },
+        action: { label: "Open Events", run: "show-events" },
         done: (c) => (c.view?.apis.length ?? 0) > 0,
       },
       {
@@ -462,14 +505,14 @@ export const GUIDES: readonly Guide[] = [
         title: "Add the requests",
         body: [
           "If the server has an OpenAPI file, pick the requests from it: select the server in the outline, then “From an OpenAPI file…”.",
-          "Otherwise describe each one: its path, the values after ? and the headers with the names the server uses, such as pageSize or If-Match, and one real answer. Studio reads the fields from the answer.",
+          "Otherwise paste the address of each one, with the values after ?, and one real answer. Headers such as If-Match are under More options. Use the names the server uses.",
         ],
         done: (c) => !!c.view && endpointsOf(c.view).length > 0,
       },
       {
         id: "change",
         title: "Send only what changed",
-        body: ["For a request that changes part of something, keep “Leave out empty fields” ticked. The server then keeps the fields you did not send. Without it the app sends null, which many servers read as “clear it”."],
+        body: ["For a request that changes part of something, keep “Leave out empty fields” ticked under More options. The server then keeps the fields you did not send. Without it the app sends null, which many servers read as “clear it”."],
       },
       {
         id: "problems",
