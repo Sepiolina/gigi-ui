@@ -3,6 +3,7 @@
  * the source, its mock scenarios and the Git files that keep build output and keys out of the
  * repository and line endings stable across Windows and Linux (D-02).
  */
+import { testsFileName } from "../apptest/file.js";
 import { emptyScenarioFile, mocksFileName } from "@gembarq/mock-sim";
 import { PROJECT_GUIDE_TEMPLATE } from "./project-guide.generated.js";
 
@@ -78,7 +79,10 @@ export const GITATTRIBUTES = `# Same bytes on Windows and Linux, so hashes and d
  * agent, Windsurf and Antigravity read `AGENTS.md`; `CLAUDE.md` and `GEMINI.md` point to it.
  */
 export function projectGuide(app: string, main: string, mocks: string): string {
-  return PROJECT_GUIDE_TEMPLATE.replaceAll("{{app}}", app).replaceAll("{{main}}", main).replaceAll("{{mocks}}", mocks);
+  return PROJECT_GUIDE_TEMPLATE.replaceAll("{{app}}", app)
+    .replaceAll("{{main}}", main)
+    .replaceAll("{{mocks}}", mocks)
+    .replaceAll("{{tests}}", testsFileName(main));
 }
 
 /** `CLAUDE.md` / `GEMINI.md`: the tools that look for their own file load `AGENTS.md` from it. */
@@ -103,6 +107,7 @@ A Gembarq station app.
 | --- | --- |
 | \`${main}\` | The app: screens, state and events. Open it in Gembarq Studio. |
 | \`${mocks}\` | Mock API answers for Live Preview. |
+| \`${testsFileName(main)}\` | The app's tests. It comes with the first one you record in Preview, under Tests. |
 | \`.gitignore\` | Keeps built packages and signing keys out of the repository. |
 | \`.gitattributes\` | Keeps line endings the same on every computer. |
 | \`docs/\` | Generated documentation with diagrams ([start here](docs/README.md)). |${aiGuide ? AI_ROW : ""}
@@ -126,11 +131,21 @@ Every problem has a code; \`gembarq-c explain E2001\` shows what it means, an ex
 \`gembarq-c check --strict ${main}\` also fails on unused fields, empty handlers and other
 strict checks (warnings otherwise).
 
+## Tests
+
+In Studio, open Preview, then Tests, and press Record: use the app once, and Studio keeps the steps
+as a test. "Run all tests" shows after every change whether the app still works. On a build server,
+the same tests run with the \`gembarq-test.mjs\` file of the Studio release (needs Node 20 or newer):
+
+\`\`\`bash
+node gembarq-test.mjs .
+\`\`\`
+
 ## Documentation
 
-The pages in \`docs/\` are generated from the code: screens, diagrams, APIs and what each
-station needs. Write descriptions as \`///\` lines above items (or in Studio's Inspector), then
-regenerate with Help → Export docs… or:
+The pages in \`docs/\` are generated from the code: a manual for operators (\`how-to-use.md\`), what
+is tested, screens, diagrams, APIs and what each station needs. Write descriptions as \`///\` lines above items (or in Studio's Inspector), then
+regenerate with File → Export docs… or:
 
 \`\`\`bash
 gembarq-c doc ${main}

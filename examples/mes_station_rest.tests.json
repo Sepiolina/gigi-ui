@@ -1,0 +1,70 @@
+{
+  "tests": [
+    {
+      "name": "A good unit is scanned",
+      "steps": [
+        { "scan": "10422" },
+        { "value": "local.badge", "is": "10422" },
+        { "choose": "L02", "in": "Line" },
+        { "press": "Start shift" },
+        { "sent": "Mes.login", "with": { "body": { "badge": "10422", "lineId": "L02" } } },
+        { "screen": "ShopFloor" },
+        { "see": "Somchai" },
+        { "scan": "SN-2026-0009" },
+        { "see": "PASS — Good unit" },
+        { "value": "global.scans_today", "is": 1 },
+        { "wait": "3s" },
+        { "see": "Scan a serial number" }
+      ]
+    },
+    {
+      "name": "A second scan is not counted while the first is on its way",
+      "steps": [
+        { "scan": "10422" },
+        { "press": "Start shift" },
+        { "screen": "ShopFloor" },
+        { "scan": "SN-DUP-1" },
+        { "see": "SN-DUP-1 was already submitted" },
+        { "value": "global.scans_today", "is": 0 }
+      ]
+    },
+    {
+      "name": "An unknown badge stays on the first screen",
+      "steps": [
+        { "press": "Start shift" },
+        { "see": "Scan or type your badge" },
+        { "not_sent": "Mes.login" },
+        { "type": "BAD-1", "into": "Badge" },
+        { "press": "Start shift" },
+        { "see": "Unknown badge" },
+        { "screen": "Login" }
+      ]
+    },
+    {
+      "name": "The operator sees that the MES is slow",
+      "steps": [
+        { "scan": "10422" },
+        { "press": "Start shift" },
+        { "screen": "ShopFloor" },
+        { "answer": "Mes.scan", "fault": "timeout" },
+        { "scan": "SN-2026-0009" },
+        { "see": "MES timeout — rescan SN-2026-0009" },
+        { "scenario": "mes_down" },
+        { "wait": "10s" },
+        { "see": "MES OFFLINE" }
+      ]
+    },
+    {
+      "name": "F12 ends the shift",
+      "steps": [
+        { "scan": "10422" },
+        { "press": "Start shift" },
+        { "screen": "ShopFloor" },
+        { "key": "F12" },
+        { "screen": "Login" },
+        { "see": "Leaving shop floor" },
+        { "value": "global.operator_id", "is": null }
+      ]
+    }
+  ]
+}

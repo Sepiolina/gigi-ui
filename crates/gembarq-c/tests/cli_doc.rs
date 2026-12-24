@@ -52,7 +52,7 @@ fn writes_docs_then_checks_them() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    assert!(String::from_utf8_lossy(&out.stdout).contains("3 pages"));
+    assert!(String::from_utf8_lossy(&out.stdout).contains("4 pages"));
     let readme = fs::read_to_string(docs.join("README.md")).unwrap();
     assert!(readme.contains("# MES Station (REST)") && readme.contains("```mermaid"));
     assert!(docs.join("screen-login.md").exists() && docs.join("screen-shopfloor.md").exists());

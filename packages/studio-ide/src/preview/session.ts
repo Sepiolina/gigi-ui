@@ -1,7 +1,7 @@
 import type { FileHandle, HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { IrApp, IrBehavior, IrHandler, IrWidget } from "@gembarq/ir-types";
 import type { RuntimeResume } from "@gembarq/runtime-core";
-import { MockHost, type LiveRoute, type MockActivity, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
+import { MockHost, type LiveRoute, type MockActivity, type MockHostOptions, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
 import {
   GembarqRuntime,
   decodeWireValue,
@@ -34,6 +34,8 @@ export interface PreviewLoad {
   readonly scenario?: string | undefined;
   /** Start in Live mode (a restart keeps it, A-52). */
   readonly live?: LiveMode | undefined;
+  /** Write down what is done as the steps of a test (A-66). */
+  readonly record?: boolean | undefined;
 }
 
 /** Which calls go to a real test server (A-52). */
@@ -232,7 +234,14 @@ export class PreviewSession {
 
   constructor(
     load: PreviewLoad,
-    opts: { readonly keySource?: KeyEventSource; readonly clock?: Clock; readonly sendLive?: LiveSend; readonly asset?: AssetRead } = {},
+    opts: {
+      readonly keySource?: KeyEventSource;
+      readonly clock?: Clock;
+      /** Waits for the simulator's delays; an app test uses its own clock (A-66). */
+      readonly schedule?: MockHostOptions["schedule"];
+      readonly sendLive?: LiveSend;
+      readonly asset?: AssetRead;
+    } = {},
   ) {
     this.load = load;
     this.keySource = opts.keySource;
@@ -250,6 +259,8 @@ export class PreviewSession {
         : {}),
       sample: (api, endpoint) => sampleAnswer(this.load.ir, api, endpoint),
       sampleFile: (name) => sampleFile(this.load.ir, name),
+      ...(opts.schedule ? { schedule: opts.schedule } : {}),
+      ...(opts.clock ? { now: () => opts.clock!.now() } : {}),
       ...(send ? { live: route } : {}),
       ...(opts.asset ? { asset: opts.asset } : {}),
     });
@@ -542,8 +553,16 @@ export class PreviewSession {
     return this.host.listFiles().find((f) => f.name === name) ?? this.host.folders.named(name) ?? this.host.registerVirtualFile(name, "");
   }
 
+  /** Stands around every simulator command while a test is recorded (A-66). */
+  aroundCommand: ((cmd: PreviewCommand, go: () => string | null) => string | null) | null = null;
+
   /** Runs a simulator command. Returns why nothing happened, or `null`. */
   run(cmd: PreviewCommand): string | null {
+    const go = (): string | null => this.runCommand(cmd);
+    return this.aroundCommand ? this.aroundCommand(cmd, go) : go();
+  }
+
+  private runCommand(cmd: PreviewCommand): string | null {
     const note = (detail: string) => this.push("mock", { kind: "inject", detail });
     switch (cmd.kind) {
       case "scan": {

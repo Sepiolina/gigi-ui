@@ -1066,6 +1066,73 @@ button.add.big:hover:not(:disabled) { background: var(--st-accent-soft); }
 .scenario-editor textarea { flex: 1; min-height: 260px; resize: vertical; padding: 8px; }
 .scenario-editor textarea[aria-invalid="true"] { border-color: var(--st-error); }
 .scenario-editor .errors { margin: 0; padding-left: 18px; color: var(--st-error); font-size: 12px; }
+/* Tests of the app (A-66) */
+.side-tabs [role="tab"].failing::before { content: ""; position: absolute; right: 2px; top: 8px; width: 6px; height: 6px; border-radius: 50%; background: var(--st-error); }
+.tests-panel { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.tests-panel p { margin: 0; }
+.tests-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 14px; text-align: center; font-size: 12.5px; line-height: 1.5; }
+.tests-empty .btn { margin-top: 8px; }
+.tests-bar { display: flex; gap: 8px; }
+.tests-bar .btn, .record-actions .btn, .tests-empty .btn, .test-tools .btn { display: inline-flex; align-items: center; gap: 6px; }
+.tests-bar .primary { flex: 1; justify-content: center; }
+.tests-summary { font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.tests-summary .muted { font-weight: 400; }
+.tests-summary.good { color: var(--st-ok); }
+.tests-summary.bad { color: var(--st-error); }
+.tests-errors { padding: 8px 10px; border-radius: var(--st-r); background: var(--st-error-soft); color: var(--st-error); font-size: 12px; overflow-wrap: anywhere; }
+.tests-errors ul { margin: 4px 0 8px; padding-left: 16px; }
+.tests-undo { padding: 6px 10px; border-radius: var(--st-r); background: var(--st-raised); font-size: 12px; }
+.tests-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.test { border: 1px solid var(--st-border); border-radius: var(--st-r); background: var(--st-raised); overflow: hidden; transition: border-color var(--st-t); }
+.test[data-state="failed"] { border-color: var(--st-error); }
+.test-head input { width: 100%; min-height: 36px; border: none; border-radius: 0; }
+button.test-name { width: 100%; min-height: 36px; padding: 6px 8px; display: flex; align-items: flex-start; gap: 8px; border: none; border-radius: 0; background: none; text-align: left; font-weight: 550; font-size: 12.5px; line-height: 1.45; }
+button.test-name:hover:not(:disabled) { background: var(--st-hover); }
+.test-title { flex: 1; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
+.test-name > .icon-svg { flex: none; margin-top: 4px; color: var(--st-subtle); transition: transform var(--st-move); }
+.test.shown .test-name > .icon-svg { transform: rotate(90deg); }
+.test-mark { flex: none; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--st-border-strong); transition: background var(--st-t), border-color var(--st-t); }
+.test[data-state="passed"] .test-mark { border-color: transparent; background: var(--st-ok-soft); color: var(--st-ok); }
+.test[data-state="failed"] .test-mark { border-color: transparent; background: var(--st-error-soft); color: var(--st-error); }
+.test.old .test-mark { opacity: 0.45; }
+.test-body { padding: 2px 10px 10px; display: flex; flex-direction: column; gap: 8px; font-size: 12px; }
+.test-tools { display: flex; gap: 6px; }
+.test-tools .btn { min-height: 28px; padding: 0 10px; font-size: 12px; }
+.test-shown summary { cursor: pointer; color: var(--st-muted); }
+.test-shown p { margin-top: 4px; color: var(--st-muted); overflow-wrap: anywhere; }
+.steps { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 1.45; counter-reset: step; }
+.steps li { display: grid; grid-template-columns: 16px minmax(0, 1fr) auto; column-gap: 7px; align-items: baseline; padding: 3px 0; counter-increment: step; overflow-wrap: anywhere; }
+.steps li::before { content: counter(step); text-align: right; color: var(--st-subtle); font-size: 11px; font-variant-numeric: tabular-nums; }
+.steps li.check .step-words { color: var(--st-ok); }
+.steps li[data-state="passed"]::before { content: "\2713"; color: var(--st-ok); }
+.steps li[data-state="failed"]::before { content: "\2715"; color: var(--st-error); }
+.steps li[data-state="failed"] .step-words { color: var(--st-error); font-weight: 600; }
+.steps li[data-state="skipped"] { opacity: 0.5; }
+li > .step-why { grid-column: 2 / -1; }
+.step-why { color: var(--st-error); }
+.record-bar { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--st-border); background: var(--st-raised); }
+.record-bar header { display: flex; align-items: center; gap: 8px; font-size: 12.5px; }
+.record-bar p { margin: 0; }
+.record-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--st-error); box-shadow: 0 0 0 3px var(--st-error-soft); }
+.record-hint { font-size: 12.5px; line-height: 1.5; color: var(--st-muted); }
+.steps.recorded { max-height: 232px; overflow-y: auto; }
+.steps.recorded li { padding: 0; }
+.steps.recorded .icon-btn { opacity: 0; align-self: center; }
+.steps.recorded li:hover .icon-btn, .steps.recorded .icon-btn:focus-visible { opacity: 1; }
+.record-actions { display: flex; gap: 8px; align-items: center; }
+.record-actions > .pop-anchor { margin-right: auto; }
+.record-name { display: flex; flex-direction: column; gap: 8px; font-size: 12.5px; }
+.record-name input, .test-head input, .check-find input { font-family: var(--st-font); }
+.record-name label { font-weight: 600; }
+.pop-panel.check-panel { width: 300px; padding: 8px; display: flex; flex-direction: column; }
+.check-find input { width: 100%; }
+.check-list { overflow-y: auto; min-height: 0; max-height: 380px; margin-top: 6px; }
+.check-list h4 { margin: 8px 8px 4px; font-size: 11.5px; font-weight: 600; color: var(--st-muted); }
+.check-list button { display: block; width: 100%; border: none; background: none; text-align: left; min-height: 30px; padding: 5px 8px; font-weight: 450; overflow-wrap: anywhere; white-space: normal; }
+.check-list button:hover, .check-list button:focus-visible { background: var(--st-hover); }
+.check-list .check-waits { display: flex; }
+.check-list .check-waits button { text-align: center; }
+.check.wait .check-icon { color: var(--st-muted); background: var(--st-hover); }
 .trace-viewer { display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--st-border); background: var(--st-panel); }
 .trace-viewer { container: timeline / inline-size; }
 @container timeline (max-width: 1040px) { .trace-viewer header { gap: 8px; } .trace-viewer .tl-word { display: none; } }

@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { FileHandle } from "@gembarq/host-bridge";
   import type { IrWidget } from "@gembarq/ir-types";
-  import { isFileValue, makeFileValue, type FolderView, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
+  import { isFileValue, makeFileValue, pickFile, type FolderView, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
   import { fillWindow, type HeightRule } from "../fill-window.js";
   import { changedText, matchingFiles, sentence, sizeText, type Period } from "../file-tools.js";
   import { useScale } from "../scale.js";
@@ -83,9 +83,7 @@
   function pick(f: FileHandle): void {
     if (locked) return;
     own = f.id;
-    const place = widget.binds["bind"];
-    if (place) runtime.writeTwoWayBind(place, makeFileValue(f));
-    runtime.emitWidgetEvent(widget.id, "picked", [makeFileValue(f)]);
+    pickFile(runtime, widget, makeFileValue(f));
   }
 
   function open(f: FileHandle): void {

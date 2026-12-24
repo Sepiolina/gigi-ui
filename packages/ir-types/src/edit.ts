@@ -10,6 +10,7 @@ import type {
   CommandResult,
   Diagram,
   DiagramRef,
+  AppTests,
   DocFile,
   EditCommand,
   FlowModel,
@@ -42,8 +43,17 @@ export interface WasmEditEngine {
   diagram_index(uri: string): string | undefined;
   diagram(uri: string, id: string, collapsedJson: string, style?: string): string | undefined;
   diagram_mermaid(uri: string, id: string, collapsedJson: string, style?: string): string | undefined;
-  docs(uri: string, file: string, mocks: string, style?: string): string | undefined;
+  docs(uri: string, file: string, mocks: string, tests: string, style?: string): string | undefined;
+  read_tests(text: string): string;
   explain(code: string): string | undefined;
+}
+
+/** Texts of the files next to an app that its docs use. */
+export interface DocsNear {
+  /** `<app>.mocks.json` */
+  readonly mocks?: string | undefined;
+  /** `<app>.tests.json` (A-66) */
+  readonly tests?: string | undefined;
 }
 
 /** Result of {@link EditEngine.format}. */
@@ -144,9 +154,14 @@ export class EditEngine {
   }
 
   /** Markdown documentation pages (what `gembarq-c doc` writes), or `undefined` if not open. */
-  docs(uri: string, file: string, mocks?: string, style: DiagramStyle = "modern"): DocFile[] | undefined {
-    const json = this.raw.docs(uri, file, mocks ?? "", style);
+  docs(uri: string, file: string, near: DocsNear = {}, style: DiagramStyle = "modern"): DocFile[] | undefined {
+    const json = this.raw.docs(uri, file, near.mocks ?? "", near.tests ?? "", style);
     return json === undefined ? undefined : (JSON.parse(json) as DocFile[]);
+  }
+
+  /** The tests in the text of `<app>.tests.json`, and what is wrong with the file (A-66). */
+  readTests(text: string): AppTests {
+    return JSON.parse(this.raw.read_tests(text)) as AppTests;
   }
 }
 

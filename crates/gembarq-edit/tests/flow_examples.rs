@@ -255,11 +255,26 @@ fn docs_cover_the_reference_app() {
         "/../../examples/mes_station_rest.mocks.json"
     ))
     .unwrap();
-    let pages = gembarq_edit::docs::docs(&src, "mes_station_rest.gembarq", Some(&mocks));
+    let tests = r#"{"tests":[{"name":"F12 signs out","scenario":"happy_path","steps":[{"key":"F12"},{"screen":"Login"}]}]}"#;
+    let docs = |mocks, tests| {
+        gembarq_edit::docs::docs(
+            &src,
+            "mes_station_rest.gembarq",
+            gembarq_edit::docs::DocsNear { mocks, tests },
+            gembarq_edit::diagram::DiagramStyle::Modern,
+        )
+    };
+    let pages = docs(Some(&mocks), Some(tests));
     let names: Vec<&str> = pages.iter().map(|p| p.name.as_str()).collect();
     assert_eq!(
         names,
-        ["README.md", "screen-login.md", "screen-shopfloor.md"]
+        [
+            "README.md",
+            "how-to-use.md",
+            "tests.md",
+            "screen-login.md",
+            "screen-shopfloor.md"
+        ]
     );
     for p in &pages {
         assert!(
@@ -279,6 +294,8 @@ fn docs_cover_the_reference_app() {
         "# MES Station (REST)",
         "Reference App 1",
         "| Starts on | [Login](screen-login.md) |",
+        "[How to use it](how-to-use.md)",
+        "[Tests](tests.md): what is checked by itself (1 test)",
         "## App map",
         "flowchart LR",
         "| `login` | POST | `/auth/operator` |",
@@ -291,7 +308,14 @@ fn docs_cover_the_reference_app() {
         !readme.contains("**missing**"),
         "every endpoint of the reference app has a mock"
     );
-    let shop = &pages[2].text;
+    for want in [
+        "## F12 signs out",
+        "the scenario `happy_path`",
+        "1. Press the F12 key\n2. Check: The screen is Login\n",
+    ] {
+        assert!(pages[2].text.contains(want), "{}", pages[2].text);
+    }
+    let shop = &pages[4].text;
     for want in [
         "# Screen: Shop floor (ShopFloor)",
         "### Who does what",
@@ -302,12 +326,10 @@ fn docs_cover_the_reference_app() {
         assert!(shop.contains(want), "ShopFloor page lacks {want:?}\n{shop}");
     }
     // Same input, same bytes.
-    assert_eq!(
-        pages,
-        gembarq_edit::docs::docs(&src, "mes_station_rest.gembarq", Some(&mocks))
-    );
-    // Without mocks the column goes and says so.
-    let bare = gembarq_edit::docs::docs(&src, "mes_station_rest.gembarq", None);
+    assert_eq!(pages, docs(Some(&mocks), Some(tests)));
+    // Without mocks the column goes and says so; without tests their page goes.
+    let bare = docs(None, None);
+    assert!(bare.iter().all(|p| p.name != "tests.md"));
     assert!(bare[0].text.contains("No mocks file was given"));
 }
 

@@ -157,13 +157,13 @@ pub fn unwatch(state: State<'_, StudioState>) {
         .take();
 }
 
-/// Reads `<app>.mocks.json` next to the source (`null` if missing).
+/// Reads `<app>.mocks.json` or `<app>.tests.json` next to the source (`null` if missing).
 #[tauri::command]
 pub fn read_companion(source_path: PathBuf, file_name: String) -> Result<Option<String>, String> {
     publish::read_companion(&source_path, &file_name)
 }
 
-/// Writes `<app>.mocks.json` next to the source.
+/// Writes `<app>.mocks.json` or `<app>.tests.json` next to the source.
 #[tauri::command]
 pub fn write_companion(
     source_path: PathBuf,

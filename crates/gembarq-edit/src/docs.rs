@@ -2,7 +2,9 @@
 //!
 //! `README.md` gives the overview (what the app is for, its screens, the app map, settings and
 //! shared state, APIs with mock coverage, and what a station needs); each screen gets a page
-//! with its controls, field orders, events as flowcharts, a swimlane and state diagrams. The
+//! with its controls, field orders, events as flowcharts, a swimlane and state diagrams.
+//! `how-to-use.md` is for the people who work with the app, and `tests.md` lists what its tests
+//! check (A-66). The
 //! output is stable (no dates, sorted where order is not the source's) so `gembarq-c doc
 //! --check` can fail CI when the docs fall behind the code.
 
@@ -11,6 +13,7 @@ use std::fmt::Write as _;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::app_tests::{AppTests, read_tests};
 use crate::diagram::{DiagramRef, DiagramStyle, diagram_in, index, mermaid};
 use crate::flow::{FlowBehavior, FlowField, FlowModel, FlowStation};
 
@@ -26,23 +29,39 @@ pub struct DocFile {
     pub text: String,
 }
 
-/// Builds the docs for `source` (the `.gembarq` text). `file` is the source's file name, shown
-/// on each page; `mocks` is the `<app>.mocks.json` text, if any, for the mock column.
-#[must_use]
-pub fn docs(source: &str, file: &str, mocks: Option<&str>) -> Vec<DocFile> {
-    docs_in(source, file, mocks, DiagramStyle::Modern)
+/// The files next to an app that its docs use.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct DocsNear<'a> {
+    /// Text of `<app>.mocks.json`, for the mock column.
+    pub mocks: Option<&'a str>,
+    /// Text of `<app>.tests.json`, for the page of tests (A-66).
+    pub tests: Option<&'a str>,
 }
 
-/// [`docs`] with the diagrams drawn in `style` (A-37).
+/// Builds the docs for `source` (the `.gembarq` text). `file` is the source's file name, shown
+/// on each page; `near` is what lies next to it; diagrams are drawn in `style` (A-37).
 #[must_use]
-pub fn docs_in(source: &str, file: &str, mocks: Option<&str>, style: DiagramStyle) -> Vec<DocFile> {
+pub fn docs(source: &str, file: &str, near: DocsNear<'_>, style: DiagramStyle) -> Vec<DocFile> {
     let m = crate::flow::flow_model(source);
     let refs = index(&m);
-    let mocked = mock_keys(mocks);
-    let mut out = vec![DocFile {
-        name: "README.md".into(),
-        text: overview(&m, style, &refs, file, mocked.as_ref()),
-    }];
+    let mocked = mock_keys(near.mocks);
+    let tests = near.tests.map(read_tests);
+    let mut out = vec![
+        DocFile {
+            name: "README.md".into(),
+            text: overview(&m, style, &refs, file, mocked.as_ref(), tests.as_ref()),
+        },
+        DocFile {
+            name: "how-to-use.md".into(),
+            text: header(file) + &finish(&crate::how_to_use::page(&m, file)),
+        },
+    ];
+    if let Some(t) = &tests {
+        out.push(DocFile {
+            name: "tests.md".into(),
+            text: tests_page(t, file),
+        });
+    }
     for s in &m.stations {
         out.push(DocFile {
             name: page_name(&s.name),
@@ -199,6 +218,7 @@ fn overview(
     refs: &[DiagramRef],
     file: &str,
     mocked: Option<&Vec<String>>,
+    tests: Option<&AppTests>,
 ) -> String {
     let mut out = header(file);
     let title = if m.name.is_empty() {
@@ -218,6 +238,17 @@ fn overview(
         let _ = writeln!(out, "| Starts on | [{start}]({}) |", page_name(start));
     }
     let _ = writeln!(out, "| Source | {} |\n", code(file));
+
+    out.push_str("- [How to use it](how-to-use.md): for the people who work with the app\n");
+    if let Some(t) = tests {
+        let n = t.tests.len();
+        let _ = writeln!(
+            out,
+            "- [Tests](tests.md): what is checked by itself ({n} test{})",
+            if n == 1 { "" } else { "s" }
+        );
+    }
+    out.push('\n');
 
     out.push_str(
         "## Screens\n\n| Screen | What it is for | Events | Goes to |\n|---|---|---|---|\n",
@@ -341,7 +372,48 @@ fn overview(
         }
         out.push('\n');
     }
-    out.trim_end().to_string() + "\n"
+    finish(&out)
+}
+
+fn finish(text: &str) -> String {
+    text.trim_end().to_string() + "\n"
+}
+
+/// What the app's tests do and check, in words (A-66). It never says whether they pass: that
+/// depends on when they last ran.
+fn tests_page(t: &AppTests, file: &str) -> String {
+    let mut out = header(file);
+    out.push_str("# Tests\n\n[Back to the overview](README.md)\n\n");
+    out.push_str("These tests use the app as an operator does, with made-up answers from its servers. Run them in Studio (Preview, Tests) or with `gembarq-test`.\n\n");
+    if t.tests.is_empty() && t.errors.is_empty() {
+        out.push_str("There are no tests yet.\n");
+    }
+    for test in &t.tests {
+        let _ = writeln!(out, "## {}\n", cell(&test.name));
+        if let Some(a) = &test.about {
+            let _ = writeln!(out, "{}\n", a.trim());
+        }
+        if let Some(s) = &test.scenario {
+            let _ = writeln!(out, "Servers answer as in the scenario {}.\n", code(s));
+        }
+        for (i, s) in test.steps.iter().enumerate() {
+            let _ = writeln!(
+                out,
+                "{}. {}{}",
+                i + 1,
+                if s.check { "Check: " } else { "" },
+                cell(&s.words)
+            );
+        }
+        out.push('\n');
+    }
+    if !t.errors.is_empty() {
+        out.push_str("## Mistakes in the tests file\n\n");
+        for e in &t.errors {
+            let _ = writeln!(out, "- {}", cell(e));
+        }
+    }
+    finish(&out)
 }
 
 fn screen_page(
@@ -423,7 +495,7 @@ fn screen_page(
             .collect();
         behaviors_table(&mut out, &list);
     }
-    out.trim_end().to_string() + "\n"
+    finish(&out)
 }
 
 #[cfg(test)]

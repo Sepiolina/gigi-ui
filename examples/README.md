@@ -5,6 +5,10 @@ These two `.gembarq` applications validate every v1 milestone from parsing (PR-0
 - `mes_station_rest.gembarq` — REST-first shop-floor MES station (login/context handoff via `global`, polling without overlap, double-scan drop with audio feedback, strict `local` teardown on `station.exit`).
 - `tool_batch_processor.gembarq` — Internal engineering tool replacing Tkinter/PySide6 utilities (file picker + drag-drop, multipart upload, SSE live log feed, results table, native Save-As download).
 
+## Tests
+
+Eight of the apps have tests next to them (`<app>.tests.json`, Amendment A-66). Open an example in Studio, then **Preview**, **Tests** and **Run all tests**, or run them all with `gembarq-test` ([docs/app-tests.md](../docs/app-tests.md)). CI does the latter.
+
 ## `rest_orders.gembarq`
 
 A **normal REST server** from the list to the delete button (Amendment A-64). Copy the requests you need; [docs/rest-apis.md](../docs/rest-apis.md) has more of them.

@@ -1,0 +1,43 @@
+{
+  "tests": [
+    {
+      "name": "The right part is packed",
+      "steps": [
+        { "scan": "A-100" },
+        { "see": "A-100 packed" },
+        { "value": "local.packed", "is": 1 }
+      ]
+    },
+    {
+      "name": "Three wrong parts bring in the line leader",
+      "steps": [
+        { "scan": "B-1" },
+        { "see": "Wrong part" },
+        { "press": "It is in the red bin" },
+        { "scan": "B-2" },
+        { "press": "It is in the red bin" },
+        { "scan": "B-3" },
+        { "press": "It is in the red bin" },
+        { "see": "Line leader needed" },
+        { "unlock": "1234" },
+        { "see": "Line leader needed" },
+        { "scan": "LEAD-7" },
+        { "not_see": "Line leader needed" },
+        { "value": "local.wrong", "is": 0 }
+      ]
+    },
+    {
+      "name": "The box is cleared only after a question",
+      "steps": [
+        { "scan": "A-100" },
+        { "press": "Clear the box…" },
+        { "press": "Keep packing" },
+        { "value": "local.packed", "is": 1 },
+        { "press": "Clear the box…" },
+        { "press": "Clear the box" },
+        { "see": "The box is empty" },
+        { "value": "local.packed", "is": 0 }
+      ]
+    }
+  ]
+}

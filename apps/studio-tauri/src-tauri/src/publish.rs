@@ -289,7 +289,7 @@ fn run(
     })
 }
 
-/// Reads `file_name` next to `source` (`<app>.mocks.json`); `None` if it does not exist.
+/// Reads `file_name` next to `source` (`<app>.mocks.json`, `<app>.tests.json`); `None` if it does not exist.
 pub fn read_companion(source: &Path, file_name: &str) -> Result<Option<String>, String> {
     let path = companion(source, file_name)?;
     match std::fs::read_to_string(&path) {
@@ -304,13 +304,16 @@ pub fn write_companion(source: &Path, file_name: &str, text: &str) -> Result<(),
     atomic_write(&companion(source, file_name)?, text.as_bytes())
 }
 
-/// Only `<stem>.mocks.json` next to the source: no other names, no paths.
+/// Only scenarios (`<stem>.mocks.json`) and tests (`<stem>.tests.json`, A-66) next to the source:
+/// no other names, no paths.
 fn companion(source: &Path, file_name: &str) -> Result<PathBuf, String> {
-    let ok = file_name.ends_with(".mocks.json")
+    let ok = (file_name.ends_with(".mocks.json") || file_name.ends_with(".tests.json"))
         && !file_name.contains(['/', '\\'])
         && !file_name.starts_with('.');
     if !ok {
-        return Err(format!("`{file_name}` is not a scenario file name."));
+        return Err(format!(
+            "`{file_name}` is not the name of a scenario or tests file."
+        ));
     }
     let dir = source
         .parent()
@@ -487,7 +490,10 @@ mod tests {
             read_companion(&src, "line.mocks.json").unwrap().as_deref(),
             Some("{}")
         );
+        write_companion(&src, "line.tests.json", "{}").unwrap();
+        assert!(dir.path().join("line.tests.json").exists());
         assert!(write_companion(&src, "../x.mocks.json", "{}").is_err());
+        assert!(write_companion(&src, "../x.tests.json", "{}").is_err());
         assert!(read_companion(&src, "secrets.toml").is_err());
     }
 }

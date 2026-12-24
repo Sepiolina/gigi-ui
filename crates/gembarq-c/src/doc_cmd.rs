@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use gembarq_edit::diagram::DiagramStyle;
-use gembarq_edit::docs::{DocFile, GENERATED_MARK, docs_in};
+use gembarq_edit::docs::{DocFile, DocsNear, GENERATED_MARK, docs};
 
 /// What writing `pages` into `dir` would change.
 #[derive(Debug, Default, PartialEq, Eq)]
@@ -105,23 +105,30 @@ pub(crate) fn cmd_doc(args: &[String]) -> ExitCode {
     let file = src_path
         .file_name()
         .map_or_else(|| input.to_string(), |n| n.to_string_lossy().into_owned());
-    let mocks_path = mocks.or_else(|| {
+    // `<app>.mocks.json` and `<app>.tests.json` next to the app are used by themselves.
+    let next_to = |ending: &str| {
         let stem = src_path.file_stem()?.to_string_lossy().into_owned();
-        let p = dir.join(format!("{stem}.mocks.json"));
+        let p = dir.join(format!("{stem}.{ending}"));
         p.exists().then_some(p)
-    });
-    let mocks_text = match &mocks_path {
-        Some(p) => match fs::read_to_string(p) {
-            Ok(t) => Some(t),
-            Err(err) => {
-                eprintln!("gembarq-c doc: failed to read `{}`: {err}", p.display());
-                return ExitCode::from(1);
-            }
-        },
-        None => None,
+    };
+    let read = |p: Option<PathBuf>| match p {
+        Some(p) => fs::read_to_string(&p).map(Some).map_err(|err| {
+            eprintln!("gembarq-c doc: failed to read `{}`: {err}", p.display());
+        }),
+        None => Ok(None),
+    };
+    let (Ok(mocks_text), Ok(tests_text)) = (
+        read(mocks.or_else(|| next_to("mocks.json"))),
+        read(next_to("tests.json")),
+    ) else {
+        return ExitCode::from(1);
     };
     let out = out.unwrap_or_else(|| dir.join("docs"));
-    let pages = docs_in(&src, &file, mocks_text.as_deref(), style);
+    let near = DocsNear {
+        mocks: mocks_text.as_deref(),
+        tests: tests_text.as_deref(),
+    };
+    let pages = docs(&src, &file, near, style);
     let p = plan(&out, &pages);
 
     if check {

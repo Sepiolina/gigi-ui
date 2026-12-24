@@ -150,6 +150,10 @@ export class FakeEngine implements EngineClient {
     return undefined;
   }
 
+  async readTests() {
+    return { tests: [], errors: [] };
+  }
+
   async docs() {
     return undefined;
   }

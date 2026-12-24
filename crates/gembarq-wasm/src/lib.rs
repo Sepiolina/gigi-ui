@@ -442,19 +442,33 @@ impl Engine {
     }
 
     /// `DocFile[]` JSON: the Markdown pages `gembarq-c doc` would write for this document.
-    /// `mocks` is the mocks JSON text, or empty for none.
+    /// `mocks` and `tests` are the texts of the files next to it, or empty for none.
     #[must_use]
     pub fn docs(
         &self,
         uri: &str,
         file: &str,
         mocks: &str,
+        tests: &str,
         style: Option<String>,
     ) -> Option<String> {
-        let mocks = (!mocks.trim().is_empty()).then_some(mocks);
+        fn given(t: &str) -> Option<&str> {
+            (!t.trim().is_empty()).then_some(t)
+        }
+        let near = gembarq_edit::docs::DocsNear {
+            mocks: given(mocks),
+            tests: given(tests),
+        };
         self.inner
-            .docs_in(uri, file, mocks, style_of(style.as_deref()))
+            .docs(uri, file, near, style_of(style.as_deref()))
             .map(|d| serde_json::to_string(&d).expect("doc files serialize"))
+    }
+
+    /// `AppTests` JSON: the tests in the text of `<app>.tests.json`, with each step in words, and
+    /// what is wrong with the file (A-66).
+    #[must_use]
+    pub fn read_tests(&self, text: &str) -> String {
+        serde_json::to_string(&gembarq_edit::read_tests(text)).expect("tests serialize")
     }
 
     /// The `gembarq-c explain` page (Markdown) for a diagnostic code, or `undefined` (A-36).
@@ -593,7 +607,7 @@ mod tests {
         let flow: serde_json::Value = serde_json::from_str(&e.flow("d").unwrap()).unwrap();
         assert_eq!(flow["start"], "Main");
         let docs: serde_json::Value =
-            serde_json::from_str(&e.docs("d", "app.gembarq", "", None).unwrap()).unwrap();
+            serde_json::from_str(&e.docs("d", "app.gembarq", "", "", None).unwrap()).unwrap();
         assert_eq!(docs[0]["name"], "README.md");
         assert!(docs[0]["text"].as_str().unwrap().contains("app.gembarq"));
         // A-37: the official style marks the diagram and draws the event as a yes/no flowchart.

@@ -290,6 +290,49 @@ export const GUIDES: readonly Guide[] = [
     ],
   },
   {
+    id: "app_tests",
+    title: "Check that your app still works",
+    blurb: "Record what an operator does once, and repeat it with one press after every change",
+    steps: [
+      {
+        id: "example",
+        title: "See the tests of an example",
+        body: ["The work orders example has seven tests. In Preview, open Tests beside the app and press Run all tests. Press a test to see its steps."],
+        action: { label: "Open the example", run: "example:rest_orders" },
+        point: ['[data-guide="tests-tab"]'],
+      },
+      {
+        id: "record",
+        title: "Record your own",
+        body: [
+          "Open your app, go to Preview, then Tests, and press Record. The app starts from the beginning.",
+          "Use it as an operator would. Each thing you do shows up in words. Scan a code or press a key in the Simulator below the steps.",
+        ],
+        action: { label: "Open Preview", run: "show-preview" },
+        point: ['[data-guide="record-test"]', '[data-guide="tests-tab"]'],
+        done: (c) => c.visited.has("preview"),
+      },
+      {
+        id: "check",
+        title: "Say what must be on the screen",
+        body: ["Press Check something… and pick a text, such as the message after saving. Without a check, a test only fails when a step cannot be done."],
+      },
+      {
+        id: "keep",
+        title: "Name it and keep it",
+        body: [
+          "Press Done and say what the test shows, such as “An order can be saved”. It is kept in a file next to your app.",
+          "From now on, press Run all tests after each change. Publish runs them too and tells you when one fails.",
+        ],
+      },
+      {
+        id: "docs",
+        title: "Make the manual",
+        body: ["File → Export docs… writes a manual for your operators, a list of what is tested, and diagrams. The words come from your labels and the Description boxes in the Inspector."],
+      },
+    ],
+  },
+  {
     id: "sign_publish",
     title: "Put your app on the PCs",
     blurb: "Put your finished app safely on the factory PCs",
@@ -316,7 +359,7 @@ export const GUIDES: readonly Guide[] = [
         id: "check",
         title: "Clear the checklist",
         body: [
-          "Publish checks the app first: no errors, a higher version than last time, and a mock for every endpoint. Fix what it lists; “Bump to …” raises the version for you.",
+          "Publish checks the app first: no errors, a higher version than last time, tests that pass, and a mock for every endpoint. Fix what it lists; “Bump to …” raises the version for you.",
         ],
         action: { label: "Publish…", run: "publish" },
         done: (c) => c.hasDoc && c.errors === 0,

@@ -286,7 +286,7 @@ fs.writeFileSync(
     " * Generated from templates/project/AGENTS.md via `node scripts/codegen-ir.mjs`.",
     " */",
     "",
-    "/** The AGENTS.md of a new project; `{{app}}`, `{{main}}` and `{{mocks}}` are filled in. */",
+    "/** The AGENTS.md of a new project; `{{app}}`, `{{main}}`, `{{mocks}}` and `{{tests}}` are filled in. */",
     `export const PROJECT_GUIDE_TEMPLATE = ${JSON.stringify(projectGuide)};`,
     "",
   ].join("\n"),

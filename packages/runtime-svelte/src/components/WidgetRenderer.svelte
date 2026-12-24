@@ -2,8 +2,12 @@
   import type { FileHandle } from "@gembarq/host-bridge";
   import type { IrWidget } from "@gembarq/ir-types";
   import {
+    fillIn,
     isRecordValue,
     makeFileValue,
+    openTab,
+    pressButton,
+    pressEnter,
     type FlowStepInfo,
     type GembarqRuntime,
     type RuntimeValue,
@@ -156,12 +160,11 @@
     }
   });
 
-  function flowConfirm(ev?: KeyboardEvent) {
-    if (!flow) return;
+  function enter(ev: KeyboardEvent, value: string | number | boolean) {
     // The confirming Enter must not travel on to the next step: when focus moves to a
     // Button, the same key press would otherwise click it straight away.
-    ev?.preventDefault();
-    if (runtime.inputFlowConfirm(widget.id) === "invalid") {
+    if (flow) ev.preventDefault();
+    if (pressEnter(runtime, widget, value) === "invalid") {
       invalid = true;
       shaking = true;
     }
@@ -171,9 +174,10 @@
     if (flow && runtime.inputFlowBackspace(widget.id)) ev.preventDefault();
   }
 
-  function flowInput() {
+  function fill(value: string | number | boolean, partial = false) {
+    if (designMode) return;
     invalid = false;
-    if (flow) runtime.inputFlowInput(widget.id);
+    fillIn(runtime, widget, value, partial);
   }
 
   function flowReopen() {
@@ -312,8 +316,7 @@
               data-variant={activeTab === t ? "primary" : "secondary"}
               onclick={() => {
                 pickedTab = t.tab.id;
-                writeBound("active", t.key);
-                if (!designMode) runtime.emitWidgetEvent(widget.id, "changed", [t.key]);
+                if (!designMode) openTab(runtime, widget, t.key);
               }}
             >
               {t.title}
@@ -380,10 +383,7 @@
         data-flow={flowState ?? undefined}
         disabled={!enabled || busy || flowState === "locked" || flowState === "done"}
         onclick={() => {
-          if (!designMode && enabled && !busy) {
-            runtime.emitWidgetEvent(widget.id, "click", []);
-            if (flow) runtime.inputFlowConfirm(widget.id);
-          }
+          if (!designMode && enabled && !busy) pressButton(runtime, widget);
         }}
         onkeydown={(ev) => {
           if (designMode || !flow) return;
@@ -423,21 +423,17 @@
           onanimationend={() => (shaking = false)}
           onfocus={flowReopen}
           oninput={(ev) => {
-            const next = (ev.currentTarget as HTMLInputElement).value;
-            writeBound("bind", next);
-            if (designMode) return;
-            runtime.emitWidgetEvent(widget.id, "changed", [next]);
-            if (ev instanceof InputEvent && ev.isComposing) invalid = false;
-            else flowInput();
+            fill((ev.currentTarget as HTMLInputElement).value, ev instanceof InputEvent && ev.isComposing);
           }}
           oncompositionend={() => {
-            if (!designMode) flowInput();
+            if (designMode) return;
+            invalid = false;
+            runtime.inputFlowInput(widget.id);
           }}
           onkeydown={(ev) => {
             if (designMode || ev.isComposing) return;
             if (ev.key === "Enter") {
-              runtime.emitWidgetEvent(widget.id, "submit", [(ev.currentTarget as HTMLInputElement).value]);
-              flowConfirm(ev);
+              enter(ev, (ev.currentTarget as HTMLInputElement).value);
             } else if (ev.key === "Backspace" && (ev.currentTarget as HTMLInputElement).value === "") {
               flowBack(ev);
             }
@@ -473,20 +469,13 @@
           onfocus={flowReopen}
           oninput={(ev) => {
             const next = Number((ev.currentTarget as HTMLInputElement).value);
-            if (Number.isFinite(next)) {
-              writeBound("bind", next);
-              if (!designMode) {
-                runtime.emitWidgetEvent(widget.id, "changed", [next]);
-                flowInput();
-              }
-            }
+            if (Number.isFinite(next)) fill(next);
           }}
           onkeydown={(ev) => {
             if (designMode) return;
             if (ev.key === "Enter") {
               const next = Number((ev.currentTarget as HTMLInputElement).value);
-              if (Number.isFinite(next)) runtime.emitWidgetEvent(widget.id, "submit", [next]);
-              flowConfirm(ev);
+              if (Number.isFinite(next)) enter(ev, next);
             } else if (ev.key === "Backspace" && (ev.currentTarget as HTMLInputElement).value === "") {
               flowBack(ev);
             }
@@ -511,17 +500,13 @@
           aria-describedby={hintText("") ? hintId : undefined}
           onfocus={flowReopen}
           onchange={(ev) => {
-            const next = (ev.currentTarget as HTMLSelectElement).value;
-            writeBound("bind", next);
-            if (designMode) return;
-            runtime.emitWidgetEvent(widget.id, "changed", [next]);
-            flowInput();
+            fill((ev.currentTarget as HTMLSelectElement).value);
           }}
           onkeydown={(ev) => {
             if (designMode) return;
             if (ev.key === "Enter") {
               ev.preventDefault();
-              flowConfirm();
+              enter(ev, val);
             } else if (ev.key === "Backspace") {
               flowBack(ev);
             }
@@ -549,17 +534,13 @@
           aria-describedby={hintText("") ? hintId : undefined}
           onfocus={flowReopen}
           onchange={(ev) => {
-            const next = (ev.currentTarget as HTMLInputElement).checked;
-            writeBound("bind", next);
-            if (designMode) return;
-            runtime.emitWidgetEvent(widget.id, "changed", [next]);
-            flowInput();
+            fill((ev.currentTarget as HTMLInputElement).checked);
           }}
           onkeydown={(ev) => {
             if (designMode) return;
             if (ev.key === "Enter") {
               ev.preventDefault();
-              flowConfirm();
+              enter(ev, checked);
             } else if (ev.key === "Backspace") {
               flowBack(ev);
             }

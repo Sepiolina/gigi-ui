@@ -1,0 +1,32 @@
+{
+  "tests": [
+    {
+      "name": "A check inside the limits passes and is saved",
+      "steps": [
+        { "see": "2 checks saved" },
+        { "type": "1042", "into": "Operator ID" },
+        { "type": "TW-07", "into": "Torque tool" },
+        { "press": "Start" },
+        { "cannot_press": "Save check" },
+        { "type": "SN-0003", "into": "Serial" },
+        { "type": "5.0", "into": "Torque (Nm)" },
+        { "press": "Save check" },
+        { "see": "Saved SN-0003: Pass" },
+        { "see": "3 checks saved" },
+        { "value": "local.serial", "is": "" }
+      ]
+    },
+    {
+      "name": "A check outside the limits fails",
+      "steps": [
+        { "type": "1042", "into": "Operator ID" },
+        { "type": "TW-07", "into": "Torque tool" },
+        { "press": "Start" },
+        { "type": "SN-0004", "into": "Serial" },
+        { "type": "6.2", "into": "Torque (Nm)" },
+        { "press": "Save check" },
+        { "see": "Saved SN-0004: Fail" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "tests": [
+    {
+      "name": "A report that failed names its error code",
+      "steps": [
+        { "pick_file": "report_0107.txt" },
+        { "see": "SN-104233 did not pass" },
+        { "see": "E-311" },
+        { "see": "Contact resistance" }
+      ]
+    },
+    {
+      "name": "A report that passed",
+      "steps": [
+        { "pick_file": "report_0106.txt" },
+        { "see": "SN-104232 passed" },
+        { "see": "none" }
+      ]
+    },
+    {
+      "name": "A report without a serial number",
+      "steps": [
+        { "pick_file": "report_0104.txt" },
+        { "see": "There is no serial number in report_0104.txt" }
+      ]
+    }
+  ]
+}

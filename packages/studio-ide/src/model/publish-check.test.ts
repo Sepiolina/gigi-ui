@@ -71,6 +71,26 @@ describe("pre-publish checklist (A-33)", () => {
   });
 });
 
+describe("the tests in the checklist (A-66)", () => {
+  const base = { errors: 0, version: "1.0.0", last: null, endpoints: [], mocks: null };
+  const row = (tests: Parameters<typeof publishChecks>[0]["tests"], errors = 0) => publishChecks({ ...base, errors, tests }).find((i) => i.id === "tests");
+
+  it("says whether they pass, and never stops a publish", () => {
+    expect(row(undefined)).toBeUndefined();
+    expect(row("running")?.state).toBe("wait");
+    expect(row({ total: 3, failed: [] })).toEqual({ id: "tests", state: "ok", label: "All 3 tests passed" });
+    expect(row({ total: 1, failed: [] })?.label).toBe("The test passed");
+    expect(row({ total: 3, failed: ["A unit is scanned"] })).toMatchObject({ state: "warn", label: "1 of 3 tests failed" });
+    expect(row({ total: 3, failed: ["A unit is scanned"] })?.detail).toContain("A unit is scanned");
+    expect(row({ total: 0, failed: [], error: "Step 1 is empty" })).toMatchObject({ state: "warn", detail: "Step 1 is empty" });
+    expect(row(null)?.label).toBe("No tests yet");
+  });
+
+  it("says nothing about them while the app has errors", () => {
+    expect(row({ total: 3, failed: [] }, 2)).toBeUndefined();
+  });
+});
+
 describe.runIf(wasmAvailable)("inventory of a real app", () => {
   it("names stations, widgets, events, fields and endpoints", async () => {
     const snap = await new LocalEngineClient(loadWasm()).open("file:///mes.gembarq", readRepoFile("examples/mes_station_rest.gembarq"));

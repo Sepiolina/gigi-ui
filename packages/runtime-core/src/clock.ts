@@ -96,6 +96,13 @@ export class VirtualClock implements Clock {
     return this.timers.size;
   }
 
+  /** When the next timer is due, or `null` when none waits. */
+  get nextDueAt(): number | null {
+    let next: number | null = null;
+    for (const t of this.timers.values()) if (next === null || t.dueAt < next) next = t.dueAt;
+    return next;
+  }
+
   setTimeout(fn: () => void, ms: number, signal?: AbortSignal): TimerHandle {
     return this.schedule(fn, Math.max(0, ms), null, signal);
   }

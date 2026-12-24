@@ -13,6 +13,7 @@
 //! - [`text`]: edits, inversion (undo), UTF-8/UTF-16 offset maps.
 
 pub mod api;
+pub mod app_tests;
 mod commands;
 mod cst;
 pub mod diagram;
@@ -20,6 +21,7 @@ pub mod docs;
 mod engine;
 pub mod flow;
 mod format;
+mod how_to_use;
 mod ops;
 pub mod path;
 mod snippet;
@@ -34,6 +36,7 @@ pub use crate::api::{
     ScopeKeyword, SettingSpec, Snapshot, Span, StateFieldSpec, SymbolInfo, SymbolRef, TextApplied,
     TextResult, TokenLegend, WidgetSpec, edit_json_schema_pretty,
 };
+pub use crate::app_tests::{AppTest, AppTests, TestStep, TestStepKind, read_tests};
 pub use crate::diagram::{Diagram, DiagramRef};
 pub use crate::engine::Engine;
 pub use crate::flow::{FlowModel, flow_model};

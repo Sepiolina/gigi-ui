@@ -1,0 +1,41 @@
+{
+  "tests": [
+    {
+      "name": "Sign in and receive goods",
+      "about": "Each field opens the next one, so the operator never reaches for the mouse.",
+      "steps": [
+        { "scan": "10421042" },
+        { "choose": "L02", "in": "Line" },
+        { "enter": "Line" },
+        { "type": "1234", "into": "PIN" },
+        { "press": "Start shift" },
+        { "screen": "Receive" },
+        { "see": "Receive goods on L02" },
+        { "type": "PO-123456", "into": "Purchase order" },
+        { "type": "PCB-100", "into": "Part number" },
+        { "enter": "Part number" },
+        { "type": "5", "into": "Quantity" },
+        { "enter": "Quantity" },
+        { "type": "LOT42", "into": "Lot" },
+        { "enter": "Lot" },
+        { "type": "One box is dented", "into": "Note (optional)" },
+        { "press": "Save receipt" },
+        { "see": "Received PCB-100 × 5" },
+        { "see": "One box is dented" },
+        { "value": "local.lot", "is": "LOT42" }
+      ]
+    },
+    {
+      "name": "A purchase order must look like PO-123456",
+      "steps": [
+        { "scan": "10421042" },
+        { "enter": "Line" },
+        { "type": "1234", "into": "PIN" },
+        { "press": "Start shift" },
+        { "type": "123", "into": "Purchase order" },
+        { "enter": "Purchase order" },
+        { "cannot_press": "Save receipt" }
+      ]
+    }
+  ]
+}

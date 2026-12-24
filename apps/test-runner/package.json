@@ -1,0 +1,22 @@
+{
+  "name": "@gembarq/test-runner",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "gembarq-test": "./dist/gembarq-test.mjs"
+  },
+  "dependencies": {
+    "@gembarq/ir-types": "workspace:*",
+    "@gembarq/studio-ide": "workspace:*"
+  },
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
