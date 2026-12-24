@@ -1,0 +1,64 @@
+{
+  "scenarios": {
+    "normal": {
+      "OrderServer.create": [
+        {
+          "match": { "body.partNo": "BAD*" },
+          "status": 422,
+          "latency_ms": 200,
+          "body": { "message": "There is no part with this number" }
+        },
+        { "collection": "orders", "latency_ms": 200 }
+      ],
+      "OrderServer.*": [{ "collection": "orders", "latency_ms": 200 }]
+    },
+    "changed_by_somebody_else": {
+      "OrderServer.update": [
+        {
+          "status": 412,
+          "latency_ms": 200,
+          "body": { "message": "Somebody else changed this in the meantime" }
+        }
+      ],
+      "OrderServer.*": [{ "collection": "orders", "latency_ms": 200 }]
+    },
+    "not_signed_in": {
+      "OrderServer.*": [
+        { "status": 401, "body": { "message": "The key of this PC is not known" } }
+      ]
+    },
+    "server_down": {
+      "OrderServer.*": [{ "fault": "network", "fault_message": "No connection to the server" }]
+    }
+  },
+  "collections": {
+    "orders": {
+      "path": "/orders",
+      "key": "id",
+      "answer": { "items": "$rows", "total": "$total" },
+      "new": { "status": "open", "note": null, "version": 1, "updatedAt": "$now" },
+      "rows": [
+        {"id": "WO-1019", "partNo": "HSG-012", "quantity": 18, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-06T08:15:00Z"},
+        {"id": "WO-1018", "partNo": "PCB-310", "quantity": 11, "status": "open", "note": "Rush order", "version": 1, "updatedAt": "2026-12-05T07:15:00Z"},
+        {"id": "WO-1017", "partNo": "CAB-030", "quantity": 64, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-04T15:15:00Z"},
+        {"id": "WO-1016", "partNo": "PCB-200", "quantity": 57, "status": "hold", "note": "Waiting for parts", "version": 3, "updatedAt": "2026-12-03T14:15:00Z"},
+        {"id": "WO-1015", "partNo": "PCB-100", "quantity": 50, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-02T13:15:00Z"},
+        {"id": "WO-1014", "partNo": "HSG-012", "quantity": 43, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-01T12:15:00Z"},
+        {"id": "WO-1013", "partNo": "PCB-310", "quantity": 36, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-14T11:15:00Z"},
+        {"id": "WO-1012", "partNo": "CAB-030", "quantity": 29, "status": "open", "note": null, "version": 3, "updatedAt": "2026-12-13T10:15:00Z"},
+        {"id": "WO-1011", "partNo": "PCB-200", "quantity": 22, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-12T09:15:00Z"},
+        {"id": "WO-1010", "partNo": "PCB-100", "quantity": 15, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-11T08:15:00Z"},
+        {"id": "WO-1009", "partNo": "HSG-012", "quantity": 8, "status": "hold", "note": "Wrong label, ask quality", "version": 1, "updatedAt": "2026-12-10T07:15:00Z"},
+        {"id": "WO-1008", "partNo": "PCB-310", "quantity": 61, "status": "open", "note": null, "version": 3, "updatedAt": "2026-12-09T15:15:00Z"},
+        {"id": "WO-1007", "partNo": "CAB-030", "quantity": 54, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-08T14:15:00Z"},
+        {"id": "WO-1006", "partNo": "PCB-200", "quantity": 47, "status": "open", "note": null, "version": 1, "updatedAt": "2026-12-07T13:15:00Z"},
+        {"id": "WO-1005", "partNo": "PCB-100", "quantity": 40, "status": "done", "note": null, "version": 1, "updatedAt": "2026-12-06T12:15:00Z"},
+        {"id": "WO-1004", "partNo": "HSG-012", "quantity": 33, "status": "done", "note": null, "version": 3, "updatedAt": "2026-12-05T11:15:00Z"},
+        {"id": "WO-1003", "partNo": "PCB-310", "quantity": 26, "status": "done", "note": null, "version": 1, "updatedAt": "2026-12-04T10:15:00Z"},
+        {"id": "WO-1002", "partNo": "CAB-030", "quantity": 19, "status": "done", "note": null, "version": 1, "updatedAt": "2026-12-03T09:15:00Z"},
+        {"id": "WO-1001", "partNo": "PCB-200", "quantity": 12, "status": "done", "note": null, "version": 1, "updatedAt": "2026-12-02T08:15:00Z"}
+      ]
+    }
+  },
+  "config": { "orders_url": "http://localhost:8080/api" }
+}

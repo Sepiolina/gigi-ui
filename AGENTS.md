@@ -9,6 +9,7 @@ too: it is the shortest route into the project.
 | --- | --- |
 | Change Gembarq itself (compiler, runtime, Studio, Instancer) | this file |
 | Write a Gembarq **app** (a `.gembarq` file) with an AI assistant | [templates/project/AGENTS.md](templates/project/AGENTS.md). Studio's New project adds it when the author ticks **Add files for AI coding assistants**; copy it into an existing app folder yourself. |
+| Describe the requests of a REST server | [docs/rest-apis.md](docs/rest-apis.md) |
 | Use the optional **AI helper inside Studio** (off by default; a small local model that rewrites one event) | [docs/ai-helper.md](docs/ai-helper.md) |
 
 Which file each tool reads: Codex, Cursor, Windsurf, Copilot's coding agent and Antigravity read

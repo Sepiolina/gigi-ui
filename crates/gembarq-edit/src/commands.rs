@@ -1495,7 +1495,7 @@ fn select_path(s: &Select) -> String {
 }
 
 fn endpoint_src(ep: &EndpointSpec) -> Result<String, CmdError> {
-    snippet::check_ident(&ep.name, "request").map_err(CmdError::Invalid)?;
+    snippet::check_word(&ep.name, "request").map_err(CmdError::Invalid)?;
     if !["GET", "POST", "PUT", "PATCH", "DELETE", "SSE"].contains(&ep.method.as_str()) {
         return invalid(format!("`{}` is not a request method", ep.method));
     }
@@ -1504,13 +1504,23 @@ fn endpoint_src(ep: &EndpointSpec) -> Result<String, CmdError> {
     }
     let mut params = Vec::new();
     for p in &ep.params {
-        snippet::check_ident(&p.name, "parameter").map_err(CmdError::Invalid)?;
+        snippet::check_word(&p.name, "parameter").map_err(CmdError::Invalid)?;
         let kind = match p.kind.as_deref() {
             None => String::new(),
             Some(k @ ("path" | "query" | "header" | "body" | "part")) => format!("{k} "),
             Some(k) => return invalid(format!("`{k}` is not a kind of parameter")),
         };
-        params.push(format!("{kind}{}: {}", p.name, p.type_src.trim()));
+        let wire = match p.wire.as_deref() {
+            None => String::new(),
+            Some(w) if w.is_empty() || w.contains(['"', '\\', '\n', '\r']) => {
+                return invalid(
+                    "a server name cannot be empty or contain quotes, backslashes or line breaks",
+                );
+            }
+            Some(w) if w == p.name => String::new(),
+            Some(w) => format!(" as \"{w}\""),
+        };
+        params.push(format!("{kind}{}{wire}: {}", p.name, p.type_src.trim()));
     }
     let mode = match ep.body_mode.as_deref() {
         None => String::new(),

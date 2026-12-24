@@ -122,10 +122,31 @@ pub struct ProfileConfig {
     pub headers: BTreeMap<String, String>,
     /// Bearer token (secret reference allowed); sent as `Authorization: Bearer …`.
     pub bearer: Option<String>,
+    /// User name and password (secret references allowed); sent as `Authorization: Basic …` (A-64).
+    pub basic: Option<BasicAuth>,
     /// Extra PEM CA bundle trusted in addition to the OS store (D-14).
     pub ca_file: Option<PathBuf>,
     /// Explicit proxy URL. Without it connections are direct (D-15).
     pub proxy: Option<String>,
+}
+
+/// `basic = { user = "…", password = "env:NAME" }` of a profile: HTTP Basic sign-in (A-64).
+#[derive(Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BasicAuth {
+    /// User name.
+    pub user: String,
+    /// Password.
+    pub password: String,
+}
+
+impl std::fmt::Debug for BasicAuth {
+    /// Leaves the password out, so that it never ends up in a log.
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("BasicAuth")
+            .field("user", &self.user)
+            .finish_non_exhaustive()
+    }
 }
 
 /// `[window]` section (A-56): the size the program's window opens with on this PC, and how large the
@@ -254,6 +275,7 @@ struct RawProfile {
     #[serde(default)]
     headers: BTreeMap<String, String>,
     bearer: Option<String>,
+    basic: Option<BasicAuth>,
     ca_file: Option<String>,
     proxy: Option<String>,
 }
@@ -447,12 +469,24 @@ impl InstancerConfig {
                     )));
                 }
             }
+            let bearer = non_empty(p.bearer);
+            if bearer.is_some() && p.basic.is_some() {
+                return Err(ConfigError(format!(
+                    "[profiles.{name}] has both `bearer` and `basic`: a server takes one of them"
+                )));
+            }
+            if p.basic.as_ref().is_some_and(|b| b.user.contains(':')) {
+                return Err(ConfigError(format!(
+                    "[profiles.{name}] basic: a user name cannot contain `:`"
+                )));
+            }
             profiles.insert(
                 name,
                 ProfileConfig {
                     transport: p.transport,
                     headers: p.headers,
-                    bearer: non_empty(p.bearer),
+                    bearer,
+                    basic: p.basic,
                     ca_file: non_empty(p.ca_file).map(|p| resolve(&p)),
                     proxy: non_empty(p.proxy),
                 },
@@ -617,6 +651,33 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
         let err = with("[folders]\nlogs = ' '").unwrap_err().to_string();
         assert!(err.contains("[folders] logs: the path is empty"), "{err}");
         assert!(with("[folders]\nlogs = { path = 'x', writes = true }").is_err());
+    }
+
+    #[test]
+    fn a_profile_signs_in_with_a_user_name_and_password() {
+        let with = |section: &str| {
+            InstancerConfig::parse(&format!("{RFC_EXAMPLE}\n{section}"), Path::new("/etc"))
+        };
+        let c = with(
+            "[profiles.erp]\nbasic = { user = 'station7', password = 'env:GEMBARQ_ERP_PASSWORD' }",
+        )
+        .unwrap();
+        let basic = c.profiles["erp"].basic.as_ref().unwrap();
+        assert_eq!(basic.password, "env:GEMBARQ_ERP_PASSWORD");
+        assert!(!format!("{:?}", c.profiles["erp"]).contains("GEMBARQ_ERP_PASSWORD"));
+        for (bad, why) in [
+            (
+                "bearer = 'x'\nbasic = { user = 'a', password = 'b' }",
+                "both",
+            ),
+            ("basic = { user = 'a:b', password = 'c' }", "cannot contain"),
+            ("basic = { user = 'a' }", "password"),
+        ] {
+            let err = with(&format!("[profiles.erp]\n{bad}"))
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains(why), "{err}");
+        }
     }
 
     #[test]

@@ -19,6 +19,11 @@ type LongRecord = {
   epsilon_field: Int,
 }
 
+api Orders {
+  base_url = "http://localhost:8080"
+  GET list(page_size as "page[size]": Int, header version as "If-Match": Int?) "/orders" -> String
+}
+
 station Main {
   title = "Main Station"
 

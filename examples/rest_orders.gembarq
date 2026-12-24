@@ -1,0 +1,349 @@
+/// Work orders on a normal REST server: list and search, page through, open, create, change and
+/// delete, with what the server says when something is wrong. Copy the requests you need.
+app "Work orders (REST)" version "0.1.0" start Orders {
+  theme = "sky"
+}
+
+config {
+  orders_url: String
+}
+
+enum Status { Open = "open", OnHold = "hold", Done = "done" }
+
+/// One order as the server answers it. `version` goes up with every change.
+type Order = {
+  id: String,
+  part_no: String,
+  quantity: Int,
+  status: Status,
+  note: String?,
+  version: Int,
+  updated_at: Timestamp,
+}
+/// One page of the list, and how many orders there are in all.
+type OrderPage = { items: List<Order>, total: Int }
+type NewOrder = { part_no: String, quantity: Int, note: String? }
+/// A field that is `none` is left out (see `omit_none`), so the server keeps what it has.
+type OrderChange = { quantity: Int?, status: Status?, note: String? }
+
+api OrderServer {
+  base_url = config.orders_url
+  auth = profile("orders") // the key or password stays on the client PC
+  timeout = 5s
+  retry = { max: 2, backoff: 300ms } // only requests that are safe to send twice
+  json_case = "camel" // the server writes partNo, updatedAt
+
+  /// GET /orders?status=open&status=hold&q=PCB&page=1&pageSize=8
+  GET orders(status: List<Status>, q: String?, page: Int, page_size as "pageSize": Int) "/orders" -> OrderPage
+  GET order(id: String) "/orders/{id}" -> Order
+  POST create(order: NewOrder) "/orders" -> Order
+  /// If-Match: the server refuses with 412 when somebody else changed the order meanwhile.
+  PATCH update(id: String, header version as "If-Match": Int, changes: OrderChange) "/orders/{id}" -> Order {
+    omit_none = true
+  }
+  DELETE remove(id: String) "/orders/{id}" -> Unit
+}
+
+global {
+  /// The order that was picked in the list.
+  order_id: String = "" writable_by [Orders]
+}
+
+// ---- The list ----
+station Orders {
+  title = "Work orders"
+
+  local {
+    orders: List<Order> = []
+    total: Int = 0
+    page: Int = 1
+    show: String = "To do"
+    search: String = ""
+    problem: String? = none
+  }
+
+  behaviors {
+    Timer load { once: 250ms, autostart: true }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 16) {
+      Heading(text: "Work orders", span: { sm: 8, lg: 10 })
+      Button#new_order(text: "New order", variant: Variant.Primary, span: { sm: 4, lg: 2 })
+      TextInput#search(
+        label: "Search",
+        bind: local.search,
+        placeholder: "Order, part or note",
+        span: { sm: 8, lg: 9 },
+      )
+      Select#show(
+        label: "Show",
+        bind: local.show,
+        options: ["To do", "Done", "All"],
+        span: { sm: 4, lg: 3 },
+      )
+      StatusBanner(
+        tone: Tone.Danger,
+        text: local.problem ?? "",
+        visible: local.problem != none,
+        span: 12,
+      )
+      DataTable#list(rows: local.orders, row_key: "id", fill: true, span: 12) {
+        Column(title: "Order", value: row.id, width: 140)
+        Column(title: "Part", value: row.part_no)
+        Column(title: "Quantity", value: "{row.quantity}", width: 110)
+        Column(
+          title: "Status",
+          value: match row.status {
+            Status.Open => "Open",
+            Status.OnHold => "On hold",
+            Status.Done => "Done",
+          },
+          tone: match row.status {
+            Status.Open => Tone.Info,
+            Status.OnHold => Tone.Warn,
+            Status.Done => Tone.Success,
+          },
+          width: 120,
+        )
+        Column(title: "Note", value: row.note ?? "")
+      }
+      Button#back(text: "Previous", enabled: local.page > 1, span: { sm: 4, lg: 2 })
+      Text(
+        text: "Page {local.page} · {local.total} orders",
+        align: "center",
+        span: { sm: 4, lg: 8 },
+      )
+      Button#next(text: "Next", enabled: local.page * 8 < local.total, span: { sm: 4, lg: 2 })
+    }
+  }
+
+  events {
+    // Everything that changes the list starts this timer; typing waits until you stop.
+    on load.tick cancel_previous {
+      let wanted = match local.show {
+        "To do" => [Status.Open, Status.OnHold],
+        "Done" => [Status.Done],
+        _ => [],
+      }
+      let text = if trim(local.search) == "" then none else trim(local.search)
+      match await OrderServer.orders(wanted, text, local.page, 8) {
+        Ok(found) => {
+          set local.orders = found.items
+          set local.total = found.total
+          set local.problem = none
+        }
+        Err(e) => set local.problem = "The orders could not be loaded: {e.message}"
+      }
+    }
+    on search.changed(text) {
+      set local.page = 1
+      load.restart()
+    }
+    on show.changed(choice) {
+      set local.page = 1
+      load.restart()
+    }
+    on next.click {
+      set local.page += 1
+      load.restart()
+    }
+    on back.click {
+      set local.page = max(1, local.page - 1)
+      load.restart()
+    }
+
+    on new_order.click {
+      goto AddOrder
+    }
+    on list.row_selected(row) {
+      set global.order_id = row.id
+      goto OrderDetail
+    }
+  }
+}
+
+// ---- One order ----
+station OrderDetail {
+  title = "Order"
+
+  local {
+    order: Order? = none
+    quantity: Float = 1
+    status: String = "Open"
+    note: String = ""
+    problem: String? = none
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 24) {
+      Heading(text: "Order {global.order_id}", span: 12)
+      StatusBanner(
+        tone: Tone.Danger,
+        text: local.problem ?? "",
+        visible: local.problem != none,
+        span: 12,
+      )
+      NumberInput#quantity(
+        label: "Quantity",
+        bind: local.quantity,
+        min: 1,
+        enabled: local.order != none,
+        span: { sm: 12, lg: 6 },
+      )
+      Select#status(
+        label: "Status",
+        bind: local.status,
+        options: ["Open", "On hold", "Done"],
+        enabled: local.order != none,
+        span: { sm: 12, lg: 6 },
+      )
+      TextInput#note(label: "Note", bind: local.note, enabled: local.order != none, span: 12)
+      Button#save(
+        text: "Save",
+        variant: Variant.Primary,
+        busy: saving.busy,
+        enabled: local.order != none,
+        span: { sm: 12, lg: 4 },
+      )
+      Button#delete_btn(
+        text: "Delete order",
+        tone: Tone.Danger,
+        busy: deleting.busy,
+        enabled: local.order != none,
+        span: { sm: 6, lg: 4 },
+      )
+      Button#leave(text: "Back to the list", span: { sm: 6, lg: 4 })
+    }
+  }
+
+  events {
+    // The list may be a minute old, so ask for the newest version of the order.
+    on station.enter {
+      match await OrderServer.order(global.order_id) {
+        Ok(order) => {
+          set local.order = order
+          set local.quantity = order.quantity
+          set local.note = order.note ?? ""
+          set local.status = match order.status {
+            Status.Open => "Open",
+            Status.OnHold => "On hold",
+            Status.Done => "Done",
+          }
+        }
+        Err(Status(404, _)) => set local.problem = "This order is no longer there."
+        Err(e) => set local.problem = "The order could not be loaded: {e.message}"
+      }
+    }
+
+    on save.click as saving drop_if_busy when local.order is Some(order) {
+      let status = match local.status {
+        "On hold" => Status.OnHold,
+        "Done" => Status.Done,
+        _ => Status.Open,
+      }
+      let quantity = round(local.quantity)
+      // Only what is new is sent; the rest stays as it is on the server.
+      let changes = {
+        quantity: if quantity == order.quantity then none else quantity,
+        status: if status == order.status then none else status,
+        note: if local.note == order.note ?? "" then none else local.note,
+      }
+      match await OrderServer.update(order.id, order.version, changes) {
+        Ok(saved) => {
+          toast.success("{saved.id} saved")
+          goto Orders
+        }
+        // 412: somebody saved this order after we read it. Nothing was changed.
+        Err(Status(412, _)) => set local.problem = "Somebody else changed this order. Open it again to see what is new."
+        Err(e) => set local.problem = "Not saved: {e.message}"
+      }
+    }
+
+    on delete_btn.click as deleting drop_if_busy when local.order is Some(order) {
+      match await alert.ask(
+        "Delete this order?",
+        "{order.id}, {order.quantity} × {order.part_no}. This cannot be undone.",
+        ["Delete", "Keep it"],
+        Tone.Danger
+      ) {
+        "Delete" => {
+          match await OrderServer.remove(order.id) {
+            Ok(_) => {
+              toast.success("{order.id} deleted")
+              goto Orders
+            }
+            Err(e) => set local.problem = "Not deleted: {e.message}"
+          }
+        }
+        "Keep it" => stop
+      }
+    }
+
+    on leave.click {
+      goto Orders
+    }
+  }
+}
+
+// ---- A new order ----
+station AddOrder {
+  title = "New order"
+
+  local {
+    part: String = ""
+    quantity: Float = 1
+    note: String = ""
+    problem: String? = none
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 24) {
+      Heading(text: "New order", span: 12)
+      StatusBanner(
+        tone: Tone.Danger,
+        text: local.problem ?? "",
+        visible: local.problem != none,
+        span: 12,
+      )
+      TextInput#part(
+        label: "Part number",
+        bind: local.part,
+        placeholder: "PCB-100",
+        autofocus: true,
+        span: { sm: 12, lg: 6 },
+      )
+      NumberInput#quantity(label: "Quantity", bind: local.quantity, min: 1, span: { sm: 12, lg: 6 })
+      TextInput#note(label: "Note", bind: local.note, span: 12)
+      Button#create(
+        text: "Create order",
+        variant: Variant.Primary,
+        busy: creating.busy,
+        enabled: trim(local.part) != "",
+        span: { sm: 12, lg: 6 },
+      )
+      Button#cancel(text: "Cancel", span: { sm: 12, lg: 6 })
+    }
+  }
+
+  events {
+    on create.click as creating drop_if_busy {
+      let order = {
+        part_no: trim(local.part),
+        quantity: round(local.quantity),
+        note: if local.note == "" then none else local.note,
+      }
+      match await OrderServer.create(order) {
+        Ok(made) => {
+          toast.success("{made.id} created")
+          goto Orders
+        }
+        // The server says what is wrong, such as "The quantity must be 1 or more".
+        Err(e) => set local.problem = "Not created: {e.message}"
+      }
+    }
+    on cancel.click {
+      goto Orders
+    }
+  }
+}

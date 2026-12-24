@@ -127,7 +127,7 @@
             {#if v.place === "body"}
               <textarea class="mono sample" rows="5" spellcheck="false" bind:value={typed[v.name]} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}"></textarea>
             {:else}
-              <input bind:value={typed[v.name]} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}" spellcheck="false" />
+              <input bind:value={typed[v.name]} placeholder={v.list ? "Several, with commas between them" : ""} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}" spellcheck="false" />
             {/if}
           </label>
           {#if tried && bad[v.name]}<p id="{uid}-{v.name}" class="field-error" role="alert">{bad[v.name]}</p>{/if}

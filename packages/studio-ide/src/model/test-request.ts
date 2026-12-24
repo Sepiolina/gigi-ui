@@ -11,8 +11,12 @@ type Place = "path" | "query" | "header" | "body";
 
 export interface TestValue {
   readonly name: string;
+  /** Name on the server. */
+  readonly wire: string;
   readonly typeSrc: string;
   readonly place: Place;
+  /** Several values, typed with commas between them. */
+  readonly list: boolean;
   readonly optional: boolean;
 }
 
@@ -26,7 +30,8 @@ export function testValues(ep: EndpointView): readonly TestValue[] | string {
   for (const p of ep.params) {
     const place = p.kind ?? (inPath.has(p.name) ? "path" : hasBody(ep.method) ? "body" : "query");
     if (place === "part") return "This request sends a form or files. Try it in Preview instead.";
-    out.push({ name: p.name, typeSrc: p.typeSrc, place: place as Place, optional: p.typeSrc.endsWith("?") });
+    const list = place !== "body" && p.typeSrc.startsWith("List<");
+    out.push({ name: p.name, wire: p.wire ?? p.name, typeSrc: p.typeSrc, place: place as Place, list, optional: list || p.typeSrc.endsWith("?") });
   }
   return out;
 }
@@ -64,8 +69,9 @@ const setting = (ep: EndpointView, api: ApiView, name: string): string | undefin
 /** The request as the runtime would send it, once and without trying again. */
 export function testSpec(api: ApiView, ep: EndpointView, values: readonly TestValue[], typed: Readonly<Record<string, string>>): HttpRequestSpec {
   const text = (n: string): string => (typed[n] ?? "").trim();
-  const at = (place: Place): Record<string, string> => Object.fromEntries(values.filter((v) => v.place === place && text(v.name)).map((v) => [v.name, text(v.name)]));
-  const inPath = at("path");
+  const several = (n: string): string[] => text(n).split(",").map((x) => x.trim()).filter(Boolean);
+  const at = (place: Place): TestValue[] => values.filter((v) => v.place === place && text(v.name));
+  const inPath = new Set(at("path").map((v) => v.name));
   const body = values.find((v) => v.place === "body" && text(v.name));
   return {
     reqId: 0,
@@ -75,9 +81,9 @@ export function testSpec(api: ApiView, ep: EndpointView, values: readonly TestVa
     api: api.name,
     endpoint: ep.name,
     method: ep.method,
-    path: ep.path.replace(/\{(\w+)\}/g, (_, n: string) => encodeURIComponent(inPath[n] ?? "")),
-    query: at("query"),
-    headers: at("header"),
+    path: ep.path.replace(/\{(\w+)\}/g, (_, n: string) => encodeURIComponent(inPath.has(n) ? text(n) : "")),
+    query: Object.fromEntries(at("query").map((v) => [v.wire, v.list ? several(v.name) : text(v.name)])),
+    headers: Object.fromEntries(at("header").map((v) => [v.wire, v.list ? several(v.name).join(",") : text(v.name)])),
     body: body ? { kind: "json", value: JSON.parse(text(body.name)) as unknown } : { kind: "none" },
     responseKind: ep.responseSrc === "Unit" ? "unit" : "json",
     timeoutMs: durationMs(setting(ep, api, "timeout") ?? "") ?? 30_000,

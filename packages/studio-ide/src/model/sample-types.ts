@@ -42,7 +42,8 @@ export type Shape =
 
 const TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d(:\d\d(\.\d+)?)?(Z|[+-]\d\d:\d\d)$/;
 
-function shapeOf(v: unknown): Shape {
+/** The shape of a sample. */
+export function shapeOf(v: unknown): Shape {
   if (v === null || v === undefined) return { k: "opt", of: { k: "unknown" } };
   if (typeof v === "boolean") return { k: "bool" };
   if (typeof v === "number") return { k: Number.isSafeInteger(v) ? "int" : "float" };

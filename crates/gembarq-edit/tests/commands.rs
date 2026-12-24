@@ -1016,6 +1016,7 @@ fn request(
             .map(|(n, t)| ParamSpec {
                 kind: None,
                 name: (*n).into(),
+                wire: None,
                 type_src: (*t).into(),
             })
             .collect(),
@@ -1037,6 +1038,36 @@ fn upsert_endpoint(api: &str, endpoint: EndpointSpec, decls: &[&str]) -> EditCom
 const NO_REQUESTS: &str = "app \"A\" version \"0.1.0\" start Main\n\napi Erp {\n  base_url = \"http://erp.local\"\n}\n\nstation Main {\n  layout {}\n}\n";
 const ONE_LINE: &str = "app \"A\" version \"0.1.0\" start Main\n\napi Erp { base_url = \"http://erp.local\" }\n\nstation Main {\n  layout {}\n}\n";
 const TRAILING: &str = "app \"A\" version \"0.1.0\" start Main\n\napi Erp {\n  // The test server\n  base_url = \"http://erp.local\" // plain http\n\n  /// Reads one item.\n  GET item(id: Int) \"/items/{id}\" -> String\n}\n\nstation Main {\n  layout {}\n}\n";
+
+/// A-64: the names the server uses, and names the language also takes (`version`).
+#[test]
+fn a_request_keeps_the_names_of_its_server() {
+    let mut ep = request(
+        "list",
+        "GET",
+        "/orders",
+        &[("size", "Int"), ("version", "Int")],
+        "String",
+    );
+    ep.params[0].wire = Some("page[size]".into());
+    ep.params[1].kind = Some("header".into());
+    ep.params[1].wire = Some("If-Match".into());
+    let mut e = engine_with(NO_REQUESTS);
+    let done = e.apply_command(URI, 0, &upsert_endpoint("Erp", ep.clone(), &[]));
+    assert!(matches!(done, CommandResult::Applied(_)), "{done:?}");
+    let text = e.text(URI).unwrap().to_string();
+    assert!(
+        text.contains(r#"GET list(size as "page[size]": Int, header version as "If-Match": Int) "/orders" -> String"#),
+        "{text}"
+    );
+    let now = e.snapshot(URI).unwrap();
+    let shown = &now.view.apis[0].endpoints[0].params;
+    assert_eq!(shown[0].wire.as_deref(), Some("page[size]"));
+    assert_eq!(shown[1].name, "version");
+    ep.params[1].name = "a b".into();
+    let again = e.apply_command(URI, now.version, &upsert_endpoint("Erp", ep, &[]));
+    assert!(matches!(again, CommandResult::Rejected(_)));
+}
 
 #[test]
 fn connection_command_snapshots() {
@@ -1160,11 +1191,13 @@ fn connection_command_snapshots() {
                         ParamSpec {
                             kind: None,
                             name: "id".into(),
+                            wire: None,
                             type_src: "Int".into(),
                         },
                         ParamSpec {
                             kind: Some("header".into()),
                             name: "x_line".into(),
+                            wire: None,
                             type_src: "String?".into(),
                         },
                     ],
@@ -1224,11 +1257,23 @@ fn connection_rejections() {
             bad(&|e| e.response_src = "String\nGET y() \"/y\" -> String".into()),
         ),
         (
+            "a quote in a server name",
+            bad(&|e| {
+                e.params = vec![ParamSpec {
+                    kind: None,
+                    name: "a".into(),
+                    wire: Some("a\": Int) \"/y\" -> Unit //".into()),
+                    type_src: "String".into(),
+                }];
+            }),
+        ),
+        (
             "a parameter kind that does not exist",
             bad(&|e| {
                 e.params = vec![ParamSpec {
                     kind: Some("cookie".into()),
                     name: "a".into(),
+                    wire: None,
                     type_src: "String".into(),
                 }];
             }),

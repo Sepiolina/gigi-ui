@@ -40,6 +40,8 @@ refresh_every = "5s"
 headers = { "X-Api-Key" = "dev" }
 ```
 
+A profile signs in with `headers`, with `bearer = "env:MES_TOKEN"`, or with a user name and password: `basic = { user = "station-7", password = "env:MES_PASSWORD" }` (A-64; not together with `bearer`). `env:NAME` reads an environment variable of the PC and `file:PATH` a file.
+
 Relative paths are resolved against the folder of `instancer.toml`. Without `GEMBARQ_INSTANCER_TOML` the Instancer reads `%ProgramData%\Gembarq\instancer.toml` (Windows) or `/etc/gembarq/instancer.toml` (Linux).
 
 ## Logs

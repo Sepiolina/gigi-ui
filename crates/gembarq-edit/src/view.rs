@@ -175,6 +175,9 @@ pub struct ParamView {
     pub kind: Option<String>,
     /// Name.
     pub name: String,
+    /// The server's own name (`as "If-Match"`), if it has one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wire: Option<String>,
     /// Type source.
     pub type_src: String,
 }
@@ -541,10 +544,17 @@ impl ViewBuilder<'_> {
                 .unwrap_or_default()
                 .iter()
                 .map(|p| {
-                    let w = ident_likes(p);
+                    let mut w = ident_likes(p);
+                    let wire = child(p, SyntaxKind::STRING_LIT)
+                        .map(|s| self.src(&s).trim_matches('"').to_string());
+                    if wire.is_some() {
+                        // The last word is the `as` itself.
+                        w.pop();
+                    }
                     ParamView {
                         kind: (w.len() > 1).then(|| w[0].clone()),
                         name: w.last().cloned().unwrap_or_default(),
+                        wire,
                         type_src: self.type_src(p),
                     }
                 })

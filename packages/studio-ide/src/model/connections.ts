@@ -2,11 +2,11 @@
  * Server connections in plain words (A-49): what the connection forms show and the edit commands
  * they send. Pure; the forms are `ConnectDialog.svelte` and the Inspector.
  */
-import type { ApiView, EditCommand, EndpointView, ParamSpec, PropView, SettingSpec, ViewModel } from "@gembarq/ir-types/edit";
+import type { ApiView, EditCommand, EndpointView, ParamSpec, ParamView, PropView, SettingSpec, ViewModel } from "@gembarq/ir-types/edit";
 import type { RecordedCall } from "../preview/call-detail.js";
 import { emptyScenarioFile, parseScenarioFile, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
 import { textOf, textSource } from "./forms.js";
-import { detectCase, knownTypes, parseSample, pascalName, singular, snakeName, takenNames, typesFor, type JsonCase, type SampleTypes } from "./sample-types.js";
+import { detectCase, knownTypes, parseSample, pascalName, shapeOf, singular, snakeName, takenNames, typesFor, typesOf, type JsonCase, type SampleTypes, type Shape } from "./sample-types.js";
 import { unquote } from "./outline.js";
 
 // ---- waiting ------------------------------------------------------------------------------
@@ -248,7 +248,15 @@ export function pcSetup(view: ViewModel, api: ApiView): string | null {
   const profile = /^profile\("([\w-]+)"\)$/.exec(settingOf(api.settings, "auth") ?? "")?.[1];
   if (profile) {
     if (out.length) out.push("");
-    out.push(`[profiles.${profile}]`, `headers = { "X-Api-Key" = "env:GEMBARQ_${profile.toUpperCase().replace(/-/g, "_")}_KEY" }`);
+    const env = `env:GEMBARQ_${profile.toUpperCase().replace(/-/g, "_")}`;
+    out.push(
+      `[profiles.${profile}]`,
+      `headers = { "X-Api-Key" = "${env}_KEY" }`,
+      "# A token instead:",
+      `# bearer = "${env}_TOKEN"`,
+      "# A user name and password instead:",
+      `# basic = { user = "station-7", password = "${env}_PASSWORD" }`,
+    );
   }
   return out.length ? out.join("\n") : null;
 }
@@ -265,11 +273,14 @@ export const METHODS = [
 
 export type Method = (typeof METHODS)[number]["id"];
 
-/** A value sent in the path or after `?`. */
+/** A value sent after `?` or in a header. */
 export interface ValueRow {
+  /** Its name on the server, such as `page` or `If-Match`. */
   name: string;
   type: string;
   optional: boolean;
+  /** Its name in the app when it has one already: calls keep working when the server's name changes. */
+  own?: string;
 }
 
 /** What is sent or answered: nothing, one of the app's types, or whatever a pasted sample shows. */
@@ -281,11 +292,15 @@ export interface RequestForm {
   path: string;
   /** Types of the `{names}` in the path. */
   pathTypes: Record<string, string>;
-  /** Values after `?` (GET and DELETE). */
+  /** Values after `?`. */
   query: ValueRow[];
+  /** Values sent in headers. */
+  headers: ValueRow[];
   /** The body (POST, PUT and PATCH). */
   body: Content;
   answer: Content;
+  /** Fields without a value are left out instead of sent as `null` (A-64). */
+  leaveOut: boolean;
   /** Sending it twice does no harm, so it may be tried again. */
   twice: boolean;
 }
@@ -297,6 +312,13 @@ export const VALUE_TYPES = [
   { src: "Bool", label: "Yes or no" },
 ] as const;
 
+/** What a value after `?` or in a header can be: also one of the app's lists of choices, or several of them. */
+export function valueTypes(view: ViewModel): { src: string; label: string }[] {
+  const one = [...VALUE_TYPES, ...view.enums.map((e) => ({ src: e.name, label: e.name }))];
+  return [...one, ...one.filter((t) => t.src !== "Bool" && t.src !== "Float").map((t) => ({ src: `List<${t.src}>`, label: `${SEVERAL[t.src] ?? `Several of ${t.label}`}` }))];
+}
+const SEVERAL: Readonly<Record<string, string>> = { String: "Several texts", Int: "Several whole numbers" };
+
 export const hasBody = (m: string): boolean => m === "POST" || m === "PUT" || m === "PATCH";
 
 /** `/lines/{line}/items` → `["line"]`. */
@@ -305,7 +327,7 @@ export function pathNames(path: string): string[] {
 }
 
 export function newRequest(): RequestForm {
-  return { name: "", method: "GET", path: "/", pathTypes: {}, query: [], body: { kind: "sample", text: "" }, answer: { kind: "sample", text: "" }, twice: false };
+  return { name: "", method: "GET", path: "/", pathTypes: {}, query: [], headers: [], body: { kind: "sample", text: "" }, answer: { kind: "sample", text: "" }, leaveOut: false, twice: false };
 }
 
 const contentOf = (ty: string | undefined): Content => (ty === undefined || ty === "Unit" ? { kind: "none" } : { kind: "type", src: ty });
@@ -316,16 +338,21 @@ export function requestForm(ep: EndpointView): RequestForm | null {
   const inPath = new Set(pathNames(ep.path));
   const rest = ep.params.filter((p) => !inPath.has(p.name));
   const body = hasBody(ep.method);
-  // Headers, parts and a body next to values after `?` are kept to the code.
-  if (rest.some((p) => p.kind && p.kind !== (body ? "body" : "query")) || (body && rest.length > 1)) return null;
+  const place = (p: ParamView): string => p.kind ?? (body ? "body" : "query");
+  const at = (where: string): ParamView[] => rest.filter((p) => place(p) === where);
+  // Files, and a body where none is usual, are kept to the code.
+  if (rest.some((p) => !["query", "header", "body"].includes(place(p))) || at("body").length > (body ? 1 : 0)) return null;
+  const rows = (where: string): ValueRow[] => at(where).map((p) => ({ name: p.wire ?? p.name, type: p.typeSrc.replace(/\?$/, ""), optional: p.typeSrc.endsWith("?"), own: p.name }));
   return {
     name: ep.name,
     method: ep.method as Method,
     path: ep.path,
     pathTypes: Object.fromEntries(ep.params.filter((p) => inPath.has(p.name)).map((p) => [p.name, p.typeSrc])),
-    query: body ? [] : rest.map((p) => ({ name: p.name, type: p.typeSrc.replace(/\?$/, ""), optional: p.typeSrc.endsWith("?") })),
-    body: body ? contentOf(rest[0]?.typeSrc) : { kind: "sample", text: "" },
+    query: rows("query"),
+    headers: rows("header"),
+    body: body ? contentOf(at("body")[0]?.typeSrc) : { kind: "sample", text: "" },
     answer: contentOf(ep.responseSrc),
+    leaveOut: settingOf(ep.settings, "omit_none") === "true",
     twice: triesAgain(ep),
   };
 }
@@ -341,28 +368,67 @@ export function nameFromPath(path: string, method: Method): string {
   return RESERVED.has(out) ? `get_${out}` : out;
 }
 
-export type RequestProblems = Partial<Record<"name" | "path" | "query" | "body" | "answer", string>>;
+export type RequestProblems = Partial<Record<"name" | "path" | "query" | "headers" | "body" | "answer", string>>;
+
+/**
+ * The app's name for something the server calls `server`: the same one when it can be, or else one
+ * like it (`If-Match` → `if_match`), which is then written with `as "If-Match"`.
+ */
+export function ownName(server: string, taken: ReadonlySet<string>): string {
+  const base = IDENT.test(server) && !RESERVED.has(server) ? server : RESERVED.has(snakeName(server)) ? `${snakeName(server)}_value` : snakeName(server);
+  let name = base;
+  for (let i = 2; taken.has(name); i++) name = `${base}_${i}`;
+  return name;
+}
+
+/** The parameters of the rows, after the ones in `taken`; `taken` grows. */
+function rowParams(rows: readonly ValueRow[], taken: Set<string>, kind: string | null): ParamSpec[] {
+  return rows.map((q) => {
+    const server = q.name.trim();
+    const name = q.own ?? ownName(server, taken);
+    taken.add(name);
+    return { name, typeSrc: `${q.type}${q.optional ? "?" : ""}`, ...(kind ? { kind } : {}), ...(name === server ? {} : { wire: server }) };
+  });
+}
+
+/** Headers that are not the app's to write. */
+const NOT_A_HEADER: Readonly<Record<string, string>> = {
+  authorization: "The key is part of the server's sign-in: change the server and turn on “The server asks for a key”.",
+  cookie: "An app can't send cookies itself. Use the server's sign-in.",
+  "content-type": "Studio works this one out. Leave it away.",
+  "content-length": "Studio works this one out. Leave it away.",
+  host: "Studio works this one out. Leave it away.",
+};
+
+function rowProblem(rows: readonly ValueRow[], header: boolean): string | null {
+  const names = new Set<string>();
+  for (const q of rows) {
+    const n = q.name.trim();
+    const key = header ? n.toLowerCase() : n;
+    if (!n) return "Give it the name the server uses.";
+    if (header && !/^[\w-]+$/.test(n)) return "A header name has letters, digits and dashes, such as If-Match.";
+    if (header && NOT_A_HEADER[key]) return NOT_A_HEADER[key];
+    if (/["\\]/.test(n)) return "Leave out quotes and backslashes.";
+    if (names.has(key)) return `“${n}” is there twice.`;
+    names.add(key);
+  }
+  return null;
+}
 
 export function requestProblems(f: RequestForm, api: ApiView | null, editing?: string): RequestProblems {
   const out: RequestProblems = {};
   const others = new Set((api?.endpoints ?? []).map((e) => e.name).filter((n) => n !== editing));
-  const name = nameProblem(f.name, others);
+  // A name written by hand can be a word of the language; it stays as it is.
+  const name = f.name === editing ? null : nameProblem(f.name, others);
   if (name) out.name = name.replace("in this app", "in this connection");
   if (!f.path.startsWith("/")) out.path = "Start with /. The server's address goes in front of it.";
   else if (/[\s"\\]/.test(f.path)) out.path = "A path has no spaces, quotes or backslashes.";
   else if (f.path.includes("?")) out.path = "Leave out everything from ? on, and add those values below.";
   else if (/[{}]/.test(f.path.replace(/\{[A-Za-z]\w*\}/g, ""))) out.path = "Write a changing part as {name}, such as /items/{serial}.";
-  if (!hasBody(f.method)) {
-    const names = new Set(pathNames(f.path));
-    for (const q of f.query) {
-      const p = nameProblem(q.name, names);
-      if (p) {
-        out.query = p.replace("in this app", "in this request");
-        break;
-      }
-      names.add(q.name.trim());
-    }
-  }
+  const query = rowProblem(f.query, false);
+  if (query) out.query = query;
+  const headers = rowProblem(f.headers, true);
+  if (headers) out.headers = headers;
   const sample = (c: Content, what: "body" | "answer"): void => {
     if (c.kind !== "sample") return;
     const p = parseSample(c.text);
@@ -380,6 +446,11 @@ export interface RequestPlan {
   readonly body: SampleTypes | null;
   /** The pasted answer: the preview gives it as is. */
   readonly sample: { readonly value: unknown } | null;
+}
+
+/** A record whose fields can all be left out. */
+function anyFields(s: Shape): Shape {
+  return s.k === "record" ? { ...s, fields: new Map([...s.fields].map(([k, x]) => [k, x.k === "opt" || x.k === "any" ? x : { k: "opt", of: x }])) } : s;
 }
 
 /** The command that writes a request, with the types its samples need. Call it with a form that has no problems. */
@@ -402,17 +473,22 @@ export function planRequest(f: RequestForm, view: ViewModel, api: ApiView, was?:
   const known = knownTypes(view);
   const noun = pascalName(f.name.replace(/^(get|read|fetch|load|list|find)_(?=\w)/, ""));
   const answer = answerSample ? typesFor(answerSample.value, body || f.method === "DELETE" ? `${noun}Answer` : noun, jsonCase, taken, known) : null;
-  const sent = bodySample ? typesFor(bodySample.value, `${noun}Request`, jsonCase, taken, known, true) : null;
+  const leaveOut = body && f.leaveOut;
+  // A change sends only what is new, so each of its fields can be empty.
+  const bodyShape = bodySample && shapeOf(bodySample.value);
+  const sent = bodyShape ? typesOf(leaveOut && f.method === "PATCH" ? anyFields(bodyShape) : bodyShape, `${noun}Request`, jsonCase, taken, known, true) : null;
 
   const src = (c: Content, t: SampleTypes | null): string => (c.kind === "type" ? c.src : (t?.typeSrc ?? "Unit"));
   const params: ParamSpec[] = pathNames(f.path).map((n) => ({ name: n, typeSrc: f.pathTypes[n] ?? "String" }));
-  if (!body) params.push(...f.query.map((q) => ({ name: q.name.trim(), typeSrc: `${q.type}${q.optional ? "?" : ""}` })));
-  else if (f.body.kind !== "none") {
-    const inPath = new Set(pathNames(f.path));
-    const old = was?.params.find((p) => !inPath.has(p.name) && hasBody(was.method))?.name;
-    params.push({ name: old ?? (inPath.has("data") ? "data_2" : "data"), typeSrc: src(f.body, sent) });
-  }
-  const settings = (was?.settings ?? []).filter((s) => s.name !== "idempotent").map((s) => ({ name: s.name, exprSrc: s.exprSrc }));
+  const inPath = new Set(pathNames(f.path));
+  const names = new Set([...inPath, ...[...f.query, ...f.headers].flatMap((q) => q.own ?? [])]);
+  // What is sent keeps its name in the app, so that calls keep working.
+  const oldBody = was && hasBody(was.method) ? was.params.find((p) => !inPath.has(p.name) && (p.kind ?? "body") === "body") : undefined;
+  if (oldBody) names.add(oldBody.name);
+  params.push(...rowParams(f.query, names, body ? "query" : null), ...rowParams(f.headers, names, "header"));
+  if (body && f.body.kind !== "none") params.push({ name: oldBody?.name ?? ownName("data", names), typeSrc: src(f.body, sent), ...(oldBody?.kind ? { kind: oldBody.kind } : {}) });
+  const settings = (was?.settings ?? []).filter((s) => s.name !== "idempotent" && (s.name !== "omit_none" || (!leaveOut && s.exprSrc.trim() !== "true"))).map((s) => ({ name: s.name, exprSrc: s.exprSrc }));
+  if (leaveOut) settings.push({ name: "omit_none", exprSrc: "true" });
   const old = was && settingOf(was.settings, "idempotent");
   if (SAFE_TWICE.has(f.method)) {
     if (old !== undefined && was?.method === f.method) settings.push({ name: "idempotent", exprSrc: old });
@@ -465,9 +541,11 @@ export function withMockAnswer(mocksText: string | null, key: string, value: unk
 
 /** What tells one call of a request from another: its path when it has a changing part, and what follows `?`. */
 export function callMatch(call: RecordedCall, pathPattern: string): Record<string, string> {
+  // A list has no single value to compare.
+  const single = Object.entries(call.query).flatMap(([k, v]) => (typeof v === "string" ? [[`query.${k}`, v] as const] : []));
   return {
     ...(pathPattern.includes("{") ? { path: call.path } : {}),
-    ...Object.fromEntries(Object.entries(call.query).map(([k, v]) => [`query.${k}`, v])),
+    ...Object.fromEntries(single),
   };
 }
 

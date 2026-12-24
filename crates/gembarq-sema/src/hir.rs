@@ -211,6 +211,8 @@ pub struct EndpointDef {
     pub name: String,
     /// Parameters `(optional kind, name, type, range)`.
     pub params: Vec<(Option<String>, String, TypeRefHir, TextRange)>,
+    /// The server's own name of each parameter (`as "If-Match"`), in the order of `params`.
+    pub param_wires: Vec<Option<String>>,
     /// Path template string.
     pub path: String,
     /// Optional body mode (`json`, `multipart`, `form`).

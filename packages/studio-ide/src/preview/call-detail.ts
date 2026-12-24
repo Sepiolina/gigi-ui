@@ -1,4 +1,4 @@
-import type { HttpBodySpec, HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
+import type { HttpBodySpec, HttpRequestSpec, HttpResponse, SentFields } from "@gembarq/host-bridge";
 import type { MockResponseRule, NotSent } from "@gembarq/mock-sim";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
 
@@ -40,7 +40,7 @@ export interface RecordedCall {
   readonly key: string;
   readonly method: string;
   readonly path: string;
-  readonly query: Readonly<Record<string, string>>;
+  readonly query: SentFields;
   /** The JSON body, or `null`. */
   readonly body: unknown;
   readonly rule: MockResponseRule;
@@ -88,15 +88,20 @@ function bodyText(b: HttpBodySpec): string | null {
       return show(b.fields);
     case "multipart":
       return b.parts
-        .map((p) => (p.kind === "json" ? `${p.name}: ${show(p.value)}` : p.kind === "file" ? `${p.name}: 1 file` : `${p.name}: ${p.fileIds.length} files`))
+        .map((p) => (p.kind === "json" || p.kind === "text" ? `${p.name}: ${show(p.value)}` : p.kind === "file" ? `${p.name}: 1 file` : `${p.name}: ${p.fileIds.length} files`))
         .join("\n");
   }
+}
+
+/** `tag=a&tag=b`: what follows `?`; a list repeats its name. */
+export function queryText(query: SentFields): string {
+  return Object.entries(query).flatMap(([k, v]) => [v].flat().map((x) => `${encodeURIComponent(k)}=${encodeURIComponent(x)}`)).join("&");
 }
 
 const SECRET = /auth|token|key|secret|cookie|password/i;
 
 export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined } = {}): CallDetail {
-  const query = Object.entries(spec.query).map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`).join("&");
+  const query = queryText(spec.query);
   const err = res.ok ? null : res.error;
   const recorded = how.live ? recordedCall(spec, res) : null;
   return {

@@ -366,6 +366,9 @@ pub struct IrEndpointParam {
     pub name: String,
     /// Resolved wire placement (`path`, `query`, `header`, `body`, `part`).
     pub kind: IrParamKind,
+    /// The server's own name (`as "If-Match"`, A-64); absent = `name`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wire: Option<String>,
     /// Parameter type.
     pub ty: IrTy,
 }
@@ -389,6 +392,9 @@ pub struct IrEndpoint {
     pub timeout_ms: Option<u64>,
     /// Optional per-endpoint retry override.
     pub retry: Option<IrRetry>,
+    /// Leaves out empty (`none`) fields of what is sent instead of sending `null` (A-64).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub omit_none: bool,
     /// Ordered parameters matching call-site argument order.
     pub params: Vec<IrEndpointParam>,
     /// Decoded response payload type (`T` in `Result<T, HttpError>`, or SSE item type).

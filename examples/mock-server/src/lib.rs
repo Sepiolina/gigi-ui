@@ -15,7 +15,10 @@
 //! | `GET /api/download/{name}` | `attachment` bytes |
 //! | `GET /api/big?bytes=N` | `N` bytes |
 //! | `GET /api/sse?drop_after=N` | event stream from `Last-Event-ID + 1`; closes after `N` events |
+//! | `/api/orders`, `/api/orders/{id}` | a normal REST resource that remembers changes, see [`orders`] |
 //! | `GET /pkg/app.gembarq.pkg` | the package set with [`MockState::set_package`], with `ETag` |
+
+mod orders;
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -36,6 +39,7 @@ use serde_json::{Value, json};
 pub struct MockState {
     counts: Mutex<HashMap<String, u32>>,
     sse_last_ids: Mutex<Vec<Option<String>>>,
+    orders: Mutex<orders::Orders>,
     package: Mutex<Option<(String, Vec<u8>)>>,
     package_gets: AtomicU32,
     /// `/api/slow` handlers that ran to completion.
@@ -122,11 +126,20 @@ pub fn router(state: Arc<MockState>) -> Router {
         .route("/api/download/{name}", get(download))
         .route("/api/big", get(big))
         .route("/api/sse", get(sse))
+        .route("/api/orders", get(orders::list).post(orders::add))
+        .route(
+            "/api/orders/{id}",
+            get(orders::one)
+                .patch(orders::change)
+                .put(orders::change)
+                .delete(orders::remove),
+        )
         .route("/pkg/app.gembarq.pkg", get(package))
         .with_state(state)
 }
 
-const ECHO_HEADERS: [&str; 6] = [
+const ECHO_HEADERS: [&str; 7] = [
+    "if-match",
     "authorization",
     "x-api-key",
     "idempotency-key",
@@ -168,6 +181,7 @@ async fn upload(mut mp: Multipart) -> Response {
         parts.push(json!({
             "name": name, "file_name": file_name, "content_type": content_type,
             "size": data.len(),
+            "text": file_name.is_none().then(|| String::from_utf8_lossy(&data).into_owned()),
         }));
     }
     axum::Json(Value::Array(parts)).into_response()

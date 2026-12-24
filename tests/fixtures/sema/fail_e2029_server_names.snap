@@ -1,0 +1,66 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E2029]: 'id' is part of the path, so the server never sees a name for it
+  --> 10:15
+   |
+10 |   GET in_path(id as "order-id": String) "/orders/{id}" -> Order
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: leave out `as "…"`
+
+error[E2029]: 'order' is the whole body, so the server never sees a name for it
+  --> 11:19
+   |
+11 |   POST whole_body(order as "Order": Order) "/orders" -> Order
+   |                   ^^^^^^^^^^^^^^^^^^^^^^^
+   = help: leave out `as "…"`; the fields of its record can have server names
+
+error[E2029]: the server name of 'status' is empty
+  --> 12:15
+   |
+12 |   GET no_name(status as "": String) "/orders" -> Order
+   |               ^^^^^^^^^^^^^^^^^^^^
+   = help: write the name from the server's documentation, or leave out `as "…"`
+
+error[E2029]: "Trace Id" is not a header name
+  --> 13:14
+   |
+13 |   GET spaces(header trace as "Trace Id": String) "/orders" -> Order
+   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: a header name has letters, digits and dashes, such as "If-Match"
+
+error[E2029]: an app cannot send the 'Authorization' header itself
+  --> 14:16
+   |
+14 |   GET signs_in(header key as "Authorization": String) "/orders" -> Order
+   |                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: sign in with `auth = profile("name")`; the key stays on the client PC
+
+error[E2029]: the 'content-type' header is worked out from the request
+  --> 15:35
+   |
+15 |   POST kind_of_body(order: Order, header kind as "content-type": String) "/orders" -> Order
+   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: leave this parameter out
+
+warning[W2057]: 'filter' is a record, which cannot be sent after ? in the address
+  --> 16:16
+   |
+16 |   GET a_record(filter: Filter) "/orders" -> Order
+   |                ^^^^^^^^^^^^^^
+   = help: send its fields as separate parameters, or put it in the body
+
+warning[W2057]: 'all' is a map, which cannot be sent in a header
+  --> 17:13
+   |
+17 |   GET a_map(header all: Map<String>) "/orders" -> Order
+   |             ^^^^^^^^^^^^^^^^^^^^^^^
+   = help: send its fields as separate parameters, or put it in the body
+
+warning[W2057]: 'f' is a file, which cannot be sent in the path
+  --> 18:20
+   |
+18 |   GET file_in_path(f: File) "/orders/{f}" -> Order
+   |                    ^^^^^^^
+   = help: send its fields as separate parameters, or put it in the body

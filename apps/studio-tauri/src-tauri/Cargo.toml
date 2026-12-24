@@ -13,6 +13,7 @@ name = "gembarq_studio"
 crate-type = ["rlib"]
 
 [dependencies]
+base64.workspace = true
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
 tauri-plugin-log = "2.10"

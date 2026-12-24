@@ -5,6 +5,25 @@ These two `.gembarq` applications validate every v1 milestone from parsing (PR-0
 - `mes_station_rest.gembarq` — REST-first shop-floor MES station (login/context handoff via `global`, polling without overlap, double-scan drop with audio feedback, strict `local` teardown on `station.exit`).
 - `tool_batch_processor.gembarq` — Internal engineering tool replacing Tkinter/PySide6 utilities (file picker + drag-drop, multipart upload, SSE live log feed, results table, native Save-As download).
 
+## `rest_orders.gembarq`
+
+A **normal REST server** from the list to the delete button (Amendment A-64). Copy the requests you need; [docs/rest-apis.md](../docs/rest-apis.md) has more of them.
+
+- **List:** `GET /orders?status=open&status=hold&q=…&page=1&pageSize=8`, with a search that waits until you stop typing, a filter and pages.
+- **Open, change, delete:** `GET`, `PATCH` with only the changed fields and `If-Match`, and `DELETE` after a question. When somebody else changed the order in the meantime, the server answers 412 and the app says so.
+- **Add:** `POST`, with the server's own words when it refuses (`BAD-1` as the part number).
+
+`rest_orders.mocks.json` is a made-up server that keeps the changes while Preview is open. Its scenarios `changed_by_somebody_else`, `not_signed_in` and `server_down` show the problems. For a real one, run `cargo run -p gembarq-mock-server` and use `http://localhost:8080/api` as the address, in Studio's **Test server…** or in `instancer.toml`:
+
+```toml
+[config]
+orders_url = "http://localhost:8080/api"
+
+[profiles.orders]
+headers = { "X-Api-Key" = "env:ORDERS_KEY" }
+# or: basic = { user = "station-7", password = "env:ORDERS_PASSWORD" }
+```
+
 ## `guided_entry.gembarq`
 
 A smaller example of **InputFlow** (Amendment A-31). It is not one of the two reference apps above.
@@ -72,4 +91,4 @@ A small example of the **PDF viewer** (Amendment A-56), with its PDFs in `work_i
 
 ## `mock-server/`
 
-`gembarq-mock-server` is a small axum server used by the `gembarq-host` integration tests (PR-11). It serves JSON echo, multipart, flaky/slow/status routes, downloads, an SSE stream that honors `Last-Event-ID`, and a package route with `ETag`. Run it by hand with `cargo run -p gembarq-mock-server -- 8080`.
+`gembarq-mock-server` is a small axum server used by the `gembarq-host` integration tests (PR-11). It serves a REST resource (`/api/orders`, used by `rest_orders.gembarq`), JSON echo, multipart, flaky/slow/status routes, downloads, an SSE stream that honors `Last-Event-ID`, and a package route with `ETag`. Run it by hand with `cargo run -p gembarq-mock-server -- 8080`.

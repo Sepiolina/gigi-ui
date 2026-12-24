@@ -52,8 +52,8 @@ pub const SUPPORTED_BEHAVIORS: [&str; 14] = [
 ];
 
 /// Host capabilities this Instancer provides.
-pub const SUPPORTED_CAPABILITIES: [&str; 8] = [
-    "audio", "dialog", "files", "http", "pdf", "records", "text", "watch",
+pub const SUPPORTED_CAPABILITIES: [&str; 9] = [
+    "audio", "dialog", "files", "http", "pdf", "records", "rest", "text", "watch",
 ];
 
 /// Start of a [`DocumentInfo::id`] that names a package asset.

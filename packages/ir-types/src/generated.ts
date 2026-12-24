@@ -1245,6 +1245,10 @@ export interface IrEndpoint {
    */
   name: string;
   /**
+   * Leaves out empty (`none`) fields of what is sent instead of sending `null` (A-64).
+   */
+  omit_none?: boolean;
+  /**
    * Ordered parameters matching call-site argument order.
    */
   params: IrEndpointParam[];
@@ -1284,6 +1288,10 @@ export interface IrEndpointParam {
    * Parameter type.
    */
   ty: IrTy;
+  /**
+   * The server's own name (`as "If-Match"`, A-64); absent = `name`.
+   */
+  wire?: string | null;
 }
 /**
  * Field inside an [`IrTy::Record`].

@@ -194,6 +194,7 @@ describe("@gembarq/mock-sim", () => {
       "torque_log.mocks.json",
       "log_files.mocks.json",
       "report_reader.mocks.json",
+      "rest_orders.mocks.json",
     ]) {
       const res = parseScenarioFile(fs.readFileSync(path.join(repoRoot, "examples", f), "utf8"));
       expect(res.ok ? [] : res.errors).toEqual([]);
@@ -293,4 +294,77 @@ it("mocks folders with their files, and says what is wrong in them (A-60)", asyn
   expect(await host.fileReadText(b.id, 100, signal)).toBe("ERROR");
   const bad = parseScenarioFile(JSON.stringify({ scenarios: { default: {} }, folders: { logs: { "a.csv": 1 } } }));
   expect(bad.ok ? [] : bad.errors).toHaveLength(1);
+});
+
+describe("a made-up REST resource (A-64)", () => {
+  const file: MockScenarioFile = {
+    scenarios: { normal: { "Erp.*": [{ collection: "parts" }] }, down: { "Erp.*": [{ fault: "network" }] } },
+    collections: {
+      parts: {
+        path: "/parts",
+        key: "no",
+        new: { made: "$now", version: 1 },
+        rows: [
+          { no: "P-009", name: "Bolt", color: "red", version: 1 },
+          { no: "P-008", name: "Nut", color: "blue", version: 1 },
+          { no: "P-007", name: "Washer", color: "red", version: 4 },
+        ],
+      },
+    },
+  };
+  const host = new MockHost({ scenarioFile: file });
+  const ask = async (method: string, path: string, more: Partial<HttpRequestSpec> = {}): Promise<{ status: number; body: unknown }> => {
+    const r = await host.httpRequest(makeSpec({ api: "Erp", endpoint: "any", method, path, body: { kind: "none" }, ...more }), new AbortController().signal);
+    if (r.ok) return { status: r.status, body: r.body };
+    return r.error.tag === "Status" ? { status: r.error.code, body: JSON.parse(r.error.body) as unknown } : { status: 0, body: r.error.tag };
+  };
+  const names = async (query: HttpRequestSpec["query"]): Promise<string[]> => ((await ask("GET", "/parts", { query })).body as { name: string }[]).map((r) => r.name);
+
+  it("lists with filters, a search, sorting and pages", async () => {
+    expect(await names({})).toEqual(["Bolt", "Nut", "Washer"]);
+    expect(await names({ color: "red" })).toEqual(["Bolt", "Washer"]);
+    expect(await names({ color: ["red", "blue"], per_page: "2", page: "2" })).toEqual(["Washer"]);
+    expect(await names({ limit: "1", offset: "1" })).toEqual(["Nut"]);
+    expect(await names({ q: "NU" })).toEqual(["Nut"]);
+    expect(await names({ sort: "-name" })).toEqual(["Washer", "Nut", "Bolt"]);
+    // A name the rows do not have filters nothing.
+    expect(await names({ lang: "en" })).toHaveLength(3);
+  });
+
+  it("keeps what was added, changed and deleted", async () => {
+    const made = await ask("POST", "/parts", { body: { kind: "json", value: { name: "Pin" } } });
+    expect(made).toMatchObject({ status: 201, body: { no: "P-010", name: "Pin", version: 1 } });
+    expect((made.body as { made: string }).made).toMatch(/^\d{4}-/);
+    expect((await ask("POST", "/parts", { body: { kind: "json", value: { no: "P-010" } } })).status).toBe(409);
+    expect(await ask("PATCH", "/parts/P-010", { headers: { "If-Match": "1" }, body: { kind: "json", value: { color: "gold", no: "other" } } })).toMatchObject({ status: 200, body: { no: "P-010", name: "Pin", color: "gold", version: 2 } });
+    expect((await ask("PATCH", "/parts/P-010", { headers: { "if-match": '"1"' }, body: { kind: "json", value: {} } })).status).toBe(412);
+    expect(await ask("DELETE", "/parts/P-010")).toEqual({ status: 204, body: null });
+    expect(await ask("GET", "/parts/P-010")).toEqual({ status: 404, body: { message: "There is no P-010" } });
+    expect((await ask("PUT", "/parts")).status).toBe(405);
+    expect((await ask("GET", "/orders")).status).toBe(404);
+  });
+
+  it("keeps its rows when another part of the file changes, and starts again when its own does", async () => {
+    await ask("DELETE", "/parts/P-009");
+    host.loadScenarioFile({ ...file, config: { a: 1 } }, "normal");
+    expect(await names({})).toEqual(["Nut", "Washer"]);
+    host.setScenario("down");
+    expect((await ask("GET", "/parts")).body).toBe("Network");
+    host.loadScenarioFile({ ...file, collections: { parts: { path: "/parts", rows: [] } } }, "normal");
+    expect(await names({})).toEqual([]);
+  });
+
+  it("explains a mistake in the file", () => {
+    const errors = (json: object): readonly string[] => {
+      const r = parseScenarioFile(JSON.stringify(json));
+      return r.ok ? [] : r.errors;
+    };
+    expect(errors(file)).toEqual([]);
+    expect(errors({ scenarios: { a: { "Erp.*": [{ collection: "tools" }] } }, collections: { parts: { path: "parts", rows: [1], colour: 1 } } })).toEqual([
+      'collections.parts: unknown field "colour"',
+      "collections.parts.path: must start with /",
+      "collections.parts.rows: must be a list of objects",
+      'scenarios.a["Erp.*"]: there is no collection "tools"',
+    ]);
+  });
 });

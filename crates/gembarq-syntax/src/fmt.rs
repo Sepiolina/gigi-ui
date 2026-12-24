@@ -586,11 +586,15 @@ impl Formatter {
     }
 
     fn fmt_param(&mut self, node: &SyntaxNode) {
-        let idents: Vec<_> = node
+        let mut idents: Vec<_> = node
             .children_with_tokens()
             .filter_map(|el| el.into_token())
             .filter(|t| t.kind().is_ident_like())
             .collect();
+        // The `as` in front of a server name is written below.
+        if find_child(node, SyntaxKind::STRING_LIT).is_some() {
+            idents.pop();
+        }
         if idents.len() >= 2 {
             self.push_str(idents[0].text());
             self.push_char(' ');
@@ -598,8 +602,12 @@ impl Formatter {
         } else if let Some(name) = idents.first() {
             self.push_str(name.text());
         }
+        if let Some(wire) = find_child(node, SyntaxKind::STRING_LIT) {
+            self.push_str(" as ");
+            self.fmt_node(&wire);
+        }
         self.push_str(": ");
-        if let Some(ty) = node.children().next() {
+        if let Some(ty) = node.children().find(|n| n.kind() != SyntaxKind::STRING_LIT) {
             self.fmt_node(&ty);
         }
     }

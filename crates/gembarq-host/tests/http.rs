@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use common::{get, harness, harness_with};
 use gembarq_host::HttpError;
 use gembarq_host::http::{
-    AuthSpec, HttpBodySpec, MultipartSpec, ResponseKind, RetrySpec, result_to_wire,
+    AuthSpec, HttpBodySpec, MultipartSpec, ResponseKind, RetrySpec, SentValue, result_to_wire,
 };
 use serde_json::json;
 
@@ -48,6 +48,116 @@ async fn json_round_trip_with_profile_and_query() {
     let ok = h.engine.request(spec).await.unwrap();
     assert_eq!(ok.body["headers"]["authorization"], "Bearer abc");
     assert!(ok.body["headers"].get("x-api-key").is_none());
+}
+
+#[tokio::test]
+async fn lists_forms_and_a_user_name_with_password() {
+    let h = harness().await;
+    let mut spec = get(1, "/echo");
+    spec.method = "POST".into();
+    spec.query = BTreeMap::from([
+        (
+            "status".into(),
+            SentValue::Many(vec!["open".into(), "on hold".into()]),
+        ),
+        ("tag".into(), SentValue::Many(vec![])),
+        ("page[size]".into(), "8".into()),
+    ]);
+    spec.headers.insert("If-Match".into(), "\"3\"".into());
+    spec.body = HttpBodySpec::Form {
+        fields: BTreeMap::from([
+            ("lot".into(), "A&B".into()),
+            ("step".into(), SentValue::Many(vec!["1".into(), "2".into()])),
+        ]),
+    };
+    spec.auth = AuthSpec::Profile {
+        name: "with_basic".into(),
+    };
+    let ok = h.engine.request(spec).await.unwrap();
+    assert_eq!(
+        ok.body["query"],
+        "page%5Bsize%5D=8&status=open&status=on+hold"
+    );
+    assert_eq!(ok.body["body"], "lot=A%26B&step=1&step=2");
+    assert_eq!(ok.body["headers"]["if-match"], "\"3\"");
+    // station-7:k-123, the password read from its file.
+    assert_eq!(
+        ok.body["headers"]["authorization"],
+        "Basic c3RhdGlvbi03OmstMTIz"
+    );
+
+    // A list with nothing in it leaves no `?` behind.
+    let mut spec = get(2, "/echo");
+    spec.query.insert("tag".into(), SentValue::Many(vec![]));
+    let ok = h.engine.request(spec).await.unwrap();
+    assert_eq!(ok.body["query"], json!(null));
+}
+
+/// The requests of `examples/rest_orders.gembarq`, as the runtime sends them.
+#[tokio::test]
+async fn a_normal_rest_resource_from_list_to_delete() {
+    let h = harness().await;
+    let call = |id: u64, method: &str, path: &str, body: Option<serde_json::Value>| {
+        let mut s = get(id, path);
+        s.method = method.into();
+        if let Some(value) = body {
+            s.body = HttpBodySpec::Json { value };
+        }
+        s
+    };
+    let status = |r: gembarq_host::HttpResult| match r {
+        Err(HttpError::Status { code, body }) => (code, body),
+        r => panic!("expected a refusal, got {r:?}"),
+    };
+
+    let mut list = get(1, "/orders");
+    list.query = BTreeMap::from([
+        (
+            "status".into(),
+            SentValue::Many(vec!["open".into(), "hold".into()]),
+        ),
+        ("page".into(), "1".into()),
+        ("pageSize".into(), "1".into()),
+    ]);
+    let page = h.engine.request(list).await.unwrap().body;
+    assert_eq!(page["total"], 2);
+    assert_eq!(page["items"].as_array().unwrap().len(), 1);
+    assert_eq!(page["items"][0]["id"], "WO-1003");
+
+    let new = json!({ "partNo": "PCB-300", "quantity": 5, "note": "Rush" });
+    let made = h
+        .engine
+        .request(call(2, "POST", "/orders", Some(new)))
+        .await
+        .unwrap();
+    assert_eq!((made.status, &made.body["id"]), (201, &json!("WO-1004")));
+
+    let mut change = call(
+        3,
+        "PATCH",
+        "/orders/WO-1004",
+        Some(json!({ "status": "done" })),
+    );
+    change.headers.insert("If-Match".into(), "1".into());
+    let changed = h.engine.request(change.clone()).await.unwrap().body;
+    assert_eq!(changed["version"], 2);
+    assert_eq!(changed["note"], "Rush", "what was not sent stays");
+    let (code, body) = status(h.engine.request(change).await);
+    assert_eq!(code, 412);
+    assert!(body.contains("Somebody else changed this"), "{body}");
+
+    let bad = json!({ "partNo": "PCB-300", "quantity": 0 });
+    let refused = h
+        .engine
+        .request(call(4, "POST", "/orders", Some(bad)))
+        .await;
+    assert_eq!(status(refused).0, 422);
+
+    let mut delete = call(5, "DELETE", "/orders/WO-1004", None);
+    delete.response_kind = ResponseKind::Unit;
+    assert_eq!(h.engine.request(delete).await.unwrap().status, 204);
+    let gone = h.engine.request(get(6, "/orders/WO-1004")).await;
+    assert_eq!(status(gone).0, 404);
 }
 
 #[tokio::test]
@@ -245,6 +355,10 @@ async fn multipart_streams_files_from_handles() {
                 name: "meta".into(),
                 value: json!({ "lot": "L1" }),
             },
+            MultipartSpec::Text {
+                name: "note".into(),
+                value: "First \"run\"".into(),
+            },
             MultipartSpec::File {
                 name: "file".into(),
                 file_id: ha.id.clone(),
@@ -259,9 +373,10 @@ async fn multipart_streams_files_from_handles() {
     assert_eq!(
         ok.body,
         json!([
-            { "name": "meta", "file_name": null, "content_type": "application/json", "size": 12 },
-            { "name": "file", "file_name": "result.csv", "content_type": "text/csv", "size": 300000 },
-            { "name": "images", "file_name": "photo.png", "content_type": "image/png", "size": 3 }
+            { "name": "meta", "file_name": null, "content_type": "application/json", "size": 12, "text": "{\"lot\":\"L1\"}" },
+            { "name": "note", "file_name": null, "content_type": null, "size": 11, "text": "First \"run\"" },
+            { "name": "file", "file_name": "result.csv", "content_type": "text/csv", "size": 300000, "text": null },
+            { "name": "images", "file_name": "photo.png", "content_type": "image/png", "size": 3, "text": null }
         ])
     );
 

@@ -116,6 +116,9 @@ pub struct ParamSpec {
     pub kind: Option<String>,
     /// Parameter name.
     pub name: String,
+    /// The server's own name (`as "If-Match"`); `None` = `name`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wire: Option<String>,
     /// Type source.
     pub type_src: String,
 }

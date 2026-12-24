@@ -28,6 +28,25 @@ export interface MockResponseRule {
   readonly events?: readonly MockStreamEvent[];
   /** SSE endpoints only: keep the stream open after the scripted `events`. */
   readonly keep_open?: boolean;
+  /** Lets one of the file's `collections` answer: rows that stay changed, as on a real server (A-64). */
+  readonly collection?: string;
+}
+
+/**
+ * A made-up REST resource (A-64). `GET path` lists its rows, `GET path/{key}` gives one, `POST path`
+ * adds, `PUT`/`PATCH path/{key}` change and `DELETE path/{key}` removes one.
+ */
+export interface MockCollection {
+  /** Address of the list below the api's own, such as `/orders`. */
+  readonly path: string;
+  /** Field that names a row in the address (defaults to `id`). */
+  readonly key?: string;
+  /** Rows it starts with. */
+  readonly rows?: readonly Readonly<Record<string, unknown>>[];
+  /** Fields that a new row gets when the app does not send them; `"$now"` is the time. */
+  readonly new?: Readonly<Record<string, unknown>>;
+  /** Shape of the list's answer, such as `{ "items": "$rows", "total": "$total" }`; without it, the plain list. */
+  readonly answer?: Readonly<Record<string, unknown>>;
 }
 
 /** One scripted SSE event (RFC-001 §8.5). */
@@ -59,6 +78,8 @@ export interface MockScenarioFile {
    * `{ "torque_checks": [{ "serial": "A1", "torque": 1.2 }] }` (A-44).
    */
   readonly records?: Readonly<Record<string, readonly unknown[]>>;
+  /** Optional made-up REST resources, used by rules with `"collection": "name"` (A-64). */
+  readonly collections?: Readonly<Record<string, MockCollection>>;
 }
 
 /** Why a call was answered by the simulator although Live mode is on (A-52). */

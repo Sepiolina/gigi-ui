@@ -55,7 +55,7 @@ export function routeLive(mode: LiveMode, spec: HttpRequestSpec): "send" | "chan
   if (!mode.apis.includes(spec.api)) return "server";
   if (spec.method !== "GET" && spec.method !== "HEAD" && !mode.changes) return "changes";
   // Files in Preview are made up, and Studio does not download any.
-  return spec.responseKind === "file" || (spec.body.kind === "multipart" && spec.body.parts.some((p) => p.kind !== "json")) ? "files" : "send";
+  return spec.responseKind === "file" || (spec.body.kind === "multipart" && spec.body.parts.some((p) => p.kind === "file" || p.kind === "files")) ? "files" : "send";
 }
 
 /** A command from the simulator panel. */

@@ -59,6 +59,13 @@ pub enum MultipartPart {
         /// Serialized JSON.
         data: Bytes,
     },
+    /// A plain value, sent as text without a content type, as a browser's form does (A-64).
+    Text {
+        /// Field name.
+        name: String,
+        /// The text.
+        value: String,
+    },
     /// A file part streamed from disk; its bytes never cross IPC (§10.4).
     File {
         /// Field name.
@@ -132,7 +139,7 @@ pub trait ApiTransport: Send + Sync {
 }
 
 /// `DirectHttp`: reqwest + rustls (aws-lc-rs provider) with the OS trust store (`rustls-platform-verifier`, D-14),
-/// direct connections unless a profile sets `proxy` (D-15), static headers / bearer from the
+/// direct connections unless a profile sets `proxy` (D-15), static headers, a bearer token or a user name and password from the
 /// credential profile (D-17). There is no option to skip certificate verification.
 #[derive(Debug, Clone)]
 pub struct DirectHttp {
@@ -216,6 +223,13 @@ impl DirectHttp {
                     .map_err(|e| TransportError::Config(format!("profile `{name}`: {e}")))?;
                 rb = rb.bearer_auth(token);
             }
+            if let Some(b) = &p.basic {
+                let secret = |v: &str| {
+                    resolve_secret(v)
+                        .map_err(|e| TransportError::Config(format!("profile `{name}`: {e}")))
+                };
+                rb = rb.basic_auth(secret(&b.user)?, Some(secret(&b.password)?));
+            }
         }
         Ok(rb)
     }
@@ -233,6 +247,7 @@ async fn multipart_form(
                     .map_err(|e| TransportError::Config(e.to_string()))?;
                 form.part(name, p)
             }
+            MultipartPart::Text { name, value } => form.text(name, value),
             MultipartPart::File {
                 name,
                 file_name,
