@@ -1,11 +1,12 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import type { EditCommand, EventView, PolicyKind, ViewModel } from "@gembarq/ir-types/edit";
+  import type { EditCommand, EventView, PolicyKind, Span, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
   import { nameWords, policyWords, triggerChoices } from "../model/catalog.js";
   import { insideBlock } from "../model/complete.js";
   import { countActions, eventMatches, triggerLook } from "../model/look.js";
   import { condWords, joinConditions, policyLabel, runInputs, sheetScopes, splitConditions, stmtMoveIndex, type RunInput } from "../model/sheet.js";
+  import { openMenu, type OpenMenu } from "./context-menu.js";
   import { floating } from "./floating.js";
   import HelpNote from "./HelpNote.svelte";
   import HelpToggle from "./HelpToggle.svelte";
@@ -42,11 +43,16 @@
     ran?: SheetCtx["ran"];
     /** Path of an event that should ask for its action once it shows (A-53). */
     ask?: string | null;
+    /** Shows a right-click menu (A-67); without it the browser's own opens. */
+    onMenu?: ((m: OpenMenu) => void) | undefined;
+    /** Shows a place in the code. */
+    onReveal?: ((span: Span) => void) | undefined;
   }
 
-  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect, ran = null, ask = $bindable(null) }: Props = $props();
+  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect, ran = null, ask = $bindable(null), onMenu, onReveal }: Props = $props();
 
   let sheetEl = $state<HTMLElement | undefined>(undefined);
+  let footerEl = $state<HTMLElement | undefined>(undefined);
 
   // A row picked elsewhere (a diagram box, a Timeline line) scrolls into view (A-41).
   $effect(() => {
@@ -122,6 +128,11 @@
       if (!(await exec({ kind: "delete_node", node }))) toast = { text: `Deleted the ${what}.`, key: Date.now() };
     },
     select: (p: string) => onSelect(p),
+    menu: (e, title, entries) => {
+      const m = onMenu ? openMenu(e, title, entries) : null;
+      if (m) onMenu?.(m);
+    },
+    get reveal() { return onReveal; },
     get connect() { return onConnect; },
     get ran() { return ran; },
     get openIn() { return openIn; },
@@ -219,8 +230,17 @@
   // --- Finding and folding -----------------------------------------------------------------------
   let query = $state("");
   let folded = $state<ReadonlySet<string>>(new Set());
-  /** Stays with the event when others are added before it (node paths count from the top). */
-  const foldKey = (ev: EventView): string => `${current.id}|${ev.label ?? ""}|${ev.triggerSrc}|${ev.guardSrc ?? ""}`;
+  /** Stays with the event when others are added before it (node paths count from the top). Copies are told apart by their order. */
+  const foldKeys = $derived.by(() => {
+    const seen = new Map<string, number>();
+    return new Map(events.map((ev) => {
+      const base = `${current.id}|${ev.label ?? ""}|${ev.triggerSrc}|${ev.guardSrc ?? ""}`;
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      return [ev.node.path, n ? `${base}|${n}` : base];
+    }));
+  });
+  const foldKey = (ev: EventView): string => foldKeys.get(ev.node.path) ?? "";
   const shown = $derived(events.map((ev, i) => ({ ev, i })).filter(({ ev }) => eventMatches(ev, query)));
   /** Events glide to their new places when one is added, moved, removed or grows (A-63). */
   $effect.pre(() => {
@@ -284,6 +304,32 @@
     f();
   }
 
+  // --- Right-click (A-67) ------------------------------------------------------------------------
+  function eventMenu(e: MouseEvent, ev: EventView, i: number): void {
+    const isFolded = folded.has(foldKey(ev));
+    ctx.menu(e, ev.triggerWords || ev.triggerSrc, [
+      onRunEvent && { label: "Try it in the preview", icon: "play", disabled: readOnly, run: () => startRun(ev, i) },
+      { label: "Add an action…", icon: "plus", keys: "Enter", disabled: readOnly, run: () => { setFolded(ev, false); openIn = ev.node.path; } },
+      "line",
+      { label: "Make a copy", icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => void duplicate(ev, i) },
+      { label: "Move up", icon: "arrow-up", keys: "Alt ↑", disabled: readOnly || i === 0, run: () => void move(ev, i, -1) },
+      { label: "Move down", icon: "arrow-down", keys: "Alt ↓", disabled: readOnly || i === events.length - 1, run: () => void move(ev, i, 1) },
+      "line",
+      { label: isFolded ? "Unfold" : "Fold", icon: isFolded ? "expand" : "collapse", keys: isFolded ? "→" : "←", run: () => setFolded(ev, !isFolded) },
+      onReveal && { label: "Show in the code", icon: "code", run: () => onReveal(ev.span) },
+      "line",
+      { label: "Delete event", icon: "trash", keys: "Del", danger: true, disabled: readOnly, run: () => void removeEvent(ev) },
+    ]);
+  }
+
+  /** The empty part of the sheet. */
+  function sheetMenu(e: MouseEvent): void {
+    ctx.menu(e, current.label, [
+      { label: "Add an event…", icon: "plus", disabled: readOnly, run: () => footerEl?.querySelector("button")?.click() },
+      events.length > 0 && { label: allFolded ? "Unfold all events" : "Fold all events", icon: allFolded ? "expand" : "collapse", run: foldAll },
+    ]);
+  }
+
   // --- The ⋯ menu of an event --------------------------------------------------------------------
   let menu = $state<string | null>(null);
   const POLICIES = ["drop_if_busy", "cancel_previous", "queue"] as const;
@@ -319,7 +365,7 @@
   <HelpNote topic="sheet" text="Read each event like a sentence: when this happens, do these things. Click any part to change it." />
   {#if error}<p class="notice error" role="alert">{error} <button class="link" aria-label="Dismiss" onclick={() => (error = null)}>×</button></p>{/if}
 
-  <div class="sheet" class:dragging={drag !== null} role="list" aria-label="Events" bind:this={sheetEl}>
+  <div class="sheet" class:dragging={drag !== null} role="list" aria-label="Events" tabindex="-1" bind:this={sheetEl} oncontextmenu={sheetMenu}>
     {#each shown as { ev, i } (ev.node.path)}
       {@const isFolded = folded.has(foldKey(ev))}
       {@const conds = splitConditions(ev.guardSrc ?? "")}
@@ -427,6 +473,8 @@
         data-key={foldKey(ev)}
         aria-label={`Event ${i + 1}: on ${ev.triggerSrc}`}
         onclickcapture={() => onSelect(ev.node.path)}
+        oncontextmenucapture={() => onSelect(ev.node.path)}
+        oncontextmenu={(e) => eventMenu(e, ev, i)}
         onkeydown={(e) => eventKey(e, ev, i)}
       >
         {#if isFolded}
@@ -471,7 +519,7 @@
     {/key}
   {/if}
 
-  <footer class="sheet-footer">
+  <footer class="sheet-footer" bind:this={footerEl}>
     <Step {ctx} what="trigger" title="When should this happen?" help={STEP_HELP.trigger} topic="trigger" class="big" onCommit={addEvent}>+ Event</Step>
   </footer>
 </section>

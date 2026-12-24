@@ -1,7 +1,8 @@
-import type { EditCommand, NodeRef, StationView, ViewModel } from "@gembarq/ir-types/edit";
+import type { EditCommand, NodeRef, Span, StationView, ViewModel } from "@gembarq/ir-types/edit";
 import type { RanSteps } from "../model/ran.js";
 import type { SendStep } from "../model/send.js";
 import type { StmtSlot } from "../model/sheet.js";
+import type { MenuEntry } from "./context-menu.js";
 
 /** What every Event Sheet row needs (one object per sheet, shared down the row tree). */
 export interface SheetCtx {
@@ -21,6 +22,10 @@ export interface SheetCtx {
   /** Deletes a node and offers to bring it back (`what` names it: "the action"). */
   remove(node: NodeRef, what: string): Promise<void>;
   select(path: string): void;
+  /** Shows a right-click menu for the row the event came to (A-67). */
+  menu(e: MouseEvent, title: string, entries: readonly MenuEntry[]): void;
+  /** Shows a place in the code; missing where there is no code view. */
+  readonly reveal: ((span: Span) => void) | undefined;
   /**
    * Opens the window that describes a request (A-49, A-65), and resolves to the request to ask, or
    * `null`. `change`: the request of a step that is there already. Missing where no window can be shown.

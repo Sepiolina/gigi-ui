@@ -3,7 +3,7 @@
   import { FakeHost } from "@gembarq/host-bridge";
   import { pictureUrl } from "@gembarq/mock-sim";
   import type { IrApp } from "@gembarq/ir-types";
-  import type { EditCommand, NodeRef, StationView, ViewModel, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
+  import type { EditCommand, NodeRef, Span, StationView, ViewModel, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
   import { GembarqRuntime } from "@gembarq/runtime-core";
   import { GembarqApp } from "@gembarq/runtime-svelte/svelte";
   import type { DocumentStore } from "../document/store.js";
@@ -30,10 +30,11 @@
     ZOOM_STEPS,
   } from "../model/canvas.js";
   import { eachWidget, pieceTitle, widgetInfo } from "../model/catalog.js";
-  import { eventOf, firstGrid, isBlank, readyPiece, withSpan } from "../model/starters.js";
+  import { eventOf, firstGrid, isBlank, MAIN_TRIGGER, readyPiece, withSpan } from "../model/starters.js";
   import type { ScreenTemplate } from "../model/templates.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
   import { setThemeCommand, themeOf } from "../model/looks.js";
+  import { byKeyboard, openMenu, type MenuEntry, type OpenMenu } from "./context-menu.js";
   import PopButton from "./PopButton.svelte";
   import ThemeGrid from "./ThemeGrid.svelte";
   import BlankScreen from "./BlankScreen.svelte";
@@ -64,7 +65,8 @@
     /** Reads a file of the app, so its pictures show here too (A-56). */
     asset?: ((path: string) => Promise<Uint8Array | null>) | undefined;
     run: (cmd: EditCommand) => Promise<string | null>;
-    onSelect: (path: string) => void;
+    /** `quiet`: only marks it. The Inspector stays shut, so the canvas keeps its size (A-67). */
+    onSelect: (path: string, quiet?: boolean) => void;
     onStation: (name: string) => void;
     /** Opens the screen templates (A-33). */
     onAddScreen?: () => void;
@@ -72,6 +74,12 @@
     onFill?: ((t: ScreenTemplate) => void) | undefined;
     /** Shows the event of a piece, adding it first if there is none (A-53). */
     onEvent?: ((w: WidgetView) => void) | undefined;
+    /** Puts a copy of a piece after it (A-67). */
+    onCopy?: ((w: WidgetView) => void) | undefined;
+    /** Shows a right-click menu (A-67); without it the browser's own opens. */
+    onMenu?: ((m: OpenMenu) => void) | undefined;
+    /** Shows a place in the code. */
+    onReveal?: ((span: Span) => void) | undefined;
     /** The widget list is showing in the left column (A-39). */
     paletteOpen?: boolean;
     /** The toolbar's Widgets button. */
@@ -95,6 +103,9 @@
     onAddScreen,
     onFill,
     onEvent,
+    onCopy,
+    onMenu,
+    onReveal,
     paletteOpen = false,
     onTogglePalette,
     inserter = $bindable(null),
@@ -498,6 +509,14 @@
     void tick().then(() => requestAnimationFrame(measure));
   });
 
+  /** The picked piece is no longer on this screen (an undo took it away): its frame goes with it. */
+  const gone = $derived(!eachWidget(stationView?.widgets ?? []).some((w) => w.node.path === selected));
+  $effect(() => {
+    if (!gone) return;
+    selBox = null;
+    marked = null;
+  });
+
   // ---- pointer interactions ----------------------------------------------------------------
 
   type Pending =
@@ -770,10 +789,73 @@
       else zoomBy(e.key === "-" ? -1 : 1);
       return;
     }
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "d" && selectedWidget && live && onCopy) {
+      e.preventDefault();
+      onCopy(selectedWidget.w);
+      return;
+    }
     if ((e.key === "Delete" || e.key === "Backspace") && selectedWidget && live) {
       e.preventDefault();
       void run({ kind: "delete_node", node: selectedWidget.w.node }).then((err) => (notice = err));
     }
+  }
+
+  // ---- right-click (A-67) --------------------------------------------------------------------
+
+  /** Where a neighbour stands, seen from the piece: pieces run left to right and then down. */
+  function sideOf(w: WidgetView, next: WidgetView | undefined, by: -1 | 1): "left" | "right" | "up" | "down" {
+    const [a, b] = [w, next].map((x) => (x ? elFor(byPath.get(x.node.path)?.id ?? -1)?.getBoundingClientRect() : undefined));
+    const beside = a && b && b.top < a.bottom - 1 && b.bottom > a.top + 1;
+    return beside ? (by < 0 ? "left" : "right") : by < 0 ? "up" : "down";
+  }
+
+  function pieceMenu(w: WidgetView): MenuEntry[] {
+    const s = stationView;
+    const at = s ? widgetParent(s, w.node.path) : null;
+    if (!s || !at) return [];
+    const around = at.parent;
+    const siblings = around?.children ?? s.widgets;
+    const parent = around?.node ?? s.layout ?? s.node;
+    const event = MAIN_TRIGGER[w.kind];
+    const step = (by: -1 | 1): MenuEntry => {
+      const next = siblings[at.index + by];
+      const side = sideOf(w, next, by);
+      return siblings.length > 1 && { label: `Move ${side}`, icon: `arrow-${side}`, disabled: readOnly || !next, run: () => void run({ kind: "move_node", node: w.node, newParent: parent, index: at.index + by }).then((err) => (notice = err)) };
+    };
+    return [
+      event && onEvent && { label: event.label, icon: "events", disabled: readOnly, run: () => onEvent(w) },
+      "line",
+      onCopy && { label: "Make a copy", icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => onCopy(w) },
+      step(-1),
+      step(1),
+      "line",
+      around && { label: `Pick the ${widgetInfo(around.kind).label.toLowerCase()} around it`, icon: "layout", run: () => onSelect(around.node.path) },
+      onReveal && { label: "Show in the code", icon: "code", run: () => onReveal(w.span) },
+      "line",
+      { label: "Remove it", icon: "trash", keys: "Del", danger: true, disabled: readOnly, run: () => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err)) },
+    ];
+  }
+
+  function onContextMenu(e: MouseEvent): void {
+    if (!onMenu) return;
+    const from = e.target as Element;
+    const el = from.closest<HTMLElement>("[data-widget-id]");
+    // The menu key and the bar on the picked piece are for that piece; elsewhere the pointer says which.
+    const w = byKeyboard(e) || from.closest(".quick-bar, .sel-box") ? barWidget : el ? idMap.get(Number(el.dataset["widgetId"])) : undefined;
+    const box = w ? elFor(byPath.get(w.node.path)?.id ?? -1) : null;
+    const m = w
+      ? openMenu(e, pieceTitle(w), pieceMenu(w), box ?? stageEl, frameEl?.contains(from))
+      : openMenu(e, station, [
+          onTogglePalette && !paletteOpen && { label: "Add a widget…", icon: "plus", disabled: readOnly, run: onTogglePalette },
+          onAddScreen && { label: "Add a screen…", icon: "station", disabled: readOnly, run: onAddScreen },
+          "line",
+          { label: "Fit the screen to the window", icon: "fit", keys: "Ctrl 0", disabled: zoom === "fit", run: () => (zoom = "fit") },
+          { label: "See it on every screen size", icon: "screens", disabled: !runtime, run: () => (allScreens = true) },
+        ], stageEl);
+    if (!m) return;
+    if (w && w.node.path !== selected) onSelect(w.node.path, true);
+    // The keys work on the stage, so it gets the focus back, not the piece.
+    onMenu({ ...m, on: stageEl ?? null });
   }
 
   const appTheme = $derived(themeOf(view.app?.theme));
@@ -872,6 +954,7 @@
       aria-label="Canvas"
       onkeydown={onKeydown}
       onpointerdowncapture={onStagePointerDown}
+      oncontextmenu={onContextMenu}
       onpointerenter={() => (overStage = true)}
       onpointerleave={() => (overStage = false)}
     >

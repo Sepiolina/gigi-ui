@@ -24,7 +24,7 @@
   import { policyWords, widgetInfo } from "../model/catalog.js";
   import { suggestIn } from "../model/complete.js";
   import { triggerLook } from "../model/look.js";
-  import type { ConnectTarget } from "./ConnectDialog.svelte";
+  import type { ConnectTarget } from "./connect-target.js";
   import ConnectionPanel, { type ConnectionTool } from "./ConnectionPanel.svelte";
   import FieldEditor from "./FieldEditor.svelte";
   import HelpTip from "./HelpTip.svelte";
