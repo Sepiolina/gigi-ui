@@ -62,6 +62,7 @@
   import RecordDialog from "./RecordDialog.svelte";
   import TestRequestDialog from "./TestRequestDialog.svelte";
   import type { RecordedCall } from "../preview/call-detail.js";
+  import type { SendStep } from "../model/send.js";
   import ConnectDialog, { type Connected, type ConnectTarget } from "./ConnectDialog.svelte";
   import { AssetShelf, setAssetShelf } from "./asset-shelf.svelte.js";
   import { setProblemsCtx } from "./problems-ctx.js";
@@ -376,13 +377,15 @@
 
   // --- Server connections (A-49) ----------------------------------------------------------------
   /** The connection forms on screen; `resolve` when an action list waits for the request. */
-  let connecting = $state.raw<{ target: ConnectTarget; resolve?: (made: Connected | null) => void } | null>(null);
+  let connecting = $state.raw<{ target: ConnectTarget; sheet?: { locals: readonly string[] | null }; resolve?: (made: Connected | null) => void } | null>(null);
 
-  function connectFromSheet(): Promise<{ api: string; endpoint: string } | null> {
+  /** The request window for a step in the Event Sheet: a new request, or the one it sends (A-65). */
+  function connectFromSheet(station: StationView | null, change?: { api: string; endpoint: string }): Promise<{ api: string; endpoint: string; step?: SendStep } | null> {
     return new Promise((resolve) => {
       connecting = {
-        target: view?.apis.length ? { kind: "request" } : { kind: "server" },
-        resolve: (made) => resolve(made?.endpoint ? { api: made.api, endpoint: made.endpoint } : null),
+        target: { kind: "request", ...change },
+        ...(change ? {} : { sheet: { locals: station ? station.locals.map((f) => f.name) : null } }),
+        resolve: (made) => resolve(made?.endpoint ? { api: made.api, endpoint: made.endpoint, ...(made.step ? { step: made.step } : {}) } : null),
       };
     });
   }
@@ -1245,12 +1248,6 @@
       case "show-preview":
         if (needDoc()) showPane(a.slice(5) as "layout" | "events" | "diagrams" | "preview");
         break;
-      case "connect-server":
-        if (needDoc()) {
-          if (readOnly) notice = { kind: "error", text: "Fix the errors in Problems first." };
-          else connecting = { target: { kind: "server" } };
-        }
-        break;
       case "show-code":
         if (needDoc() && viewMode === "design") setViewMode("split");
         break;
@@ -1563,7 +1560,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet bind:ask={askActions} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={connectFromSheet} {ran} onScope={(sc) => {
+            <EventSheet bind:ask={askActions} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={(change) => connectFromSheet(view?.stations.find((x) => `station:${x.name}` === shownScope) ?? null, change)} {ran} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />
@@ -1828,25 +1825,28 @@
     />
   {/if}
   {#if connecting && view}
-    <ConnectDialog
-      {view}
-      target={connecting.target}
-      run={async (cmd) => {
-        const err = await run(cmd);
-        await store?.settled();
-        return err;
-      }}
-      onSample={useSample}
-      onTry={canTest && !untitled ? (api, endpoint, use) => (testing = { api, endpoint, use }) : undefined}
-      onImport={connecting.resolve
-        ? undefined
-        : (api) => {
-            connecting = null;
-            importing = api;
-          }}
-      finish={connecting.resolve ? "Add to the event" : "Add request"}
-      onDone={connected}
-    />
+    <!-- A window that is still fading out must not be reused for the next request. -->
+    {#key connecting}
+      <ConnectDialog
+        {view}
+        target={connecting.target}
+        run={async (cmd) => {
+          const err = await run(cmd);
+          await store?.settled();
+          return err;
+        }}
+        onSample={useSample}
+        onTry={canTest && !untitled ? (api, endpoint, use) => (testing = { api, endpoint, use }) : undefined}
+        onImport={connecting.resolve
+          ? undefined
+          : (api) => {
+              connecting = null;
+              importing = api;
+            }}
+        sheet={connecting.sheet}
+        onDone={connected}
+      />
+    {/key}
   {/if}
   {#if importing && view}
     {@const api = view.apis.find((a) => a.name === importing)}

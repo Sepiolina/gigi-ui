@@ -1423,6 +1423,9 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 .dg-svg.official .dg-node:focus-visible .dg-shape,
 .dg-svg.official .dg-node.selected .dg-shape { stroke: var(--st-accent); stroke-width: 2.5; }
 .dg-svg.official .dg-node.selected .dg-shape { fill: var(--st-accent-soft); }
+/* What moves the app on (A-65): words on the arrow between two screens. */
+.dg-svg .dg-node.shape-move:not(.selected) .dg-shape { fill: var(--st-stage); }
+.dg-svg .dg-node.shape-move:not(.selected, :hover, :focus-visible) .dg-shape { stroke: none; }
 .dg-status { display: flex; align-items: center; gap: 12px; min-height: 36px; padding: 4px 10px; border-top: 1px solid var(--st-border); font-size: 12px; }
 .dg-sel { flex: 1; display: flex; align-items: baseline; gap: 10px; min-width: 0; }
 .dg-sel b { font-weight: 600; white-space: nowrap; }
@@ -1480,6 +1483,19 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .modal.connect .sample-found > p:first-child { display: flex; gap: 6px; align-items: center; color: var(--st-fg); }
 .modal.connect .sample-found ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; }
 .step-panel.connecting { visibility: hidden; }
+/* The request window (A-65). */
+.modal.connect .address-row { display: grid; grid-template-columns: 148px 1fr; gap: 10px; }
+.modal.connect .address-row :is(input, select) { height: 32px; margin: 0; }
+.modal.connect textarea.sample[rows="3"] { min-height: 58px; }
+.modal.connect fieldset.content { display: flex; flex-direction: column; gap: 6px; }
+.modal.connect fieldset.chips { flex-direction: row; }
+.modal.connect .chips label { flex: none; flex-direction: row; width: auto; color: var(--st-fg); }
+.modal.connect .new-server { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--st-border-strong); border-radius: var(--st-r); }
+.modal.connect .new-server legend { padding: 0 4px; }
+.modal.connect .suggestion { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; padding: 6px 10px; border-radius: var(--st-r); background: var(--st-accent-softer); font-size: 12.5px; }
+.modal.connect .more-toggle { align-self: flex-start; display: inline-flex; align-items: center; gap: 4px; padding: 0; }
+.modal.connect .more { display: flex; flex-direction: column; gap: 10px; }
+.step-panel .change-request { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; }
 .inspector .facts.words dd { font-family: inherit; }
 .inspector .request-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .inspector .request-list button { width: 100%; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; padding: 6px 10px; text-align: left; font-size: 12px; }
@@ -1503,10 +1519,10 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .answer-for { font-size: 13px; }
 .picker > footer[hidden] { display: none; }
 .new-field { display: flex; flex-direction: column; gap: 10px; overflow: auto; padding: 2px; }
-.new-field .chips { border: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.new-field .chips legend { font-size: 11.5px; padding: 0; margin-bottom: 4px; }
-.new-field .chips label { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--st-border-strong); border-radius: 15px; cursor: pointer; }
-.new-field .chips label.on { border-color: var(--st-accent); background: var(--st-accent-softer); }
+:is(.new-field, .modal.connect) .chips { border: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
+:is(.new-field, .modal.connect) .chips legend { font-size: 11.5px; padding: 0; margin-bottom: 4px; }
+:is(.new-field, .modal.connect) .chips label { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 12px; border: 1px solid var(--st-border-strong); border-radius: 15px; cursor: pointer; }
+:is(.new-field, .modal.connect) .chips label.on { border-color: var(--st-accent); background: var(--st-accent-softer); }
 .trace-viewer .row .detail.call-link { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
 .call-details { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 4px 24px; margin: 4px 0 10px 82px; padding: 10px 14px; border: 1px solid var(--st-border); border-radius: var(--st-r); background: var(--st-panel); font: 12.5px/1.5 var(--st-font); }
 .call-details h4 { margin: 0 0 4px; font-size: 12px; }

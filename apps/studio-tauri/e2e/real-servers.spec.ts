@@ -182,8 +182,8 @@ test("tries a request, goes live, keeps the answer and imports requests", async 
 
   // --- A new request described by a real answer ---
   await inspector.getByRole("button", { name: "Add a request" }).click();
-  const request = page.getByRole("dialog", { name: "Describe a request" });
-  await request.getByLabel("Path", { exact: true }).fill("/stations");
+  const request = page.getByRole("dialog", { name: "Send a request" });
+  await request.getByLabel("Address").fill("/stations");
   await page.evaluate(() => ((window as Win).__gembarqHost.liveAnswers["Mes.stations"] = { ok: true, status: 200, headers: {}, body: [{ stationNo: 4 }] }));
   await request.getByRole("button", { name: "Get one from a test server…" }).click();
   const ask = page.getByRole("dialog", { name: "Try “stations”" });

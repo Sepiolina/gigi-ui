@@ -30,6 +30,7 @@
     end: "End",
     screen: "Screen",
     event: "Trigger",
+    move: "Trigger",
     action: "Action",
     call: "API call",
     decision: "Decision",
@@ -124,7 +125,7 @@
     {/each}
     {#each layout.edges as e, i (i)}
       <g class="dg-edge" class:dashed={e.dashed} class:hot={selected !== null && (e.from === selected || e.to === selected)}>
-        <path d={edgePath(e.points, layout.official ? 0 : 6)} marker-end="url(#{uid}-arrow)" />
+        <path d={edgePath(e.points, layout.official ? 0 : 6)} marker-end={e.plain ? undefined : `url(#${uid}-arrow)`} />
         {#if e.labelAt && e.label}
           <rect class="dg-edge-label-bg" x={e.labelAt.x} y={e.labelAt.y} width={e.labelAt.w} height={e.labelAt.h} rx="3" />
           <text class="dg-edge-label" x={e.labelAt.x + e.labelAt.w / 2} y={e.labelAt.y + e.labelAt.h - 4}>{e.label}</text>

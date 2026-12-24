@@ -91,6 +91,11 @@ fn mes_app_map_follows_the_screens() {
         "{e:?}"
     );
     assert!(e.iter().any(|x| x.starts_with("Any screen -> ")), "{e:?}");
+    // The key is in one arm of a `match`: the map says which one leaves the screen.
+    assert!(
+        e.contains(&"When Escape is pressed -> Sign in (Login)".to_string()),
+        "{e:?}"
+    );
 }
 
 #[test]

@@ -35,6 +35,8 @@ export interface PlacedEdge {
   dashed: boolean;
   points: Point[];
   labelAt: { x: number; y: number; w: number; h: number } | null;
+  /** Drawn without an arrowhead: the line goes on behind a text. */
+  readonly plain?: boolean;
 }
 
 /** A swimlane band. */
@@ -113,6 +115,8 @@ export function nodeSize(shape: string, lines: string[]): { w: number; h: number
 
 /** Number of nodes inside each group (directly or through nested groups). */
 export function groupSizes(d: Diagram): Map<string, number> {
+  // The app map is small and only makes sense as a whole: nothing in it folds.
+  if (d.kind === "map") return new Map();
   const parent = new Map<string, string>();
   for (const n of d.nodes) if (n.group) parent.set(n.id, n.group);
   const sizes = new Map<string, number>();
@@ -188,6 +192,7 @@ function officialShapePath(shape: string, w: number, h: number): string | null {
       return `M0 0H${w}V${h}H0ZM9 0V${h}M${w - 9} 0V${h}`;
     case "start":
     case "end":
+    case "move":
       return null;
     default:
       return `M0 0H${w}V${h}H0Z`;
@@ -326,6 +331,7 @@ export async function layoutDiagram(d: Diagram, hidden: ReadonlyMap<string, numb
   });
   if ((d.lanes ?? []).length > 0) return { ...laneLayout(d, sized), official };
   if (d.kind === "input") return { ...chainLayout(d, sized), official };
+  if (d.kind === "map") return { ...(await mapLayout(d, sized)), official };
   const ports = official ? officialPorts(d, sized) : null;
   const graph: ElkNode = {
     id: "root",
@@ -396,6 +402,93 @@ export async function layoutDiagram(d: Diagram, hidden: ReadonlyMap<string, numb
     gutter: 0,
     official,
   };
+}
+
+/**
+ * The app map (A-65): Start on the left, then the screens by how many moves they are away from it.
+ * What makes the app move stands on the arrow between two screens. ELK gets every arrow pointing
+ * to the right, so a way back runs straight back between its two screens instead of around the map.
+ */
+async function mapLayout(d: Diagram, nodes: PlacedNode[]): Promise<DiagramLayout> {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  // What makes the app move is a text on the arrow, not one more box between the screens.
+  for (const n of nodes) {
+    if (n.shape !== "event") continue;
+    n.shape = "move";
+    n.lines = wrapLabel(n.label, 30);
+    n.w = Math.max(...n.lines.map((l) => l.length)) * CHAR_W + 16;
+    n.h = n.lines.length * LINE_H + 8;
+  }
+  const known = d.edges.filter((e) => byId.has(e.from) && byId.has(e.to));
+  const outOf = (id: string): string[] => known.filter((e) => e.from === id).map((e) => e.to);
+  // How far each box is from Start, then from "Any screen"; screens nothing leads to come last.
+  const far = new Map<string, number>();
+  const walk = (from: string, at: number): void => {
+    far.set(from, at);
+    for (const queue = [from]; queue.length > 0; ) {
+      const id = queue.shift()!;
+      for (const to of outOf(id)) {
+        if (far.has(to)) continue;
+        far.set(to, far.get(id)! + 1);
+        queue.push(to);
+      }
+    }
+  };
+  for (const n of nodes) if (n.shape === "start") walk(n.id, 0);
+  for (const n of nodes) if (n.shape === "note" && !far.has(n.id)) walk(n.id, 0);
+  for (const n of nodes) if (n.shape === "screen" && !far.has(n.id)) walk(n.id, Math.max(1, ...far.values()) + 1);
+  const order = new Map(nodes.map((n, i) => [n.id, i]));
+  const after = (a: string, b: string): boolean => (far.get(a) ?? 0) - (far.get(b) ?? 0) > 0 || (far.get(a) === far.get(b) && order.get(a)! > order.get(b)!);
+  /** Whether the arrow is a way back, or into another screen just as far: ELK sees it turned round. */
+  const backs = new Set<string>();
+  const turned = known.map((e) => {
+    const event = byId.get(e.from)!.shape === "move" ? e.from : byId.get(e.to)!.shape === "move" ? e.to : null;
+    if (!event) return after(e.from, e.to);
+    const owner = known.find((x) => x.to === event)?.from ?? event;
+    const targets = outOf(event).filter((t) => t !== owner);
+    // The event stands on the side of its screen that most of its arrows go to.
+    const back = targets.length > 0 && targets.every((t) => after(owner, t));
+    if (back) backs.add(event);
+    if (e.to === event) return back;
+    return e.to === owner ? !back : after(owner, e.to);
+  });
+  // Top to bottom: the way on, the way back, and what works on any screen.
+  const anywhere = new Set(nodes.filter((n) => n.shape === "note").flatMap((n) => [n.id, ...outOf(n.id)]));
+  const rank = (n: PlacedNode): number => (n.shape === "start" ? -1 : anywhere.has(n.id) ? 1e6 : n.shape === "move" ? (backs.has(n.id) ? 2e5 : 1e5) : (far.get(n.id) ?? 0));
+  const graph: ElkNode = {
+    id: "root",
+    layoutOptions: {
+      "elk.algorithm": "layered",
+      "elk.direction": "RIGHT",
+      "elk.edgeRouting": "ORTHOGONAL",
+      "elk.spacing.nodeNode": "32",
+      "elk.spacing.edgeNode": "20",
+      "elk.layered.spacing.nodeNodeBetweenLayers": "56",
+      "elk.layered.spacing.edgeNodeBetweenLayers": "24",
+      "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
+      "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
+      "elk.layered.nodePlacement.favorStraightEdges": "true",
+      "elk.padding": `[top=${MARGIN},left=${MARGIN},bottom=${MARGIN},right=${MARGIN}]`,
+    },
+    children: [...nodes].sort((a, b) => rank(a) - rank(b) || order.get(a.id)! - order.get(b.id)!).map((n) => ({
+      id: n.id,
+      width: n.w,
+      height: n.h,
+      ...(n.shape === "start" || n.shape === "note" ? { layoutOptions: { "elk.layered.layering.layerConstraint": "FIRST" } } : {}),
+    })),
+    edges: known.map((e, i) => ({ id: `e${i}`, sources: [turned[i] ? e.to : e.from], targets: [turned[i] ? e.from : e.to], labels: [] })),
+  };
+  const out = await (await loadElk()).layout(graph);
+  for (const c of out.children ?? []) {
+    const n = byId.get(c.id);
+    if (n) [n.x, n.y] = [c.x ?? 0, c.y ?? 0];
+  }
+  const edges = known.map((e, i): PlacedEdge => {
+    const s = out.edges?.find((x) => x.id === `e${i}`)?.sections?.[0];
+    const points = s ? [s.startPoint, ...(s.bendPoints ?? []), s.endPoint] : [];
+    return { from: e.from, to: e.to, label: null, dashed: e.style === "dashed", points: turned[i] ? points.reverse() : points, labelAt: null, plain: byId.get(e.to)!.shape === "move" };
+  });
+  return { width: out.width ?? 0, height: out.height ?? 0, nodes, edges, lanes: [], gutter: 0 };
 }
 
 /** Edge labels that leave a decision (or a loop) by its side corner in the official style. */
@@ -745,7 +838,7 @@ export function diagramSvg(l: DiagramLayout, title: string): string {
     );
   });
   for (const e of l.edges) {
-    out.push(`<path d="${edgePath(e.points, official ? 0 : 6)}" fill="none" stroke="${line}" stroke-width="${official ? 1.2 : 1.4}"${e.dashed ? ' stroke-dasharray="5 4"' : ""} marker-end="url(#arrow)"/>`);
+    out.push(`<path d="${edgePath(e.points, official ? 0 : 6)}" fill="none" stroke="${line}" stroke-width="${official ? 1.2 : 1.4}"${e.dashed ? ' stroke-dasharray="5 4"' : ""}${e.plain ? "" : ' marker-end="url(#arrow)"'}/>`);
     if (e.labelAt && e.label) {
       const { x, y, w, h } = e.labelAt;
       out.push(
@@ -759,7 +852,7 @@ export function diagramSvg(l: DiagramLayout, title: string): string {
   for (const n of l.nodes) {
     const fill = official ? OFFICIAL_EXPORT.fill : (EXPORT.fill[n.shape] ?? EXPORT.fill["action"]);
     out.push(`<g transform="translate(${round(n.x)} ${round(n.y)})">`);
-    out.push(`<path d="${shapePath(n.shape, n.w, n.h, official)}" fill="${fill}" stroke="${line}" stroke-width="1.2"/>`);
+    out.push(`<path d="${shapePath(n.shape, n.w, n.h, official)}" fill="${n.shape === "move" ? EXPORT.bg : fill}" stroke="${n.shape === "move" ? "none" : line}" stroke-width="1.2"/>`);
     out.push(...labelSvg(n, official).map((t) => `<text x="${t.x}" y="${t.y}" text-anchor="middle" fill="${official ? OFFICIAL_EXPORT.text : EXPORT.text}">${xml(t.text)}</text>`));
     if (n.hidden > 0) out.push(`<text x="${n.w - 6}" y="-4" text-anchor="end" fill="${EXPORT.muted}" font-size="10">+${n.hidden} folded</text>`);
     out.push(`</g>`);

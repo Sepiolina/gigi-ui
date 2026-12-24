@@ -52,6 +52,7 @@ test("the request form takes the names of the server", async ({ page }) => {
   const change = page.getByRole("dialog", { name: "Change the request “orders”" });
   await expect(change.getByLabel("Value 4 name on the server")).toHaveValue("pageSize");
   await change.getByLabel("Value 4 name on the server").fill("per_page");
+  await change.getByRole("button", { name: "More options" }).click();
   await change.getByRole("button", { name: "Add a header" }).click();
   await change.getByLabel("Header 1 name on the server").fill("Authorization");
   await change.getByRole("button", { name: "Save" }).click();
@@ -64,15 +65,15 @@ test("the request form takes the names of the server", async ({ page }) => {
 
   await page.getByRole("tree").getByRole("button", { name: /^OrderServer/ }).click();
   await inspector.getByRole("button", { name: "Add a request" }).click();
-  const add = page.getByRole("dialog", { name: "Describe a request" });
-  await add.getByLabel("What it does").selectOption("PATCH");
-  await add.getByLabel("Path", { exact: true }).fill("/orders/{id}/notes");
+  const add = page.getByRole("dialog", { name: "Send a request" });
+  await add.getByLabel("Method").selectOption("PATCH");
+  await add.getByLabel("Address").fill("/orders/{id}/notes");
+  await add.getByRole("button", { name: "More options" }).click();
   await add.getByRole("button", { name: "Add a header" }).click();
   await add.getByLabel("Header 1 name on the server").fill("If-Match");
   await add.getByLabel("Header 1 kind").selectOption({ label: "Whole number" });
-  await expect(add.getByLabel("Leave out empty fields")).toBeChecked();
   await add.getByLabel("Example of what is sent (JSON)").fill('{ "note": "x", "printLabel": true }');
-  await add.getByLabel("What the server answers").selectOption("none");
+  await expect(add.getByLabel("Leave out empty fields")).toBeChecked();
   if (shots) await add.screenshot({ path: `${shots}/04-change-part.png` });
   await add.getByRole("button", { name: "Add request" }).click();
   await expect(add).toBeHidden();

@@ -429,7 +429,9 @@
         {/if}
       {:else}
         <span class="dg-legend" aria-label="Legend">
-          {#if layout?.official}
+          {#if full?.kind === "map"}
+          <span>Each box is a screen. The words on an arrow say what takes the operator to the next one.</span>
+          {:else if layout?.official}
           <span><i class="sw sw-official sw-diamond"></i>Question: Yes goes down, No goes right</span>
           <span><i class="sw sw-official"></i>Step</span>
           <span><i class="sw sw-official sw-terminal"></i>Start / End</span>
