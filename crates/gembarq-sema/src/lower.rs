@@ -406,7 +406,7 @@ impl Lowerer {
                     v.extend(names_of(&i.widgets));
                     v.extend(names_of(&i.labels));
                 }
-                v.extend(builtins::BUILTIN_FUNCTIONS.iter().map(|s| (*s).to_string()));
+                v.extend(builtins::builtin_functions().map(str::to_string));
                 v
             } else {
                 continue;
@@ -1780,6 +1780,16 @@ impl Lowerer {
                     callee_env.init_mode = InitMode::Normal;
                 }
                 let callee = self.lower_opt_expr(c.callee(), range, callee_env);
+                // A widget or an event called `find` has nothing to call either.
+                if let ExprKind::Symbol(ResolvedSymbol::Widget(_) | ResolvedSymbol::EventLabel(..)) =
+                    self.hir.exprs[callee].kind
+                    && let Some(Expr::Ident(id)) = c.callee()
+                    && let Some(tok) = id.name()
+                    && builtins::is_builtin_function(tok.text())
+                {
+                    self.hir.exprs[callee].kind =
+                        ExprKind::Symbol(ResolvedSymbol::BuiltinFunction(tok.text().to_string()));
+                }
                 let args = c
                     .arg_list()
                     .map(|al| al.args().map(|a| self.lower_expr(&a, env)).collect())

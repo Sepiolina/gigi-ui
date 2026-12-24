@@ -147,10 +147,10 @@ jobs:
           node-version-file: ".node-version"
 
       - name: Check formatting of example apps
-        run: cargo run -p gembarq-c -- fmt --check examples/mes_station_rest.gembarq examples/tool_batch_processor.gembarq examples/guided_entry.gembarq examples/torque_log.gembarq examples/packing_alerts.gembarq examples/log_files.gembarq examples/work_instructions/work_instructions.gembarq
+        run: cargo run -p gembarq-c -- fmt --check examples/mes_station_rest.gembarq examples/tool_batch_processor.gembarq examples/guided_entry.gembarq examples/torque_log.gembarq examples/packing_alerts.gembarq examples/log_files.gembarq examples/report_reader.gembarq examples/work_instructions/work_instructions.gembarq
 
       - name: Type-check and verify example apps (0 errors, 0 warnings)
-        run: cargo run -p gembarq-c -- check --deny-warnings examples/mes_station_rest.gembarq examples/tool_batch_processor.gembarq examples/guided_entry.gembarq examples/torque_log.gembarq examples/packing_alerts.gembarq examples/log_files.gembarq examples/work_instructions/work_instructions.gembarq
+        run: cargo run -p gembarq-c -- check --deny-warnings examples/mes_station_rest.gembarq examples/tool_batch_processor.gembarq examples/guided_entry.gembarq examples/torque_log.gembarq examples/packing_alerts.gembarq examples/log_files.gembarq examples/report_reader.gembarq examples/work_instructions/work_instructions.gembarq
 
       - name: Build reference apps and assert cross-OS IR digest parity
         run: node scripts/check-example-digests.mjs
@@ -161,7 +161,7 @@ jobs:
           set -euo pipefail
           out="${RUNNER_TEMP}/pkg"
           cargo run -q -p gembarq-c -- keygen --out-dir "$out/keys" --name ci
-          for app in mes_station_rest tool_batch_processor guided_entry torque_log packing_alerts log_files work_instructions/work_instructions; do
+          for app in mes_station_rest tool_batch_processor guided_entry torque_log packing_alerts log_files report_reader work_instructions/work_instructions; do
             pkg="$out/$(basename "$app").gembarq.pkg"
             cargo run -q -p gembarq-c -- pack --deny-warnings --sequence 1 --key "$out/keys/ci.ed25519" --out "$pkg" "examples/$app.gembarq"
             cargo run -q -p gembarq-c -- verify --trusted-keys "$out/keys/ci.trusted_keys.toml" "$pkg"

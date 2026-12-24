@@ -16,6 +16,8 @@ const RAW_WIDGETS: &str = include_str!("../descriptors/widgets.json");
 
 const RAW_TRIGGER_WORDS: &str = include_str!("../descriptors/trigger-words.json");
 
+const RAW_FUNCTIONS: &str = include_str!("../descriptors/functions.json");
+
 const RAW_THEMES: &str = include_str!("../descriptors/themes.json");
 
 /// The look of an app that names no theme (or one this version does not know).
@@ -261,6 +263,57 @@ struct ThemeCatalogFile {
     themes: Vec<ThemeDescriptor>,
 }
 
+/// One argument of a function (A-62).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FunctionParam {
+    /// Name shown to authors.
+    pub name: String,
+    /// Type signature string. `Pattern` is a text pattern written in place, `Any` a text, list
+    /// or map, and `Number` an `Int` or `Float`.
+    pub ty: String,
+    /// What Studio writes when the function is picked, as `.gembarq` source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sample: Option<String>,
+}
+
+/// How a call reads in plain words; `{0}` is the first argument (A-62).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FunctionWords {
+    /// A yes-or-no function as a statement: `{0} contains {1}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub says: Option<String>,
+    /// The same as a question: `does {0} contain {1}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub asks: Option<String>,
+    /// Any other function as a thing: `the part of {0} that fits {1}`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub names: Option<String>,
+}
+
+/// A function that expressions can call (A-62): `len`, `contains`, `find`, …
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FunctionDescriptor {
+    /// Name written in the app file.
+    pub name: String,
+    /// Ordered arguments.
+    pub args: Vec<FunctionParam>,
+    /// Type signature string of the answer.
+    pub return_ty: String,
+    /// One line of help.
+    pub doc: String,
+    /// The call in plain words, for functions that conditions use.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub words: Option<FunctionWords>,
+    /// What the Instancer must be able to do for it; empty for functions every version knows.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub host_capabilities: Vec<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+struct FunctionCatalogFile {
+    functions: Vec<FunctionDescriptor>,
+}
+
 /// Serializable snapshot of the full built-in descriptor registry (exported to TS and WASM).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct DescriptorCatalog {
@@ -275,6 +328,8 @@ pub struct DescriptorCatalog {
     /// A widget or behavior trigger in plain words, keyed by trigger name (A-42):
     /// `click` → `When {name} is pressed`, where `{name}` is the thing's noun.
     pub trigger_words: BTreeMap<String, String>,
+    /// Functions that expressions can call, in the order Studio lists them (A-62).
+    pub functions: Vec<FunctionDescriptor>,
     /// Looks an app can choose, in the order Studio shows them (A-55).
     pub themes: Vec<ThemeDescriptor>,
     /// Tone colours for dark and for light themes, keyed by lower-case tone name (A-55).
@@ -289,6 +344,7 @@ pub struct DescriptorRegistry {
     widgets: BTreeMap<String, WidgetDescriptor>,
     common_widget_props: BTreeMap<String, PropDescriptor>,
     trigger_words: BTreeMap<String, String>,
+    functions: Vec<FunctionDescriptor>,
     themes: Vec<ThemeDescriptor>,
     tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
 }
@@ -332,6 +388,9 @@ impl DescriptorRegistry {
             common_widget_props: catalog.common_props,
             trigger_words: serde_json::from_str(RAW_TRIGGER_WORDS)
                 .expect("valid embedded trigger-words.json"),
+            functions: serde_json::from_str::<FunctionCatalogFile>(RAW_FUNCTIONS)
+                .expect("valid embedded functions.json")
+                .functions,
             themes: looks.themes,
             tones: looks.tones,
         }
@@ -393,9 +452,22 @@ impl DescriptorRegistry {
             common_widget_props: self.common_widget_props.clone(),
             widgets: self.widgets.clone(),
             trigger_words: self.trigger_words.clone(),
+            functions: self.functions.clone(),
             themes: self.themes.clone(),
             tones: self.tones.clone(),
         }
+    }
+
+    /// Functions that expressions can call, in the order Studio lists them (A-62).
+    #[must_use]
+    pub fn functions(&self) -> &[FunctionDescriptor] {
+        &self.functions
+    }
+
+    /// Looks up a function by name (`len`, `find`, …).
+    #[must_use]
+    pub fn function(&self, name: &str) -> Option<&FunctionDescriptor> {
+        self.functions.iter().find(|f| f.name == name)
     }
 
     /// The looks an app can choose, in the order Studio shows them (A-55).
@@ -451,6 +523,25 @@ mod tests {
                 reg.trigger_words(trigger).is_some(),
                 "add `{trigger}` to descriptors/trigger-words.json"
             );
+        }
+    }
+
+    #[test]
+    fn functions_are_complete() {
+        let reg = DescriptorRegistry::builtin();
+        for f in reg.functions() {
+            assert_eq!(reg.function(&f.name), Some(f), "{} is listed twice", f.name);
+            assert!(f.doc.ends_with('.'), "{}: the help is a sentence", f.name);
+            let words = f.words.clone().unwrap_or_default();
+            // A condition needs both forms; anything else is a thing.
+            let yes_no = f.return_ty == "Bool";
+            assert_eq!(words.says.is_some(), yes_no, "{}", f.name);
+            assert_eq!(words.asks.is_some(), yes_no, "{}", f.name);
+            for w in [words.says, words.asks, words.names].into_iter().flatten() {
+                for i in 0..f.args.len() {
+                    assert!(w.contains(&format!("{{{i}}}")), "{}: {w}", f.name);
+                }
+            }
         }
     }
 

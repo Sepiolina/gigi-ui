@@ -7,6 +7,7 @@ import type {
   IrScopeRef,
 } from "@gembarq/ir-types";
 import type { Clock } from "./clock.js";
+import { textFunction } from "./text-tools.js";
 import {
   assertSafeInt,
   deepEqual,
@@ -483,6 +484,8 @@ function evalBuiltin(name: string, args: readonly RuntimeValue[], clock: Clock):
       return typeof args[0] === "number" ? Math.abs(args[0]) : 0;
     case "round":
       return typeof args[0] === "number" ? Math.round(args[0]) : 0;
+    case "trunc":
+      return typeof args[0] === "number" ? Math.trunc(args[0]) : 0;
     case "floor":
       return typeof args[0] === "number" ? Math.floor(args[0]) : 0;
     case "ceil":
@@ -529,7 +532,10 @@ function evalBuiltin(name: string, args: readonly RuntimeValue[], clock: Clock):
       return typeof args[0] === "boolean" ? args[0] : null;
     case "json.as_list":
       return Array.isArray(args[0]) ? args[0] : null;
-    default:
-      throw new RuntimeFault("unknown_builtin", `Unknown built-in function '${name}'`);
+    default: {
+      const v = textFunction(name, args);
+      if (v === undefined) throw new RuntimeFault("unknown_builtin", `Unknown built-in function '${name}'`);
+      return v;
+    }
   }
 }

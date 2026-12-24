@@ -12,10 +12,13 @@ export * from "./engine.js";
 export type { RunStep } from "./engine-state.js";
 export * from "./eval.js";
 export * from "./logger.js";
+export { patternOf, patternProblem, Pattern, type Hit } from "./pattern.js";
 export * from "./sample.js";
 export * from "./signal.js";
+export * from "./text-tools.js";
 export * from "./trace.js";
 export * from "./value.js";
+export { WordFinder, wordFinder } from "./word-finder.js";
 
 /** Runtime engine diagnostic metadata. */
 export interface RuntimeStatus {

@@ -166,11 +166,8 @@ export function cellValue(raw: string, ty: IrTy, ir: IrApp, separator = ","): Ru
       return raw;
     case "int":
     case "float": {
-      // `5,1` is 5.1 where commas do not separate the columns.
-      const text = separator !== "," && /^[+-]?\d+,\d+$/.test(raw) ? raw.replace(",", ".") : raw;
-      if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(text)) return undefined;
-      const n = Number(text);
-      return t.k === "int" && !Number.isSafeInteger(n) ? undefined : Number.isFinite(n) ? n : undefined;
+      const n = readNumber(raw, separator !== ",");
+      return t.k === "int" && !Number.isSafeInteger(n) ? undefined : n;
     }
     case "bool": {
       const word = raw.toLowerCase();
@@ -178,7 +175,7 @@ export function cellValue(raw: string, ty: IrTy, ir: IrApp, separator = ","): Ru
       return ["false", "no", "0"].includes(word) ? false : undefined;
     }
     case "timestamp":
-      return cellTime(raw);
+      return readTime(raw);
     case "enum": {
       const word = raw.toLowerCase();
       const variants = ir.enums[t.id]?.variants ?? [];
@@ -191,8 +188,16 @@ export function cellValue(raw: string, ty: IrTy, ir: IrApp, separator = ","): Ru
   }
 }
 
-/** Year first, as most equipment writes it; without a zone it is the PC's own time. */
-function cellTime(raw: string): string | undefined {
+/** The number a text holds. `comma`: `5,1` is 5.1, as much equipment writes it. */
+export function readNumber(raw: string, comma: boolean): number | undefined {
+  const text = comma && /^[+-]?\d+,\d+$/.test(raw) ? raw.replace(",", ".") : raw;
+  if (!/^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/.test(text)) return undefined;
+  const n = Number(text);
+  return Number.isFinite(n) ? n : undefined;
+}
+
+/** The time a text holds. Year first, as most equipment writes it; without a zone it is the PC's own time. */
+export function readTime(raw: string): string | undefined {
   const m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:[T ]+(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,](\d{1,9}))?)?)?\s*(Z|[+-]\d{2}:?\d{2})?$/i.exec(raw);
   if (!m) return undefined;
   const [y, mo, d, h, mi, s] = [m[1], m[2], m[3], m[4] ?? "0", m[5] ?? "0", m[6] ?? "0"].map(Number) as [number, number, number, number, number, number];

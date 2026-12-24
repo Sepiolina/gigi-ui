@@ -1,0 +1,25 @@
+app "Text tool errors" version "0.1.0" start Main
+
+station Main {
+  local {
+    log: String = "SN-104233"
+    n: Int = 0
+  }
+
+  events {
+    on station.enter when local.n == 0 {
+      log.info("{matches(local.log, "SN-(")}")
+      log.info("{matches(local.log, local.log)}")
+      log.info("{matches(local.log, "(a*)*")}")
+      log.info("{matches(local.log, "(?:x{{999}}){{999}}")}")
+      log.info("{matches(local.log, "SN-*")}")
+      log.info("{find(local.log, "[0-9]*") ?? ""}")
+      log.info("{find(local.log, "([A-Z]+)-([0-9]+)") ?? ""}")
+      log.info("{find_parts(local.log, "SN-[0-9]+")}")
+      set local.n = to_int(local.log)
+      log.info("{contains_any(local.log, "FAIL")}")
+      log.info("{like(local.log)}")
+      log.info("{finds(local.log, "x")}")
+    }
+  }
+}

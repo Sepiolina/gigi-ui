@@ -565,7 +565,7 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 | E2040 | `steps` is missing, empty, or not a list of widget names (a typo, a non-widget, another station's widget). |
 | E2041 | A step is not one of `TextInput`, `NumberInput`, `Select`, `Toggle`, `Button`, or a `Button` is not the last step. |
 | E2042 | A widget is listed twice in one flow, or in two flows. |
-| E2043 | `pattern` is not a string literal, uses `{…}` interpolation, or is not in the portable regex subset: literals, `.`, `\d \D \w \W \s \S \n \r \t`, escaped syntax characters, `[…]` classes and ranges, `(…)` and `(?:…)`, `\|`, and the quantifiers `* + ? {n} {n,} {n,m}` (lazy forms allowed). Inline flags, named groups, look-around, back-references, `\p{…}` and `\A`-style escapes are refused, so the pattern means the same in Rust and JavaScript. The pattern always matches the whole value (`^` and `$` are accepted but not needed). Literal braces in a DSL string are written doubled: `"[0-9]{{8}}"`. |
+| E2043 | `pattern` is not a string literal, uses `{…}` interpolation, or is not in the portable regex subset: literals, `.`, `\d \D \w \W \s \S \n \r \t`, the edge of a word `\b` (A-62), escaped syntax characters, `[…]` classes and ranges, `(…)` and `(?:…)`, `\|`, and the quantifiers `* + ? {n} {n,} {n,m}` (lazy forms allowed). Inline flags, named groups, look-around, back-references, `\p{…}` and `\A`-style escapes are refused, so the pattern means the same in Rust and JavaScript. The pattern of a widget always matches the whole value (`^` and `$` are accepted but not needed). The text functions of §6.9 have more rules. Literal braces in a DSL string are written doubled: `"[0-9]{{8}}"`. |
 | E2044 | A `TextInput` that auto-advances has neither `pattern` nor `max_length`, so it would never be known to be complete. |
 | W2045 | An auto-advancing `pattern` can match values of different lengths (e.g. `[A-Z]+`): the step moves on as soon as the shortest match is typed. Use a fixed length, add `max_length`, or confirm with Enter. |
 | E2050 | A `RecordStore` is set up wrong: `file` is not a plain name of letters, digits, `-` and `_`, or uses `{…}`; `rows` is not a `local`/`global` field holding a `List` of a record type; or two record stores keep the same file with different fields (A-44). |
@@ -592,6 +592,27 @@ Every diagnostic carries a code, severity, primary span, secondary labels, notes
 
 - **Settings that do nothing** (A-61) are warnings in every check, not only the strict ones. W2054: the value is not one the setting takes (`align: "middle"`), is outside its limits, or `row_key` names no field of the row. W2055: a setting the piece needs is missing (a `PdfView` with neither `src` nor `file`), or a `Timer` has neither `every` nor `once` and no event starts it. What a setting takes is written once, in the descriptors (`values`, `min`, `max`); the checks, the suggestions in the Code editor and the buttons in the Inspector all read it there.
 - **A setting written twice** in one widget or behavior is an error (E1002): before, the last one won without a word.
+
+### 6.9 Text functions (A-62)
+
+Testers and older machines write text. These functions check it and pull values out of it. Their names, types, help and plain words stand once, in `gembarq-behaviors/descriptors/functions.json`; the type checker, the Event Sheet, the suggestions and the generated docs read them there.
+
+| Function | Gives |
+|---|---|
+| `contains_any(text, words)`, `find_words(text, words)` | `Bool`; the words of the list that are in the text, in the order of the list |
+| `like(text, "SN-*")` | `Bool` for the whole text; `*` is any text, `?` is one letter |
+| `matches(text, "pattern")` | `Bool`; the whole text fits, as with `TextInput.pattern` |
+| `find`, `find_all` `(text, "pattern")` | `String?`, `List<String>`; what fits, or what the only `( )` holds |
+| `find_parts(text, "pattern")` | `List<String>`; what each `( )` holds at the first place that fits, empty when there is none |
+| `find_between(text, before, after)` | `String?`; an empty `after` is the end of the line |
+| `replace(text, old, new)`, `replace_pattern(text, "pattern", new)` | `String`; `new` is used as written, `$1` means nothing |
+| `split(text, separator)`, `lines(text)`, `join(list, separator)` | `List<String>`, `List<String>`, `String` |
+| `to_int`, `to_float`, `to_time` `(text)` | `Int?`, `Float?`, `Timestamp?`; numbers and times are read as `CsvReader` reads them |
+
+- **Patterns** are string literals in the subset of E2043, so the compiler can check them. E2043 also refuses: a pattern for searching that fits an empty text (`[0-9]*`), more than one `( )` in `find` or `find_all`, none in `find_parts`, a repeat of something that can be empty (`(a*)*`), and a pattern of more than 2,000 steps. When searching, `^` and `$` are the start and end of a line.
+- **W2056:** a pattern that reads like a file-name wildcard (`"SN-*"`). The help names `like`.
+- **Time.** An operator's screen must not stand still because of an unlucky text. The runtime has its own matcher (`runtime-core/src/pattern.ts`) that follows all ways through a pattern at the same time, so its time grows with the length of the text only, never with 2ⁿ as a backtracking `RegExp` can. It gives the same answers as `RegExp` with the flags `um`; a test compares them on 24,000 random cases. Lists of words use Aho-Corasick (`word-finder.ts`): one pass over the text, whatever the number of words.
+- **Capability.** An app that uses a function of this table requires the host capability `text`, so an older Instancer refuses it with a reason instead of failing later. The functions from before A-62 ask for nothing, and the IR of existing apps is unchanged.
 
 ---
 

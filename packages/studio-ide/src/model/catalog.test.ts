@@ -11,13 +11,12 @@ import {
   wordParts,
   fillTemplate,
   matchesWidget,
-  patternFromSource,
   quickChoices,
-  testPattern,
   triggerChoices,
   nounWords,
   WIDGET_INFO,
 } from "./catalog.js";
+import { patternFromSource, testPattern } from "./patterns.js";
 import { flowSteps } from "./canvas.js";
 import { splitPropRows, type PropRow } from "./inspector.js";
 

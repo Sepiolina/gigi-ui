@@ -158,7 +158,8 @@ fn check_auto_advance_end(hir: &HirApp, wid: WidgetId, wname: &str, diags: &mut 
         }
         Some((_, eid, prange)) if !has_max_length => {
             let mut scratch = Vec::new();
-            if let Some(Some(info)) = pattern_of(hir, *eid, &mut scratch).map(|p| p.ok())
+            if let Some(Some(info)) =
+                pattern_of(hir, *eid, &mut scratch).map(|p| p.ok().map(|f| f.info))
                 && info.max_len != Some(info.min_len)
             {
                 diags.push(
@@ -195,17 +196,17 @@ fn bool_prop(
 
 /// Validates a `pattern:` expression. Returns `None` when it is not a plain string literal
 /// (diagnosed), otherwise the validation result of its text.
-fn pattern_of(
+pub(crate) fn pattern_of(
     hir: &HirApp,
     eid: ExprId,
     diags: &mut Vec<Diagnostic>,
-) -> Option<Result<PatternInfo, String>> {
+) -> Option<Result<PatternFacts, String>> {
     let expr = &hir.exprs[eid];
     let ExprKind::StringLit { raw, parts, .. } = &expr.kind else {
         diags.push(Diagnostic::error(
             DiagnosticCode::E2043,
             expr.range,
-            "'pattern' must be a plain string literal",
+            "a pattern must be written here in quotes, such as \"[0-9]+\"",
         ));
         return None;
     };
@@ -220,7 +221,7 @@ fn pattern_of(
         );
         return None;
     }
-    let result = validate_pattern(raw);
+    let result = measure_pattern(raw);
     if let Err(msg) = &result {
         diags.push(Diagnostic::error(
             DiagnosticCode::E2043,
@@ -249,27 +250,59 @@ pub struct PatternInfo {
 /// (the runtime anchors it), so `^` and `$` are accepted but never needed.
 ///
 /// Supported: literals, `.`, `\d \D \w \W \s \S \n \r \t`, escaped syntax characters,
-/// classes `[a-z0-9_]` / `[^...]`, groups `( )` and `(?: )`, `|`, and the quantifiers
+/// the edge of a word `\b`, classes `[a-z0-9_]` / `[^...]`, groups `( )` and `(?: )`, `|`, and the quantifiers
 /// `* + ? {n} {n,} {n,m}` (optionally lazy).
 ///
 /// # Errors
 /// Returns a plain-language message for the first unsupported or malformed construct.
 pub fn validate_pattern(src: &str) -> Result<PatternInfo, String> {
+    measure_pattern(src).map(|f| f.info)
+}
+
+/// More about a valid pattern, for the functions that use one (A-62).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PatternFacts {
+    /// Lengths of what it matches.
+    pub info: PatternInfo,
+    /// Number of `( )` groups.
+    pub groups: u32,
+    /// `true` if it repeats something that can match nothing, as `(a*)*` does.
+    pub repeats_empty: bool,
+    /// Size once every repeat count is written out.
+    pub steps: u32,
+}
+
+/// [`validate_pattern`] with everything that is known about the pattern.
+pub(crate) fn measure_pattern(src: &str) -> Result<PatternFacts, String> {
     if src.is_empty() {
         return Err("the pattern is empty".to_string());
     }
     let chars: Vec<char> = src.chars().collect();
-    let mut p = PatParser { chars, pos: 0 };
+    let mut p = PatParser {
+        chars,
+        pos: 0,
+        groups: 0,
+        repeats_empty: false,
+        steps: 0,
+    };
     let info = p.alternation()?;
     if p.pos < p.chars.len() {
         return Err(format!("unexpected '{}'", p.chars[p.pos]));
     }
-    Ok(info)
+    Ok(PatternFacts {
+        info,
+        groups: p.groups,
+        repeats_empty: p.repeats_empty,
+        steps: p.steps,
+    })
 }
 
 struct PatParser {
     chars: Vec<char>,
     pos: usize,
+    groups: u32,
+    repeats_empty: bool,
+    steps: u32,
 }
 
 const SYNTAX_CHARS: &[char] = &[
@@ -306,8 +339,10 @@ impl PatParser {
             if c == '|' || c == ')' {
                 break;
             }
+            let before = self.steps;
             let atom = self.atom()?;
-            let item = self.quantified(atom)?;
+            self.steps = self.steps.saturating_add(1);
+            let item = self.quantified(atom, before)?;
             acc = PatternInfo {
                 min_len: acc.min_len.saturating_add(item.min_len),
                 max_len: match (acc.max_len, item.max_len) {
@@ -336,6 +371,16 @@ impl PatParser {
                 false,
             )),
             '.' => Ok((one, true)),
+            '\\' if self.peek() == Some('b') => {
+                self.pos += 1;
+                Ok((
+                    PatternInfo {
+                        min_len: 0,
+                        max_len: Some(0),
+                    },
+                    false,
+                ))
+            }
             '\\' => {
                 self.escape(false)?;
                 Ok((one, true))
@@ -351,6 +396,8 @@ impl PatParser {
                     } else {
                         return Err("only plain '( )' and '(?: )' groups are supported".to_string());
                     }
+                } else {
+                    self.groups += 1;
                 }
                 let inner = self.alternation()?;
                 if self.peek() != Some(')') {
@@ -370,6 +417,7 @@ impl PatParser {
     fn quantified(
         &mut self,
         (atom, quantifiable): (PatternInfo, bool),
+        before: u32,
     ) -> Result<PatternInfo, String> {
         let Some(c) = self.peek() else {
             return Ok(atom);
@@ -414,7 +462,7 @@ impl PatParser {
             _ => return Ok(atom),
         };
         if !quantifiable {
-            return Err("'^' and '$' cannot be repeated".to_string());
+            return Err("'^', '$' and '\\b' cannot be repeated".to_string());
         }
         if self.peek() == Some('?') {
             self.pos += 1; // lazy quantifier: same lengths
@@ -422,6 +470,10 @@ impl PatParser {
         if matches!(self.peek(), Some('*' | '+' | '?' | '{')) {
             return Err("two repeat operators in a row".to_string());
         }
+        self.repeats_empty |= atom.min_len == 0;
+        // `x{2,}` is written out as `xxx*`.
+        let copies = hi.unwrap_or(lo.saturating_add(1)).max(1);
+        self.steps = before.saturating_add((self.steps - before).saturating_mul(copies));
         Ok(PatternInfo {
             min_len: atom.min_len.saturating_mul(lo),
             max_len: match (atom.max_len, hi) {
@@ -535,13 +587,24 @@ mod tests {
         assert_eq!(validate_pattern("[^\\s]{1,}"), Ok(info(1, None)));
         assert_eq!(validate_pattern("a\\.b"), Ok(info(3, Some(3))));
         assert_eq!(validate_pattern("[a\\-z]"), Ok(info(1, Some(1))));
+        assert_eq!(validate_pattern("\\bFAIL\\b"), Ok(info(4, Some(4))));
+    }
+
+    #[test]
+    fn knows_groups_empty_repeats_and_size() {
+        let f = |p| measure_pattern(p).unwrap();
+        assert_eq!(f("(a)(?:b)([(])").groups, 2);
+        assert!(f("(a*)*").repeats_empty && f("(?:\\d*)?").repeats_empty);
+        assert!(!f("(a*b)*").repeats_empty);
+        assert!(f("[0-9]{8}").steps < 20);
+        assert_eq!(f("((a{9999}){9999}){9999}").steps, u32::MAX);
     }
 
     #[test]
     fn rejects_non_portable_or_malformed_patterns() {
         for bad in [
             "", "(?i)abc", "(?<n>a)", "\\A", "\\p{L}", "a{", "a{3,1}", "[z-a]", "[]", "(ab", "ab)",
-            "*a", "a**", "[\\d-z]", "}", "]", "\\", "^*",
+            "*a", "a**", "[\\d-z]", "}", "]", "\\", "^*", "\\b+", "[\\b]", "\\B",
         ] {
             assert!(validate_pattern(bad).is_err(), "should reject {bad:?}");
         }

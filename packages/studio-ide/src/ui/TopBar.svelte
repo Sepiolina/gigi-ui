@@ -55,6 +55,7 @@
     onGuide: (id: string) => void;
     onSigning: () => void;
     onShortcuts: () => void;
+    onPattern: () => void;
     onExample: (ex: StudioExample) => void;
     onAbout: () => void;
     onPublish: () => void;
@@ -100,6 +101,7 @@
     onGuide,
     onSigning,
     onShortcuts,
+    onPattern,
     onExample,
     onAbout,
     onPublish,
@@ -162,7 +164,7 @@
         onclick={() => onViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span class="btn-label">Code below</span></button
       >
     {/if}
-    <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onExample} {onAbout} />
+    <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onPattern} {onExample} {onAbout} />
     <AppearanceMenu {themePref} {theme} {accent} {onTheme} {onAccent} />
     {#if hasDoc}
       <button class="btn primary publish-btn" aria-label="Publish…" onclick={onPublish} title="Build, sign and publish a package"><Icon name="publish" size={15} /><span class="btn-label">Publish…</span></button>

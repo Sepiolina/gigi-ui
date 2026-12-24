@@ -45,6 +45,7 @@ import { AlertQueue, type AlertKind, type AlertView } from "./alerts.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
 import { RuntimeLogger, type LogLevels } from "./logger.js";
+import { patternOf } from "./pattern.js";
 import { linkSignal } from "./signal.js";
 import { formatTraceValue, TraceLog } from "./trace.js";
 import {
@@ -152,7 +153,6 @@ export class GembarqRuntime {
 
   /** Pending request to move keyboard focus to a widget of the active station (A-31). */
   private focusRequest: { readonly widget: number; readonly epoch: number } | null = null;
-  private readonly patternCache = new Map<string, RegExp | null>();
 
   private readonly triggerFifo: TriggerEvent[] = [];
   private drainingFifo = false;
@@ -727,8 +727,8 @@ export class GembarqRuntime {
         }
         const pattern = prop(w, "pattern");
         if (typeof pattern === "string" && pattern.length > 0) {
-          const re = this.compilePattern(pattern);
-          if (re && !re.test(value)) return false;
+          // The compiler rejects invalid patterns (E2043); never block the operator.
+          if (patternOf(pattern)?.fits(value) === false) return false;
         }
         return true;
       }
@@ -748,19 +748,6 @@ export class GembarqRuntime {
       default:
         return false;
     }
-  }
-
-  private compilePattern(pattern: string): RegExp | null {
-    if (!this.patternCache.has(pattern)) {
-      let re: RegExp | null = null;
-      try {
-        re = new RegExp(`^(?:${pattern})$`, "u");
-      } catch {
-        re = null; // the compiler rejects invalid patterns (E2043); never block the operator
-      }
-      this.patternCache.set(pattern, re);
-    }
-    return this.patternCache.get(pattern)!;
   }
 
   /** Emits a behavior trigger into the dispatcher (used by behaviors and test harnesses). */

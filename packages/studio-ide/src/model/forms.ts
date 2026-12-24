@@ -9,6 +9,7 @@ import type { ViewModel } from "@gembarq/ir-types/edit";
 import { alertForm } from "./alerts.js";
 import { BUILTIN_ENUMS, condSubjects, enumVariants, nameWords, nounWords, type CondSubject, type PickItem } from "./catalog.js";
 import type { PlaceScope } from "./complete.js";
+import { patternFromSource } from "./patterns.js";
 
 /** An empty blank in a source. */
 export const BLANK = "…";
@@ -22,7 +23,7 @@ export interface FormOption {
 export type FormPart =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "choice"; readonly id: string; readonly label: string; readonly options: readonly FormOption[]; readonly src: string }
-  | { readonly kind: "value"; readonly id: string; readonly label: string; readonly ty: string; readonly src: string; /** Only plain words fit here: no values, no new field. */ readonly fixed?: boolean };
+  | { readonly kind: "value"; readonly id: string; readonly label: string; readonly ty: string; readonly src: string; /** Only plain words fit here: no values, no new field. */ readonly fixed?: boolean; /** Shown in the empty field. */ readonly hint?: string };
 
 export interface Form {
   readonly parts: readonly FormPart[];
@@ -186,12 +187,28 @@ interface Op {
   readonly write: (x: string, v: string) => string;
   /** The type of the value compared with, or `null` when there is none. */
   readonly arg: string | null;
+  readonly hint?: string;
 }
+
+/** Yes-or-no functions on a text and one more value: `contains`, `like`, `matches`, … (A-62). */
+const TEXT_TESTS: readonly Op[] = BUILTIN_DESCRIPTORS.functions.flatMap((f): Op[] => {
+  const says = f.words?.says;
+  if (!says || f.args.length !== 2 || f.args[0]!.ty !== "String") return [];
+  const { ty, sample } = f.args[1]!;
+  const example = sample && (ty === "Pattern" ? patternFromSource(sample) : (wordsOf(sample) ?? textOf(sample)));
+  return [{
+    id: f.name,
+    label: says.replace("{0}", "").replace("{1}", "").trim(),
+    arg: ty,
+    write: (x, v) => `${f.name}(${x}, ${v})`,
+    ...(example ? { hint: `For example ${example}` } : {}),
+  }];
+});
+const TEXT_TEST = new RegExp(`^(${TEXT_TESTS.map((t) => t.id).join("|")})\\(([\\w.]+),\\s*([\\s\\S]+)\\)$`);
 
 function ops(view: ViewModel, s: CondSubject): Op[] {
   const ty = s.ty.trim();
   const cmp = (o: string, label: string): Op => ({ id: o, label, arg: ty.replace(/\?$/, ""), write: (x, v) => `${x} ${o} ${v}` });
-  const fn = (name: string, label: string): Op => ({ id: name, label, arg: "String", write: (x, v) => `${name}(${x}, ${v})` });
   if (ty.endsWith("?")) return [
     { id: "set", label: "has a value", arg: null, write: (x) => `${x} != none` },
     { id: "unset", label: "has no value", arg: null, write: (x) => `${x} == none` },
@@ -205,7 +222,7 @@ function ops(view: ViewModel, s: CondSubject): Op[] {
     { id: "empty", label: "is empty", arg: null, write: (x) => `${x} == ""` },
     { id: "filled", label: "is not empty", arg: null, write: (x) => `${x} != ""` },
     cmp("==", "is exactly"), cmp("!=", "is not"),
-    fn("contains", "contains"), fn("starts_with", "starts with"), fn("ends_with", "ends with"),
+    ...TEXT_TESTS,
   ];
   if (ty === "Int" || ty === "Float" || ty === "Duration") return [
     cmp("==", "is"), cmp("!=", "is not"), cmp(">", "is more than"), cmp("<", "is less than"), cmp(">=", "is at least"), cmp("<=", "is at most"),
@@ -239,7 +256,7 @@ function conditionForm(view: ViewModel, scope: PlaceScope, src: string, catalog:
   let opId: string;
   let v = "";
   if ((m = /^len\(([\w.]+)\)\s*(==|>)\s*0$/.exec(s))) [x, opId] = [m[1]!, m[2] === "==" ? "empty" : "filled"];
-  else if ((m = /^(contains|starts_with|ends_with)\(([\w.]+),\s*([\s\S]+)\)$/.exec(s))) [x, opId, v] = [m[2]!, m[1]!, m[3]!];
+  else if ((m = TEXT_TEST.exec(s))) [x, opId, v] = [m[2]!, m[1]!, m[3]!];
   else if ((m = /^not\s+([\w.]+)$/.exec(s))) [x, opId] = [m[1]!, "off"];
   else if (/^[\w.]+$/.test(s)) [x, opId] = [s, "on"];
   else if ((m = /^([\w.]+)\s*(==|!=|>=|<=|>|<)\s*([\s\S]+)$/.exec(s))) {
@@ -260,7 +277,7 @@ function conditionForm(view: ViewModel, scope: PlaceScope, src: string, catalog:
     choice("subject", "What to check", all.map((t) => ({ src: t.src, label: t.words, group: t.group })), x),
     choice("op", "How", list.map((o) => ({ src: o.id, label: o.label })), opId),
   ];
-  if (op.arg !== null) parts.push(value("value", "Compared with", op.arg, v || BLANK));
+  if (op.arg !== null) parts.push({ kind: "value", id: "value", label: "Compared with", ty: op.arg, src: v || BLANK, ...(op.arg === "Pattern" ? { fixed: true } : {}), ...(op.hint ? { hint: op.hint } : {}) });
   return {
     parts,
     with: (id, next) => {
@@ -297,6 +314,20 @@ export function textOf(src: string): string | null {
 
 export function textSource(plain: string): string {
   return `"${plain.replace(/\\(?![nt])/g, "\\\\").replace(/"/g, '\\"')}"`;
+}
+
+/** `["FAIL", "ERROR"]` → `FAIL, ERROR`; `null` if the source is not a list of plain words. */
+export function wordsOf(src: string): string | null {
+  const m = /^\[([\s\S]*)\]$/.exec(src.trim());
+  if (!m) return null;
+  const words = splitArgs(m[1]!).filter((w) => w !== "").map(textOf);
+  return words.every((w) => w !== null && w !== "" && !/[,{}]|^\s|\s$/.test(w)) ? words.join(", ") : null;
+}
+
+/** Words with commas between them, as a list; a blank when there is none. */
+export function wordsSource(plain: string): string {
+  const words = plain.split(",").map((w) => w.trim()).filter((w) => w !== "");
+  return words.length === 0 ? BLANK : `[${words.map((w) => textSource(w.replace(/[{}]/g, "$&$&"))).join(", ")}]`;
 }
 
 export type TimeUnit = "ms" | "s" | "m" | "h";

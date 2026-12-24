@@ -19,7 +19,7 @@ function dice(seed: number): (n: number) => number {
 }
 
 const WORDS = ["", "12345678", "SN-1", "abc", "A very long text that nobody would type into this field", "-1", "0", "ก", "<b>"];
-const EXAMPLES = ["guided_entry", "log_files", "mes_station_rest", "packing_alerts", "tool_batch_processor", "torque_log"];
+const EXAMPLES = ["guided_entry", "log_files", "mes_station_rest", "packing_alerts", "report_reader", "tool_batch_processor", "torque_log"];
 const SEEDS = Number(process.env["MONKEY_SEEDS"] ?? 8);
 const BLANK = 'app "Try" version "0.1.0" start Main\n\nstation Main {\n  layout {\n    Text(text: "Hi")\n  }\n}\n';
 

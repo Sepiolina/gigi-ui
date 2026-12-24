@@ -50,6 +50,16 @@ log_archive = { path = '\\server\archive\logs', write = true }
 
 `log_files.mocks.json` fills `tester_logs` in Preview.
 
+## `report_reader.gembarq`
+
+A small example of the **text tools** (Amendment A-62): pulling values out of a tester's text reports.
+
+- **Pick a report** to read it. The serial number comes from a pattern (`find(text, "\\bSN-[0-9]{{6}}\\b")`), the date from the text after `Date: `, and each `Step … PASS` line becomes a row of the table (`find_parts`). Commas in numbers (`11,98`) are fine.
+- **Error codes** are looked for all at once (`find_words(text, local.codes)`), and the viewer marks the lines that hold one.
+- `SN-9…` numbers are sample parts: `like(local.serial, "SN-9*")` uses `*` for any text.
+
+Each client PC sets the folder in `instancer.toml` (`tester_reports = 'D:\Tester\Reports'`); `report_reader.mocks.json` fills it in Preview.
+
 ## `work_instructions/`
 
 A small example of the **PDF viewer** (Amendment A-56), with its PDFs in `work_instructions/assets/`.

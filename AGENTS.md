@@ -100,6 +100,7 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
   - Widgets are in `widgets.json`.
   - Kind nouns are the `noun` field in those descriptors.
   - Trigger wording is in `trigger-words.json`.
+  - Functions that expressions call are in `functions.json`: types, help and wording.
   - The helper's language sheet is `crates/gembarq-c/src/language-sheet.txt`.
 
   Don't copy any of these into another language. Read them through the generated catalog.
@@ -127,6 +128,12 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
 
 **Add a widget prop.** Add it to the widget in `widgets.json` with a `doc` line (Studio shows it as
 help), then do step 3 above.
+
+**Add a function** (such as `find`).
+1. Add it to `crates/gembarq-behaviors/descriptors/functions.json` with a `doc` line, `words`, and
+   `host_capabilities` so that older Instancers refuse apps that use it.
+2. Implement it in `packages/runtime-core/src/text-tools.ts`. A test fails until it is there.
+3. Run `pnpm codegen:ir`, then `pnpm wasm`, then the tests. Add it to the app-writing guide.
 
 **Add a diagnostic code.**
 1. Add the enum entry and its `ALL` entry in `gembarq-sema`.

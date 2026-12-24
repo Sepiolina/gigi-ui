@@ -1,5 +1,7 @@
 //! Built-in types, sum/enum types, constructors, and standard functions known to `gembarq-sema`.
 
+use gembarq_behaviors::DescriptorRegistry;
+
 /// Built-in primitive, opaque, and container type names (RFC-001 §6.1).
 pub const BUILTIN_TYPES: &[&str] = &[
     "Bool",
@@ -47,25 +49,18 @@ pub const BUILTIN_CONSTRUCTORS: &[&str] = &[
 /// Built-in unit constructors (zero-arg variants that do NOT introduce a variable binding in patterns).
 pub const BUILTIN_UNIT_VARIANTS: &[&str] = &["None", "Timeout", "Cancelled"];
 
-/// Built-in pure and helper functions available in expressions / API settings.
-pub const BUILTIN_FUNCTIONS: &[&str] = &[
-    "len",
-    "trim",
-    "lower",
-    "upper",
-    "contains",
-    "starts_with",
-    "ends_with",
-    "format_time",
-    "round",
-    "trunc",
-    "abs",
-    "min",
-    "max",
-    "now",
-    "profile",
-    "bearer",
-];
+/// Helpers of `api` settings, which are not functions an expression calls elsewhere.
+const API_HELPERS: &[&str] = &["profile", "bearer"];
+
+/// Names of the functions available in expressions (`functions.json` in `gembarq-behaviors`) and
+/// of the helpers of `api` settings.
+pub fn builtin_functions() -> impl Iterator<Item = &'static str> {
+    DescriptorRegistry::builtin()
+        .functions()
+        .iter()
+        .map(|f| f.name.as_str())
+        .chain(API_HELPERS.iter().copied())
+}
 
 /// Returns `true` if `name` is a built-in type or built-in enum/sum type.
 #[must_use]
@@ -94,5 +89,5 @@ pub fn is_builtin_unit_variant(name: &str) -> bool {
 /// Returns `true` if `name` is a built-in function (`len`, `trim`, `format_time`, `profile`, …).
 #[must_use]
 pub fn is_builtin_function(name: &str) -> bool {
-    BUILTIN_FUNCTIONS.contains(&name)
+    builtin_functions().any(|f| f == name)
 }

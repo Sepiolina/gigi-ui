@@ -3,7 +3,9 @@
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import { nameWords } from "../model/catalog.js";
   import { suggestValue, type FieldPlace, type PlaceScope } from "../model/complete.js";
-  import { BLANK, choicesOf, durationOf, givenValues, textOf, textSource, type TimeUnit } from "../model/forms.js";
+  import { BLANK, choicesOf, durationOf, givenValues, textOf, textSource, wordsOf, wordsSource, type TimeUnit } from "../model/forms.js";
+  import { patternFromSource, patternSource, patternTrouble } from "../model/patterns.js";
+  import PatternDialog from "./PatternDialog.svelte";
   import SuggestInput from "./SuggestInput.svelte";
 
   /**
@@ -23,11 +25,13 @@
     onEscape: () => void;
     /** Only plain words fit: no values to pick or put in. */
     fixed?: boolean;
+    /** An example, shown while the field is empty. */
+    hint?: string | undefined;
     /** Makes a new state field for this blank. */
     onNew?: (() => void) | undefined;
   }
 
-  let { label, ty, src, view, place, scope, onChange, onEnter, onEscape, fixed = false, onNew }: Props = $props();
+  let { label, ty, src, view, place, scope, onChange, onEnter, onEscape, fixed = false, hint, onNew }: Props = $props();
 
   const bare = $derived(ty.trim().replace(/\?$/, ""));
   const choices = $derived(choicesOf(view, bare));
@@ -36,9 +40,11 @@
 
   /** Whether the typed control can show `s`. */
   function simple(s: string): boolean {
-    if (s === BLANK) return choices !== null || ["String", "Int", "Float", "Duration"].includes(bare);
+    if (s === BLANK) return choices !== null || ["String", "Int", "Float", "Duration", "Pattern", "List<String>"].includes(bare);
     if (choices) return choices.some((c) => c.src === s);
     if (bare === "String") return textOf(s) !== null;
+    if (bare === "Pattern") return patternFromSource(s) !== null;
+    if (bare === "List<String>") return wordsOf(s) !== null;
     if (bare === "Int" || bare === "Float") return NUMBER.test(s);
     return bare === "Duration" && durationOf(s) !== null;
   }
@@ -58,6 +64,12 @@
     ...scope.places().map((p) => ({ src: p.src, label: nameWords(p.src.split(".")[1]!) })),
   ]);
   let textEl = $state<HTMLInputElement | undefined>(undefined);
+
+  const pattern = $derived(bare === "Pattern" && !blank ? (patternFromSource(src) ?? "") : "");
+  let patternOpen = $state(false);
+  /** The words as they are typed: a comma at the end must not vanish while typing. */
+  // svelte-ignore state_referenced_locally
+  let words = $state(bare === "List<String>" && !blank ? (wordsOf(src) ?? "") : "");
 
   function insertValue(name: string): void {
     const at = textEl?.selectionStart ?? text.length;
@@ -109,7 +121,13 @@
       {#each choices as c (c.src)}<option value={c.src}>{c.label}</option>{/each}
     </select>
   {:else if bare === "String"}
-    <input class="text" type="text" bind:this={textEl} aria-label={label} placeholder="Type the words" value={text} oninput={(e) => onChange(textSource(e.currentTarget.value))} onkeydown={onKey} />
+    <input class="text" type="text" bind:this={textEl} aria-label={label} placeholder={hint ?? "Type the words"} value={text} oninput={(e) => onChange(textSource(e.currentTarget.value))} onkeydown={onKey} />
+  {:else if bare === "Pattern"}
+    <input class="text mono-input" type="text" spellcheck="false" aria-label={label} placeholder={hint ?? "Type a pattern"} value={pattern} aria-invalid={patternTrouble(pattern, "whole") !== null} oninput={(e) => onChange(e.currentTarget.value === "" ? BLANK : patternSource(e.currentTarget.value))} onkeydown={onKey} />
+    <button type="button" class="btn small" onclick={() => (patternOpen = true)}>Build and try…</button>
+    {#if patternTrouble(pattern, "whole")}<span class="error" role="alert">{patternTrouble(pattern, "whole")}</span>{/if}
+  {:else if bare === "List<String>"}
+    <input class="text" type="text" aria-label={label} placeholder={hint ?? "Words with commas between them"} value={words} oninput={(e) => { words = e.currentTarget.value; onChange(wordsSource(words)); }} onkeydown={onKey} />
   {:else if bare === "Duration"}
     <input class="num" type="text" inputmode="numeric" aria-label={label} placeholder="2" value={time?.n ?? ""} oninput={(e) => {
       const n = e.currentTarget.value.replace(/\D/g, "");
@@ -142,3 +160,6 @@
     </span>
   {/if}
 </span>
+{#if patternOpen}
+  <PatternDialog src={blank ? null : src} use="whole" onUse={(p) => { onChange(p); patternOpen = false; }} onClose={() => (patternOpen = false)} />
+{/if}

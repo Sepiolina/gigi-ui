@@ -117,6 +117,8 @@ pub enum DiagnosticCode {
     W2054,
     /// A widget or behavior lacks a setting it needs, or nothing starts a timer.
     W2055,
+    /// A text pattern that reads like a file-name wildcard (A-62).
+    W2056,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -212,6 +214,7 @@ impl DiagnosticCode {
             Self::W2052 => "W2052",
             Self::W2054 => "W2054",
             Self::W2055 => "W2055",
+            Self::W2056 => "W2056",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",
@@ -282,6 +285,7 @@ impl DiagnosticCode {
         Self::W2052,
         Self::W2054,
         Self::W2055,
+        Self::W2056,
         Self::E3001,
         Self::W3002,
         Self::E4001,

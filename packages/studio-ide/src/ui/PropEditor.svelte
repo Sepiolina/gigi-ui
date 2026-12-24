@@ -1,12 +1,14 @@
 <script lang="ts">
   import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
-  import { nameWords, testPattern } from "../model/catalog.js";
+  import { nameWords } from "../model/catalog.js";
+  import { testPattern } from "../model/patterns.js";
   import { typeWords, type SuggestResult } from "../model/complete.js";
   import type { PropRow } from "../model/inspector.js";
   import { styleControl, type StyleControl, type StyleOption } from "../model/style-controls.js";
   import { assetProp } from "../model/assets.js";
   import AssetButton from "./AssetButton.svelte";
   import HelpTip from "./HelpTip.svelte";
+  import PatternDialog from "./PatternDialog.svelte";
   import SuggestInput from "./SuggestInput.svelte";
 
   interface Props {
@@ -32,6 +34,9 @@
   /** The written value when it is not one of the buttons (an expression, a custom number). */
   const custom = $derived(row.exprSrc !== null && control !== null && !control.options.some((o) => o.src === row.exprSrc));
   let sample = $state("");
+  /** The setting is a text pattern; on a folder it is a file name with `*`. */
+  const isPattern = $derived(row.name === "pattern" && kind !== "Folder" && kind !== "FileWatcher");
+  let patternOpen = $state(false);
   const sampleResult = $derived(row.name === "pattern" && sample !== "" ? testPattern(row.exprSrc, sample) : null);
 
   async function choose(src: string): Promise<void> {
@@ -125,7 +130,11 @@
     <button class="remove" title="Remove {row.name}" aria-label="Remove {row.name}" onclick={() => onCommit(row.name, null).then((e) => (error = e))}>×</button>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if row.name === "pattern" && kind !== "Folder" && kind !== "FileWatcher" && row.exprSrc !== null}
+  {#if isPattern && !readOnly}<button type="button" class="link pattern-open" onclick={() => (patternOpen = true)}>Build and try a pattern…</button>{/if}
+  {#if patternOpen}
+    <PatternDialog src={row.exprSrc} use="whole" onUse={(p) => { patternOpen = false; void choose(p); }} onClose={() => (patternOpen = false)} />
+  {/if}
+  {#if isPattern && row.exprSrc !== null}
     <label class="try">
       <span>Try a value</span>
       <input type="text" spellcheck="false" aria-label="Try a value for pattern" bind:value={sample} />

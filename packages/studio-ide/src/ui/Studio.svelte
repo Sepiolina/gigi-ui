@@ -13,6 +13,7 @@
   import { newAppSource, projectSlug, scaffoldProject } from "../model/project.js";
   import NewProjectDialog from "./NewProjectDialog.svelte";
   import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
+  import PatternDialog from "./PatternDialog.svelte";
   import ShortcutsDialog from "./ShortcutsDialog.svelte";
   import AboutDialog from "./AboutDialog.svelte";
   import GuidePanel from "./GuidePanel.svelte";
@@ -1017,6 +1018,7 @@
 
   let templatesOpen = $state(false);
   let shortcutsOpen = $state(false);
+  let patternOpen = $state(false);
 
   // --- Help, guides and signing setup (A-34) ---
   let helpOpen = $state(false);
@@ -1248,6 +1250,9 @@
       case "signing":
         openSigning();
         break;
+      case "pattern":
+        patternOpen = true;
+        break;
       case "shortcuts":
         shortcutsOpen = true;
         break;
@@ -1401,6 +1406,7 @@
     onGuide={startGuide}
     onSigning={() => openSigning()}
     onShortcuts={() => (shortcutsOpen = true)}
+    onPattern={() => (patternOpen = true)}
     onExample={(ex) => void openExample(ex)}
     onAbout={() => (aboutOpen = true)}
     onPublish={() => (publishing = true)}
@@ -1773,6 +1779,9 @@
       onForgetRecent={forgetRecent}
       onGuide={startGuide}
     />
+  {/if}
+  {#if patternOpen}
+    <PatternDialog onClose={() => (patternOpen = false)} />
   {/if}
   {#if shortcutsOpen}
     <ShortcutsDialog onClose={() => (shortcutsOpen = false)} />

@@ -66,9 +66,9 @@ station Name {      // one screen
   is set reset let goto wait stop for in match if then and or not await true false none change
   writable_by drop_if_busy cancel_previous queue`.
 - **No user functions, no lambdas, no loops except `for item in list { … }`.** Expressions have
-  no side effects. Built-in functions: `len trim lower upper contains starts_with ends_with
-  format_time round trunc abs min max now` (`now()` only inside events), plus `profile(…)` and
-  `bearer(…)` for API sign-in.
+  no side effects. Built-in functions: `len format_time round trunc abs min max now`
+  (`now()` only inside events), `profile(…)` and `bearer(…)` for API sign-in, and the text
+  functions under [Working with text](#working-with-text).
 - **Branching inside an event is `when … { } else when … { } else { }`.** There is no `if`
   statement; `if a then b else c` is an expression for values. A comma in a condition means
   "and" (`when a, b`); `or` works inside an expression.
@@ -315,6 +315,50 @@ station Logs {
   and returns `Ok(name)`. It never replaces a file: the copy may be called `run (2).csv`.
 - A `File` has `name`, `size`, `modified` (`Timestamp?`) and `folder`.
 - In Preview, fill folders in the mocks file: `"folders": { "tester_logs": { "a.csv": "Step,Value\n…" } }`.
+
+### Working with text
+
+For serial numbers, log lines and reports. `Folder` and `FilePicker` give the text of a file with
+`read_text(file)`.
+
+| Function | Gives |
+| --- | --- |
+| `trim(t)`, `lower(t)`, `upper(t)` | the text changed |
+| `contains(t, part)`, `starts_with(t, x)`, `ends_with(t, x)` | `Bool`; capital letters count |
+| `contains_any(t, words)`, `find_words(t, words)` | `Bool`, or the words of the list that are in the text; quick with hundreds of words |
+| `like(t, "SN-*")` | `Bool` for the whole text; `*` is any text, `?` is one letter |
+| `matches(t, "pattern")` | `Bool`; the whole text has to fit |
+| `find(t, "pattern")` | `String?`, the first part that fits; with one `( )`, only what is inside |
+| `find_all(t, "pattern")` | `List<String>`, every part that fits |
+| `find_parts(t, "(a) = (b)")` | `List<String>`, one text for each `( )`; empty when nothing fits |
+| `find_between(t, "Serial: ", ";")` | `String?`; an empty last text means up to the end of the line |
+| `replace(t, old, new)`, `replace_pattern(t, "pattern", new)` | the text changed everywhere |
+| `split(t, ",")`, `lines(t)`, `join(list, ", ")` | a list from a text, or a text from a list |
+| `to_int(t)`, `to_float(t)`, `to_time(t)` | `Int?`, `Float?`, `Timestamp?`; `none` when it does not hold one |
+
+```gembarq
+match await reports.read_text(file) {
+  Ok(text) => {
+    set local.serial = find(text, "\\bSN-[0-9]{{6}}\\b") ?? ""
+    set local.torque = to_float(find(text, "Torque = ([0-9.,]+)") ?? "") ?? 0.0
+    for line in lines(text) {
+      let part = find_parts(line, "^Step ([0-9]+): (.+) = (PASS|FAIL)")
+      when len(part) == 3 {
+        set local.steps += [{ no: to_int(part[0] ?? "") ?? 0, name: part[1] ?? "", passed: part[2] == "PASS" }]
+      }
+    }
+  }
+  Err(e) => toast.error(e.message)
+}
+```
+
+- A pattern is written in place, in quotes: not a field, no `{value}` in it (E2043). Double the
+  braces and backslashes: `"\\d{{6}}"`.
+- Patterns know `.` `[a-z]` `[^a-z]` `\d` `\w` `\s` `\b` `^` `$` `*` `+` `?` `{2,5}` `|` `( )` `(?: )`
+  and lazy `+?`. No lookahead, back references or named groups. When searching, `^` and `$` are the
+  start and end of a line.
+- In a pattern `SN-*` means dashes, not "any text" (W2056): use `like`, or `.*`.
+- To ignore capital letters, search in `lower(text)`.
 
 ## APIs and mock answers
 

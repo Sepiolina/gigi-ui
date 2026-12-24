@@ -12,11 +12,13 @@
     onGuide: (id: string) => void;
     onSigning: () => void;
     onShortcuts: () => void;
+    /** Opens the window that builds and tries a text pattern (A-62). */
+    onPattern: () => void;
     onExample: (ex: StudioExample) => void;
     onAbout: () => void;
   }
 
-  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onExample, onAbout }: Props = $props();
+  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onPattern, onExample, onAbout }: Props = $props();
   const uid = $props.id();
   let root = $state<HTMLElement | undefined>(undefined);
   let button = $state<HTMLButtonElement | undefined>(undefined);
@@ -87,6 +89,7 @@
       {/each}
       <hr />
       <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>Set up signing…</b><small>Keys and PC trust files</small></span></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onPattern)}><Icon name="search" size={14} /><span><b>Try a text pattern…</b><small>Find or check parts of a text</small></span></button>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onShortcuts)}><Icon name="keyboard" size={14} /><span><b>Keyboard shortcuts</b></span><kbd>Ctrl /</kbd></button>
       {#if examples.length > 0}
         <hr />

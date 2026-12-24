@@ -42,6 +42,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       torque_log: (await import("../../../examples/torque_log.gembarq?raw")).default,
       packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
       log_files: (await import("../../../examples/log_files.gembarq?raw")).default,
+      report_reader: (await import("../../../examples/report_reader.gembarq?raw")).default,
       work_instructions: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
@@ -53,6 +54,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["tool_batch_processor.mocks.json"] = (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default;
     files["torque_log.mocks.json"] = (await import("../../../examples/torque_log.mocks.json?raw")).default;
     files["log_files.mocks.json"] = (await import("../../../examples/log_files.mocks.json?raw")).default;
+    files["report_reader.mocks.json"] = (await import("../../../examples/report_reader.mocks.json?raw")).default;
     const name = `${example}.gembarq`;
     const host = new MemoryStudioHost(files, name in files ? name : null);
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
@@ -139,6 +141,15 @@ export const EXAMPLES: readonly StudioExample[] = [
     load: async () => ({
       source: (await import("../../../examples/log_files.gembarq?raw")).default,
       mocks: (await import("../../../examples/log_files.mocks.json?raw")).default,
+    }),
+  },
+  {
+    id: "report_reader",
+    title: "Report reader",
+    blurb: "Pull serial numbers, values and error codes out of a tester's text reports",
+    load: async () => ({
+      source: (await import("../../../examples/report_reader.gembarq?raw")).default,
+      mocks: (await import("../../../examples/report_reader.mocks.json?raw")).default,
     }),
   },
   {
