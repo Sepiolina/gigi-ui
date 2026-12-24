@@ -42,6 +42,12 @@ test("runs all tests of an app and says why one fails", async ({ page }) => {
   await first.getByRole("button", { name: "A new order is sent" }).click();
   await expect(first.locator('.steps [data-state="failed"]')).toContainText("New order");
   await expect(first.locator(".step-why").first()).toContainText("Add an order");
+  // The reason stands under its step, and both have the width of the panel to be read in.
+  const step = first.locator('.steps [data-state="failed"]');
+  const [row, words, why] = await Promise.all([step, step.locator(".step-words"), step.locator(".step-why")].map((l) => l.boundingBox()));
+  expect(words!.width).toBeGreaterThan(row!.width * 0.8);
+  expect(why!.width).toBeGreaterThan(row!.width * 0.8);
+  expect(why!.y).toBeGreaterThanOrEqual(words!.y + words!.height - 1);
   await expect(app.getByRole("button", { name: "Add an order" })).toBeVisible();
   await expect(first).toBeInViewport();
   await page.waitForTimeout(shots ? 400 : 0);
