@@ -5,13 +5,17 @@
 //! warnings, because an app with such a setting still runs: the piece falls back to its usual look
 //! or stays empty.
 
-use gembarq_behaviors::{DescriptorRegistry, PropDescriptor};
+use gembarq_behaviors::{DescriptorRegistry, PropDescriptor, PropFormat, is_color};
 use gembarq_syntax::{TextRange, TextSize};
 
 use crate::diag::{Diagnostic, DiagnosticCode, did_you_mean};
 use crate::hir::*;
 use crate::typeck::TypeTable;
 use crate::types::Ty;
+
+/// How to write a colour (A-70).
+pub(crate) const COLOR_HELP: &str =
+    "Write a colour as # and six digits or letters from a to f, such as \"#e4002b\".";
 
 type Props = [(String, ExprId, TextRange)];
 
@@ -122,16 +126,39 @@ fn allowed(
     };
     match &expr.kind {
         ExprKind::StringLit { raw, interps, .. } if interps.is_empty() => {
-            if p.values.is_empty() || p.values.contains(raw) {
+            let icons = DescriptorRegistry::builtin().icons();
+            let takes: Vec<&str> = match p.format {
+                // An empty text is the same as leaving the setting out.
+                Some(_) if raw.is_empty() => return,
+                Some(PropFormat::Color) if is_color(raw) => return,
+                Some(PropFormat::Color) => {
+                    return wrong(
+                        format!("`{name}` does not take \"{raw}\""),
+                        COLOR_HELP.to_string(),
+                    );
+                }
+                Some(PropFormat::Icon) => icons.iter().map(|i| i.name.as_str()).collect(),
+                _ => p.values.iter().map(String::as_str).collect(),
+            };
+            if takes.is_empty() || takes.contains(&raw.as_str()) {
                 return;
             }
-            let close =
-                did_you_mean(raw, p.values.iter().map(String::as_str)).filter(|_| raw.len() > 2);
+            let close = did_you_mean(raw, takes.iter().copied()).filter(|_| raw.len() > 2);
             let help = match close {
                 Some(best) => format!("Did you mean \"{best}\"?"),
                 None => {
-                    let known: Vec<String> = p.values.iter().map(|v| format!("\"{v}\"")).collect();
-                    format!("Use one of {}.", known.join(", "))
+                    // All icons would fill the screen; Studio shows them with their drawings.
+                    let shown = if takes.len() > 20 { 12 } else { takes.len() };
+                    let known: Vec<String> =
+                        takes[..shown].iter().map(|v| format!("\"{v}\"")).collect();
+                    if shown < takes.len() {
+                        format!(
+                            "Use a name such as {}. Studio shows all of them.",
+                            known.join(", ")
+                        )
+                    } else {
+                        format!("Use one of {}.", known.join(", "))
+                    }
                 }
             };
             wrong(format!("`{name}` does not take \"{raw}\""), help);

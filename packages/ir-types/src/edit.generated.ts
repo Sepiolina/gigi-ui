@@ -1189,6 +1189,14 @@ export interface PropView {
  */
 export interface AppView {
   /**
+   * Main colour (`color = "…"`), without quotes (A-70).
+   */
+  color?: string | null;
+  /**
+   * How round corners are (`corners = "…"`), without quotes (A-70).
+   */
+  corners?: string | null;
+  /**
    * `///` description written above it, without the markers (A-35).
    */
   doc?: string | null;

@@ -8,6 +8,10 @@
   import type { PropRow } from "../model/inspector.js";
   import { styleControl, type StyleControl, type StyleOption } from "../model/style-controls.js";
   import { assetProp } from "../model/assets.js";
+  import { propFormat } from "../model/own-look.js";
+  import { plainWords } from "../model/starters.js";
+  import ColorPicker from "./ColorPicker.svelte";
+  import IconPicker from "./IconPicker.svelte";
   import AssetButton from "./AssetButton.svelte";
   import HelpTip from "./HelpTip.svelte";
   import PatternDialog from "./PatternDialog.svelte";
@@ -23,15 +27,20 @@
     /** Names to pick from, for settings that name a part of the app (`folder: logs`, A-60). */
     choices?: readonly StyleOption[] | undefined;
     /** Suggestions for the value while typing (A-47). */
+    /** Colours the app uses already (A-70). */
+    colors?: readonly string[];
     suggest?: ((name: string, draft: string, at: number) => SuggestResult | null) | undefined;
   }
 
-  let { row, readOnly, onCommit, kind, suggest, choices }: Props = $props();
+  let { row, readOnly, onCommit, kind, suggest, choices, colors = [] }: Props = $props();
   let draft = $state("");
   let error = $state<string | null>(null);
   const control = $derived<StyleControl | null>(choices ? { kind: "list", options: choices } : styleControl(row.name, row.ty, kind));
   /** The setting names a PDF or picture of the app (A-56). */
   const asset = $derived(assetProp(kind, row.name));
+  /** A colour or an icon (A-70), and its name when it is written in place. */
+  const format = $derived(propFormat(kind, row.name));
+  const named = $derived(row.exprSrc === null ? null : plainWords(row.exprSrc) || null);
   /** The written value when it is not one of the buttons (an expression, a custom number). */
   const custom = $derived(row.exprSrc !== null && control !== null && !control.options.some((o) => o.src === row.exprSrc));
   let sample = $state("");
@@ -104,6 +113,11 @@
     />
   </label>
   {#if asset}<AssetButton kind={asset} src={row.exprSrc} disabled={readOnly} onPick={choose} />{/if}
+  {#if format === "color"}
+    <ColorPicker value={named} label={tr("Choose {1}", tr(nameWords(row.name)))} none={tr("Normal colours")} used={colors} disabled={readOnly} onPick={(c) => choose(c === null ? "" : `"${c}"`)} />
+  {:else if format === "icon"}
+    <span class="asset-pick"><IconPicker value={named} disabled={readOnly} onPick={(n) => choose(n === null ? "" : `"${n}"`)} /></span>
+  {/if}
   {#if control?.kind === "list"}
     <select
       class="quick"

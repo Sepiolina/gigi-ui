@@ -25,14 +25,14 @@
     calc(12px * var(--gembarq-scale));
   padding: calc(5px * var(--gembarq-scale)) calc(10px * var(--gembarq-scale));
   border: 0;
-  background: linear-gradient(90deg, var(--gembarq-primary), color-mix(in srgb, var(--gembarq-primary) 35%, #3a6ea5));
+  background: linear-gradient(90deg, var(--gembarq-primary), var(--gembarq-title-end, color-mix(in srgb, var(--gembarq-primary) 35%, #3a6ea5)));
   color: var(--gembarq-primary-text);
   font-size: calc(15px * var(--gembarq-scale));
 }
 
 .gembarq-root[data-gembarq-style="retro"] .gembarq-panel[data-tone]:not([data-tone="neutral"]) > .gembarq-panel-title {
   background: var(--tone-solid);
-  color: #ffffff;
+  color: var(--tone-on, #ffffff);
 }
 
 .gembarq-root[data-gembarq-style="retro"] .gembarq-btn {
@@ -168,7 +168,7 @@
 
 /* ---- Minimal: no boxes, thin lines and space ---- */
 
-.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-panel, .gembarq-kv):not([data-tone]) {
+.gembarq-root[data-gembarq-style="minimal"] :is(.gembarq-panel, .gembarq-kv):not([data-tone], [data-frame="raised"]) {
   padding-inline: 0;
   border: 0;
   border-top: 1px solid var(--gembarq-border);
@@ -269,7 +269,7 @@
   border: 0;
   border-radius: max(0px, var(--gembarq-radius) - 3px) max(0px, var(--gembarq-radius) - 3px) 0 0;
   background: var(--gembarq-border);
-  color: var(--gembarq-primary-text);
+  color: var(--gembarq-line-text);
   font-size: calc(19px * var(--gembarq-scale));
   font-weight: 800;
 }
@@ -280,7 +280,7 @@
 
 .gembarq-root[data-gembarq-style="sign"] .gembarq-panel[data-tone]:not([data-tone="neutral"]) > .gembarq-panel-title {
   background: var(--tone-solid);
-  color: #ffffff;
+  color: var(--tone-on, #ffffff);
 }
 
 .gembarq-root[data-gembarq-style="sign"] .gembarq-heading {
@@ -291,7 +291,7 @@
 .gembarq-root[data-gembarq-style="sign"] :is(.gembarq-banner, .gembarq-badge) {
   border-color: var(--tone-solid);
   background: var(--tone-solid);
-  color: #ffffff;
+  color: var(--tone-on, #ffffff);
 }
 
 .gembarq-root[data-gembarq-style="sign"] :is(.gembarq-banner, .gembarq-badge)[data-tone="neutral"] {
@@ -321,7 +321,7 @@
 .gembarq-root[data-gembarq-style="sign"] .gembarq-table th {
   border-bottom: 0;
   background: var(--gembarq-border);
-  color: var(--gembarq-primary-text);
+  color: var(--gembarq-line-text);
   letter-spacing: 0;
   text-transform: none;
 }

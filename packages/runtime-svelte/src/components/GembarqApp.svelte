@@ -3,6 +3,7 @@
   import type { AlertView, GembarqRuntime, ToastMessage } from "@gembarq/runtime-core";
   import { FileDropZoneRegistry } from "../drop-hit-test.js";
   import { provideScale, watchScale } from "../scale.js";
+  import { appLookStyle } from "../own-look.js";
   import { speaker } from "../widget-utils.js";
   import AlertDialog from "./AlertDialog.svelte";
   import ToastStack from "./ToastStack.svelte";
@@ -79,12 +80,15 @@
   /** Shapes and lettering of the theme (A-59); a name this version does not know gets the standard ones. */
   let look = $derived(BUILTIN_DESCRIPTORS.themes.find((t) => t.id === theme)?.style ?? "standard");
 
+  /** Main colour and corners of the app's own (A-70). */
+  let own = $derived(appLookStyle(runtime.ir.app));
+
   function dismissToast(id: number) {
     toasts = toasts.filter((t) => t.id !== id);
   }
 </script>
 
-<div class="gembarq-root" lang={language} bind:this={rootEl} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""}>
+<div class="gembarq-root" lang={language} bind:this={rootEl} style={own || undefined} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""}>
   {#if trustLevel === "dev_unsigned"}
     <div class="gembarq-trust-pill" role="status" data-testid="trust-pill">
       <span aria-hidden="true">⚠</span>

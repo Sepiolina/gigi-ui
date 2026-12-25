@@ -65,6 +65,12 @@ pub struct AppView {
     /// Name of the look (`theme = "…"`), without quotes (A-55).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    /// Main colour (`color = "…"`), without quotes (A-70).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// How round corners are (`corners = "…"`), without quotes (A-70).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corners: Option<String>,
     /// Language the app is written in (`language = "…"`), without quotes (A-68).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
@@ -498,6 +504,8 @@ impl ViewBuilder<'_> {
                     .map(|t| t.text().to_string())
             }),
             theme: self.meta(h, "theme"),
+            color: self.meta(h, "color"),
+            corners: self.meta(h, "corners"),
             language: self.meta(h, "language"),
         }
     }

@@ -38,6 +38,7 @@ fn every_example_builds_every_diagram() {
         "rest_orders",
         "count_boxes",
         "work_instructions/work_instructions",
+        "part_picker/part_picker",
     ] {
         let m = flow_model(&example(name));
         let refs = index(&m);

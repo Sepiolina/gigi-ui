@@ -1366,6 +1366,14 @@ export interface IrRetry {
  */
 export interface IrAppMeta {
   /**
+   * Main colour of the app, `#rrggbb`, in place of the theme's (`color = "…"`, A-70).
+   */
+  color?: string | null;
+  /**
+   * How round corners are, in place of the theme's (`corners = "…"`, A-70).
+   */
+  corners?: string | null;
+  /**
    * DSL language version (`lang = 1`).
    */
   lang: number;

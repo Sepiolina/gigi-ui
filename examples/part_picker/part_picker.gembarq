@@ -1,0 +1,144 @@
+/// Reference App 11 — taking parts from a shelf by picture, with no server (A-70).
+/// Validates: buttons with pictures and icons, the author's own colours and corners, and a picture
+/// that follows a value.
+app "Part Picker" version "0.1.0" start Shelf {
+  lang = 1
+  theme = "sky"
+  color = "#0f4c81"
+  corners = "round"
+}
+
+station Shelf {
+  title = "Part shelf"
+
+  local {
+    bolts: Int = 0
+    nuts: Int = 0
+    washers: Int = 0
+    brackets: Int = 0
+    /// File name of the last part taken, without its ending. Empty before the first one.
+    last: String = ""
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 20) {
+      Heading(text: "What do you take?", icon: "box", span: 12)
+      Panel(title: "Tap a part", icon: "hand", frame: "raised", span: { sm: 12, lg: 8 }) {
+        Grid(cols: 12, gap: 14) {
+          Button#bolt(
+            text: "Bolt M8",
+            picture: "parts/bolt.svg",
+            picture_at: "fill",
+            picture_size: Size.Large,
+            wide: true,
+            span: { sm: 6 },
+          )
+          Button#nut(
+            text: "Nut M8",
+            picture: "parts/nut.svg",
+            picture_at: "fill",
+            picture_size: Size.Large,
+            wide: true,
+            span: { sm: 6 },
+          )
+          Button#washer(
+            text: "Washer",
+            picture: "parts/washer.svg",
+            picture_at: "fill",
+            picture_size: Size.Large,
+            wide: true,
+            span: { sm: 6 },
+          )
+          Button#bracket(
+            text: "Bracket",
+            picture: "parts/bracket.svg",
+            picture_at: "fill",
+            picture_size: Size.Large,
+            wide: true,
+            span: { sm: 6 },
+          )
+        }
+      }
+      Panel(
+        title: "Your list",
+        icon: "list",
+        frame: "raised",
+        color: "#0f766e",
+        span: { sm: 12, lg: 4 },
+      ) {
+        Image(
+          src: "parts/{local.last}.svg",
+          alt: "The last part",
+          height: 120,
+          fit: "fill",
+          corners: "soft",
+          visible: local.last != "",
+        )
+        Text(text: "Nothing yet", icon: "info", muted: true, visible: local.last == "")
+        KeyValue(items: [
+          { label: "Bolts", value: "{local.bolts}" },
+          { label: "Nuts", value: "{local.nuts}" },
+          { label: "Washers", value: "{local.washers}" },
+          { label: "Brackets", value: "{local.brackets}" },
+        ])
+        Flex(gap: 10) {
+          Button#done(
+            text: "Done",
+            icon: "check",
+            variant: Variant.Primary,
+            size: Size.Large,
+            wide: true,
+            enabled: local.last != "",
+          )
+          Button#clear(
+            text: "Start again",
+            icon: "refresh",
+            picture_at: "only",
+            size: Size.Large,
+            color: "#b45309",
+            enabled: local.last != "",
+          )
+        }
+      }
+    }
+  }
+
+  events {
+    on bolt.click {
+      set local.bolts += 1
+      set local.last = "bolt"
+    }
+
+    on nut.click {
+      set local.nuts += 1
+      set local.last = "nut"
+    }
+
+    on washer.click {
+      set local.washers += 1
+      set local.last = "washer"
+    }
+
+    on bracket.click {
+      set local.brackets += 1
+      set local.last = "bracket"
+    }
+
+    on done.click {
+      toast.success("Taken. The list is empty again.")
+      set local.bolts = 0
+      set local.nuts = 0
+      set local.washers = 0
+      set local.brackets = 0
+      set local.last = ""
+    }
+
+    on clear.click {
+      set local.bolts = 0
+      set local.nuts = 0
+      set local.washers = 0
+      set local.brackets = 0
+      set local.last = ""
+    }
+  }
+}

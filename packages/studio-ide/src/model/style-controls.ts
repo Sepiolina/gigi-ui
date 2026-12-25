@@ -6,6 +6,7 @@
 import { texts, tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import { BUILTIN_ENUMS } from "./catalog.js";
+import { propFormat } from "./own-look.js";
 import { PATTERN_PRESETS } from "./patterns.js";
 
 /** One button of a choice control. */
@@ -61,6 +62,17 @@ const FILE_PATTERNS: readonly StyleOption[] = texts(["label"], [
 
 const SIGNS: Readonly<Record<string, string>> = texts("all", { ",": "Comma", ";": "Semicolon", "|": "Bar" });
 
+/** Words for values that say too little on their own. */
+const VALUE_WORDS: Readonly<Record<string, string>> = texts("all", {
+  "picture_at.only": "No words",
+  "picture_at.fill": "Whole button",
+  "fit.whole": "All of it",
+  "fit.fill": "Fill the space",
+  "frame.line": "Line",
+  "frame.raised": "Shadow",
+  "frame.none": "Nothing",
+});
+
 function wordFor(value: string): string {
   return SIGNS[value] ?? tr(value.charAt(0).toUpperCase() + value.slice(1));
 }
@@ -95,8 +107,10 @@ export function styleControl(name: string, ty: string | undefined, kind?: string
   if (bare === "Bool") {
     return { kind: "choice", look: "plain", options: [{ label: tr("Yes"), src: "true" }, { label: tr("No"), src: "false" }] };
   }
+  // These have a picker of their own.
+  if (propFormat(kind, name)) return null;
   const listed = kind ? (BUILTIN_DESCRIPTORS.widgets[kind] ?? BUILTIN_DESCRIPTORS.behaviors[kind])?.props[name]?.values : undefined;
-  if (listed) return { kind: "choice", look: "plain", options: listed.map((v) => ({ label: wordFor(v), src: `"${v}"` })) };
+  if (listed) return { kind: "choice", look: "plain", options: listed.map((v) => ({ label: VALUE_WORDS[`${name}.${v}`] ?? wordFor(v), src: `"${v}"` })) };
   const values = BUILTIN_ENUMS[bare];
   if (values) {
     const look = bare === "Variant" ? "variant" : bare === "Tone" ? "tone" : bare === "Size" ? "size" : "plain";

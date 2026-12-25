@@ -19,6 +19,7 @@ const RAW_TRIGGER_WORDS: &str = include_str!("../descriptors/trigger-words.json"
 const RAW_FUNCTIONS: &str = include_str!("../descriptors/functions.json");
 
 const RAW_THEMES: &str = include_str!("../descriptors/themes.json");
+const RAW_ICONS: &str = include_str!("../descriptors/icons.json");
 
 /// The look of an app that names no theme (or one this version does not know).
 pub const DEFAULT_THEME: &str = "industrial-dark";
@@ -50,6 +51,9 @@ pub struct PropDescriptor {
     /// The texts this setting takes, when it is not free text. Others get a warning (W2054).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub values: Vec<String>,
+    /// What a text must look like, when it is not free text (W2054, A-70).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<PropFormat>,
     /// Smallest number that makes sense; milliseconds for a `Duration` (W2054).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub min: Option<i64>,
@@ -62,6 +66,54 @@ pub struct PropDescriptor {
     /// One-line help Studio shows next to the setting (A-33). Not used by the compiler.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
+}
+
+/// What a `String` setting holds (A-70). Studio picks its control from this.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PropFormat {
+    /// A colour of the author's own, as `#rrggbb`.
+    Color,
+    /// The name of a built-in drawing from `icons.json`.
+    Icon,
+    /// The file name of a picture in the app's `assets` folder.
+    Picture,
+    /// The file name of a PDF in the app's `assets` folder.
+    Pdf,
+}
+
+/// A drawing that comes with Gembarq (A-70): lines on a 24 by 24 grid.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct IconDescriptor {
+    /// Name written in the app file.
+    pub name: String,
+    /// The `d` of an SVG path, drawn with a line and not filled.
+    pub path: String,
+    /// More words that find it in Studio.
+    pub words: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct IconCatalogFile {
+    #[allow(dead_code)]
+    version: u32,
+    icons: Vec<IconDescriptor>,
+}
+
+/// One answer for `corners = "…"` in the app header, and for `corners:` of a widget (A-70).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CornerDescriptor {
+    /// Name written in the app file.
+    pub id: String,
+    /// Corner radius in pixels.
+    pub radius: u32,
+}
+
+/// Whether `text` is a colour as authors write it: `#rrggbb` (A-70).
+#[must_use]
+pub fn is_color(text: &str) -> bool {
+    text.strip_prefix('#')
+        .is_some_and(|hex| hex.len() == 6 && hex.bytes().all(|b| b.is_ascii_hexdigit()))
 }
 
 /// Single binder parameter delivered by a trigger or action.
@@ -266,6 +318,7 @@ struct ThemeCatalogFile {
     #[allow(dead_code)]
     version: u32,
     tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
+    corners: Vec<CornerDescriptor>,
     themes: Vec<ThemeDescriptor>,
 }
 
@@ -340,6 +393,10 @@ pub struct DescriptorCatalog {
     pub themes: Vec<ThemeDescriptor>,
     /// Tone colours for dark and for light themes, keyed by lower-case tone name (A-55).
     pub tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
+    /// How round corners can be (A-70).
+    pub corners: Vec<CornerDescriptor>,
+    /// Built-in drawings, in the order Studio shows them (A-70).
+    pub icons: Vec<IconDescriptor>,
 }
 
 /// Immutable registry of all built-in behaviors, singletons, and widgets.
@@ -353,6 +410,8 @@ pub struct DescriptorRegistry {
     functions: Vec<FunctionDescriptor>,
     themes: Vec<ThemeDescriptor>,
     tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
+    corners: Vec<CornerDescriptor>,
+    icons: Vec<IconDescriptor>,
 }
 
 impl DescriptorRegistry {
@@ -399,6 +458,10 @@ impl DescriptorRegistry {
                 .functions,
             themes: looks.themes,
             tones: looks.tones,
+            corners: looks.corners,
+            icons: serde_json::from_str::<IconCatalogFile>(RAW_ICONS)
+                .expect("valid embedded icons.json")
+                .icons,
         }
     }
 
@@ -461,6 +524,8 @@ impl DescriptorRegistry {
             functions: self.functions.clone(),
             themes: self.themes.clone(),
             tones: self.tones.clone(),
+            corners: self.corners.clone(),
+            icons: self.icons.clone(),
         }
     }
 
@@ -474,6 +539,18 @@ impl DescriptorRegistry {
     #[must_use]
     pub fn function(&self, name: &str) -> Option<&FunctionDescriptor> {
         self.functions.iter().find(|f| f.name == name)
+    }
+
+    /// Built-in drawings, in the order Studio shows them (A-70).
+    #[must_use]
+    pub fn icons(&self) -> &[IconDescriptor] {
+        &self.icons
+    }
+
+    /// How round corners can be (A-70).
+    #[must_use]
+    pub fn corners(&self) -> &[CornerDescriptor] {
+        &self.corners
     }
 
     /// The looks an app can choose, in the order Studio shows them (A-55).
@@ -600,6 +677,30 @@ mod tests {
         };
         let (a, b) = (lum(a) + 0.05, lum(b) + 0.05);
         if a > b { a / b } else { b / a }
+    }
+
+    #[test]
+    fn icons_and_corners_are_named_once_and_used_by_widgets() {
+        let reg = DescriptorRegistry::builtin();
+        let mut names: Vec<&str> = reg.icons().iter().map(|i| i.name.as_str()).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), reg.icons().len(), "icon names are unique");
+        assert!(reg.icons().iter().all(|i| !i.path.is_empty()));
+        let corners: Vec<&str> = reg.corners().iter().map(|c| c.id.as_str()).collect();
+        for w in reg.widgets() {
+            if let Some(p) = w.props.get("corners") {
+                assert_eq!(p.values, corners, "{}", w.kind);
+            }
+        }
+    }
+
+    #[test]
+    fn a_color_has_six_hex_digits() {
+        assert!(is_color("#e4002b") && is_color("#FFFFFF"));
+        for no in ["red", "#fff", "#e4002g", "e4002b", "#e4002b00", ""] {
+            assert!(!is_color(no), "{no}");
+        }
     }
 
     #[test]

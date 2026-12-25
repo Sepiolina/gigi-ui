@@ -55,6 +55,12 @@ pub struct IrAppMeta {
     pub lang: u32,
     /// Name of the app's look (`midnight`, `paper`, …), a built-in theme from `themes.json`.
     pub theme: Option<String>,
+    /// Main colour of the app, `#rrggbb`, in place of the theme's (`color = "…"`, A-70).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub color: Option<String>,
+    /// How round corners are, in place of the theme's (`corners = "…"`, A-70).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub corners: Option<String>,
     /// Language the app is written in (`language = "th"`, A-68); English when it is not given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,

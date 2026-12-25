@@ -27,6 +27,17 @@ async function instructionPdfs(): Promise<Record<string, Uint8Array>> {
   return Object.fromEntries(await Promise.all(Object.entries(urls).map(async ([path, url]) => [path, await read(url)] as const)));
 }
 
+/** Pictures of the part picker example (A-70). */
+async function partPictures(): Promise<Record<string, Uint8Array>> {
+  const texts = {
+    "parts/bolt.svg": (await import("../../../examples/part_picker/assets/parts/bolt.svg?raw")).default,
+    "parts/nut.svg": (await import("../../../examples/part_picker/assets/parts/nut.svg?raw")).default,
+    "parts/washer.svg": (await import("../../../examples/part_picker/assets/parts/washer.svg?raw")).default,
+    "parts/bracket.svg": (await import("../../../examples/part_picker/assets/parts/bracket.svg?raw")).default,
+  };
+  return Object.fromEntries(Object.entries(texts).map(([path, text]) => [path, new TextEncoder().encode(text)]));
+}
+
 /**
  * Picks the host: the Tauri shell, or browser dev mode (D-01). `?example=<name>` opens a
  * reference app from `examples/` (or `new_app`, a one-station template) in memory (no disk
@@ -47,6 +58,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       rest_orders: (await import("../../../examples/rest_orders.gembarq?raw")).default,
       count_boxes: (await import("../../../examples/count_boxes.gembarq?raw")).default,
       work_instructions: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
+      part_picker: (await import("../../../examples/part_picker/part_picker.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
     const files: Record<string, string> = Object.fromEntries(
@@ -68,9 +80,11 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["guided_entry.tests.json"] = (await import("../../../examples/guided_entry.tests.json?raw")).default;
     files["packing_alerts.tests.json"] = (await import("../../../examples/packing_alerts.tests.json?raw")).default;
     files["count_boxes.tests.json"] = (await import("../../../examples/count_boxes.tests.json?raw")).default;
+    files["part_picker.tests.json"] = (await import("../../../examples/part_picker/part_picker.tests.json?raw")).default;
     const name = `${example}.gembarq`;
     const host = new MemoryStudioHost(files, name in files ? name : null);
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
+    if (example === "part_picker") for (const [k, v] of Object.entries(await partPictures())) host.assets.set(`assets/${k}`, v);
     return host;
   }
   return new BrowserStudioHost();
@@ -164,6 +178,16 @@ export const EXAMPLES: readonly StudioExample[] = texts(["title", "blurb"], [
     load: async () => ({
       source: (await import("../../../examples/count_boxes.gembarq?raw")).default,
       tests: (await import("../../../examples/count_boxes.tests.json?raw")).default,
+    }),
+  },
+  {
+    id: "part_picker",
+    title: "Part picker",
+    blurb: "Buttons with pictures and icons, in your own colour. No server needed",
+    load: async () => ({
+      source: (await import("../../../examples/part_picker/part_picker.gembarq?raw")).default,
+      tests: (await import("../../../examples/part_picker/part_picker.tests.json?raw")).default,
+      assets: await partPictures(),
     }),
   },
   {

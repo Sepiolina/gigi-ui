@@ -24,6 +24,11 @@
       "orange": { "bg": "#ffedd5", "border": "#c2410c", "text": "#7c2d12", "solid": "#c2410c" }
     }
   },
+  "corners": [
+    { "id": "square", "radius": 0 },
+    { "id": "soft", "radius": 8 },
+    { "id": "round", "radius": 18 }
+  ],
   "themes": [
     {
       "id": "industrial-dark", "label": "Steel dark", "scheme": "dark", "style": "standard", "radius": 6,

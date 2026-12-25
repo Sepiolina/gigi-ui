@@ -1378,7 +1378,34 @@ fn set_prop_sets_changes_and_removes_the_theme() {
         assert!(e.text(URI).unwrap().contains("lang = 1"));
     }
     let out = set(&mut e, Some("Tone.Info"));
-    assert!(out.contains("a theme is a name in quotes"), "{out}");
+    assert!(out.contains("`theme` is a text in quotes"), "{out}");
+}
+
+/// A-70: the main colour and the corners are written beside the look.
+#[test]
+fn set_prop_writes_the_apps_own_color_and_corners() {
+    let start = base();
+    let mut e = engine_with(&start);
+    let mut set = |prop: &str, src: Option<&str>| {
+        let node = r("app", e.snapshot(URI).unwrap().version);
+        let (prop, expr_src) = (prop.into(), src.map(Into::into));
+        run(
+            &mut e,
+            EditCommand::SetProp {
+                node,
+                prop,
+                expr_src,
+            },
+        );
+        e.snapshot(URI).unwrap().view.app.unwrap()
+    };
+    set("color", Some("\"#e4002b\""));
+    let app = set("corners", Some("\"round\""));
+    assert_eq!(app.color.as_deref(), Some("#e4002b"));
+    assert_eq!(app.corners.as_deref(), Some("round"));
+    set("color", None);
+    set("corners", None);
+    assert_eq!(e.text(URI).unwrap(), start);
 }
 
 /// A-68: translations are added, changed and taken out line by line, and comments stay.

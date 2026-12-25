@@ -248,6 +248,20 @@
         "versionSrc"
       ],
       "properties": {
+        "color": {
+          "description": "Main colour (`color = \"…\"`), without quotes (A-70).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "corners": {
+          "description": "How round corners are (`corners = \"…\"`), without quotes (A-70).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "doc": {
           "description": "`///` description written above it, without the markers (A-35).",
           "type": [

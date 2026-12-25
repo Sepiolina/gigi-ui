@@ -6,6 +6,7 @@ import { texts, tr } from "../i18n/index.js";
 import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { assetPath } from "@gembarq/runtime-svelte";
 import type { AssetFile, StudioHost } from "../host.js";
+import { propFormat } from "./own-look.js";
 import { plainWords } from "./starters.js";
 
 export type AssetKind = "pdf" | "picture";
@@ -26,8 +27,8 @@ export const ASSET_WORDS: Readonly<Record<AssetKind, { readonly one: string; rea
 
 /** The kind of file setting `prop` of a `widget` names, or `null` if it names none. */
 export function assetProp(widget: string | undefined, prop: string): AssetKind | null {
-  if (prop !== "src") return null;
-  return widget === "PdfView" ? "pdf" : widget === "Image" ? "picture" : null;
+  const format = propFormat(widget, prop);
+  return format === "pdf" || format === "picture" ? format : null;
 }
 
 function extension(path: string): string {

@@ -1,0 +1,20 @@
+app "Own look" version "0.1.0" start Main {
+  theme = "midnight"
+  color = "#e4002b"
+  corners = "round"
+}
+
+station Main {
+  local {
+    line: String = "A"
+    ok: Bool = true
+  }
+  layout {
+    Panel(title: "Parts", icon: "box", frame: "raised", color: "#0f766e", corners: "soft") {
+      Button#part(text: "Part {local.line}", picture: "parts/{local.line}.png", picture_at: "fill", picture_size: Size.Large, wide: true)
+      Button#print(text: "Print", icon: "print", picture_at: "only", color: "#FFCC00", corners: "round")
+      Text(text: "Ready", bold: true, icon: if local.ok then "check" else "cross", color: "")
+      Image(src: "line.png", fit: "fill", corners: "round")
+    }
+  }
+}
