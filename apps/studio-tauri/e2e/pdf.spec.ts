@@ -209,6 +209,36 @@ test("size and view are set in one panel or by dragging, without typing", async 
   await expect.poll(settings).not.toContain("Size.Medium");
 });
 
+test("the height follows every press and drag, also while the canvas catches up", async ({ page }) => {
+  const height = async (): Promise<number> => Number(/PdfView#instruction\([^)]*\bheight: (\d+)/.exec(await text(page))?.[1] ?? NaN);
+  // The app for the canvas takes a second to arrive after each edit, as on a slow computer.
+  await page.addInitScript(() => {
+    const post = Worker.prototype.postMessage as (...a: unknown[]) => void;
+    Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+      const build = (a[0] as { method?: string }).method === "build";
+      setTimeout(() => post.apply(this, a), build ? 1000 : 0);
+    } as typeof Worker.prototype.postMessage;
+  });
+  await page.goto("/?example=work_instructions");
+  await page.getByRole("tree").getByText("PDF viewer #instruction", { exact: true }).click();
+  const handle = page.getByRole("slider", { name: "Height" });
+  await handle.focus();
+  await page.keyboard.press("ArrowUp");
+  await expect.poll(height).toBeGreaterThan(400);
+  const first = await height();
+  for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowUp");
+  await expect.poll(height).toBe(first - 100);
+
+  // The canvas still shows an older height, and the edge can be taken hold of all the same.
+  const at = (await handle.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width / 2, at.y - 150, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(height).not.toBe(first - 100);
+  expect((await height()) % 10).toBe(0);
+});
+
 test("a PDF is added from this computer without typing its name", async ({ page }) => {
   await page.goto("/?example=work_instructions");
   await expect(page.getByRole("tree")).toBeVisible();
