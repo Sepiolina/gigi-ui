@@ -1,3 +1,6 @@
+import { NETWORKS, type NetworkName } from "@gembarq/mock-sim";
+import { SCREEN_LIMITS } from "../model/canvas.js";
+
 /**
  * Studio panel layout: which panels are open and how big they are. Saved per user in
  * `localStorage` so Studio reopens the way it was left.
@@ -12,6 +15,9 @@ export type LeftTab = "outline" | "widgets";
  * shows only the code (the Code place in the top nav, A-39).
  */
 export type ViewMode = "design" | "split" | "code";
+
+/** Where Play runs the app (A-71). */
+export type PlayIn = "window" | "studio";
 
 export interface StudioLayout {
   leftOpen: boolean;
@@ -35,6 +41,15 @@ export interface StudioLayout {
   engineDetails: boolean;
   /** Edits reach the running Preview by themselves, on the same screen (A-41). */
   liveApply: boolean;
+  /** Play opens a window of its own, or shows the app in Studio's Preview (A-71). */
+  playIn: PlayIn;
+  /** Room for the app in that window, in pixels. */
+  playWidth: number;
+  playHeight: number;
+  /** The window stays in front of Studio (desktop only). */
+  playOnTop: boolean;
+  /** How the network to the made-up servers behaves (A-72). */
+  network: NetworkName;
 }
 
 /** v2 (A-39): the Inspector starts closed and the widget list moved into the left column. */
@@ -63,6 +78,12 @@ export const DEFAULT_LAYOUT: StudioLayout = {
   simOpen: true,
   engineDetails: false,
   liveApply: true,
+  playIn: "window",
+  // What a client PC opens when nobody set a size for it.
+  playWidth: 1280,
+  playHeight: 800,
+  playOnTop: false,
+  network: "office",
 };
 
 export function clamp(n: number, lim: { min: number; max: number }): number {
@@ -109,6 +130,7 @@ export function parseLayout(raw: string | null | undefined): StudioLayout {
   const bool = (k: keyof StudioLayout): boolean => (typeof o[k] === "boolean" ? (o[k] as boolean) : (DEFAULT_LAYOUT[k] as boolean));
   const num = (k: "leftWidth" | "rightWidth" | "bottomHeight", lim: { min: number; max: number }): number =>
     typeof o[k] === "number" && Number.isFinite(o[k]) ? clamp(o[k] as number, lim) : DEFAULT_LAYOUT[k];
+  const size = (k: "playWidth" | "playHeight"): number => (typeof o[k] === "number" && Number.isFinite(o[k]) ? clamp(o[k] as number, SCREEN_LIMITS) : DEFAULT_LAYOUT[k]);
   return {
     leftOpen: bool("leftOpen"),
     rightOpen: bool("rightOpen"),
@@ -126,6 +148,11 @@ export function parseLayout(raw: string | null | undefined): StudioLayout {
     simOpen: bool("simOpen"),
     engineDetails: bool("engineDetails"),
     liveApply: bool("liveApply"),
+    playIn: o["playIn"] === "studio" ? "studio" : "window",
+    playWidth: size("playWidth"),
+    playHeight: size("playHeight"),
+    playOnTop: bool("playOnTop"),
+    network: typeof o["network"] === "string" && Object.hasOwn(NETWORKS, o["network"]) ? (o["network"] as NetworkName) : DEFAULT_LAYOUT.network,
   };
 }
 

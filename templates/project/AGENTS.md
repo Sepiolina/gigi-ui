@@ -483,6 +483,16 @@ is the shape around the rows; without it the list itself is the answer.
 }
 ```
 
+A rule may also have `"name"` (shown in Studio), `"off": true` (left out for now), `"latency_ms"`, and
+`"times": 2`: it answers two calls, then the next rule that fits does. Two `503` and then a good answer:
+
+```json
+"Mes.scan": [{ "status": 503, "times": 2 }, { "status": 200, "body": { "verdict": "PASSED" } }]
+```
+
+In Studio the **Servers** tab of Preview edits the same file with forms, and **Play** (F5) opens the
+app in a window of its real size.
+
 ## Tests
 
 Tests are in `{{tests}}`, next to the app. They use the app as an operator does, on made-up time and

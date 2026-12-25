@@ -100,6 +100,11 @@ match await OrderServer.update(order.id, order.version, changes) {
 
 ## A made-up server in Preview
 
+The **Servers** tab of Preview sets this up with forms: every request with its cases, ready-made
+problems (not found, too busy, no connection, fails twice and then works) and the rows of a table.
+**Network** in the simulator adds the delays of a factory network, weak Wi-Fi or a cable that is out.
+The forms write `<app>.mocks.json`, and **As text** shows it. This is what stands in it.
+
 Fixed answers are enough for most requests. For a resource whose rows are added, changed and deleted,
 describe a **collection** in `<app>.mocks.json`. Preview then behaves like a small REST server, and
 forgets the changes when it closes.

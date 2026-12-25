@@ -22,11 +22,14 @@ import type {
   WatchSubscription,
 } from "@gembarq/host-bridge";
 import { MemoryCollection } from "./collection.js";
+import { NETWORKS, NetworkSimulation } from "./networks.js";
 import { samplePdf } from "./sample-pdf.js";
 import type {
   MockActivity,
   MockHostOptions,
+  MockNetwork,
   MockResponseRule,
+  MockRulePlace,
   MockScenarioFile,
 } from "./types.js";
 
@@ -192,6 +195,9 @@ export class MockHost implements HostBridge {
   private readonly activeWatches = new Map<number, ActiveWatch>();
   private readonly fileStore = new Map<string, { readonly handle: FileHandle; readonly content: string }>();
   private readonly listeners = new Set<(a: MockActivity) => void>();
+  private network = new NetworkSimulation(NETWORKS.instant);
+  /** Calls each rule with `times` has answered. */
+  private answered = new WeakMap<MockResponseRule, number>();
   private nextDialogFiles: readonly FileHandle[] | null | undefined;
   private nextSaveOutcome: SaveOutcome | undefined;
   private readonly sample: MockHostOptions["sample"];
@@ -300,6 +306,7 @@ export class MockHost implements HostBridge {
       throw new Error(`Unknown mock scenario '${name}'`);
     }
     this.activeScenario = name;
+    this.answered = new WeakMap();
   }
 
   /** Replaces the entire scenario file (e.g. when user edits `<app>.mocks.json` in Studio). */
@@ -318,6 +325,11 @@ export class MockHost implements HostBridge {
   /** Adds extra simulated latency (ms) to all subsequent responses. */
   setExtraLatencyMs(ms: number): void {
     this.extraLatencyMs = Math.max(0, ms);
+  }
+
+  /** The network the answers come over (A-72); the same delays come in the same order every time. */
+  setNetwork(net: MockNetwork): void {
+    this.network = new NetworkSimulation(net);
   }
 
   /** Forces a one-shot response or fault for `"Api.endpoint"` or `"*"` on the next matching call. */
@@ -402,46 +414,60 @@ export class MockHost implements HostBridge {
   /**
    * Answers a call the way Gembarq Instancer would (A-48): an answer slower than the endpoint's
    * `timeout` is a `Timeout`, calls that are safe to repeat are tried again after a timeout, a
-   * network fault or a 502–504, and any status outside 200–299 is a `Status` error. One rule
-   * answers every try, so a forced or scripted failure is what the app sees. A `timeout` fault
-   * comes at once (or after the rule's `latency_ms`), to keep testing quick.
+   * network fault or a 502–504, and any status outside 200–299 is a `Status` error. The same rule
+   * answers every try unless it has `times`, so a forced or scripted failure is what the app sees.
+   * A `timeout` fault comes at once (or after the rule's `latency_ms`), to keep testing quick.
    */
   async httpRequest(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
     this.requestHistory.push(spec);
-    const { rule: picked, forced, sample } = this.selectRule(spec);
+    let picked = this.selectRule(spec);
+    const { forced } = picked;
     const routed = forced ? null : (this.live?.(spec, signal) ?? null);
     if (routed !== null && typeof routed !== "string") return this.liveAnswer(spec, routed, signal);
-    const rule = this.fromCollection(picked, spec);
-    const answer = this.ruleToResponse(rule, spec);
-    const delayMs = (rule?.latency_ms ?? 0) + this.extraLatencyMs;
     const limitMs = spec.timeoutMs > 0 ? spec.timeoutMs : DEFAULT_TIMEOUT_MS;
-    const late = delayMs > limitMs;
-    const response: HttpResponse = late ? { ok: false, error: { tag: "Timeout" } } : answer;
-    const tries = rule && canRetry(spec) && isRetryable(response) ? 1 + Math.min(spec.retry?.max ?? 0, MAX_RETRIES) : 1;
+    const most = canRetry(spec) ? 1 + Math.min(spec.retry?.max ?? 0, MAX_RETRIES) : 1;
     const aborted = (): HttpResponse => {
       this.emit({ kind: "aborted", api: spec.api, endpoint: spec.endpoint });
       return { ok: false, error: { tag: "Network", message: "aborted" } };
     };
 
     for (let n = 1; ; n++) {
+      const way = this.network.next();
+      // A call that got lost never reached the server: no row changes and no case is used up.
+      const rule = way.lost ? undefined : this.fromCollection(picked.rule, spec);
+      if (!way.lost) this.countAnswer(picked.rule);
+      const delayMs = (rule?.latency_ms ?? 0) + this.extraLatencyMs + way.delayMs;
+      const late = delayMs > limitMs;
+      const response: HttpResponse = way.lost ? { ok: false, error: { tag: "Network", message: "No connection to the server" } } : late ? { ok: false, error: { tag: "Timeout" } } : this.ruleToResponse(rule, spec);
+      const tries = (rule || way.lost) && isRetryable(response) ? most : n;
       if (await this.pause(Math.min(delayMs, limitMs), signal)) return aborted();
       this.emit({
         kind: "response",
         api: spec.api,
         endpoint: spec.endpoint,
-        outcome: !rule ? "no rule" : late ? "timeout" : (rule.fault ?? rule.status ?? 200),
+        outcome: way.lost ? "network" : !rule ? "no rule" : late ? "timeout" : (rule.fault ?? rule.status ?? 200),
         latencyMs: Math.min(delayMs, limitMs),
         forced,
-        ...(sample ? { sample } : {}),
+        ...(picked.sample ? { sample: true } : {}),
         ...(tries > 1 ? { attempt: { n, of: tries } } : {}),
       });
       if (n >= tries) {
-        this.emit({ kind: "call", spec, response, tries: n, sample: sample === true, ...(routed ? { notSent: routed } : {}) });
+        this.emit({ kind: "call", spec, response, tries: n, sample: picked.sample === true, ...(routed ? { notSent: routed } : {}), ...(picked.place && !way.lost ? { rule: picked.place } : {}) });
         return response;
       }
       const backoff = Math.min((spec.retry?.backoffMs ?? 0) * 2 ** (n - 1), MAX_BACKOFF_MS);
       if (await this.pause(backoff, signal)) return aborted();
+      if (!forced) picked = this.selectRule(spec);
     }
+  }
+
+  private countAnswer(rule: MockResponseRule | undefined): void {
+    if (rule?.times !== undefined) this.answered.set(rule, (this.answered.get(rule) ?? 0) + 1);
+  }
+
+  /** Whether a rule of the file answers now: switched on, not used up, and for this request. */
+  private answersNow(rule: MockResponseRule, spec: HttpRequestSpec): boolean {
+    return rule.off !== true && (rule.times === undefined || (this.answered.get(rule) ?? 0) < rule.times) && ruleMatchesRequest(rule, spec);
   }
 
   /** Passes on what a test server answered. Its timeouts and tries are the real host's. */
@@ -503,7 +529,12 @@ export class MockHost implements HostBridge {
   private playScript(entry: ActiveSse): void {
     const { rule } = this.selectRule(sseRequestSpec(entry.spec));
     const steps: Array<{ delay: number; ev: SseEvent | null }> = [];
-    if (rule?.fault) {
+    const way = this.network.next();
+    if (!way.lost) this.countAnswer(rule);
+    steps.push({ delay: way.delayMs, ev: null });
+    if (way.lost) {
+      steps.push({ delay: 0, ev: { kind: "error", error: { tag: "Network", message: "No connection to the server" } } }, { delay: 0, ev: { kind: "closed" } });
+    } else if (rule?.fault) {
       const message = rule.fault_message ?? `Simulated ${rule.fault}`;
       steps.push({
         delay: rule.latency_ms ?? 0,
@@ -708,7 +739,7 @@ export class MockHost implements HostBridge {
     // No-op in mock simulator; traces are recorded by GembarqRuntime.
   }
 
-  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean; sample?: boolean } {
+  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean; sample?: boolean; place?: MockRulePlace } {
     const exactKey = `${spec.api}.${spec.endpoint}`;
     const apiWild = `${spec.api}.*`;
 
@@ -727,14 +758,14 @@ export class MockHost implements HostBridge {
     const scenario = this.scenarioFile.scenarios[this.activeScenario];
     if (scenario) {
       for (const key of [exactKey, apiWild, "*"]) {
-        const found = scenario[key]?.find((r) => ruleMatchesRequest(r, spec));
-        if (found) return { rule: found, forced: false };
+        const index = scenario[key]?.findIndex((r) => this.answersNow(r, spec)) ?? -1;
+        if (index >= 0) return { rule: scenario[key]![index], forced: false, place: { scenario: this.activeScenario, key, index } };
       }
     }
 
     // 3. Nobody has written an answer for this endpoint yet: one made from its type. A rule in
     // any scenario means the author decides, so a missing match stays an error.
-    const mentioned = Object.values(this.scenarioFile.scenarios).some((sc) => [exactKey, apiWild, "*"].some((k) => k in sc));
+    const mentioned = Object.values(this.scenarioFile.scenarios).some((sc) => [exactKey, apiWild, "*"].some((k) => sc[k] !== undefined && (sc[k].length === 0 || sc[k].some((r) => r.off !== true))));
     const made = mentioned ? undefined : this.sample?.(spec.api, spec.endpoint);
     if (made) return { rule: made, forced: false, sample: true };
     return { rule: undefined, forced: false };

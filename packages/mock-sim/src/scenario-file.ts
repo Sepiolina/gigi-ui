@@ -16,6 +16,9 @@ const RULE_KEYS = new Set([
   "events",
   "keep_open",
   "collection",
+  "name",
+  "off",
+  "times",
 ]);
 const FAULTS = new Set(["timeout", "network", "denied"]);
 const ENDPOINT_KEY = /^(\*|[A-Za-z_][A-Za-z0-9_]*\.(\*|[A-Za-z_][A-Za-z0-9_]*))$/;
@@ -43,6 +46,11 @@ function checkRule(rule: unknown, at: string, errors: string[]): void {
   if (r.latency_ms !== undefined && !isMs(r.latency_ms)) {
     errors.push(`${at}.latency_ms: must be a whole number of milliseconds`);
   }
+  if (r.times !== undefined && !(Number.isInteger(r.times) && r.times >= 1)) {
+    errors.push(`${at}.times: must be a whole number from 1`);
+  }
+  if (r.name !== undefined && typeof r.name !== "string") errors.push(`${at}.name: must be a text`);
+  if (r.off !== undefined && typeof r.off !== "boolean") errors.push(`${at}.off: must be true or false`);
   if (r.fault !== undefined && !FAULTS.has(r.fault)) {
     errors.push(`${at}.fault: must be "timeout", "network" or "denied"`);
   }

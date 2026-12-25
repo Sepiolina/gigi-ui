@@ -9,6 +9,8 @@
   import Icon from "./Icon.svelte";
   import type { ViewMode } from "./layout.js";
   import type { RecentFile } from "./prefs.js";
+  import PlayControls, { type PlayChoices } from "./PlayControls.svelte";
+  import type { PlayState } from "./PreviewPane.svelte";
   import AppearanceMenu from "./AppearanceMenu.svelte";
   import type { Accent, Theme, ThemePref } from "./theme.js";
 
@@ -31,6 +33,15 @@
     pane: Pane;
     codeOnly: boolean;
     previewing: boolean;
+    playState: PlayState;
+    playChoices: PlayChoices;
+    playScreen: string | null;
+    canStayOnTop: boolean;
+    onPlay: () => void;
+    onPlayScreen: () => void;
+    onPause: () => void;
+    onStop: () => void;
+    onPlayChoices: (c: PlayChoices) => void;
     viewMode: ViewMode;
     themePref: ThemePref;
     theme: Theme;
@@ -78,6 +89,15 @@
     pane,
     codeOnly,
     previewing,
+    playState,
+    playChoices,
+    playScreen,
+    canStayOnTop,
+    onPlay,
+    onPlayScreen,
+    onPause,
+    onStop,
+    onPlayChoices,
     viewMode,
     themePref,
     theme,
@@ -158,6 +178,9 @@
   {/if}
 
   <div class="tb-group tb-end">
+    {#if hasDoc}
+      <PlayControls doing={playState} choices={playChoices} screen={playScreen} {canStayOnTop} {onPlay} {onPlayScreen} {onPause} {onStop} onChoices={onPlayChoices} />
+    {/if}
     {#if hasDoc && !codeOnly && !previewing}
       <button
         class="btn toggle code-below"

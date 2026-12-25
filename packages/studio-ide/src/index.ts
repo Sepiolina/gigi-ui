@@ -59,6 +59,7 @@ export {
   type PreviewStatus,
   type TraceRow,
 } from "./preview/session.js";
+export { openBrowserPlayWindow, playChannel, playId, playUrl, type OpenPlayWindow, type PlayWindow, type PlayWindowRequest } from "./preview/play-window.js";
 export { PreviewClient, servePreview, type FromFrame, type ToFrame } from "./preview/frame.js";
 export {
   BrowserStudioHost,

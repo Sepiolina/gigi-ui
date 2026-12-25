@@ -274,6 +274,8 @@ export const HTTP_STATUS_WORDS: Readonly<Record<number, string>> = {
   403: "not allowed",
   404: "not found",
   409: "already there",
+  412: "changed by somebody else",
+  422: "the data is not correct",
   429: "too many requests",
   500: "server problem",
   502: "server not available",

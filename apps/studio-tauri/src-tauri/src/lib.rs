@@ -8,14 +8,15 @@ pub mod assets;
 pub mod commands;
 pub mod files;
 pub mod helper;
+pub mod play;
 pub mod publish;
 pub mod signing;
 pub mod testserver;
 
 use std::path::PathBuf;
 
-use tauri::Runtime;
 use tauri::plugin::TauriPlugin;
+use tauri::{Manager as _, Runtime};
 
 use crate::commands::StudioState;
 use crate::testserver::TestServers;
@@ -56,11 +57,15 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::remove_test_server,
             commands::live_request,
             commands::live_cancel,
+            play::play_open,
+            play::play_focus,
+            play::play_resize,
+            play::play_close,
         ])
         .setup(move |app, _api| {
-            use tauri::Manager as _;
             app.manage(StudioState::new(initial));
             app.manage(TestServers::new(TestServers::default_file()));
+            app.manage(play::PlayState::default());
             Ok(())
         })
         .build()
@@ -93,6 +98,7 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(plugin(initial))
+        .on_window_event(|w, e| play::close_with_studio(w.app_handle(), w.label(), e))
         .build(tauri::generate_context!());
     match app {
         Ok(app) => app.run(|_, _| {}),

@@ -234,7 +234,7 @@ test("sends changes only when the author says so, and starts every preview witho
   await expect(page.getByText("LIVE", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(page.getByText("LIVE", { exact: true })).toBeHidden();
-  await page.getByRole("button", { name: "Run preview" }).click();
+  await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(frame.getByText("Press Get")).toBeVisible();
   await frame.getByRole("button", { name: "Send" }).click();
   await expect(frame.getByText("Sent")).toBeVisible();

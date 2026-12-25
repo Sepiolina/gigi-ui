@@ -8,6 +8,7 @@ import {
   createMockSimInfo,
   mocksFileName,
   MockHost,
+  NETWORKS,
   parseScenarioFile,
   type MockActivity,
   type MockScenarioFile,
@@ -111,6 +112,73 @@ describe("@gembarq/mock-sim", () => {
     if (!downRes.ok) {
       expect(downRes.error.tag).toBe("Timeout");
     }
+  });
+
+  it("uses up a case with `times`, skips one that is off, and says which one answered (A-72)", async () => {
+    const file: MockScenarioFile = {
+      scenarios: {
+        a: {
+          "Mes.items": [
+            { name: "Old", off: true, status: 500 },
+            { name: "Starting up", status: 503, times: 2 },
+            { status: 200, body: "ready" },
+          ],
+          "Mes.scan": [{ off: true, status: 500 }],
+        },
+      },
+    };
+    const host = new MockHost({ scenarioFile: file, schedule: (fn) => fn(), sample: () => ({ status: 200, body: "made up" }) });
+    const places: unknown[] = [];
+    host.onActivity((a) => a.kind === "call" && places.push(a.rule?.index));
+    const signal = new AbortController().signal;
+    const get = makeSpec({ endpoint: "items", method: "GET" });
+
+    // Two tries fail, the third works: a retry gets through.
+    expect(await host.httpRequest({ ...get, retry: { max: 2, backoffMs: 10 } }, signal)).toMatchObject({ ok: true, body: "ready" });
+    // Used up until the scenario is picked again.
+    expect(await host.httpRequest(get, signal)).toMatchObject({ ok: true });
+    host.setScenario("a");
+    expect(await host.httpRequest(get, signal)).toMatchObject({ ok: false, error: { code: 503 } });
+    // With every case off it is as if nobody had written one.
+    expect(await host.httpRequest(makeSpec(), signal)).toMatchObject({ ok: true, body: "made up" });
+    expect(places).toEqual([2, 2, 1, undefined]);
+    expect(parseScenarioFile(JSON.stringify(file)).ok).toBe(true);
+    expect(parseScenarioFile('{"scenarios":{"a":{"Mes.scan":[{"times":0,"off":1,"name":2}]}}}')).toMatchObject({ ok: false, errors: { length: 3 } });
+  });
+
+  it("behaves like a slow, a shaky and an unplugged network (A-72)", async () => {
+    const waits: number[] = [];
+    const make = (name: keyof typeof NETWORKS): MockHost => {
+      waits.length = 0;
+      const host = new MockHost({ scenarioFile: { scenarios: { a: { "*": [{ status: 200, body: 1 }] } } }, schedule: (fn, ms) => (waits.push(ms), fn()) });
+      host.setNetwork(NETWORKS[name]);
+      return host;
+    };
+    const signal = new AbortController().signal;
+    const calls = async (host: MockHost, n: number, over: Partial<HttpRequestSpec> = {}): Promise<boolean[]> => {
+      const out: boolean[] = [];
+      for (let i = 0; i < n; i++) out.push((await host.httpRequest(makeSpec(over), signal)).ok);
+      return out;
+    };
+    expect(await calls(make("wifi"), 20)).not.toContain(false);
+    expect(Math.min(...waits)).toBeGreaterThanOrEqual(300);
+    expect(Math.max(...waits)).toBeLessThanOrEqual(1200);
+    expect(new Set(waits).size).toBeGreaterThan(10);
+    const first = [...waits];
+    await calls(make("wifi"), 20);
+    expect(waits).toEqual(first);
+
+    expect(await calls(make("shaky"), 4)).toEqual([true, true, true, false]);
+    // A read that is tried again gets through.
+    expect(await calls(make("shaky"), 6, { method: "GET", retry: { max: 1, backoffMs: 1 } })).not.toContain(false);
+    expect(await calls(make("offline"), 2)).toEqual([false, false]);
+    // Slower than the app waits.
+    expect(await make("slow").httpRequest(makeSpec({ timeoutMs: 1000 }), signal)).toEqual({ ok: false, error: { tag: "Timeout" } });
+
+    const events: string[] = [];
+    make("offline").sseOpen({ streamId: 1, scopeId: "s", api: "Mes", endpoint: "log", path: "/", query: {}, headers: {}, auth: { kind: "none" } } as unknown as SseSpec, (e) => events.push(e.kind), signal);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(events).toEqual(["error", "closed"]);
   });
 
   it("answers like the Instancer: timeout, retries and refusals (A-48)", async () => {

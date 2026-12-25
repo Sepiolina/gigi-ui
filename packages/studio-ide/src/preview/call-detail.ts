@@ -1,6 +1,6 @@
 import { texts, tr } from "../i18n/index.js";
 import type { HttpBodySpec, HttpRequestSpec, HttpResponse, SentFields } from "@gembarq/host-bridge";
-import type { MockResponseRule, NotSent } from "@gembarq/mock-sim";
+import type { MockResponseRule, MockRulePlace, NotSent } from "@gembarq/mock-sim";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
 
 /**
@@ -31,6 +31,8 @@ export interface CallDetail {
   readonly live?: boolean;
   /** Why the simulator answered although Live mode is on. */
   readonly notSent?: NotSent;
+  /** The case of the made-up server that answered (A-72). */
+  readonly rule?: MockRulePlace;
   /** What to keep when the author saves a test server's answer as mock data. */
   readonly recorded?: RecordedCall;
 }
@@ -102,7 +104,7 @@ export function queryText(query: SentFields): string {
 
 const SECRET = /auth|token|key|secret|cookie|password/i;
 
-export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined } = {}): CallDetail {
+export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined; readonly rule?: MockRulePlace | undefined } = {}): CallDetail {
   const query = queryText(spec.query);
   const err = res.ok ? null : res.error;
   const recorded = how.live ? recordedCall(spec, res) : null;
@@ -120,6 +122,7 @@ export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse,
     sample,
     ...(how.live ? { live: true } : {}),
     ...(how.notSent ? { notSent: how.notSent } : {}),
+    ...(how.rule ? { rule: how.rule } : {}),
     ...(recorded ? { recorded } : {}),
   };
 }

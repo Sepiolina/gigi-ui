@@ -4,6 +4,7 @@
  * input and a download); tests and Playwright use {@link MemoryStudioHost}.
  */
 
+import type { OpenPlayWindow } from "./preview/play-window.js";
 import { tr } from "./i18n/index.js";
 import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import { chatBody, replyText, type ChatMessage } from "./model/helper.js";
@@ -239,6 +240,8 @@ export interface StudioHost {
    * `spec` only names the connection and a path. Requests that can change data need `changes`.
    */
   liveRequest?(sourcePath: string, spec: HttpRequestSpec, changes: boolean, signal: AbortSignal): Promise<HttpResponse>;
+  /** Opens the window an app plays in (A-71). Hosts in a browser leave it out: the browser opens it. */
+  openPlayWindow?: OpenPlayWindow;
 }
 
 /** One request to an OpenAI-compatible chat server (A-36). */

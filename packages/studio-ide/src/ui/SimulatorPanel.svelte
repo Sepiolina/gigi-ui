@@ -1,6 +1,20 @@
+<script lang="ts" module>
+  import type { NetworkName } from "@gembarq/mock-sim";
+  import { texts } from "../i18n/index.js";
+
+  const NETWORK_WORDS: Readonly<Record<NetworkName, string>> = texts("all", {
+    instant: "Answers at once",
+    office: "Factory network (0.1 s)",
+    wifi: "Weak Wi-Fi (0.3 to 1.2 s)",
+    slow: "Busy server (2 to 4 s)",
+    shaky: "Every 4th call gets lost",
+    offline: "Cable out: no answers",
+  });
+</script>
+
 <script lang="ts">
   import { tr } from "../i18n/index.js";
-  import type { MockResponseRule } from "@gembarq/mock-sim";
+  import { NETWORKS, type MockResponseRule } from "@gembarq/mock-sim";
   import { languageLabel } from "../model/languages.js";
   import { PREVIEW_KEYS, type PreviewCommand, type PreviewStatus } from "../preview/session.js";
 
@@ -13,9 +27,16 @@
     /** `Api.endpoint` names of the app, for forced responses. */
     endpoints: readonly string[];
     run: (cmd: PreviewCommand) => Promise<string | null>;
+    /** How the network behaves, also for the next start (A-72). */
+    network: NetworkName;
+    onNetwork: (name: NetworkName) => Promise<string | null>;
+    /** Scenarios of the file and the one in use, also before the app runs. */
+    scenarios: readonly string[];
+    scenario: string | null;
+    onScenario: (name: string) => Promise<string | null>;
   }
 
-  let { status, endpoints, run }: Props = $props();
+  let { status, endpoints, run, network, onNetwork, scenarios, scenario: inUse, onScenario }: Props = $props();
 
   let message = $state<{ kind: "ok" | "error"; text: string } | null>(null);
   let scanCode = $state("SN-2026-0099");
@@ -111,7 +132,7 @@
     { id: "scan", draw: scanner, on: !!status?.scanTargets.length },
     { id: "keys", draw: keys, on: !!status?.hotkeys.length },
     { id: "files", draw: filesGroup, on: !!(status?.dropZones.length || status?.watches.length || files.length) },
-    { id: "scenario", draw: scenario, on: endpoints.length > 0 || (status?.scenarios.length ?? 0) > 1 },
+    { id: "scenario", draw: scenario, on: endpoints.length > 0 || scenarios.length > 1 },
     { id: "force", draw: nextAnswer, on: endpoints.length > 0 },
     { id: "stream", draw: stream, on: !!status?.streams.length },
   ]);
@@ -126,11 +147,26 @@
     <div class="sim-row">
       <select
         aria-label={tr("Scenario")}
-        value={status?.scenario ?? ""}
-        {disabled}
-        onchange={(e) => void send({ kind: "scenario", name: e.currentTarget.value }, tr("Scenario {1}", e.currentTarget.value))}
+        value={inUse ?? scenarios[0] ?? ""}
+        disabled={scenarios.length === 0}
+        onchange={(e) => {
+          const name = e.currentTarget.value;
+          void onScenario(name).then((err) => (message = err === null ? { kind: "ok", text: tr("Scenario {1}", name) } : { kind: "error", text: err }));
+        }}
       >
-        {#each status?.scenarios ?? [] as s (s)}<option value={s}>{s}</option>{/each}
+        {#each scenarios as s (s)}<option value={s}>{s}</option>{/each}
+      </select>
+    </div>
+    <div class="sim-row">
+      <select
+        aria-label={tr("Network")}
+        value={network}
+        onchange={(e) => {
+          const name = e.currentTarget.value as NetworkName;
+          void onNetwork(name).then(() => (message = { kind: "ok", text: tr("Network: {1}", NETWORK_WORDS[name]) }));
+        }}
+      >
+        {#each Object.keys(NETWORKS) as NetworkName[] as n (n)}<option value={n}>{NETWORK_WORDS[n]}</option>{/each}
       </select>
       <label class="latency">+<input
           type="number"

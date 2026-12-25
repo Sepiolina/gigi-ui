@@ -31,11 +31,13 @@
     onJump?: (path: string) => void;
     /** Keeps a test server's answer as mock data (A-52). */
     onRecord?: ((call: CallDetail) => void) | undefined;
+    /** Opens the made-up answer of a call (A-72). */
+    onCase?: ((call: CallDetail) => void) | undefined;
     /** Show the trace rows too (kept by Studio across previews). */
     engine?: boolean;
   }
 
-  let { logs, trace, calls = [], onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, onRecord, engine = $bindable(false) }: Props = $props();
+  let { logs, trace, calls = [], onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, onRecord, onCase, engine = $bindable(false) }: Props = $props();
   let filter = $state("");
   let floor = $state<LogFloor>("info");
   let category = $state<"all" | LogRow["category"]>("all");
@@ -148,7 +150,7 @@
           {#if call}
             {@const isOpen = opened.has(item.key)}
             <button class="detail link call-link" title={isOpen ? tr("Close") : tr("Show what was sent and what came back")} aria-expanded={isOpen} onclick={() => toggleCall(item.key)}><Icon name={isOpen ? "chevron-down" : "chevron-right"} size={13} />{logText(r)}<span class="fields">{logFieldsText(r.fields)}</span>{#if call.live}<span class="live-tag">{tr("test server")}</span>{/if}</button>
-            {#if isOpen}<CallDetails {call} onShow={target && onJump ? () => onJump(target) : undefined} onRecord={onRecord ? () => onRecord(call) : undefined} />{/if}
+            {#if isOpen}<CallDetails {call} onShow={target && onJump ? () => onJump(target) : undefined} onRecord={onRecord ? () => onRecord(call) : undefined} onCase={onCase ? () => onCase(call) : undefined} />{/if}
           {:else if target && onJump}
             <button class="detail link" title={tr("Show in the editor")} onclick={() => onJump(target)}>{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
           {:else}
