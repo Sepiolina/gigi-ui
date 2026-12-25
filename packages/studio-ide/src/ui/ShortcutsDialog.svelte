@@ -4,6 +4,15 @@
   /** Every Studio shortcut, grouped by where it works (A-33). `Mod` is Ctrl (⌘ on macOS). */
   export const SHORTCUTS: readonly { readonly group: string; readonly items: readonly (readonly [string, string])[] }[] = [
     {
+      group: "Play",
+      items: [
+        ["F5", "Play the app, or start it again"],
+        ["F6", "Play the screen you are working on"],
+        ["F7", "Pause the app, or let it go on"],
+        ["F8", "Stop the app"],
+      ],
+    },
+    {
       group: "Files",
       items: [
         ["Mod+O", "Open a file"],

@@ -5,7 +5,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 const shots = process.env["PR_SCREENSHOTS"];
 if (shots) test.use({ deviceScaleFactor: 2 });
-test.use({ viewport: { width: 1366, height: 768 } });
+// Studio as it is the first time: the app plays in its own window (A-71).
+test.use({ viewport: { width: 1366, height: 768 }, storageState: { cookies: [], origins: [] } });
 
 const text = (page: Page): Promise<string> => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "");
 
@@ -67,10 +68,12 @@ test("a first app, made by following the ring", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect.poll(() => text(page)).toMatch(/on button\.click \{\s*toast\.info\("Hello!"\)/);
 
-  await clickRing(page, '[data-tour="tab-preview"]');
-  const app = page.frameLocator("iframe");
+  const opened = page.waitForEvent("popup");
+  await clickRing(page, '[data-tour="play"]');
+  const app = await opened;
   await app.getByRole("button", { name: "Say hello" }).click();
   await expect(app.getByText("Hello!")).toBeVisible();
+  if (shots) await app.screenshot({ path: `${shots}/6-its-own-window.png` });
 
   await clickRing(page, '[data-tour="save"]');
   await expect(guide.getByText(/You made an app!/)).toBeVisible();
@@ -88,12 +91,11 @@ test("a ready-made screen works right away, and its events are there to read", a
   // The sheet opens on the screen that has events, not on the empty "App" page.
   await page.getByRole("tab", { name: "Events" }).click();
   await expect(page.getByRole("region", { name: "Event Sheet" }).getByRole("listitem", { name: /on add_one\.click/ })).toBeVisible();
-  await page.getByRole("tab", { name: "Preview" }).click();
-  const app = page.frameLocator("iframe");
+  const [app] = await Promise.all([page.waitForEvent("popup"), page.getByRole("button", { name: "Play", exact: true }).click()]);
   await app.getByRole("button", { name: "Add one" }).click();
   await app.getByRole("button", { name: "Add one" }).click();
   await expect(app.getByRole("status").filter({ hasText: /^2$/ })).toBeVisible();
-  await shot(page, "6-counter");
+  if (shots) await app.screenshot({ path: `${shots}/7-counter.png` });
 });
 
 test("the quick bar never covers another widget", async ({ page }) => {

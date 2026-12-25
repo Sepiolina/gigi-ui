@@ -9,9 +9,11 @@
     onShow?: (() => void) | undefined;
     /** Keeps a test server's answer as mock data (A-52). */
     onRecord?: (() => void) | undefined;
+    /** Opens the case of the made-up server that answered (A-72). */
+    onCase?: (() => void) | undefined;
   }
 
-  let { call, onShow, onRecord }: Props = $props();
+  let { call, onShow, onRecord, onCase }: Props = $props();
   const NOT_SENT = $derived({
     changes: tr("it can change data, and Live mode only sends reads"),
     files: tr("it sends or answers with a file"),
@@ -34,6 +36,7 @@
     {#if call.live}<p class="muted">{tr("From the test server.")}</p>{/if}
     {#if call.notSent}<p class="muted">{tr("Answered by the simulator, because {1}.", NOT_SENT[call.notSent])}</p>{/if}
     {#if call.sample}<p class="muted">{tr("Made up by Preview: no scenario has an answer for this call yet.")}</p>{/if}
+    {#if onCase && !call.live}<p><button class="link" onclick={onCase}>{tr("Change this answer")}</button></p>{/if}
     {#if call.answer !== null}<pre>{call.answer}</pre>{:else}<p class="muted">{tr("Nothing.")}</p>{/if}
   </div>
   <p class="call-note muted">{tr("Only shown here. It is not written to a log or a file.")}{#if onShow} <button class="link" onclick={onShow}>{tr("Show in the editor")}</button>{/if}{#if onRecord && call.recorded} <button class="link" onclick={onRecord}>{tr("Keep as mock answer…")}</button>{/if}</p>

@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
-use tauri::{WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{Manager as _, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 
 fn app(
     initial: Option<std::path::PathBuf>,
@@ -208,4 +208,45 @@ fn scenario_files_and_publish_go_through_the_plugin() {
     assert_eq!(res["sequence"], 1);
     assert_eq!(res["keyId"], Value::Null);
     assert!(dir.path().join("batch-1.gembarq.pkg").is_file());
+}
+
+/// A-71: Studio opens and closes the window an app plays in; that window itself may do nothing.
+#[test]
+fn plays_an_app_in_a_window_without_permissions() {
+    let (app, w) = app(None);
+    let open = json!({
+        "req": { "id": "a1", "title": "Line 7", "width": 1024, "height": 768, "onTop": false },
+        "onClosed": "__CHANNEL__:7",
+    });
+    call(&w, "play_open", open.clone()).unwrap();
+    let play = app.get_webview_window("play-a1").expect("window");
+    assert!(
+        play.url()
+            .unwrap()
+            .as_str()
+            .ends_with("preview.html?play=a1")
+    );
+    for (cmd, body) in [
+        ("open_path", json!({ "path": "/etc/hostname" })),
+        ("play_open", open),
+    ] {
+        assert!(call(&play, cmd, body).is_err(), "{cmd}");
+    }
+    call(
+        &w,
+        "play_resize",
+        json!({ "id": "a1", "width": 800, "height": 600 }),
+    )
+    .unwrap();
+    call(&w, "play_focus", json!({ "id": "a1" })).unwrap();
+    call(
+        &w,
+        "play_close",
+        json!({ "id": "a1", "width": 1024, "height": 768 }),
+    )
+    .unwrap();
+    assert!(
+        call(&w, "play_open", json!({ "req": { "id": "a&b", "title": "", "width": 1, "height": 1, "onTop": false }, "onClosed": "__CHANNEL__:8" }))
+            .is_err()
+    );
 }

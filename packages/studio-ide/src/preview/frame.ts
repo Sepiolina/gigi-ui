@@ -7,9 +7,10 @@ import { TestRecorder, type RawStep, type Recording } from "../apptest/recorder.
 import type { KeyEventSource } from "@gembarq/runtime-core";
 
 /**
- * Messages between Studio and the preview iframe (RFC-001 §8.5). The preview runs in its own
+ * Messages between Studio and the page of the running app (RFC-001 §8.5): a window of its own
+ * (A-71, `play-window.ts`) or an iframe in Studio. The app runs in its own
  * document so its key listeners, timers and styles never touch the IDE; the only channel is
- * `postMessage`, checked against the expected window on both sides.
+ * `postMessage` or a broadcast channel, checked against the expected window on both sides.
  */
 export type ToFrame =
   | { readonly gembarqPreview: 1; readonly type: "load"; readonly load: PreviewLoad }
@@ -45,11 +46,13 @@ export type FromFrame =
   | { readonly gembarqPreview: 1; readonly type: "live_cancel"; readonly id: number }
   /** Asks Studio for a file from the app's `assets` folder (A-56). */
   | { readonly gembarqPreview: 1; readonly type: "asset"; readonly id: number; readonly path: string }
+  /** The app's window has this size now, in the app's own pixels (A-71). */
+  | { readonly gembarqPreview: 1; readonly type: "size"; readonly width: number; readonly height: number }
   | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
 
 /** The page of the preview does not know the language of Studio, so the words of its badge go along. */
 function badged(load: PreviewLoad): PreviewLoad {
-  return { ...load, badge: { mock: tr("PREVIEW · MOCK API"), live: tr("PREVIEW · TEST SERVER") } };
+  return { ...load, badge: { mock: tr("PREVIEW · MOCK API"), live: tr("PREVIEW · TEST SERVER") }, pausedWords: { title: tr("Paused"), resume: tr("Go on") } };
 }
 
 type Msg<T> = T extends { type: infer K } ? Omit<Extract<T, { type: K }>, "gembarqPreview"> : never;
@@ -78,6 +81,8 @@ export function servePreview(opts: {
   /** Renders the session; returns the function that unmounts it. */
   readonly mount: (session: PreviewSession) => () => void;
   readonly keySource?: () => KeyEventSource;
+  /** Size of the page and its changes, when it is a window of its own (A-71). */
+  readonly size?: { readonly now: () => { readonly width: number; readonly height: number }; readonly onChange: (fn: () => void) => () => void };
 }): () => void {
   const { self, parent, mount } = opts;
   let session: PreviewSession | null = null;
@@ -221,7 +226,13 @@ export function servePreview(opts: {
   };
   self.addEventListener("message", onMessage);
   post({ type: "ready" });
+  const sendSize = (): void => {
+    if (opts.size) post({ type: "size", ...opts.size.now() });
+  };
+  sendSize();
+  const unsize = opts.size?.onChange(sendSize);
   return () => {
+    unsize?.();
     self.removeEventListener("message", onMessage);
     stop();
   };
@@ -255,6 +266,7 @@ export class PreviewClient {
       readonly onLive?: (spec: HttpRequestSpec, signal: AbortSignal) => Promise<HttpResponse>;
       /** Reads a file from the app's `assets` folder (A-56). */
       readonly onAsset?: (path: string) => Promise<Uint8Array | null>;
+      readonly onSize?: (size: { readonly width: number; readonly height: number }) => void;
       readonly onFault?: (message: string) => void;
     },
   ) {
@@ -307,6 +319,9 @@ export class PreviewClient {
           break;
         case "asset":
           void this.answerAsset(m.id, m.path);
+          break;
+        case "size":
+          this.handlers.onSize?.({ width: m.width, height: m.height });
           break;
         case "fault":
           this.handlers.onFault?.(m.message);

@@ -124,7 +124,8 @@ test("Batch processor: file pick → upload → log stream → results table; dr
 test("scenario editor checks the file, applies it live and saves it next to the source", async ({ page }) => {
   const { app, sim } = await openPreview(page, "mes_station_rest");
   await expect(station(page)).toHaveText("Login");
-  await page.getByRole("tab", { name: "Scenarios" }).click();
+  await page.getByRole("tab", { name: "Servers" }).click();
+  await page.getByRole("region", { name: "Servers" }).getByRole("button", { name: "As text" }).click();
   const editor = page.getByRole("region", { name: "Scenarios" });
   const text = editor.getByLabel("Scenario file");
   const original = await text.inputValue();

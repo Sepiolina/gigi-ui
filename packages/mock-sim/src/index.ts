@@ -4,6 +4,7 @@ import { IR_VERSION } from "@gembarq/ir-types";
 export * from "./types.js";
 export * from "./mock-host.js";
 export * from "./scenario-file.js";
+export { NETWORKS, type NetworkName } from "./networks.js";
 
 /**
  * REST Mock Simulator engine powering Gembarq Studio's Live Preview without hitting production APIs

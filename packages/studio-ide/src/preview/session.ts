@@ -2,7 +2,7 @@ import { said } from "../i18n/index.js";
 import type { FileHandle, HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { IrApp, IrBehavior, IrHandler, IrWidget } from "@gembarq/ir-types";
 import type { RuntimeResume } from "@gembarq/runtime-core";
-import { MockHost, type LiveRoute, type MockActivity, type MockHostOptions, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
+import { MockHost, NETWORKS, type LiveRoute, type MockActivity, type NetworkName, type MockHostOptions, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
 import {
   GembarqRuntime,
   decodeWireValue,
@@ -18,6 +18,7 @@ import {
   type RunStep,
 } from "@gembarq/runtime-core";
 import { callDetail, type CallDetail } from "./call-detail.js";
+import { PausableClock, pausableKeys } from "./pause.js";
 import { sampleFile, sampleAnswer } from "./sample-mocks.js";
 
 /**
@@ -35,6 +36,12 @@ export interface PreviewLoad {
   readonly scenario?: string | undefined;
   /** Start in Live mode (a restart keeps it, A-52). */
   readonly live?: LiveMode | undefined;
+  /** The screen to open first (**Play this screen**, A-71); default: the app's start screen. */
+  readonly startAt?: string | undefined;
+  /** How the network behaves (A-72); default: every answer comes at once. */
+  readonly network?: NetworkName | undefined;
+  /** The words over a paused app and on its button, as {@link badge} (A-71). */
+  readonly pausedWords?: { readonly title: string; readonly resume: string } | undefined;
   /** Write down what is done as the steps of a test (A-66). */
   readonly record?: boolean | undefined;
   /** What the badge on the app says, in the language of Studio, which the preview's page does not know (A-69). */
@@ -86,6 +93,10 @@ export type PreviewCommand =
   /** Extra latency for every response. */
   | { readonly kind: "latency"; readonly ms: number }
   | { readonly kind: "scenario"; readonly name: string }
+  /** A quick, slow, shaky or unplugged network (A-72). */
+  | { readonly kind: "network"; readonly name: NetworkName }
+  /** The app stands still, with its timers and waiting answers, or goes on (A-71). */
+  | { readonly kind: "pause"; readonly on: boolean }
   /** Shows the app in another of its languages (A-68). */
   | { readonly kind: "language"; readonly code: string }
   /** Turns Live mode on, changes it, or turns it off (`null`) (A-52). */
@@ -124,6 +135,8 @@ export interface PreviewStatus {
   readonly scenario: string;
   readonly scenarios: readonly string[];
   readonly latencyMs: number;
+  readonly network: NetworkName;
+  readonly paused: boolean;
   /** `station:scanner`, `app:app_keys`: where a scan goes, best first. */
   readonly scanTargets: readonly string[];
   /** Keys some `KeyInput` in scope listens for. */
@@ -205,6 +218,15 @@ export interface EventRun {
   readonly steps: readonly (readonly [from: number, to: number, part: number])[];
 }
 
+/** The app as **Play this screen** runs it: `screen` opens first. A name that is gone changes nothing. */
+function startingAt(ir: IrApp, screen: string | undefined): IrApp {
+  const at = screen === undefined ? -1 : ir.stations.findIndex((s) => s.name === screen);
+  return at < 0 ? ir : { ...ir, app: { ...ir.app, start_station: at } };
+}
+
+/** What the scanner, the keys and the servers send: nothing gets to an app that is paused. */
+const NEEDS_RUNNING: ReadonlySet<PreviewCommand["kind"]> = new Set(["scan", "hotkey", "drop", "watch", "sse", "run_event"]);
+
 /** Calls whose details are kept. */
 const KEEP_CALLS = 200;
 
@@ -235,6 +257,10 @@ export class PreviewSession {
   private runtimeUnsub: Array<() => void> = [];
   private readonly t0: number;
   private latencyMs = 0;
+  private network: NetworkName;
+  private readonly clock: PausableClock;
+  /** Told when the app is paused or goes on, for the page around it (A-71). */
+  onPause: ((paused: boolean) => void) | null = null;
   private live: LiveMode | null;
   /** Told when Live mode changes, for the badge over the app (A-52). */
   onLive: ((mode: LiveMode | null) => void) | null = null;
@@ -252,13 +278,15 @@ export class PreviewSession {
     } = {},
   ) {
     this.load = load;
-    this.keySource = opts.keySource;
+    const clock = new PausableClock(opts.clock);
+    this.clock = clock;
+    this.keySource = opts.keySource ? pausableKeys(opts.keySource, clock) : undefined;
     const send = opts.sendLive;
     this.live = send ? (load.live ?? null) : null;
     const route: LiveRoute = (spec, signal) => {
       if (!this.live || !send) return null;
       const to = routeLive(this.live, spec);
-      return to === "send" ? send(spec, signal) : to;
+      return to === "send" ? send(spec, signal).then((r) => clock.running().then(() => r)) : to;
     };
     this.host = new MockHost({
       scenarioFile: load.mocks,
@@ -267,12 +295,14 @@ export class PreviewSession {
         : {}),
       sample: (api, endpoint) => sampleAnswer(this.load.ir, api, endpoint),
       sampleFile: (name) => sampleFile(this.load.ir, name),
-      ...(opts.schedule ? { schedule: opts.schedule } : {}),
-      ...(opts.clock ? { now: () => opts.clock!.now() } : {}),
+      schedule: opts.schedule ?? ((fn, ms, signal) => void clock.setTimeout(fn, ms, signal)),
+      now: () => clock.now(),
       ...(send ? { live: route } : {}),
       ...(opts.asset ? { asset: opts.asset } : {}),
     });
-    const made = this.makeRuntime(load, opts.clock);
+    this.network = load.network ?? "instant";
+    this.host.setNetwork(NETWORKS[this.network]);
+    const made = this.makeRuntime(load);
     this.runtime = made.runtime;
     this.configErrors = made.errors;
     this.t0 = this.runtime.clock.now();
@@ -281,16 +311,15 @@ export class PreviewSession {
 
   private makeRuntime(
     load: PreviewLoad,
-    clock: Clock | undefined,
     resume?: RuntimeResume,
   ): { runtime: GembarqRuntime; errors: string[] } {
     const { values, errors } = previewConfig(load.ir, load.mocks.config);
     const runtime = new GembarqRuntime({
-      ir: load.ir,
+      ir: startingAt(load.ir, load.startAt),
       host: this.host,
       config: values,
       ...(this.keySource ? { keySource: this.keySource } : {}),
-      ...(clock ? { clock } : {}),
+      clock: this.clock,
       ...(resume ? { resume } : {}),
       logLevels: PREVIEW_LOG_LEVELS,
     });
@@ -330,7 +359,7 @@ export class PreviewSession {
     this.callOf.clear();
     this.runs.clear();
     this.runsVersion++;
-    const made = this.makeRuntime(load, this.runtime.clock, keep);
+    const made = this.makeRuntime(load, keep);
     this.runtime = made.runtime;
     this.configErrors = made.errors;
     this.runtime.start();
@@ -441,7 +470,7 @@ export class PreviewSession {
         });
         break;
       case "call": {
-        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample, { live: a.live, notSent: a.notSent });
+        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample, { live: a.live, notSent: a.notSent, rule: a.rule });
         this.callOf.set(a.spec.reqId, c.id);
         this.callList.push(c);
         if (this.callList.length > KEEP_CALLS) this.callList.shift();
@@ -510,6 +539,8 @@ export class PreviewSession {
       scenario: this.host.currentScenario,
       scenarios: this.host.listScenarios(),
       latencyMs: this.latencyMs,
+      network: this.network,
+      paused: this.clock.paused,
       scanTargets: keyInputs.filter(({ b }) => "wedge" in b.props).map(({ scope, b }) => `${scope}:${b.name}`),
       hotkeys: KEY_NAMES.filter((k) => hotkeys.has(k)),
       dropZones: this.dropZoneWidgets().map((w) => w.name ?? `#${w.id}`),
@@ -574,6 +605,7 @@ export class PreviewSession {
 
   private runCommand(cmd: PreviewCommand): string | null {
     const note = (detail: string) => this.push("mock", { kind: "inject", detail });
+    if (this.clock.paused && NEEDS_RUNNING.has(cmd.kind)) return said("The app is paused. Let it go on first.");
     switch (cmd.kind) {
       case "scan": {
         const target = this.behaviors("KeyInput").find(({ b }) => "wedge" in b.props);
@@ -643,6 +675,18 @@ export class PreviewSession {
         if (!cmd.name || !this.host.listScenarios().includes(cmd.name)) return said("Unknown scenario {1}.", cmd.name);
         this.host.setScenario(cmd.name);
         note(`scenario ${cmd.name}`);
+        return null;
+      case "network":
+        this.network = cmd.name;
+        this.host.setNetwork(NETWORKS[cmd.name]);
+        note(`network ${cmd.name}`);
+        return null;
+      case "pause":
+        if (cmd.on === this.clock.paused) return null;
+        note(cmd.on ? "paused" : "goes on");
+        if (cmd.on) this.clock.pause();
+        else this.clock.resume();
+        this.onPause?.(cmd.on);
         return null;
       case "language":
         this.runtime.setLanguage(cmd.code);

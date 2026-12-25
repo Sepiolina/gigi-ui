@@ -36,7 +36,7 @@
   import { loadDensity, loadDiagramStyle, loadHelper, loadHelperOn, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveHelperOn, saveStrict, type Density } from "./prefs.js";
   import { loadRecent, saveRecent, withRecent, withoutRecent, type RecentFile } from "./prefs.js";
   import { eachWidget } from "../model/catalog.js";
-  import { widgetParent } from "../model/canvas.js";
+  import { ALL_SCREENS, widgetParent } from "../model/canvas.js";
   import { copyPiece } from "../model/piece-copy.js";
   import type { Message } from "./messages.js";
   import { ancestorKeys, addableToApp, buildOutline, indexView, selectionAt, type AddTarget, type OutlineItem } from "../model/outline.js";
@@ -45,7 +45,8 @@
   import { setProps } from "../model/set-props.js";
   import Inspector from "./Inspector.svelte";
   import LayoutCanvas from "./LayoutCanvas.svelte";
-  import PreviewPane from "./PreviewPane.svelte";
+  import PreviewPane, { type PlayState } from "./PreviewPane.svelte";
+  import type { PlayChoices } from "./PlayControls.svelte";
   import Problems from "./Problems.svelte";
   import PublishDialog from "./PublishDialog.svelte";
   import UnsavedDialog, { type UnsavedChoice } from "./UnsavedDialog.svelte";
@@ -869,17 +870,58 @@
 
   /** The running preview, for the Event Sheet's ▶ (A-41). */
   let previewPane = $state<{
+    play: (at?: string) => Promise<string | null>;
+    togglePause: () => void;
+    stopApp: () => void;
+    showCase: (call: CallDetail) => void;
+    saveServers: () => Promise<string | null>;
     runEvent: (scope: string | null, index: number, values: readonly string[]) => Promise<string | null>;
     mocksChanged: (change: (text: string) => string | null, saved: string | null, now?: boolean) => void;
     scenarios: () => { names: readonly string[]; now: string } | null;
   } | undefined>(undefined);
 
-  /** ▶ on an Event Sheet row: show the preview and run that event there (A-41). */
-  async function runFromSheet(scope: string | null, index: number, values: string[]): Promise<void> {
+  /** What the app that Play started is doing (A-71). */
+  let playState = $state<PlayState>("stopped");
+  const playChoices = $derived<PlayChoices>({
+    where: layout.playIn,
+    size: ALL_SCREENS.find((x) => x.width === layout.playWidth && x.height === layout.playHeight) ?? { id: "own", label: `${layout.playWidth} × ${layout.playHeight}`, width: layout.playWidth, height: layout.playHeight },
+    onTop: layout.playOnTop,
+  });
+  function setPlayChoices(c: PlayChoices): void {
+    setLayout({ ...layout, playIn: c.where, playWidth: c.size.width, playHeight: c.size.height, playOnTop: c.onTop });
+  }
+
+  /** The preview that runs the app. It is shown only when the app plays inside Studio. */
+  async function previewForPlay(): Promise<typeof previewPane> {
     previewOpened = true;
+    if (layout.playIn === "studio") showPane("preview");
+    await tick();
+    return previewPane;
+  }
+
+  /** Play (F5), or **Play this screen** with `at` (F6), from anywhere in Studio (A-71). */
+  async function play(at?: string): Promise<void> {
+    if (!store) return;
+    if (view?.stations.every((x) => x.widgets.length === 0)) {
+      notice = { kind: "info", text: tr("Put something on the screen first, then play it.") };
+      return;
+    }
+    const pp = await previewForPlay();
+    const err = await pp?.play(at);
+    // Preview shows it itself.
+    if (err && !previewing) notice = { kind: "error", text: err };
+  }
+
+  /** Timeline → **Change this answer** (A-72). */
+  async function showCase(call: CallDetail): Promise<void> {
     showPane("preview");
     await tick();
-    const pp = previewPane;
+    previewPane?.showCase(call);
+  }
+
+  /** ▶ on an Event Sheet row: show the preview and run that event there (A-41). */
+  async function runFromSheet(scope: string | null, index: number, values: string[]): Promise<void> {
+    const pp = await previewForPlay();
     if (!pp) return;
     const err = await pp.runEvent(scope, index, values);
     if (err) notice = { kind: err.startsWith("It did not run") ? "info" : "error", text: err };
@@ -1040,7 +1082,8 @@
       s.markSaved(text);
       file = { ...file, text, hash: res.hash };
       conflict = null;
-      notice = { kind: "info", text: tr("Saved {1}", file.name) };
+      const servers = await previewPane?.saveServers();
+      notice = servers ? { kind: "error", text: servers } : { kind: "info", text: tr("Saved {1}", file.name) };
       return true;
     }
     if (res.conflict) {
@@ -1438,6 +1481,16 @@
       helpOpen = !helpOpen;
       return;
     }
+    if (store && !mod && !e.altKey && !e.shiftKey && ["F5", "F6", "F7", "F8"].includes(e.key)) {
+      // Also keeps the browser from loading Studio again (F5).
+      e.preventDefault();
+      if (e.repeat) return;
+      if (e.key === "F5") void play();
+      else if (e.key === "F6") void play(shownStation ?? undefined);
+      else if (e.key === "F7") previewPane?.togglePause();
+      else previewPane?.stopApp();
+      return;
+    }
     if (!mod) return;
     const k = e.key.toLowerCase();
     if (k === "/" && !e.altKey) {
@@ -1526,6 +1579,15 @@
     {pane}
     {codeOnly}
     {previewing}
+    {playState}
+    {playChoices}
+    playScreen={shownStation}
+    canStayOnTop={host.kind === "tauri"}
+    onPlay={() => void play()}
+    onPlayScreen={() => void play(shownStation ?? undefined)}
+    onPause={() => previewPane?.togglePause()}
+    onStop={() => previewPane?.stopApp()}
+    onPlayChoices={setPlayChoices}
     {viewMode}
     {themePref}
     {theme}
@@ -1742,6 +1804,12 @@
                 bind:ran
                 bind:simOpen={layout.simOpen}
                 bind:liveApply={layout.liveApply}
+                playIn={layout.playIn}
+                playSize={playChoices.size}
+                playOnTop={layout.playOnTop}
+                bind:network={layout.network}
+                bind:running={playState}
+                onPlaySize={(size) => setPlayChoices({ ...playChoices, size })}
                 onLayout={() => showPane("layout")}
               />
             {/key}
@@ -1815,6 +1883,7 @@
                 logTarget={(r) => (view ? logTarget(view, r.fields) : null)}
                 logText={(r) => logText(view, r)}
                 onJump={jumpFromTrace}
+                onCase={(c) => void showCase(c)}
                 onRecord={(c) => void startRecording(c.recorded)}
               />
             </div>

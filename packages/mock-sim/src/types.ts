@@ -2,6 +2,15 @@ import type { FileHandle, HttpRequestSpec, HttpResponse, SaveOutcome } from "@ge
 
 /** Single mock response or fault rule inside a scenario (RFC-001 §8.5). */
 export interface MockResponseRule {
+  /** What the author calls this case, such as `"Part not found"` (A-72). */
+  readonly name?: string;
+  /** Left out for now: the case stays in the file and answers nothing (A-72). */
+  readonly off?: boolean;
+  /**
+   * Answers only this many calls, then the next rule that fits does (A-72): `times: 2` with
+   * `status: 503` is a server that works at the third try.
+   */
+  readonly times?: number;
   /**
    * Optional request field matchers (all must match).
    * Keys may use dot paths into `body.*`, `query.*`, `headers.*`, or `path` / `method`.
@@ -82,6 +91,24 @@ export interface MockScenarioFile {
   readonly collections?: Readonly<Record<string, MockCollection>>;
 }
 
+/** Where the rule that answered a call stands in the scenario file (A-72). */
+export interface MockRulePlace {
+  readonly scenario: string;
+  /** `"Api.endpoint"`, `"Api.*"` or `"*"`. */
+  readonly key: string;
+  readonly index: number;
+}
+
+/** How the network between the app and its made-up servers behaves (A-72). */
+export interface MockNetwork {
+  /** Every answer takes this much longer, somewhere between the two (ms). */
+  readonly delayMs: readonly [min: number, max: number];
+  /** Every n-th try gets no answer. */
+  readonly loseEvery?: number;
+  /** The cable is out: nothing gets an answer. */
+  readonly offline?: boolean;
+}
+
 /** Why a call was answered by the simulator although Live mode is on (A-52). */
 export type NotSent = "changes" | "files" | "server";
 
@@ -110,7 +137,7 @@ export type MockActivity =
       readonly attempt?: { readonly n: number; readonly of: number };
     }
   /** A call that got its final answer, with what was sent and what came back (A-50). */
-  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean; readonly live?: boolean; readonly notSent?: NotSent }
+  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean; readonly live?: boolean; readonly notSent?: NotSent; readonly rule?: MockRulePlace }
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
   | { readonly kind: "dialog"; readonly detail: string }

@@ -10,7 +10,7 @@ const base: PreviewStatus = {
   busy: false, languages: ["en"], language: "en",
   scenario: "happy_path",
   scenarios: ["happy_path", "upload_failed"],
-  latencyMs: 0,
+  latencyMs: 0, network: "office", paused: false,
   scanTargets: [],
   hotkeys: ["F12"],
   dropZones: ["drop"],
@@ -28,7 +28,7 @@ describe("SimulatorPanel", () => {
       sent.push(cmd);
       return cmd.kind === "sse" ? "No SSE stream is open." : null;
     };
-    const { rerender } = render(SimulatorPanel, { props: { status: base, endpoints: ["Tools.upload"], run } });
+    const { rerender } = render(SimulatorPanel, { props: { status: base, endpoints: ["Tools.upload"], network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run } });
     await fireEvent.click(screen.getByRole("button", { name: "F12" }));
     expect(sent.at(-1)).toEqual({ kind: "hotkey", key: "F12" });
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Pressed F12"));
@@ -38,7 +38,7 @@ describe("SimulatorPanel", () => {
     await waitFor(() => expect(sent.at(-1)).toEqual({ kind: "add_file", name: "batch_2.csv", text: "" }));
     await waitFor(() => expect((screen.getByLabelText("Mock file") as HTMLSelectElement).value).toBe("batch_2.csv"));
     // The status listing the new file arrives later; the choice stays.
-    await rerender({ status: { ...base, files: ["batch_ok.csv", "batch_2.csv"] }, endpoints: ["Tools.upload"], run });
+    await rerender({ status: { ...base, files: ["batch_ok.csv", "batch_2.csv"] }, endpoints: ["Tools.upload"], network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run });
     expect((screen.getByLabelText("Mock file") as HTMLSelectElement).value).toBe("batch_2.csv");
     await fireEvent.click(screen.getByRole("button", { name: "Drop" }));
     expect(sent.at(-1)).toEqual({ kind: "drop", names: ["batch_2.csv"] });
@@ -46,7 +46,7 @@ describe("SimulatorPanel", () => {
     // A typed latency survives status updates until it is sent.
     const latency = screen.getByLabelText("Extra latency (ms)") as HTMLInputElement;
     await fireEvent.input(latency, { target: { value: "1500" } });
-    await rerender({ status: { ...base, busy: true }, endpoints: ["Tools.upload"], run });
+    await rerender({ status: { ...base, busy: true }, endpoints: ["Tools.upload"], network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run });
     expect(latency.value).toBe("1500");
     await fireEvent.change(latency);
     expect(sent.at(-1)).toEqual({ kind: "latency", ms: 1500 });
@@ -60,7 +60,7 @@ describe("SimulatorPanel", () => {
 describe("SimulatorPanel of a small app (A-53)", () => {
   it("shows only what the app uses and keeps the rest folded", () => {
     const none: PreviewStatus = { ...base, scenarios: [], scenario: "", hotkeys: [], dropZones: [], files: [] };
-    render(SimulatorPanel, { props: { status: none, endpoints: [], run: async () => null } });
+    render(SimulatorPanel, { props: { status: none, endpoints: [], network: "office", onNetwork: async () => null, scenarios: [], scenario: null, onScenario: async () => null, run: async () => null } });
     expect(screen.getByText(/Press the buttons on the screen/)).toBeTruthy();
     const more = screen.getByText("More to try").closest("details")!;
     expect(more.open).toBe(false);

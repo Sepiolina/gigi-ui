@@ -10,6 +10,8 @@ import type {
   PublishRequest,
   PublishResult,
   KeyTrust,
+  PlayWindow,
+  PlayWindowRequest,
   SaveResult,
   SigningKey,
   StudioFile,
@@ -59,6 +61,26 @@ export class TauriStudioHost implements StudioHost {
     } finally {
       signal.removeEventListener("abort", cancel);
     }
+  }
+
+  /** A window of the desktop, made on the Rust side: this page may not open any itself (A-71). */
+  async openPlayWindow(req: PlayWindowRequest): Promise<PlayWindow | null> {
+    let open = true;
+    const onClosed = new Channel<null>();
+    onClosed.onmessage = () => {
+      if (open) req.onClosed();
+      open = false;
+    };
+    const { id, title, width, height, onTop } = req;
+    await invoke<void>(cmd("play_open"), { req: { id, title, width, height, onTop }, onClosed });
+    return {
+      focus: () => void invoke(cmd("play_focus"), { id }),
+      resize: (w, h) => void invoke(cmd("play_resize"), { id, width: w, height: h }),
+      close: () => {
+        open = false;
+        void invoke(cmd("play_close"), { id, width, height });
+      },
+    };
   }
 
   initialFile(): Promise<StudioFile | null> {

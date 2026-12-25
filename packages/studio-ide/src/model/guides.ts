@@ -124,8 +124,8 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
       {
         id: "try",
         title: "Try it",
-        body: ["Click Preview at the top. Your app runs there, just like on the factory floor. Now press your button."],
-        point: ['[data-tour="tab-preview"][aria-selected="false"]', ".preview-frame"],
+        body: ["Press Play ▶ at the top right, or F5. Your app opens in its own window, just like on the factory floor. Now press your button there."],
+        point: ['[data-tour="play"]'],
         done: (c) => c.ran === true,
       },
       {
@@ -183,7 +183,7 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
         id: "preview",
         title: "Try it",
         body: [
-          "Preview runs the app the way a station does, against mock answers instead of real systems. The strip below it shows the latest log line; open the Timeline there to read every line, turn on Show engine details to see each trigger and action as it runs, and click a row to jump to it.",
+          "Press Play ▶ at the top right, or F5. The app opens in its own window and runs the way a station does, against made-up servers instead of real ones. Preview has the scanner, the keys and the servers to play with. The strip below them shows the latest log line; open the Timeline there to read every line, turn on Show engine details to see each trigger and action as it runs, and click a row to jump to it.",
         ],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => c.visited.has("preview"),
@@ -234,7 +234,7 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
         id: "mocks",
         title: "Give every endpoint a mock answer",
         body: [
-          "The answer you pasted is already Preview's answer. In Preview, open Scenarios to add more: an error, a delay, or an answer for another request. They are saved next to the app as <app>.mocks.json, so they go into Git with the source.",
+          "The answer you pasted is already what the made-up server says. In Preview, open Servers and press + at a request to add more: a problem, a long list, or an answer for certain calls. They are saved next to the app as <app>.mocks.json, so they go into Git with the source.",
         ],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => {
@@ -247,7 +247,7 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
         id: "run",
         title: "Run it and read the Timeline",
         body: [
-          "Run the preview, trigger the call (for example, scan a badge from the simulator) and watch the call's answer appear in the Timeline (Show engine details adds the request and the mock answer).",
+          "Press Play, trigger the call (for example, scan a badge from the simulator) and watch the call's answer appear in the Timeline (Show engine details adds the request and the mock answer).",
         ],
         done: (c) => c.visited.has("preview"),
       },
@@ -388,7 +388,7 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
         id: "window",
         title: "Choose the window size",
         body: [
-          "All screens above the layout shows your app on every size at once and says what does not fit. To try it out as that PC will show it, pick its size under “Fits here” in the Preview.",
+          "All screens above the layout shows your app on every size at once and says what does not fit. To try it out as that PC will show it, pick its size in the menu next to Play: the app opens in a window of that size.",
           "Each PC can open Gembarq Instancer at its own size. In its instancer.toml, add a line [window] with width = 1024 and height = 768 below it, or maximized = true to fill the screen. With kiosk = true at the top of the file it covers the whole screen. If operators read it from further away, zoom = 125 below [window] draws everything a quarter larger.",
         ],
       },
@@ -476,7 +476,7 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
       {
         id: "try",
         title: "Try it in Preview",
-        body: ["Preview has made-up files. For your own, open the scenario editor and write them under \"folders\": a folder name, then file names with their text."],
+        body: ["Preview has made-up files. For your own, open Servers, then As text, and write them under \"folders\": a folder name, then file names with their text."],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => c.visited.has("preview"),
       },
@@ -490,7 +490,7 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
       {
         id: "example",
         title: "See it working",
-        body: ["The work orders example lists, searches, adds, changes and deletes orders on a normal REST server. In Preview the server is made up, and it keeps what you change until Preview closes."],
+        body: ["The work orders example lists, searches, adds, changes and deletes orders on a normal REST server. When you play it, the server is made up, and it keeps what you change until you stop."],
         action: { label: "Open the example", run: "example:rest_orders" },
       },
       {

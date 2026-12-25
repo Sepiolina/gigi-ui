@@ -32,6 +32,10 @@ const COMMANDS: &[&str] = &[
     "remove_test_server",
     "live_request",
     "live_cancel",
+    "play_open",
+    "play_focus",
+    "play_resize",
+    "play_close",
 ];
 
 fn main() {
