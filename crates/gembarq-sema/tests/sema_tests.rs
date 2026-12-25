@@ -74,6 +74,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
         ("examples/rest_orders.gembarq", 3),
         ("examples/count_boxes.gembarq", 1),
         ("examples/work_instructions/work_instructions.gembarq", 1),
+        ("examples/part_picker/part_picker.gembarq", 1),
     ] {
         let src = fs::read_to_string(repo_root().join(rel))
             .expect("read reference app")
@@ -393,6 +394,16 @@ fn fixture_fail_e2043_text_patterns() {
 #[test]
 fn fixture_pass_theme() {
     run_sema_fixture("pass_theme", &[]);
+}
+
+#[test]
+fn fixture_pass_own_look() {
+    run_sema_fixture("pass_own_look", &[]);
+}
+
+#[test]
+fn fixture_warn_w2054_own_look() {
+    run_sema_fixture("warn_w2054_own_look", &[DiagnosticCode::W2054]);
 }
 
 #[test]

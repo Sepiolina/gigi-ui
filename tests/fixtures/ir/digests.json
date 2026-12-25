@@ -6,6 +6,7 @@
   "examples/torque_log.gembarq": "blake3:ea48615c8b8f65304957b4c3d5c60fcd3e7af8b17f485adaa7e8123c590ead58",
   "examples/packing_alerts.gembarq": "blake3:fbac8245edda267487d8e0388dd9b35187a4f7a312a2b5a07fd80b60afd785a0",
   "examples/work_instructions/work_instructions.gembarq": "blake3:16e5fb9f38095cac1f269ca847e4140a1157263f9edb86a898707ab589fbaa18",
+  "examples/part_picker/part_picker.gembarq": "blake3:941c5db793cedd9b70968d420180736b2e2bdbf578f99074d4f119b860c4cdb3",
   "examples/rest_orders.gembarq": "blake3:0394098427d3bc7e7644b7c3f5cac7e564b5e80f3e0d1b0f360b48fa3e314fb3",
   "examples/log_files.gembarq": "blake3:1ccdab8b166783225ccdf3ca2426f7a75e99b78bc9f35bc47262b488b92e6c00",
   "examples/report_reader.gembarq": "blake3:e449aa1b31d7e96ea850fefc96dc64d49d009d2fce279cdf2a03a369122bc164"

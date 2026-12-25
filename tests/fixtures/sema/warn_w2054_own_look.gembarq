@@ -1,0 +1,18 @@
+// Colours, corners, icons and places that Gembarq does not know (A-70).
+app "Own look" version "0.1.0" start Main {
+  color = "red"
+  corners = "oval"
+}
+
+station Main {
+  local {
+    ok: Bool = true
+  }
+  layout {
+    Button(text: "Print", icon: "pritn", picture_at: "below", color: "#f00")
+    Badge(text: "Ready", icon: if local.ok then "check" else "unicorn", corners: "oval")
+    Panel(title: "Parts", frame: "thick") {
+      Text(text: "Hello", color: "green")
+    }
+  }
+}

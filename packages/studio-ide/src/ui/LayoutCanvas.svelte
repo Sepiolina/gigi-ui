@@ -38,6 +38,8 @@
   import { setThemeCommand, themeOf } from "../model/looks.js";
   import { byKeyboard, openMenu, type MenuEntry, type OpenMenu } from "./context-menu.js";
   import PopButton from "./PopButton.svelte";
+  import OwnLook from "./OwnLook.svelte";
+  import { usedColors } from "../model/own-look.js";
   import ThemeGrid from "./ThemeGrid.svelte";
   import BlankScreen from "./BlankScreen.svelte";
   import ScreenSizeMenu from "./ScreenSizeMenu.svelte";
@@ -921,8 +923,9 @@
     <span class="spacer"></span>
     {#if view.app}
       <PopButton label={tr("Look")} title={tr("The look of your app: {1}", tr(appTheme.label))} kind="btn look-btn" panel="look-panel" maxHeight={780} disabled={readOnly}>
-        {#snippet button()}<span class="look-dots" aria-hidden="true"><i style:background={appTheme.colors["bg"]}></i><i style:background={appTheme.colors["primary"]}></i></span><span class="btn-label">{tr("Look")}</span>{/snippet}
+        {#snippet button()}<span class="look-dots" aria-hidden="true"><i style:background={appTheme.colors["bg"]}></i><i style:background={view.app?.color ?? appTheme.colors["primary"]}></i></span><span class="btn-label">{tr("Look")}</span>{/snippet}
         <h3 class="pop-h">{tr("The look of your app")}</h3>
+        <OwnLook {view} disabled={readOnly} onSet={(cmd) => void run(cmd).then((err) => (notice = err))} />
         <ThemeGrid current={appTheme.id} disabled={readOnly} onPick={setTheme} />
       </PopButton>
     {/if}
@@ -1026,7 +1029,8 @@
             bind:height={barSize.height}
             onWords={(prop, exprSrc) => void run({ kind: "set_prop", node: w.node, prop, exprSrc }).then((err) => (notice = err))}
             scheme={appTheme.scheme}
-            onTone={(exprSrc) => void run({ kind: "set_prop", node: w.node, prop: "tone", exprSrc }).then((err) => (notice = err))}
+            colors={usedColors(view)}
+            onLook={(changes, title) => void change(w, changes, title)}
             onEvent={() => onEvent?.(w)}
             onProps={(changes) => void change(w, changes, tr("Change the size"))}
             cols={gridCols}

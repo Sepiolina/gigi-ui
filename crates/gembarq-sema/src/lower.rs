@@ -120,6 +120,39 @@ impl Lowerer {
                                 self.hir.theme = Some(name);
                             }
                         }
+                        "color" => {
+                            if let Expr::String(s) = val {
+                                let color = unquote_plain(&s);
+                                if gembarq_behaviors::is_color(&color) {
+                                    self.hir.color = Some(color);
+                                } else {
+                                    self.wrong_look(
+                                        "color",
+                                        &color,
+                                        s.syntax().text_range(),
+                                        crate::settings::COLOR_HELP.to_string(),
+                                    );
+                                }
+                            }
+                        }
+                        "corners" => {
+                            if let Expr::String(s) = val {
+                                let id = unquote_plain(&s);
+                                let known = self.registry.corners();
+                                if known.iter().any(|c| c.id == id) {
+                                    self.hir.corners = Some(id);
+                                } else {
+                                    let known: Vec<String> =
+                                        known.iter().map(|c| format!("\"{}\"", c.id)).collect();
+                                    self.wrong_look(
+                                        "corners",
+                                        &id,
+                                        s.syntax().text_range(),
+                                        format!("Use one of {}.", known.join(", ")),
+                                    );
+                                }
+                            }
+                        }
                         "language" => {
                             if let Expr::String(s) = val {
                                 let code = unquote_plain(&s);
@@ -298,8 +331,19 @@ impl Lowerer {
         self.suggest_names(&file.syntax().to_string());
     }
 
-    /// Adds a "did you mean" help line, and a quick fix when the error points at the name, to
-    /// unknown-name errors. Candidates come from the symbol tables, chosen by the message.
+    /// Warns about a main colour or corners that the app cannot use (`W2054`, A-70); it keeps
+    /// those of its theme.
+    fn wrong_look(&mut self, name: &str, value: &str, range: TextRange, help: String) {
+        self.diagnostics.push(
+            Diagnostic::warning(
+                DiagnosticCode::W2054,
+                range,
+                format!("`{name}` does not take \"{value}\""),
+            )
+            .with_help(help),
+        );
+    }
+
     /// Warns about a look that does not exist (`W2052`, A-55): the app would run with the
     /// standard one.
     fn check_theme(&mut self, name: &str, range: TextRange) {
@@ -327,6 +371,8 @@ impl Lowerer {
         self.diagnostics.push(d);
     }
 
+    /// Adds a "did you mean" help line, and a quick fix when the error points at the name, to
+    /// unknown-name errors. Candidates come from the symbol tables, chosen by the message.
     fn suggest_names(&mut self, src: &str) {
         let quoted = |m: &str| -> Vec<String> {
             m.split('\'')

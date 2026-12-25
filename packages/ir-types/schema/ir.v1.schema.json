@@ -783,6 +783,20 @@
     "IrAppMeta": {
       "description": "Application header metadata.",
       "properties": {
+        "color": {
+          "description": "Main colour of the app, `#rrggbb`, in place of the theme's (`color = \"…\"`, A-70).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "corners": {
+          "description": "How round corners are, in place of the theme's (`corners = \"…\"`, A-70).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "lang": {
           "description": "DSL language version (`lang = 1`).",
           "format": "uint32",

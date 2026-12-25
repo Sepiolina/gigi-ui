@@ -144,6 +144,9 @@ const FLEX_PRESETS: readonly { dir: string; label: string; blurb: string; icon: 
   { dir: "column", label: "Column", blurb: "Stacks items top to bottom (vertical)", icon: "⇅" },
 ]);
 
+/** Buttons with a picture come ready to choose one (A-70). */
+const PICTURE_BUTTON: { readonly label: string; readonly blurb: string } = texts(["label", "blurb"], [{ label: "Picture button", blurb: "A button with a photo, a drawing or an icon on it" }])[0]!;
+
 const REQUIRED_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   Badge: { text: '"Badge"' },
   Button: { text: '"Button"' },
@@ -168,7 +171,7 @@ function defaultFor(ty: string): string {
 
 /**
  * Palette entries: every widget except `Column` and `Tab`, which live only inside their parents;
- * `Flex` comes as Row and Column.
+ * `Flex` comes as Row and Column, and `Button` with a picture as well.
  */
 export function palette(catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PaletteItem[] {
   return Object.values(catalog.widgets)
@@ -179,8 +182,10 @@ export function palette(catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): Palet
         .map(([name, d]) => ({ name, exprSrc: REQUIRED_DEFAULTS[w.kind]?.[name] ?? defaultFor(d.ty) }));
       return [{ id: w.kind, kind: w.kind, container: w.container, spec: { kind: w.kind, props, children: [] } }];
     })
-    .flatMap((items) =>
-      items[0]!.kind !== "Flex"
+    .flatMap((items): PaletteItem[] =>
+      items[0]!.kind === "Button"
+        ? [...items, { ...items[0]!, id: "Button.picture", ...PICTURE_BUTTON, icon: "▣", spec: { kind: "Button", props: [{ name: "text", exprSrc: '"Button"' }, { name: "picture", exprSrc: '""' }], children: [] } }]
+        : items[0]!.kind !== "Flex"
         ? items
         : FLEX_PRESETS.map((p) => ({
             ...items[0]!,

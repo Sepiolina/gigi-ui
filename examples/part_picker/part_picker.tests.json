@@ -1,0 +1,24 @@
+{
+  "tests": [
+    {
+      "name": "Parts are counted by their pictures",
+      "steps": [
+        { "see": "Nothing yet" },
+        { "press": "Bolt M8" },
+        { "press": "Bolt M8" },
+        { "press": "Washer" },
+        { "value": "local.bolts", "is": 2 },
+        { "value": "local.last", "is": "washer" }
+      ]
+    },
+    {
+      "name": "Start again empties the list",
+      "steps": [
+        { "press": "Bracket" },
+        { "press": "Start again" },
+        { "value": "local.brackets", "is": 0 },
+        { "see": "Nothing yet" }
+      ]
+    }
+  ]
+}

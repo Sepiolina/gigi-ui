@@ -101,7 +101,7 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
   change.
 - **Each fact lives in one place:**
   - Behaviors are the files in `crates/gembarq-behaviors/descriptors/behaviors/`.
-  - Widgets are in `widgets.json`.
+  - Widgets are in `widgets.json`, and the icons they can show in `icons.json`.
   - Kind nouns are the `noun` field in those descriptors.
   - Trigger wording is in `trigger-words.json`.
   - Functions that expressions call are in `functions.json`: types, help and wording.
@@ -143,6 +143,10 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
 help), then do step 3 above.
 
 A prop whose text operators read also needs `"shown": true`, or it cannot be translated (A-68).
+
+**Add an icon.** Add it to `crates/gembarq-behaviors/descriptors/icons.json`: a name, one `path` for a
+24 × 24 drawing in lines, and the words people look for. Do step 3 above, then add its name to
+`packages/studio-ide/src/i18n/th.json`. Never rename or remove one: apps use the names.
 
 **Add a language to Gembarq's own texts** ("Browse…", "Hold for 3 seconds"). Add one catalog to
 `CATALOGS` in `packages/runtime-core/src/builtin-texts.ts`; `tsc` names the texts that are missing.

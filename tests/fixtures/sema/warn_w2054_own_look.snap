@@ -1,0 +1,66 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+warning[W2054]: `color` does not take "red"
+  --> 3:11
+   |
+ 3 |   color = "red"
+   |           ^^^^^
+   = help: Write a colour as # and six digits or letters from a to f, such as "#e4002b".
+
+warning[W2054]: `corners` does not take "oval"
+  --> 4:13
+   |
+ 4 |   corners = "oval"
+   |             ^^^^^^
+   = help: Use one of "square", "soft", "round".
+
+warning[W2054]: `icon` does not take "pritn"
+  --> 12:33
+   |
+12 |     Button(text: "Print", icon: "pritn", picture_at: "below", color: "#f00")
+   |                                 ^^^^^^^
+   = help: Did you mean "print"?
+
+warning[W2054]: `picture_at` does not take "below"
+  --> 12:54
+   |
+12 |     Button(text: "Print", icon: "pritn", picture_at: "below", color: "#f00")
+   |                                                      ^^^^^^^
+   = help: Use one of "top", "left", "right", "only", "fill".
+
+warning[W2054]: `color` does not take "#f00"
+  --> 12:70
+   |
+12 |     Button(text: "Print", icon: "pritn", picture_at: "below", color: "#f00")
+   |                                                                      ^^^^^^
+   = help: Write a colour as # and six digits or letters from a to f, such as "#e4002b".
+
+warning[W2054]: `icon` does not take "unicorn"
+  --> 13:62
+   |
+13 |     Badge(text: "Ready", icon: if local.ok then "check" else "unicorn", corners: "oval")
+   |                                                              ^^^^^^^^^
+   = help: Use a name such as "play", "stop", "pause", "check", "cross", "plus", "minus", "refresh", "search", "scan", "camera", "picture". Studio shows all of them.
+
+warning[W2054]: `corners` does not take "oval"
+  --> 13:82
+   |
+13 |     Badge(text: "Ready", icon: if local.ok then "check" else "unicorn", corners: "oval")
+   |                                                                                  ^^^^^^
+   = help: Use one of "square", "soft", "round".
+
+warning[W2054]: `frame` does not take "thick"
+  --> 14:34
+   |
+14 |     Panel(title: "Parts", frame: "thick") {
+   |                                  ^^^^^^^
+   = help: Use one of "line", "raised", "none".
+
+warning[W2054]: `color` does not take "green"
+  --> 15:34
+   |
+15 |       Text(text: "Hello", color: "green")
+   |                                  ^^^^^^^
+   = help: Write a colour as # and six digits or letters from a to f, such as "#e4002b".

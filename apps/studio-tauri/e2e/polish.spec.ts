@@ -119,7 +119,7 @@ test("a setting stays in its place, and the suggestions keep their size", async 
   await open(page, "log_files");
   await pick(page, "File viewer");
   const inspector = page.getByRole("complementary", { name: "Inspector" });
-  await inspector.locator("details summary").first().click();
+  await inspector.getByText(/^More settings/).click();
   await atRest(page);
   const order = (): Promise<string[]> => inspector.locator(".prop").evaluateAll((l) => l.map((p) => p.querySelector("input, select, textarea")?.getAttribute("aria-label") ?? ""));
   const before = await order();

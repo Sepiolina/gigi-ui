@@ -112,6 +112,8 @@ export interface PropDescriptor {
   readonly writes: boolean;
   /** The texts this setting takes, when it is not free text. */
   readonly values?: readonly string[];
+  /** What the text must look like, when it is not free text (A-70). */
+  readonly format?: "color" | "icon" | "picture" | "pdf";
   /** Smallest and largest number that make sense; milliseconds for a Duration. */
   readonly min?: number;
   readonly max?: number;
@@ -206,6 +208,22 @@ export interface ThemeDescriptor {
   readonly colors: Readonly<Record<string, string>>;
 }
 
+/** How round corners can be (A-70). */
+export interface CornerDescriptor {
+  readonly id: string;
+  /** Corner radius in pixels. */
+  readonly radius: number;
+}
+
+/** A drawing that comes with Gembarq (A-70): lines on a 24 by 24 grid. */
+export interface IconDescriptor {
+  readonly name: string;
+  /** The \`d\` of an SVG path, drawn with a line and not filled. */
+  readonly path: string;
+  /** More words that find it in Studio. */
+  readonly words: string;
+}
+
 /** One argument of a function (A-62). */
 export interface FunctionParam {
   readonly name: string;
@@ -240,6 +258,10 @@ export interface DescriptorCatalog {
   readonly themes: readonly ThemeDescriptor[];
   /** Tone colours for dark and for light themes, keyed by lower-case tone name (A-55). */
   readonly tones: Readonly<Record<ThemeScheme, Readonly<Record<string, ToneColors>>>>;
+  /** How round corners can be (A-70). */
+  readonly corners: readonly CornerDescriptor[];
+  /** Built-in drawings, in the order Studio shows them (A-70). */
+  readonly icons: readonly IconDescriptor[];
 }
 
 export const BUILTIN_DESCRIPTORS: DescriptorCatalog = ${descriptorsRaw};
@@ -254,6 +276,8 @@ fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8"
     `  color-scheme: ${t.scheme};`,
     ...Object.entries(t.colors).map(([part, c]) => `  --gembarq-${part}: ${c};`),
     `  --gembarq-radius: ${t.radius}px;`,
+    // Words on the solid lines of the signs style. The main colour may be the author's own (A-70).
+    `  --gembarq-line-text: ${t.colors["primary-text"]};`,
     ...Object.entries(tones[t.scheme]).flatMap(([name, c]) =>
       Object.entries(c).map(([part, v]) => `  --gembarq-tone-${name}-${part}: ${v};`),
     ),
@@ -265,15 +289,15 @@ fs.writeFileSync(descriptorsTsPath, descriptorsTs.replace(/\r\n/g, "\n"), "utf8"
     "/* The standard look, also for a theme name this version does not know. */",
     block(".gembarq-root", vars(standard)),
     ...themes.filter((t) => t !== standard).map((t) => block(`.gembarq-root[data-gembarq-theme="${t.id}"]`, vars(t))),
-    "/* A widget with a tone reads its colours from these four. */",
+    "/* A widget with a tone reads its colours from these. */",
     ...Object.keys(tones.dark).map((name) =>
       block(
         `.gembarq-root [data-tone="${name}"]`,
-        ["bg", "border", "text", "solid"].map((part) => {
+        [...["bg", "border", "text", "solid"].map((part) => {
           // Neutral has no colour of its own: it wears the theme's, so it never clashes with it.
           const own = name === "neutral" ? { bg: "surface-alt", border: "border", text: "text" }[part] : undefined;
           return `  --tone-${part}: var(--gembarq-${own ?? `tone-${name}-${part}`});`;
-        }),
+        }), "  --tone-on: #ffffff;"],
       ),
     ),
   ].join("\n");

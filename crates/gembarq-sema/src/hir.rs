@@ -56,6 +56,10 @@ pub struct HirApp {
     pub lang: u32,
     /// Optional theme declared in `app ... { theme = "..." }`.
     pub theme: Option<String>,
+    /// Main colour of the app, `#rrggbb`, in place of the theme's (A-70).
+    pub color: Option<String>,
+    /// How round corners are, in place of the theme's (A-70).
+    pub corners: Option<String>,
     /// Language the texts of the app are written in (`language = "th"`, A-68).
     pub language: Option<String>,
     /// Translations (`language th { … }`, A-68).
@@ -117,6 +121,8 @@ impl HirApp {
             version: String::new(),
             lang: 1,
             theme: None,
+            color: None,
+            corners: None,
             language: None,
             languages: Vec::new(),
             start_station: None,

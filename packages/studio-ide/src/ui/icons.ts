@@ -89,5 +89,6 @@ export const ICONS = {
   "arrow-down": "M12 4v15M6 13l6 6 6-6",
   log: "M6 3h9l4 4v14H6V3ZM14 3v5h5M9 12h7M9 16h7",
   image: "M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 9.5h.01",
+  shapes: "M12 3 7.5 10.5h9L12 3ZM4 14h6.5v6.5H4zM17 14a3.3 3.3 0 1 0 0 6.6 3.3 3.3 0 0 0 0-6.6Z",
 } as const;
 export type IconName = keyof typeof ICONS;

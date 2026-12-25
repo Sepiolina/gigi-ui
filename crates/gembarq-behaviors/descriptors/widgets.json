@@ -38,7 +38,11 @@
       "provides_row": false,
       "props": {
         "title": { "ty": "String", "required": false, "shown": true, "doc": "Heading shown at the top of the panel." },
-        "padding": { "ty": "Int", "required": false, "default": 16, "min": 0, "doc": "Space inside the edge, in pixels." }
+        "padding": { "ty": "Int", "required": false, "default": 16, "min": 0, "doc": "Space inside the edge, in pixels." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
+        "frame": { "ty": "String", "required": false, "default": "line", "values": ["line", "raised", "none"], "doc": "\"line\" draws an edge, \"raised\" a soft shadow, and \"none\" leaves only the content." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." },
+        "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
       },
       "triggers": {}
     },
@@ -59,7 +63,8 @@
       "provides_row": false,
       "props": {
         "title": { "ty": "String", "required": true, "shown": true, "doc": "Text on the tab." },
-        "key": { "ty": "String", "required": false, "doc": "Name the Tabs active value uses for this tab." }
+        "key": { "ty": "String", "required": false, "doc": "Name the Tabs active value uses for this tab." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." }
       },
       "triggers": {}
     },
@@ -70,7 +75,9 @@
       "props": {
         "text": { "ty": "String", "required": true, "shown": true, "doc": "The heading text. Use {braces} to show values." },
         "level": { "ty": "Int", "required": false, "default": 1, "min": 1, "doc": "Size: 1 is the largest." },
-        "align": { "ty": "String", "required": false, "values": ["left", "center", "right"], "doc": "Where the text sits: \"left\", \"center\" or \"right\"." }
+        "align": { "ty": "String", "required": false, "values": ["left", "center", "right"], "doc": "Where the text sits: \"left\", \"center\" or \"right\"." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." }
       },
       "triggers": {}
     },
@@ -82,7 +89,10 @@
         "text": { "ty": "String", "required": true, "shown": true, "doc": "The text. Use {braces} to show values." },
         "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." },
         "muted": { "ty": "Bool", "required": false, "default": false, "doc": "Shows the text in a softer colour." },
-        "align": { "ty": "String", "required": false, "values": ["left", "center", "right"], "doc": "Where the text sits: \"left\", \"center\" or \"right\"." }
+        "align": { "ty": "String", "required": false, "values": ["left", "center", "right"], "doc": "Where the text sits: \"left\", \"center\" or \"right\"." },
+        "bold": { "ty": "Bool", "required": false, "default": false, "doc": "Makes the letters thicker." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." }
       },
       "triggers": {}
     },
@@ -92,7 +102,10 @@
       "provides_row": false,
       "props": {
         "text": { "ty": "String", "required": true, "shown": true, "doc": "The message. Pair it with tone for colour." },
-        "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." }
+        "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." },
+        "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
       },
       "triggers": {}
     },
@@ -101,7 +114,10 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true, "shown": true, "doc": "Short label, such as a status." }
+        "text": { "ty": "String", "required": true, "shown": true, "doc": "Short label, such as a status." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." },
+        "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
       },
       "triggers": {}
     },
@@ -114,7 +130,14 @@
         "text": { "ty": "String", "required": true, "shown": true, "doc": "Label on the button." },
         "variant": { "ty": "Variant", "required": false, "doc": "Look: Variant.Primary for the main action, Variant.Danger for risky ones, or Secondary and Ghost." },
         "size": { "ty": "Size", "required": false, "doc": "How big the button is. Size.Large and Size.Giant are easy to hit with gloves." },
-        "busy": { "ty": "Bool", "required": false, "default": false, "doc": "Shows a spinner and blocks clicks while true." }
+        "busy": { "ty": "Bool", "required": false, "default": false, "doc": "Shows a spinner and blocks clicks while true." },
+        "picture": { "ty": "String", "required": false, "format": "picture", "doc": "A picture on the button: its file name in the app's assets folder, such as \"parts/a100.png\". Use {braces} to pick it by a value." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A drawing on the button that comes with Gembarq, such as \"print\". A picture is used instead when there is one." },
+        "picture_at": { "ty": "String", "required": false, "values": ["top", "left", "right", "only", "fill"], "doc": "Where the picture or icon goes. \"only\" leaves out the words, which are then read out. \"fill\" covers the button with the picture. Without it a picture is on top and an icon on the left." },
+        "picture_size": { "ty": "Size", "required": false, "doc": "How large the picture or icon is." },
+        "wide": { "ty": "Bool", "required": false, "default": false, "doc": "Takes the whole width of its place, so buttons in a grid are equally wide." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." },
+        "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
       },
       "triggers": {
         "click": { "binders": [] }
@@ -331,7 +354,8 @@
       "props": {
         "value": { "ty": "Float", "required": true, "doc": "How far along it is." },
         "max": { "ty": "Float", "required": false, "default": 100.0, "doc": "The value that means done." },
-        "label": { "ty": "String", "required": false, "shown": true, "doc": "Text shown with the bar." }
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Text shown with the bar." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." }
       },
       "triggers": {}
     },
@@ -340,7 +364,8 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "items": { "ty": "List<{ label: String, value: String }>", "required": true, "shown": true, "doc": "Rows of { label, value } shown as a two-column list." }
+        "items": { "ty": "List<{ label: String, value: String }>", "required": true, "shown": true, "doc": "Rows of { label, value } shown as a two-column list." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." }
       },
       "triggers": {}
     },
@@ -349,11 +374,13 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "src": { "ty": "String", "required": true, "doc": "File name of the picture in the app's assets folder, such as \"parts/a100.png\"." },
+        "src": { "ty": "String", "required": true, "format": "picture", "doc": "File name of the picture in the app's assets folder, such as \"parts/a100.png\"." },
         "alt": { "ty": "String", "required": false, "shown": true, "doc": "Text read out when the picture cannot be seen." },
         "fill": { "ty": "Bool", "required": false, "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it." },
         "size": { "ty": "Size", "required": false, "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it." },
-        "height": { "ty": "Int", "required": false, "min": 1, "doc": "A fixed height in pixels. It is used instead of fill and size. Without any of them the picture has its own height." }
+        "height": { "ty": "Int", "required": false, "min": 1, "doc": "A fixed height in pixels. It is used instead of fill and size. Without any of them the picture has its own height." },
+        "fit": { "ty": "String", "required": false, "default": "whole", "values": ["whole", "fill"], "doc": "\"whole\" shows all of the picture. \"fill\" covers the space it has and cuts off what is too much." },
+        "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
       },
       "triggers": {}
     },
@@ -364,7 +391,7 @@
       "provides_row": false,
       "host_capabilities": ["pdf"],
       "props": {
-        "src": { "ty": "String", "required": false, "doc": "File name of the PDF in the app's assets folder, such as \"wi/a100.pdf\". Use {braces} to pick it by a value." },
+        "src": { "ty": "String", "required": false, "format": "pdf", "doc": "File name of the PDF in the app's assets folder, such as \"wi/a100.pdf\". Use {braces} to pick it by a value." },
         "file": { "ty": "File?", "required": false, "doc": "A PDF from a server, a watched folder or a file dialog. While it has one, it is shown instead of src." },
         "page": { "ty": "Int", "required": false, "writes": true, "doc": "Page shown, from 1. Bind it to turn pages from events and to know the page the operator is on." },
         "fit": { "ty": "String", "required": false, "default": "auto", "values": ["auto", "width", "page"], "doc": "How a document opens: \"auto\" shows a whole page where it stays readable and fills the width on smaller screens, \"width\" always fills the width, \"page\" always shows a whole page." },

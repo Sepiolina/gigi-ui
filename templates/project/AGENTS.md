@@ -151,6 +151,14 @@ refer to it. Arguments are `name: value`.
 - **Input:** `TextInput`, `NumberInput`, `Select(options: [...])` and `Toggle`, each with
   `bind: local.x` for two-way binding. `Button(text, variant: Variant.Primary, busy)`,
   `FileDropZone`.
+- **Pictures and icons on buttons:** `Button#bolt(text: "Bolt M8", picture: "parts/bolt.png",
+  picture_at: "fill", picture_size: Size.Large, wide: true)`. The picture is a file in the `assets`
+  folder and `{braces}` pick it by a value. `picture_at` is `"top"`, `"left"`, `"right"`, `"fill"` (covers
+  the button) or `"only"` (no words; `text` is then read out, so always write it). `icon: "print"` is a
+  drawing that needs no file, used when there is no picture. `Panel`, `Tab`, `Heading`, `Text`,
+  `Badge` and `StatusBanner` take an `icon` too. Names include `play`, `stop`, `check`, `cross`, `plus`,
+  `refresh`, `search`, `scan`, `camera`, `save`, `print`, `send`, `trash`, `box`, `truck`, `tool`, `alert`,
+  `info`, `person`; `gembarq-c check` says when one does not exist.
 - **Tables:** `DataTable(rows: local.items, row_key: "id") { Column(title, value: row.field) }`.
   `row` is the current item inside the table.
 - **Heights:** `DataTable`, `LogView` and `Image` take `fill: true` (the rest of the window, on every
@@ -168,7 +176,13 @@ refer to it. Arguments are `name: value`.
   { theme = "midnight" }`. Themes: `industrial-dark` (standard), `midnight`, `forest`, `ember`,
   `plum`, `graphite`, `industrial-light`, `sky`, `mint`, `paper`, `contrast-dark`,
   `contrast-light`; minimalist `minimal-light`, `minimal-dark`; like the signs in a station
-  `sign-black`, `sign-blue`, `sign-yellow`; retro `retro-grey`, `retro-green`, `retro-amber`. An app names colours by meaning only; it cannot set its own hex values.
+  `sign-black`, `sign-blue`, `sign-yellow`; retro `retro-grey`, `retro-green`, `retro-amber`.
+  Add `color = "#0f4c81"` for your own main colour (buttons, bars) and
+  `corners = "square" | "soft" | "round"`.
+- **Your own colour on one widget:** `color: "#e4002b"` on what takes a `tone`, instead of the tone.
+  Give one colour; Gembarq works out the words, edge and background so that they stay readable. Keep
+  `tone` for what means good or bad. `corners` works on `Panel`, `Button`, `Image`, `Badge` and
+  `StatusBanner`; `Panel(frame: "raised" | "none")` changes its edge; `Text(bold: true)`.
 
 ### Several languages
 

@@ -411,19 +411,21 @@ impl Ctx<'_> {
                     (None, None) => Vec::new(),
                 }
             }
-            SyntaxKind::APP_HEADER if matches!(prop, "theme" | "language") => {
+            SyntaxKind::APP_HEADER
+                if matches!(prop, "theme" | "color" | "corners" | "language") =>
+            {
                 self.set_meta(&n, prop, snip.as_ref().map(|s| &s.node))?
             }
             _ => {
                 return invalid(
-                    "props can be set on widgets, behaviors, a station's title, and the app's theme and language",
+                    "props can be set on widgets, behaviors, a station's title, and the app's theme, color, corners and language",
                 );
             }
         };
         Ok(Plan { edits, select })
     }
 
-    /// Sets or removes `theme = "…"` (A-55) or `language = "…"` (A-68) in the app header, adding or
+    /// Sets or removes a text of the app header, such as `theme = "…"` (A-55) or `color = "…"` (A-70), adding or
     /// dropping the `{ }` block.
     fn set_meta(
         &self,
@@ -445,7 +447,7 @@ impl Ctx<'_> {
             (None, None) => return Ok(Vec::new()),
             (_, Some(v)) if v.kind() != SyntaxKind::STRING_LIT => {
                 return invalid(format!(
-                    "a {name} is a name in quotes, such as \"midnight\" or \"en\""
+                    "`{name}` is a text in quotes, such as \"midnight\", \"#e4002b\" or \"en\""
                 ));
             }
             (Some(t), Some(v)) => {

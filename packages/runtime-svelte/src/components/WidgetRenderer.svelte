@@ -27,6 +27,7 @@
   } from "../widget-utils.js";
   import { windowShare, type HeightRule } from "../fill-window.js";
   import { sentence } from "../file-tools.js";
+  import { cornerRadius, ownToneStyle, themeNamed } from "../own-look.js";
   import { useScale } from "../scale.js";
   import DataTableWidget from "./DataTableWidget.svelte";
   import FileFieldWidget from "./FileFieldWidget.svelte";
@@ -36,7 +37,9 @@
   import LogViewWidget from "./LogViewWidget.svelte";
   import LanguagePickerWidget from "./LanguagePickerWidget.svelte";
   import PdfViewWidget from "./PdfViewWidget.svelte";
+  import ButtonFace from "./ButtonFace.svelte";
   import PictureWidget from "./PictureWidget.svelte";
+  import WidgetIcon from "./WidgetIcon.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
 
   interface Props {
@@ -66,9 +69,19 @@
 
   let visible = $derived(asBool(evalProp("visible"), true));
   let enabled = $derived(asBool(evalProp("enabled"), true));
-  let tone = $derived(enumVariantLower(evalProp("tone"), "neutral"));
+  /** The author's own colour, as the four colours of a tone; it wins over `tone` (A-70). */
+  let ownColor = $derived(ownToneStyle(asText(evalProp("color"), ""), themeNamed(runtime.ir.app.theme)));
+  let tone = $derived(ownColor ? "own" : enumVariantLower(evalProp("tone"), "neutral"));
   /** For widgets that keep their normal colours until a tone is set (A-55). */
-  let toneSet = $derived(evalProp("tone") == null ? undefined : tone);
+  let toneSet = $derived(ownColor || evalProp("tone") != null ? tone : undefined);
+  let icon = $derived(asText(evalProp("icon"), ""));
+  let radius = $derived(cornerRadius(asText(evalProp("corners"), "")));
+  /** A button as wide as its place. */
+  let wide = $derived(asBool(evalProp("wide"), false));
+  /** Own colour and corners, for `style`. Small pieces with round corners are round all the way. */
+  let ownStyle = $derived(
+    `${ownColor}${radius === null ? "" : `border-radius:${radius >= 18 && (widget.kind === "Button" || widget.kind === "Badge") ? 999 : radius}px;`}`,
+  );
   let spanStyle = $derived(spanStyleVars(evalProp("span")));
   let hasSpan = $derived(spanStyle.length > 0);
   /** One width for every screen: a narrow window may widen it (A-58). */
@@ -95,7 +108,7 @@
         const title = tab.props["title"] ? asText(runtime.evalText(tab.props["title"])) : "";
         // The app keeps the title as it is written, whatever language is shown.
         const key = value(tab, "key") || value(tab, "title") || `Tab ${idx + 1}`;
-        return { tab, title: title || say("Tab {1}", idx + 1), key };
+        return { tab, title: title || say("Tab {1}", idx + 1), key, icon: value(tab, "icon") };
       });
   });
   let activeTab = $derived.by(() => {
@@ -271,6 +284,7 @@
     data-design-hidden={designMode && !visible ? "true" : undefined}
     data-span={sameSpan ? "same" : undefined}
     style={hasSpan ? spanStyle : undefined}
+    data-wide={wide || undefined}
     data-widget-id={widget.id}
     data-widget-kind={widget.kind}
     data-widget-name={widget.name ?? undefined}
@@ -308,9 +322,10 @@
     {:else if widget.kind === "Panel"}
       {@const title = asText(evalText("title"), "")}
       {@const padding = asNumber(evalProp("padding"), 16)}
-      <section class="gembarq-panel" data-tone={toneSet} style={`--gembarq-padding:${padding}px;`}>
+      {@const frame = asText(evalProp("frame"), "line")}
+      <section class="gembarq-panel" data-tone={toneSet} data-frame={frame === "line" ? undefined : frame} style={`--gembarq-padding:${padding}px;${ownStyle}`}>
         {#if title}
-          <h2 class="gembarq-panel-title">{title}</h2>
+          <h2 class="gembarq-panel-title" style={radius === null ? undefined : `border-radius:${Math.max(0, radius - 3)}px ${Math.max(0, radius - 3)}px 0 0;`}><WidgetIcon name={icon} before />{title}</h2>
         {/if}
         {#each widget.children as child (child.id)}
           <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
@@ -332,7 +347,7 @@
                 if (!designMode) openTab(runtime, widget, t.key);
               }}
             >
-              {t.title}
+              <WidgetIcon name={t.icon} />{t.title}
             </button>
           {/each}
         </div>
@@ -357,34 +372,38 @@
       {@const align = asText(evalProp("align"), "") || undefined}
       {@const level = Math.min(6, Math.max(1, Math.round(asNumber(evalProp("level"), 1))))}
       {#if level === 1}
-        <h1 class="gembarq-heading" data-tone={toneSet} data-align={align}>{text}</h1>
+        <h1 class="gembarq-heading" data-tone={toneSet} data-align={align} style={ownColor || undefined}><WidgetIcon name={icon} before />{text}</h1>
       {:else if level === 2}
-        <h2 class="gembarq-heading" data-tone={toneSet} data-align={align}>{text}</h2>
+        <h2 class="gembarq-heading" data-tone={toneSet} data-align={align} style={ownColor || undefined}><WidgetIcon name={icon} before />{text}</h2>
       {:else}
-        <h3 class="gembarq-heading" data-tone={toneSet} data-align={align}>{text}</h3>
+        <h3 class="gembarq-heading" data-tone={toneSet} data-align={align} style={ownColor || undefined}><WidgetIcon name={icon} before />{text}</h3>
       {/if}
 
     {:else if widget.kind === "Text"}
       {@const text = asText(evalText("text"), "")}
       {@const muted = asBool(evalProp("muted"), false)}
       {@const size = enumVariantLower(evalProp("size"), "md")}
-      <p class="gembarq-text" data-tone={toneSet} data-align={asText(evalProp("align"), "") || undefined} data-muted={muted} data-size={size}>{text}</p>
+      <p class="gembarq-text" data-tone={toneSet} data-align={asText(evalProp("align"), "") || undefined} data-muted={muted} data-size={size} data-bold={asBool(evalProp("bold"), false) || undefined} style={ownColor || undefined}><WidgetIcon name={icon} before />{text}</p>
 
     {:else if widget.kind === "StatusBanner"}
       {@const text = asText(evalText("text"), "")}
       {@const size = enumVariantLower(evalProp("size"), "md")}
-      <div class="gembarq-banner" data-tone={tone} data-size={size} role="status">
-        {text}
+      <div class="gembarq-banner" data-tone={tone} data-size={size} role="status" style={ownStyle || undefined}>
+        <WidgetIcon name={icon} before />{text}
       </div>
 
     {:else if widget.kind === "Badge"}
       {@const text = asText(evalText("text"), "")}
-      <span class="gembarq-badge" data-tone={tone}>{text}</span>
+      <span class="gembarq-badge" data-tone={tone} style={ownStyle || undefined}><WidgetIcon name={icon} before />{text}</span>
 
     {:else if widget.kind === "Button"}
       {@const text = asText(evalText("text"), "")}
       {@const variant = enumVariantLower(evalProp("variant"), "secondary")}
       {@const busy = asBool(evalProp("busy"), false)}
+      {@const picture = asText(evalProp("picture"), "")}
+      {@const place = asText(evalProp("picture_at"), "")}
+      {@const wanted = picture !== "" || (designMode && widget.props["picture"] !== undefined)}
+      {@const at = wanted ? place || "top" : icon !== "" ? (place === "fill" ? "top" : place || "left") : undefined}
       <button
         bind:this={focusEl}
         type="button"
@@ -393,6 +412,10 @@
         data-tone={toneSet}
         data-size={enumVariantLower(evalProp("size"), "medium")}
         data-busy={busy}
+        data-at={at}
+        data-wide={wide || undefined}
+        style={ownStyle || undefined}
+        title={at === "only" ? text : undefined}
         data-flow={flowState ?? undefined}
         disabled={!enabled || busy || flowState === "locked" || flowState === "done"}
         onclick={() => {
@@ -406,7 +429,7 @@
         }}
       >
         {#if busy}<span aria-hidden="true">⏳</span>{/if}
-        <span>{text}</span>
+        <ButtonFace {text} {picture} {icon} {at} {wanted} size={evalProp("picture_size") == null ? undefined : enumVariantLower(evalProp("picture_size"), "medium")} {runtime} />
       </button>
 
     {:else if widget.kind === "TextInput"}
@@ -622,14 +645,14 @@
           aria-valuemin={0}
           aria-valuemax={max}
         >
-          <div class="gembarq-progress-fill" data-tone={toneSet} style={`width:${pct}%;`}></div>
+          <div class="gembarq-progress-fill" data-tone={toneSet} style={`width:${pct}%;${ownColor}`}></div>
         </div>
       </div>
 
     {:else if widget.kind === "KeyValue"}
       {@const rawItems = evalText("items")}
       {@const items = Array.isArray(rawItems) ? rawItems : []}
-      <dl class="gembarq-kv" data-tone={toneSet} style="margin:0;">
+      <dl class="gembarq-kv" data-tone={toneSet} style={`margin:0;${ownColor}`}>
         {#each items as item, idx (idx)}
           {#if isRecordValue(item)}
             <div>
@@ -646,7 +669,7 @@
     {:else if widget.kind === "Image"}
       {@const src = asText(evalProp("src"), "")}
       {@const alt = asText(evalText("alt"), "")}
-      <PictureWidget {src} {alt} height={fixedHeight} rule={heightRule} {runtime} {say} />
+      <PictureWidget {src} {alt} height={fixedHeight} rule={heightRule} {runtime} {say} cover={asText(evalProp("fit"), "") === "fill"} {radius} />
 
     {:else if widget.kind === "PdfView"}
       <PdfViewWidget {widget} {runtime} {rev} {designMode} {enabled} write={writeBound} read={readBound} />

@@ -17,6 +17,7 @@
   --gembarq-text: #f3f7fa;
   --gembarq-text-muted: #9eb0c2;
   --gembarq-radius: 6px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -68,6 +69,7 @@
   --gembarq-text: #eef1ff;
   --gembarq-text-muted: #a3acd4;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -119,6 +121,7 @@
   --gembarq-text: #eef8f3;
   --gembarq-text-muted: #9dbcae;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -170,6 +173,7 @@
   --gembarq-text: #fbf3ee;
   --gembarq-text-muted: #c9afa2;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -221,6 +225,7 @@
   --gembarq-text: #f9f1fd;
   --gembarq-text-muted: #c3abd0;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -272,6 +277,7 @@
   --gembarq-text: #f5f5f7;
   --gembarq-text-muted: #ababb3;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #121212;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -323,6 +329,7 @@
   --gembarq-text: #0f172a;
   --gembarq-text-muted: #475569;
   --gembarq-radius: 6px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -374,6 +381,7 @@
   --gembarq-text: #0b2239;
   --gembarq-text-muted: #3f5c77;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -425,6 +433,7 @@
   --gembarq-text: #0b2a1d;
   --gembarq-text-muted: #3d6351;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -476,6 +485,7 @@
   --gembarq-text: #2a2318;
   --gembarq-text-muted: #665a45;
   --gembarq-radius: 10px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -527,6 +537,7 @@
   --gembarq-text: #14140f;
   --gembarq-text-muted: #4b4a42;
   --gembarq-radius: 0px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -578,6 +589,7 @@
   --gembarq-text: #b8ffcb;
   --gembarq-text-muted: #71c78b;
   --gembarq-radius: 0px;
+  --gembarq-line-text: #04140a;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -629,6 +641,7 @@
   --gembarq-text: #ffdf9e;
   --gembarq-text-muted: #d3a255;
   --gembarq-radius: 0px;
+  --gembarq-line-text: #1a0f00;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -680,6 +693,7 @@
   --gembarq-text: #1b1b19;
   --gembarq-text-muted: #5c5c57;
   --gembarq-radius: 6px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -731,6 +745,7 @@
   --gembarq-text: #f1f1f3;
   --gembarq-text-muted: #a5a5ad;
   --gembarq-radius: 6px;
+  --gembarq-line-text: #141416;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -782,6 +797,7 @@
   --gembarq-text: #111111;
   --gembarq-text-muted: #3d3d3a;
   --gembarq-radius: 0px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -833,6 +849,7 @@
   --gembarq-text: #0a1f38;
   --gembarq-text-muted: #38506b;
   --gembarq-radius: 8px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -884,6 +901,7 @@
   --gembarq-text: #ffffff;
   --gembarq-text-muted: #cfcfcf;
   --gembarq-radius: 4px;
+  --gembarq-line-text: #121212;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -935,6 +953,7 @@
   --gembarq-text: #ffffff;
   --gembarq-text-muted: #e4e4e4;
   --gembarq-radius: 4px;
+  --gembarq-line-text: #000000;
   --gembarq-tone-danger-bg: #6b141a;
   --gembarq-tone-danger-border: #ef4444;
   --gembarq-tone-danger-text: #fee2e2;
@@ -986,6 +1005,7 @@
   --gembarq-text: #000000;
   --gembarq-text-muted: #2b2b2b;
   --gembarq-radius: 4px;
+  --gembarq-line-text: #ffffff;
   --gembarq-tone-danger-bg: #fee2e2;
   --gembarq-tone-danger-border: #b91c1c;
   --gembarq-tone-danger-text: #7f1d1d;
@@ -1024,12 +1044,13 @@
   --gembarq-tone-warn-solid: #b45309;
 }
 
-/* A widget with a tone reads its colours from these four. */
+/* A widget with a tone reads its colours from these. */
 .gembarq-root [data-tone="danger"] {
   --tone-bg: var(--gembarq-tone-danger-bg);
   --tone-border: var(--gembarq-tone-danger-border);
   --tone-text: var(--gembarq-tone-danger-text);
   --tone-solid: var(--gembarq-tone-danger-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="info"] {
@@ -1037,6 +1058,7 @@
   --tone-border: var(--gembarq-tone-info-border);
   --tone-text: var(--gembarq-tone-info-text);
   --tone-solid: var(--gembarq-tone-info-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="neutral"] {
@@ -1044,6 +1066,7 @@
   --tone-border: var(--gembarq-border);
   --tone-text: var(--gembarq-text);
   --tone-solid: var(--gembarq-tone-neutral-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="orange"] {
@@ -1051,6 +1074,7 @@
   --tone-border: var(--gembarq-tone-orange-border);
   --tone-text: var(--gembarq-tone-orange-text);
   --tone-solid: var(--gembarq-tone-orange-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="pink"] {
@@ -1058,6 +1082,7 @@
   --tone-border: var(--gembarq-tone-pink-border);
   --tone-text: var(--gembarq-tone-pink-text);
   --tone-solid: var(--gembarq-tone-pink-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="success"] {
@@ -1065,6 +1090,7 @@
   --tone-border: var(--gembarq-tone-success-border);
   --tone-text: var(--gembarq-tone-success-text);
   --tone-solid: var(--gembarq-tone-success-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="teal"] {
@@ -1072,6 +1098,7 @@
   --tone-border: var(--gembarq-tone-teal-border);
   --tone-text: var(--gembarq-tone-teal-text);
   --tone-solid: var(--gembarq-tone-teal-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="violet"] {
@@ -1079,6 +1106,7 @@
   --tone-border: var(--gembarq-tone-violet-border);
   --tone-text: var(--gembarq-tone-violet-text);
   --tone-solid: var(--gembarq-tone-violet-solid);
+  --tone-on: #ffffff;
 }
 
 .gembarq-root [data-tone="warn"] {
@@ -1086,4 +1114,5 @@
   --tone-border: var(--gembarq-tone-warn-border);
   --tone-text: var(--gembarq-tone-warn-text);
   --tone-solid: var(--gembarq-tone-warn-solid);
+  --tone-on: #ffffff;
 }

@@ -81,6 +81,8 @@ pub fn lower(
             version: sema.hir.version.clone(),
             lang: sema.hir.lang,
             theme: sema.hir.theme.clone(),
+            color: sema.hir.color.clone(),
+            corners: sema.hir.corners.clone(),
             language: sema.hir.language.clone(),
             start_station: start_station_id.into_raw(),
         },

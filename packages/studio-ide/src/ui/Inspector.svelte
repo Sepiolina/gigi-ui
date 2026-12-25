@@ -41,6 +41,8 @@
   import { setThemeCommand, themeOf } from "../model/looks.js";
   import Icon from "./Icon.svelte";
   import Snippet from "./Snippet.svelte";
+  import OwnLook from "./OwnLook.svelte";
+  import { isStyleProp, usedColors } from "../model/own-look.js";
   import SizeSetup from "./SizeSetup.svelte";
   import ThemeGrid from "./ThemeGrid.svelte";
 
@@ -95,6 +97,8 @@
     if (!kind) return undefined;
     return behaviorsOf(view, view.stations.find((s) => s.name === station) ?? null, kind).map((b) => ({ label: b.name, src: b.name }));
   }
+
+  const colors = $derived(usedColors(view));
 
   /** Where the settings of the picked piece stood, so none changes place while it is edited (A-63). */
   let places: { readonly of: string; readonly at: PropPlaces } | null = null;
@@ -276,6 +280,7 @@
       <details class="more-props look-fold">
         <summary>{tr("Look: {1}", tr(themeOf(app.theme).label))}</summary>
         <ThemeGrid current={themeOf(app.theme).id} disabled={readOnly} onPick={(id) => void run(setThemeCommand(app, id))} />
+        <OwnLook {view} disabled={readOnly} onSet={(cmd) => void run(cmd)} />
       </details>
       {#if onLanguages}
         <button class="btn lang-open" onclick={onLanguages}><Icon name="language" size={14} /><span>{tr("Languages: {1}", [mainLanguage(view), ...(view.languages ?? []).map((l) => l.code)].map(languageName).join(", "))}</span></button>
@@ -297,23 +302,25 @@
     <h4>{tr("Properties")}</h4>
     <section class="props">
       {#each split.main as row (row.name)}
-        <PropEditor {row} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
+        <PropEditor {row} {colors} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
       {/each}
     </section>
     {#if TALL_PIECES.has(w.kind) && setProps}
       <h4>{w.kind === "PdfView" ? tr("Size and view") : tr("Size")}</h4>
       <SizeSetup widget={w} disabled={readOnly} onChange={(changes) => void setProps(w.node, changes, tr("Change the size"))} />
     {/if}
-    {#if split.more.length}
-      <details class="more-props">
-        <summary>{tr("More settings ({1})", split.more.length)}</summary>
-        <section class="props">
-          {#each split.more as row (row.name)}
-            <PropEditor {row} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
-          {/each}
-        </section>
-      </details>
-    {/if}
+    {#each [{ name: "style", rows: split.more.filter((r) => isStyleProp(r.name)) }, { name: "more", rows: split.more.filter((r) => !isStyleProp(r.name)) }] as fold (fold.name)}
+      {#if fold.rows.length}
+        <details class="more-props">
+          <summary>{fold.name === "style" ? tr("Style ({1})", fold.rows.length) : tr("More settings ({1})", fold.rows.length)}</summary>
+          <section class="props">
+            {#each fold.rows as row (row.name)}
+              <PropEditor {row} {colors} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
+            {/each}
+          </section>
+        </details>
+      {/if}
+    {/each}
   {:else if selection.kind === "behavior"}
     {@const b = selection.behavior}
     <div class="insp-head">

@@ -7,7 +7,7 @@ These two `.gembarq` applications validate every v1 milestone from parsing (PR-0
 
 ## Tests
 
-Nine of the apps have tests next to them (`<app>.tests.json`, Amendment A-66). Open an example in Studio, then **Preview**, **Tests** and **Run all tests**, or run them all with `gembarq-test` ([docs/app-tests.md](../docs/app-tests.md)). CI does the latter.
+Ten of the apps have tests next to them (`<app>.tests.json`, Amendment A-66). Open an example in Studio, then **Preview**, **Tests** and **Run all tests**, or run them all with `gembarq-test` ([docs/app-tests.md](../docs/app-tests.md)). CI does the latter.
 
 ## `count_boxes.gembarq`
 
@@ -90,6 +90,16 @@ A small example of the **text tools** (Amendment A-62): pulling values out of a 
 - `SN-9…` numbers are sample parts: `like(local.serial, "SN-9*")` uses `*` for any text.
 
 Each client PC sets the folder in `instancer.toml` (`tester_reports = 'D:\Tester\Reports'`); `report_reader.mocks.json` fills it in Preview.
+
+## `part_picker/`
+
+**Picture buttons and a look of your own** (Amendment A-70), with the pictures in `part_picker/assets/`.
+
+- **Press a picture** to take a part: `picture: "parts/bolt.svg"`, `picture_at: "fill"`. The picture next to the list follows the last part: `Image(src: "parts/{local.last}.svg")`.
+- **Icons** on titles and buttons need no file (`icon: "check"`). **Start again** shows only its icon; its words are read out and are what a test presses.
+- **One colour, one shape:** `color = "#0f4c81"` and `corners = "round"` in the header change the whole app; `color` on a widget changes that one.
+
+The four pictures were drawn for this example.
 
 ## `work_instructions/`
 

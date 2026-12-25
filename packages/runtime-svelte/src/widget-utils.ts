@@ -78,11 +78,10 @@ export function spanStyleVars(span: RuntimeValue | undefined): string {
     return `--gembarq-span-sm:${span};--gembarq-span-md:${span};--gembarq-span-lg:${span};`;
   }
   if (isRecordValue(span)) {
-    const parts: string[] = [];
-    if (typeof span["sm"] === "number") parts.push(`--gembarq-span-sm:${span["sm"]};`);
-    if (typeof span["md"] === "number") parts.push(`--gembarq-span-md:${span["md"]};`);
-    if (typeof span["lg"] === "number") parts.push(`--gembarq-span-lg:${span["lg"]};`);
-    return parts.join("");
+    const sizes = ["sm", "md", "lg"] as const;
+    if (!sizes.some((s) => typeof span[s] === "number")) return "";
+    // A size left out says so: otherwise it takes the one of the box around it, by inheritance.
+    return sizes.map((s) => `--gembarq-span-${s}:${typeof span[s] === "number" ? span[s] : "initial"};`).join("");
   }
   return "";
 }
