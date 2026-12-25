@@ -167,6 +167,25 @@ impl WatchService {
     }
 }
 
+/// Watches the files of `dir` with the watcher of the operating system, until the returned
+/// watcher is dropped.
+///
+/// `on_event` runs when something changes, not when something is only opened or read: whoever
+/// watches a folder also reads it, and would wake itself up again without end (Linux reports
+/// opening a file or a folder).
+pub fn watch_folder(
+    dir: &Path,
+    on_event: impl Fn(notify::Result<notify::Event>) + Send + 'static,
+) -> notify::Result<notify::RecommendedWatcher> {
+    use notify::{EventKindMask, Watcher as _};
+    // `ACCESS_CLOSE` is closing after a write.
+    let kinds = EventKindMask::CORE | EventKindMask::ACCESS_CLOSE;
+    let config = notify::Config::default().with_event_kinds(kinds);
+    let mut watcher = notify::RecommendedWatcher::new(on_event, config)?;
+    watcher.watch(dir, notify::RecursiveMode::NonRecursive)?;
+    Ok(watcher)
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Stamp {
     size: u64,
@@ -197,20 +216,16 @@ impl Watcher {
         let mut _native = None;
         let mut fallback = tick;
         if mode == WatchMode::Native {
-            use notify::Watcher as _;
             let tx = tx.clone();
-            match notify::recommended_watcher(move |_res: notify::Result<notify::Event>| {
+            match watch_folder(&self.dir, move |_res| {
                 let _ = tx.send(());
             }) {
-                Ok(mut w) => match w.watch(&self.dir, notify::RecursiveMode::NonRecursive) {
-                    Ok(()) => {
-                        _native = Some(w);
-                        // Events drive discovery; the rescan only checks stability and is a
-                        // safety net for missed events.
-                        fallback = tick.max(Duration::from_secs(5));
-                    }
-                    Err(e) => self.error(format!("native watch failed, polling instead: {e}")),
-                },
+                Ok(w) => {
+                    _native = Some(w);
+                    // Events drive discovery; the rescan only checks stability and is a
+                    // safety net for missed events.
+                    fallback = tick.max(Duration::from_secs(5));
+                }
                 Err(e) => self.error(format!("native watch failed, polling instead: {e}")),
             }
         }
@@ -431,6 +446,33 @@ fn network_mount_for(mounts: &str, target: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn reading_a_watched_folder_is_not_a_change() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("report.csv");
+        std::fs::write(&file, "one").unwrap();
+        let (tx, rx) = std::sync::mpsc::channel();
+        let _watcher = watch_folder(dir.path(), move |e| {
+            let _ = tx.send(e);
+        })
+        .unwrap();
+        // What was written before the start may still be reported (macOS).
+        while rx.recv_timeout(Duration::from_millis(300)).is_ok() {}
+
+        for _ in 0..3 {
+            assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
+            assert_eq!(std::fs::read(&file).unwrap(), b"one");
+        }
+        let woke = rx.recv_timeout(Duration::from_millis(500));
+        assert!(woke.is_err(), "reading was reported: {woke:?}");
+
+        std::fs::write(&file, "two").unwrap();
+        assert!(
+            rx.recv_timeout(Duration::from_secs(10)).is_ok(),
+            "a change was not reported"
+        );
+    }
 
     #[test]
     fn globs() {

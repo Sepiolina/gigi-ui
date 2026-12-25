@@ -292,7 +292,6 @@ impl FileWatch {
         poll: Duration,
         on_change: impl Fn(ExternalChange) + Send + 'static,
     ) -> Self {
-        use notify::Watcher as _;
         let (tick_tx, tick_rx) = mpsc::channel::<()>();
         let (stop_tx, stop_rx) = mpsc::channel::<()>();
         let name = path.file_name().map(std::ffi::OsStr::to_os_string);
@@ -300,7 +299,8 @@ impl FileWatch {
             .parent()
             .map_or_else(|| PathBuf::from("."), Path::to_path_buf);
         let tx = tick_tx.clone();
-        let watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+        // Not told when the file is only read: the thread below reads it.
+        let watcher = gembarq_host::watch::watch_folder(&dir, move |res| {
             if let Ok(ev) = res
                 && ev
                     .paths
@@ -310,12 +310,7 @@ impl FileWatch {
                 let _ = tx.send(());
             }
         })
-        .ok()
-        .and_then(|mut w| {
-            w.watch(&dir, notify::RecursiveMode::NonRecursive)
-                .ok()
-                .map(|()| w)
-        });
+        .ok();
         let poll_every = if watcher.is_some() {
             poll.max(Duration::from_secs(2))
         } else {

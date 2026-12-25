@@ -236,7 +236,7 @@ flowchart TD
 - The compiler crates (`syntax`, `sema`, `ir`, `edit`) have **no** I/O, Tokio or Tauri dependencies, so they compile cleanly to `wasm32-unknown-unknown`.
 - `gembarq-host` depends on Tokio/reqwest but **not** on Tauri. `src-tauri` crates are thin `#[tauri::command]` adapters. As a result almost all host logic is tested with plain `cargo test`.
 - `runtime-core` has no DOM or Svelte dependency, so it is tested in Node with Vitest.
-- `apps/studio-tauri` does not depend on `gembarq-host`: its file access (open, conflict-checked save, external-change watcher) is a few hundred lines in `src-tauri/src/files.rs` (A-18).
+- The file access of `apps/studio-tauri` (open, conflict-checked save, external-change watcher) is a few hundred lines in `src-tauri/src/files.rs` (A-18). From `gembarq-host` it uses real requests for Live mode (A-52) and `watch_folder` (§10.6).
 - `gembarq-c` depends on `gembarq-edit` only to write the edit contract's JSON Schema (`gembarq-c schema --edit-out`), from which `@gembarq/ir-types/edit` is generated (A-16).
 
 ### 4.3 Toolchain & libraries (proposed)
@@ -1320,6 +1320,7 @@ For apps that find a tester's log, look inside it and keep a copy, with no serve
 - The `dir` must reference a `config` key whose value comes from `instancer.toml`'s `[watch]` allowlist. The webview cannot watch arbitrary paths.
 - `mode: native` uses `notify`. `mode: poll` scans every N ms. **Network shares (SMB/NFS) do not deliver reliable change events**, so `auto` picks poll for UNC or mounted network paths (D-20).
 - **Stability (`stable_ms`):** a file is reported `file_ready` only when size and mtime have been unchanged for `stable_ms`. On Windows the host also checks that it can open the file without a sharing violation (the writer has closed it).
+- **Reading is not a change.** Whoever watches a folder also reads it, and Linux reports that a file or folder was opened. `watch_folder` in `gembarq-host` therefore leaves out events of opening and reading; without that a watcher wakes itself up without end. The Instancer and Studio's watcher on the open file both use it.
 
 ### 10.7 KeyInput (webview side)
 
