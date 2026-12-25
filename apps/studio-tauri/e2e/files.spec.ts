@@ -53,7 +53,10 @@ test("a file list and a viewer work as soon as they are added", async ({ page })
   await page.getByRole("button", { name: "Widgets" }).first().click();
   const palette = page.getByRole("navigation", { name: "Widgets" });
   for (const kind of ["FileList", "FileView", "FolderField", "FileField"]) {
-    await palette.getByRole("button", { name: kind, exact: true }).press("Enter");
+    const piece = palette.getByRole("button", { name: kind, exact: true });
+    // Grey until the canvas shows the newest text; a key pressed before that goes elsewhere.
+    await expect(piece).toBeEnabled();
+    await piece.press("Enter");
     await expect(page.locator(`.frame [data-widget-kind="${kind}"]`).first()).toBeVisible();
     // A piece added further down is scrolled into view, also below the edge of the screen.
     await expect(page.locator(".sel-box")).toBeInViewport();

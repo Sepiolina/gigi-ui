@@ -32,6 +32,8 @@ test("one press makes a request say no, one more puts it back, and nothing is ch
   // The Simulator tab and a restart know it too.
   await expect(panel.getByRole("status")).toContainText("1 request does something else for now.");
   await page.getByRole("button", { name: "Restart" }).click();
+  // What is typed before the app has started again would be gone.
+  await expect(app.getByLabel("Badge")).toHaveValue("");
   await app.getByLabel("Badge").fill("OP-17");
   await app.getByRole("button", { name: "Start shift" }).click();
   await expect(app.getByText("Unknown badge")).toBeVisible();
