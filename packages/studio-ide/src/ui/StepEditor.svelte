@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { onMount, tick, untrack } from "svelte";
   import type { StateFieldSpec } from "@gembarq/ir-types/edit";
   import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, triggerChoices, type PickItem } from "../model/catalog.js";
@@ -69,7 +70,7 @@
     const given = givenValues(scope);
     const used = usedBefore(view, station, kind, [...scope.vars.map((v) => v.name)])
       .slice(0, 6)
-      .map((u) => ({ src: u.src, label: kind === "condition" ? `If ${u.words ?? u.src}` : (describeAction(u.src, kindOf) ?? u.src), group: "Used before", needsInput: false }));
+      .map((u) => ({ src: u.src, label: kind === "condition" ? tr("If {1}", u.words ?? u.src) : (describeAction(u.src, kindOf) ?? u.src), group: tr("Used before"), needsInput: false }));
     return kind === "condition" ? [...used, ...conditionChoices(view, station, given)] : [
       ...used,
       ...connectChoice(),
@@ -83,12 +84,12 @@
   const CONNECT = "connect";
   function connectChoice(): PickItem[] {
     if (!ctx.connect || !isNew) return [];
-    return [{ src: CONNECT, label: "Send a request to a server…", group: "Servers", needsInput: true, also: "rest api http https url get post put patch delete fetch call ask connect" }];
+    return [{ src: CONNECT, label: tr("Send a request to a server…"), group: tr("Servers"), needsInput: true, also: "rest api http https url get post put patch delete fetch call ask connect" }];
   }
   /** Stands for "make a field, then set it" in the list; never written to the file. */
   const NEW_FIELD = "new field";
   function newFieldChoice(): PickItem[] {
-    return ctx.readOnly || !isNew ? [] : [{ src: NEW_FIELD, label: "Keep a value in a new field…", group: station ? "This screen's values" : "App values", needsInput: true }];
+    return ctx.readOnly || !isNew ? [] : [{ src: NEW_FIELD, label: tr("Keep a value in a new field…"), group: station ? tr("This screen's values") : tr("App values"), needsInput: true }];
   }
   const items = $derived(choices());
 
@@ -99,7 +100,7 @@
     if (item.src === CONNECT) return { icon: "server", tone: "server" };
     if (kind === "action") return actionLook(item.src);
     const group = [...subjects].find(([s]) => item.src.includes(s))?.[1];
-    return { icon: "question", tone: group === "Devices and timers" ? "device" : group === "From this event" ? "press" : "value" };
+    return { icon: "question", tone: group === tr("Devices and timers") ? "device" : group === tr("From this event") ? "press" : "value" };
   }
 
   const toForm = (s: string) => (kind === "trigger" || !s ? null : formFor(kind, view, scope, s));
@@ -115,7 +116,7 @@
   let busy = $state(false);
   let codeEl = $state<HTMLInputElement | undefined>(undefined);
 
-  const codeLabel = $derived(`${isNew ? "New " : ""}${isNew ? kind : kind[0]!.toUpperCase() + kind.slice(1)}`);
+  const codeLabel = $derived(isNew ? tr("New {1}", tr(kind)) : tr(kind[0]!.toUpperCase() + kind.slice(1)));
   const EXAMPLE = { trigger: "scanner.scan(code)", condition: "local.count > 3", action: 'set local.message = "Ready"' } as const;
 
   async function toCode(cursor?: number): Promise<void> {
@@ -269,7 +270,7 @@
       return;
     }
     if (!isComplete(next)) {
-      error = "Fill in the empty blank first.";
+      error = tr("Fill in the empty blank first.");
       return;
     }
     busy = true;
@@ -286,7 +287,7 @@
     }
     await ctx.settled();
     const same = src === opened.src && (!place || opened.blocks === null || blocksAt(place()) === opened.blocks);
-    error = same ? await onCommit(next) : "This part of the sheet changed meanwhile. Check it, then save again.";
+    error = same ? await onCommit(next) : tr("This part of the sheet changed meanwhile. Check it, then save again.");
     if (!same) opened.blocks = place ? blocksAt(place()) : "";
     opened.src = src;
     busy = false;
@@ -319,40 +320,40 @@
 <div class="floating picker step-panel mode-{mode}" class:connecting bind:this={panel} role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: away, maxHeight: mode === "fill" ? 640 : 440 }} onkeydown={onKeydown}>
   <header>
     {#if mode !== "pick" && items.length}
-      <button type="button" class="icon back" aria-label={making ? "Back" : "Back to the list"} title={making ? "Back" : "Back to the list"} onclick={() => { mode = making?.from ?? "pick"; making = null; error = null; }}><Icon name="arrow-left" size={15} /></button>
+      <button type="button" class="icon back" aria-label={making ? tr("Back") : tr("Back to the list")} title={making ? tr("Back") : tr("Back to the list")} onclick={() => { mode = making?.from ?? "pick"; making = null; error = null; }}><Icon name="arrow-left" size={15} /></button>
     {/if}
-    <strong>{mode === "field" ? "Make a new field" : title}</strong>
+    <strong>{mode === "field" ? tr("Make a new field") : title}</strong>
     <HelpToggle {topic} />
-    <button type="button" class="icon" aria-label="Close" title="Close (Esc)" onclick={onClose}><Icon name="close" size={14} /></button>
+    <button type="button" class="icon" aria-label={tr("Close")} title={tr("Close (Esc)")} onclick={onClose}><Icon name="close" size={14} /></button>
   </header>
-  {#if mode === "field"}<HelpNote topic="new-field" text="A field remembers a value, such as the scanned code or a count. Actions can change it, and widgets can show it." />{:else}<HelpNote {topic} text={help} />{/if}
+  {#if mode === "field"}<HelpNote topic="new-field" text={tr("A field remembers a value, such as the scanned code or a count. Actions can change it, and widgets can show it.")} />{:else}<HelpNote {topic} text={help} />{/if}
 
   {#if mode === "pick"}
-    <Picker {title} {items} {lookOf} onPick={pick} empty={kind === "condition" ? "This screen has no values to check yet. Add a state field first." : undefined} />
+    <Picker {title} {items} {lookOf} onPick={pick} empty={kind === "condition" ? tr("This screen has no values to check yet. Add a state field first.") : undefined} />
   {:else if mode === "field" && making}
     <NewField {ctx} start={making.start} onMade={(f) => void made(f)} />
   {:else if form}
     <FillForm {form} {view} place={at} {scope} onChange={(s) => { draft = s; error = null; }} onEnter={() => void commit()} onEscape={onClose} onNew={ctx.readOnly ? undefined : newFor} />
     {#if sheetPrefs.showCode}<code class="step-src">{draft.split("\n")[0]}</code>{/if}
   {:else if !oneLine && !asked}
-    <p class="muted">This has several lines. Change it in the Code view.</p>
+    <p class="muted">{tr("This has several lines. Change it in the Code view.")}</p>
   {:else}
     <SuggestInput bind:value={draft} bind:el={codeEl} label={codeLabel} placeholder={EXAMPLE[kind]} invalid={error !== null} disabled={busy} openOnFocus={isNew} {suggest} onEnter={() => void commit()} onEscape={onClose} />
   {/if}
   {#if asked && mode === "fill"}
-    <button type="button" class="link change-request" onclick={() => void changeRequest()}><Icon name="server" size={14} /> Change the request or its server…</button>
+    <button type="button" class="link change-request" onclick={() => void changeRequest()}><Icon name="server" size={14} /> {tr("Change the request or its server…")}</button>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   <footer hidden={mode === "field"}>
     {#if mode !== "code" && (oneLine || mode === "pick")}
-      <button type="button" class="link" onclick={() => { if (mode === "pick") draft = src.includes("\n") ? "" : src; else draft = fillTemplate(draft).text; void toCode(); }}>Write it as code</button>
+      <button type="button" class="link" onclick={() => { if (mode === "pick") draft = src.includes("\n") ? "" : src; else draft = fillTemplate(draft).text; void toCode(); }}>{tr("Write it as code")}</button>
     {/if}
     {#if mode !== "code"}
-      <label class="show-code"><input type="checkbox" checked={sheetPrefs.showCode} onchange={(e) => setShowCode(e.currentTarget.checked)} /> Show code</label>
+      <label class="show-code"><input type="checkbox" checked={sheetPrefs.showCode} onchange={(e) => setShowCode(e.currentTarget.checked)} /> {tr("Show code")}</label>
     {/if}
     {#if mode !== "pick"}
-      <button type="button" class="btn primary" disabled={busy || !ready} onclick={() => void commit()}><Icon name="check" size={14} /> {isNew ? "Add" : "Done"}</button>
+      <button type="button" class="btn primary" disabled={busy || !ready} onclick={() => void commit()}><Icon name="check" size={14} /> {isNew ? tr("Add") : tr("Done")}</button>
     {/if}
   </footer>
 </div>

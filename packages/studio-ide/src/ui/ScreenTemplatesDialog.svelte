@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { leave } from "./motion.js";
   import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
@@ -41,8 +42,8 @@
 <div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="modal screen-templates" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: onClose }} bind:this={dialog} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">Add a screen</h3>
-    <p class="muted">A working station with its fields, layout and events. Change anything afterwards; Undo removes it.</p>
+    <h3 id="{uid}-title">{tr("Add a screen")}</h3>
+    <p class="muted">{tr("A working station with its fields, layout and events. Change anything afterwards; Undo removes it.")}</p>
     <ul class="template-list">
       {#each SCREEN_TEMPLATES as t (t.id)}
         <li>
@@ -54,7 +55,7 @@
       {/each}
     </ul>
     <div class="actions">
-      <button onclick={onClose}>Cancel</button>
+      <button onclick={onClose}>{tr("Cancel")}</button>
     </div>
   </div>
 </div>

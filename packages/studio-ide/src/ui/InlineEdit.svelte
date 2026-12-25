@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { tick } from "svelte";
   import type { SuggestResult } from "../model/complete.js";
   import SuggestInput from "./SuggestInput.svelte";
@@ -96,7 +97,7 @@
     aria-label={`${label}: ${value || placeholder}`}
     disabled={readOnly && !value}
     onclick={start}
-    title={display ? `${value}${readOnly ? "" : " · click to edit"}` : readOnly ? value : "Click to edit"}
+    title={display ? readOnly ? value : tr("{1} · click to edit", value) : readOnly ? value : tr("Click to edit")}
   >
     {display || value || placeholder}
   </button>

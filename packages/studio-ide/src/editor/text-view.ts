@@ -1,3 +1,4 @@
+import { listTexts, tr } from "../i18n/index.js";
 import { defaultKeymap, indentWithTab } from "@codemirror/commands";
 import { lintGutter, setDiagnostics } from "@codemirror/lint";
 import { Annotation, EditorState, type Extension } from "@codemirror/state";
@@ -44,9 +45,13 @@ export interface TextView {
 export function describeSymbol(symbol: GembarqSymbol, occurrences: number): string {
   const s = symbol as { kind: string; name: string; station?: string; enum?: string; api?: string };
   const owner = s.station ?? s.enum ?? s.api;
-  const where = owner ? ` in ${owner}` : "";
-  return `${s.kind.replace(/_/g, " ")} ${s.name}${where} · ${occurrences} occurrence${occurrences === 1 ? "" : "s"}`;
+  const what = `${tr(s.kind.replace(/_/g, " "))} ${s.name}`;
+  const used = occurrences === 1 ? tr("1 occurrence") : tr("{1} occurrences", occurrences);
+  return `${owner ? tr("{1} in {2}", what, owner) : what} · ${used}`;
 }
+
+/** The words of CodeMirror's own search box and folds; their English is their name there too. */
+const EDITOR_WORDS = listTexts(["Find", "Replace", "next", "previous", "all", "match case", "regexp", "by word", "replace", "replace all", "close", "unfold", "folded code"]);
 
 /** Creates the text view. The store must stay open while the view lives. */
 export function createTextView(opts: TextViewOptions): TextView {
@@ -124,9 +129,10 @@ export function createTextView(opts: TextViewOptions): TextView {
         hover,
         studioKeys,
         ideExtensions(store),
+        EditorState.phrases.of(Object.fromEntries(EDITOR_WORDS.map((w) => [w, tr(w)]))),
         keymap.of([...defaultKeymap, indentWithTab]),
         syncToStore,
-        EditorView.contentAttributes.of({ "aria-label": "Gembarq source", spellcheck: "false" }),
+        EditorView.contentAttributes.of({ "aria-label": tr("Gembarq source"), spellcheck: "false" }),
         opts.extraExtensions ?? [],
       ],
     }),

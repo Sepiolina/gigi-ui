@@ -1,3 +1,4 @@
+import { said, tr } from "../i18n/index.js";
 import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { CallDetail } from "./call-detail.js";
 import type { EventRun, LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
@@ -45,6 +46,11 @@ export type FromFrame =
   /** Asks Studio for a file from the app's `assets` folder (A-56). */
   | { readonly gembarqPreview: 1; readonly type: "asset"; readonly id: number; readonly path: string }
   | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
+
+/** The page of the preview does not know the language of Studio, so the words of its badge go along. */
+function badged(load: PreviewLoad): PreviewLoad {
+  return { ...load, badge: { mock: tr("PREVIEW · MOCK API"), live: tr("PREVIEW · TEST SERVER") } };
+}
 
 type Msg<T> = T extends { type: infer K } ? Omit<Extract<T, { type: K }>, "gembarqPreview"> : never;
 
@@ -192,7 +198,7 @@ export function servePreview(opts: {
         post({ type: "started", configErrors: s.configErrors });
         schedule();
       } else if (m.type === "command") {
-        const error = session ? session.run(m.cmd) : "The preview is not running.";
+        const error = session ? session.run(m.cmd) : said("The preview is not running.");
         post({ type: "result", id: m.id, error });
         schedule();
       } else if (m.type === "record") {
@@ -317,7 +323,7 @@ export class PreviewClient {
     try {
       response = this.handlers.onLive
         ? await this.handlers.onLive(spec, ctl.signal)
-        : { ok: false, error: { tag: "Denied", message: "Live mode is not available here." } };
+        : { ok: false, error: { tag: "Denied", message: tr("Live mode is not available here.") } };
     } catch (e) {
       response = { ok: false, error: { tag: "Network", message: e instanceof Error ? e.message : String(e) } };
     }
@@ -338,7 +344,7 @@ export class PreviewClient {
   }
 
   private failWaiting(): void {
-    for (const w of this.waiting.values()) w("The preview restarted.");
+    for (const w of this.waiting.values()) w(tr("The preview restarted."));
     this.waiting.clear();
   }
 
@@ -352,7 +358,7 @@ export class PreviewClient {
     this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
     this.failWaiting();
     this.stopLive();
-    const m: ToFrame = { gembarqPreview: 1, type: "load", load };
+    const m: ToFrame = { gembarqPreview: 1, type: "load", load: badged(load) };
     this.lastLoad = m;
     this.send(m);
   }
@@ -361,8 +367,9 @@ export class PreviewClient {
   apply(load: PreviewLoad): void {
     this.queued = this.queued.filter((q) => q.type !== "load" && q.type !== "apply");
     // A frame that reloads boots the new app from the start.
-    this.lastLoad = { gembarqPreview: 1, type: "load", load };
-    this.send({ gembarqPreview: 1, type: "apply", load });
+    const next = badged(load);
+    this.lastLoad = { gembarqPreview: 1, type: "load", load: next };
+    this.send({ gembarqPreview: 1, type: "apply", load: next });
   }
 
   stop(): void {

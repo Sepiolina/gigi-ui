@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { atRest } from "./bars.js";
 
 /** The app's look, widget colours, Studio's palette and the window frame (A-55). */
 const text = (page: Page): Promise<string> => page.evaluate(() => window.__gembarqStudio?.store?.text ?? "");
@@ -18,7 +19,7 @@ if (shots) test.use({ deviceScaleFactor: 2 });
 
 async function shot(page: Page, name: string): Promise<void> {
   if (!shots) return;
-  await page.evaluate(() => Promise.allSettled(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished)));
+  await atRest(page);
   await page.screenshot({ path: `${shots}/${name}.png` });
 }
 

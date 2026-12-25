@@ -2,6 +2,7 @@
  * Server connections in plain words (A-49): what the connection forms show and the edit commands
  * they send. Pure; the forms are `ConnectDialog.svelte` and the Inspector.
  */
+import { texts, tr } from "../i18n/index.js";
 import type { ApiView, EditCommand, EndpointView, ParamSpec, ParamView, PropView, SettingSpec, ViewModel } from "@gembarq/ir-types/edit";
 import type { RecordedCall } from "../preview/call-detail.js";
 import { emptyScenarioFile, parseScenarioFile, type MockResponseRule, type MockScenarioFile } from "@gembarq/mock-sim";
@@ -69,8 +70,8 @@ export function waitOf(api: ApiView, ep?: EndpointView): number | null {
 /** `15750` → `15.8 seconds`; never less than the real time. */
 export function waitWords(ms: number): string {
   const s = Math.ceil(ms / 100) / 10;
-  if (s < 120) return `${s} second${s === 1 ? "" : "s"}`;
-  return `${Math.ceil(s / 6) / 10} minutes`;
+  if (s < 120) return s === 1 ? tr("1 second") : tr("{1} seconds", s);
+  return tr("{1} minutes", Math.ceil(s / 6) / 10);
 }
 
 // ---- the server ---------------------------------------------------------------------------
@@ -121,30 +122,30 @@ const RESERVED = new Set("app version start type enum config global local api be
 /** Why a name can't be used, or `null`. */
 export function nameProblem(name: string, taken: ReadonlySet<string>): string | null {
   const n = name.trim();
-  if (!n) return "Give it a name.";
-  if (!IDENT.test(n)) return "Use letters, digits and _ only, and start with a letter.";
-  if (RESERVED.has(n)) return `“${n}” is a word of the language. Pick another name.`;
-  return taken.has(n) ? `“${n}” is already used in this app. Pick another name.` : null;
+  if (!n) return tr("Give it a name.");
+  if (!IDENT.test(n)) return tr("Use letters, digits and _ only, and start with a letter.");
+  if (RESERVED.has(n)) return tr("“{1}” is a word of the language. Pick another name.", n);
+  return taken.has(n) ? tr("“{1}” is already used in this app. Pick another name.", n) : null;
 }
 
 export function addressProblem(address: string, perPc: boolean): string | null {
   const a = address.trim();
-  if (!a) return perPc ? null : "Type the server's address, or let each PC set it.";
-  if (!/^https?:\/\//i.test(a)) return "Start with http:// or https://.";
+  if (!a) return perPc ? null : tr("Type the server's address, or let each PC set it.");
+  if (!/^https?:\/\//i.test(a)) return tr("Start with http:// or https://.");
   let url: URL;
   try {
     url = new URL(a);
   } catch {
-    return "This is not a full address. Example: http://erp.local:8080";
+    return tr("This is not a full address. Example: http://erp.local:8080");
   }
   // The source of an app is readable on every PC it runs on.
-  if (url.username || url.password) return "Leave the user name and password out. Sign-in is set on each PC.";
-  return url.search || url.hash ? "Leave out everything from ? or # on. It belongs to a request." : null;
+  if (url.username || url.password) return tr("Leave the user name and password out. Sign-in is set on each PC.");
+  return url.search || url.hash ? tr("Leave out everything from ? or # on. It belongs to a request.") : null;
 }
 
 const secondsProblem = (v: string): string | null => {
   const n = Number(v);
-  return v.trim() && Number.isFinite(n) && n >= 0.1 && n <= 600 ? null : "Type a number of seconds from 0.1 to 600.";
+  return v.trim() && Number.isFinite(n) && n >= 0.1 && n <= 600 ? null : tr("Type a number of seconds from 0.1 to 600.");
 };
 
 export type ServerProblems = Partial<Record<"name" | "address" | "profile" | "timeout" | "retries", string>>;
@@ -157,10 +158,10 @@ export function serverProblems(f: ServerForm, view: ViewModel, existing = false)
   };
   if (!existing) put("name", nameProblem(f.name, takenNames(view)));
   if (f.address !== null) put("address", addressProblem(f.address, f.perPc));
-  if (f.profile) put("profile", /^[\w-]+$/.test(f.profile) ? null : "Use letters, digits, _ and - only.");
+  if (f.profile) put("profile", /^[\w-]+$/.test(f.profile) ? null : tr("Use letters, digits, _ and - only."));
   if (f.timeout !== null) put("timeout", secondsProblem(f.timeout));
-  if (f.retries !== null && !/^\d+$/.test(f.retries.trim())) out.retries = "Type a whole number, 0 for never.";
-  else if (Number(f.retries) > MAX_RETRIES) out.retries = `Type ${MAX_RETRIES} or less.`;
+  if (f.retries !== null && !/^\d+$/.test(f.retries.trim())) out.retries = tr("Type a whole number, 0 for never.");
+  else if (Number(f.retries) > MAX_RETRIES) out.retries = tr("Type {1} or less.", MAX_RETRIES);
   return out;
 }
 
@@ -227,11 +228,11 @@ export function serverCommand(f: ServerForm, view: ViewModel, api?: ApiView): Ed
 /** Where a connection's requests go, in words. */
 export function addressWords(view: ViewModel, api: ApiView): string {
   const base = settingOf(api.settings, "base_url");
-  if (base === undefined) return "No address yet";
+  if (base === undefined) return tr("No address yet");
   const cfg = /^config\.(\w+)$/.exec(base)?.[1];
   if (!cfg) return textOf(base) ?? base;
   const init = view.config.find((f) => f.name === cfg)?.initSrc;
-  return init ? `${unquote(init)}, unless the PC sets another` : "Set on each PC";
+  return init ? tr("{1}, unless the PC sets another", unquote(init)) : tr("Set on each PC");
 }
 
 /**
@@ -263,13 +264,13 @@ export function pcSetup(view: ViewModel, api: ApiView): string | null {
 
 // ---- a request ----------------------------------------------------------------------------
 
-export const METHODS = [
+export const METHODS = texts(["label"], [
   { id: "GET", label: "Read something", hint: "GET" },
   { id: "POST", label: "Send or create something", hint: "POST" },
   { id: "PUT", label: "Replace something", hint: "PUT" },
   { id: "PATCH", label: "Change part of something", hint: "PATCH" },
   { id: "DELETE", label: "Delete something", hint: "DELETE" },
-] as const;
+] as const);
 
 export type Method = (typeof METHODS)[number]["id"];
 
@@ -307,19 +308,19 @@ export interface RequestForm {
   twice: boolean;
 }
 
-export const VALUE_TYPES = [
+export const VALUE_TYPES = texts(["label"], [
   { src: "String", label: "Text" },
   { src: "Int", label: "Whole number" },
   { src: "Float", label: "Number with decimals" },
   { src: "Bool", label: "Yes or no" },
-] as const;
+] as const);
 
 /** What a value after `?` or in a header can be: also one of the app's lists of choices, or several of them. */
 export function valueTypes(view: ViewModel): { src: string; label: string }[] {
   const one = [...VALUE_TYPES, ...view.enums.map((e) => ({ src: e.name, label: e.name }))];
-  return [...one, ...one.filter((t) => t.src !== "Bool" && t.src !== "Float").map((t) => ({ src: `List<${t.src}>`, label: `${SEVERAL[t.src] ?? `Several of ${t.label}`}` }))];
+  return [...one, ...one.filter((t) => t.src !== "Bool" && t.src !== "Float").map((t) => ({ src: `List<${t.src}>`, label: SEVERAL[t.src] ?? tr("Several of {1}", t.label) }))];
 }
-const SEVERAL: Readonly<Record<string, string>> = { String: "Several texts", Int: "Several whole numbers" };
+const SEVERAL: Readonly<Record<string, string>> = texts("all", { String: "Several texts", Int: "Several whole numbers" });
 
 export const hasBody = (m: string): boolean => m === "POST" || m === "PUT" || m === "PATCH";
 
@@ -397,24 +398,24 @@ function rowParams(rows: readonly ValueRow[], taken: Set<string>, kind: string |
 }
 
 /** Headers that are not the app's to write. */
-const NOT_A_HEADER: Readonly<Record<string, string>> = {
+const NOT_A_HEADER: Readonly<Record<string, string>> = texts("all", {
   authorization: "The key is part of the server's sign-in: change the server and turn on “The server asks for a key”.",
   cookie: "An app can't send cookies itself. Use the server's sign-in.",
   "content-type": "Studio works this one out. Leave it away.",
   "content-length": "Studio works this one out. Leave it away.",
   host: "Studio works this one out. Leave it away.",
-};
+});
 
 function rowProblem(rows: readonly ValueRow[], header: boolean): string | null {
   const names = new Set<string>();
   for (const q of rows) {
     const n = q.name.trim();
     const key = header ? n.toLowerCase() : n;
-    if (!n) return "Give it the name the server uses.";
-    if (header && !/^[\w-]+$/.test(n)) return "A header name has letters, digits and dashes, such as If-Match.";
+    if (!n) return tr("Give it the name the server uses.");
+    if (header && !/^[\w-]+$/.test(n)) return tr("A header name has letters, digits and dashes, such as If-Match.");
     if (header && NOT_A_HEADER[key]) return NOT_A_HEADER[key];
-    if (/["\\]/.test(n)) return "Leave out quotes and backslashes.";
-    if (names.has(key)) return `“${n}” is there twice.`;
+    if (/["\\]/.test(n)) return tr("Leave out quotes and backslashes.");
+    if (names.has(key)) return tr("“{1}” is there twice.", n);
     names.add(key);
   }
   return null;
@@ -426,10 +427,10 @@ export function requestProblems(f: RequestForm, api: ApiView | null, editing?: s
   // A name written by hand can be a word of the language; it stays as it is.
   const name = f.name === editing ? null : nameProblem(f.name, others);
   if (name) out.name = name.replace("in this app", "in this connection");
-  if (!f.path.startsWith("/")) out.path = "Start with /. The server's address goes in front of it.";
-  else if (/[\s"\\]/.test(f.path)) out.path = "A path has no spaces, quotes or backslashes.";
-  else if (f.path.includes("?")) out.path = "Leave out everything from ? on, and add those values below.";
-  else if (/[{}]/.test(f.path.replace(/\{[A-Za-z]\w*\}/g, ""))) out.path = "Write a changing part as {name}, such as /items/{serial}.";
+  if (!f.path.startsWith("/")) out.path = tr("Start with /. The server's address goes in front of it.");
+  else if (/[\s"\\]/.test(f.path)) out.path = tr("A path has no spaces, quotes or backslashes.");
+  else if (f.path.includes("?")) out.path = tr("Leave out everything from ? on, and add those values below.");
+  else if (/[{}]/.test(f.path.replace(/\{[A-Za-z]\w*\}/g, ""))) out.path = tr("Write a changing part as {name}, such as /items/{serial}.");
   const query = rowProblem(f.query, false);
   if (query) out.query = query;
   const headers = rowProblem(f.headers, true);
@@ -438,7 +439,7 @@ export function requestProblems(f: RequestForm, api: ApiView | null, editing?: s
     if (c.kind !== "sample") return;
     if (isNothing(c)) {
       // In a new request an empty example stands for nothing. A request in use says so itself.
-      if (editing !== undefined) out[what] = "Paste an example, or choose Nothing.";
+      if (editing !== undefined) out[what] = tr("Paste an example, or choose Nothing.");
       return;
     }
     const p = parseSample(c.text);
@@ -519,8 +520,15 @@ export function planRequest(f: RequestForm, view: ViewModel, api: ApiView, was?:
 
 /** One line about a request: `Reads /items/{serial}, answers with Item`. */
 export function requestWords(ep: EndpointView): string {
-  const does = { GET: "Reads", POST: "Sends to", PUT: "Replaces", PATCH: "Changes", DELETE: "Deletes", SSE: "Listens to" }[ep.method] ?? ep.method;
-  return `${does} ${ep.path}`;
+  const does: Readonly<Record<string, string>> = {
+    GET: tr("Reads {1}", ep.path),
+    POST: tr("Sends to {1}", ep.path),
+    PUT: tr("Replaces {1}", ep.path),
+    PATCH: tr("Changes {1}", ep.path),
+    DELETE: tr("Deletes {1}", ep.path),
+    SSE: tr("Listens to {1}", ep.path),
+  };
+  return does[ep.method] ?? `${ep.method} ${ep.path}`;
 }
 
 // ---- mock answers -------------------------------------------------------------------------

@@ -4,6 +4,7 @@
 </script>
 
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { leave } from "./motion.js";
   import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
@@ -48,12 +49,12 @@
     bind:this={dialog}
     onkeydown={onKeydown}
   >
-    <h3 id="unsaved-title">Save changes to {fileName}?</h3>
-    <p id="unsaved-text" class="muted">You have unsaved changes. If you {action} without saving, they are lost.</p>
+    <h3 id="unsaved-title">{tr("Save changes to {1}?", fileName)}</h3>
+    <p id="unsaved-text" class="muted">{tr("You have unsaved changes. If you {1} without saving, they are lost.", action)}</p>
     <div class="actions">
-      <button onclick={() => onChoose("cancel")}>Cancel</button>
-      <button onclick={() => onChoose("discard")}>Don't save</button>
-      <button class="primary" bind:this={saveBtn} onclick={() => onChoose("save")}>Save</button>
+      <button onclick={() => onChoose("cancel")}>{tr("Cancel")}</button>
+      <button onclick={() => onChoose("discard")}>{tr("Don't save")}</button>
+      <button class="primary" bind:this={saveBtn} onclick={() => onChoose("save")}>{tr("Save")}</button>
     </div>
   </div>
 </div>

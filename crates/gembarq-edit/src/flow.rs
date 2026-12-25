@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use crate::api::{NodeRef, Span};
 use crate::cst::{child, children, first_ident, idents, is_expr};
 use crate::path::{body_stmts, decl_name, event_trigger, scope_items};
+use crate::say::{self, say, text};
 use crate::view::{BehaviorView, ViewBuilder, ViewModel, WidgetView, doc_of};
 
 /// The app as a set of screens, events and calls.
@@ -444,7 +445,7 @@ fn place_words(place: &str) -> String {
     if let Some(r) = p.strip_prefix("local.") {
         r.to_string()
     } else if let Some(r) = p.strip_prefix("global.") {
-        format!("global {r}")
+        say!("global {1}", r)
     } else {
         p.to_string()
     }
@@ -452,14 +453,14 @@ fn place_words(place: &str) -> String {
 
 fn action_verb(action: &str) -> Option<&'static str> {
     Some(match action {
-        "start" => "Start",
-        "stop" => "Stop",
-        "restart" => "Restart",
-        "clear" => "Clear",
-        "open" => "Open",
-        "close" => "Close",
-        "next" => "Confirm the current step of",
-        "back" => "Go back one step in",
+        "start" => text!("Start {1}"),
+        "stop" => text!("Stop {1}"),
+        "restart" => text!("Restart {1}"),
+        "clear" => text!("Clear {1}"),
+        "open" => text!("Open {1}"),
+        "close" => text!("Close {1}"),
+        "next" => text!("Confirm the current step of {1}"),
+        "back" => text!("Go back one step in {1}"),
         _ => return None,
     })
 }
@@ -473,10 +474,10 @@ pub fn alert_words(call: &str) -> Option<String> {
         .first()?
         .trim();
     Some(match action {
-        "show" => format!("Show the popup {title}"),
-        "ask" => format!("Ask {title}"),
-        "hold" => format!("Alert {title} (hold to close)"),
-        "unlock" => format!("Alert {title} (needs a code)"),
+        "show" => say!("Show the popup {1}", title),
+        "ask" => say!("Ask {1}", title),
+        "hold" => say!("Alert {1} (hold to close)", title),
+        "unlock" => say!("Alert {1} (needs a code)", title),
         _ => return None,
     })
 }
@@ -496,31 +497,31 @@ pub fn action_words(src: &str) -> Option<String> {
         };
         let value = value.trim();
         return Some(match op {
-            "+=" => format!("Add {value} to {}", place_words(place)),
-            "-=" => format!("Subtract {value} from {}", place_words(place)),
-            _ => format!("Set {} to {value}", place_words(place)),
+            "+=" => say!("Add {1} to {2}", value, place_words(place)),
+            "-=" => say!("Subtract {1} from {2}", value, place_words(place)),
+            _ => say!("Set {2} to {1}", value, place_words(place)),
         });
     }
     if let Some(r) = s.strip_prefix("reset ") {
-        return Some(format!("Reset {}", place_words(r)));
+        return Some(say!("Reset {1}", place_words(r)));
     }
     if let Some(r) = s.strip_prefix("goto ") {
-        return Some(format!("Go to {}", r.trim()));
+        return Some(say!("Go to {1}", r.trim()));
     }
     if s == "stop" {
-        return Some("Stop here".into());
+        return Some(say!("Stop here"));
     }
     if let Some(r) = s.strip_prefix("wait ") {
-        return Some(format!("Wait {}", r.trim()));
+        return Some(say!("Wait {1}", r.trim()));
     }
     for (svc, words) in [
-        ("info", "Show message"),
-        ("success", "Show success"),
-        ("warn", "Show warning"),
-        ("error", "Show error"),
+        ("info", text!("Show message {1}")),
+        ("success", text!("Show success {1}")),
+        ("warn", text!("Show warning {1}")),
+        ("error", text!("Show error {1}")),
     ] {
         if let Some(r) = s.strip_prefix(&format!("toast.{svc}(")) {
-            return Some(format!("{words} {}", r.strip_suffix(')')?.trim()));
+            return Some(say::fill(words, &[r.strip_suffix(')')?.trim()]));
         }
     }
     // `await alert.show("Title", …)`: the title says which popup it is (A-54).
@@ -528,17 +529,20 @@ pub fn action_words(src: &str) -> Option<String> {
         return Some(r);
     }
     for (level, words) in [
-        ("info", "Log"),
-        ("warn", "Log a warning"),
-        ("error", "Log an error"),
-        ("debug", "Log a detail"),
+        ("info", text!("Log {1}")),
+        ("warn", text!("Log a warning {1}")),
+        ("error", text!("Log an error {1}")),
+        ("debug", text!("Log a detail {1}")),
     ] {
         if let Some(r) = s.strip_prefix(&format!("log.{level}(")) {
-            return Some(format!("{words} {}", r.strip_suffix(')')?.trim()));
+            return Some(say::fill(words, &[r.strip_suffix(')')?.trim()]));
         }
     }
     if let Some(r) = s.strip_prefix("audio.play(Cue.") {
-        return Some(format!("Play the {} sound", r.strip_suffix(')')?));
+        return Some(say!(
+            "Play the {1} sound",
+            say::phrase(r.strip_suffix(')')?)
+        ));
     }
     // `audio.play(if c then Cue.A else Cue.B)` (A-37: plain words, not code).
     if let Some(r) = s.strip_prefix("audio.play(if ")
@@ -548,12 +552,20 @@ pub fn action_words(src: &str) -> Option<String> {
             .iter()
             .all(|w| w.chars().all(|c| c.is_alphanumeric() || c == '_'))
     {
-        let cond = cond
-            .trim()
-            .replace(" == ", " is ")
-            .replace(" != ", " is not ");
-        return Some(format!(
-            "Play the {a} sound if {cond}, otherwise the {b} sound"
+        let either = cond.trim().split(" != ").map(|side| {
+            side.split(" == ")
+                .map(str::to_string)
+                .reduce(|a, b| say!("{1} is {2}", a, b))
+                .unwrap_or_default()
+        });
+        let cond = either
+            .reduce(|a, b| say!("{1} is not {2}", a, b))
+            .unwrap_or_default();
+        return Some(say!(
+            "Play the {1} sound if {3}, otherwise the {2} sound",
+            say::phrase(a),
+            say::phrase(b),
+            cond
         ));
     }
     if let Some((obj, rest)) = s.split_once('.')
@@ -561,7 +573,7 @@ pub fn action_words(src: &str) -> Option<String> {
         && obj.chars().all(|c| c.is_alphanumeric() || c == '_')
         && let Some(v) = action_verb(action)
     {
-        return Some(format!("{v} {obj}"));
+        return Some(say::fill(v, &[obj]));
     }
     None
 }
@@ -886,7 +898,7 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
                     .map(|c| self.vb.src(&c))
                     .unwrap_or_default();
                 step.src = format!("when {cond}");
-                step.text = format!("If {}", crate::words::statement(&cond));
+                step.text = say!("If {1}", crate::words::statement(&cond));
                 if let Some(b) = child(s, SyntaxKind::BLOCK) {
                     step.branches.push(FlowBranch {
                         node: self.vb.nref(&b),
@@ -923,8 +935,8 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
                     .find(|c| c.kind == "api")
                     .or_else(|| step.calls.first())
                 {
-                    Some(c) => format!("Call {} and check the result", c.target),
-                    None => format!("Check {}", place_words(&head)),
+                    Some(c) => say!("Call {1} and check the result", c.target),
+                    None => say!("Check {1}", place_words(&head)),
                 };
                 for arm in children(s, SyntaxKind::MATCH_STMT_ARM) {
                     let label = arm
@@ -960,7 +972,7 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
                     .unwrap_or("")
                     .trim()
                     .to_string();
-                step.text = format!("For each {}", head.trim_start_matches("for").trim());
+                step.text = say!("For each {1}", head.trim_start_matches("for").trim());
                 step.src = head.clone();
                 step.branches.push(FlowBranch {
                     node: self.vb.nref(s),
@@ -1004,7 +1016,7 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
                 }
                 step.text = action_words(&src).unwrap_or_else(|| {
                     match step.calls.iter().find(|c| c.kind == "api") {
-                        Some(c) => format!("Call {}", c.target),
+                        Some(c) => say!("Call {1}", c.target),
                         None => src.clone(),
                     }
                 });

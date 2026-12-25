@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import Icon from "./Icon.svelte";
   import { setHelpHidden, sheetPrefs } from "./sheet-prefs.svelte.js";
 
@@ -19,6 +20,6 @@
   <p class="help-note">
     <Icon name="info" size={14} />
     <span>{text}</span>
-    <button type="button" class="link" onclick={() => setHelpHidden(topic, true)}>Hide</button>
+    <button type="button" class="link" onclick={() => setHelpHidden(topic, true)}>{tr("Hide")}</button>
   </p>
 {/if}

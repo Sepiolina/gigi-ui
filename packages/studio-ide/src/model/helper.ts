@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type { DiagnosticView, EventView, Span, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { LANGUAGE_SHEET } from "./language-sheet.generated.js";
 
@@ -147,7 +148,7 @@ export function eventAt(view: ViewModel, at: number): { event: EventView; statio
 /** Reads `choices[0].message.content` from an OpenAI-compatible chat response. */
 export function replyText(json: unknown): string {
   const c = (json as { choices?: { message?: { content?: unknown } }[] })?.choices?.[0]?.message?.content;
-  if (typeof c !== "string") throw new Error("The model server sent an answer Studio cannot read.");
+  if (typeof c !== "string") throw new Error(tr("The model server sent an answer Studio cannot read."));
   return c;
 }
 

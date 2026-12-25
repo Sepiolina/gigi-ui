@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import type {
     BehaviorSpec,
     EventView,
@@ -138,21 +140,22 @@
   });
 
   /** What the Description field describes (A-35): written as `///` lines above it. */
+  /** What the description box is about; `what` is in the words of its placeholder. */
   const docTarget = $derived.by((): { node: NodeRef; doc: string; what: string } | null => {
     const sel = selection;
-    if (!sel || sel.kind === "app") return view.app ? { node: view.app.node, doc: view.app.doc ?? "", what: "app" } : null;
+    if (!sel || sel.kind === "app") return view.app ? { node: view.app.node, doc: view.app.doc ?? "", what: tr("app") } : null;
     switch (sel.kind) {
       case "behavior":
-        return { node: sel.behavior.node, doc: sel.behavior.doc ?? "", what: "behavior" };
+        return { node: sel.behavior.node, doc: sel.behavior.doc ?? "", what: tr("behavior") };
       case "field":
-        return { node: sel.field.node, doc: sel.field.doc ?? "", what: "field" };
+        return { node: sel.field.node, doc: sel.field.doc ?? "", what: tr("field") };
       case "station":
-        return { node: sel.station.node, doc: sel.station.doc ?? "", what: "screen" };
+        return { node: sel.station.node, doc: sel.station.doc ?? "", what: tr("screen") };
       case "event":
-        return { node: sel.event.node, doc: sel.event.doc ?? "", what: "event" };
+        return { node: sel.event.node, doc: sel.event.doc ?? "", what: tr("event") };
       case "decl": {
         const d = sel.what === "request" ? view.apis.flatMap((a) => a.endpoints).find((x) => x.node.path === sel.node.path) : sel.what === "api" ? view.apis.find((a) => a.name === sel.name) : sel.what === "enum" ? view.enums.find((x) => x.name === sel.name) : view.types.find((x) => x.name === sel.name);
-        return { node: sel.node, doc: d?.doc ?? "", what: sel.what === "api" ? "server" : sel.what };
+        return { node: sel.node, doc: d?.doc ?? "", what: sel.what === "api" ? tr("server") : sel.what === "request" ? tr("request") : sel.what === "enum" ? tr("enum") : tr("type") };
       }
       default:
         return null;
@@ -183,7 +186,7 @@
     e.preventDefault();
     if (!renameTarget || renameDraft === renameTarget.name) return;
     if (!isIdentifier(renameDraft)) {
-      renameError = `"${renameDraft}" is not a valid name`;
+      renameError = tr("\"{1}\" is not a valid name", renameDraft);
       return;
     }
     renameError = await run({ kind: "rename_symbol", symbol: { node: renameTarget.node }, newName: renameDraft });
@@ -192,11 +195,11 @@
   async function addBehavior(e: SubmitEvent, scope: Scope): Promise<void> {
     e.preventDefault();
     if (!newBehaviorKind) {
-      behaviorError = "Choose a behavior";
+      behaviorError = tr("Choose a behavior");
       return;
     }
     if (!isIdentifier(newBehaviorName)) {
-      behaviorError = `"${newBehaviorName}" is not a valid name`;
+      behaviorError = tr("\"{1}\" is not a valid name", newBehaviorName);
       return;
     }
     const behavior: BehaviorSpec = { kind: newBehaviorKind, name: newBehaviorName, props: [] };
@@ -213,7 +216,7 @@
   {#if onAdd}
     <div class="add-buttons">
       {#each targets as t (t.what + t.scope)}
-        <button class="btn small" disabled={readOnly} onclick={() => onAdd(t)}><Icon name="plus" size={12} /> {addLabel(t).replace(/ to \S+$/, "")}</button>
+        <button class="btn small" disabled={readOnly} onclick={() => onAdd(t)}><Icon name="plus" size={12} /> {addLabel(t, true)}</button>
       {/each}
     </div>
   {/if}
@@ -221,19 +224,19 @@
 
 {#snippet addBehaviorForm(scope: Scope, kinds: string[])}
   <form class="add-behavior" onsubmit={(e) => addBehavior(e, scope)}>
-    <select aria-label="Behavior kind" value={newBehaviorKind} onchange={(e) => (newBehaviorKind = e.currentTarget.value)} disabled={readOnly}>
-      <option value="">Kind…</option>
+    <select aria-label={tr("Behavior kind")} value={newBehaviorKind} onchange={(e) => (newBehaviorKind = e.currentTarget.value)} disabled={readOnly}>
+      <option value="">{tr("Kind…")}</option>
       {#each kinds as k (k)}<option value={k}>{k}</option>{/each}
     </select>
-    <input aria-label="Behavior name" placeholder="name" bind:value={newBehaviorName} disabled={readOnly} spellcheck="false" />
-    <button type="submit" disabled={readOnly}>Add</button>
+    <input aria-label={tr("Behavior name")} placeholder={tr("name")} bind:value={newBehaviorName} disabled={readOnly} spellcheck="false" />
+    <button type="submit" disabled={readOnly}>{tr("Add")}</button>
     {#if behaviorError}<p class="error" role="alert">{behaviorError}</p>{/if}
   </form>
 {/snippet}
 
-<aside class="inspector" aria-label="Inspector">
+<aside class="inspector" aria-label={tr("Inspector")}>
   {#if readOnly}
-    <p class="readonly-note"><Icon name="warning" size={14} /> <span>Read-only: the text has errors.</span></p>
+    <p class="readonly-note"><Icon name="warning" size={14} /> <span>{tr("Read-only: the text has errors.")}</span></p>
   {/if}
 
   {#if adding}
@@ -241,8 +244,8 @@
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name={adding.what === "field" ? "field" : "behavior"} /></span>
       <div class="insp-title">
-        <h3>{adding.what === "field" ? (station ? "New value" : "New app value") : (station ? "New device or timer" : "New app device or timer")}</h3>
-        <p class="where">{station ? `In ${station}` : adding.what === "field" ? "Shared by all screens" : "Runs for the whole app"}</p>
+        <h3>{adding.what === "field" ? (station ? tr("New value") : tr("New app value")) : (station ? tr("New device or timer") : tr("New app device or timer"))}</h3>
+        <p class="where">{station ? tr("In {1}", station) : adding.what === "field" ? tr("Shared by all screens") : tr("Runs for the whole app")}</p>
       </div>
     </div>
     {#if adding.what === "field"}
@@ -256,26 +259,26 @@
     {:else}
       {@render addBehaviorForm(station ? { station } : "app", behaviorKinds(station ? "station" : "app"))}
     {/if}
-    {#if onCancelAdd}<button class="btn small cancel-add" onclick={onCancelAdd}>Cancel</button>{/if}
+    {#if onCancelAdd}<button class="btn small cancel-add" onclick={onCancelAdd}>{tr("Cancel")}</button>{/if}
   {:else if selection === null || selection.kind === "app"}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name="app" /></span>
-      <div class="insp-title"><h3>App</h3><p class="where">{selection ? "The whole app" : "Nothing selected — showing the app"}</p></div>
+      <div class="insp-title"><h3>{tr("App")}</h3><p class="where">{selection ? tr("The whole app") : tr("Nothing selected — showing the app")}</p></div>
     </div>
-    {#if !selection}<p class="hint empty-hint">Pick a widget on the canvas or a row in the outline to edit it here.</p>{/if}
+    {#if !selection}<p class="hint empty-hint">{tr("Pick a widget on the canvas or a row in the outline to edit it here.")}</p>{/if}
     {#if view.app}
       <dl class="facts">
-        <dt>Name</dt><dd>{view.app.nameSrc}</dd>
-        <dt>Version</dt><dd>{view.app.versionSrc}</dd>
-        {#if view.app.start}<dt>Start</dt><dd>{view.app.start}</dd>{/if}
+        <dt>{tr("Name")}</dt><dd>{view.app.nameSrc}</dd>
+        <dt>{tr("Version")}</dt><dd>{view.app.versionSrc}</dd>
+        {#if view.app.start}<dt>{tr("Start")}</dt><dd>{view.app.start}</dd>{/if}
       </dl>
       {@const app = view.app}
       <details class="more-props look-fold">
-        <summary>Look: {themeOf(app.theme).label}</summary>
+        <summary>{tr("Look: {1}", tr(themeOf(app.theme).label))}</summary>
         <ThemeGrid current={themeOf(app.theme).id} disabled={readOnly} onPick={(id) => void run(setThemeCommand(app, id))} />
       </details>
       {#if onLanguages}
-        <button class="btn lang-open" onclick={onLanguages}><Icon name="language" size={14} /><span>Languages: {[mainLanguage(view), ...(view.languages ?? []).map((l) => l.code)].map(languageName).join(", ")}</span></button>
+        <button class="btn lang-open" onclick={onLanguages}><Icon name="language" size={14} /><span>{tr("Languages: {1}", [mainLanguage(view), ...(view.languages ?? []).map((l) => l.code)].map(languageName).join(", "))}</span></button>
       {/if}
     {/if}
     {@render addButtons([{ what: "field", scope: "global" }, { what: "behavior", scope: "app" }, { what: "server", scope: "app" }])}
@@ -287,23 +290,23 @@
       <span class="insp-icon glyph" aria-hidden="true">{info.icon}</span>
       <div class="insp-title">
         <h3>{widgetInfo(w.kind).label}{#if w.id}{" "}<span class="id">#{w.id}</span>{/if}</h3>
-        <p class="where">{info.label} in {selection.station}</p>
+        <p class="where">{tr("{1} in {2}", info.label, selection.station)}</p>
       </div>
     </div>
-    {#if info.blurb}<p class="hint">{info.blurb}.</p>{/if}
-    <h4>Properties</h4>
+    {#if info.blurb}<p class="hint">{info.blurb}</p>{/if}
+    <h4>{tr("Properties")}</h4>
     <section class="props">
       {#each split.main as row (row.name)}
         <PropEditor {row} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
       {/each}
     </section>
     {#if TALL_PIECES.has(w.kind) && setProps}
-      <h4>{w.kind === "PdfView" ? "Size and view" : "Size"}</h4>
-      <SizeSetup widget={w} disabled={readOnly} onChange={(changes) => void setProps(w.node, changes, "Change the size")} />
+      <h4>{w.kind === "PdfView" ? tr("Size and view") : tr("Size")}</h4>
+      <SizeSetup widget={w} disabled={readOnly} onChange={(changes) => void setProps(w.node, changes, tr("Change the size"))} />
     {/if}
     {#if split.more.length}
       <details class="more-props">
-        <summary>More settings ({split.more.length})</summary>
+        <summary>{tr("More settings ({1})", split.more.length)}</summary>
         <section class="props">
           {#each split.more as row (row.name)}
             <PropEditor {row} {readOnly} kind={w.kind} choices={namedParts(row, selection.station)} onCommit={setProp(w.node)} suggest={suggestProp(w.span.from, `${w.kind}${w.id ? `#${w.id}` : ""}(`)} />
@@ -317,18 +320,18 @@
       <span class="insp-icon" aria-hidden="true"><Icon name="behavior" /></span>
       <div class="insp-title">
         <h3>{b.kind} <span class="id">{b.name}</span></h3>
-        <p class="where">{selection.scope === "app" ? "app behavior" : `in ${selection.scope}`}</p>
+        <p class="where">{selection.scope === "app" ? tr("app behavior") : tr("in {1}", selection.scope)}</p>
       </div>
     </div>
-    <h4>Properties</h4>
+    <h4>{tr("Properties")}</h4>
     <section class="props">
       {#each steady(b.node, { main: behaviorPropRows(b), more: [] }).main as row (row.name)}
         <PropEditor {row} {readOnly} kind={b.kind} onCommit={setProp(b.node)} suggest={suggestProp(b.span.from, `${b.kind} ${b.name} { `)} />
       {/each}
     </section>
     {#if b.kind === "Folder" && folderName(b)}
-      <h4>On each PC</h4>
-      <p class="hint">Say where this folder is in <code>instancer.toml</code>. Add <code>choose = false</code> where operators must not point at another one.</p>
+      <h4>{tr("On each PC")}</h4>
+      <p class="hint"><Words text="Say where this folder is in `instancer.toml`. Add `choose = false` where operators must not point at another one." /></p>
       <Snippet text={folderSetup(folderName(b), savesIn(text, b))} />
     {/if}
   {:else if selection.kind === "field"}
@@ -338,15 +341,15 @@
       <span class="insp-icon" aria-hidden="true"><Icon name={scope === "config" ? "sliders" : "field"} /></span>
       <div class="insp-title">
         <h3>{scope === "config" ? "config" : scope === "global" ? "global" : "local"}.{f.name}</h3>
-        <p class="where">{scope === "config" ? "Config value" : scope === "global" ? "Global state — shared by all stations" : `Local state of ${scope}`}</p>
+        <p class="where">{scope === "config" ? tr("Config value") : scope === "global" ? tr("Global state — shared by all stations") : tr("Local state of {1}", scope)}</p>
       </div>
     </div>
     {#if scope === "config"}
       <dl class="facts">
-        <dt>Type</dt><dd>{f.typeSrc}</dd>
-        {#if f.initSrc}<dt>Default</dt><dd>{f.initSrc}</dd>{/if}
+        <dt>{tr("Type")}</dt><dd>{f.typeSrc}</dd>
+        {#if f.initSrc}<dt>{tr("Default")}</dt><dd>{f.initSrc}</dd>{/if}
       </dl>
-      <p class="hint">Config values come from instancer.toml on each PC; edit the declaration in the text view.</p>
+      <p class="hint">{tr("Config values come from instancer.toml on each PC; edit the declaration in the text view.")}</p>
     {:else}
       <FieldEditor
         field={f}
@@ -360,9 +363,9 @@
     {@const s = selection.station}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name="station" /></span>
-      <div class="insp-title"><h3>station {s.name}</h3><p class="where">A screen of the app</p></div>
+      <div class="insp-title"><h3>{tr("station {1}", s.name)}</h3><p class="where">{tr("A screen of the app")}</p></div>
     </div>
-    <h4>Properties</h4>
+    <h4>{tr("Properties")}</h4>
     <section class="props">
       <PropEditor
         row={{ name: "title", exprSrc: s.titleSrc ?? null, ty: "String", required: false, unknown: false }}
@@ -378,39 +381,39 @@
     <div class="insp-head">
       <LookIcon look={triggerLook(ev.triggerSrc, view, view.stations.find((x) => x.name === evScope) ?? null)} size={32} />
       <div class="insp-title">
-        <h3 title="on {ev.triggerSrc}">{ev.triggerWords || `on ${ev.triggerSrc}`}</h3>
-        <p class="where">{evScope === "app" ? "An event of the whole app" : `An event of ${evScope}`}{ev.label ? ` · ${ev.label}` : ""}</p>
+        <h3 title={tr("on {1}", ev.triggerSrc)}>{ev.triggerWords || `on ${ev.triggerSrc}`}</h3>
+        <p class="where">{evScope === "app" ? tr("An event of the whole app") : tr("An event of {1}", evScope)}{ev.label ? ` · ${ev.label}` : ""}</p>
       </div>
     </div>
-    {#if ev.guardSrc}<p class="where" title="when {ev.guardSrc}">Only if {ev.guardWords?.length ? ev.guardWords.join(", and ") : ev.guardSrc}</p>{/if}
+    {#if ev.guardSrc}<p class="where" title={tr("when {1}", ev.guardSrc)}>{tr("Only if {1}", ev.guardWords?.length ? ev.guardWords.join(tr(", and ")) : ev.guardSrc)}</p>{/if}
     <label class="policy">
-      <span>If it happens again while still running</span>
-      <select aria-label="Policy" value={ev.policy} disabled={readOnly} title={policyWords(ev.policy).tip} onchange={(e) => setPolicy(ev.node, e.currentTarget.value)}>
+      <span>{tr("If it happens again while still running")}</span>
+      <select aria-label={tr("Policy")} value={ev.policy} disabled={readOnly} title={policyWords(ev.policy).tip} onchange={(e) => setPolicy(ev.node, e.currentTarget.value)}>
         {#each ["drop_if_busy", "cancel_previous", "queue"] as p (p)}<option value={p}>{policyWords(p).choice}</option>{/each}
       </select>
     </label>
     {#if onAskHelper}
-      <button class="btn small helper-btn" onclick={() => onAskHelper(ev, evScope)}><Icon name="sparkle" size={12} /> Ask the helper…</button>
-      <HelpTip topic="the helper" text="Describe a change in a sentence; a model on this computer rewrites this event and the compiler checks it." />
+      <button class="btn small helper-btn" onclick={() => onAskHelper(ev, evScope)}><Icon name="sparkle" size={12} /> {tr("Ask the helper…")}</button>
+      <HelpTip topic={tr("the helper")} text={tr("Describe a change in a sentence; a model on this computer rewrites this event and the compiler checks it.")} />
     {/if}
   {:else if selection.kind === "decl" && connection}
     <ConnectionPanel {view} api={connection.api} endpoint={connection.endpoint} {readOnly} {run} {onConnect} {onTool} {canTest} {onSelect} />
   {:else if selection.kind === "decl"}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name="type" /></span>
-      <div class="insp-title"><h3>{selection.what} {selection.name}</h3><p class="where">Edit the declaration in the code view.</p></div>
+      <div class="insp-title"><h3>{selection.what} {selection.name}</h3><p class="where">{tr("Edit the declaration in the code view.")}</p></div>
     </div>
   {/if}
 
   {#if docTarget && !adding}
     <div class="describe">
-      <div class="with-help"><label for="insp-doc"><h4>Description</h4></label><HelpTip topic="this text" text="Kept in the code as /// lines above it. Saved when you leave the box; Ctrl+Enter saves now." /></div>
+      <div class="with-help"><label for="insp-doc"><h4>{tr("Description")}</h4></label><HelpTip topic={tr("this text")} text={tr("Kept in the code as /// lines above it. Saved when you leave the box; Ctrl+Enter saves now.")} /></div>
       <textarea
         id="insp-doc"
         rows="3"
         bind:value={docDraft}
         disabled={readOnly}
-        placeholder="What is this {docTarget.what} for? Shown in diagrams and the generated docs."
+        placeholder={tr("What is this {1} for? Shown in diagrams and the generated docs.", docTarget.what)}
         onblur={saveDoc}
         onkeydown={docKey}
       ></textarea>
@@ -420,9 +423,9 @@
 
   {#if renameTarget && !adding}
     <form class="rename" onsubmit={rename}>
-      <h4>Rename</h4>
-      <input aria-label="New name" bind:value={renameDraft} disabled={readOnly} spellcheck="false" />
-      <button type="submit" disabled={readOnly || renameDraft === renameTarget.name}>Rename</button>
+      <h4>{tr("Rename")}</h4>
+      <input aria-label={tr("New name")} bind:value={renameDraft} disabled={readOnly} spellcheck="false" />
+      <button type="submit" disabled={readOnly || renameDraft === renameTarget.name}>{tr("Rename")}</button>
       {#if renameError}<p class="error" role="alert">{renameError}</p>{/if}
     </form>
   {/if}

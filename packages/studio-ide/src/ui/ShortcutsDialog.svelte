@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import { listTexts, tr } from "../i18n/index.js";
+
   /** Every Studio shortcut, grouped by where it works (A-33). `Mod` is Ctrl (⌘ on macOS). */
   export const SHORTCUTS: readonly { readonly group: string; readonly items: readonly (readonly [string, string])[] }[] = [
     {
@@ -74,6 +76,9 @@
       ],
     },
   ];
+  /** What is not printed on a key; the keys are the same in every language. */
+  const WORDS = listTexts(["Right-click"]);
+  listTexts(SHORTCUTS.flatMap((g) => [g.group, ...g.items.map(([, what]) => what)]));
 </script>
 
 <script lang="ts">
@@ -90,11 +95,14 @@
   let closeBtn = $state<HTMLButtonElement | undefined>(undefined);
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform ?? "");
 
+  const modKey = mac ? "⌘" : "Ctrl";
+
   onMount(() => closeBtn?.focus());
 
-  function keys(combo: string): string[] {
-    if (combo.includes(" ") && !combo.includes("+")) return [combo];
-    return combo.split("+").map((k) => (k === "Mod" ? (mac ? "⌘" : "Ctrl") : k));
+  /** The keys of a combination; `null` stands between two ways to do the same. */
+  function keys(combo: string): (string | null)[] {
+    const one = (c: string): string[] => c.split(/(?<=.)\+(?=.)/).map((k) => (k === "Mod" ? modKey : k));
+    return combo.split(" / ").flatMap((c, i) => (i === 0 ? one(c) : [null, ...one(c)]));
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -112,22 +120,22 @@
 <div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="modal shortcuts" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">Keyboard shortcuts</h3>
+    <h3 id="{uid}-title">{tr("Keyboard shortcuts")}</h3>
     <div class="shortcut-groups">
       {#each SHORTCUTS as g (g.group)}
-        <section aria-label={g.group}>
-          <h4>{g.group}</h4>
+        <section aria-label={tr(g.group)}>
+          <h4>{tr(g.group)}</h4>
           <dl>
             {#each g.items as [combo, what] (combo)}
-              <dt>{#each keys(combo) as k, i (i)}<kbd>{k}</kbd>{/each}</dt>
-              <dd>{what}</dd>
+              <dt>{#each keys(combo) as k, i (i)}{#if k === null}<span> / </span>{:else}<kbd>{WORDS.includes(k) ? tr(k) : k}</kbd>{/if}{/each}</dt>
+              <dd>{tr(what).replaceAll("Mod", modKey)}</dd>
             {/each}
           </dl>
         </section>
       {/each}
     </div>
     <div class="actions">
-      <button class="primary" bind:this={closeBtn} onclick={onClose}>Close</button>
+      <button class="primary" bind:this={closeBtn} onclick={onClose}>{tr("Close")}</button>
     </div>
   </div>
 </div>

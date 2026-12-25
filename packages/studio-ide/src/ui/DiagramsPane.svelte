@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText, tr } from "../i18n/index.js";
   import type { DiagnosticView, Diagram, DiagramRef, DiagramStyle, Span } from "@gembarq/ir-types/edit";
   import { tick } from "svelte";
   import type { EngineClient } from "../engine/client.js";
@@ -68,7 +69,7 @@
   const selectedNode = $derived(layout?.nodes.find((n) => n.id === selected) ?? null);
 
   const KIND_ICON: Record<string, string> = { map: "diagram", lanes: "layout", event: "events", state: "state", input: "field" };
-  const KIND_WORD: Record<string, string> = { map: "App map", lanes: "Swimlane", event: "Event flowchart", state: "State diagram", input: "Field order" };
+  const KIND_WORD: Record<string, string> = $derived({ map: tr("App map"), lanes: tr("Swimlane"), event: tr("Event flowchart"), state: tr("State diagram"), input: tr("Field order") });
 
   // Reload when the text changes (debounced while typing).
   $effect(() => {
@@ -91,7 +92,7 @@
       }
       await loadDiagram();
     } catch (e) {
-      failed = e instanceof Error ? e.message : String(e);
+      failed = errorText(e);
       loading = false;
     }
   }
@@ -236,7 +237,7 @@
     try {
       if (exportFile) {
         const where = await exportFile(name, data);
-        if (where) onNotice("info", `Saved ${where}`);
+        if (where) onNotice("info", tr("Saved {1}", where));
         return;
       }
       const blob = new Blob([typeof data === "string" ? data : new Uint8Array(data)]);
@@ -247,7 +248,7 @@
       a.click();
       URL.revokeObjectURL(url);
     } catch (e) {
-      onNotice("error", `Could not save ${name}: ${e instanceof Error ? e.message : String(e)}`);
+      onNotice("error", tr("Could not save {1}: {2}", name, errorText(e)));
     }
   }
 
@@ -263,7 +264,7 @@
       await save(fileName("png"), bytes);
     } catch (e) {
       exportOpen = false;
-      onNotice("error", `Could not draw the PNG: ${e instanceof Error ? e.message : String(e)}`);
+      onNotice("error", tr("Could not draw the PNG: {1}", errorText(e)));
     }
   }
 
@@ -280,9 +281,9 @@
     if (!text) return;
     try {
       await navigator.clipboard.writeText(text);
-      onNotice("info", "Copied the Mermaid text. Paste it into a Markdown file inside ```mermaid fences.");
+      onNotice("info", tr("Copied the Mermaid text. Paste it into a Markdown file inside ```mermaid fences."));
     } catch {
-      onNotice("error", "The clipboard is not available here; use Save Mermaid text instead.");
+      onNotice("error", tr("The clipboard is not available here; use Save Mermaid text instead."));
     }
   }
 
@@ -330,26 +331,26 @@
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<section class="diagrams" aria-label="Diagrams" onkeydown={onPaneKey}>
-  <nav class="dg-list" aria-label="Diagram list">
+<section class="diagrams" aria-label={tr("Diagrams")} onkeydown={onPaneKey}>
+  <nav class="dg-list" aria-label={tr("Diagram list")}>
     <label class="dg-filter">
-      <span class="visually-hidden">Show diagrams for</span>
-      <select bind:value={filter} title="Show diagrams for one screen">
-        <option value="all">All screens</option>
+      <span class="visually-hidden">{tr("Show diagrams for")}</span>
+      <select bind:value={filter} title={tr("Show diagrams for one screen")}>
+        <option value="all">{tr("All screens")}</option>
         {#each groupNames as g (g)}
-          <option value={g}>{g === "App" ? "Whole app" : g}</option>
+          <option value={g}>{g === "App" ? tr("Whole app") : g}</option>
         {/each}
       </select>
     </label>
     <ul>
       {#each shownRefs as r, i (r.id)}
         {#if filter === "all" && (i === 0 || shownRefs[i - 1]?.group !== r.group)}
-          <li class="dg-group" aria-hidden="true">{r.group === "App" ? "Whole app" : r.group}</li>
+          <li class="dg-group" aria-hidden="true">{r.group === "App" ? tr("Whole app") : r.group}</li>
         {/if}
         <li>
           <button class="dg-item" class:active={r.id === current} aria-current={r.id === current ? "true" : undefined} title={r.title} onclick={() => show(r.id)}>
             <Icon name={(KIND_ICON[r.kind] ?? "diagram") as "diagram"} size={14} />
-            <span><b>{r.kind === "map" ? "App map" : r.kind === "lanes" ? "Who does what" : r.title}</b><small>{KIND_WORD[r.kind] ?? r.kind}</small></span>
+            <span><b>{r.kind === "map" ? tr("App map") : r.kind === "lanes" ? tr("Who does what") : r.title}</b><small>{KIND_WORD[r.kind] ?? r.kind}</small></span>
           </button>
         </li>
       {/each}
@@ -358,41 +359,41 @@
 
   <div class="dg-main">
     <div class="dg-toolbar">
-      <h2 class="dg-title" title={currentRef?.title}>{currentRef?.title ?? "Diagram"}</h2>
+      <h2 class="dg-title" title={currentRef?.title}>{currentRef?.title ?? tr("Diagram")}</h2>
       {#if onStyle}
-        <div class="segmented dg-style" role="radiogroup" aria-label="Diagram style">
-          {#each [["modern", "Modern", "Studio's look: coloured boxes, several answers per decision"], ["official", "Official", "Classic flowchart: standard symbols in black and white, yes/no questions only"]] as [id, label, tip] (id)}
+        <div class="segmented dg-style" role="radiogroup" aria-label={tr("Diagram style")}>
+          {#each [["modern", tr("Modern"), tr("Studio's look: coloured boxes, several answers per decision")], ["official", tr("Official"), tr("Classic flowchart: standard symbols in black and white, yes/no questions only")]] as [id, label, tip] (id)}
             <button role="radio" aria-checked={diagramStyle === id} class:active={diagramStyle === id} title={tip} onclick={() => { fitNext = true; onStyle(id as DiagramStyle); }}>{label}</button>
           {/each}
         </div>
       {/if}
-      <div class="btn-row" role="group" aria-label="Fold">
-        <button class="icon-btn" aria-label="Fold all" title="Fold every decision and loop" disabled={groups.size === 0} onclick={() => setFolded(new Set(groups))}><Icon name="collapse" size={16} /></button>
-        <button class="icon-btn" aria-label="Unfold all" title="Show every step" disabled={folded.size === 0} onclick={() => setFolded(new Set())}><Icon name="expand" size={16} /></button>
+      <div class="btn-row" role="group" aria-label={tr("Fold")}>
+        <button class="icon-btn" aria-label={tr("Fold all")} title={tr("Fold every decision and loop")} disabled={groups.size === 0} onclick={() => setFolded(new Set(groups))}><Icon name="collapse" size={16} /></button>
+        <button class="icon-btn" aria-label={tr("Unfold all")} title={tr("Show every step")} disabled={folded.size === 0} onclick={() => setFolded(new Set())}><Icon name="expand" size={16} /></button>
       </div>
-      <div class="btn-row dg-zoom" role="group" aria-label="Zoom">
-        <button class="icon-btn" aria-label="Zoom out" title="Zoom out (Ctrl+−)" onclick={() => setZoom(zoom / 1.2)}><Icon name="zoom" size={16} /></button>
-        <button class="dg-zoom-value" title="Zoom to fit (Ctrl+0)" aria-label="Zoom to fit, now {Math.round(zoom * 100)} percent" onclick={() => fit()}>{Math.round(zoom * 100)}%</button>
-        <button class="icon-btn" aria-label="Zoom in" title="Zoom in (Ctrl++)" onclick={() => setZoom(zoom * 1.2)}><Icon name="zoom-in" size={16} /></button>
-        <button class="icon-btn" aria-label="Fit" title="Fit the diagram in the window (Ctrl+0)" onclick={() => fit()}><Icon name="fit" size={16} /></button>
+      <div class="btn-row dg-zoom" role="group" aria-label={tr("Zoom")}>
+        <button class="icon-btn" aria-label={tr("Zoom out")} title={tr("Zoom out (Ctrl+−)")} onclick={() => setZoom(zoom / 1.2)}><Icon name="zoom" size={16} /></button>
+        <button class="dg-zoom-value" title={tr("Zoom to fit (Ctrl+0)")} aria-label={tr("Zoom to fit, now {1} percent", Math.round(zoom * 100))} onclick={() => fit()}>{Math.round(zoom * 100)}%</button>
+        <button class="icon-btn" aria-label={tr("Zoom in")} title={tr("Zoom in (Ctrl++)")} onclick={() => setZoom(zoom * 1.2)}><Icon name="zoom-in" size={16} /></button>
+        <button class="icon-btn" aria-label={tr("Fit")} title={tr("Fit the diagram in the window (Ctrl+0)")} onclick={() => fit()}><Icon name="fit" size={16} /></button>
       </div>
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="help-menu">
-        <button class="btn" bind:this={exportButton} aria-label="Export" aria-haspopup="menu" aria-expanded={exportOpen} disabled={!layout} onclick={() => (exportOpen = !exportOpen)}><Icon name="download" size={14} /><span class="dg-word">Export</span></button>
+        <button class="btn" bind:this={exportButton} aria-label={tr("Export")} aria-haspopup="menu" aria-expanded={exportOpen} disabled={!layout} onclick={() => (exportOpen = !exportOpen)}><Icon name="download" size={14} /><span class="dg-word">{tr("Export")}</span></button>
         {#if exportOpen}
-          <div class="help-dropdown dg-export" role="menu" tabindex="-1" aria-label="Export" use:menu={{ onClose: closeExport }} out:leave>
-            <button role="menuitem" onclick={exportSvg}><Icon name="diagram" size={16} /><span><b>SVG image</b><small class="muted">Sharp at any size; for docs and slides</small></span></button>
-            <button role="menuitem" onclick={exportPng}><Icon name="diagram" size={16} /><span><b>PNG image</b><small class="muted">For chat, email and tickets</small></span></button>
+          <div class="help-dropdown dg-export" role="menu" tabindex="-1" aria-label={tr("Export")} use:menu={{ onClose: closeExport }} out:leave>
+            <button role="menuitem" onclick={exportSvg}><Icon name="diagram" size={16} /><span><b>{tr("SVG image")}</b><small class="muted">{tr("Sharp at any size; for docs and slides")}</small></span></button>
+            <button role="menuitem" onclick={exportPng}><Icon name="diagram" size={16} /><span><b>{tr("PNG image")}</b><small class="muted">{tr("For chat, email and tickets")}</small></span></button>
             <hr />
-            <button role="menuitem" onclick={exportMermaid}><Icon name="code" size={16} /><span><b>Mermaid text</b><small class="muted">Diagram as text; GitHub and GitLab draw it</small></span></button>
-            <button role="menuitem" onclick={copyMermaid}><Icon name="copy" size={16} /><span><b>Copy Mermaid text</b><small class="muted">Paste into a Markdown file</small></span></button>
+            <button role="menuitem" onclick={exportMermaid}><Icon name="code" size={16} /><span><b>{tr("Mermaid text")}</b><small class="muted">{tr("Diagram as text; GitHub and GitLab draw it")}</small></span></button>
+            <button role="menuitem" onclick={copyMermaid}><Icon name="copy" size={16} /><span><b>{tr("Copy Mermaid text")}</b><small class="muted">{tr("Paste into a Markdown file")}</small></span></button>
           </div>
         {/if}
       </div>
     </div>
 
     {#if failed}
-      <div class="empty-state small"><p class="empty-title">The diagrams could not be drawn</p><p class="muted">{failed}</p></div>
+      <div class="empty-state small"><p class="empty-title">{tr("The diagrams could not be drawn")}</p><p class="muted">{failed}</p></div>
     {:else if layout && currentRef}
       <DiagramCanvas
         {layout}
@@ -409,12 +410,12 @@
         bind:viewport
       />
     {:else if loading}
-      <div class="empty-state small"><p class="muted">Drawing…</p></div>
+      <div class="empty-state small"><p class="muted">{tr("Drawing…")}</p></div>
     {:else}
       <div class="empty-state small">
         <span class="empty-icon" aria-hidden="true"><Icon name="diagram" size={28} /></span>
-        <p class="empty-title">Nothing to draw yet</p>
-        <p class="muted">Add a station and some events; the diagrams follow the code.</p>
+        <p class="empty-title">{tr("Nothing to draw yet")}</p>
+        <p class="muted">{tr("Add a station and some events; the diagrams follow the code.")}</p>
       </div>
     {/if}
 
@@ -422,27 +423,27 @@
       {#if selectedNode}
         <span class="dg-sel"><b>{selectedNode.label}</b>{#if selectedNode.detail}<code>{selectedNode.detail}</code>{/if}</span>
         {#if sheetPath(selectedNode)}
-          <button class="btn primary" onclick={() => { const p = sheetPath(selectedNode); if (p) onOpenSheet?.(p); }}><Icon name="events" size={14} /> Open in Event Sheet</button>
+          <button class="btn primary" onclick={() => { const p = sheetPath(selectedNode); if (p) onOpenSheet?.(p); }}><Icon name="events" size={14} /> {tr("Open in Event Sheet")}</button>
         {/if}
         {#if selectedNode.span}
-          <button class="btn" onclick={() => selectedNode?.span && onRevealSource(selectedNode.span)}><Icon name="code" size={14} /> Show in code</button>
+          <button class="btn" onclick={() => selectedNode?.span && onRevealSource(selectedNode.span)}><Icon name="code" size={14} /> {tr("Show in code")}</button>
         {/if}
       {:else}
-        <span class="dg-legend" aria-label="Legend">
+        <span class="dg-legend" aria-label={tr("Legend")}>
           {#if full?.kind === "map"}
-          <span>Each box is a screen. The words on an arrow say what takes the operator to the next one.</span>
+          <span>{tr("Each box is a screen. The words on an arrow say what takes the operator to the next one.")}</span>
           {:else if layout?.official}
-          <span><i class="sw sw-official sw-diamond"></i>Question: Yes goes down, No goes right</span>
-          <span><i class="sw sw-official"></i>Step</span>
-          <span><i class="sw sw-official sw-terminal"></i>Start / End</span>
+          <span><i class="sw sw-official sw-diamond"></i>{tr("Question: Yes goes down, No goes right")}</span>
+          <span><i class="sw sw-official"></i>{tr("Step")}</span>
+          <span><i class="sw sw-official sw-terminal"></i>{tr("Start / End")}</span>
           {:else}
-          <span><i class="sw shape-event"></i>Trigger</span>
-          <span><i class="sw shape-action"></i>Action</span>
-          <span><i class="sw shape-decision"></i>Decision</span>
-          <span><i class="sw shape-call"></i>API call</span>
-          <span><i class="sw shape-goto"></i>Go to screen</span>
+          <span><i class="sw shape-event"></i>{tr("Trigger")}</span>
+          <span><i class="sw shape-action"></i>{tr("Action")}</span>
+          <span><i class="sw shape-decision"></i>{tr("Decision")}</span>
+          <span><i class="sw shape-call"></i>{tr("API call")}</span>
+          <span><i class="sw shape-goto"></i>{tr("Go to screen")}</span>
           {/if}
-          <span class="muted">Click a box to select it; double-click opens its row in the Event Sheet, or its code. Ctrl + scroll zooms.</span>
+          <span class="muted">{tr("Click a box to select it; double-click opens its row in the Event Sheet, or its code. Ctrl + scroll zooms.")}</span>
         </span>
       {/if}
     </footer>

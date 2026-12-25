@@ -1,5 +1,6 @@
 <script lang="ts">
   /** The top bar (A-39): file and edit buttons, the Places tabs, view toggles, Help and Publish. */
+  import { message, tr } from "../i18n/index.js";
   import type { Guide } from "../model/guides.js";
   import type { StudioExample } from "./api.js";
   import FileMenu from "./FileMenu.svelte";
@@ -109,49 +110,49 @@
     onPublish,
   }: Props = $props();
 
-  const PLACES: ReadonlyArray<readonly [Pane, string, "layout" | "events" | "diagram" | "preview", string]> = [
-    ["layout", "Layout", "layout", "Arrange the screens"],
-    ["events", "Events", "events", "What happens when"],
-    ["diagrams", "Diagrams", "diagram", "See how the app flows: app map, swimlanes, flowcharts"],
-    ["preview", "Preview", "preview", "Run the app with mock data"],
-  ];
+  const PLACES: ReadonlyArray<readonly [Pane, string, "layout" | "events" | "diagram" | "preview", string]> = $derived([
+    ["layout", tr("Layout"), "layout", tr("Arrange the screens")],
+    ["events", tr("Events"), "events", tr("What happens when")],
+    ["diagrams", tr("Diagrams"), "diagram", tr("See how the app flows: app map, swimlanes, flowcharts")],
+    ["preview", tr("Preview"), "preview", tr("Run the app with mock data")],
+  ]);
 </script>
 
 <header class="topbar">
   <div class="tb-group tb-start">
-    <span class="brand" title="Gembarq Studio">
+    <span class="brand" title={tr("Gembarq Studio")}>
       <span class="brand-mark" aria-hidden="true">G</span>
-      {#if !hasDoc}<span class="brand-name">Gembarq Studio</span>{/if}
+      {#if !hasDoc}<span class="brand-name">{tr("Gembarq Studio")}</span>{/if}
     </span>
     {#if hasDoc}
       {@const parts = splitFileName(fileName ?? "Untitled")}
       <span class="doc-title" title={filePath ?? fileName}>
         <span class="doc-name">{parts.stem}</span>{#if parts.ext}<span class="doc-ext">{parts.ext}</span>{/if}
-        {#if untitled}<span class="tag not-saved" title="Not saved to disk yet. Save asks where.">not saved</span>{/if}
-        {#if dirty}<span class="dirty-dot" aria-label="Unsaved changes" role="img"></span>{/if}
+        {#if untitled}<span class="tag not-saved" title={tr("Not saved to disk yet. Save asks where.")}>{tr("not saved")}</span>{/if}
+        {#if dirty}<span class="dirty-dot" aria-label={tr("Unsaved changes")} role="img"></span>{/if}
       </span>
     {/if}
     <span class="tb-divider" aria-hidden="true"></span>
-    <div class="btn-row" role="group" aria-label="File">
+    <div class="btn-row" role="group" aria-label={tr("File")}>
       <FileMenu {hasDoc} {canFormat} {recent} {onNewProject} {onNewApp} {onOpen} {onOpenRecent} {onSave} {onSaveAs} {onLanguages} {onDocs} {onFormat} />
-      <button class="icon-btn" data-tour="save" aria-label="Save" title="Save (Ctrl+S)" onclick={onSave} disabled={!hasDoc}><Icon name="save" /></button>
+      <button class="icon-btn" data-tour="save" aria-label={tr("Save")} title={tr("Save (Ctrl+S)")} onclick={onSave} disabled={!hasDoc}><Icon name="save" /></button>
     </div>
     <span class="tb-divider" aria-hidden="true"></span>
-    <div class="btn-row" role="group" aria-label="Edit">
-      <button class="icon-btn" aria-label="Undo" onclick={onUndo} disabled={!canUndo} title={undoTitle ? `Undo ${undoTitle} (Ctrl+Z)` : "Undo (Ctrl+Z)"}><Icon name="undo" /></button>
-      <button class="icon-btn" aria-label="Redo" onclick={onRedo} disabled={!canRedo} title={redoTitle ? `Redo ${redoTitle} (Ctrl+Y or Ctrl+Shift+Z)` : "Redo (Ctrl+Y or Ctrl+Shift+Z)"}><Icon name="redo" /></button>
+    <div class="btn-row" role="group" aria-label={tr("Edit")}>
+      <button class="icon-btn" aria-label={tr("Undo")} onclick={onUndo} disabled={!canUndo} title={undoTitle ? tr("Undo {1} (Ctrl+Z)", message(undoTitle)) : tr("Undo (Ctrl+Z)")}><Icon name="undo" /></button>
+      <button class="icon-btn" aria-label={tr("Redo")} onclick={onRedo} disabled={!canRedo} title={redoTitle ? tr("Redo {1} (Ctrl+Y or Ctrl+Shift+Z)", message(redoTitle)) : tr("Redo (Ctrl+Y or Ctrl+Shift+Z)")}><Icon name="redo" /></button>
     </div>
   </div>
 
   {#if hasDoc}
     <div class="tb-group tb-center">
-      <div class="nav-tabs" role="tablist" aria-label="Places">
+      <div class="nav-tabs" role="tablist" aria-label={tr("Places")}>
         {#each PLACES as [id, label, icon, tip] (id)}
           <button role="tab" aria-label={label} aria-selected={pane === id && !codeOnly} class:active={pane === id && !codeOnly} title={tip} data-tour="tab-{id}" onclick={() => onPane(id)}
             ><Icon name={icon} size={15} /><span class="tab-label">{label}</span></button
           >
         {/each}
-        <button role="tab" aria-label="Code" aria-selected={codeOnly} class:active={codeOnly} title="The whole file as text" onclick={onCode}><Icon name="code" size={15} /><span class="tab-label">Code</span></button>
+        <button role="tab" aria-label={tr("Code")} aria-selected={codeOnly} class:active={codeOnly} title={tr("The whole file as text")} onclick={onCode}><Icon name="code" size={15} /><span class="tab-label">{tr("Code")}</span></button>
       </div>
     </div>
   {/if}
@@ -160,16 +161,16 @@
     {#if hasDoc && !codeOnly && !previewing}
       <button
         class="btn toggle code-below"
-        aria-label="Code below"
+        aria-label={tr("Code below")}
         aria-pressed={viewMode === "split"}
-        title={viewMode === "split" ? "Hide the code under the editor" : "Show the code under the editor, kept in step with it"}
-        onclick={() => onViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span class="btn-label">Code below</span></button
+        title={viewMode === "split" ? tr("Hide the code under the editor") : tr("Show the code under the editor, kept in step with it")}
+        onclick={() => onViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span class="btn-label">{tr("Code below")}</span></button
       >
     {/if}
     <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onPattern} {onExample} {onAbout} />
     <AppearanceMenu {themePref} {theme} {accent} {onTheme} {onAccent} />
     {#if hasDoc}
-      <button class="btn primary publish-btn" aria-label="Publish…" onclick={onPublish} title="Build, sign and publish a package"><Icon name="publish" size={15} /><span class="btn-label">Publish…</span></button>
+      <button class="btn primary publish-btn" aria-label={tr("Publish…")} onclick={onPublish} title={tr("Build, sign and publish a package")}><Icon name="publish" size={15} /><span class="btn-label">{tr("Publish…")}</span></button>
     {/if}
   </div>
 </header>

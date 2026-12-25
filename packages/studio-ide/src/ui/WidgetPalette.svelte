@@ -1,4 +1,5 @@
 <script module lang="ts">
+  import { studioLanguage, tr } from "../i18n/index.js";
   import type { PaletteItem } from "../model/canvas.js";
 
   /** What the Layout Canvas lends the widget list while it is showing (A-39). */
@@ -40,13 +41,13 @@
   );
 </script>
 
-<nav class="palette" aria-label="Widgets">
+<nav class="palette" aria-label={tr("Widgets")}>
   <div class="palette-head">
     <div class="search-field">
       <span class="search-icon" aria-hidden="true"><Icon name="search" size={14} /></span>
-      <input class="palette-search" type="search" placeholder="Find a widget…" aria-label="Find a widget" bind:value={query} />
+      <input class="palette-search" type="search" placeholder={tr("Find a widget…")} aria-label={tr("Find a widget")} bind:value={query} />
     </div>
-    <p class="palette-hint muted">{live ? "Click to add after the selection, or drag onto the screen." : "Fix the errors in Problems to add widgets."}</p>
+    <p class="palette-hint muted">{live ? tr("Click to add after the selection, or drag onto the screen.") : tr("Fix the errors in Problems to add widgets.")}</p>
   </div>
   <div class="palette-list">
     {#each groups as g (g.id)}
@@ -59,8 +60,8 @@
           class:container={item.container}
           class:common={info.common}
           disabled={!live}
-          aria-label={item.label ?? item.kind}
-          title={`${info.label}: ${info.blurb}. Click to add, or drag onto the screen.`}
+          aria-label={item.label ?? (studioLanguage() === "en" ? item.kind : info.label)}
+          title={tr("{1}: {2}. Click to add, or drag onto the screen.", info.label, info.blurb)}
           onpointerdown={(e) => handlers?.start(e, item)}
           onclick={(e) => {
             if (e.detail === 0) handlers?.add(item);
@@ -71,7 +72,7 @@
         </button>
       {/each}
     {:else}
-      <p class="muted palette-hint">No widget matches “{query}”.</p>
+      <p class="muted palette-hint">{tr("No widget matches “{1}”.", query)}</p>
     {/each}
   </div>
 </nav>

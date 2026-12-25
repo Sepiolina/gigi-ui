@@ -2,6 +2,7 @@
  * The looks an app can choose and the colours a widget can take (A-55), as Studio offers them.
  * Names and colours come from the compiler's catalog (`themes.json`). Pure: no DOM.
  */
+import { texts, tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type ThemeDescriptor, type ThemeScheme, type ThemeStyle } from "@gembarq/ir-types";
 import type { EditCommand, ViewModel } from "@gembarq/ir-types/edit";
 import { BUILTIN_ENUMS } from "./catalog.js";
@@ -21,12 +22,12 @@ export const THEME_GROUPS: readonly { readonly label: string; readonly themes: r
   const plain = THEMES.filter((t) => t.style === "standard" && !strong(t));
   const styled = (...styles: ThemeStyle[]): ThemeDescriptor[] => THEMES.filter((t) => styles.includes(t.style));
   return [
-    { label: "Dark", themes: plain.filter((t) => t.scheme === "dark") },
-    { label: "Light", themes: plain.filter((t) => t.scheme === "light") },
-    { label: "Minimalist: no boxes, only what matters", themes: styled("minimal") },
-    { label: "Signs: bold and plain, clear from far away", themes: styled("sign") },
-    { label: "Retro: like the computers of the past", themes: styled("retro", "terminal") },
-    { label: "Easiest to read", themes: THEMES.filter(strong) },
+    { get label() { return tr("Dark"); }, themes: plain.filter((t) => t.scheme === "dark") },
+    { get label() { return tr("Light"); }, themes: plain.filter((t) => t.scheme === "light") },
+    { get label() { return tr("Minimalist: no boxes, only what matters"); }, themes: styled("minimal") },
+    { get label() { return tr("Signs: bold and plain, clear from far away"); }, themes: styled("sign") },
+    { get label() { return tr("Retro: like the computers of the past"); }, themes: styled("retro", "terminal") },
+    { get label() { return tr("Easiest to read"); }, themes: THEMES.filter(strong) },
   ];
 })();
 
@@ -43,7 +44,7 @@ export interface Swatch {
   readonly color: string;
 }
 
-const TONE_LABEL: Readonly<Record<string, string>> = {
+const TONE_LABEL: Readonly<Record<string, string>> = texts("all", {
   Neutral: "Grey",
   Info: "Blue: for your information",
   Success: "Green: good",
@@ -53,7 +54,7 @@ const TONE_LABEL: Readonly<Record<string, string>> = {
   Violet: "Violet",
   Pink: "Pink",
   Orange: "Orange",
-};
+});
 
 /** The colours of a widget, as they look on a dark or light theme. */
 export function toneSwatches(scheme: ThemeScheme): readonly Swatch[] {

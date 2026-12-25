@@ -3,6 +3,7 @@
  * `localStorage` (debounced). Saving or discarding removes the draft. When the same file is
  * opened again with a draft that differs from the disk text, Studio offers to restore it.
  */
+import { dateLocale, tr } from "../i18n/index.js";
 import { readJson, writeJson } from "./prefs.js";
 
 export const DRAFT_PREFIX = "gembarq.studio.draft:";
@@ -84,9 +85,9 @@ export function draftToOffer(doc: { path: string; name: string; text: string }, 
 /** "5 minutes ago", "yesterday at 14:05". */
 export function whenLabel(at: number, now = Date.now()): string {
   const min = Math.round((now - at) / 60000);
-  if (min < 1) return "just now";
-  if (min < 60) return `${min} minute${min === 1 ? "" : "s"} ago`;
+  if (min < 1) return tr("just now");
+  if (min < 60) return min === 1 ? tr("1 minute ago") : tr("{1} minutes ago", min);
   const h = Math.round(min / 60);
-  if (h < 24) return `${h} hour${h === 1 ? "" : "s"} ago`;
-  return new Date(at).toLocaleString();
+  if (h < 24) return h === 1 ? tr("1 hour ago") : tr("{1} hours ago", h);
+  return new Date(at).toLocaleString(dateLocale());
 }

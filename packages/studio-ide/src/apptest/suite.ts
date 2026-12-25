@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type { AppTest } from "@gembarq/ir-types/edit";
 import type { IrApp } from "@gembarq/ir-types";
 import type { EngineClient } from "../engine/client.js";
@@ -41,7 +42,7 @@ export async function testApp(
       return failed([`${files.name} has errors, so it cannot run: ${errors.slice(0, 3).join("; ")}`]);
     }
     const mocks = testMocks(built.ir, files.mocks);
-    if ("error" in mocks) return failed([`The scenario file cannot be used: ${mocks.error}`]);
+    if ("error" in mocks) return failed([tr("The scenario file cannot be used: {1}", mocks.error)]);
     const tests = read.tests.filter(wanted);
     return { errors: [], tests, results: await runAppTests(built.ir, mocks.mocks, tests, onResult) };
   } finally {

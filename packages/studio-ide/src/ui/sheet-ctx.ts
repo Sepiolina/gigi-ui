@@ -2,6 +2,7 @@ import type { EditCommand, NodeRef, Span, StationView, ViewModel } from "@gembar
 import type { RanSteps } from "../model/ran.js";
 import type { SendStep } from "../model/send.js";
 import type { StmtSlot } from "../model/sheet.js";
+import { texts } from "../i18n/index.js";
 import type { MenuEntry } from "./context-menu.js";
 
 /** What every Event Sheet row needs (one object per sheet, shared down the row tree). */
@@ -44,10 +45,13 @@ export interface SheetCtx {
   drop(): Promise<void>;
 }
 
+/** What a step is called, for a screen reader. */
+export const STEP_NAMES = texts("all", { trigger: "Trigger", condition: "Condition", action: "Action" });
+
 /** The one line of help in each step panel (A-47). */
-export const STEP_HELP = {
+export const STEP_HELP = texts("all", {
   trigger: "An event waits for something to happen, then does its actions.",
   condition: "The actions run only when this is true.",
   action: "What should happen? Actions run one after another, top to bottom.",
   sub: "A smaller event inside this one: its actions run only when this is true.",
-} as const;
+});

@@ -2,6 +2,7 @@
  * How a document opens in the PDF viewer (A-56) and whether its bar with buttons shows, as choices
  * in plain words. Its height is in size-setup.ts, with that of other pieces. Pure: no DOM.
  */
+import { texts } from "../i18n/index.js";
 import type { WidgetView } from "@gembarq/ir-types/edit";
 import type { PropChange } from "./set-props.js";
 import { changedOnly } from "./size-setup.js";
@@ -13,11 +14,11 @@ export interface ViewerChoice {
   readonly hint: string;
 }
 
-export const VIEWER_FITS: readonly ViewerChoice[] = [
+export const VIEWER_FITS: readonly ViewerChoice[] = texts(["label", "hint"], [
   { src: null, label: "Automatic", hint: "The whole page where it is readable, the full width on smaller screens" },
   { src: '"width"', label: "Full width", hint: "Always as wide as the viewer" },
   { src: '"page"', label: "Whole page", hint: "Always a whole page" },
-];
+]);
 
 /** Settings the panel covers besides the height, so the Inspector leaves them out of its lists. */
 export const VIEWER_SETUP_PROPS: readonly string[] = ["fit", "toolbar"];

@@ -1,4 +1,5 @@
 /** The texts of an app in other languages, as the Languages window shows them (A-68). */
+import { tr } from "../i18n/index.js";
 import type { EditCommand, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import { BUILTIN_LANGUAGES, languageName, matchLanguage } from "@gembarq/runtime-core";
@@ -63,9 +64,9 @@ export function translationTrouble(text: string, translation: string): { readonl
   const has = values(text);
   const used = values(translation);
   const wrong = used.find((v) => !has.includes(v));
-  if (wrong) return { text: has.length === 0 ? `This text has no values, so ${wrong} cannot stand here.` : `There is no ${wrong} in this text. It has ${has.join(", ")}.`, bad: true };
+  if (wrong) return { text: has.length === 0 ? tr("This text has no values, so {1} cannot stand here.", wrong) : tr("There is no {1} in this text. It has {2}.", wrong, has.join(", ")), bad: true };
   const missing = has.filter((v) => !used.includes(v));
-  return missing.length ? { text: `Leaves out ${missing.join(", ")}: operators will not see that value.`, bad: false } : null;
+  return missing.length ? { text: tr("Leaves out {1}: operators will not see that value.", missing.join(", ")), bad: false } : null;
 }
 
 export function translateCommand(language: string, key: string, translation: string): EditCommand {

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { errorText, tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { leave } from "./motion.js";
   import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
@@ -11,7 +13,7 @@
     instancerTrustToml,
     suggestKeyName,
   } from "../model/signing.js";
-  import { copyText, NO_CLIPBOARD } from "./clipboard.js";
+  import { copyText, noClipboard } from "./clipboard.js";
   import Icon from "./Icon.svelte";
 
   /**
@@ -75,7 +77,7 @@
     try {
       trust = await host.keyTrust(chosen);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     }
   }
 
@@ -92,7 +94,7 @@
       onKeys?.(keys.length);
       newName = suggestKeyName(keys.map((k) => k.name));
     } catch (err) {
-      error = err instanceof Error ? err.message : String(err);
+      error = errorText(err);
     } finally {
       creating = false;
     }
@@ -114,13 +116,13 @@
         onTrustSaved?.();
       }
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     }
   }
 
   async function copy(id: string, text: string): Promise<void> {
     if (!(await copyText(text))) {
-      error = NO_CLIPBOARD;
+      error = noClipboard();
       return;
     }
     copied = id;
@@ -137,16 +139,16 @@
     }
   }
 
-  const STEPS = ["Create a key", "Trust it on PCs", "Publish and check"] as const;
+  const STEPS = $derived([tr("Create a key"), tr("Trust it on PCs"), tr("Publish and check")] as const);
 </script>
 
 <div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="modal signing" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: onClose }} bind:this={dialog} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">Set up signing</h3>
-    <p class="muted">PCs only run packages signed by a key they trust. Three steps, once per key.</p>
+    <h3 id="{uid}-title">{tr("Set up signing")}</h3>
+    <p class="muted">{tr("PCs only run packages signed by a key they trust. Three steps, once per key.")}</p>
 
-    <ol class="wizard-steps" aria-label="Steps">
+    <ol class="wizard-steps" aria-label={tr("Steps")}>
       {#each STEPS as label, i (label)}
         <li>
           <button class:active={step === i} class:done={i === 0 ? !!trust : i === 1 ? !!wrote : false} aria-current={step === i ? "step" : undefined} onclick={() => (step = i)}>
@@ -159,20 +161,20 @@
     {#if error}<p class="field-error" role="alert">{error}</p>{/if}
 
     {#if !managed}
-      <section class="wizard-body" aria-label="Signing from the command line">
-        <p>Creating and using signing keys needs the desktop app. In browser dev mode, use the command-line compiler:</p>
+      <section class="wizard-body" aria-label={tr("Signing from the command line")}>
+        <p>{tr("Creating and using signing keys needs the desktop app. In browser dev mode, use the command-line compiler:")}</p>
         <ol class="cli-steps">
           {#each cliSigningSteps("dev", sourceName) as line, i (i)}
             <li><code>{line}</code></li>
           {/each}
         </ol>
-        <p class="hint">The key goes to your user folder (<code>%APPDATA%\gembarq\keys</code> or <code>~/.config/gembarq/keys</code>). Copy <code>dev.trusted_keys.toml</code> to each PC as <code>trusted_keys.toml</code>.</p>
+        <p class="hint"><Words text="The key goes to your user folder (`%APPDATA%\gembarq\keys` or `~/.config/gembarq/keys`). Copy `dev.trusted_keys.toml` to each PC as `trusted_keys.toml`." /></p>
       </section>
     {:else if step === 0}
-      <section class="wizard-body" aria-label="Create a key">
+      <section class="wizard-body" aria-label={tr("Create a key")}>
         {#if keys.length > 0}
           <fieldset class="key-list">
-            <legend>Your keys</legend>
+            <legend>{tr("Your keys")}</legend>
             {#each keys as k (k.name)}
               <label class="key-row">
                 <input type="radio" name="{uid}-key" value={k.name} checked={chosen === k.name} onchange={() => pick(k.name)} />
@@ -181,58 +183,58 @@
             {/each}
           </fieldset>
         {:else}
-          <p>You have no signing key yet. Create one: a name for the line or team it signs for is enough.</p>
+          <p>{tr("You have no signing key yet. Create one: a name for the line or team it signs for is enough.")}</p>
         {/if}
         <form class="row key-create" onsubmit={create}>
-          <label class="grow">New key name
+          <label class="grow">{tr("New key name")}
             <input bind:value={newName} aria-invalid={newName !== "" && !!nameProblem} spellcheck="false" autocomplete="off" />
           </label>
-          <button class="primary" type="submit" disabled={!!nameProblem || creating}>{creating ? "Creating…" : "Create key"}</button>
+          <button class="primary" type="submit" disabled={!!nameProblem || creating}>{creating ? tr("Creating…") : tr("Create key")}</button>
         </form>
         {#if newName !== "" && nameProblem}<p class="hint">{nameProblem}</p>{/if}
         {#if trust}
           <div class="key-facts" role="status">
-            <p><Icon name="check" size={14} /> Key <b>{trust.name}</b> · <code>{trust.keyId}</code></p>
-            <p class="hint">Secret key: <code>{trust.keyFile}</code>. It stays on this computer: never commit it, email it or copy it to a PC. Back it up somewhere safe; if it is lost, you need a new key on every PC.</p>
+            <p><Icon name="check" size={14} /> <Words text={"Key **{1}** · `{2}`"} values={[trust.name, trust.keyId]} /></p>
+            <p class="hint"><Words text={"Secret key: `{1}`. It stays on this computer: never commit it, email it or copy it to a PC. Back it up somewhere safe; if it is lost, you need a new key on every PC."} values={[trust.keyFile]} /></p>
           </div>
         {/if}
-        {#if folder}<p class="hint">Keys live in <code>{folder}</code>, outside every project.</p>{/if}
+        {#if folder}<p class="hint"><Words text={"Keys live in `{1}`, outside every project."} values={[folder]} /></p>{/if}
       </section>
     {:else if step === 1}
-      <section class="wizard-body" aria-label="Trust it on PCs">
+      <section class="wizard-body" aria-label={tr("Trust it on PCs")}>
         {#if !trust}
-          <p>Create or pick a key in step 1 first.</p>
+          <p>{tr("Create or pick a key in step 1 first.")}</p>
         {:else}
-          <p>On each PC, next to <code>instancer.toml</code> (<code>{INSTANCER_CONFIG_DIRS.windows}</code> on Windows, <code>{INSTANCER_CONFIG_DIRS.linux}</code> on Linux):</p>
+          <p><Words text={"On each PC, next to `instancer.toml` (`{1}` on Windows, `{2}` on Linux):"} values={[INSTANCER_CONFIG_DIRS.windows, INSTANCER_CONFIG_DIRS.linux]} /></p>
           <div class="trust-step">
-            <h4>a. Add the public key to <code>trusted_keys.toml</code></h4>
-            <p class="hint">Write it to a USB stick or a shared folder and copy it over. If the folder already has a <code>trusted_keys.toml</code>, Studio adds the key and keeps the others. The file holds only the public half, so it is safe to share.</p>
+            <h4><Words text="a. Add the public key to `trusted_keys.toml`" /></h4>
+            <p class="hint"><Words text="Write it to a USB stick or a shared folder and copy it over. If the folder already has a `trusted_keys.toml`, Studio adds the key and keeps the others. The file holds only the public half, so it is safe to share." /></p>
             <div class="row">
-              {#if host.saveTrustFile}<button class="btn" onclick={saveTrust}><Icon name="save" size={14} /> Save trusted_keys.toml to a folder…</button>{/if}
-              <button class="btn" onclick={() => trust && void copy("keys", trust.trustedKeysToml)}><Icon name="copy" size={14} /> {copied === "keys" ? "Copied" : "Copy the text"}</button>
+              {#if host.saveTrustFile}<button class="btn" onclick={saveTrust}><Icon name="save" size={14} /> {tr("Save trusted_keys.toml to a folder…")}</button>{/if}
+              <button class="btn" onclick={() => trust && void copy("keys", trust.trustedKeysToml)}><Icon name="copy" size={14} /> {copied === "keys" ? tr("Copied") : tr("Copy the text")}</button>
             </div>
             {#if wrote}
-              <p class="hint wrote" role="status"><Icon name="check" size={13} /> {wrote.added ? "Added the key to" : "Already listed in"} <code>{wrote.path}</code> ({wrote.keys} key{wrote.keys === 1 ? "" : "s"}).</p>
+              <p class="hint wrote" role="status"><Icon name="check" size={13} /> <Words text={wrote.added ? "Added the key to `{1}`. Keys in it: {2}." : "The key is already in `{1}`. Keys in it: {2}."} values={[wrote.path, wrote.keys]} /></p>
             {/if}
-            <pre class="snippet" aria-label="trusted_keys.toml">{trust.trustedKeysToml}</pre>
+            <pre class="snippet" aria-label={tr("trusted_keys.toml")}>{trust.trustedKeysToml}</pre>
           </div>
           <div class="trust-step">
-            <h4>b. Turn on signed packages in <code>instancer.toml</code></h4>
-            <p class="hint">Replace its <code>[trust]</code> table with this. To trust more than one key, list every key id.</p>
-            <div class="row"><button class="btn" onclick={() => void copy("instancer", instancerToml)}><Icon name="copy" size={14} /> {copied === "instancer" ? "Copied" : "Copy the lines"}</button></div>
-            <pre class="snippet" aria-label="instancer.toml [trust]">{instancerToml}</pre>
+            <h4><Words text="b. Turn on signed packages in `instancer.toml`" /></h4>
+            <p class="hint"><Words text="Replace its `[trust]` table with this. To trust more than one key, list every key id." /></p>
+            <div class="row"><button class="btn" onclick={() => void copy("instancer", instancerToml)}><Icon name="copy" size={14} /> {copied === "instancer" ? tr("Copied") : tr("Copy the lines")}</button></div>
+            <pre class="snippet" aria-label={tr("instancer.toml [trust]")}>{instancerToml}</pre>
           </div>
-          <p class="hint">Restart Gembarq Instancer after changing these files.</p>
+          <p class="hint">{tr("Restart Gembarq Instancer after changing these files.")}</p>
         {/if}
       </section>
     {:else}
-      <section class="wizard-body" aria-label="Publish and check">
+      <section class="wizard-body" aria-label={tr("Publish and check")}>
         <ol class="plain-steps">
-          <li>Open <b>Publish…</b>, pick the LAN share your PCs poll, and choose <b>{trust?.name ?? "your key"}</b> under “Sign with”.</li>
-          <li>Leave “Next sequence number automatically” on: a PC never goes back to a lower sequence number.</li>
-          <li>At its next poll, the PC loads the package. A signed package runs without the “UNSIGNED DEV PACKAGE” pill, and its log records its trust level.</li>
+          <li><Words text={"Open **Publish…**, pick the LAN share your PCs poll, and choose **{1}** under “Sign with”."} values={[trust?.name ?? tr("your key")]} /></li>
+          <li>{tr("Leave “Next sequence number automatically” on: a PC never goes back to a lower sequence number.")}</li>
+          <li>{tr("At its next poll, the PC loads the package. A signed package runs without the “UNSIGNED DEV PACKAGE” pill, and its log records its trust level.")}</li>
         </ol>
-        <h4>If a PC refuses the package</h4>
+        <h4>{tr("If a PC refuses the package")}</h4>
         <dl class="trouble">
           {#each SIGNING_TROUBLE as t (t.symptom)}
             <dt>{t.symptom}</dt>
@@ -243,13 +245,13 @@
     {/if}
 
     <div class="actions">
-      {#if managed && step > 0}<button onclick={() => step--}>Back</button>{/if}
+      {#if managed && step > 0}<button onclick={() => step--}>{tr("Back")}</button>{/if}
       <span class="spacer"></span>
-      <button onclick={onClose}>Close</button>
+      <button onclick={onClose}>{tr("Close")}</button>
       {#if managed && step < 2}
-        <button class="primary" disabled={step === 0 && !trust} onclick={() => step++}>Next</button>
+        <button class="primary" disabled={step === 0 && !trust} onclick={() => step++}>{tr("Next")}</button>
       {:else if managed && onPublish}
-        <button class="primary" onclick={onPublish}><Icon name="publish" size={14} /> Publish…</button>
+        <button class="primary" onclick={onPublish}><Icon name="publish" size={14} /> {tr("Publish…")}</button>
       {/if}
     </div>
   </div>

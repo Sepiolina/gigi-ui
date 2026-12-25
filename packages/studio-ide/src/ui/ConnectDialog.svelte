@@ -1,4 +1,6 @@
 <script lang="ts" module>
+  import { tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import type { SendStep } from "../model/send.js";
 
   export interface Connected {
@@ -119,7 +121,7 @@
   const sent = $derived<ServerForm>({ ...server, profile: signIn ? server.profile : "" });
   const serverBad = $derived.by(() => {
     const p = serverProblems(sent, view, settingsOf !== null);
-    if (signIn && sent.profile === "") p.profile = "Name the sign-in, such as erp.";
+    if (signIn && sent.profile === "") p.profile = tr("Name the sign-in, such as erp.");
     return p;
   });
   const requestBad = $derived.by((): Record<string, string | undefined> => {
@@ -127,7 +129,7 @@
     const front = editing && address.server !== null ? (api && addressOf(view, api)) : null;
     const wrong = editing
       ? address.server !== null && hit?.api !== api
-        ? `This request belongs to ${picked}. Type its path${front ? `, or an address that starts with ${front}` : ""}.`
+        ? front ? tr("This request belongs to {1}. Type its path, or an address that starts with {2}.", picked, front) : tr("This request belongs to {1}. Type its path.", picked)
         : null
       : sendProblem(typed, api !== null);
     if (wrong) p.path = wrong;
@@ -161,7 +163,7 @@
   /** Anything in the folded part that needs attention opens it. */
   const moreBad = $derived(["name", "headers"].some((k) => requestBad[k]));
 
-  const title = $derived(step === "server" ? (settingsOf ? `Change ${settingsOf}` : "Connect to a server") : editing ? `Change the request “${nameWords(editing)}”` : "Send a request");
+  const title = $derived(step === "server" ? (settingsOf ? tr("Change {1}", settingsOf) : tr("Connect to a server")) : editing ? tr("Change the request “{1}”", nameWords(editing)) : tr("Send a request"));
   const bad = (p: Record<string, string | undefined>, k: string): string | undefined => (tried || touched[k] ? p[k] : undefined);
   const touch = (k: string) => () => (touched[k] = true);
 
@@ -170,7 +172,7 @@
 
   /** Types the app already has, for "what is sent" and "what comes back". */
   function typeOptions(now: Content): { src: string; label: string }[] {
-    const out = view.types.flatMap((t) => [{ src: t.name, label: t.name }, { src: `List<${t.name}>`, label: `List of ${t.name}` }]);
+    const out = view.types.flatMap((t) => [{ src: t.name, label: t.name }, { src: `List<${t.name}>`, label: tr("List of {1}", t.name) }]);
     if (now.kind === "type" && !out.some((o) => o.src === now.src)) out.unshift({ src: now.src, label: typeWords(now.src) });
     return out;
   }
@@ -344,7 +346,7 @@
 
 {#snippet found(t: SampleTypes, verb: string)}
   <div class="sample-found">
-    <p><Icon name="check" size={14} /> <span>{verb} <b>{typeWords(t.typeSrc)}</b>{t.decls.length === 0 && t.fields.length ? ", a type the app already has" : ""}{t.fields.length ? ":" : "."}</span></p>
+    <p><Icon name="check" size={14} /> <span>{verb} <b>{typeWords(t.typeSrc)}</b>{t.decls.length === 0 && t.fields.length ? tr(", a type the app already has") : ""}{t.fields.length ? ":" : "."}</span></p>
     {#if t.fields.length}
       <ul>
         {#each t.fields as f (f.name)}<li><b>{nameWords(f.name)}</b> <span class="muted">{typeWords(f.ty)}</span></li>{/each}
@@ -355,20 +357,20 @@
 {/snippet}
 
 {#snippet values(which: "query" | "headers", label: string, example: string)}
-  {@const what = which === "query" ? "Value" : "Header"}
+  {@const what = which === "query" ? tr("Value") : tr("Header")}
   {@const wrong = bad(requestBad, which)}
   {#if request[which].length}
     <fieldset>
       <legend>{label}</legend>
       {#each request[which] as q, i (i)}
         <div class="query-row">
-          <input aria-label="{what} {i + 1} name on the server" placeholder={example} bind:value={q.name} aria-invalid={wrong !== undefined} aria-describedby="{uid}-{which}" onblur={touch(which)} spellcheck="false" />
-          <select aria-label="{what} {i + 1} kind" bind:value={q.type}>
+          <input aria-label={tr("{1} {2} name on the server", what, i + 1)} placeholder={example} bind:value={q.name} aria-invalid={wrong !== undefined} aria-describedby="{uid}-{which}" onblur={touch(which)} spellcheck="false" />
+          <select aria-label={tr("{1} {2} kind", what, i + 1)} bind:value={q.type}>
             {#each kinds as t (t.src)}<option value={t.src}>{t.label}</option>{/each}
             {#if !kinds.some((t) => t.src === q.type)}<option value={q.type}>{typeWords(q.type)}</option>{/if}
           </select>
-          <label><input type="checkbox" bind:checked={q.optional} /> can be left out</label>
-          <button type="button" class="icon-btn small" aria-label="Remove {what.toLowerCase()} {i + 1}" title="Remove" onclick={() => request[which].splice(i, 1)}><Icon name="close" size={13} /></button>
+          <label><input type="checkbox" bind:checked={q.optional} /> {tr("can be left out")}</label>
+          <button type="button" class="icon-btn small" aria-label={tr("Remove {1} {2}", what.toLowerCase(), i + 1)} title={tr("Remove")} onclick={() => request[which].splice(i, 1)}><Icon name="close" size={13} /></button>
         </div>
       {/each}
       {@render problem(which, wrong)}
@@ -386,8 +388,8 @@
   <fieldset class="content">
     <legend>{label}</legend>
     {#if editing || more || now.kind !== "sample"}
-      <select aria-label="{label}: how" value={now.kind === "type" ? `type:${now.src}` : now.kind} onchange={(e) => setContent(which, e.currentTarget.value)}>
-        <option value="sample">Paste an example</option>
+      <select aria-label={tr("{1}: how", label)} value={now.kind === "type" ? `type:${now.src}` : now.kind} onchange={(e) => setContent(which, e.currentTarget.value)}>
+        <option value="sample">{tr("Paste an example")}</option>
         <option value="none">{noneLabel}</option>
         {#each options as o (o.src)}<option value="type:{o.src}">{o.label}</option>{/each}
       </select>
@@ -398,7 +400,7 @@
         class="mono sample"
         rows={now.text.trim() ? 6 : 3}
         spellcheck="false"
-        aria-label="{label} (JSON)"
+        aria-label={tr("{1} (JSON)", label)}
         placeholder={which === "body" ? '{ "serialNo": "SN-0001", "quantity": 2 }' : '{ "serialNo": "SN-0001", "status": "OK" }'}
         aria-invalid={wrong !== undefined}
         aria-describedby="{uid}-{which}-help{wrong ? ` ${uid}-${which}` : ''}"
@@ -407,7 +409,7 @@
       ></textarea>
       {@render problem(which, wrong)}
       {#if types && parseSample(now.text).ok}{@render found(types, verb)}{:else if !wrong}<p id="{uid}-{which}-help" class="muted small">{help}</p>{/if}
-      {#if which === "answer" && request.method === "GET" && onTry && api}<button type="button" class="link-btn add-value" onclick={tryIt}><Icon name="play" size={12} /> Get one from a test server…</button>{/if}
+      {#if which === "answer" && request.method === "GET" && onTry && api}<button type="button" class="link-btn add-value" onclick={tryIt}><Icon name="play" size={12} /> {tr("Get one from a test server…")}</button>{/if}
     {/if}
   </fieldset>
 {/snippet}
@@ -417,86 +419,86 @@
   <div class="modal connect" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: cancel }} bind:this={dialog} onkeydown={onKeydown}>
     <header>
       <h3 id="{uid}-title">{title}</h3>
-      {#if opened.kind === "server"}<span class="muted small">Step {step === "server" ? 1 : 2} of 2</span>{/if}
+      {#if opened.kind === "server"}<span class="muted small">{tr("Step {1} of {2}", step === "server" ? 1 : 2, 2)}</span>{/if}
     </header>
     <form onsubmit={submit} novalidate>
       {#if step === "server"}
         {#if !settingsOf}
           <label>
-            Name in this app
+            {tr("Name in this app")}
             <input bind:value={server.name} aria-invalid={bad(serverBad, "name") !== undefined} aria-describedby="{uid}-name" onblur={touch("name")} maxlength="40" spellcheck="false" />
           </label>
           {@render problem("name", bad(serverBad, "name"))}
         {/if}
         {#if server.address !== null}
           <label>
-            Address
-            <input bind:value={server.address} placeholder="http://erp.local:8080" aria-invalid={bad(serverBad, "address") !== undefined} aria-describedby="{uid}-address" onblur={touch("address")} spellcheck="false" />
+            {tr("Address")}
+            <input bind:value={server.address} placeholder={tr("http://erp.local:8080")} aria-invalid={bad(serverBad, "address") !== undefined} aria-describedby="{uid}-address" onblur={touch("address")} spellcheck="false" />
           </label>
           {@render problem("address", bad(serverBad, "address"))}
-          <label><input type="checkbox" bind:checked={server.perPc} /> Each PC can use its own address</label>
+          <label><input type="checkbox" bind:checked={server.perPc} /> {tr("Each PC can use its own address")}</label>
         {:else}
-          <p class="muted">The address is worked out in code. Change it in the Code view.</p>
+          <p class="muted">{tr("The address is worked out in code. Change it in the Code view.")}</p>
         {/if}
         {#if server.profile !== null}
-          <label><input type="checkbox" bind:checked={signIn} /> The server asks for a key</label>
+          <label><input type="checkbox" bind:checked={signIn} /> {tr("The server asks for a key")}</label>
           {#if signIn}
             <label>
-              Name of the sign-in
+              {tr("Name of the sign-in")}
               <input bind:value={server.profile} placeholder="erp" aria-invalid={bad(serverBad, "profile") !== undefined} aria-describedby="{uid}-profile {uid}-profile-help" onblur={touch("profile")} spellcheck="false" />
             </label>
             {@render problem("profile", bad(serverBad, "profile"))}
-            <p id="{uid}-profile-help" class="muted small">The key itself is set on each PC and never goes into the app. The Inspector shows what to write there.</p>
+            <p id="{uid}-profile-help" class="muted small">{tr("The key itself is set on each PC and never goes into the app. The Inspector shows what to write there.")}</p>
           {/if}
         {:else}
-          <p class="muted">Sign-in is worked out in code. Change it in the Code view.</p>
+          <p class="muted">{tr("Sign-in is worked out in code. Change it in the Code view.")}</p>
         {/if}
         <fieldset>
-          <legend>If the server is slow</legend>
+          <legend>{tr("If the server is slow")}</legend>
           <div class="wait-row">
             {#if server.timeout !== null}
               <label>
-                Seconds to wait for an answer
+                {tr("Seconds to wait for an answer")}
                 <input inputmode="decimal" bind:value={server.timeout} aria-invalid={bad(serverBad, "timeout") !== undefined} aria-describedby="{uid}-timeout" onblur={touch("timeout")} />
               </label>
             {/if}
             {#if server.retries !== null}
               <label>
-                Times to try again
+                {tr("Times to try again")}
                 <input inputmode="numeric" bind:value={server.retries} aria-invalid={bad(serverBad, "retries") !== undefined} aria-describedby="{uid}-retries" onblur={touch("retries")} />
               </label>
             {/if}
           </div>
           {@render problem("timeout", bad(serverBad, "timeout"))}
           {@render problem("retries", bad(serverBad, "retries"))}
-          {#if server.timeout === null || server.retries === null}<p class="muted small">Some of this is worked out in code. Change it in the Code view.</p>{/if}
+          {#if server.timeout === null || server.retries === null}<p class="muted small">{tr("Some of this is worked out in code. Change it in the Code view.")}</p>{/if}
           {#if wait !== null}
-            <p class="longest-wait">An operator waits at most <b>{waitWords(wait)}</b>.</p>
-            {#if Number(server.retries) > 0}<p class="muted small">Only requests that are safe to send twice are tried again, such as reading.</p>{/if}
+            <p class="longest-wait"><Words text={"An operator waits at most **{1}**."} values={[waitWords(wait)]} /></p>
+            {#if Number(server.retries) > 0}<p class="muted small">{tr("Only requests that are safe to send twice are tried again, such as reading.")}</p>{/if}
           {/if}
         </fieldset>
       {:else}
         {#if onImport && !editing && api}
-          <p class="muted small">Does the server have an OpenAPI file? <button type="button" class="link-btn" onclick={() => onImport(api.name)}>Pick requests from it…</button></p>
+          <p class="muted small">{tr("Does the server have an OpenAPI file?")} <button type="button" class="link-btn" onclick={() => onImport(api.name)}>{tr("Pick requests from it…")}</button></p>
         {/if}
         {#if !editing && view.apis.length}
           <fieldset class="chips">
-            <legend>Which server? <span class="muted">An app can use as many as it needs, all at the same time.</span></legend>
+            <legend>{tr("Which server?")} <span class="muted">{tr("An app can use as many as it needs, all at the same time.")}</span></legend>
             {#each view.apis as a (a.name)}
               <label class:on={api?.name === a.name} title={addressWords(view, a)}><input type="radio" name="{uid}-server" checked={api?.name === a.name} onchange={() => pickServer(a.name)} /> {a.name}</label>
             {/each}
-            <label class:on={!api}><input type="radio" name="{uid}-server" checked={!api} onchange={() => pickServer("")} /> A new server</label>
+            <label class:on={!api}><input type="radio" name="{uid}-server" checked={!api} onchange={() => pickServer("")} /> {tr("A new server")}</label>
           </fieldset>
         {/if}
         <div class="address-row">
           <label>
-            Method
+            {tr("Method")}
             <select value={request.method} onchange={(e) => { request.method = e.currentTarget.value as Method; if (!chosen) request.leaveOut = request.method === "PATCH"; }}>
               {#each METHODS as m (m.id)}<option value={m.id}>{METHOD_WORDS[m.id]}</option>{/each}
             </select>
           </label>
           <label>
-            Address
+            {tr("Address")}
             <input
               class="mono"
               value={typed}
@@ -514,86 +516,86 @@
         </div>
         {@render problem("path", bad(requestBad, "path"))}
         <p id="{uid}-path-help" class="muted small">
-          {#if api && /^https?:/.test(front) && path.startsWith("/")}Asks <code>{front}{path}</code>.
-          {:else if api}Type what comes after the server's address, or paste a whole address.
-          {:else}Paste the address the way the server's makers wrote it down.{/if}
-          {#if api}<button type="button" class="link-btn" onclick={() => changeServer(api.name)}>Change {api.name}'s address or sign-in…</button>{/if}
+          {#if api && /^https?:/.test(front) && path.startsWith("/")}<Words text={"Asks `{1}{2}`."} values={[front, path]} />
+          {:else if api}{tr("Type what comes after the server's address, or paste a whole address.")}
+          {:else}{tr("Paste the address the way the server's makers wrote it down.")}{/if}
+          {#if api}<button type="button" class="link-btn" onclick={() => changeServer(api.name)}>{tr("Change {1}'s address or sign-in…", api.name)}</button>{/if}
         </p>
         {#if part}
-          <p class="suggestion"><span>Is <b>{part.text}</b> different each time?</span> <button type="button" class="btn small" onclick={makeChanging}>Yes, let the event fill it in</button></p>
+          <p class="suggestion"><span><Words text={"Is **{1}** different each time?"} values={[part.text]} /></span> <button type="button" class="btn small" onclick={makeChanging}>{tr("Yes, let the event fill it in")}</button></p>
         {/if}
         {#if making && address.server && !requestBad.path}
           <fieldset class="new-server" transition:fold>
-            <legend>New server</legend>
+            <legend>{tr("New server")}</legend>
             <label>
-              Its name in this app
+              {tr("Its name in this app")}
               <input value={newServerName} aria-invalid={requestBad.server !== undefined} aria-describedby="{uid}-server" oninput={(e) => { server.name = e.currentTarget.value; serverNamed = true; }} maxlength="40" spellcheck="false" />
             </label>
             {@render problem("server", requestBad.server)}
-            <label><input type="checkbox" bind:checked={signIn} /> The server asks for a key or password</label>
-            {#if signIn}<p class="muted small">Each PC has its own, so it never goes into the app. Pick {newServerName} in the outline afterwards to see what to set on a PC.</p>{/if}
+            <label><input type="checkbox" bind:checked={signIn} /> {tr("The server asks for a key or password")}</label>
+            {#if signIn}<p class="muted small">{tr("Each PC has its own, so it never goes into the app. Pick {1} in the outline afterwards to see what to set on a PC.", newServerName)}</p>{/if}
           </fieldset>
         {/if}
 
-        {@render values("query", "Values after ?", "page")}
+        {@render values("query", tr("Values after ?"), "page")}
         {#if hasBody(request.method)}
-          {@render content("body", "Example of what is sent", "Optional. Studio makes a field to fill in for each value.", "Nothing", plan?.body ?? null, "Sends")}
+          {@render content("body", tr("Example of what is sent"), tr("Optional. Studio makes a field to fill in for each value."), tr("Nothing"), plan?.body ?? null, tr("Sends"))}
         {/if}
-        {@render content("answer", "Example answer", "Optional. Paste one real answer to use its values in the app. Preview answers with it too, so replace private data first.", "Nothing, only that it worked", plan?.answer ?? null, "Answers with")}
+        {@render content("answer", tr("Example answer"), tr("Optional. Paste one real answer to use its values in the app. Preview answers with it too, so replace private data first."), tr("Nothing, only that it worked"), plan?.answer ?? null, tr("Answers with"))}
 
         {#if sheet}
           <label>
-            When it worked
+            {tr("When it worked")}
             <select value={thens.some((t) => t.id === thenId) ? thenId : thens[0]!.id} onchange={(e) => (thenId = e.currentTarget.value)}>
               {#each thens as t (t.id)}<option value={t.id}>{t.label}</option>{/each}
             </select>
           </label>
-          {#if kept}<p class="muted small">Makes the value <b>{nameWords(kept.name)}</b> (<code>local.{kept.name}</code>). Show it with a {kept.typeSrc.startsWith("List<") ? "Table" : "Text"} in Layout.</p>{/if}
+          {#if kept}<p class="muted small">{#if kept.typeSrc.startsWith("List<")}<Words text={"Makes the value **{1}** (`local.{2}`). Show it with a Table in Layout."} values={[nameWords(kept.name), kept.name]} />{:else}<Words text={"Makes the value **{1}** (`local.{2}`). Show it with a Text in Layout."} values={[nameWords(kept.name), kept.name]} />{/if}</p>{/if}
         {/if}
 
-        <button type="button" class="link-btn more-toggle" aria-expanded={more} onclick={() => (more = !more)}><Icon name={more ? "chevron-down" : "chevron-right"} size={13} /> More options</button>
+        <button type="button" class="link-btn more-toggle" aria-expanded={more} onclick={() => (more = !more)}><Icon name={more ? "chevron-down" : "chevron-right"} size={13} /> {tr("More options")}</button>
         {#if more}
           <div class="more" transition:fold>
             <label>
-              Name of the request
+              {tr("Name of the request")}
               <input value={full.name} aria-invalid={bad(requestBad, "name") !== undefined} aria-describedby="{uid}-name" onblur={touch("name")} oninput={(e) => { request.name = e.currentTarget.value; named = request.name !== ""; }} maxlength="40" spellcheck="false" />
             </label>
             {@render problem("name", bad(requestBad, "name"))}
             {#each pathNames(path) as p (p)}
               <label class="path-type">
-                <span><b>{nameWords(p)}</b> is</span>
+                <span><Words text={"**{1}** is"} values={[nameWords(p)]} /></span>
                 <select value={request.pathTypes[p] ?? "String"} onchange={(e) => (request.pathTypes[p] = e.currentTarget.value)}>
                   {#each VALUE_TYPES as t (t.src)}<option value={t.src}>{t.label}</option>{/each}
                   {#if request.pathTypes[p] && !VALUE_TYPES.some((t) => t.src === request.pathTypes[p])}<option value={request.pathTypes[p]}>{typeWords(request.pathTypes[p]!)}</option>{/if}
                 </select>
               </label>
             {:else}
-              <p class="muted small">Write a part of the address that changes in braces: <code>/items/{"{serial}"}</code>.</p>
+              <p class="muted small"><Words text={"Write a part of the address that changes in braces: `/items/{serial}`."} /></p>
             {/each}
-            {@render addValue("query", "Add a value after ?")}
-            {@render values("headers", "Values in headers", "If-Match")}
-            {@render addValue("headers", "Add a header")}
+            {@render addValue("query", tr("Add a value after ?"))}
+            {@render values("headers", tr("Values in headers"), "If-Match")}
+            {@render addValue("headers", tr("Add a header"))}
             {#if hasBody(request.method) && !apiLeavesOut && (request.body.kind === "type" || plan?.body)}
               <div class="with-help">
-                <label><input type="checkbox" checked={request.leaveOut} onchange={(e) => { request.leaveOut = e.currentTarget.checked; chosen = true; }} /> Leave out empty fields</label>
-                <HelpTip topic="leaving out empty fields" text="A field without a value is not sent at all. Most servers then keep what they have. Without this, the app sends null, which many servers read as “clear it”." />
+                <label><input type="checkbox" checked={request.leaveOut} onchange={(e) => { request.leaveOut = e.currentTarget.checked; chosen = true; }} /> {tr("Leave out empty fields")}</label>
+                <HelpTip topic={tr("leaving out empty fields")} text={tr("A field without a value is not sent at all. Most servers then keep what they have. Without this, the app sends null, which many servers read as “clear it”.")} />
               </div>
             {/if}
             {#if request.method === "POST" || request.method === "PATCH"}
               <div class="with-help">
-                <label><input type="checkbox" bind:checked={request.twice} /> Safe to send twice</label>
-                <HelpTip topic="safe to send twice" text="Turn this on only if the server ignores a repeat of the same request. A failed try is then sent again." />
+                <label><input type="checkbox" bind:checked={request.twice} /> {tr("Safe to send twice")}</label>
+                <HelpTip topic={tr("safe to send twice")} text={tr("Turn this on only if the server ignores a repeat of the same request. A failed try is then sent again.")} />
               </div>
             {/if}
-            {#if wait !== null}<p class="longest-wait">An operator waits at most <b>{waitWords(wait)}</b> for this.</p>{/if}
+            {#if wait !== null}<p class="longest-wait"><Words text={"An operator waits at most **{1}** for this."} values={[waitWords(wait)]} /></p>{/if}
           </div>
         {/if}
       {/if}
       {#if error}<p class="field-error" role="alert">{error}</p>{/if}
       <div class="actions">
-        <button type="button" onclick={cancel}>{step === "server" && settingsOf && opened.kind !== "settings" ? "Back" : added ? "Later" : "Cancel"}</button>
+        <button type="button" onclick={cancel}>{step === "server" && settingsOf && opened.kind !== "settings" ? tr("Back") : added ? tr("Later") : tr("Cancel")}</button>
         <button type="submit" class="primary" disabled={busy}>
-          {step === "server" ? (settingsOf ? "Save" : "Next: a request") : editing ? "Save" : sheet ? "Add to the event" : "Add request"}
+          {step === "server" ? (settingsOf ? tr("Save") : tr("Next: a request")) : editing ? tr("Save") : sheet ? tr("Add to the event") : tr("Add request")}
         </button>
       </div>
     </form>

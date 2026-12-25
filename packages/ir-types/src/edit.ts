@@ -46,6 +46,7 @@ export interface WasmEditEngine {
   docs(uri: string, file: string, mocks: string, tests: string, style?: string): string | undefined;
   read_tests(text: string): string;
   explain(code: string): string | undefined;
+  set_texts(textsJson: string): void;
 }
 
 /** Texts of the files next to an app that its docs use. */
@@ -162,6 +163,14 @@ export class EditEngine {
   /** The tests in the text of `<app>.tests.json`, and what is wrong with the file (A-66). */
   readTests(text: string): AppTests {
     return JSON.parse(this.raw.read_tests(text)) as AppTests;
+  }
+
+  /**
+   * Words events, diagrams and test steps with these translations from now on (A-69); none is
+   * English. {@link applyText} without edits gives a snapshot with the new words.
+   */
+  setTexts(texts: Readonly<Record<string, string>>): void {
+    this.raw.set_texts(JSON.stringify(texts));
   }
 }
 

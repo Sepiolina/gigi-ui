@@ -1,5 +1,7 @@
 <script lang="ts">
   /** Picks a PDF or picture for a setting: one from the app's folder, or a new one (A-56). */
+  import { errorText, tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { assetPath } from "@gembarq/runtime-svelte";
   import { ASSET_WORDS, isAssetKind, sizeWords, type AssetKind } from "../model/assets.js";
   import { plainWords, wordsSrc } from "../model/starters.js";
@@ -47,7 +49,7 @@
     try {
       pick(await shelf.add(kind, file));
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     } finally {
       busy = false;
       if (input) input.value = "";
@@ -61,10 +63,10 @@
       {#snippet button()}<Icon name={kind === "pdf" ? "log" : "image"} size={14} /><span class="asset-name">{now ? now.split("/").pop() : `${words.pick}…`}</span>{/snippet}
       <p class="asset-title">{words.pick}</p>
       {#if shelf.files === null}
-        <p class="muted">Files can't be added here. Open the app in the desktop Studio.</p>
+        <p class="muted">{tr("Files can't be added here. Open the app in the desktop Studio.")}</p>
       {:else}
         {#if files.length > 0}
-          <ul class="asset-list" aria-label="Files in this app">
+          <ul class="asset-list" aria-label={tr("Files in this app")}>
             {#each files as f (f.path)}
               <li>
                 <button type="button" class="asset-item" aria-pressed={f.path === now} onclick={() => pick(f.path)}>
@@ -74,14 +76,14 @@
             {/each}
           </ul>
         {:else}
-          <p class="muted">This app has no {words.one} yet.</p>
+          <p class="muted">{tr("This app has no {1} yet.", words.one)}</p>
         {/if}
-        <button type="button" class="btn primary" disabled={busy} onclick={() => input?.click()}><Icon name="plus" size={14} /> {busy ? "Adding…" : `Add a ${words.one} from this computer…`}</button>
-        <p class="muted asset-note">It is copied into the app's <b>assets</b> folder and packed with the app.</p>
+        <button type="button" class="btn primary" disabled={busy} onclick={() => input?.click()}><Icon name="plus" size={14} /> {busy ? tr("Adding…") : tr("Add a {1} from this computer…", words.one)}</button>
+        <p class="muted asset-note"><Words text="It is copied into the app's **assets** folder and packed with the app." /></p>
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
-      <input bind:this={input} type="file" accept={words.accept} aria-label="{words.one} file" hidden onchange={(e) => void add(e.currentTarget.files?.[0])} />
+      <input bind:this={input} type="file" accept={words.accept} aria-label={tr("{1} file", words.one)} hidden onchange={(e) => void add(e.currentTarget.files?.[0])} />
     </PopButton>
-    {#if missing && !short}<small class="asset-missing" role="status">{now} is not in the app's assets folder.</small>{/if}
+    {#if missing && !short}<small class="asset-missing" role="status">{tr("{1} is not in the app's assets folder.", now ?? "")}</small>{/if}
   </span>
 {/if}

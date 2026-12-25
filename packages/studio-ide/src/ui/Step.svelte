@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import type { Snippet } from "svelte";
   import { wordParts, type WordPart } from "../model/catalog.js";
   import type { FieldPlace } from "../model/complete.js";
-  import type { SheetCtx } from "./sheet-ctx.js";
+  import { STEP_NAMES, type SheetCtx } from "./sheet-ctx.js";
   import StepEditor, { type StepKind } from "./StepEditor.svelte";
 
   /** A trigger, condition or action in the sheet, or the button that adds one, with its panel. */
@@ -29,7 +30,7 @@
   let { ctx, what, value = "", display = null, title, help, topic, place, onCommit, open = $bindable(false), class: cls = "", label, children }: Props = $props();
   let button = $state<HTMLButtonElement | undefined>(undefined);
   const parts = $derived(typeof display === "string" ? wordParts(display) : display);
-  const name = $derived(label ?? `${what[0]!.toUpperCase()}${what.slice(1)}`);
+  const name = $derived(label ?? STEP_NAMES[what]);
 
   $effect(() => {
     if (!open) return;
@@ -61,7 +62,7 @@
       aria-label="{name}: {value.split("\n")[0]}"
       aria-haspopup="dialog"
       aria-expanded={open}
-      title={ctx.readOnly ? value : `${value.split("\n")[0]} · click to change`}
+      title={ctx.readOnly ? value : tr("{1} · click to change", value.split("\n")[0] ?? "")}
       onclick={() => (open = !open)}
     >{#if parts?.length}{#each parts as p, i (i)}{#if p.value}<b class="val">{p.text}</b>{:else}{p.text}{/if}{/each}{:else}{value}{/if}</button>
   {/if}

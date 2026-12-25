@@ -25,6 +25,7 @@ mod how_to_use;
 pub mod languages;
 mod ops;
 pub mod path;
+mod say;
 mod snippet;
 pub mod symbols;
 pub mod text;
@@ -41,6 +42,7 @@ pub use crate::app_tests::{AppTest, AppTests, TestStep, TestStepKind, read_tests
 pub use crate::diagram::{Diagram, DiagramRef};
 pub use crate::engine::Engine;
 pub use crate::flow::{FlowModel, flow_model};
+pub use crate::say::Texts;
 pub use crate::text::{OffsetEncoding, TextEdit, apply_edits, invert_edits};
 pub use crate::view::ViewModel;
 

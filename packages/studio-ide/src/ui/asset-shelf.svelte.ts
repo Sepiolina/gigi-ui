@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import { getContext, setContext } from "svelte";
 import type { AssetFile, StudioHost } from "../host.js";
 import { addAssetFile, type AssetKind } from "../model/assets.js";
@@ -28,7 +29,7 @@ export class AssetShelf {
   /** Adds a picked file; resolves to its path in the folder. Rejects with a plain sentence. */
   async add(kind: AssetKind, file: File): Promise<string> {
     const app = this.app();
-    if (!app) throw new Error("Open an app first.");
+    if (!app) throw new Error(tr("Open an app first."));
     const path = await addAssetFile(app.host, app.path, kind, file.name, new Uint8Array(await file.arrayBuffer()));
     await this.refresh();
     return path;

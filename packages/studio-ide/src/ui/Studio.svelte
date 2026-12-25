@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { errorText, message, studioLanguage, tr, type Catalog } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import Messages from "./Messages.svelte";
   import { rise } from "./motion.js";
   import { tips } from "./tips.js";
@@ -56,6 +58,7 @@
   import Timeline from "./Timeline.svelte";
   import Icon from "./Icon.svelte";
   import { historyKeyOf, isTextEntry } from "./keys.js";
+  import { shownTexts } from "./language.svelte.js";
   import { loadAccent, loadTheme, resolveTheme, saveAccent, saveTheme, systemTheme, type Accent, type Theme, type ThemePref } from "./theme.js";
   import type { LogRow, TraceRow } from "../preview/session.js";
   import type { RanSteps } from "../model/ran.js";
@@ -202,8 +205,8 @@
     const d = recovery;
     if (!d || !store) return;
     recovery = null;
-    await store.replaceText(d.text, "Restore unsaved changes");
-    notice = { kind: "info", text: `Restored unsaved changes to ${d.name}. Undo takes them back out.` };
+    await store.replaceText(d.text, tr("Restore unsaved changes"));
+    notice = { kind: "info", text: tr("Restored unsaved changes to {1}. Undo takes them back out.", d.name) };
   }
 
   function discardDraft(): void {
@@ -267,6 +270,16 @@
     mq.addEventListener?.("change", on);
     return () => mq.removeEventListener?.("change", on);
   });
+  // The engine words events, conditions and diagrams, so it needs the language too (A-69). It
+  // answers in order: a document opened after this has its words in the new language at once.
+  let engineTexts: Catalog | null = null;
+  $effect.pre(() => {
+    const texts = shownTexts();
+    if (texts === engineTexts || (engineTexts === null && studioLanguage() === "en")) return;
+    engineTexts = texts;
+    void engine.setTexts(texts);
+    untrack(() => store?.reword());
+  });
   let win = $state.raw<WindowState>(UNKNOWN_WINDOW);
   $effect(() => frame?.watch((s) => (win = s)));
   function overTopBar(e: MouseEvent): boolean {
@@ -328,7 +341,8 @@
       layout.bottomOpen = false;
     } else {
       if (tab === "timeline") layout.bottomTab = "code";
-      if (bottomBeforePreview !== null) layout.bottomOpen = bottomBeforePreview;
+      // Code is the panel itself, so going there from the preview keeps it open.
+      if (bottomBeforePreview !== null && !layout.codeOnly) layout.bottomOpen = bottomBeforePreview;
       bottomBeforePreview = null;
     }
   });
@@ -416,17 +430,17 @@
     let why = "";
     try {
       const next = withMockAnswer((await docHost.readCompanion?.(file.path, name)) ?? null, key, value);
-      if (next === null) why = `${name} has errors. Fix them in Preview`;
+      if (next === null) why = tr("{1} has errors. Fix them in Preview", name);
       else {
         const res = docHost.writeCompanion ? await docHost.writeCompanion(file.path, name, next) : null;
         if (res?.ok) saved = next;
-        else why = "Studio can't write files next to this one here";
+        else why = tr("Studio can't write files next to this one here");
       }
     } catch (e) {
-      why = e instanceof Error ? e.message : String(e);
+      why = errorText(e);
     }
     previewPane?.mocksChanged((t) => withMockAnswer(t, key, value), saved);
-    if (saved === null) notice = { kind: "info", text: `Your example was read, but not kept as Preview's answer: ${why}. Preview makes up an answer instead.` };
+    if (saved === null) notice = { kind: "info", text: tr("Your example was read, but not kept as Preview's answer: {1}. Preview makes up an answer instead.", why) };
   }
 
   // --- Test servers (A-52) ----------------------------------------------------------------------
@@ -438,7 +452,7 @@
 
   function openTool(t: ConnectionTool): void {
     if (t.kind === "import") importing = t.api;
-    else if (untitled) notice = { kind: "info", text: "Save the app first. A test server belongs to the app's file." };
+    else if (untitled) notice = { kind: "info", text: tr("Save the app first. A test server belongs to the app's file.") };
     else {
       const endpoint = t.kind === "try" ? view?.apis.find((a) => a.name === t.api)?.endpoints.find((e) => e.name === t.endpoint) : undefined;
       testing = { api: t.api, ...(endpoint ? { endpoint } : {}) };
@@ -490,16 +504,16 @@
   }
 
   async function saveRecorded(call: RecordedCall, scenario: string, match: Readonly<Record<string, string>>): Promise<string | null> {
-    if (!file) return "The app was closed.";
+    if (!file) return tr("The app was closed.");
     const name = mocksFileName(file.name);
-    if (!docHost.writeCompanion) return "Studio can't write files next to this one here.";
+    if (!docHost.writeCompanion) return tr("Studio can't write files next to this one here.");
     const change = (t: string): string | null => withRecorded(t, scenario, call, match);
     const next = change((await docHost.readCompanion?.(file.path, name)) ?? "");
-    if (next === null) return `${name} has errors. Fix them in Preview first.`;
+    if (next === null) return tr("{1} has errors. Fix them in Preview first.", name);
     const res = await docHost.writeCompanion(file.path, name, next);
-    if (!res.ok) return res.conflict ? `${name} changed on disk.` : res.message;
+    if (!res.ok) return res.conflict ? tr("{1} changed on disk.", name) : message(res.message);
     previewPane?.mocksChanged(change, next, true);
-    notice = { kind: "info", text: `Saved in ${name}.` };
+    notice = { kind: "info", text: tr("Saved in {1}.", name) };
     return null;
   }
 
@@ -519,7 +533,7 @@
     if (!at || !place || !piece) return;
     const made = copyPiece(piece, now, at);
     const index = place.index + 1;
-    const err = await s.asOneStep("Copy a piece", async () => {
+    const err = await s.asOneStep(tr("Copy a piece"), async () => {
       let e = await run({ kind: "insert_widget", parent: place.parent?.node ?? at.layout ?? at.node, index, widget: made.widget });
       for (const field of made.fields) e ??= await run({ kind: "upsert_state_field", scope: { station }, field });
       return e;
@@ -535,7 +549,7 @@
 
   async function removeNode(node: NodeRef, what: string): Promise<void> {
     const err = await run({ kind: "delete_node", node });
-    notice = err ? { kind: "error", text: err } : { kind: "info", text: `Deleted ${what}.`, undo: () => void store?.undo() };
+    notice = err ? { kind: "error", text: err } : { kind: "info", text: tr("Deleted {1}.", what), undo: () => void store?.undo() };
   }
 
   async function edit(cmd: EditCommand): Promise<void> {
@@ -711,10 +725,10 @@
     },
     askHelper: (d) => {
       const at = view ? eventAt(view, d.span.from) : null;
-      if (at) openHelper(at.event.span, at.station, `on ${at.event.triggerSrc}`, `Fix this problem: ${d.message}`);
+      if (at) openHelper(at.event.span, at.station, `on ${at.event.triggerSrc}`, tr("Fix this problem: {1}", d.message));
     },
   });
-  const title = $derived(`${dirty ? "● " : ""}${file?.name ?? "Untitled"} — Gembarq Studio`);
+  const title = $derived(`${dirty ? "● " : ""}${file?.name ?? tr("Untitled")} — Gembarq Studio`);
 
   $effect(() => {
     onTitle?.(title);
@@ -792,12 +806,14 @@
   $effect(() => {
     const s = store;
     const el = editorHost;
+    // Its own words are read once, so another language gets a new editor.
+    void studioLanguage();
     if (!s || !el) return;
     const tv = createTextView({
       parent: el,
       store: s,
       onCursor: (at) => void followCursor(s, at),
-      onError: (m) => (notice = { kind: "error", text: m }),
+      onError: (m) => (notice = { kind: "error", text: message(m) }),
     });
     textView = tv;
     return () => {
@@ -906,14 +922,14 @@
   }
 
   async function run(cmd: EditCommand): Promise<string | null> {
-    if (!store) return "No document is open";
+    if (!store) return tr("No document is open");
     // Panes may hold node refs in reactive state; the worker needs plain objects.
     const res = await store.command($state.snapshot(cmd) as EditCommand);
     if (res.ok) {
       notice = null;
       return null;
     }
-    return res.reason === "stale_version" ? "The text changed meanwhile; try again." : res.message;
+    return res.reason === "stale_version" ? tr("The text changed meanwhile; try again.") : message(res.message);
   }
 
   async function onFix(d: DiagnosticView, i: number): Promise<void> {
@@ -930,51 +946,51 @@
   // --- Files ------------------------------------------------------------------------------
 
   async function doOpen(): Promise<void> {
-    if (!(await confirmLeave("open another file"))) return;
+    if (!(await confirmLeave(tr("open another file")))) return;
     const f = await host.openDialog();
     if (f) await open(f);
   }
 
   /** A blank one-station app, not saved yet (A-33). */
   async function newBlank(name = "New App"): Promise<void> {
-    if (!(await confirmLeave("start a new app"))) return;
+    if (!(await confirmLeave(tr("start a new app")))) return;
     newProjectOpen = false;
     await open({ path: "", name: `${projectSlug(name) || "new-app"}.gembarq`, text: newAppSource(name) });
   }
 
   /** New project folder (A-33). Resolves to an error message for the dialog, or `null`. */
   async function createProject(name: string, aiGuide: boolean): Promise<string | null> {
-    if (!host.createProject) return "This host cannot create folders.";
-    if (!(await confirmLeave("create a project"))) return null;
+    if (!host.createProject) return tr("This host cannot create folders.");
+    if (!(await confirmLeave(tr("create a project")))) return null;
     const sc = scaffoldProject(name, { aiGuide });
     try {
       const f = await host.createProject({ folder: sc.folder, files: sc.files, main: sc.main });
       if (!f) return null;
       newProjectOpen = false;
       await open(f);
-      notice = { kind: "info", text: `Created the project folder ${sc.folder}. Run git init there to version it.` };
+      notice = { kind: "info", text: tr("Created the project folder {1}. Run git init there to version it.", sc.folder) };
       return null;
     } catch (e) {
-      return e instanceof Error ? e.message : String(e);
+      return errorText(e);
     }
   }
 
   async function openExample(ex: StudioExample): Promise<void> {
-    if (!(await confirmLeave("open an example"))) return;
+    if (!(await confirmLeave(tr("open an example")))) return;
     const { source, mocks, tests, assets } = await ex.load();
     const name = `${ex.id}.gembarq`;
     await open({ path: "", name, text: source }, { ...(mocks ? { [mocksFileName(name)]: mocks } : {}), ...(tests ? { [testsFileName(name)]: tests } : {}) }, assets);
-    notice = { kind: "info", text: `${ex.title} is open as a copy. Save keeps it as your own file.` };
+    notice = { kind: "info", text: tr("{1} is open as a copy. Save keeps it as your own file.", ex.title) };
   }
 
   async function openRecent(r: RecentFile): Promise<void> {
     if (!host.openPath) return;
-    if (!(await confirmLeave("open another file"))) return;
+    if (!(await confirmLeave(tr("open another file")))) return;
     try {
       await open(await host.openPath(r.path));
     } catch {
       forgetRecent(r.path);
-      notice = { kind: "error", text: `${r.name} is no longer at ${r.path}. It was removed from Recent.` };
+      notice = { kind: "error", text: tr("{1} is no longer at {2}. It was removed from Recent.", r.name, r.path) };
     }
   }
 
@@ -1024,14 +1040,14 @@
       s.markSaved(text);
       file = { ...file, text, hash: res.hash };
       conflict = null;
-      notice = { kind: "info", text: `Saved ${file.name}` };
+      notice = { kind: "info", text: tr("Saved {1}", file.name) };
       return true;
     }
     if (res.conflict) {
       conflict = { text: res.diskText, hash: res.diskHash };
-      notice = { kind: "error", text: `${file.name} changed on disk. Reload it or keep your version.` };
+      notice = { kind: "error", text: tr("{1} changed on disk. Reload it or keep your version.", file.name) };
     } else {
-      notice = { kind: "error", text: `Could not save: ${res.message}` };
+      notice = { kind: "error", text: tr("Could not save: {1}", message(res.message)) };
     }
     return false;
   }
@@ -1051,15 +1067,15 @@
       const mocks = (await host.readCompanion?.(f.path, mocksFileName(f.name))) ?? undefined;
       const tests = (await host.readCompanion?.(f.path, testsFileName(f.name))) ?? undefined;
       if (snapshot?.diagnostics.some((d) => d.code === "syntax")) {
-        notice = { kind: "error", text: "Fix the syntax errors first, then export the docs again." };
+        notice = { kind: "error", text: tr("Fix the syntax errors first, then export the docs again.") };
         return;
       }
       const pages = await s.client.docs(s.uri, f.name, { mocks, tests }, diagramStyle);
       if (!pages) return;
       const dir = await host.writeDocs(f.path, pages);
-      notice = { kind: "info", text: `Wrote ${pages.length} docs pages to ${dir}. Commit them with the source.` };
+      notice = { kind: "info", text: tr("Wrote {1} docs pages to {2}. Commit them with the source.", pages.length, dir) };
     } catch (e) {
-      notice = { kind: "error", text: `Could not write the docs: ${e instanceof Error ? e.message : String(e)}` };
+      notice = { kind: "error", text: tr("Could not write the docs: {1}", errorText(e)) };
     }
   }
 
@@ -1087,7 +1103,7 @@
     scratch = new Map();
     const lost = wasUntitled ? await saveScratchAssets(f.path) : [];
     void shelf.refresh();
-    notice = lost.length > 0 ? { kind: "error", text: `Saved ${f.name}, but not its files: ${lost.join("; ")}` } : { kind: "info", text: `Saved ${f.name}` };
+    notice = lost.length > 0 ? { kind: "error", text: tr("Saved {1}, but not its files: {2}", f.name, lost.join("; ")) } : { kind: "info", text: tr("Saved {1}", f.name) };
     return true;
   }
 
@@ -1099,10 +1115,10 @@
       // A file of that name in the folder stays; it is most likely the same one.
       if (there.some((f) => f.path === name)) continue;
       try {
-        if (!host.addAsset) throw new Error("files can't be added here");
+        if (!host.addAsset) throw new Error(tr("files can't be added here"));
         await host.addAsset(path, name, bytes);
       } catch (e) {
-        lost.push(`${name} (${e instanceof Error ? e.message : String(e)})`);
+        lost.push(`${name} (${errorText(e)})`);
       }
     }
     scratchAssets = new Map();
@@ -1116,7 +1132,7 @@
     if (change.text === s.savedText) return;
     if (s.dirty) {
       conflict = change;
-      notice = { kind: "error", text: `${file.name} changed on disk while you have unsaved changes.` };
+      notice = { kind: "error", text: tr("{1} changed on disk while you have unsaved changes.", file.name) };
       return;
     }
     await reloadFrom(change);
@@ -1131,7 +1147,7 @@
     file = { ...file, text: change.text, hash: change.hash };
     conflict = null;
     if (next !== undefined) textView?.setCursor(next);
-    notice = { kind: "info", text: `Reloaded ${file.name} from disk` };
+    notice = { kind: "info", text: tr("Reloaded {1} from disk", file.name) };
   }
 
   function keepMine(): void {
@@ -1184,8 +1200,8 @@
   }
 
   async function applyHelper(text: string): Promise<string | null> {
-    if (!store || !helper) return "The file is closed.";
-    if (store.text !== helper.text) return "The file changed while the helper worked. Ask again.";
+    if (!store || !helper) return tr("The file is closed.");
+    if (store.text !== helper.text) return tr("The file changed while the helper worked. Ask again.");
     await store.replaceText(text, "Helper");
     return null;
   }
@@ -1267,10 +1283,10 @@
 
   /** A new app that opens on a ready-made screen. */
   async function newFromTemplate(t: ScreenTemplate): Promise<void> {
-    if (!(await confirmLeave("start a new app"))) return;
-    await open({ path: "", name: `${projectSlug(t.title)}.gembarq`, text: starterAppSource(t) });
+    if (!(await confirmLeave(tr("start a new app")))) return;
+    await open({ path: "", name: `${projectSlug(t.app)}.gembarq`, text: starterAppSource(t) });
     pane = "layout";
-    notice = { kind: "info", text: `${t.title} is ready. Open Preview to try it, or click anything on the screen to change it.` };
+    notice = { kind: "info", text: tr("{1} is ready. Open Preview to try it, or click anything on the screen to change it.", t.title) };
   }
 
   /** Puts a ready-made screen in the place of the blank one being shown. */
@@ -1279,7 +1295,7 @@
     const station = view?.stations.find((x) => x.name === shownStation);
     if (!s || !view || !station || readOnly) return;
     await s.settled();
-    await s.replaceText(fillScreen(s.text, view, station, t), `Fill the screen with ${t.title}`);
+    await s.replaceText(fillScreen(s.text, view, station, t), tr("Fill the screen with {1}", t.title));
   }
 
   /**
@@ -1297,12 +1313,12 @@
     const isNew = !found;
     if (!found) {
       let name = w.id ?? null;
-      const err = await s.asOneStep(`Add what happens ${main.label.replace("…", "").toLowerCase()}`, async () => {
+      const err = await s.asOneStep(tr("Add what happens {1}", main.label.replace("…", "").toLowerCase()), async () => {
         const st = now();
-        if (!st) return "This screen is gone.";
+        if (!st) return tr("This screen is gone.");
         if (!name) {
           name = pieceName(w.kind, s.snapshot.view, st) ?? w.kind.toLowerCase();
-          await s.replaceText(withPieceName(s.text, w, name), "Name it");
+          await s.replaceText(withPieceName(s.text, w, name), tr("Name it"));
         }
         return run({ kind: "insert_event", scope: { station: at }, index: st.events.length, event: { triggerSrc: `${name}.${main.trigger}${main.binders}`, body: [] } });
       });
@@ -1337,13 +1353,13 @@
   function runGuideAction(a: GuideAction): void {
     const needDoc = (): boolean => {
       if (store) return true;
-      notice = { kind: "info", text: "Open or create an app first." };
+      notice = { kind: "info", text: tr("Open or create an app first.") };
       return false;
     };
     if (a.startsWith("example:")) {
       const ex = examples.find((x) => x.id === a.slice("example:".length));
       if (ex) void openExample(ex);
-      else notice = { kind: "info", text: "That example is not available here." };
+      else notice = { kind: "info", text: tr("That example is not available here.") };
       return;
     }
     switch (a) {
@@ -1352,7 +1368,7 @@
         break;
       case "add-screen":
         if (needDoc()) {
-          if (readOnly) notice = { kind: "error", text: "Fix the errors in Problems first." };
+          if (readOnly) notice = { kind: "error", text: tr("Fix the errors in Problems first.") };
           else templatesOpen = true;
         }
         break;
@@ -1392,11 +1408,11 @@
     if (!s || !view || readOnly) return;
     await s.settled();
     const { source, station } = instantiate(t, view);
-    await s.replaceText(appendTemplate(s.text, source), `Add ${t.title}`);
+    await s.replaceText(appendTemplate(s.text, source), tr("Add {1}", t.title));
     canvasStation = station;
     sheetScope = `station:${station}`;
     showPane("layout");
-    notice = { kind: "info", text: `Added the ${station} screen (${t.title}).` };
+    notice = { kind: "info", text: tr("Added the {1} screen ({2}).", station, t.title) };
   }
 
   /** The checklist's Bump button: one undoable edit of the app header (A-33). */
@@ -1406,13 +1422,13 @@
     if (!s || !app) return;
     await s.settled();
     const next = withVersion(s.text, app.span.from, version);
-    if (next === null) notice = { kind: "error", text: "Could not find the version in the app header." };
-    else await s.replaceText(next, `Version ${version}`);
+    if (next === null) notice = { kind: "error", text: tr("Could not find the version in the app header.") };
+    else await s.replaceText(next, tr("Version {1}", version));
   }
 
   async function format(): Promise<void> {
     const res = await store?.format();
-    if (res && !res.ok) notice = { kind: "error", text: res.message };
+    if (res && !res.ok) notice = { kind: "error", text: message(res.message) };
   }
 
   function onKeydown(e: KeyboardEvent): void {
@@ -1465,7 +1481,7 @@
     open,
     save,
     select: (p) => pick(p),
-    confirmClose: () => confirmLeave("close Studio"),
+    confirmClose: () => confirmLeave(tr("close Studio")),
   };
 
   async function start(): Promise<void> {
@@ -1473,7 +1489,7 @@
       const f = await host.initialFile();
       if (f) await open(f);
     } catch (e) {
-      notice = { kind: "error", text: `Could not open file: ${e instanceof Error ? e.message : String(e)}` };
+      notice = { kind: "error", text: tr("Could not open file: {1}", errorText(e)) };
     }
     onReady?.(api);
   }
@@ -1553,20 +1569,20 @@
     {#if conflict}
       <div class="message warn" role="alert" transition:rise>
         <Icon name="warning" />
-        <span class="message-text">{file?.name} changed on disk.</span>
-        <button class="btn small" onclick={() => conflict && reloadFrom(conflict)}>Reload (discard my changes)</button>
-        <button class="btn small" onclick={keepMine}>Keep mine</button>
+        <span class="message-text">{tr("{1} changed on disk.", file?.name ?? "")}</span>
+        <button class="btn small" onclick={() => conflict && reloadFrom(conflict)}>{tr("Reload (discard my changes)")}</button>
+        <button class="btn small" onclick={keepMine}>{tr("Keep mine")}</button>
       </div>
     {/if}
     {#if recovery && store}
       <div class="message info recovery" role="alert" transition:rise>
         <Icon name="info" />
         <span class="message-text">
-          Unsaved changes to <b>{recovery.name}</b> from {whenLabel(recovery.at)} were kept when Studio closed.
-          {#if file && recovery.baseText !== file.text}The file has changed on disk since then.{/if}
+          <Words text={"Unsaved changes to **{1}** from {2} were kept when Studio closed."} values={[recovery.name, whenLabel(recovery.at)]} />
+          {#if file && recovery.baseText !== file.text}{tr("The file has changed on disk since then.")}{/if}
         </span>
-        <button class="btn small primary" onclick={restoreDraft}>Restore</button>
-        <button class="btn small" onclick={discardDraft}>Discard</button>
+        <button class="btn small primary" onclick={restoreDraft}>{tr("Restore")}</button>
+        <button class="btn small" onclick={discardDraft}>{tr("Discard")}</button>
       </div>
     {/if}
   </Messages>
@@ -1581,43 +1597,43 @@
       style:--left-w="{layout.leftOpen ? panel.left : 0}px"
       style:--right-w="{inspectorShown ? panel.right : 0}px"
     >
-      <nav class="activity-bar" aria-label="Panels">
+      <nav class="activity-bar" aria-label={tr("Panels")}>
         <button
           class="activity"
           class:on={layout.leftOpen}
           aria-pressed={layout.leftOpen}
-          aria-label="Outline"
-          title="Outline (Ctrl+B)"
+          aria-label={tr("Outline")}
+          title={tr("Outline (Ctrl+B)")}
           onclick={() => setLayout({ ...layout, leftOpen: !layout.leftOpen })}><Icon name="outline" size={18} /></button>
         <button
           class="activity"
           class:on={layout.bottomOpen && bottomTab === "problems"}
           aria-pressed={layout.bottomOpen && bottomTab === "problems"}
-          aria-label="Show problems"
-          title="Problems"
+          aria-label={tr("Show problems")}
+          title={tr("Problems")}
           onclick={() => openTab("problems", true)}><Icon name="problems" size={18} />{#if errorCount > 0}<span class="activity-badge">{errorCount}</span>{/if}</button>
         <span class="spacer"></span>
         <button
           class="activity"
           class:on={inspectorShown}
           aria-pressed={inspectorShown}
-          aria-label="Inspector"
-          title="Inspector (Ctrl+Alt+B). It also opens when you pick something."
+          aria-label={tr("Inspector")}
+          title={tr("Inspector (Ctrl+Alt+B). It also opens when you pick something.")}
           disabled={previewing}
           onclick={() => showInspector(!inspectorShown)}><Icon name="inspector" size={18} /></button>
       </nav>
       <div class="side left" hidden={!layout.leftOpen}>
         <div class="panel-header">
           {#if pane === "layout" && !codeOnly}
-            <div class="left-tabs" role="tablist" aria-label="Left column">
-              <button role="tab" aria-selected={!widgetsShown} class:active={!widgetsShown} onclick={() => setLayout({ ...layout, leftTab: "outline" })}>Outline</button>
-              <button role="tab" aria-selected={widgetsShown} class:active={widgetsShown} onclick={() => setLayout({ ...layout, leftTab: "widgets" })}>Widgets</button>
+            <div class="left-tabs" role="tablist" aria-label={tr("Left column")}>
+              <button role="tab" aria-selected={!widgetsShown} class:active={!widgetsShown} onclick={() => setLayout({ ...layout, leftTab: "outline" })}>{tr("Outline")}</button>
+              <button role="tab" aria-selected={widgetsShown} class:active={widgetsShown} onclick={() => setLayout({ ...layout, leftTab: "widgets" })}>{tr("Widgets")}</button>
             </div>
           {:else}
-            <h2 class="panel-title">Outline</h2>
+            <h2 class="panel-title">{tr("Outline")}</h2>
           {/if}
           <span class="spacer"></span>
-          <button class="icon-btn small" aria-label="Hide outline" title="Hide the left column (Ctrl+B)" onclick={() => setLayout({ ...layout, leftOpen: false })}><Icon name="panel-left" size={14} /></button>
+          <button class="icon-btn small" aria-label={tr("Hide outline")} title={tr("Hide the left column (Ctrl+B)")} onclick={() => setLayout({ ...layout, leftOpen: false })}><Icon name="panel-left" size={14} /></button>
         </div>
         {#if widgetsShown}
           <WidgetPalette handlers={paletteHandlers} />
@@ -1630,7 +1646,7 @@
           class="resize-x right-edge"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize outline"
+          aria-label={tr("Resize outline")}
           aria-valuenow={panel.left}
           aria-valuemin={LIMITS.left.min}
           aria-valuemax={LIMITS.left.max}
@@ -1677,9 +1693,9 @@
             {:else}
               <div class="empty-state small">
                 <span class="empty-icon" aria-hidden="true"><Icon name="station" size={28} /></span>
-                <p class="empty-title">No stations yet</p>
-                <p class="muted canvas-empty">Start from a working screen, or write one in the code view.</p>
-                <button class="btn primary" disabled={readOnly} onclick={() => (templatesOpen = true)}><Icon name="plus" size={14} /> Add a screen…</button>
+                <p class="empty-title">{tr("No stations yet")}</p>
+                <p class="muted canvas-empty">{tr("Start from a working screen, or write one in the code view.")}</p>
+                <button class="btn primary" disabled={readOnly} onclick={() => (templatesOpen = true)}><Icon name="plus" size={14} /> {tr("Add a screen…")}</button>
               </div>
             {/if}
           {:else if pane === "events"}
@@ -1735,18 +1751,18 @@
           <!-- The last line the Timeline shows by default (info and up). -->
           {@const last = logRows.filter((r) => r.level !== "debug").at(-1)}
           <div class="preview-strip">
-            <div class="bottom-tabs strip-tabs" role="tablist" aria-label="Preview output">
-              <button role="tab" aria-selected="false" title="Open the panel on Problems" onclick={() => openTab("problems")}>
-                <Icon name="problems" size={14} />Problems <span class="tab-count" class:err={errorCount > 0} class:warn={errorCount === 0 && warningCount > 0}>{errorCount + warningCount}</span>
+            <div class="bottom-tabs strip-tabs" role="tablist" aria-label={tr("Preview output")}>
+              <button role="tab" aria-selected="false" title={tr("Open the panel on Problems")} onclick={() => openTab("problems")}>
+                <Icon name="problems" size={14} />{tr("Problems")} <span class="tab-count" class:err={errorCount > 0} class:warn={errorCount === 0 && warningCount > 0}>{errorCount + warningCount}</span>
               </button>
-              <button role="tab" aria-selected="false" title="Open the panel on the timeline" onclick={() => openTab("timeline")}>
-                <Icon name="log" size={14} />Timeline{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
+              <button role="tab" aria-selected="false" title={tr("Open the panel on the timeline")} onclick={() => openTab("timeline")}>
+                <Icon name="log" size={14} />{tr("Timeline")}{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
               </button>
             </div>
-            <button class="strip-last lvl-{last?.level ?? 'none'}" title="Open the timeline" onclick={() => openTab("timeline")}>
-              {#if last}<b>{last.level}</b> {view ? logText(view, last) : last.msg}{:else}<span class="muted">The app's log lines show here.</span>{/if}
+            <button class="strip-last lvl-{last?.level ?? 'none'}" title={tr("Open the timeline")} onclick={() => openTab("timeline")}>
+              {#if last}<b>{last.level}</b> {logText(view, last)}{:else}<span class="muted">{tr("The app's log lines show here.")}</span>{/if}
             </button>
-            <button class="icon-btn small" aria-label="Open panel" title="Open the panel (Ctrl+J)" onclick={() => openTab(bottomTab)}><Icon name="chevron-up" size={14} /></button>
+            <button class="icon-btn small" aria-label={tr("Open panel")} title={tr("Open the panel (Ctrl+J)")} onclick={() => openTab(bottomTab)}><Icon name="chevron-up" size={14} /></button>
           </div>
         {/if}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
@@ -1754,7 +1770,7 @@
           class="resize-y"
           role="separator"
           aria-orientation="horizontal"
-          aria-label="Resize bottom panel"
+          aria-label={tr("Resize bottom panel")}
           aria-valuenow={panel.bottom}
           aria-valuemin={LIMITS.bottom.min}
           aria-valuemax={LIMITS.bottom.max}
@@ -1763,23 +1779,23 @@
           onpointerdown={(e) => startResize(e, "bottom")}
           onkeydown={(e) => resizeKey(e, "bottom")}
         ></div>
-        <section class="bottom-panel" aria-label="Bottom panel" hidden={!layout.bottomOpen}>
-          <div class="bottom-tabs" role="tablist" aria-label="Bottom panel tabs">
+        <section class="bottom-panel" aria-label={tr("Bottom panel")} hidden={!layout.bottomOpen}>
+          <div class="bottom-tabs" role="tablist" aria-label={tr("Bottom panel tabs")}>
             {#if !previewing}
-              <button role="tab" aria-selected={bottomTab === "code"} class:active={bottomTab === "code"} onclick={() => openTab("code")}><Icon name="code" size={14} />Code</button>
+              <button role="tab" aria-selected={bottomTab === "code"} class:active={bottomTab === "code"} onclick={() => openTab("code")}><Icon name="code" size={14} />{tr("Code")}</button>
             {/if}
             <button role="tab" aria-selected={bottomTab === "problems"} class:active={bottomTab === "problems"} onclick={() => openTab("problems")}>
-              <Icon name="problems" size={14} />Problems <span class="tab-count" class:err={errorCount > 0} class:warn={errorCount === 0 && warningCount > 0}>{errorCount + warningCount}</span>
+              <Icon name="problems" size={14} />{tr("Problems")} <span class="tab-count" class:err={errorCount > 0} class:warn={errorCount === 0 && warningCount > 0}>{errorCount + warningCount}</span>
             </button>
             {#if previewOpened}
               <button role="tab" aria-selected={bottomTab === "timeline"} class:active={bottomTab === "timeline"} onclick={() => openTab("timeline")}>
-                <Icon name="log" size={14} />Timeline{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
+                <Icon name="log" size={14} />{tr("Timeline")}{#if logProblems > 0}<span class="tab-count" class:err={logErrors > 0} class:warn={logErrors === 0}>{logProblems}</span>{/if}
               </button>
             {/if}
             <span class="spacer"></span>
-            <button class="icon-btn small" aria-label="Close panel" title="Close panel (Ctrl+J)" onclick={() => setLayout(toggleBottom(layout))}><Icon name="close" size={14} /></button>
+            <button class="icon-btn small" aria-label={tr("Close panel")} title={tr("Close panel (Ctrl+J)")} onclick={() => setLayout(toggleBottom(layout))}><Icon name="close" size={14} /></button>
           </div>
-          <section class="text-pane" hidden={bottomTab !== "code"} bind:this={editorHost} aria-label="Text view"></section>
+          <section class="text-pane" hidden={bottomTab !== "code"} bind:this={editorHost} aria-label={tr("Text view")}></section>
           {#if bottomTab === "problems"}
             <Problems diagnostics={snapshot.diagnostics} {lineOf} onReveal={reveal} {onFix} {readOnly} {strict} onStrict={setStrict} onExplain={(d) => (explainCode = d.code)} />
           {/if}
@@ -1797,7 +1813,7 @@
                 }}
                 traceTarget={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)}
                 logTarget={(r) => (view ? logTarget(view, r.fields) : null)}
-                logText={(r) => (view ? logText(view, r) : r.msg)}
+                logText={(r) => logText(view, r)}
                 onJump={jumpFromTrace}
                 onRecord={(c) => void startRecording(c.recorded)}
               />
@@ -1811,7 +1827,7 @@
           class="resize-x left-edge"
           role="separator"
           aria-orientation="vertical"
-          aria-label="Resize inspector"
+          aria-label={tr("Resize inspector")}
           aria-valuenow={panel.right}
           aria-valuemin={LIMITS.right.min}
           aria-valuemax={LIMITS.right.max}
@@ -1820,8 +1836,8 @@
           onkeydown={(e) => resizeKey(e, "right")}
         ></div>
         <div class="panel-header">
-          <h2 class="panel-title">Inspector</h2>
-          <button class="icon-btn small" aria-label="Hide inspector" title="Hide the Inspector (Ctrl+Alt+B). It opens again when you pick something." onclick={() => showInspector(false)}><Icon name="panel-right" size={14} /></button>
+          <h2 class="panel-title">{tr("Inspector")}</h2>
+          <button class="icon-btn small" aria-label={tr("Hide inspector")} title={tr("Hide the Inspector (Ctrl+Alt+B). It opens again when you pick something.")} onclick={() => showInspector(false)}><Icon name="panel-right" size={14} /></button>
         </div>
         {#if !previewing}<Inspector
             text={viewText}
@@ -1829,7 +1845,7 @@
             {selection}
             {readOnly}
             {run}
-            setProps={(node, changes, title) => (store ? setProps(store, run, node, changes, title) : Promise.resolve("No file is open."))}
+            setProps={(node, changes, title) => (store ? setProps(store, run, node, changes, title) : Promise.resolve(tr("No file is open.")))}
             onAskHelper={helperReady ? (ev, scope) => openHelper(ev.span, scope === "app" ? null : scope, `on ${ev.triggerSrc}`) : undefined}
             {adding}
             onAdd={startAdd}
@@ -1842,34 +1858,34 @@
           />{/if}
       </div>
     </main>
-    <footer class="status-bar" aria-label="Status">
+    <footer class="status-bar" aria-label={tr("Status")}>
       <span class="status-item" class:dirty={dirty || untitled}>
-        <span class="status-dot" aria-hidden="true"></span>{untitled ? "Not saved yet" : dirty ? "Unsaved changes" : "Saved"}
+        <span class="status-dot" aria-hidden="true"></span>{untitled ? tr("Not saved yet") : dirty ? tr("Unsaved changes") : tr("Saved")}
       </span>
       <button
         class="status-item status-problems"
         class:err={errorCount > 0}
         class:warn={errorCount === 0 && warningCount > 0}
-        aria-label="Problems: {errorCount} {errorCount === 1 ? "error" : "errors"}, {warningCount} {warningCount === 1 ? "warning" : "warnings"}"
-        title="Show problems"
+        aria-label={tr("Problems: {1}, {2}", errorCount === 1 ? tr("1 error") : tr("{1} errors", errorCount), warningCount === 1 ? tr("1 warning") : tr("{1} warnings", warningCount))}
+        title={tr("Show problems")}
         onclick={() => openTab("problems", true)}><Icon name="error" size={13} /> {errorCount}<Icon name="warning" size={13} /> {warningCount}</button>
       {#if pane !== "preview" && shownStation}<span class="status-item"><Icon name="station" size={13} />{shownStation}</span>{/if}
       <span class="spacer"></span>
       {#if host.kind !== "tauri"}
-        <span class="status-item mode" title={host.kind === "browser" ? "Running in a browser; files go through the browser's file access." : "A demo session: files stay in this tab and are lost when it closes."}
-          >{host.kind === "browser" ? "Browser" : "Demo: files stay in this tab"}</span
+        <span class="status-item mode" title={host.kind === "browser" ? tr("Running in a browser; files go through the browser's file access.") : tr("A demo session: files stay in this tab and are lost when it closes.")}
+          >{host.kind === "browser" ? tr("Browser") : tr("Demo: files stay in this tab")}</span
         >
       {/if}
       <button
         class="status-item status-btn"
-        aria-label="Compact layout"
+        aria-label={tr("Compact layout")}
         aria-pressed={density === "compact"}
-        title={density === "compact" ? "Compact layout is on (smaller controls). Click for the roomy layout." : "Compact layout: smaller controls for small monitors"}
-        onclick={toggleDensity}><Icon name="collapse" size={13} />Compact</button>
-      <button class="status-item status-btn" title="Keyboard shortcuts (Ctrl+/)" onclick={() => (shortcutsOpen = true)}><Icon name="keyboard" size={13} />Shortcuts</button>
+        title={density === "compact" ? tr("Compact layout is on (smaller controls). Click for the roomy layout.") : tr("Compact layout: smaller controls for small monitors")}
+        onclick={toggleDensity}><Icon name="collapse" size={13} />{tr("Compact")}</button>
+      <button class="status-item status-btn" title={tr("Keyboard shortcuts (Ctrl+/)")} onclick={() => (shortcutsOpen = true)}><Icon name="keyboard" size={13} />{tr("Shortcuts")}</button>
     </footer>
     {#if unsavedAsk}
-      <UnsavedDialog fileName={file?.name ?? "Untitled"} action={unsavedAsk.action} onChoose={answerUnsaved} />
+      <UnsavedDialog fileName={file?.name ?? tr("Untitled")} action={unsavedAsk.action} onChoose={answerUnsaved} />
     {/if}
     {#if publishing && store}
       <PublishDialog

@@ -1,5 +1,5 @@
 import { mount } from "svelte";
-import { Studio, type StudioApi } from "@gembarq/studio-ide/svelte";
+import { loadLanguage, showLanguage, Studio, type StudioApi } from "@gembarq/studio-ide/svelte";
 import type { StudioHost } from "@gembarq/studio-ide";
 import "@gembarq/studio-ide/studio.css";
 import type { WindowFrame } from "@gembarq/host-bridge";
@@ -20,6 +20,8 @@ declare global {
 async function main(): Promise<void> {
   const target = document.getElementById("app");
   if (!target) return;
+  // Before the first screen, so that nothing changes its words while somebody looks (A-69).
+  await showLanguage(loadLanguage()).catch(() => undefined);
   const host = await pickHost(location.search);
   if (!isTauri()) window.__gembarqHost = host;
   const engine = startEngine();

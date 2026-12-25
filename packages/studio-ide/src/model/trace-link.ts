@@ -1,3 +1,5 @@
+import { listTexts, message, tr } from "../i18n/index.js";
+import type { LogRow } from "../preview/session.js";
 import type { EventView, FieldView, StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 
 /**
@@ -131,10 +133,15 @@ export function logTarget(view: ViewModel, fields: Readonly<Record<string, unkno
 }
 
 /** A log line as the Timeline shows it: a skipped event says which condition stopped it (A-48). */
-export function logText(view: ViewModel, line: { readonly msg: string; readonly fields: Readonly<Record<string, unknown>> }): string {
-  const why = skipReason(view, line.fields);
-  return why ? `${line.msg}. Not true: “${why}”` : line.msg;
+export function logText(view: ViewModel | null, line: { readonly category: LogRow["category"]; readonly msg: string; readonly fields: Readonly<Record<string, unknown>> }): string {
+  // What the app itself writes to the log stays as it is (A-69).
+  const msg = line.category === "app" ? line.msg : message(line.msg);
+  const why = view && skipReason(view, line.fields);
+  return why ? tr("{1}. Not true: “{2}”", msg, why) : msg;
 }
+
+/** How an alert was closed, which the runtime writes after "Alert closed: ". */
+listTexts(["Alert closed: its event stopped", "Alert closed: “{1}” was pressed", "Alert closed: a code opened it", "Alert closed: the operator closed it"]);
 
 /**
  * Why an event was skipped, in the words of the Event Sheet (A-48): `the line id is set` for a

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { onDestroy, tick, untrack } from "svelte";
   import { FakeHost } from "@gembarq/host-bridge";
   import { pictureUrl } from "@gembarq/mock-sim";
@@ -394,7 +395,7 @@
         out.push({
           key: `${f.flow}/${name}`,
           label: String(i + 1),
-          title: `${f.flow}: step ${i + 1} of ${f.steps.length}`,
+          title: tr("{1}: step {2} of {3}", f.flow, i + 1, f.steps.length),
           flowIndex,
           left: box.left,
           top: box.top,
@@ -645,7 +646,7 @@
     const field = ready.field;
     const widget = eachWidget(s.widgets).find((x) => x.node.path === parent.path)?.kind === "Grid" ? withSpan(ready.widget) : ready.widget;
     const first = s.widgets.length === 0 && !DROP_CONTAINERS.has(widget.kind);
-    notice = await store.asOneStep(`Add ${widgetInfo(spec.kind).label.toLowerCase()}`, async () => {
+    notice = await store.asOneStep(tr("Add {1}", widgetInfo(spec.kind).label.toLowerCase()), async () => {
       const err = await run({ kind: "insert_widget", parent, index, widget: first ? firstGrid(widget) : widget });
       const kept = err ?? (field ? await run({ kind: "upsert_state_field", scope: { station: s.name }, field }) : null);
       return kept ?? (ready.behavior ? await run({ kind: "upsert_behavior", scope: { station: s.name }, behavior: ready.behavior }) : null);
@@ -700,7 +701,7 @@
     if (!step || !el || !selectedWidget) return;
     e.preventDefault();
     e.stopPropagation();
-    void change(selectedWidget.w, setHeight(selectedWidget.w, el.offsetHeight / drawn + step), "Change the height");
+    void change(selectedWidget.w, setHeight(selectedWidget.w, el.offsetHeight / drawn + step), tr("Change the height"));
   }
 
   async function change(w: WidgetView, changes: readonly PropChange[], title: string): Promise<void> {
@@ -752,7 +753,7 @@
     }
     if (!p || !kind) return;
     if (p.kind === "height") {
-      if (tall !== null) await change(p.w, setHeight(p.w, tall), "Change the height");
+      if (tall !== null) await change(p.w, setHeight(p.w, tall), tr("Change the height"));
       return;
     }
     let cmd: EditCommand | null = null;
@@ -825,20 +826,20 @@
     const step = (by: -1 | 1): MenuEntry => {
       const next = siblings[at.index + by];
       const side = sideOf(w, next, by);
-      return siblings.length > 1 && { label: `Move ${side}`, icon: `arrow-${side}`, disabled: readOnly || !next, run: () => void run({ kind: "move_node", node: w.node, newParent: parent, index: at.index + by }).then((err) => (notice = err)) };
+      return siblings.length > 1 && { label: tr("Move {1}", side), icon: `arrow-${side}`, disabled: readOnly || !next, run: () => void run({ kind: "move_node", node: w.node, newParent: parent, index: at.index + by }).then((err) => (notice = err)) };
     };
     return [
       event && onEvent && { label: event.label, icon: "events", disabled: readOnly, run: () => onEvent(w) },
       "line",
-      onCopy && { label: "Make a copy", icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => onCopy(w) },
-      onTranslate && text !== null && { label: "Translate…", icon: "language", run: () => onTranslate(text) },
+      onCopy && { label: tr("Make a copy"), icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => onCopy(w) },
+      onTranslate && text !== null && { label: tr("Translate…"), icon: "language", run: () => onTranslate(text) },
       step(-1),
       step(1),
       "line",
-      around && { label: `Pick the ${widgetInfo(around.kind).label.toLowerCase()} around it`, icon: "layout", run: () => onSelect(around.node.path) },
-      onReveal && { label: "Show in the code", icon: "code", run: () => onReveal(w.span) },
+      around && { label: tr("Pick the {1} around it", widgetInfo(around.kind).label.toLowerCase()), icon: "layout", run: () => onSelect(around.node.path) },
+      onReveal && { label: tr("Show in the code"), icon: "code", run: () => onReveal(w.span) },
       "line",
-      { label: "Remove it", icon: "trash", keys: "Del", danger: true, disabled: readOnly, run: () => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err)) },
+      { label: tr("Remove it"), icon: "trash", keys: "Del", danger: true, disabled: readOnly, run: () => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err)) },
     ];
   }
 
@@ -852,11 +853,11 @@
     const m = w
       ? openMenu(e, pieceTitle(w), pieceMenu(w), box ?? stageEl, frameEl?.contains(from))
       : openMenu(e, station, [
-          onTogglePalette && !paletteOpen && { label: "Add a widget…", icon: "plus", disabled: readOnly, run: onTogglePalette },
-          onAddScreen && { label: "Add a screen…", icon: "station", disabled: readOnly, run: onAddScreen },
+          onTogglePalette && !paletteOpen && { label: tr("Add a widget…"), icon: "plus", disabled: readOnly, run: onTogglePalette },
+          onAddScreen && { label: tr("Add a screen…"), icon: "station", disabled: readOnly, run: onAddScreen },
           "line",
-          { label: "Fit the screen to the window", icon: "fit", keys: "Ctrl 0", disabled: zoom === "fit", run: () => (zoom = "fit") },
-          { label: "See it on every screen size", icon: "screens", disabled: !runtime, run: () => (allScreens = true) },
+          { label: tr("Fit the screen to the window"), icon: "fit", keys: "Ctrl 0", disabled: zoom === "fit", run: () => (zoom = "fit") },
+          { label: tr("See it on every screen size"), icon: "screens", disabled: !runtime, run: () => (allScreens = true) },
         ], stageEl);
     if (!m) return;
     if (w && w.node.path !== selected) onSelect(w.node.path, true);
@@ -872,66 +873,66 @@
   }
 </script>
 
-<section class="layout-canvas" aria-label="Layout Canvas" data-live={live} bind:clientWidth={paneWidth}>
+<section class="layout-canvas" aria-label={tr("Layout Canvas")} data-live={live} bind:clientWidth={paneWidth}>
   <header class="pane-toolbar">
     <button
       class="btn toggle"
       aria-pressed={paletteOpen}
-      aria-label="Widgets"
-      title={paletteOpen ? "Back to the outline" : "Show the widget list in the left column"}
-      onclick={() => onTogglePalette?.()}><Icon name="plus" size={15} /><span class="btn-label">Widgets</span></button>
+      aria-label={tr("Widgets")}
+      title={paletteOpen ? tr("Back to the outline") : tr("Show the widget list in the left column")}
+      onclick={() => onTogglePalette?.()}><Icon name="plus" size={15} /><span class="btn-label">{tr("Widgets")}</span></button>
     <span class="tb-divider" aria-hidden="true"></span>
     <label class="field-inline">
       <Icon name="station" size={14} />
-      <select aria-label="Station" value={station} onchange={(e) => onStation(e.currentTarget.value)}>
+      <select aria-label={tr("Station")} value={station} onchange={(e) => onStation(e.currentTarget.value)}>
         {#each view.stations as s (s.name)}<option value={s.name}>{s.name}</option>{/each}
       </select>
     </label>
     {#if onAddScreen}
-      <button class="icon-btn add-screen" aria-label="Add a screen…" title="Add a screen from a template" aria-haspopup="dialog" disabled={readOnly} onclick={onAddScreen}><Icon name="plus" size={15} /></button>
+      <button class="icon-btn add-screen" aria-label={tr("Add a screen…")} title={tr("Add a screen from a template")} aria-haspopup="dialog" disabled={readOnly} onclick={onAddScreen}><Icon name="plus" size={15} /></button>
     {/if}
     {#if !narrow}
-    <div class="segmented" role="radiogroup" aria-label="Breakpoint">
+    <div class="segmented breakpoints" role="radiogroup" aria-label={tr("Breakpoint")}>
       {#each BREAKPOINTS as b (b.id)}
-        <button role="radio" aria-checked={!allScreens && bp.id === b.id} class:active={!allScreens && bp.id === b.id} aria-label={b.label} title="Screen size {b.label}" onclick={() => pickScreen(b)}><span>{b.width}<span class="bp-high">&nbsp;× {b.height}</span></span></button>
+        <button role="radio" aria-checked={!allScreens && bp.id === b.id} class:active={!allScreens && bp.id === b.id} aria-label={b.label} title={tr("Screen size {1}", b.label)} onclick={() => pickScreen(b)}><span>{b.width}<span class="bp-high">&nbsp;× {b.height}</span></span></button>
       {/each}
     </div>
     {/if}
-    <ScreenSizeMenu current={allScreens ? null : bp} onPick={pickScreen} {...narrow ? { screens: ALL_SCREENS, label: "Screen size" } : {}} />
-    <button class="btn toggle" aria-pressed={allScreens} aria-label="All screens" title="See the screen on every size at once, and what does not fit" disabled={!runtime} onclick={() => (allScreens = !allScreens)}><Icon name="screens" size={15} /><span class="all-word">All<span class="bp-high">&nbsp;screens</span></span></button>
+    <ScreenSizeMenu current={allScreens ? null : bp} onPick={pickScreen} {...narrow ? { screens: ALL_SCREENS, label: tr("Screen size") } : {}} />
+    <button class="btn toggle" aria-pressed={allScreens} aria-label={tr("All screens")} title={tr("See the screen on every size at once, and what does not fit")} disabled={!runtime} onclick={() => (allScreens = !allScreens)}><Icon name="screens" size={15} /><span class="all-word">{tr("All")}<span class="bp-high">{tr("screens")}</span></span></button>
     {#if !allScreens}
-    <div class="zoom-ctl" role="group" aria-label="Zoom">
-      <button class="icon-btn small" aria-label="Zoom out" title="Zoom out (Ctrl+−, or Ctrl+wheel)" disabled={scale <= ZOOM_STEPS[0]!} onclick={() => zoomBy(-1)}>−</button>
+    <div class="zoom-ctl" role="group" aria-label={tr("Zoom")}>
+      <button class="icon-btn small" aria-label={tr("Zoom out")} title={tr("Zoom out (Ctrl+−, or Ctrl+wheel)")} disabled={scale <= ZOOM_STEPS[0]!} onclick={() => zoomBy(-1)}>−</button>
       <button
         class="zoom"
-        aria-label="Zoom {Math.round(scale * 100)}%"
-        title={zoom === "fit" ? "Fitted to the width. Click for 100%" : "Click to fit the width (Ctrl+0)"}
+        aria-label={tr("Zoom {1}%", Math.round(scale * 100))}
+        title={zoom === "fit" ? tr("Fitted to the width. Click for 100%") : tr("Click to fit the width (Ctrl+0)")}
         onclick={() => (zoom = zoom === "fit" ? 1 : "fit")}
-      >{zoom === "fit" ? "Fit · " : ""}{Math.round(scale * 100)}%</button>
-      <button class="icon-btn small" aria-label="Zoom in" title="Zoom in (Ctrl+=, or Ctrl+wheel)" disabled={scale >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onclick={() => zoomBy(1)}>+</button>
+      >{zoom === "fit" ? tr("Fit · ") : ""}{Math.round(scale * 100)}%</button>
+      <button class="icon-btn small" aria-label={tr("Zoom in")} title={tr("Zoom in (Ctrl+=, or Ctrl+wheel)")} disabled={scale >= ZOOM_STEPS[ZOOM_STEPS.length - 1]!} onclick={() => zoomBy(1)}>+</button>
     </div>
     <button
       class="icon-btn pan-btn"
       aria-pressed={panTool}
-      aria-label="Pan"
-      title="Pan: drag to move around the canvas. Or drag the empty space, hold Space and drag, or drag with the middle mouse button."
+      aria-label={tr("Pan")}
+      title={tr("Pan: drag to move around the canvas. Or drag the empty space, hold Space and drag, or drag with the middle mouse button.")}
       onclick={() => (panTool = !panTool)}><Icon name="pan" size={15} /></button>
     {/if}
     <span class="spacer"></span>
     {#if view.app}
-      <PopButton label="Look" title="The look of your app: {appTheme.label}" kind="btn look-btn" panel="look-panel" maxHeight={780} disabled={readOnly}>
-        {#snippet button()}<span class="look-dots" aria-hidden="true"><i style:background={appTheme.colors["bg"]}></i><i style:background={appTheme.colors["primary"]}></i></span><span class="btn-label">Look</span>{/snippet}
-        <h3 class="pop-h">The look of your app</h3>
+      <PopButton label={tr("Look")} title={tr("The look of your app: {1}", tr(appTheme.label))} kind="btn look-btn" panel="look-panel" maxHeight={780} disabled={readOnly}>
+        {#snippet button()}<span class="look-dots" aria-hidden="true"><i style:background={appTheme.colors["bg"]}></i><i style:background={appTheme.colors["primary"]}></i></span><span class="btn-label">{tr("Look")}</span>{/snippet}
+        <h3 class="pop-h">{tr("The look of your app")}</h3>
         <ThemeGrid current={appTheme.id} disabled={readOnly} onPick={setTheme} />
       </PopButton>
     {/if}
-    <button class="btn toggle" aria-pressed={previewOn} aria-label="State preview" onclick={() => (previewOn = !previewOn)} title="State preview: try values for the station's state on the canvas"><Icon name="state" size={15} /><span class="btn-label">State preview</span></button>
+    <button class="btn toggle" aria-pressed={previewOn} aria-label={tr("State preview")} onclick={() => (previewOn = !previewOn)} title={tr("State preview: try values for the station's state on the canvas")}><Icon name="state" size={15} /><span class="btn-label">{tr("State preview")}</span></button>
   </header>
 
   {#if !readOnly && ir && irVersion !== viewVersion && buildErrors > 0}
-    <p class="canvas-note"><Icon name="warning" size={14} /> Showing the last version that compiled. Fix {buildErrors} error{buildErrors === 1 ? "" : "s"} in Problems to edit the layout.</p>
+    <p class="canvas-note"><Icon name="warning" size={14} /> {buildErrors === 1 ? tr("Showing the last version that compiled. Fix 1 error in Problems to edit the layout.") : tr("Showing the last version that compiled. Fix {1} errors in Problems to edit the layout.", buildErrors)}</p>
   {/if}
-  {#if notice}<p class="notice error" role="alert">{notice} <button class="link" aria-label="Dismiss" onclick={() => (notice = null)}>×</button></p>{/if}
+  {#if notice}<p class="notice error" role="alert">{notice} <button class="link" aria-label={tr("Dismiss")} onclick={() => (notice = null)}>×</button></p>{/if}
 
   <div class="canvas-body">
     {#if allScreens && runtime && stationView}
@@ -943,7 +944,7 @@
         readOnly={!live}
         onPick={pickScreen}
         onSelect={(b, w) => (pickScreen(b), onSelect(w.node.path))}
-        onFix={(fix) => void change(fix.widget, fix.changes, "Make it fit")}
+        onFix={(fix) => void change(fix.widget, fix.changes, tr("Make it fit"))}
       />
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
@@ -957,7 +958,7 @@
       bind:clientWidth={stageWidth}
       tabindex="-1"
       role="application"
-      aria-label="Canvas"
+      aria-label={tr("Canvas")}
       onkeydown={onKeydown}
       onpointerdowncapture={onStagePointerDown}
       oncontextmenu={onContextMenu}
@@ -985,11 +986,11 @@
               </div>
             </div>
           {:else if !ir}
-            <p class="canvas-empty muted">Building…</p>
+            <p class="canvas-empty muted">{tr("Building…")}</p>
           {/if}
         </div>
         {#if frameHeight > bp.height + 1}
-          <div class="screen-end" style:top="{bp.height * scale}px"><span>The {bp.width} × {bp.height} screen ends here</span></div>
+          <div class="screen-end" style:top="{bp.height * scale}px"><span>{tr("The {1} × {2} screen ends here", bp.width, bp.height)}</span></div>
         {/if}
         {#if !dragging}
           {#each stepBadges as b (b.key)}
@@ -1005,10 +1006,10 @@
           <div class="sel-box" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
             <span class="sel-label">{barWidget ? pieceTitle(barWidget) : ""}</span>
             {#if inGrid && steady}
-              <span class="resize-handle" role="slider" aria-label="Resize span" aria-valuenow={span ? effectiveSpan(bp.width, span) : 12} aria-valuemin={1} aria-valuemax={12} tabindex="-1" onpointerdown={onResizePointerDown}></span>
+              <span class="resize-handle" role="slider" aria-label={tr("Resize span")} aria-valuenow={span ? effectiveSpan(bp.width, span) : 12} aria-valuemin={1} aria-valuemax={12} tabindex="-1" onpointerdown={onResizePointerDown}></span>
             {/if}
             {#if barWidget && TALL_PIECES.has(barWidget.kind)}
-              <span class="resize-handle tall" role="slider" aria-label="Height" title="Drag to make it taller or shorter" aria-orientation="vertical" aria-valuenow={Math.round(selBox.height / scale / drawn)} aria-valuemin={heightLimits(barWidget.kind).min} aria-valuemax={heightLimits(barWidget.kind).max} tabindex="0" onpointerdown={onHeightPointerDown} onkeydown={onHeightKey}></span>
+              <span class="resize-handle tall" role="slider" aria-label={tr("Height")} title={tr("Drag to make it taller or shorter")} aria-orientation="vertical" aria-valuenow={Math.round(selBox.height / scale / drawn)} aria-valuemin={heightLimits(barWidget.kind).min} aria-valuemax={heightLimits(barWidget.kind).max} tabindex="0" onpointerdown={onHeightPointerDown} onkeydown={onHeightKey}></span>
             {/if}
           </div>
         {/if}
@@ -1027,17 +1028,17 @@
             scheme={appTheme.scheme}
             onTone={(exprSrc) => void run({ kind: "set_prop", node: w.node, prop: "tone", exprSrc }).then((err) => (notice = err))}
             onEvent={() => onEvent?.(w)}
-            onProps={(changes) => void change(w, changes, "Change the size")}
+            onProps={(changes) => void change(w, changes, tr("Change the size"))}
             cols={gridCols}
             shown={screenGroup(bp.width)}
             onRemove={() => void run({ kind: "delete_node", node: w.node }).then((err) => (notice = err))}
           >
             {#if inGrid && span}
-              <span class="span-stepper" role="group" aria-label="Width">
-                <span class="muted" title="Columns out of 12 on this screen size">Width</span>
-                <button class="icon-btn small" aria-label="Narrower" title="Narrower" onclick={() => stepSpan(-1)}>−</button>
-                <output aria-label="Columns" title="Columns out of 12 on this screen size">{effectiveSpan(bp.width, span)}</output>
-                <button class="icon-btn small" aria-label="Wider" title="Wider" onclick={() => stepSpan(1)}>+</button>
+              <span class="span-stepper" role="group" aria-label={tr("Width")}>
+                <span class="muted" title={tr("Columns out of 12 on this screen size")}>{tr("Width")}</span>
+                <button class="icon-btn small" aria-label={tr("Narrower")} title={tr("Narrower")} onclick={() => stepSpan(-1)}>−</button>
+                <output aria-label={tr("Columns")} title={tr("Columns out of 12 on this screen size")}>{effectiveSpan(bp.width, span)}</output>
+                <button class="icon-btn small" aria-label={tr("Wider")} title={tr("Wider")} onclick={() => stepSpan(1)}>+</button>
               </span>
             {/if}
           </QuickBar>
@@ -1045,12 +1046,12 @@
         {/if}
         {#if dragging === "resize" && selBox && resizeSpan !== null}
           <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{selBox.height}px">
-            <span class="sel-label">span {resizeSpan}</span>
+            <span class="sel-label">{tr("span {1}", resizeSpan)}</span>
           </div>
         {/if}
         {#if dragging === "height" && selBox && resizeHeight !== null}
           <div class="sel-box resizing" style:left="{selBox.left}px" style:top="{selBox.top}px" style:width="{selBox.width}px" style:height="{resizeHeight * drawn * scale}px">
-            <span class="sel-label">{resizeHeight} px tall</span>
+            <span class="sel-label">{tr("{1} px tall", resizeHeight)}</span>
           </div>
         {/if}
         {#if target}

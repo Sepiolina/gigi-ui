@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { leave } from "./motion.js";
   import { dialog as dialogBox } from "./overlays.js";
   import { onMount } from "svelte";
@@ -61,36 +63,36 @@
 <div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="modal new-project" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: onClose }} bind:this={dialog} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">New project</h3>
+    <h3 id="{uid}-title">{tr("New project")}</h3>
     <form onsubmit={create}>
       <label>
-        App name
+        {tr("App name")}
         <input bind:this={input} bind:value={name} aria-invalid={problem !== null} aria-describedby="{uid}-hint" maxlength="60" />
       </label>
       {#if problem}
         <p id="{uid}-hint" class="field-error" role="alert">{problem}</p>
       {:else if canCreateFolder}
         <div id="{uid}-hint" class="project-preview">
-          <p class="muted">You pick where; Studio creates the folder <b class="mono">{scaffold.folder}/</b> with:</p>
+          <p class="muted">{tr("You pick where; Studio creates the folder")} <b class="mono">{scaffold.folder}/</b> {tr("with:")}</p>
           <ul class="file-list">
             {#each scaffold.files as f (f.name)}
               <li><span class="mono">{f.name}</span><span class="muted">{projectFileAbout(f.name, scaffold.main)}</span></li>
             {/each}
           </ul>
-          <label class="project-option"><input type="checkbox" bind:checked={aiGuide} /> Add files for AI coding assistants</label>
-          <p class="muted small">Ready for Git: run <code>git init</code> in the folder (the README shows how).</p>
+          <label class="project-option"><input type="checkbox" bind:checked={aiGuide} /> {tr("Add files for AI coding assistants")}</label>
+          <p class="muted small"><Words text="Ready for Git: run `git init` in the folder (the README shows how)." /></p>
         </div>
       {:else}
-        <p id="{uid}-hint" class="muted">This browser cannot create folders. The app opens unsaved; Save writes the file. Use the desktop app for a project folder.</p>
+        <p id="{uid}-hint" class="muted">{tr("This browser cannot create folders. The app opens unsaved; Save writes the file. Use the desktop app for a project folder.")}</p>
       {/if}
       {#if error}<p class="field-error" role="alert">{error}</p>{/if}
       <div class="actions">
         {#if canCreateFolder}
-          <button type="button" class="link-btn" onclick={() => !problem && onBlank(name)} disabled={problem !== null}>Start without a folder</button>
+          <button type="button" class="link-btn" onclick={() => !problem && onBlank(name)} disabled={problem !== null}>{tr("Start without a folder")}</button>
           <span class="grow"></span>
         {/if}
-        <button type="button" onclick={onClose}>Cancel</button>
-        <button type="submit" class="primary" disabled={problem !== null || busy}>{canCreateFolder ? "Create folder…" : "Create app"}</button>
+        <button type="button" onclick={onClose}>{tr("Cancel")}</button>
+        <button type="submit" class="primary" disabled={problem !== null || busy}>{canCreateFolder ? tr("Create folder…") : tr("Create app")}</button>
       </div>
     </form>
   </div>

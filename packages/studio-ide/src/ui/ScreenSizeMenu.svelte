@@ -1,5 +1,6 @@
 <script lang="ts">
   /** Other screen sizes to try the layout on, and one's own (A-56). */
+  import { tr } from "../i18n/index.js";
   import { MORE_SCREENS, ownScreen, SCREEN_LIMITS, type Breakpoint } from "../model/canvas.js";
   import PopButton from "./PopButton.svelte";
   import Icon from "./Icon.svelte";
@@ -13,7 +14,8 @@
     label?: string;
   }
 
-  let { current, screens = MORE_SCREENS, onPick, onFree, label = "Other screen size" }: Props = $props();
+  let { current, screens = MORE_SCREENS, onPick, onFree, label }: Props = $props();
+  const name = $derived(label ?? tr("Other screen size"));
   let open = $state(false);
   let width = $state<number | null>(null);
   let height = $state<number | null>(null);
@@ -32,11 +34,11 @@
   }
 </script>
 
-<PopButton {label} title={label} kind="btn screen-btn {other ? 'on' : ''}" panel="screen-panel" bind:open>
-  {#snippet button()}<Icon name="station" size={15} />{#if other && current}<span>{current.label}</span>{:else if onFree}<span>Fits here</span>{/if}<Icon name="chevron-down" size={12} />{/snippet}
-  <div class="screen-list" role="radiogroup" aria-label={label}>
+<PopButton label={name} title={name} kind="btn screen-btn {other ? 'on' : ''}" panel="screen-panel" bind:open>
+  {#snippet button()}<Icon name="station" size={15} />{#if other && current}<span>{current.label}</span>{:else if onFree}<span>{tr("Fits here")}</span>{/if}<Icon name="chevron-down" size={12} />{/snippet}
+  <div class="screen-list" role="radiogroup" aria-label={name}>
     {#if onFree}
-      <button type="button" role="radio" aria-checked={current === null} onclick={() => ((open = false), onFree())}><b>Fits here</b><span>The space in Studio</span></button>
+      <button type="button" role="radio" aria-checked={current === null} onclick={() => ((open = false), onFree())}><b>{tr("Fits here")}</b><span>{tr("The space in Studio")}</span></button>
     {/if}
     {#each screens as s (s.id)}
       <button type="button" role="radio" aria-checked={current?.id === s.id} onclick={() => pick(s)}><b>{s.label}</b><span>{s.note ?? ""}</span></button>
@@ -49,9 +51,9 @@
       if (own) pick(own);
     }}
   >
-    <input type="number" aria-label="Width in pixels" min={SCREEN_LIMITS.min} max={SCREEN_LIMITS.max} bind:value={width} />
+    <input type="number" aria-label={tr("Width in pixels")} min={SCREEN_LIMITS.min} max={SCREEN_LIMITS.max} bind:value={width} />
     <span>×</span>
-    <input type="number" aria-label="Height in pixels" min={SCREEN_LIMITS.min} max={SCREEN_LIMITS.max} bind:value={height} />
-    <button class="btn" disabled={!own}>Use this size</button>
+    <input type="number" aria-label={tr("Height in pixels")} min={SCREEN_LIMITS.min} max={SCREEN_LIMITS.max} bind:value={height} />
+    <button class="btn" disabled={!own}>{tr("Use this size")}</button>
   </form>
 </PopButton>

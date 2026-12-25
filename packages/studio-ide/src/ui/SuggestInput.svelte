@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { rankSuggestions, type Suggestion, type SuggestResult } from "../model/complete.js";
   import { floating } from "./floating.js";
   import { pointerMoved } from "./overlays.js";
@@ -135,7 +136,7 @@
 {#if open}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div class="floating suggest" use:floating={{ anchor: () => el, gap: 4, maxHeight: 280 }} onmousedown={(e) => e.preventDefault()}>
-    <ul id="{uid}-list" role="listbox" aria-label="Suggestions for {label}">
+    <ul id="{uid}-list" role="listbox" aria-label={tr("Suggestions for {1}", label)}>
       {#each list as s, i (s.kind + s.label + i)}
         <!-- svelte-ignore a11y_click_events_have_key_events -->
         <li id="{uid}-{i}" role="option" aria-selected={i === active} class:active={i === active} onpointermove={(e) => point(e, i)} onclick={() => take(s)}>
@@ -145,6 +146,6 @@
         </li>
       {/each}
     </ul>
-    <p class="suggest-foot"><span class="sg-info" title={current?.info}>{current?.info ?? ""}</span><span class="sg-keys"><kbd>↑</kbd><kbd>↓</kbd> choose <kbd>Tab</kbd> take it</span></p>
+    <p class="suggest-foot"><span class="sg-info" title={current?.info}>{current?.info ?? ""}</span><span class="sg-keys"><kbd>↑</kbd><kbd>↓</kbd> {tr("choose")} <kbd>Tab</kbd> {tr("take it")}</span></p>
   </div>
 {/if}

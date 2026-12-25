@@ -1,3 +1,4 @@
+import { texts, tr } from "../i18n/index.js";
 import type { AppTest, TestStep } from "@gembarq/ir-types/edit";
 import type { IrApp, IrWidget } from "@gembarq/ir-types";
 import type { HttpRequestSpec } from "@gembarq/host-bridge";
@@ -71,11 +72,22 @@ function turn(): Promise<void> {
   });
 }
 
-const list = (names: readonly string[], none: string): string => {
+const list = (names: readonly string[]): string => {
   const some = [...new Set(names.filter((n) => n !== ""))];
-  if (some.length === 0) return none;
+  if (some.length === 0) return tr("none");
   return some.slice(0, 8).map((n) => `“${n}”`).join(", ") + (some.length > 8 ? ", …" : "");
 };
+
+/** What a step can look for: its name, for many of them, and before a list of those on the screen. */
+const THINGS = texts("all", {
+  button: { one: "button", many: "buttons", here: "Buttons here" },
+  field: { one: "field", many: "fields", here: "Fields here" },
+  list: { one: "list", many: "lists", here: "Lists here" },
+  switch: { one: "switch", many: "switches", here: "Switches here" },
+  table: { one: "table", many: "tables", here: "Tables here" },
+  file: { one: "file field", many: "file fields", here: "File fields here" },
+});
+type Thing = keyof typeof THINGS;
 
 /** A value of the app as the tests file writes it. */
 export function plainValue(v: RuntimeValue): unknown {
@@ -173,7 +185,7 @@ class TestRun {
   // ---- Time ----
 
   private notStuck(): void {
-    if (performance.now() - this.started > STUCK_MS) throw new HopelessError("The app does not come to rest, so the test was stopped after 20 seconds.");
+    if (performance.now() - this.started > STUCK_MS) throw new HopelessError(tr("The app does not come to rest, so the test was stopped after 20 seconds."));
   }
 
   /** Moves the clock to `until`, and lets the app do its work at each stop on the way. */
@@ -223,27 +235,28 @@ class TestRun {
   // ---- Finding things ----
 
   /** The widget of one of `kinds` that `target` names. */
-  private find(target: string, nth: number | null | undefined, kinds: readonly string[], what: string): ShownWidget {
+  private find(target: string, nth: number | null | undefined, kinds: readonly string[], what: Thing): ShownWidget {
     const all = this.screen.widgets().filter((s) => kinds.includes(s.widget.kind));
     const want = sameText(target);
     const hits = target.startsWith("#")
       ? all.filter((s) => s.widget.name === target.slice(1))
       : [all.filter((s) => sameText(s.label) === want), all.filter((s) => s.label === "" && sameText(s.widget.kind) === want)].find((h) => h.length > 0) ?? [];
-    const where = `on the screen ${this.station ?? "?"}`;
+    const where = this.station ?? "?";
+    const { one, many, here } = THINGS[what];
     if (hits.length === 0) {
       const names = all.map((s) => s.label || (s.widget.name ? `#${s.widget.name}` : ""));
-      throw new StepError(`There is no ${what} “${target}” ${where}. ${what[0]!.toUpperCase()}${what.slice(1)}s here: ${list(names, "none")}.`);
+      throw new StepError(tr("There is no {1} “{2}” on the screen {3}. {4}: {5}.", one, target, where, here, list(names)));
     }
-    if (nth == null && hits.length > 1) throw new StepError(`There are ${hits.length} ${what}s “${target}” ${where}. Say which one with "nth": 1.`);
+    if (nth == null && hits.length > 1) throw new StepError(tr("There are {1} {2} “{3}” on the screen {4}. Say which one with \"nth\": 1.", hits.length, many, target, where));
     const hit = hits[(nth ?? 1) - 1];
-    if (!hit) throw new StepError(`There are only ${hits.length} ${what}s “${target}” ${where}.`);
+    if (!hit) throw new StepError(tr("There are only {1} {2} “{3}” on the screen {4}.", hits.length, many, target, where));
     return hit;
   }
 
-  private usable(target: string, nth: number | null | undefined, kinds: readonly string[], what: string): IrWidget {
+  private usable(target: string, nth: number | null | undefined, kinds: readonly string[], what: Thing): IrWidget {
     this.noPopup();
     const hit = this.find(target, nth, kinds, what);
-    if (hit.off) throw new StepError(`The ${what} “${target}” cannot be used now: ${hit.off}.`);
+    if (hit.off) throw new StepError(tr("The {1} “{2}” cannot be used now: {3}.", THINGS[what].one, target, hit.off));
     const step = this.session.runtime.inputFlowStep(hit.widget.id);
     if (step?.state === "done") this.session.runtime.inputFlowReopen(hit.widget.id);
     return hit.widget;
@@ -251,12 +264,17 @@ class TestRun {
 
   private noPopup(): void {
     const p = this.session.runtime.alert;
-    if (p) throw new StepError(`The popup “${p.title}” is in front of the screen. ${p.buttons.length ? `Press ${list(p.buttons, "")} first.` : "It needs its code first."}`);
+    if (!p) return;
+    throw new StepError(
+      p.buttons.length
+        ? tr("The popup “{1}” is in front of the screen. Press {2} first.", p.title, list(p.buttons))
+        : tr("The popup “{1}” is in front of the screen. It needs its code first.", p.title),
+    );
   }
 
   private endpoint(name: string): string {
     const all = this.ir.apis.flatMap((a) => a.endpoints.map((e) => `${a.name}.${e.name}`));
-    if (!all.includes(name)) throw new HopelessError(`The app has no request ${name}. Its requests: ${list(all, "none")}.`);
+    if (!all.includes(name)) throw new HopelessError(tr("The app has no request {1}. Its requests: {2}.", name, list(all)));
     return name;
   }
 
@@ -299,7 +317,7 @@ class TestRun {
           return fillIn(rt, w, typeof max === "number" ? [...text].slice(0, max).join("") : text);
         }
         const n = Number(text);
-        if (!Number.isFinite(n)) throw new HopelessError(`“${text}” is not a number, and “${target}” takes only numbers.`);
+        if (!Number.isFinite(n)) throw new HopelessError(tr("“{1}” is not a number, and “{2}” takes only numbers.", text, target));
         return fillIn(rt, w, n);
       }
       case "enter": {
@@ -314,7 +332,7 @@ class TestRun {
           const raw = this.screen.prop(w, "options");
           const options = Array.isArray(raw) ? raw.map((o) => formatValue(o)) : [];
           const pick = options.find((o) => sameText(o) === sameText(text));
-          if (pick === undefined) throw new StepError(`“${target}” has no choice “${text}”. It has: ${list(options, "none")}.`);
+          if (pick === undefined) throw new StepError(tr("“{1}” has no choice “{2}”. It has: {3}.", target, text, list(options)));
           fillIn(rt, w, pick);
         });
       case "turn_on":
@@ -329,7 +347,7 @@ class TestRun {
           this.noPopup();
           const all = this.screen.widgets().filter((x) => x.widget.kind === "Tabs").flatMap((x) => this.screen.tabs(x.widget).map((t) => ({ ...t, of: x.widget })));
           const t = all.find((x) => sameText(x.title) === sameText(target));
-          if (!t) throw new StepError(`There is no tab “${target}” on the screen ${this.station ?? "?"}. Tabs here: ${list(all.map((x) => x.title), "none")}.`);
+          if (!t) throw new StepError(tr("There is no tab “{1}” on the screen {2}. Tabs here: {3}.", target, this.station ?? "?", list(all.map((x) => x.title))));
           this.screen.tabPicked(t.of, t.key);
           openTab(rt, t.of, t.key);
         });
@@ -342,7 +360,10 @@ class TestRun {
           const exact = rows.filter((r) => r.cells.some((c) => sameText(c) === want));
           const hits = exact.length ? exact : rows.filter((r) => r.cells.some((c) => sameText(c).includes(want)));
           const hit = hits[(s.nth ?? 1) - 1];
-          if (!hit) throw new StepError(`No row shows “${text}”${s.nth ? ` ${s.nth} times` : ""}. The table has ${rows.length} row${rows.length === 1 ? "" : "s"}.`);
+          if (!hit) {
+            const none = s.nth ? tr("No row shows “{1}” {2} times.", text, s.nth) : tr("No row shows “{1}”.", text);
+            throw new StepError(`${none} ${rows.length === 1 ? tr("The table has 1 row.") : tr("The table has {1} rows.", rows.length)}`);
+          }
           rt.emitWidgetEvent(hit.table.widget.id, "row_selected", [hit.row]);
         });
       case "pick_file":
@@ -359,9 +380,9 @@ class TestRun {
           const fields = this.screen.widgets().filter((x) => x.widget.kind === "FileField");
           const made = this.session.host.listFiles().find((f) => f.name === text);
           if (s.kind === "open_file" || fields.length === 0 || !made) {
-            throw new StepError(`There is no file “${text}” to pick. Files: ${list([...this.screen.files().map((f) => f.file.name), ...this.session.host.listFiles().map((f) => f.name)], "none")}.`);
+            throw new StepError(tr("There is no file “{1}” to pick. Files: {2}.", text, list([...this.screen.files().map((f) => f.file.name), ...this.session.host.listFiles().map((f) => f.name)])));
           }
-          pickFile(rt, target ? this.usable(target, undefined, ["FileField"], "file field") : fields[0]!.widget, makeFileValue(made));
+          pickFile(rt, target ? this.usable(target, undefined, ["FileField"], "file") : fields[0]!.widget, makeFileValue(made));
         });
       case "drop_files":
         return this.command({ kind: "drop", names: s.data as unknown as string[] });
@@ -373,7 +394,7 @@ class TestRun {
       case "unlock": {
         const id = await this.wait(() => {
           const p = rt.alert;
-          if (p?.kind !== "unlock") throw new StepError("No popup that needs a code is open.");
+          if (p?.kind !== "unlock") throw new StepError(tr("No popup that needs a code is open."));
           return p.id;
         });
         rt.tryAlertCode(id, text);
@@ -403,33 +424,33 @@ class TestRun {
     switch (s.kind) {
       case "screen":
         if (!this.ir.stations.some((x) => x.name === target)) {
-          throw new HopelessError(`The app has no screen ${target}. Its screens: ${list(this.ir.stations.map((x) => x.name), "none")}.`);
+          throw new HopelessError(tr("The app has no screen {1}. Its screens: {2}.", target, list(this.ir.stations.map((x) => x.name))));
         }
         return this.wait(() => {
-          if (this.station !== target) throw new StepError(`The screen is ${this.station ?? "none"}, not ${target}.`);
+          if (this.station !== target) throw new StepError(tr("The screen is {1}, not {2}.", this.station ?? tr("none"), target));
         });
       case "see":
         return this.wait(() => {
-          if (!this.shown().some((t) => sameText(t).includes(sameText(text)))) throw new StepError(`“${text}” is not on the screen.`);
+          if (!this.shown().some((t) => sameText(t).includes(sameText(text)))) throw new StepError(tr("“{1}” is not on the screen.", text));
         });
       case "not_see":
         return this.wait(() => {
           const hit = this.shown().find((t) => sameText(t).includes(sameText(text)));
-          if (hit !== undefined) throw new StepError(`“${hit}” is on the screen.`);
+          if (hit !== undefined) throw new StepError(tr("“{1}” is on the screen.", hit));
         });
       case "can_press":
       case "cannot_press": {
         const can = s.kind === "can_press";
         return this.wait(() => {
           const hit = this.find(target, s.nth, ["Button"], "button");
-          if (can && hit.off) throw new StepError(`“${target}” cannot be pressed: ${hit.off}.`);
-          if (!can && !hit.off) throw new StepError(`“${target}” can be pressed.`);
+          if (can && hit.off) throw new StepError(tr("“{1}” cannot be pressed: {2}.", target, hit.off));
+          if (!can && !hit.off) throw new StepError(tr("“{1}” can be pressed.", target));
         });
       }
       case "value":
         return this.wait(() => {
           const got = this.place(target);
-          if (!same(s.data, got)) throw new StepError(`It is ${JSON.stringify(got)}, not ${JSON.stringify(s.data)}.`);
+          if (!same(s.data, got)) throw new StepError(tr("It is {1}, not {2}.", JSON.stringify(got), JSON.stringify(s.data)));
         });
       case "sent": {
         this.endpoint(target);
@@ -438,22 +459,22 @@ class TestRun {
           const want = Object.entries((s.data as Record<string, unknown> | undefined) ?? {});
           const hits = all.filter((r) => want.every(([k, v]) => fits(v, sentValue(r, k))));
           if (s.times != null ? hits.length === s.times : hits.length > 0) return;
-          if (all.length === 0) throw new StepError(`${target} was not sent.`);
-          if (hits.length > 0) throw new StepError(`${target} was sent ${hits.length} time${hits.length === 1 ? "" : "s"}, not ${s.times}.`);
+          if (all.length === 0) throw new StepError(tr("{1} was not sent.", target));
+          if (hits.length > 0) throw new StepError(hits.length === 1 ? tr("{1} was sent 1 time, not {2}.", target, s.times!) : tr("{1} was sent {2} times, not {3}.", target, hits.length, s.times!));
           const last = all.at(-1)!;
-          const wrong = want.filter(([k, v]) => !fits(v, sentValue(last, k))).map(([k]) => `${k} was ${JSON.stringify(sentValue(last, k)) ?? "not there"}`);
-          throw new StepError(`${target} was sent, but ${wrong.join(" and ")}.`);
+          const wrong = want.filter(([k, v]) => !fits(v, sentValue(last, k))).map(([k]) => tr("{1} was {2}", k, JSON.stringify(sentValue(last, k)) ?? tr("not there")));
+          throw new StepError(tr("{1} was sent, but {2}.", target, wrong.join(tr(" and "))));
         });
       }
       case "not_sent":
         this.endpoint(target);
         // A request may still be on its way behind a short timer.
         await this.advance(1_000);
-        if (this.requests(target).length > 0) throw new StepError(`${target} was sent.`);
+        if (this.requests(target).length > 0) throw new StepError(tr("{1} was sent.", target));
         return;
       default:
         rt.trace.record(this.clock.now(), "test", `unknown step ${s.kind}`);
-        throw new HopelessError(`This version cannot do the step "${s.kind}".`);
+        throw new HopelessError(tr("This version cannot do the step \"{1}\".", s.kind));
     }
   }
 
@@ -466,8 +487,10 @@ class TestRun {
     const [scope, name = "", ...rest] = path.split(".");
     const names = scope === "global" ? this.ir.globals.map((g) => g.name) : (rt.getCurrentStationDef()?.locals.map((l) => l.name) ?? []);
     if (!names.includes(name)) {
-      const why = scope === "global" ? `The app has no global.${name}` : `The screen ${this.station ?? "?"} has no local.${name}`;
-      throw new StepError(`${why}. It has: ${list(names.map((n) => `${scope}.${n}`), "none")}.`);
+      const all = list(names.map((n) => `${scope}.${n}`));
+      throw new StepError(
+        scope === "global" ? tr("The app has no global.{1}. It has: {2}.", name, all) : tr("The screen {1} has no local.{2}. It has: {3}.", this.station ?? "?", name, all),
+      );
     }
     let v: unknown = plainValue(scope === "global" ? rt.getGlobal(name) : rt.getLocal(name));
     for (const k of rest) v = typeof v === "object" && v !== null ? ((v as Record<string, unknown>)[k] ?? null) : null;
@@ -485,7 +508,7 @@ export async function runAppTest(ir: IrApp, mocks: MockScenarioFile, test: AppTe
   const steps: StepResult[] = test.steps.map(() => ({ state: "skipped" }));
   const failed = (more: Omit<TestResult, "name" | "ok" | "steps">): TestResult => ({ name: test.name, ok: false, steps, ...more });
   if (test.scenario != null && !(test.scenario in mocks.scenarios)) {
-    return failed({ problem: `There is no scenario “${test.scenario}”. Scenarios: ${list(Object.keys(mocks.scenarios), "none")}.` });
+    return failed({ problem: tr("There is no scenario “{1}”. Scenarios: {2}.", test.scenario, list(Object.keys(mocks.scenarios))) });
   }
   let run: TestRun | null = null;
   try {
@@ -538,5 +561,5 @@ export async function runAppTests(
 export function testMocks(ir: IrApp, text: string | null): { readonly mocks: MockScenarioFile } | { readonly error: string } {
   if (text === null || text.trim() === "") return { mocks: starterScenarios(ir) };
   const parsed = parseScenarioFile(text);
-  return parsed.ok ? { mocks: parsed.file } : { error: parsed.errors[0] ?? "the scenario file has errors" };
+  return parsed.ok ? { mocks: parsed.file } : { error: parsed.errors[0] ?? tr("the scenario file has errors") };
 }

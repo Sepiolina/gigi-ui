@@ -3,6 +3,7 @@
    * The small bar on a picked piece (A-53): change its words, say what happens when it is used,
    * or remove it, without going to the Inspector.
    */
+  import { tr } from "../i18n/index.js";
   import type { Snippet } from "svelte";
   import type { ThemeScheme } from "@gembarq/ir-types";
   import type { WidgetView } from "@gembarq/ir-types/edit";
@@ -90,7 +91,7 @@
   bind:offsetHeight={height}
   role="toolbar"
   tabindex="-1"
-  aria-label="Change this {widgetInfo(widget.kind).label.toLowerCase()}"
+  aria-label={tr("Change this {1}", widgetInfo(widget.kind).label.toLowerCase())}
   style:left="{left}px"
   style:top="{top}px"
   onkeydown={(e) => e.stopPropagation()}
@@ -98,9 +99,9 @@
   {#if prop && plain}
     <input
       data-tour="quick-words"
-      aria-label="Words on it"
-      title="Type the words, then press Enter"
-      placeholder="Type the words…"
+      aria-label={tr("Words on it")}
+      title={tr("Type the words, then press Enter")}
+      placeholder={tr("Type the words…")}
       bind:value={draft}
       onblur={commit}
       onkeydown={(e) => {
@@ -111,22 +112,22 @@
   {/if}
   {#if asset}<AssetButton short kind={asset} src={widget.props.find((p) => p.name === "src")?.exprSrc ?? null} onPick={(s) => onWords("src", s)} />{/if}
   {#if onProps && (cols !== null || TALL_PIECES.has(widget.kind))}
-    {@const name = widget.kind === "PdfView" ? "Size and view" : "Size"}
-    <PopButton label={name} title={widget.kind === "PdfView" ? "How large it is on each screen and how a document opens" : "How large it is on small and large screens"} kind="btn quick-setup" panel="setup-panel" bind:open={setupOpen}>
+    {@const name = widget.kind === "PdfView" ? tr("Size and view") : tr("Size")}
+    <PopButton label={name} title={widget.kind === "PdfView" ? tr("How large it is on each screen and how a document opens") : tr("How large it is on small and large screens")} kind="btn quick-setup" panel="setup-panel" bind:open={setupOpen}>
       {#snippet button()}<Icon name="sliders" size={14} />{name}{/snippet}
       <SizeSetup {widget} {cols} {shown} onChange={onProps} />
     </PopButton>
   {/if}
   {#if event}
-    <button class="quick-event" class:has={hasEvent} data-tour="quick-event" title={hasEvent ? "See what happens" : "Say what should happen"} onclick={onEvent}>
+    <button class="quick-event" class:has={hasEvent} data-tour="quick-event" title={hasEvent ? tr("See what happens") : tr("Say what should happen")} onclick={onEvent}>
       <Icon name="events" size={14} />{event.label}
     </button>
   {/if}
   {#if canTone}
-    <PopButton label="Colour" title="Colour" kind="icon-btn small" panel="tone-panel" bind:open={toneOpen}>
+    <PopButton label={tr("Colour")} title={tr("Colour")} kind="icon-btn small" panel="tone-panel" bind:open={toneOpen}>
       {#snippet button()}<span class="tone-dot" class:none={!toneNow} style:--swatch={toneNow?.color} aria-hidden="true"></span>{/snippet}
-      <div class="swatches" role="radiogroup" aria-label="Colour">
-        <button type="button" role="radio" class="swatch none" aria-checked={tone === null} aria-label="Normal colours" title="Normal colours" onclick={() => pickTone(null)}>{#if tone === null}<Icon name="check" size={13} />{/if}</button>
+      <div class="swatches" role="radiogroup" aria-label={tr("Colour")}>
+        <button type="button" role="radio" class="swatch none" aria-checked={tone === null} aria-label={tr("Normal colours")} title={tr("Normal colours")} onclick={() => pickTone(null)}>{#if tone === null}<Icon name="check" size={13} />{/if}</button>
         {#each swatches as s (s.src)}
           <button type="button" role="radio" class="swatch" aria-checked={s.src === tone} aria-label={s.label} title={s.label} style:--swatch={s.color} onclick={() => pickTone(s.src)}>{#if s.src === tone}<Icon name="check" size={13} />{/if}</button>
         {/each}
@@ -134,5 +135,5 @@
     </PopButton>
   {/if}
   {@render children?.()}
-  <button class="icon-btn small" aria-label="Remove it" title="Remove it (Delete)" onclick={onRemove}><Icon name="trash" size={14} /></button>
+  <button class="icon-btn small" aria-label={tr("Remove it")} title={tr("Remove it (Delete)")} onclick={onRemove}><Icon name="trash" size={14} /></button>
 </div>

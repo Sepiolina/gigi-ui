@@ -3,6 +3,7 @@
  * buttons (a look, a colour, a size, a direction, an alignment) or spacing presets in place of a
  * bare text field. The text field stays for any other value. Pure: no DOM.
  */
+import { texts, tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import { BUILTIN_ENUMS } from "./catalog.js";
 import { PATTERN_PRESETS } from "./patterns.js";
@@ -30,38 +31,38 @@ export type StyleControl =
 
 const SPACE = [0, 4, 8, 12, 16, 24, 32];
 
-const ALIGN: readonly StyleOption[] = [
+const ALIGN: readonly StyleOption[] = texts(["label"], [
   { label: "Start", src: '"flex-start"', glyph: "⇤" },
   { label: "Center", src: '"center"', glyph: "↔" },
   { label: "End", src: '"flex-end"', glyph: "⇥" },
   { label: "Stretch", src: '"stretch"', glyph: "⟷" },
-];
+]);
 
-const JUSTIFY: readonly StyleOption[] = [
+const JUSTIFY: readonly StyleOption[] = texts(["label"], [
   { label: "Start", src: '"flex-start"', glyph: "⇤" },
   { label: "Center", src: '"center"', glyph: "↔" },
   { label: "End", src: '"flex-end"', glyph: "⇥" },
   { label: "Spread", src: '"space-between"', glyph: "⇹" },
-];
+]);
 
-const TEXT_ALIGN: readonly StyleOption[] = [
+const TEXT_ALIGN: readonly StyleOption[] = texts(["label"], [
   { label: "Left", src: '"left"', glyph: "⇤" },
   { label: "Center", src: '"center"', glyph: "↔" },
   { label: "Right", src: '"right"', glyph: "⇥" },
-];
+]);
 
 /** Which files a folder shows (A-60). */
-const FILE_PATTERNS: readonly StyleOption[] = [
+const FILE_PATTERNS: readonly StyleOption[] = texts(["label"], [
   { label: "CSV files", src: '"*.csv"' },
   { label: "Logs and text", src: '"*.log;*.txt"' },
   { label: "Logs, text and CSV", src: '"*.log;*.txt;*.csv"' },
   { label: "PDF files", src: '"*.pdf"' },
-];
+]);
 
-const SIGNS: Readonly<Record<string, string>> = { ",": "Comma", ";": "Semicolon", "|": "Bar" };
+const SIGNS: Readonly<Record<string, string>> = texts("all", { ",": "Comma", ";": "Semicolon", "|": "Bar" });
 
 function wordFor(value: string): string {
-  return SIGNS[value] ?? value.charAt(0).toUpperCase() + value.slice(1);
+  return SIGNS[value] ?? tr(value.charAt(0).toUpperCase() + value.slice(1));
 }
 
 /** The visual control for setting `name` of type `ty` on a `kind` widget, or `null` for a text field only. */
@@ -74,8 +75,8 @@ export function styleControl(name: string, ty: string | undefined, kind?: string
       kind: "choice",
       look: "plain",
       options: [
-        { label: "Side by side", src: '"row"', glyph: "⇆" },
-        { label: "Stacked", src: '"column"', glyph: "⇅" },
+        { label: tr("Side by side"), src: '"row"', glyph: "⇆" },
+        { label: tr("Stacked"), src: '"column"', glyph: "⇅" },
       ],
     };
   }
@@ -92,7 +93,7 @@ export function styleControl(name: string, ty: string | undefined, kind?: string
     return { kind: "choice", look: "plain", options: [1, 2, 3, 4, 6, 12].map((n) => ({ label: String(n), src: String(n) })) };
   }
   if (bare === "Bool") {
-    return { kind: "choice", look: "plain", options: [{ label: "Yes", src: "true" }, { label: "No", src: "false" }] };
+    return { kind: "choice", look: "plain", options: [{ label: tr("Yes"), src: "true" }, { label: tr("No"), src: "false" }] };
   }
   const listed = kind ? (BUILTIN_DESCRIPTORS.widgets[kind] ?? BUILTIN_DESCRIPTORS.behaviors[kind])?.props[name]?.values : undefined;
   if (listed) return { kind: "choice", look: "plain", options: listed.map((v) => ({ label: wordFor(v), src: `"${v}"` })) };

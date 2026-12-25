@@ -111,6 +111,11 @@ Plain `pnpm ci` is pnpm's own install command. Always use `pnpm run ci`.
 - **Studio speaks plain words.** UI text is short, concrete and for factory engineers, not
   programmers ("When the scan button is pressed", not "on scan.click"). Errors say what is wrong
   and how to fix it.
+- **Studio speaks the author's language** (A-69). Every text in Studio goes through `tr("…")` or
+  `<Words>`, and the engine's words through `say!("…")`, as whole sentences with `{1}` for a value.
+  Add the Thai text to `packages/studio-ide/src/i18n/th.json`; a test names each one that is missing.
+  Compiler messages, command titles and generated docs stay English in Rust. Studio translates the
+  first two from the same list, so a new diagnostic needs its Thai text too.
 - **Studio stays calm** (A-63). What changes size or place glides (`ui/motion.ts`, `--st-move`), and
   nothing blinks while an edit is applied. Right-click menus go through `openMenu`
   (`ui/context-menu.ts`). Menus use `use:menu`, dialogs `use:dialog`
@@ -143,6 +148,15 @@ A prop whose text operators read also needs `"shown": true`, or it cannot be tra
 `CATALOGS` in `packages/runtime-core/src/builtin-texts.ts`; `tsc` names the texts that are missing.
 A new text of Gembarq's own on an operator's screen goes through `say("…")` and into every catalog.
 
+**Add or change a text in Studio.** Write it with `tr("Saved in {1}.", name)`, then run
+`npx vitest run src/i18n` in `packages/studio-ide`. It lists the texts that `th.json` lacks and those
+that nothing uses any more. The English text is the name of the translation, so changing the English
+means renaming the entry. If you cannot write the Thai well, say so in the pull request.
+
+**Add a language to Studio.** Copy `packages/studio-ide/src/i18n/th.json` to `<code>.json` and
+translate the values. Add the language to `STUDIO_LANGUAGES` (`i18n/index.ts`) and to `CATALOGS`
+(`ui/language.svelte.ts`). The tests in `i18n/` then check it like Thai.
+
 **Add a function** (such as `find`).
 1. Add it to `crates/gembarq-behaviors/descriptors/functions.json` with a `doc` line, `words`, and
    `host_capabilities` so that older Instancers refuse apps that use it.
@@ -154,6 +168,7 @@ A new text of Gembarq's own on an operator's screen goes through `say("…")` an
 2. Add an explain page `crates/gembarq-sema/explain/<CODE>.md`. A test checks that every code has
    one and that its example shows the code.
 3. Add the failing and passing fixtures, and update the snapshots (`pnpm goldens`).
+4. Add the message and its help to `packages/studio-ide/src/i18n/th.json`, with `{1}` for each value.
 
 **Change what Studio's view model returns** (`gembarq-edit/src/view.rs`).
 1. Update the view snapshot and run `pnpm codegen:ir`.

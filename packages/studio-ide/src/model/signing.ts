@@ -2,6 +2,7 @@
  * Signing setup helpers (RFC-001 §11.4 – §11.5, A-34): pure text for the signing guide, so the
  * dialog and its tests agree on what a PC needs.
  */
+import { texts, tr } from "../i18n/index.js";
 
 /** Where a PC keeps `instancer.toml` and, next to it, `trusted_keys.toml`. */
 export const INSTANCER_CONFIG_DIRS = {
@@ -14,9 +15,9 @@ export const KEY_NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 
 /** Problem with a proposed key name, or `null` when it can be used. */
 export function keyNameProblem(name: string, existing: readonly string[]): string | null {
-  if (name === "") return "Give the key a name, such as the line or team it signs for.";
-  if (!KEY_NAME.test(name)) return "Use lower-case letters, digits, “.”, “_” and “-”, starting with a letter or digit.";
-  if (existing.includes(name)) return `You already have a key named “${name}”.`;
+  if (name === "") return tr("Give the key a name, such as the line or team it signs for.");
+  if (!KEY_NAME.test(name)) return tr("Use lower-case letters, digits, “.”, “_” and “-”, starting with a letter or digit.");
+  if (existing.includes(name)) return tr("You already have a key named “{1}”.", name);
   return null;
 }
 
@@ -43,7 +44,7 @@ export function cliSigningSteps(name: string, file = "app.gembarq"): string[] {
 }
 
 /** What a PC says when it refuses a package, and what to do about it. */
-export const SIGNING_TROUBLE: ReadonlyArray<{ readonly symptom: string; readonly fix: string }> = [
+export const SIGNING_TROUBLE: ReadonlyArray<{ readonly symptom: string; readonly fix: string }> = texts(["symptom", "fix"], [
   {
     symptom: "The PC says the key is not trusted",
     fix: "Its trusted_keys.toml does not list the key, or instancer.toml's [trust] keys leaves it out. Repeat step 2 on that PC.",
@@ -60,4 +61,4 @@ export const SIGNING_TROUBLE: ReadonlyArray<{ readonly symptom: string; readonly
     symptom: "You lost the key or it may have leaked",
     fix: "Create a new key, add it to every PC's trusted_keys.toml, publish with it, then remove the old key id from the PCs.",
   },
-];
+]);

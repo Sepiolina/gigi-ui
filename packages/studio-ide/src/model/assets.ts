@@ -2,6 +2,7 @@
  * The `assets` folder of an app (A-56): the PDFs and pictures its screens show. Which settings
  * name such a file, what a new file is called, and which files are missing. Pure: no DOM.
  */
+import { texts, tr } from "../i18n/index.js";
 import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { assetPath } from "@gembarq/runtime-svelte";
 import type { AssetFile, StudioHost } from "../host.js";
@@ -18,10 +19,10 @@ const EXTENSIONS: Readonly<Record<AssetKind, readonly string[]>> = {
 };
 
 /** What each kind is called on buttons and in messages. */
-export const ASSET_WORDS: Readonly<Record<AssetKind, { readonly one: string; readonly pick: string; readonly accept: string }>> = {
+export const ASSET_WORDS: Readonly<Record<AssetKind, { readonly one: string; readonly pick: string; readonly accept: string }>> = texts(["one", "pick"], {
   pdf: { one: "PDF", pick: "Choose a PDF", accept: ".pdf,application/pdf" },
   picture: { one: "picture", pick: "Choose a picture", accept: EXTENSIONS.picture.map((e) => `.${e}`).join(",") },
-};
+});
 
 /** The kind of file setting `prop` of a `widget` names, or `null` if it names none. */
 export function assetProp(widget: string | undefined, prop: string): AssetKind | null {
@@ -62,11 +63,11 @@ function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
 
 /** Why `bytes` cannot be used as a `kind`, or `null`. */
 export function assetProblem(name: string, bytes: Uint8Array, kind: AssetKind): string | null {
-  if (bytes.length > MAX_ASSET_BYTES) return `${name} is larger than 200 MB.`;
-  if (kind === "picture") return isAssetKind(name, kind) ? null : `${name} is not a picture Gembarq can show (${EXTENSIONS.picture.join(", ")}).`;
+  if (bytes.length > MAX_ASSET_BYTES) return tr("{1} is larger than 200 MB.", name);
+  if (kind === "picture") return isAssetKind(name, kind) ? null : tr("{1} is not a picture Gembarq can show ({2}).", name, EXTENSIONS.picture.join(", "));
   // A PDF may have a few bytes of something else before its mark.
   const head = new TextDecoder("latin1").decode(bytes.subarray(0, 1024));
-  return isAssetKind(name, kind) && head.includes("%PDF-") ? null : `${name} is not a PDF file.`;
+  return isAssetKind(name, kind) && head.includes("%PDF-") ? null : tr("{1} is not a PDF file.", name);
 }
 
 /**
@@ -78,7 +79,7 @@ export async function addAssetFile(host: StudioHost, sourcePath: string, kind: A
   const problem = assetProblem(name, bytes, kind);
   if (problem) throw new Error(problem);
   const files = (await host.listAssets?.(sourcePath)) ?? null;
-  if (!files || !host.addAsset) throw new Error("Files can't be added here. Open the app in the desktop Studio.");
+  if (!files || !host.addAsset) throw new Error(tr("Files can't be added here. Open the app in the desktop Studio."));
   const same = files.find((f) => f.path === name && f.size === bytes.length);
   if (same) {
     const old = await host.readAsset?.(sourcePath, name);

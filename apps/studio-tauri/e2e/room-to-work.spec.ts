@@ -63,6 +63,10 @@ test("the widget list takes the outline's place, and Code is a place of its own"
   await places.getByRole("tab", { name: "Events" }).click();
   await expect(page.getByRole("region", { name: "Text view" })).toBeHidden();
   await expect(page.getByRole("region", { name: "Event Sheet" })).toBeVisible();
+  // The preview folds the panel, and Code is that panel.
+  await places.getByRole("tab", { name: "Preview" }).click();
+  await places.getByRole("tab", { name: "Code" }).click();
+  await expect(page.getByRole("region", { name: "Text view" })).toBeVisible();
 });
 
 test("the preview keeps the height: a one-line strip shows the last log line", async ({ page }) => {

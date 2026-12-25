@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { errorText, message, tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { leave } from "./motion.js";
   import { dialog } from "./overlays.js";
   import { onMount, untrack } from "svelte";
@@ -92,7 +94,7 @@
   onMount(async () => {
     void tests?.().then(
       (t) => (tested = t),
-      (e: unknown) => (tested = { total: 0, failed: [], error: e instanceof Error ? e.message : String(e) }),
+      (e: unknown) => (tested = { total: 0, failed: [], error: errorText(e) }),
     );
     try {
       mocksText = (await mocks?.()) ?? null;
@@ -134,7 +136,7 @@
         records++;
       }
     } catch (e) {
-      result = { ok: false, message: e instanceof Error ? e.message : String(e) };
+      result = { ok: false, message: errorText(e) };
     } finally {
       busy = false;
     }
@@ -143,12 +145,12 @@
 
 <div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
   <div class="modal publish-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="publish-title" use:dialog={{ onClose: onClose }}>
-    <h3 id="publish-title">Publish {sourceName}</h3>
+    <h3 id="publish-title">{tr("Publish {1}", sourceName)}</h3>
     {#if !supported}
-      <p>Publishing signs the package with your dev key, so it needs the desktop app. In browser dev mode, use <code>gembarq-c pack</code>.</p>
+      <p><Words text="Publishing signs the package with your dev key, so it needs the desktop app. In browser dev mode, use `gembarq-c pack`." /></p>
     {:else}
       {#if checks.length > 0}
-        <section class="publish-checks" aria-label="Before you publish">
+        <section class="publish-checks" aria-label={tr("Before you publish")}>
           <ul class="checklist">
             {#each checks as c (c.id)}
               <li class="check {c.state}">
@@ -157,7 +159,7 @@
                   <b>{c.label}</b>{#if c.detail}<small>{c.detail}</small>{/if}
                 </span>
                 {#if c.id === "version" && bumpTo && onBump}
-                  <button class="btn small" onclick={() => onBump(bumpTo)}>Bump to {bumpTo}</button>
+                  <button class="btn small" onclick={() => onBump(bumpTo)}>{tr("Bump to {1}", bumpTo)}</button>
                 {/if}
               </li>
             {/each}
@@ -165,7 +167,7 @@
           {#if last}
             <details class="changes" open={changes.length > 0 && changes.length <= 3}>
               <summary>
-                {#if changes.length === 0}No stations, widgets, events, fields or endpoints added or removed{:else}What changed since {last.version} ({new Date(last.at).toLocaleDateString()}){/if}
+                {#if changes.length === 0}{tr("No stations, widgets, events, fields or endpoints added or removed")}{:else}{tr("What changed since {1} ({2})", last.version, new Date(last.at).toLocaleDateString())}{/if}
               </summary>
               {#each changes as g (g.kind)}
                 <p class="change-group"><b>{g.title}</b>
@@ -175,59 +177,59 @@
               {/each}
             </details>
           {:else}
-            <p class="hint">First publish of <b>{name}</b> from this computer: the next one lists what changed.</p>
+            <p class="hint"><Words text={"First publish of **{1}** from this computer: the next one lists what changed."} values={[name]} /></p>
           {/if}
         </section>
-      {:else if hasErrors}<p class="preview-problem" role="alert">Fix the errors in Problems first.</p>{/if}
-      <label>Package name
+      {:else if hasErrors}<p class="preview-problem" role="alert">{tr("Fix the errors in Problems first.")}</p>{/if}
+      <label>{tr("Package name")}
         <input bind:value={name} aria-invalid={!nameOk} />
       </label>
-      {#if !nameOk}<p class="hint">Lower-case letters, digits, <code>.</code>, <code>_</code> and <code>-</code>.</p>{/if}
+      {#if !nameOk}<p class="hint"><Words text="Lower-case letters, digits, `.`, `_` and `-`." /></p>{/if}
       <fieldset>
-        <legend>Target</legend>
-        <label><input type="radio" name="target" value="lan" bind:group={targetKind} /> LAN share (PCs poll it)</label>
-        <label><input type="radio" name="target" value="folder" bind:group={targetKind} /> Folder</label>
+        <legend>{tr("Target")}</legend>
+        <label><input type="radio" name="target" value="lan" bind:group={targetKind} /> {tr("LAN share (PCs poll it)")}</label>
+        <label><input type="radio" name="target" value="folder" bind:group={targetKind} /> {tr("Folder")}</label>
         <div class="row">
-          <input class="grow" aria-label="Target folder" placeholder={targetKind === "lan" ? "\\\\server\\gembarq\\line7" : "C:\\packages"} bind:value={dir} />
-          {#if host.pickFolder}<button onclick={browse}>Browse…</button>{/if}
+          <input class="grow" aria-label={tr("Target folder")} placeholder={targetKind === "lan" ? "\\\\server\\gembarq\\line7" : "C:\\packages"} bind:value={dir} />
+          {#if host.pickFolder}<button onclick={browse}>{tr("Browse…")}</button>{/if}
         </div>
       </fieldset>
-      <label><input type="checkbox" bind:checked={autoSequence} /> Next sequence number automatically</label>
+      <label><input type="checkbox" bind:checked={autoSequence} /> {tr("Next sequence number automatically")}</label>
       {#if !autoSequence}
-        <label>Sequence <input type="number" min="0" bind:value={sequence} /></label>
+        <label>{tr("Sequence")} <input type="number" min="0" bind:value={sequence} /></label>
       {/if}
-      <label>Sign with
-        <select bind:value={key} aria-label="Signing key">
+      <label>{tr("Sign with")}
+        <select bind:value={key} aria-label={tr("Signing key")}>
           {#each keys as k (k.name)}<option value={k.name}>{k.name} ({k.keyId})</option>{/each}
-          <option value="">Unsigned (dev PCs only)</option>
+          <option value="">{tr("Unsigned (dev PCs only)")}</option>
         </select>
       </label>
       {#if keys.length === 0}
-        <p class="hint sign-hint">No signing key yet, so PCs that check signatures will refuse this package.
-          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>Set up signing…</button>{:else}Create one with <code>gembarq-c keygen</code>.{/if}</p>
+        <p class="hint sign-hint">{tr("No signing key yet, so PCs that check signatures will refuse this package.")}
+          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>{tr("Set up signing…")}</button>{:else}<Words text="Create one with `gembarq-c keygen`." />{/if}</p>
       {:else if key === ""}
-        <p class="hint sign-hint">Unsigned packages run only on PCs set to <code>dev_unsigned</code>, never in production.
-          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>How PCs trust a key</button>{/if}</p>
+        <p class="hint sign-hint"><Words text="Unsigned packages run only on PCs set to `dev_unsigned`, never in production." />
+          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>{tr("How PCs trust a key")}</button>{/if}</p>
       {:else if onSetupSigning}
-        <p class="hint sign-hint">PCs need this key in their trusted_keys.toml. <button class="link-btn" onclick={onSetupSigning}>Set up PCs…</button></p>
+        <p class="hint sign-hint">{tr("PCs need this key in their trusted_keys.toml.")} <button class="link-btn" onclick={onSetupSigning}>{tr("Set up PCs…")}</button></p>
       {/if}
-      <label><input type="checkbox" bind:checked={includeSource} /> Include the source in the package</label>
+      <label><input type="checkbox" bind:checked={includeSource} /> {tr("Include the source in the package")}</label>
       {#if result}
         {#if result.ok}
           <div class="publish-result ok" role="status">
-            <p>Published <b>{name}</b> {result.version}, sequence {result.sequence}{result.keyId ? `, signed by ${result.keyId}` : ", unsigned"}.</p>
+            <p>{#if result.keyId}<Words text={"Published **{1}** {2}, sequence {3}, signed by {4}."} values={[name, result.version, result.sequence, result.keyId]} />{:else}<Words text={"Published **{1}** {2}, sequence {3}, unsigned."} values={[name, result.version, result.sequence]} />{/if}</p>
             <p class="mono">{result.path}</p>
             <p class="mono hint">{result.digest}</p>
-            {#if result.warnings > 0}<p class="hint">{result.warnings} warning{result.warnings === 1 ? "" : "s"} (see Problems).</p>{/if}
+            {#if result.warnings > 0}<p class="hint">{result.warnings === 1 ? tr("1 warning (see Problems).") : tr("{1} warnings (see Problems).", result.warnings)}</p>{/if}
           </div>
         {:else}
-          <p class="preview-problem" role="alert">{result.message}</p>
+          <p class="preview-problem" role="alert">{message(result.message)}</p>
         {/if}
       {/if}
     {/if}
     <div class="actions">
-      <button onclick={onClose}>Close</button>
-      {#if supported}<button class="primary" disabled={!canPublish} onclick={publish}>{busy ? "Publishing…" : "Publish"}</button>{/if}
+      <button onclick={onClose}>{tr("Close")}</button>
+      {#if supported}<button class="primary" disabled={!canPublish} onclick={publish}>{busy ? tr("Publishing…") : tr("Publish")}</button>{/if}
     </div>
   </div>
 </div>

@@ -11,4 +11,5 @@ export { default as SimulatorPanel } from "./SimulatorPanel.svelte";
 export { default as Timeline } from "./Timeline.svelte";
 export { default as ScenarioEditor } from "./ScenarioEditor.svelte";
 export { default as PublishDialog } from "./PublishDialog.svelte";
+export { loadLanguage, showLanguage } from "./language.svelte.js";
 export type { StudioApi, StudioExample } from "./api.js";

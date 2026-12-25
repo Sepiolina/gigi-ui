@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { errorText, tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { leave } from "./motion.js";
   import { dialog } from "./overlays.js";
   import { onMount, untrack } from "svelte";
@@ -72,7 +74,7 @@
         onAttempt: (a) => (attempts = [...attempts, a]),
       });
     } catch (e) {
-      failure = e instanceof Error ? e.message : String(e);
+      failure = errorText(e);
     }
     phase = "done";
   }
@@ -111,38 +113,37 @@
 <div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && phase !== "working" && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
   <div class="modal helper" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">Helper: {label}</h3>
+    <h3 id="{uid}-title">{tr("Helper: {1}", label)}</h3>
     <p class="muted helper-scope">
-      It changes this event only. A model on this computer writes it, the compiler checks it, and nothing changes until you
-      press Apply.
+      {tr("It changes this event only. A model on this computer writes it, the compiler checks it, and nothing changes until you press Apply.")}
     </p>
 
     <label class="helper-ask">
-      <span>What should it do?</span>
+      <span>{tr("What should it do?")}</span>
       <textarea
         bind:this={input}
         bind:value={request}
         rows="2"
-        placeholder="e.g. go to Done after ten presses"
+        placeholder={tr("e.g. go to Done after ten presses")}
         disabled={phase === "working"}
       ></textarea>
     </label>
 
     {#if attempts.length > 0 || phase === "working"}
-      <ol class="helper-attempts" aria-label="Attempts" aria-live="polite">
+      <ol class="helper-attempts" aria-label={tr("Attempts")} aria-live="polite">
         {#each attempts as a, i (i)}
           <li class:ok={a.problems.length === 0}>
             {#if a.problems.length === 0}
-              Answer {i + 1}: the compiler accepts it.
+              {tr("Answer {1}: the compiler accepts it.", i + 1)}
             {:else}
-              Answer {i + 1}: {a.problems.length} problem{a.problems.length === 1 ? "" : "s"}{i + 1 < attempts.length || phase === "working" ? ", sent back to the model." : "."}
+              {a.problems.length === 1 ? tr("Answer {1}: 1 problem", i + 1) : tr("Answer {1}: {2} problems", i + 1, a.problems.length)}{i + 1 < attempts.length || phase === "working" ? `, ${tr("sent back to the model.")}` : "."}
               <ul>
                 {#each a.problems as p, j (j)}<li>{p}</li>{/each}
               </ul>
             {/if}
           </li>
         {/each}
-        {#if phase === "working"}<li class="muted">Waiting for answer {attempts.length + 1}…</li>{/if}
+        {#if phase === "working"}<li class="muted">{tr("Waiting for answer {1}…", attempts.length + 1)}</li>{/if}
       </ol>
     {/if}
 
@@ -150,12 +151,12 @@
       <p class="helper-failure" role="alert">{failure}</p>
     {:else if result && !result.ok}
       <p class="helper-failure" role="alert">
-        The model could not write an event that compiles. Try saying it differently, or a larger model.
+        {tr("The model could not write an event that compiles. Try saying it differently, or a larger model.")}
       </p>
     {/if}
 
     {#if result?.ok}
-      <div class="helper-diff" aria-label="Changes">
+      <div class="helper-diff" aria-label={tr("Changes")}>
         {#each diff as row, i (i)}
           <div class="diff-row {row.kind}"><span class="diff-mark" aria-hidden="true">{row.kind === "add" ? "+" : row.kind === "del" ? "−" : " "}</span><code>{row.text || " "}</code></div>
         {/each}
@@ -165,38 +166,38 @@
 
     {#if showSettings}
       <fieldset class="helper-settings">
-        <legend>Model server</legend>
+        <legend>{tr("Model server")}</legend>
         <label>
-          <span>Address</span>
+          <span>{tr("Address")}</span>
           <input type="url" bind:value={url} aria-invalid={!urlOk} />
         </label>
-        {#if !urlOk}<p class="field-error">Use a server on this computer, such as http://localhost:11434/v1.</p>{/if}
+        {#if !urlOk}<p class="field-error">{tr("Use a server on this computer, such as http://localhost:11434/v1.")}</p>{/if}
         <label>
-          <span>Model</span>
+          <span>{tr("Model")}</span>
           <input type="text" bind:value={model} />
         </label>
         <p class="muted">
-          Any OpenAI-compatible server works: Ollama (<code>ollama serve</code>) or llama.cpp (<code>llama-server</code>).
+          <Words text="Any OpenAI-compatible server works: Ollama (`ollama serve`) or llama.cpp (`llama-server`)." />
         </p>
         <div class="row-actions">
-          <button class="btn small" onclick={() => ((url = settings.url), (model = settings.model), closeSettings())}>Cancel</button>
-          <button class="btn small primary" disabled={!urlOk || !model.trim()} onclick={saveSettings}>Save</button>
+          <button class="btn small" onclick={() => ((url = settings.url), (model = settings.model), closeSettings())}>{tr("Cancel")}</button>
+          <button class="btn small primary" disabled={!urlOk || !model.trim()} onclick={saveSettings}>{tr("Save")}</button>
         </div>
       </fieldset>
     {/if}
 
     <div class="actions">
       {#if !showSettings}
-        <button class="link-btn helper-model" onclick={() => (showSettings = true)}>Model: {settings.model} at {settings.url}</button>
+        <button class="link-btn helper-model" onclick={() => (showSettings = true)}>{tr("Model: {1} at {2}", settings.model, settings.url)}</button>
       {/if}
       <span class="spacer"></span>
-      <button onclick={onClose}>{result?.ok ? "Discard" : "Close"}</button>
+      <button onclick={onClose}>{result?.ok ? tr("Discard") : tr("Close")}</button>
       {#if result?.ok}
-        <button onclick={() => void ask()}>Ask again</button>
-        <button class="primary" onclick={() => void apply()}>Apply</button>
+        <button onclick={() => void ask()}>{tr("Ask again")}</button>
+        <button class="primary" onclick={() => void apply()}>{tr("Apply")}</button>
       {:else}
         <button class="primary" disabled={!request.trim() || phase === "working"} onclick={() => void ask()}>
-          {phase === "working" ? "Working…" : attempts.length ? "Ask again" : "Ask"}
+          {phase === "working" ? tr("Working…") : attempts.length ? tr("Ask again") : tr("Ask")}
         </button>
       {/if}
     </div>

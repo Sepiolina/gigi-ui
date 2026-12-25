@@ -3,6 +3,7 @@
  * the source, its mock scenarios and the Git files that keep build output and keys out of the
  * repository and line endings stable across Windows and Linux (D-02).
  */
+import { tr } from "../i18n/index.js";
 import { testsFileName } from "../apptest/file.js";
 import { emptyScenarioFile, mocksFileName } from "@gembarq/mock-sim";
 import { PROJECT_GUIDE_TEMPLATE } from "./project-guide.generated.js";
@@ -47,8 +48,8 @@ export function newAppSource(name = "New App"): string {
 
 /** Problem with a proposed app name, or `null` when it can be used. */
 export function projectNameProblem(name: string): string | null {
-  if (cleanAppName(name) === "") return "Give the app a name.";
-  if (projectSlug(name) === "") return "Use at least one letter or digit.";
+  if (cleanAppName(name) === "") return tr("Give the app a name.");
+  if (projectSlug(name) === "") return tr("Use at least one letter or digit.");
   return null;
 }
 
@@ -160,21 +161,21 @@ build output and are not committed.
 
 /** What a file of a new project is for, as the New project dialog lists it. */
 export function projectFileAbout(name: string, main: string): string {
-  if (name === main) return "the app";
-  if (name.endsWith(".mocks.json")) return "mock data for Preview";
+  if (name === main) return tr("the app");
+  if (name.endsWith(".mocks.json")) return tr("mock data for Preview");
   switch (name) {
     case "README.md":
-      return "how to build and commit";
+      return tr("how to build and commit");
     case ".gitignore":
-      return "keeps packages and keys out of Git";
+      return tr("keeps packages and keys out of Git");
     case ".gitattributes":
-      return "same line endings everywhere";
+      return tr("same line endings everywhere");
     case "AGENTS.md":
-      return "guide for AI coding assistants";
+      return tr("guide for AI coding assistants");
     case "CLAUDE.md":
-      return "sends Claude Code to AGENTS.md";
+      return tr("sends Claude Code to AGENTS.md");
     case "GEMINI.md":
-      return "sends Gemini and Antigravity to AGENTS.md";
+      return tr("sends Gemini and Antigravity to AGENTS.md");
     default:
       return "";
   }

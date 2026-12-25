@@ -3,6 +3,7 @@
  * API endpoint has a mock answer, the app's tests pass (A-66), and a summary of what changed since the last publish. Only
  * errors block Publish; the rest are warnings an author may knowingly accept.
  */
+import { listTexts, tr } from "../i18n/index.js";
 import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { unquote } from "./outline.js";
 
@@ -54,6 +55,7 @@ export const INVENTORY_KINDS = [
   ["fields", "Field", "Fields"],
   ["endpoints", "API endpoint", "API endpoints"],
 ] as const;
+listTexts(INVENTORY_KINDS.flatMap(([, one, many]) => [one, many]));
 
 export function inventoryOf(view: ViewModel): Inventory {
   const widgets: string[] = [];
@@ -110,7 +112,7 @@ export function changesSince(prev: Inventory, next: Inventory): ChangeGroup[] {
   for (const [kind, , title] of INVENTORY_KINDS) {
     const added = minus(next[kind], prev[kind]);
     const removed = minus(prev[kind], next[kind]);
-    if (added.length || removed.length) out.push({ kind, title, added, removed });
+    if (added.length || removed.length) out.push({ kind, title: tr(title), added, removed });
   }
   return out;
 }
@@ -175,38 +177,38 @@ export interface CheckInput {
 
 /** The app and the screens that have no `///` description (A-35). */
 export function undescribed(view: ViewModel): string[] {
-  return [...(view.app && !view.app.doc?.trim() ? ["the app"] : []), ...view.stations.filter((s) => !s.doc?.trim()).map((s) => s.name)];
+  return [...(view.app && !view.app.doc?.trim() ? [tr("the app")] : []), ...view.stations.filter((s) => !s.doc?.trim()).map((s) => s.name)];
 }
 
 function testItem(t: TestCheck | "running" | null): CheckItem {
-  if (t === "running") return { id: "tests", state: "wait", label: "Running the tests…" };
-  if (t === null) return { id: "tests", state: "warn", label: "No tests yet", detail: "Record one in Preview, under Tests. It then shows here whether the app still works." };
-  if (t.error) return { id: "tests", state: "warn", label: "The tests could not run", detail: t.error };
+  if (t === "running") return { id: "tests", state: "wait", label: tr("Running the tests…") };
+  if (t === null) return { id: "tests", state: "warn", label: tr("No tests yet"), detail: tr("Record one in Preview, under Tests. It then shows here whether the app still works.") };
+  if (t.error) return { id: "tests", state: "warn", label: tr("The tests could not run"), detail: t.error };
   const n = t.failed.length;
-  if (n > 0) return { id: "tests", state: "warn", label: `${n} of ${t.total} test${t.total === 1 ? "" : "s"} failed`, detail: `${t.failed.join(", ")}. See why in Preview, under Tests.` };
-  return { id: "tests", state: "ok", label: t.total === 1 ? "The test passed" : `All ${t.total} tests passed` };
+  if (n > 0) return { id: "tests", state: "warn", label: t.total === 1 ? tr("The test failed") : tr("{1} of {2} tests failed", n, t.total), detail: tr("{1}. See why in Preview, under Tests.", t.failed.join(", ")) };
+  return { id: "tests", state: "ok", label: t.total === 1 ? tr("The test passed") : tr("All {1} tests passed", t.total) };
 }
 
 export function publishChecks(c: CheckInput): CheckItem[] {
   const items: CheckItem[] = [];
   items.push(
     c.errors === 0
-      ? { id: "errors", state: "ok", label: "No errors" }
-      : { id: "errors", state: "fail", label: `${c.errors} error${c.errors === 1 ? "" : "s"} to fix`, detail: "Publish is off until Problems shows no errors." },
+      ? { id: "errors", state: "ok", label: tr("No errors") }
+      : { id: "errors", state: "fail", label: c.errors === 1 ? tr("1 error to fix") : tr("{1} errors to fix", c.errors), detail: tr("Publish is off until Problems shows no errors.") },
   );
 
   if (!c.last) {
-    items.push({ id: "version", state: "ok", label: `Version ${c.version}`, detail: "First publish of this package from here." });
+    items.push({ id: "version", state: "ok", label: tr("Version {1}", c.version), detail: tr("First publish of this package from here.") });
   } else {
     const cmp = compareVersions(c.version, c.last.version);
     items.push(
       cmp > 0
-        ? { id: "version", state: "ok", label: `Version ${c.version}`, detail: `Last published: ${c.last.version}.` }
+        ? { id: "version", state: "ok", label: tr("Version {1}", c.version), detail: tr("Last published: {1}.", c.last.version) }
         : {
             id: "version",
             state: "warn",
-            label: cmp === 0 ? `Version is still ${c.version}` : `Version ${c.version} is lower than ${c.last.version}`,
-            detail: "Stations take the higher sequence number either way, but operators and logs see the version.",
+            label: cmp === 0 ? tr("Version is still {1}", c.version) : tr("Version {1} is lower than {2}", c.version, c.last.version),
+            detail: tr("Stations take the higher sequence number either way, but operators and logs see the version."),
           },
     );
   }
@@ -215,15 +217,15 @@ export function publishChecks(c: CheckInput): CheckItem[] {
   if (c.tests !== undefined && c.errors === 0) items.push(testItem(c.tests));
 
   if (c.endpoints.length === 0) {
-    items.push({ id: "mocks", state: "ok", label: "No API endpoints to mock" });
+    items.push({ id: "mocks", state: "ok", label: tr("No API endpoints to mock") });
   } else {
     const missing = unmockedEndpoints(c.endpoints, c.mocks);
     if (missing === null) {
-      items.push({ id: "mocks", state: "warn", label: "No mock answers", detail: `Add scenarios in Preview so ${c.endpoints.length === 1 ? "the endpoint can" : `all ${c.endpoints.length} endpoints can`} be tried without the real server.` });
+      items.push({ id: "mocks", state: "warn", label: tr("No mock answers"), detail: c.endpoints.length === 1 ? tr("Add scenarios in Preview so the endpoint can be tried without the real server.") : tr("Add scenarios in Preview so all {1} endpoints can be tried without the real server.", c.endpoints.length) });
     } else if (missing.length > 0) {
-      items.push({ id: "mocks", state: "warn", label: `${missing.length} endpoint${missing.length === 1 ? " has" : "s have"} no mock`, detail: missing.join(", ") });
+      items.push({ id: "mocks", state: "warn", label: missing.length === 1 ? tr("1 endpoint has no mock") : tr("{1} endpoints have no mock", missing.length), detail: missing.join(", ") });
     } else {
-      items.push({ id: "mocks", state: "ok", label: `Every API endpoint has a mock (${c.endpoints.length})` });
+      items.push({ id: "mocks", state: "ok", label: tr("Every API endpoint has a mock ({1})", c.endpoints.length) });
     }
   }
 
@@ -231,19 +233,19 @@ export function publishChecks(c: CheckInput): CheckItem[] {
     const behind = c.languages.filter((l) => l.open > 0);
     items.push(
       behind.length === 0
-        ? { id: "languages", state: "ok", label: `Every text is translated into ${c.languages.map((l) => l.name).join(", ")}` }
-        : { id: "languages", state: "warn", label: `Not translated yet: ${behind.map((l) => `${l.open} text${l.open === 1 ? "" : "s"} in ${l.name}`).join(", ")}`, detail: "Operators see these as they are written in the app. File › Languages lists them." },
+        ? { id: "languages", state: "ok", label: tr("Every text is translated into {1}", c.languages.map((l) => l.name).join(", ")) }
+        : { id: "languages", state: "warn", label: tr("Not translated yet: {1}", behind.map((l) => (l.open === 1 ? tr("1 text in {1}", l.name) : tr("{1} texts in {2}", l.open, l.name))).join(", ")), detail: tr("Operators see these as they are written in the app. File › Languages lists them.") },
     );
   }
 
   if (c.assets) {
     const { used, missing, saved } = c.assets;
     if (!saved) {
-      items.push({ id: "assets", state: "warn", label: "PDFs and pictures would be left out", detail: "Save the app first. Its files are packed from the assets folder next to it." });
+      items.push({ id: "assets", state: "warn", label: tr("PDFs and pictures would be left out"), detail: tr("Save the app first. Its files are packed from the assets folder next to it.") });
     } else if (missing.length > 0) {
-      items.push({ id: "assets", state: "warn", label: `${missing.length} missing file${missing.length === 1 ? "" : "s"}`, detail: `${missing.join(", ")}. Put ${missing.length === 1 ? "it" : "them"} in the assets folder, or choose another file.` });
+      items.push({ id: "assets", state: "warn", label: missing.length === 1 ? tr("1 missing file") : tr("{1} missing files", missing.length), detail: missing.length === 1 ? tr("{1}. Put it in the assets folder, or choose another file.", missing[0]!) : tr("{1}. Put them in the assets folder, or choose another file.", missing.join(", ")) });
     } else {
-      items.push({ id: "assets", state: "ok", label: `PDFs and pictures go with the app (${used})` });
+      items.push({ id: "assets", state: "ok", label: tr("PDFs and pictures go with the app ({1})", used) });
     }
   }
 
@@ -251,8 +253,8 @@ export function publishChecks(c: CheckInput): CheckItem[] {
     const n = c.undescribed.length;
     items.push(
       n === 0
-        ? { id: "docs", state: "ok", label: "The app and every screen have a description" }
-        : { id: "docs", state: "warn", label: `${n} without a description`, detail: `${c.undescribed.join(", ")}. Descriptions appear in the diagrams and the generated docs; add them in the Inspector.` },
+        ? { id: "docs", state: "ok", label: tr("The app and every screen have a description") }
+        : { id: "docs", state: "warn", label: tr("{1} without a description", n), detail: tr("{1}. Descriptions appear in the diagrams and the generated docs; add them in the Inspector.", c.undescribed.join(", ")) },
     );
   }
   return items;

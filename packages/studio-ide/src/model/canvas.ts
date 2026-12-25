@@ -1,3 +1,4 @@
+import { texts } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog, type IrApp, type IrBehavior, type IrExpr, type IrWidget } from "@gembarq/ir-types";
 import { SPAN_FROM } from "@gembarq/runtime-svelte";
 import type { StationView, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
@@ -21,13 +22,13 @@ export const BREAKPOINTS: readonly Breakpoint[] = [
 ];
 
 /** More screens to try a layout on (A-56). */
-export const MORE_SCREENS: readonly Breakpoint[] = [
+export const MORE_SCREENS: readonly Breakpoint[] = texts(["note"], [
   { id: "800", label: "800 × 600", width: 800, height: 600, note: "Small panel PC" },
   { id: "1280w", label: "1280 × 800", width: 1280, height: 800, note: "Tablet, small laptop" },
   { id: "1280", label: "1280 × 1024", width: 1280, height: 1024, note: "Older square screen" },
   { id: "1080", label: "1080 × 1920", width: 1080, height: 1920, note: "Standing upright" },
   { id: "2560", label: "2560 × 1440", width: 2560, height: 1440, note: "Large screen" },
-];
+]);
 
 /** Every screen offered in the Preview, small to large. */
 export const ALL_SCREENS: readonly Breakpoint[] = [MORE_SCREENS[0]!, BREAKPOINTS[0]!, ...MORE_SCREENS.slice(1, 4), BREAKPOINTS[1]!, BREAKPOINTS[2]!, MORE_SCREENS[4]!];
@@ -138,10 +139,10 @@ export interface PaletteItem {
 }
 
 /** `Flex` shows in the list as two ready-made layouts, which is how authors think of it (A-45). */
-const FLEX_PRESETS: readonly { dir: string; label: string; blurb: string; icon: string }[] = [
+const FLEX_PRESETS: readonly { dir: string; label: string; blurb: string; icon: string }[] = texts(["label", "blurb"], [
   { dir: "row", label: "Row", blurb: "Puts items side by side (horizontal)", icon: "⇆" },
   { dir: "column", label: "Column", blurb: "Stacks items top to bottom (vertical)", icon: "⇅" },
-];
+]);
 
 const REQUIRED_DEFAULTS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   Badge: { text: '"Badge"' },

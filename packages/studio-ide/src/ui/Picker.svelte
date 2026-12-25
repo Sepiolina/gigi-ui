@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { onMount } from "svelte";
   import { matchesPick, type PickItem } from "../model/catalog.js";
   import type { Look } from "../model/look.js";
@@ -63,8 +64,8 @@
   <input
     bind:this={input}
     type="search"
-    placeholder="Type to find…"
-    aria-label="Search {title.toLowerCase()}"
+    placeholder={tr("Type to find…")}
+    aria-label={tr("Search {1}", title.toLowerCase())}
     aria-controls="{uid}-list"
     aria-activedescendant={shown.length ? `${uid}-${active}` : undefined}
     bind:value={query}
@@ -73,9 +74,9 @@
   />
 </label>
 {#if names.length > 1 && !query.trim()}
-  <div class="picker-cats" role="group" aria-label="Kinds">
+  <div class="picker-cats" role="group" aria-label={tr("Kinds")}>
     {#each [null, ...names] as n (n)}
-      <button type="button" class="cat" aria-pressed={group === n} onclick={() => { group = n; active = 0; input?.focus(); }}>{n ?? "All"}</button>
+      <button type="button" class="cat" aria-pressed={group === n} onclick={() => { group = n; active = 0; input?.focus(); }}>{n ?? tr("All")}</button>
     {/each}
   </div>
 {/if}
@@ -100,6 +101,6 @@
       </button>
     {/each}
   {:else}
-    <p class="muted picker-empty">{query ? `Nothing matches “${query}”.` : (empty ?? "Nothing to pick here yet.")}</p>
+    <p class="muted picker-empty">{query ? tr("Nothing matches “{1}”.", query) : (empty ?? tr("Nothing to pick here yet."))}</p>
   {/each}
 </div>

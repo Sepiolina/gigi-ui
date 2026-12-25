@@ -3,6 +3,7 @@
    * Width on each group of screens, height, and for a PDF viewer how a document opens (A-56, A-58):
    * everything about the size of a piece in one place, without typing settings.
    */
+  import { tr } from "../i18n/index.js";
   import type { WidgetView } from "@gembarq/ir-types/edit";
   import { parseSpan, type SpanValue } from "../model/canvas.js";
   import type { PropChange } from "../model/set-props.js";
@@ -43,10 +44,10 @@
   const viewer = $derived(readViewerSetup(widget));
   const hint = $derived(
     height.kind === "px"
-      ? `${height.px} pixels on a 1366 × 768 screen, a little more on larger ones.`
+      ? tr("{1} pixels on a 1366 × 768 screen, a little more on larger ones.", height.px)
       : height.kind === "custom"
-        ? `Worked out by the app: ${height.src}`
-        : `${heights.find((h) => h.id === height.id)?.hint ?? ""}.`,
+        ? tr("Worked out by the app: {1}", height.src)
+        : tr("{1}.", heights.find((h) => h.id === height.id)?.hint ?? ""),
   );
 
   function colsAt(group: ScreenGroup["key"]): number {
@@ -74,27 +75,27 @@
 
 <div class="size-setup">
   {#if cols !== null}
-    <p class="vs-h">Width on each screen</p>
+    <p class="vs-h">{tr("Width on each screen")}</p>
     {#if span}
       <div class="vs-widths">
         {#each SCREEN_GROUPS as g (g.key)}
           {@const now = colsAt(g.key)}
           <span class="vs-group" class:shown={shown === g.key} id="{uid}-{g.key}" title={g.hint}>{g.label}</span>
-          <div class="segmented wide" role="radiogroup" aria-label="Width on {g.label.toLowerCase()} screens">
+          <div class="segmented wide" role="radiogroup" aria-label={tr("Width on {1} screens", g.label.toLowerCase())}>
             {#each widths as c (c.cols)}
-              <button type="button" role="radio" aria-checked={now === c.cols} aria-label={c.name} class:active={now === c.cols} title="{c.name} on {g.label.toLowerCase()} screens. {g.hint}" {disabled} onclick={() => setWidth(g.key, c.cols)}>{c.label}</button>
+              <button type="button" role="radio" aria-checked={now === c.cols} aria-label={c.name} class:active={now === c.cols} title={tr("{1} on {2} screens. {3}", c.name, g.label.toLowerCase(), g.hint)} {disabled} onclick={() => setWidth(g.key, c.cols)}>{c.label}</button>
             {/each}
           </div>
         {/each}
       </div>
-      <p class="vs-hint">{shown ? `The canvas shows a ${SCREEN_GROUPS.find((g) => g.key === shown)!.label.toLowerCase()} screen now.` : "Small is narrower than 1024, large is 1280 and wider."}</p>
+      <p class="vs-hint">{shown ? tr("The canvas shows a {1} screen now.", SCREEN_GROUPS.find((g) => g.key === shown)!.label.toLowerCase()) : tr("Small is narrower than 1024, large is 1280 and wider.")}</p>
     {:else}
-      <p class="vs-hint">Worked out by the app: {spanSrc}</p>
+      <p class="vs-hint">{tr("Worked out by the app: {1}", spanSrc ?? "")}</p>
     {/if}
   {/if}
 
   {#if TALL_PIECES.has(widget.kind)}
-    <p class="vs-h" id="{uid}-height">Height</p>
+    <p class="vs-h" id="{uid}-height">{tr("Height")}</p>
     <div class="vs-heights" style:--n={heights.length} role="radiogroup" aria-labelledby="{uid}-height">
       {#each heights as h (h.id)}
         {@const on = height.kind === "choice" && height.id === h.id}
@@ -105,15 +106,15 @@
       {/each}
     </div>
     <label class="vs-exact" class:on={height.kind === "px"}>
-      <span>Or exactly</span>
+      <span>{tr("Or exactly")}</span>
       <input type="number" min={limits.min} max={limits.max} step="10" placeholder="–" value={px} {disabled} onchange={typed} onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
-      <span>pixels</span>
+      <span>{tr("pixels")}</span>
     </label>
     <p class="vs-hint">{hint}</p>
   {/if}
 
   {#if widget.kind === "PdfView"}
-    <p class="vs-h" id="{uid}-fit">A document opens with</p>
+    <p class="vs-h" id="{uid}-fit">{tr("A document opens with")}</p>
     <div class="segmented wide" role="radiogroup" aria-labelledby="{uid}-fit">
       {#each VIEWER_FITS as f (f.label)}
         <button type="button" role="radio" aria-checked={viewer.fit === f.src} class:active={viewer.fit === f.src} title={f.hint} {disabled} onclick={() => send(setViewerFit(widget, f.src))}>{f.label}</button>
@@ -122,7 +123,7 @@
 
     <label class="vs-check">
       <input type="checkbox" checked={viewer.toolbar !== false} disabled={disabled || viewer.toolbar === null} onchange={(e) => send(setViewerToolbar(widget, e.currentTarget.checked))} />
-      Show the buttons for pages, zoom and search
+      {tr("Show the buttons for pages, zoom and search")}
     </label>
   {/if}
 </div>

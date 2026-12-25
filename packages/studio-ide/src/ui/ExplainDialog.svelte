@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { leave } from "./motion.js";
   import { dialog } from "./overlays.js";
   import { onMount } from "svelte";
@@ -39,13 +41,13 @@
     <h3 id="{uid}-title">{title}</h3>
     <div class="explain-body">
       {#if page === undefined}
-        <p class="muted">Loading…</p>
+        <p class="muted">{tr("Loading…")}</p>
       {:else if page === null}
-        <p>There is no explanation for {code} yet.</p>
+        <p>{tr("There is no explanation for {1} yet.", code)}</p>
       {:else}
         {#each blocks.slice(blocks[0]?.kind === "title" ? 1 : 0) as b, i (i)}
           {#if b.kind === "heading"}
-            <h4>{b.text === "Example" ? "Example: this shows the problem" : b.text === "Fix" ? "Fixed" : b.text}</h4>
+            <h4>{b.text === "Example" ? tr("Example: this shows the problem") : b.text === "Fix" ? tr("Fixed") : b.text}</h4>
           {:else if b.kind === "code"}
             <pre class="explain-code"><code>{b.text}</code></pre>
           {:else if b.kind === "text"}
@@ -55,8 +57,8 @@
       {/if}
     </div>
     <div class="actions">
-      <span class="muted">Also in a terminal: <code>gembarq-c explain {code}</code></span>
-      <button class="primary" bind:this={closeBtn} onclick={onClose}>Close</button>
+      <span class="muted"><Words text={"Also in a terminal: `gembarq-c explain {1}`"} values={[code]} /></span>
+      <button class="primary" bind:this={closeBtn} onclick={onClose}>{tr("Close")}</button>
     </div>
   </div>
 </div>

@@ -3,6 +3,7 @@
  * server it belongs to, what follows `?`, and the step that goes into the event. Pure; the window
  * is `ConnectDialog.svelte`.
  */
+import { texts, tr } from "../i18n/index.js";
 import type { ApiView, StateFieldSpec, ViewModel } from "@gembarq/ir-types/edit";
 import { ownName, pathNames, serverForm, type Method, type RequestForm, type ValueRow } from "./connections.js";
 import { nameWords } from "./catalog.js";
@@ -71,10 +72,10 @@ function queryRows(q: string): ValueRow[] {
 /** Why an address can't be used yet, or `null`. `known`: a server is picked, so a path is enough. */
 export function sendProblem(text: string, known: boolean): string | null {
   const t = text.trim();
-  if (!t) return known ? "Type what comes after the server's address, such as /orders." : "Paste the address, such as http://erp.local:8080/orders.";
+  if (!t) return known ? tr("Type what comes after the server's address, such as /orders.") : "Paste the address, such as http://erp.local:8080/orders.";
   const a = readAddress(t);
   if (a.server === null) return known ? null : "Start with the server's address, such as http://erp.local:8080/orders.";
-  if (a.server.includes("@")) return "Leave the user name and password out. Tick “The server asks for a key” instead.";
+  if (a.server.includes("@")) return tr("Leave the user name and password out. Tick “The server asks for a key” instead.");
   try {
     return new URL(a.server).hostname ? null : "This is not a full address. Example: http://erp.local:8080/orders";
   } catch {
@@ -146,11 +147,11 @@ const EMPTY_VALUES: Readonly<Record<string, string>> = { String: '""', Int: "0",
 
 /** What can be done with an answer, the most useful first. `canKeep`: there is a screen for a new value. */
 export function thenChoices(answer: SampleTypes | null, canKeep: boolean): ThenChoice[] {
-  const say: ThenChoice = { id: "say", label: "Show the message “Done”", then: { kind: "say" } };
+  const say: ThenChoice = { id: "say", label: tr("Show the message “Done”"), then: { kind: "say" } };
   if (!answer || answer.typeSrc === "Unit" || !canKeep) return [say];
   const list = answer.typeSrc.startsWith("List<");
-  const whole: ThenChoice = { id: "keep", label: list ? "Keep the list on this screen" : "Keep the whole answer on this screen", then: { kind: "keep" } };
-  const fields = list ? [] : answer.fields.map((f): ThenChoice => ({ id: `keep:${f.name}`, label: `Keep the ${nameWords(f.name)} on this screen`, then: { kind: "keep", field: f.name } }));
+  const whole: ThenChoice = { id: "keep", label: list ? tr("Keep the list on this screen") : tr("Keep the whole answer on this screen"), then: { kind: "keep" } };
+  const fields = list ? [] : answer.fields.map((f): ThenChoice => ({ id: `keep:${f.name}`, label: tr("Keep the {1} on this screen", nameWords(f.name)), then: { kind: "keep", field: f.name } }));
   return list ? [whole, say] : [say, ...fields, whole];
 }
 
@@ -204,4 +205,4 @@ export function withThen(src: string, step: SendStep): string {
 }
 
 /** Short words for the method list: the method itself is what engineers look for. */
-export const METHOD_WORDS: Readonly<Record<Method, string>> = { GET: "GET · read", POST: "POST · send", PUT: "PUT · replace", PATCH: "PATCH · change", DELETE: "DELETE · delete" };
+export const METHOD_WORDS: Readonly<Record<Method, string>> = texts("all", { GET: "GET · read", POST: "POST · send", PUT: "PUT · replace", PATCH: "PATCH · change", DELETE: "DELETE · delete" });

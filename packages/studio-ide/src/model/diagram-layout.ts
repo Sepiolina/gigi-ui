@@ -9,6 +9,7 @@
  * side and enters at the middle of its top side, and a decision sends "Yes" out of its bottom
  * corner and "No" out of its right corner.
  */
+import { listTexts, tr } from "../i18n/index.js";
 import type { DiagnosticView, Diagram, DiagramNode, Span } from "@gembarq/ir-types/edit";
 
 /** A point in diagram coordinates. */
@@ -492,7 +493,8 @@ async function mapLayout(d: Diagram, nodes: PlacedNode[]): Promise<DiagramLayout
 }
 
 /** Edge labels that leave a decision (or a loop) by its side corner in the official style. */
-const SIDE_EXITS = new Set(["No", "No more items"]);
+const SIDE_EXITS = listTexts(["No", "No more items"] as const);
+const leavesSideways = (e: { readonly label?: string | null }): boolean => SIDE_EXITS.some((l) => tr(l) === e.label);
 
 /**
  * Fixed ports for the official style. Every box gets an entry at the middle of its top side and
@@ -537,7 +539,7 @@ function officialPorts(
     const id = queue.shift()!;
     for (const e of d.edges) {
       if (e.from !== id || column.has(e.to) || isBack(e)) continue;
-      column.set(e.to, (column.get(id) ?? 0) + (e.label && SIDE_EXITS.has(e.label) ? 1 : 0));
+      column.set(e.to, (column.get(id) ?? 0) + (leavesSideways(e) ? 1 : 0));
       queue.push(e.to);
     }
   }
@@ -569,7 +571,7 @@ function officialPorts(
       target.push(e.to);
       continue;
     }
-    source.push(add(a, e.label && SIDE_EXITS.has(e.label) ? "side" : "out"));
+    source.push(add(a, leavesSideways(e) ? "side" : "out"));
     target.push(add(b, isBack(e) ? "back" : "in"));
   }
   return { nodePorts, source, target, hint };
@@ -854,7 +856,7 @@ export function diagramSvg(l: DiagramLayout, title: string): string {
     out.push(`<g transform="translate(${round(n.x)} ${round(n.y)})">`);
     out.push(`<path d="${shapePath(n.shape, n.w, n.h, official)}" fill="${n.shape === "move" ? EXPORT.bg : fill}" stroke="${n.shape === "move" ? "none" : line}" stroke-width="1.2"/>`);
     out.push(...labelSvg(n, official).map((t) => `<text x="${t.x}" y="${t.y}" text-anchor="middle" fill="${official ? OFFICIAL_EXPORT.text : EXPORT.text}">${xml(t.text)}</text>`));
-    if (n.hidden > 0) out.push(`<text x="${n.w - 6}" y="-4" text-anchor="end" fill="${EXPORT.muted}" font-size="10">+${n.hidden} folded</text>`);
+    if (n.hidden > 0) out.push(`<text x="${n.w - 6}" y="-4" text-anchor="end" fill="${EXPORT.muted}" font-size="10">${xml(tr("+{1} folded", n.hidden))}</text>`);
     out.push(`</g>`);
   }
   out.push(`</svg>`);

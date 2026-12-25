@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { message, tr } from "../i18n/index.js";
   import type { IrApp } from "@gembarq/ir-types";
   import type { GembarqRuntime } from "@gembarq/runtime-core";
   import { drawer } from "./motion.js";
@@ -30,7 +31,7 @@
   function set(f: PreviewField, raw: unknown): void {
     const res = fromWire(raw, f, ir);
     if (!res.ok) {
-      errors = { ...errors, [f.key]: res.message };
+      errors = { ...errors, [f.key]: message(res.message) };
       return;
     }
     const { [f.key]: _drop, ...rest } = errors;
@@ -43,26 +44,26 @@
     try {
       set(f, JSON.parse(text));
     } catch {
-      errors = { ...errors, [f.key]: "Not valid JSON" };
+      errors = { ...errors, [f.key]: tr("Not valid JSON") };
     }
   }
 </script>
 
-<aside class="state-preview" aria-label="State preview" transition:drawer>
+<aside class="state-preview" aria-label={tr("State preview")} transition:drawer>
   <header>
-    <h4>State preview</h4>
-    <button class="link" disabled={overrides.size === 0} onclick={() => { for (const k of overrides.keys()) onChange(k, undefined); }}>Reset all</button>
+    <h4>{tr("State preview")}</h4>
+    <button class="link" disabled={overrides.size === 0} onclick={() => { for (const k of overrides.keys()) onChange(k, undefined); }}>{tr("Reset all")}</button>
   </header>
-  <p class="hint">Values here only change the canvas. They are never written to the source.</p>
+  <p class="hint">{tr("Values here only change the canvas. They are never written to the source.")}</p>
   {#each fields as f (f.key)}
     {@const v = current(f)}
     <div class="sp-field" class:overridden={overrides.has(f.key)}>
       <label for={`sp-${f.key}`}><code>{f.key}</code></label>
       <div class="sp-control">
         {#if f.optional}
-          <label class="none-toggle" title="none">
-            <input type="checkbox" aria-label={`${f.key} is none`} checked={v === null} onchange={(e) => (e.currentTarget.checked ? set(f, null) : set(f, f.control.kind === "bool" ? false : f.control.kind === "number" ? 0 : f.control.kind === "enum" ? f.control.variants[0] : f.control.kind === "string" ? "" : null))} />
-            none
+          <label class="none-toggle" title={tr("none")}>
+            <input type="checkbox" aria-label={tr("{1} is none", f.key)} checked={v === null} onchange={(e) => (e.currentTarget.checked ? set(f, null) : set(f, f.control.kind === "bool" ? false : f.control.kind === "number" ? 0 : f.control.kind === "enum" ? f.control.variants[0] : f.control.kind === "string" ? "" : null))} />
+            {tr("none")}
           </label>
         {/if}
         {#if !(f.optional && v === null)}
@@ -81,7 +82,7 @@
           {/if}
         {/if}
         {#if overrides.has(f.key)}
-          <button class="link" aria-label={`Reset ${f.key}`} onclick={() => onChange(f.key, undefined)}>↺</button>
+          <button class="link" aria-label={tr("Reset {1}", f.key)} onclick={() => onChange(f.key, undefined)}>↺</button>
         {/if}
       </div>
       {#if errors[f.key]}<p class="error" role="alert">{errors[f.key]}</p>{/if}

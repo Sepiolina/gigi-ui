@@ -3,6 +3,7 @@
  * text, and the way a pattern is written in an app file. The matcher is the one the running app
  * uses, so what fits here fits there. Pure: no DOM.
  */
+import { texts, tr } from "../i18n/index.js";
 import { patternOf, patternProblem } from "@gembarq/runtime-core";
 
 export { patternProblem };
@@ -58,7 +59,7 @@ export interface PatternPreset {
 const preset = (label: string, pattern: string): PatternPreset => ({ label, pattern, src: patternSource(pattern) });
 
 /** Ready-made patterns for a whole value (A-31). */
-export const PATTERN_PRESETS: readonly PatternPreset[] = [
+export const PATTERN_PRESETS: readonly PatternPreset[] = texts(["label"], [
   preset("Digits only", "[0-9]+"),
   preset("Exactly 4 digits", "[0-9]{4}"),
   preset("Exactly 6 digits", "[0-9]{6}"),
@@ -66,10 +67,10 @@ export const PATTERN_PRESETS: readonly PatternPreset[] = [
   preset("Letters and digits", "[A-Za-z0-9]+"),
   preset("Code like AB-1234", "[A-Z]{2}-[0-9]{4}"),
   preset("Serial like SN-123456", "SN-[0-9]{6}"),
-];
+]);
 
 /** Ready-made patterns for a part of a longer text. */
-export const PART_PRESETS: readonly PatternPreset[] = [
+export const PART_PRESETS: readonly PatternPreset[] = texts(["label"], [
   preset("A whole number", "[0-9]+"),
   preset("A number like 12.5 or -3", "-?[0-9]+(?:\\.[0-9]+)?"),
   preset("The number after Torque =", "Torque = ([0-9.]+)"),
@@ -78,10 +79,10 @@ export const PART_PRESETS: readonly PatternPreset[] = [
   preset("A time like 08:15:00", "[0-9]{2}:[0-9]{2}:[0-9]{2}"),
   preset("A line with FAIL in it", "^.*\\bFAIL\\b.*$"),
   preset("A name and its value (Name = value)", "(\\w+) *= *(.+)"),
-];
+]);
 
 /** Pieces to build a pattern from, with what each one means. `…` is where the cursor goes. */
-export const PATTERN_PIECES: readonly { readonly put: string; readonly label: string; readonly help: string }[] = [
+export const PATTERN_PIECES: readonly { readonly put: string; readonly label: string; readonly help: string }[] = texts(["label", "help"], [
   { put: "[0-9]", label: "a digit", help: "One digit, 0 to 9" },
   { put: "[A-Z]", label: "a capital", help: "One capital letter, A to Z" },
   { put: "[A-Za-z0-9]", label: "a letter or digit", help: "One letter or digit" },
@@ -94,7 +95,7 @@ export const PATTERN_PIECES: readonly { readonly put: string; readonly label: st
   { put: "\\b", label: "edge of a word", help: "Keeps E-1 from being found inside E-17" },
   { put: "^", label: "line start", help: "The start of a line" },
   { put: "$", label: "line end", help: "The end of a line" },
-];
+]);
 
 /** What a pattern does with a text: `whole` checks it, `parts` looks for pieces in it. */
 export type PatternUse = "whole" | "parts";
@@ -104,7 +105,7 @@ export function patternTrouble(pattern: string, use: PatternUse): string | null 
   if (pattern === "") return null;
   const wrong = patternProblem(pattern);
   if (wrong) return wrong;
-  if (use === "parts" && patternOf(pattern)!.fits("")) return "This fits an empty text, so it would find nothing everywhere. Use + instead of *.";
+  if (use === "parts" && patternOf(pattern)!.fits("")) return tr("This fits an empty text, so it would find nothing everywhere. Use + instead of *.");
   return null;
 }
 

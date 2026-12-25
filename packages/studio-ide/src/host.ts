@@ -4,6 +4,7 @@
  * input and a download); tests and Playwright use {@link MemoryStudioHost}.
  */
 
+import { tr } from "./i18n/index.js";
 import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import { chatBody, replyText, type ChatMessage } from "./model/helper.js";
 
@@ -269,7 +270,7 @@ export function chatEndpoint(url: string): string {
 /** Refuses a server that is not on this computer, in words the author can act on. */
 export function assertLoopback(url: string): void {
   if (!isLoopbackUrl(url)) {
-    throw new Error("The helper only talks to a model server on this computer (localhost or 127.0.0.1).");
+    throw new Error(tr("The helper only talks to a model server on this computer (localhost or 127.0.0.1)."));
   }
 }
 
@@ -317,7 +318,7 @@ export class MemoryStudioHost implements StudioHost {
 
   private file(path: string): StudioFile {
     const text = this.files.get(path);
-    if (text === undefined) throw new Error(`no such file: ${path}`);
+    if (text === undefined) throw new Error(tr("There is no file {1}.", path));
     return { path, name: path.split(/[\\/]/).pop() ?? path, text, hash: textHash(text) };
   }
 
@@ -329,7 +330,7 @@ export class MemoryStudioHost implements StudioHost {
     assertLoopback(req.url);
     this.chatRequests.push(req);
     const next = this.chatReplies.shift();
-    if (next === undefined) throw new Error("No model server is answering at " + req.url + ".");
+    if (next === undefined) throw new Error(tr("No model server is answering at {1}.", req.url));
     return next;
   }
 
@@ -344,11 +345,11 @@ export class MemoryStudioHost implements StudioHost {
   }
 
   async setTestServer(sourcePath: string, s: TestServerInput): Promise<TestServer> {
-    if (!s.isTest) throw new Error("Confirm that this is a test server.");
+    if (!s.isTest) throw new Error(tr("Confirm that this is a test server."));
     const id = `${sourcePath}\n${s.api}`;
     const old = this.tests.get(id);
     const kept = old?.hasKey === true && new URL(old.address).origin === new URL(s.address).origin;
-    if (s.signIn.kind !== "none" && !s.key && !kept) throw new Error("Type the key for this server.");
+    if (s.signIn.kind !== "none" && !s.key && !kept) throw new Error(tr("Type the key for this server."));
     const made = { api: s.api, address: s.address.replace(/\/+$/, ""), signIn: s.signIn, hasKey: s.signIn.kind !== "none" };
     this.tests.set(id, made);
     return made;
@@ -359,10 +360,10 @@ export class MemoryStudioHost implements StudioHost {
   }
 
   async liveRequest(sourcePath: string, spec: HttpRequestSpec, changes: boolean, _signal: AbortSignal): Promise<HttpResponse> {
-    if (!this.tests.has(`${sourcePath}\n${spec.api}`)) return { ok: false, error: { tag: "Denied", message: `${spec.api} has no test server.` } };
-    if (!changes && spec.method !== "GET") return { ok: false, error: { tag: "Denied", message: "Sending changes to the test server is turned off." } };
+    if (!this.tests.has(`${sourcePath}\n${spec.api}`)) return { ok: false, error: { tag: "Denied", message: tr("{1} has no test server.", spec.api) } };
+    if (!changes && spec.method !== "GET") return { ok: false, error: { tag: "Denied", message: tr("Sending changes to the test server is turned off.") } };
     this.liveRequests.push(spec);
-    return this.liveAnswers[`${spec.api}.${spec.endpoint}`] ?? { ok: false, error: { tag: "Network", message: "No server is answering." } };
+    return this.liveAnswers[`${spec.api}.${spec.endpoint}`] ?? { ok: false, error: { tag: "Network", message: tr("No server is answering.") } };
   }
 
   async openDialog(): Promise<StudioFile | null> {
@@ -382,7 +383,7 @@ export class MemoryStudioHost implements StudioHost {
     if (problem) throw new Error(problem);
     const dir = joinPath(this.nextProjectParent, req.folder);
     if ([...this.files.keys()].some((k) => k.startsWith(`${dir}/`))) {
-      throw new Error(`The folder ${req.folder} already exists and is not empty.`);
+      throw new Error(tr("The folder {1} already exists and is not empty.", req.folder));
     }
     for (const f of req.files) this.files.set(joinPath(dir, f.name), f.text);
     return this.file(joinPath(dir, req.main));
@@ -436,7 +437,7 @@ export class MemoryStudioHost implements StudioHost {
 
   async addAsset(sourcePath: string, path: string, bytes: Uint8Array): Promise<void> {
     const at = `${joinPath(dirOf(sourcePath), "assets")}/${path}`;
-    if (this.assets.has(at)) throw new Error(`${path} is already in the assets folder.`);
+    if (this.assets.has(at)) throw new Error(tr("{1} is already in the assets folder.", path));
     this.assets.set(at, bytes);
   }
 
@@ -457,9 +458,9 @@ export class MemoryStudioHost implements StudioHost {
 
   async createSigningKey(name: string): Promise<KeyTrust> {
     if (!/^[a-z0-9][a-z0-9._-]{0,63}$/.test(name)) {
-      throw new Error("Use lower-case letters, digits, `.`, `_` and `-`, starting with a letter or digit.");
+      throw new Error(tr("Use lower-case letters, digits, `.`, `_` and `-`, starting with a letter or digit."));
     }
-    if (this.keys.some((k) => k.name === name)) throw new Error(`A key named \`${name}\` already exists. Pick another name.`);
+    if (this.keys.some((k) => k.name === name)) throw new Error(tr("A key named `{1}` already exists. Pick another name.", name));
     const hex = textHash(name).replace(/[^0-9a-f]/g, "").padEnd(16, "0").slice(0, 16);
     this.keys = [...this.keys, { name, keyId: `dev:${hex}` }].sort((a, b) => a.name.localeCompare(b.name));
     return this.keyTrust(name);
@@ -467,7 +468,7 @@ export class MemoryStudioHost implements StudioHost {
 
   async keyTrust(name: string): Promise<KeyTrust> {
     const k = this.keys.find((x) => x.name === name);
-    if (!k) throw new Error(`No key named \`${name}\``);
+    if (!k) throw new Error(tr("No key named `{1}`", name));
     const folder = "/home/me/.config/gembarq/keys";
     return {
       ...k,
@@ -551,13 +552,13 @@ const PLAIN_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]*$/;
 
 /** Why a {@link CreateProjectRequest} cannot be written, or `null`. Hosts check it before writing. */
 export function projectRequestProblem(req: CreateProjectRequest): string | null {
-  if (!PLAIN_NAME.test(req.folder)) return `"${req.folder}" cannot be used as a folder name.`;
+  if (!PLAIN_NAME.test(req.folder)) return tr("“{1}” cannot be used as a folder name.", req.folder);
   for (const f of req.files) {
     if (!/^[A-Za-z0-9_.][A-Za-z0-9._-]*$/.test(f.name) || f.name === "." || f.name === "..") {
-      return `"${f.name}" cannot be used as a file name.`;
+      return tr("“{1}” cannot be used as a file name.", f.name);
     }
   }
-  if (!req.files.some((f) => f.name === req.main)) return `${req.main} is not one of the files.`;
+  if (!req.files.some((f) => f.name === req.main)) return tr("{1} is not one of the files.", req.main);
   return null;
 }
 
@@ -585,7 +586,7 @@ interface FsWindow {
   showDirectoryPicker?(opts: unknown): Promise<FsDirHandle>;
 }
 
-const PICKER_TYPES = [{ description: "Gembarq source", accept: { "text/plain": [".gembarq"] } }];
+const PICKER_TYPES = [{ description: "Gembarq", accept: { "text/plain": [".gembarq"] } }];
 
 /**
  * Browser dev mode (D-01). Uses the File System Access API where the browser has it (Chromium):
@@ -624,9 +625,9 @@ export class BrowserStudioHost implements StudioHost {
         body: chatBody(req, req.messages),
       });
     } catch {
-      throw new Error(`No model server is answering at ${req.url}. Is it running?`);
+      throw new Error(tr("No model server is answering at {1}. Is it running?", req.url));
     }
-    if (!res.ok) throw new Error(`The model server answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) throw new Error(tr("The model server answered {1}: {2}", res.status, (await res.text()).slice(0, 200)));
     return replyText(await res.json());
   }
 
@@ -644,7 +645,7 @@ export class BrowserStudioHost implements StudioHost {
     }
     const dir = await parent.getDirectoryHandle(req.folder, { create: true });
     for await (const _ of dir.keys()) {
-      throw new Error(`The folder ${req.folder} already exists and is not empty.`);
+      throw new Error(tr("The folder {1} already exists and is not empty.", req.folder));
     }
     let main: FsFileHandle | null = null;
     for (const f of req.files) {
@@ -789,9 +790,9 @@ export class BrowserStudioHost implements StudioHost {
 
   async addAsset(sourcePath: string, path: string, bytes: Uint8Array): Promise<void> {
     const dir = this.dirs.get(sourcePath);
-    if (!dir) throw new Error("This browser has only the one file open, so nothing can be added next to it.");
-    if (path.includes("/")) throw new Error(`"${path}" cannot be used as a file name.`);
-    if (await this.readAsset(sourcePath, path)) throw new Error(`${path} is already in the assets folder.`);
+    if (!dir) throw new Error(tr("This browser has only the one file open, so nothing can be added next to it."));
+    if (path.includes("/")) throw new Error(tr("“{1}” cannot be used as a file name.", path));
+    if (await this.readAsset(sourcePath, path)) throw new Error(tr("{1} is already in the assets folder.", path));
     const h = await (await dir.getDirectoryHandle("assets", { create: true })).getFileHandle(path, { create: true });
     const w = await h.createWritable();
     await w.write(new Uint8Array(bytes));
