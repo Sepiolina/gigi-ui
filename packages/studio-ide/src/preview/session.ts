@@ -41,6 +41,8 @@ export interface PreviewLoad {
   readonly startAt?: string | undefined;
   /** How the network behaves (A-72); default: every answer comes at once. */
   readonly network?: NetworkName | undefined;
+  /** Requests that answer another way for now, by `Api.request` (A-74). */
+  readonly switches?: Readonly<Record<string, MockResponseRule>> | undefined;
   /** The words over a paused app and on its button, as {@link badge} (A-71). */
   readonly pausedWords?: { readonly title: string; readonly resume: string } | undefined;
   /** Write down what is done as the steps of a test (A-66). */
@@ -96,6 +98,8 @@ export type PreviewCommand =
   | { readonly kind: "scenario"; readonly name: string }
   /** A quick, slow, shaky or unplugged network (A-72). */
   | { readonly kind: "network"; readonly name: NetworkName }
+  /** All requests that answer another way for now; the others are as usual again (A-74). */
+  | { readonly kind: "switches"; readonly rules: Readonly<Record<string, MockResponseRule>> }
   /** The app stands still, with its timers and waiting answers, or goes on (A-71). */
   | { readonly kind: "pause"; readonly on: boolean }
   /** Shows the app in another of its languages (A-68). */
@@ -315,6 +319,7 @@ export class PreviewSession {
     });
     this.network = load.network ?? "instant";
     this.host.setNetwork(NETWORKS[this.network]);
+    if (load.switches) this.host.setSwitches(load.switches);
     const made = this.makeRuntime(load);
     this.runtime = made.runtime;
     this.configErrors = made.errors;
@@ -504,7 +509,7 @@ export class PreviewSession {
         });
         break;
       case "call": {
-        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample, { live: a.live, notSent: a.notSent, rule: a.rule, noCase: a.noCase });
+        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample, { live: a.live, notSent: a.notSent, rule: a.rule, noCase: a.noCase, switched: a.switched });
         this.callOf.set(a.spec.reqId, c.id);
         this.callList.push(c);
         if (this.callList.length > KEEP_CALLS) this.callList.shift();
@@ -719,6 +724,10 @@ export class PreviewSession {
         this.network = cmd.name;
         this.host.setNetwork(NETWORKS[cmd.name]);
         note(`network ${cmd.name}`);
+        return null;
+      case "switches":
+        this.host.setSwitches(cmd.rules);
+        note(`switched ${Object.keys(cmd.rules).join(", ") || "nothing"}`);
         return null;
       case "pause":
         if (cmd.on === this.clock.paused) return null;

@@ -37,10 +37,10 @@ test("MES station: forced 401, double scan dropped, F12 during submit aborts and
   await expect(app.getByTestId("preview-pill")).toBeVisible();
 
   // A forced 401 shows the app's own error path.
-  await sim.getByLabel("Endpoint").selectOption("Mes.login");
-  await sim.getByLabel("Outcome").selectOption("401");
-  await sim.getByRole("button", { name: "Force" }).click();
-  await expect(sim.getByRole("status")).toHaveText("Next Mes.login → 401");
+  await sim.getByLabel("Request").selectOption("Mes.login");
+  await sim.getByRole("radio", { name: "Not signed in" }).click();
+  await sim.getByRole("button", { name: "Use for the next call" }).click();
+  await expect(sim.getByRole("status")).toHaveText("Next call of Mes.login: Not signed in");
   await app.getByLabel("Badge").fill("OP-17");
   await app.getByRole("button", { name: "Start shift" }).click();
   await expect(app.getByText("Unknown badge")).toBeVisible();

@@ -1,6 +1,6 @@
 import type { IrApi, IrApp, IrEndpoint, IrEndpointParam, IrTy } from "@gembarq/ir-types";
 import { describe, expect, it } from "vitest";
-import { buildHttpRequestSpec } from "./engine-http.js";
+import { buildHttpRequestSpec, requestByHand } from "./engine-http.js";
 import type { RunContext } from "./engine-state.js";
 import type { EvalEnv } from "./eval.js";
 import { makeFileValue, type RuntimeValue } from "./value.js";
@@ -29,7 +29,7 @@ const run = { runId: 1, scope: { scopeId: "app", epoch: 0 } } as unknown as RunC
 
 type Param = [name: string, kind: IrEndpointParam["kind"], ty: IrTy, value: RuntimeValue, wire?: string];
 
-function send(params: Param[], ep: Partial<IrEndpoint> = {}): ReturnType<typeof buildHttpRequestSpec> {
+function parts(params: Param[], ep: Partial<IrEndpoint> = {}): { readonly api: IrApi; readonly endpoint: IrEndpoint } {
   const api = { name: "Erp", base_url: { kind: "literal", value: "http://erp" }, auth: { kind: "none" }, timeout_ms: 5000, retry: null, headers: {}, json_case: "camel", endpoints: [] } as unknown as IrApi;
   const endpoint = {
     id: 0,
@@ -44,6 +44,11 @@ function send(params: Param[], ep: Partial<IrEndpoint> = {}): ReturnType<typeof 
     response: { k: "unit" },
     ...ep,
   } as IrEndpoint;
+  return { api, endpoint };
+}
+
+function send(params: Param[], ep: Partial<IrEndpoint> = {}): ReturnType<typeof buildHttpRequestSpec> {
+  const { api, endpoint } = parts(params, ep);
   return buildHttpRequestSpec(ir, {} as EvalEnv, 1, run, api, endpoint, params.map((p) => p[3]));
 }
 
@@ -67,6 +72,20 @@ describe("the address and the headers", () => {
   it("put the server's word in the path, safely", () => {
     const path: IrEndpoint["path"] = [{ seg: "lit", text: "/by/" }, { seg: "param", name: "state" }, { seg: "lit", text: "/" }, { seg: "param", name: "id" }];
     expect(send([["state", "path", status, onHold], ["id", "path", text, "A/1 ü"]], { path }).path).toBe("/by/on-hold/A%2F1%20%C3%BC");
+  });
+});
+
+describe("a request by hand (A-74)", () => {
+  it("is what the app would send, without its sign-in and its own headers", () => {
+    const params: Param[] = [["state", "path", status, onHold], ["part", "query", text, "P-1"], ["match", "header", text, "3", "If-Match"], ["order", "body", { k: "type_ref", id: 0 }, { part_no: "P-1", state: onHold, note: null, tags: [] } as unknown as RuntimeValue]];
+    const path: IrEndpoint["path"] = [{ seg: "lit", text: "/orders/" }, { seg: "param", name: "state" }];
+    const own = { auth: { kind: "bearer", secret: "erp" }, headers: { "X-Line": { op: "const", value: "L1" } } } as unknown as Partial<IrApi>;
+    const { api, endpoint } = parts(params, { path, method: "PATCH" });
+    const byHand = requestByHand(ir, { ...api, ...own }, endpoint, params.map((p) => p[3]));
+    const { reqId: _1, scopeId: _2, runId: _3, epoch: _4, ...sent } = send(params, { path, method: "PATCH" });
+    expect(byHand).toMatchObject(sent);
+    expect(byHand).toMatchObject({ path: "/orders/on-hold", headers: { "If-Match": "3" }, auth: { kind: "none" } });
+    expect(JSON.stringify(byHand)).not.toMatch(/erp"|X-Line/);
   });
 });
 

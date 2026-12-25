@@ -26,6 +26,7 @@
   import LiveDialog from "./LiveDialog.svelte";
   import { mistakeWords } from "../model/mistake-words.js";
   import { checkServers, type Spot } from "../model/server-checks.js";
+  import { switchedCount, switchRules, type Switches } from "../model/switches.js";
   import ServerSetup from "./ServerSetup.svelte";
   import { ServersFile } from "./servers-file.svelte.js";
   import RecordBar from "./RecordBar.svelte";
@@ -151,6 +152,9 @@
   let side = $state<"simulator" | "scenarios" | "data" | "tests">("simulator");
   /** `<app>.mocks.json` as it is edited here (A-73). */
   const servers = new ServersFile();
+  /** What requests do for now (A-74): of this window only, not of the file. */
+  let switches = $state.raw<Switches>({});
+  const switched = $derived(ir ? switchedCount(ir, switches) : 0);
   const parsedServers = $derived(parseScenarioFile(servers.text));
   /** What the app did to its made-up data, while it plays. */
   let dataNow = $state.raw<DataNow | null>(null);
@@ -193,6 +197,8 @@
   /** The app starts again, as a test does, and what is done from then on is written down. */
   async function startRecording(): Promise<void> {
     live = null;
+    // A test cannot know what is switched here.
+    switches = {};
     recordedWords = [];
     // What a scanner or a server does is recorded too.
     side = "simulator";
@@ -255,9 +261,6 @@
 
   const mocksName = $derived(mocksFileName(sourceFile));
   const stale = $derived(runningVersion !== null && runningVersion !== viewVersion);
-  const endpoints = $derived(
-    ir ? ir.apis.flatMap((a) => a.endpoints.map((e) => `${a.name}.${e.name}`)) : [],
-  );
   const canSaveMocks = $derived(typeof host.writeCompanion === "function");
 
   async function onDisk(): Promise<string | null> {
@@ -393,6 +396,7 @@
       built = res.from;
       runningVersion = version;
       client?.apply({ ir: res.ir, mocks, ...(startAt !== undefined ? { startAt } : {}), ...(chosen !== null ? { scenario: chosen } : {}) });
+      if (switchedCount(res.ir, switches) > 0) setSwitches(switches);
       appliedFlash = true;
       if (flashTimer) clearTimeout(flashTimer);
       flashTimer = setTimeout(() => (appliedFlash = false), 1600);
@@ -562,7 +566,7 @@
     const scenario = chosen;
     const known = scenario !== null && Object.hasOwn(mocks.scenarios, scenario) ? scenario : undefined;
     recordingIn = known ?? Object.keys(mocks.scenarios)[0] ?? "";
-    client?.load({ ir: next, mocks, ...(known ? { scenario: known } : {}), network, ...(startAt !== undefined ? { startAt } : {}), ...(live ? { live } : {}), ...(recording ? { record: true } : {}) });
+    client?.load({ ir: next, mocks, ...(known ? { scenario: known } : {}), network, switches: switchRules(next, switches), ...(startAt !== undefined ? { startAt } : {}), ...(live ? { live } : {}), ...(recording ? { record: true } : {}) });
   }
 
   // The marks fit the text the app was built from: an edit hides them until the app runs it.
@@ -737,6 +741,11 @@
     });
   }
 
+  function setSwitches(to: Switches): void {
+    switches = to;
+    if (ir && runningVersion !== null) void runCmd({ kind: "switches", rules: switchRules(ir, to) });
+  }
+
   function setNetwork(name: NetworkName): Promise<string | null> {
     network = name;
     return runCmd({ kind: "network", name });
@@ -874,7 +883,7 @@
       <div class="side-main">
       <div class="side-tabs" role="tablist" aria-label={tr("Preview tools")}>
         {#if !roomy}<button role="tab" aria-selected={side === "simulator"} class:active={side === "simulator"} onclick={() => (side = "simulator")}>{tr("Simulator")}</button>{/if}
-        <button role="tab" aria-selected={tab === "scenarios"} class:active={tab === "scenarios"} class:failing={wrongIn(false)} onclick={() => (side = "scenarios")}>{tr("Servers")}</button>
+        <button role="tab" aria-selected={tab === "scenarios"} class:active={tab === "scenarios"} class:failing={wrongIn(false)} class:switched={switched > 0} title={switched > 0 ? tr("Some requests do something else for now") : undefined} onclick={() => (side = "scenarios")}>{tr("Servers")}</button>
         <button role="tab" aria-selected={side === "data"} class:active={side === "data"} class:failing={wrongIn(true)} onclick={() => (side = "data")}>{tr("Data")}</button>
         <button role="tab" data-guide="tests-tab" aria-selected={side === "tests"} class:active={side === "tests"} class:failing={failedTests > 0} onclick={() => (side = "tests")}>{tr("Tests")}</button>
       </div>
@@ -896,6 +905,9 @@
           {findings}
           {dataNow}
           focus={spot}
+          {switches}
+          onSwitches={setSwitches}
+          cannotSwitch={recording ? tr("Not while a test is recorded: add a case instead.") : null}
           usedBy={(s) => bench.tests.filter((t) => t.scenario && servers.nameNow(t.scenario, scenarioNamesInFile()) === s).length}
           onEdit={changeServers}
           onUndo={undoServers}
@@ -915,7 +927,7 @@
 </div>
 
 {#snippet simulator()}
-  <SimulatorPanel {status} {endpoints} {network} onNetwork={setNetwork} scenarios={scenarioNames} scenario={chosen} onScenario={pickScenario} run={runCmd} />
+  <SimulatorPanel {status} {ir} {network} onNetwork={setNetwork} scenarios={scenarioNames} scenario={chosen} onScenario={pickScenario} run={runCmd} />
 {/snippet}
 
 {#if choosingLive}

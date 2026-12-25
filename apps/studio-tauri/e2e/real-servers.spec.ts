@@ -108,7 +108,7 @@ test("tries a request, goes live, keeps the answer and imports requests", async 
   const tryIt = page.getByRole("dialog", { name: "Try “item”" });
   await tryIt.getByLabel(/serial/).fill("SN-7");
   await tryIt.getByRole("button", { name: "Send" }).click();
-  await expect(tryIt).toContainText('"product": "Pump housing"');
+  await expect(tryIt.getByRole("group", { name: "What Mes.item sent and got back" })).toContainText("Pump housing");
   await shot(page, "02-try-a-request");
   expect(await page.content()).not.toContain("k-123456");
   await tryIt.getByRole("button", { name: "Close" }).click();

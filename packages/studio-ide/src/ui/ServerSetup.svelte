@@ -3,26 +3,33 @@
    * The made-up servers of the app (A-72): for each request the cases that answer it, ready-made
    * problems to try, scenarios, and rows that stay changed. Every change reaches the running app at
    * once and can be undone. The data in them is the other part (`DataSetup`); both share the bar
-   * with undo and Save, and the list of what does not fit the app (A-73). The same file as text
-   * (`ScenarioEditor`) is one press away.
+   * with undo and Save, and the list of what does not fit the app (A-73). A switch on each request
+   * and server changes what it does for now, outside the file, and **Try it** sends a request without
+   * the app (A-74). The same file as text (`ScenarioEditor`) is one press away.
    */
   import type { IrApp } from "@gembarq/ir-types";
   import type { MockScenarioFile, ParsedScenarioFile } from "@gembarq/mock-sim";
   import { tr } from "../i18n/index.js";
-  import { fileText, hiddenBy, isStream, leavesGaps, madeUp, pathOf, READY_SCENARIOS, readyCases, renamed, resourcesOf, rulesOf, SCENARIO_WORDS, targetsOf, whenWords, withCase, withResource, withRules, withScenario, withoutScenario, type ReadyScenario, type Rule, type Target } from "../model/made-up-server.js";
+  import { fileText, hiddenBy, isStream, leavesGaps, madeUp, pathOf, READY_SCENARIOS, readyCases, renamed, resourcesOf, rulesOf, SCENARIO_WORDS, takesAll, targetsOf, whenWords, withCase, withResource, withRules, withScenario, withoutScenario, type ReadyScenario, type Rule, type Target } from "../model/made-up-server.js";
   import { mistakeWords } from "../model/mistake-words.js";
   import type { Finding, Spot } from "../model/server-checks.js";
-  import type { CallDetail } from "../preview/call-detail.js";
+  import { MOOD_WORDS, moodsOf, reasonsOf, serverSwitch, switchedCount, withServerSwitch, withSwitch, type Switches } from "../model/switches.js";
+  import { statusWords, type CallDetail } from "../preview/call-detail.js";
   import type { DataNow } from "../preview/session.js";
+  import CallDetails from "./CallDetails.svelte";
+  import DataForm from "./DataForm.svelte";
   import DataSetup from "./DataSetup.svelte";
   import Icon from "./Icon.svelte";
   import { fold } from "./motion.js";
+  import { MOOD_ICONS } from "./MoodButtons.svelte";
+  import MoodPick from "./MoodPick.svelte";
   import PopButton from "./PopButton.svelte";
   import RealServerOffer from "./RealServerOffer.svelte";
   import ScenarioEditor from "./ScenarioEditor.svelte";
   import { historyKeyOf, isTextEntry } from "./keys.js";
   import ServerCase from "./ServerCase.svelte";
   import ServerFindings from "./ServerFindings.svelte";
+  import TryRequest from "./TryRequest.svelte";
   import type { ServersFile } from "./servers-file.svelte.js";
 
   interface Props {
@@ -47,6 +54,11 @@
     dataNow?: DataNow | null;
     /** A case, request or part of the data to open, asked for from the Timeline or a finding. */
     focus: Spot | null;
+    /** What requests do for now, whatever their cases say (A-74). */
+    switches?: Switches;
+    onSwitches?: (to: Switches) => void;
+    /** Why nothing can be switched now. */
+    cannotSwitch?: string | null;
     /** How many tests use a scenario. */
     usedBy?: (scenario: string) => number;
     /** The new text of the file; `typing` letter by letter. */
@@ -63,11 +75,13 @@
     onLoadTheirs?: () => void;
   }
 
-  let { part = "servers", ir, file: source, parsed, fileName, canSave, running, scenario, calls, findings = [], dataNow = null, focus, usedBy = () => 0, onEdit, onUndo, onScenario, onNext, onReset = () => undefined, onShow = () => undefined, onSave, onKeepMine = onSave, onLoadTheirs = () => undefined }: Props = $props();
+  let { part = "servers", ir, file: source, parsed, fileName, canSave, running, scenario, calls, findings = [], dataNow = null, focus, switches = {}, onSwitches = () => undefined, cannotSwitch = null, usedBy = () => 0, onEdit, onUndo, onScenario, onNext, onReset = () => undefined, onShow = () => undefined, onSave, onKeepMine = onSave, onLoadTheirs = () => undefined }: Props = $props();
 
   let asText = $state(false);
   let openKey = $state<string | null>(null);
   let openCase = $state<number | null>(null);
+  /** What shows under the cases of the open request. */
+  let below = $state<"try" | "last" | null>(null);
   let note = $state.raw<{ readonly text: string; readonly undo: boolean } | null>(null);
   let root = $state<HTMLElement>();
   let naming = $state(false);
@@ -79,6 +93,7 @@
   const names = $derived(file ? Object.keys(file.scenarios) : []);
   const now = $derived(scenario !== null && names.includes(scenario) ? scenario : (names[0] ?? ""));
   const resources = $derived(ir && file ? resourcesOf(ir, file, now) : []);
+  const switchedNow = $derived(ir ? switchedCount(ir, switches) : 0);
   const lastCall = $derived(calls.at(-1) ?? null);
   const lastOf = (key: string): CallDetail | undefined => [...calls].reverse().find((c) => c.name === key);
 
@@ -141,6 +156,12 @@
     if (file) put(withRules(file, now, t.key, rules), typing);
   }
 
+  /** The rows that answer a request without cases of its own, or `null` when something else does. */
+  function sharedRows(api: string): string | null {
+    const rules = [`${api}.*`, "*"].map((k) => rulesOf(file!, now, k)).find((x) => x.length > 0) ?? [];
+    return rules.length === 1 && takesAll(rules[0]!) ? (rules[0]!.collection ?? null) : null;
+  }
+
   function add(t: Target, rule: Rule): void {
     if (!file || !ir) return;
     adding = null;
@@ -191,7 +212,16 @@
 
   function togglesRequest(key: string): void {
     openKey = openKey === key ? null : key;
-    openCase = null;
+    // One answer needs no list to pick from.
+    openCase = file && rulesOf(file, now, key).length === 1 ? 0 : null;
+    below = null;
+  }
+
+  /** Opens what answered: its case, its rows or the request itself. */
+  function openAnswer(call: CallDetail, key: string): void {
+    openKey = call.rule?.key ?? key;
+    openCase = call.rule?.index ?? null;
+    if (openKey !== key) below = null;
   }
 </script>
 
@@ -200,6 +230,7 @@
   {@const shared = t.endpoint && rules.length === 0 && [`${t.api}.*`, "*"].some((k) => rulesOf(file!, now, k).length > 0)}
   {@const last = lastOf(t.key)}
   {@const isOpen = openKey === t.key}
+  {@const switched = switches[t.key] ?? null}
   <li class="server-request" class:open={isOpen}>
     <div class="request-line">
       <button type="button" class="request-head" aria-expanded={isOpen} onclick={() => togglesRequest(t.key)}>
@@ -208,22 +239,27 @@
         <strong>{t.endpoint ? t.endpoint.name : tr("Every request")}</strong>
         {#if t.endpoint}<code>{pathOf(t.endpoint)}</code>{/if}
         <span class="spacer"></span>
-        {#if last}<span class="request-last" class:bad={typeof last.status !== "number" || last.status >= 400} title={tr("The last call got this")}>{last.status}</span>{/if}
-        <span class="muted request-count">{rules.length > 0 ? (rules.length === 1 ? tr("1 case") : tr("{1} cases", rules.length)) : shared ? tr("as every request") : tr("made up")}</span>
+        {#if rules.length > 1}<span class="request-count" title={tr("{1} answers", rules.length)}>{rules.length}</span>{/if}
+        {#if last}<span class="request-last" class:bad={typeof last.status !== "number" || last.status >= 400} title={tr("The last call got this: {1}", statusWords(last.status))}>{last.status}</span>{/if}
       </button>
-      <PopButton label={tr("Add a case to {1}", t.key)} title={tr("Add a case: an answer or a problem")} kind="icon-btn small" panel="ready-panel" maxHeight={460} bind:open={() => adding === t.key, (on) => (adding = on ? t.key : null)}>
-        {#snippet button()}<Icon name="plus" size={15} />{/snippet}
-        <h3 class="pop-h">{tr("What should the server do?")}</h3>
-        {#each isStream(t) ? [{ id: "ok", label: tr("Other messages"), help: tr("For certain calls, or all of them"), rule: madeUp(ir!, t) }, ...readyCases(ir!, t).filter((r) => r.rule.fault)] : readyCases(ir!, t) as r (r.id)}
-          <button type="button" class="ready" onclick={() => add(t, r.rule)}><strong>{r.label}</strong><span class="muted">{r.help}</span></button>
-        {/each}
-      </PopButton>
+      {#if t.endpoint}<MoodPick name={t.endpoint.name} moods={moodsOf(ir!, t)} now={switched} reasons={reasonsOf(ir!, t)} cannot={cannotSwitch} onPick={(to) => onSwitches(withSwitch(switches, t.key, to))} />{/if}
     </div>
     {#if isOpen}
       <div class="request-body" transition:fold>
+        {#if switched}
+          <p class="switched-note"><Icon name={MOOD_ICONS[switched.mood]} size={15} /><span>{tr("For now it does something else: {1}.", switched.mood === "no" ? (reasonsOf(ir!, t).find((x) => x.status === (switched.status ?? 500))?.label ?? "") : MOOD_WORDS[switched.mood].label)} <button type="button" class="link" onclick={() => onSwitches(withSwitch(switches, t.key, null))}>{tr("Back to normal")}</button></span></p>
+        {/if}
         {#if rules.length === 0}
-          <p class="muted">{shared ? tr("Answers like every request of {1}. Press + to give it its own case.", t.api) : tr("Preview makes up an answer that fits. Press + to try a problem, or write the answer yourself:")}
-            {#if !shared}<button type="button" class="link" onclick={() => add(t, madeUp(ir!, t))}>{tr("Change the made-up answer")}</button>{/if}</p>
+          {@const rows = shared ? sharedRows(t.api) : null}
+          {#if rows !== null}
+            <p class="muted">{tr("It answers from the rows of “{1}”, and keeps what the app changes.", rows)} <button type="button" class="link" onclick={() => onShow({ kind: "rows", name: rows })}>{tr("Show the rows")}</button></p>
+          {:else if shared}
+            <p class="muted">{tr("It answers like every request of {1}.", t.api)}</p>
+          {:else}
+            {@const made = madeUp(ir!, t)}
+            <p class="muted">{tr("Preview made up this answer for you.")} <button type="button" class="link" onclick={() => add(t, made)}>{tr("Change the made-up answer")}</button></p>
+            {#if made.body != null}<div class="made-up"><DataForm label={tr("Made-up answer")} value={made.body} fixed /></div>{/if}
+          {/if}
         {:else}
           <ol class="server-cases">
             {#each rules as rule, i (i)}
@@ -252,6 +288,22 @@
           {#if t.endpoint && leavesGaps(file!, now, t)}
             <p class="case-gap"><Icon name="warning" size={14} /><span>{tr("Calls that fit none of these get no answer.")} <button type="button" class="link" onclick={() => { openCase = rules.length; setRules(t, [...rules, madeUp(ir!, t)]); }}>{tr("Answer all the others")}</button></span></p>
           {/if}
+        {/if}
+        <div class="request-tools">
+          {#if t.endpoint && !isStream(t)}<button type="button" class="btn small" aria-expanded={below === "try"} onclick={() => (below = below === "try" ? null : "try")}><Icon name="play" size={13} />{tr("Try it")}</button>{/if}
+          {#if last}<button type="button" class="btn small" aria-expanded={below === "last"} onclick={() => (below = below === "last" ? null : "last")}><Icon name="clock" size={13} />{tr("Last call")}</button>{/if}
+          <PopButton label={tr("Add a case to {1}", t.key)} title={tr("An answer for certain calls, or a problem to try")} kind="btn small" panel="ready-panel" maxHeight={460} bind:open={() => adding === t.key, (on) => (adding = on ? t.key : null)}>
+            {#snippet button()}<Icon name="plus" size={13} />{tr("Another answer")}{/snippet}
+            <h3 class="pop-h">{tr("What should the server do?")}</h3>
+            {#each isStream(t) ? [{ id: "ok", label: tr("Other messages"), help: tr("For certain calls, or all of them"), rule: madeUp(ir!, t) }, ...readyCases(ir!, t).filter((r) => r.rule.fault)] : readyCases(ir!, t) as r (r.id)}
+              <button type="button" class="ready" onclick={() => add(t, r.rule)}><strong>{r.label}</strong><span class="muted">{r.help}</span></button>
+            {/each}
+          </PopButton>
+        </div>
+        {#if below === "try" && t.endpoint}
+          <div transition:fold><TryRequest ir={ir!} file={file!} scenario={now} {switches} target={t} onCase={(r) => openAnswer(r.call, t.key)} /></div>
+        {:else if below === "last" && last}
+          <div transition:fold><CallDetails call={last} narrow onCase={() => openAnswer(last, t.key)} /></div>
         {/if}
       </div>
     {/if}
@@ -309,12 +361,16 @@
     {:else if ir.apis.length === 0}
       <p class="muted">{tr("This app does not talk to a server yet. Add a connection in the outline, and its requests show here.")}</p>
     {:else}
+      {#if switchedNow > 0}
+        <p class="switched-note" role="status" transition:fold><Icon name="sliders" size={15} /><span>{switchedNow === 1 ? tr("1 request does something else for now.") : tr("{1} requests do something else for now.", switchedNow)} <button type="button" class="link" onclick={() => onSwitches({})}>{tr("Put all back")}</button></span></p>
+      {/if}
       {#each resources as r (r.keys[0])}
         <RealServerOffer resource={r} onTurnOn={() => { put(withResource(ir!, file!, now, r)); say(tr("The rows of “{1}” are under Data.", r.name), true); }} />
       {/each}
       {#each ir.apis as api (api.name)}
         {@const every = allOf(api.name)}
-        <h4>{api.name}{#if rulesOf(file!, now, every.key).length === 0 && api.endpoints.length > 1}<button type="button" class="link" onclick={() => { openKey = every.key; adding = null; setRules(every, [{ fault: "network" }]); openCase = 0; }} title={tr("One answer for all requests of this server")}>{tr("Break them all")}</button>{/if}</h4>
+        {@const all = serverSwitch(ir, switches, api.name)}
+        <h4><Icon name="server" size={15} /><span>{api.name}</span><span class="spacer"></span>{#if api.endpoints.length > 1}<MoodPick name={api.name} moods={["works", "no", "slow", "off"]} now={all} reasons={reasonsOf(ir, targetsOf(api)[0]!).filter((x) => [500, 401, 403].includes(x.status))} cannot={cannotSwitch} onPick={(to) => onSwitches(withServerSwitch(ir!, switches, api.name, to))} />{/if}</h4>
         <ul class="server-requests">
           {#if rulesOf(file!, now, every.key).length > 0}{@render request(every)}{/if}
           {#each targetsOf(api) as t (t.key)}{@render request(t)}{/each}

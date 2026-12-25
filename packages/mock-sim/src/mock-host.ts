@@ -196,6 +196,7 @@ export class MockHost implements HostBridge {
   private extraLatencyMs = 0;
   private readonly scheduleFn: (fn: () => void, ms: number, signal: AbortSignal) => void;
   private readonly forcedNext = new Map<string, MockResponseRule[]>();
+  private switches: ReadonlyMap<string, MockResponseRule> = new Map();
   private readonly activeSse = new Map<number, ActiveSse>();
   private readonly activeWatches = new Map<number, ActiveWatch>();
   private readonly fileStore = new Map<string, { readonly handle: FileHandle; readonly content: string }>();
@@ -369,6 +370,22 @@ export class MockHost implements HostBridge {
     this.forcedNext.set(endpointKey, list);
   }
 
+  /**
+   * Requests that answer another way for now, by `"Api.endpoint"` (A-74): a switch goes before the
+   * cases of the file and before a test server, and stays until it is put back. A message stream that
+   * is open breaks off when its server is switched off.
+   */
+  setSwitches(rules: Readonly<Record<string, MockResponseRule>>): void {
+    const before = this.switches;
+    this.switches = new Map(Object.entries(rules));
+    for (const [id, s] of this.activeSse) {
+      const key = `${s.spec.api}.${s.spec.endpoint}`;
+      if (s.closed || this.switches.get(key)?.fault !== "network" || before.get(key)?.fault === "network") continue;
+      this.emitSse({ kind: "error", error: { tag: "Network", message: "No connection to the server" } }, id);
+      this.emitSse({ kind: "closed" }, id);
+    }
+  }
+
   /** Sets the files returned by the next `dialogOpen` call. */
   setNextDialogFiles(files: readonly FileHandle[] | null): void {
     this.nextDialogFiles = files;
@@ -467,7 +484,7 @@ export class MockHost implements HostBridge {
     this.requestHistory.push(spec);
     let picked = this.selectRule(spec);
     const { forced } = picked;
-    const routed = forced ? null : (this.live?.(spec, signal) ?? null);
+    const routed = forced || picked.switched ? null : (this.live?.(spec, signal) ?? null);
     if (routed !== null && typeof routed !== "string") return this.liveAnswer(spec, routed, signal);
     const limitMs = spec.timeoutMs > 0 ? spec.timeoutMs : DEFAULT_TIMEOUT_MS;
     const most = canRetry(spec) ? 1 + Math.min(spec.retry?.max ?? 0, MAX_RETRIES) : 1;
@@ -499,7 +516,7 @@ export class MockHost implements HostBridge {
       if (n >= tries) {
         // An answer kept for the next call waits for one that gets through.
         if (forced && way.lost) this.forceNextResponse(picked.key ?? "*", picked.rule!, true);
-        this.emit({ kind: "call", spec, response, tries: n, sample: picked.sample === true, ...(!rule && !way.lost ? { noCase: true } : {}), ...(routed ? { notSent: routed } : {}), ...(picked.place && !way.lost ? { rule: picked.place } : {}) });
+        this.emit({ kind: "call", spec, response, tries: n, sample: picked.sample === true, ...(!rule && !way.lost ? { noCase: true } : {}), ...(routed ? { notSent: routed } : {}), ...(picked.place && !way.lost ? { rule: picked.place } : {}), ...(picked.switched && !way.lost ? { switched: true } : {}) });
         return response;
       }
       const backoff = Math.min((spec.retry?.backoffMs ?? 0) * 2 ** (n - 1), MAX_BACKOFF_MS);
@@ -792,7 +809,7 @@ export class MockHost implements HostBridge {
     // No-op in mock simulator; traces are recorded by GembarqRuntime.
   }
 
-  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean; sample?: boolean; place?: MockRulePlace; key?: string } {
+  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean; switched?: boolean; sample?: boolean; place?: MockRulePlace; key?: string } {
     const exactKey = `${spec.api}.${spec.endpoint}`;
     const apiWild = `${spec.api}.*`;
 
@@ -807,7 +824,11 @@ export class MockHost implements HostBridge {
       }
     }
 
-    // 2. Active scenario rules (exact -> Api.* -> *).
+    // 2. What the author switched it to for now.
+    const switched = this.switches.get(exactKey);
+    if (switched) return { rule: switched, forced: false, switched: true };
+
+    // 3. Active scenario rules (exact -> Api.* -> *).
     const scenario = this.scenarioFile.scenarios[this.activeScenario];
     if (scenario) {
       for (const key of [exactKey, apiWild, "*"]) {
@@ -816,7 +837,7 @@ export class MockHost implements HostBridge {
       }
     }
 
-    // 3. This scenario has no answer for the endpoint: one made from its type (A-48, A-73). With
+    // 4. This scenario has no answer for the endpoint: one made from its type (A-48, A-73). With
     // cases of its own the author decides, so a call that fits none of them stays an error.
     const mentioned = [exactKey, apiWild, "*"].some((k) => scenario?.[k] !== undefined && (scenario[k].length === 0 || scenario[k].some((r) => r.off !== true)));
     const made = mentioned ? undefined : this.sample?.(spec.api, spec.endpoint);

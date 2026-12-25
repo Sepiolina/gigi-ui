@@ -1,9 +1,16 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/svelte";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import type { IrApp } from "@gembarq/ir-types";
 import { describe, expect, it, vi } from "vitest";
 import type { CallDetail } from "../preview/call-detail.js";
 import type { LogRow, PreviewCommand, PreviewStatus, TraceRow } from "../preview/session.js";
 import SimulatorPanel from "./SimulatorPanel.svelte";
 import Timeline from "./Timeline.svelte";
+
+const snap = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../../../tests/fixtures/ir/tool_batch_processor.snap"), "utf8");
+const tools = JSON.parse(snap.slice(snap.indexOf("\n{") + 1)) as IrApp;
 
 const base: PreviewStatus = {
   station: "Processor",
@@ -28,7 +35,7 @@ describe("SimulatorPanel", () => {
       sent.push(cmd);
       return cmd.kind === "sse" ? "No SSE stream is open." : null;
     };
-    const { rerender } = render(SimulatorPanel, { props: { status: base, endpoints: ["Tools.upload"], network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run } });
+    const { rerender } = render(SimulatorPanel, { props: { status: base, ir: tools, network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run } });
     await fireEvent.click(screen.getByRole("button", { name: "F12" }));
     expect(sent.at(-1)).toEqual({ kind: "hotkey", key: "F12" });
     await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Pressed F12"));
@@ -38,7 +45,7 @@ describe("SimulatorPanel", () => {
     await waitFor(() => expect(sent.at(-1)).toEqual({ kind: "add_file", name: "batch_2.csv", text: "" }));
     await waitFor(() => expect((screen.getByLabelText("Mock file") as HTMLSelectElement).value).toBe("batch_2.csv"));
     // The status listing the new file arrives later; the choice stays.
-    await rerender({ status: { ...base, files: ["batch_ok.csv", "batch_2.csv"] }, endpoints: ["Tools.upload"], network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run });
+    await rerender({ status: { ...base, files: ["batch_ok.csv", "batch_2.csv"] }, ir: tools, network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run });
     expect((screen.getByLabelText("Mock file") as HTMLSelectElement).value).toBe("batch_2.csv");
     await fireEvent.click(screen.getByRole("button", { name: "Drop" }));
     expect(sent.at(-1)).toEqual({ kind: "drop", names: ["batch_2.csv"] });
@@ -46,21 +53,26 @@ describe("SimulatorPanel", () => {
     // A typed latency survives status updates until it is sent.
     const latency = screen.getByLabelText("Extra latency (ms)") as HTMLInputElement;
     await fireEvent.input(latency, { target: { value: "1500" } });
-    await rerender({ status: { ...base, busy: true }, endpoints: ["Tools.upload"], network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run });
+    await rerender({ status: { ...base, busy: true }, ir: tools, network: "office" as const, onNetwork: async () => null, scenarios: base.scenarios, scenario: base.scenario, onScenario: async () => null, run });
     expect(latency.value).toBe("1500");
     await fireEvent.change(latency);
     expect(sent.at(-1)).toEqual({ kind: "latency", ms: 1500 });
 
     // (Changing a <select> is covered in Playwright: happy-dom reports the first option as :checked.)
-    await fireEvent.click(screen.getByRole("button", { name: "Force" }));
-    expect(sent.at(-1)).toEqual({ kind: "force", endpoint: "Tools.upload", rule: { status: 500 } });
+    await fireEvent.click(screen.getByRole("radio", { name: "Not found" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Use for the next call" }));
+    expect(sent.at(-1)).toMatchObject({ kind: "force", endpoint: "Tools.upload", rule: { status: 404 } });
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Next call of Tools.upload: Not found"));
+    await fireEvent.click(screen.getByRole("radio", { name: "Too slow" }));
+    await fireEvent.click(screen.getByRole("button", { name: "Use for the next call" }));
+    expect(sent.at(-1)).toMatchObject({ kind: "force", endpoint: "Tools.upload", rule: { fault: "timeout" } });
   });
 });
 
 describe("SimulatorPanel of a small app (A-53)", () => {
   it("shows only what the app uses and keeps the rest folded", () => {
     const none: PreviewStatus = { ...base, scenarios: [], scenario: "", hotkeys: [], dropZones: [], files: [] };
-    render(SimulatorPanel, { props: { status: none, endpoints: [], network: "office", onNetwork: async () => null, scenarios: [], scenario: null, onScenario: async () => null, run: async () => null } });
+    render(SimulatorPanel, { props: { status: none, ir: null, network: "office", onNetwork: async () => null, scenarios: [], scenario: null, onScenario: async () => null, run: async () => null } });
     expect(screen.getByText(/Press the buttons on the screen/)).toBeTruthy();
     const more = screen.getByText("More to try").closest("details")!;
     expect(more.open).toBe(false);
@@ -109,8 +121,8 @@ describe("Timeline", () => {
     const line = screen.getByRole("button", { name: /Mes\.login answered 200/ });
     await fireEvent.click(line);
     const box = screen.getByRole("group", { name: "What Mes.login sent and got back" });
-    expect(box.textContent).toContain('"badge": "7"');
-    expect(box.textContent).toContain('"name": "Ann"');
+    expect(within(box).getByText("badge").parentElement!.textContent).toContain("7");
+    expect(within(box).getByText("name").parentElement!.textContent).toContain("Ann");
     expect(box.textContent).toContain("Made up by Preview");
     await fireEvent.click(screen.getByRole("button", { name: "Show in the editor" }));
     expect(jumps).toEqual(["api:Mes/login"]);

@@ -192,6 +192,26 @@ describe("edits and single events (A-41)", () => {
     s.dispose();
   });
 
+  it("keeps what is switched over an edit, and starts with it (A-74)", async () => {
+    const app = { ir: ir("mes_station_rest"), mocks: mocks("mes_station_rest") };
+    const s = new PreviewSession({ ...app, switches: { "Mes.login": { status: 401 } } });
+    s.start();
+    const signIn = async (): Promise<void> => {
+      s.run({ kind: "scan", code: "OP-17" });
+      s.runtime.emitWidgetEvent("sign_in", "click");
+      await vi.advanceTimersByTimeAsync(2000);
+    };
+    await signIn();
+    expect(s.calls().at(-1)).toMatchObject({ name: "Mes.login", status: 401, switched: true });
+    s.apply(app);
+    await signIn();
+    expect(s.status().station).toBe("Login");
+    s.run({ kind: "switches", rules: {} });
+    await signIn();
+    expect(s.status().station).toBe("ShopFloor");
+    s.dispose();
+  });
+
   it("runs one event by sheet index, with typed values and its conditions", async () => {
     const app = ir("mes_station_rest");
     const s = new PreviewSession({ ir: app, mocks: mocks("mes_station_rest") });

@@ -1,9 +1,11 @@
 <script lang="ts" module>
   import { texts } from "../i18n/index.js";
   import type { Rule } from "../model/made-up-server.js";
+  import type { IconName } from "./icons.js";
 
   type Kind = "answer" | NonNullable<Rule["fault"]>;
-  const KINDS: Readonly<Record<Kind, string>> = texts("all", { answer: "Answers", timeout: "Too slow", network: "No connection", denied: "Not allowed" });
+  const KINDS: Readonly<Record<Kind, string>> = texts("all", { answer: "An answer", timeout: "Too slow", network: "No connection", denied: "Not allowed" });
+  const KIND_ICONS: Readonly<Record<Kind, IconName>> = { answer: "message", timeout: "clock", network: "unplugged", denied: "lock" };
   const KIND_HELP: Readonly<Record<Kind, string>> = texts("all", {
     answer: "The server says something, good or bad",
     timeout: "The app waits until it gives up",
@@ -16,13 +18,15 @@
   /** One case of a made-up server (A-72): when it answers and what, in a line; press it for the form. */
   import type { IrApp } from "@gembarq/ir-types";
   import { tr } from "../i18n/index.js";
-  import { answerRows, answerWords, COMMON_STATUSES, conditionOf, fieldsOf, HOW_WORDS, isStream, madeUp, matchOf, toneOf, whenWords, withRowsIn, type Condition, type How, type Target } from "../model/made-up-server.js";
+  import { answerWords, COMMON_STATUSES, conditionOf, fieldsOf, fieldWords, HOW_WORDS, isStream, madeUp, matchOf, toneOf, whenWords, type Condition, type How, type Target } from "../model/made-up-server.js";
+  import { shapeOf } from "../model/data-form.js";
+  import type { RowType } from "../model/server-data.js";
   import type { Finding } from "../model/server-checks.js";
   import { statusWords } from "../preview/call-detail.js";
   import Icon from "./Icon.svelte";
   import { fold } from "./motion.js";
   import BodyText from "./BodyText.svelte";
-  import RowsTable from "./RowsTable.svelte";
+  import DataForm from "./DataForm.svelte";
 
   interface Props {
     ir: IrApp;
@@ -55,7 +59,6 @@
   const kind = $derived<Kind>(rule.fault ?? "answer");
   const fields = $derived(fieldsOf(ir, target));
   const conditions = $derived(Object.entries(rule.match ?? {}).map(([f, v]) => conditionOf(f, v)));
-  const listId = $props.id();
   const wrong = $derived(findings.find((f) => f.level === "wrong"));
 
   function change(part: { readonly [K in keyof Rule]?: Rule[K] | undefined }, typing = false): void {
@@ -80,8 +83,18 @@
     } else change({ fault: next });
   }
 
-  // --- The answer's data: a table for rows, text for the rest ---
-  const table = $derived(answerRows(ir, target, rule.body));
+  // --- The answer's data: a form (A-74), or the text of it ---
+  const good = $derived((rule.status ?? 200) < 400);
+  const answerType = $derived.by<RowType | null>(() => {
+    const ty = target.endpoint?.response;
+    return good && ty && ty.k !== "unit" ? { ty, jsonCase: ir.apis.find((a) => a.name === target.api)?.json_case } : null;
+  });
+  const asForm = $derived(shapeOf(rule.body, ir, answerType) !== "text");
+  /** The app only looks at whether it worked. */
+  const noBody = $derived(rule.status === 204 || (good && target.endpoint?.response.k === "unit" && rule.body == null));
+  /** The time, the name and how often are for later; the line of the case tells them. */
+  let more = $state(false);
+  let picksOther = $state<number | null>(null);
   let asText = $state(false);
   const events = $derived(rule.events ?? []);
   const setEvent = (i: number, data: unknown): void => change({ events: events.map((e, n) => (n === i ? { ...e, data: data ?? null } : e)) }, true);
@@ -109,27 +122,36 @@
       {#each findings.filter((f) => f.level === "wrong" || f.fix) as f (f.text)}
         <p class="finding-in {f.level}"><Icon name="warning" size={14} /><span>{f.text} {#if f.fix}<button type="button" class="link" onclick={() => onFix(f)}>{f.fix.label}</button>{/if}</span></p>
       {/each}
-      <fieldset>
-        <legend>{tr("When")}</legend>
-        {#if conditions.length === 0}<p class="muted">{tr("For every call that gets here.")}</p>{/if}
-        {#each conditions as c, i (i)}
-          <div class="case-when">
-            <input list={listId} value={c.field} aria-label={tr("What to look at")} placeholder={tr("Type or pick a field")} spellcheck="false" onchange={(e) => setCondition(i, { field: e.currentTarget.value.trim() })} />
-            <select aria-label={tr("How to compare")} value={c.how} onchange={(e) => setCondition(i, { how: e.currentTarget.value as How })}>
-              {#each Object.keys(HOW_WORDS) as How[] as h (h)}<option value={h}>{HOW_WORDS[h]}</option>{/each}
-            </select>
-            <input value={c.value} aria-label={tr("Value")} placeholder={tr("Value")} spellcheck="false" onchange={(e) => setCondition(i, { value: e.currentTarget.value })} />
-            <button type="button" class="icon-btn small" aria-label={tr("Remove this condition")} title={tr("Remove this condition")} onclick={() => setConditions(conditions.filter((_, n) => n !== i))}><Icon name="close" size={13} /></button>
-          </div>
-        {/each}
-        <datalist id={listId}>{#each fields as f (f)}<option value={f}></option>{/each}</datalist>
-        <button type="button" class="link" onclick={addCondition}>{tr("+ Only for certain calls")}</button>
-      </fieldset>
+      {#if conditions.length > 0}
+        <fieldset>
+          <legend>{tr("When the app sends")}</legend>
+          {#each conditions as c, i (i)}
+            {@const known = [...new Set([...fields, c.field])].filter(Boolean)}
+            <div class="case-when">
+              {#if picksOther === i}
+                <!-- svelte-ignore a11y_autofocus -->
+                <input autofocus value={c.field} aria-label={tr("What to look at")} placeholder={tr("such as body.serial")} spellcheck="false" onchange={(e) => setCondition(i, { field: e.currentTarget.value.trim() })} onblur={() => (picksOther = null)} />
+              {:else}
+                <select aria-label={tr("What to look at")} value={c.field} onchange={(e) => { if (e.currentTarget.value === "") picksOther = i; else setCondition(i, { field: e.currentTarget.value }); }}>
+                  {#each known as f (f)}<option value={f}>{fieldWords(f)}</option>{/each}
+                  <option value="">{tr("Something else…")}</option>
+                </select>
+              {/if}
+              <select aria-label={tr("How to compare")} value={c.how} onchange={(e) => setCondition(i, { how: e.currentTarget.value as How })}>
+                {#each Object.keys(HOW_WORDS) as How[] as h (h)}<option value={h}>{HOW_WORDS[h]}</option>{/each}
+              </select>
+              <input value={c.value} aria-label={tr("Value")} placeholder={tr("Value")} spellcheck="false" onchange={(e) => setCondition(i, { value: e.currentTarget.value })} />
+              <button type="button" class="icon-btn small" aria-label={tr("Remove this condition")} title={tr("Remove this condition")} onclick={() => setConditions(conditions.filter((_, n) => n !== i))}><Icon name="close" size={13} /></button>
+            </div>
+          {/each}
+          <button type="button" class="link" onclick={addCondition}>{tr("+ And something else")}</button>
+        </fieldset>
+      {/if}
 
       <fieldset>
-        <legend>{tr("The server")}</legend>
-        <div class="segmented" role="radiogroup" aria-label={tr("The server")}>
-          {#each Object.keys(KINDS) as Kind[] as k (k)}<button type="button" role="radio" aria-checked={kind === k} class:active={kind === k} title={KIND_HELP[k]} onclick={() => setKind(k)}>{KINDS[k]}</button>{/each}
+        <legend>{tr("The server answers")}</legend>
+        <div class="case-kinds" role="radiogroup" aria-label={tr("The server answers")}>
+          {#each Object.keys(KINDS) as Kind[] as k (k)}<button type="button" role="radio" class={k} aria-checked={kind === k} title={KIND_HELP[k]} onclick={() => setKind(k)}><Icon name={KIND_ICONS[k]} size={16} />{KINDS[k]}</button>{/each}
         </div>
         {#if rule.fault}
           <p class="muted">{KIND_HELP[kind]}.</p>
@@ -152,16 +174,16 @@
               {#each [...new Set([...COMMON_STATUSES, rule.status ?? 200])].sort((a, b) => a - b) as s (s)}<option value={String(s)}>{s} – {statusWords(s)}</option>{/each}
             </select></label
           >
-          {#if (rule.status ?? 200) !== 204}
+          {#if noBody}
+            <p class="muted">{tr("Nothing comes along. The app only looks at whether it worked.")}</p>
+          {:else}
             <div class="case-body-head">
               <span>{tr("What it sends")}</span>
-              {#if table}
-                <button type="button" class="link" onclick={() => (asText = !asText)}>{asText ? tr("As a table") : tr("As text")}</button>
-              {/if}
-              <button type="button" class="link" title={tr("Puts in data that fits the request")} onclick={() => change({ body: (rule.status ?? 200) < 400 ? madeUp(ir, target).body : { message: statusWords(rule.status ?? 200) } })}>{tr("Fill in an example")}</button>
+              {#if asForm}<button type="button" class="link" onclick={() => (asText = !asText)}>{asText ? tr("Show as a form") : tr("Show as text")}</button>{/if}
+              <button type="button" class="link" title={tr("Puts in data that fits the request")} onclick={() => change({ body: good ? madeUp(ir, target).body : { message: statusWords(rule.status ?? 200) } })}>{tr("Example")}</button>
             </div>
-            {#if table && !asText}
-              <RowsTable label={tr("Rows of the answer")} rows={table.rows} {ir} type={table.type} empty={tr("An empty list: nothing was found.")} onRows={(rows) => change({ body: withRowsIn(rule.body, table.at, rows) })} />
+            {#if asForm && !asText}
+              <DataForm label={tr("What it sends")} value={rule.body} {ir} type={answerType} onValue={(body) => change({ body })} />
             {:else}
               <BodyText label={tr("What it sends")} value={rule.body} onValue={(body) => change({ body }, true)} />
             {/if}
@@ -169,12 +191,17 @@
         {/if}
       </fieldset>
 
-      <fieldset class="case-more">
-        <legend>{tr("More")}</legend>
-        {#if !rule.events}<label>{tr("Takes")} <input class="num" inputmode="decimal" value={(rule.latency_ms ?? 0) / 1000} onchange={(e) => { const s = Number(e.currentTarget.value.replace(",", ".")); if (Number.isFinite(s) && s >= 0) change({ latency_ms: Math.round(s * 1000) || undefined }); }} /> {tr("seconds")}</label>{/if}
-        <label>{tr("Answers")} <select value={rule.times ? "some" : "all"} onchange={(e) => change({ times: e.currentTarget.value === "some" ? 1 : undefined })}><option value="all">{tr("every time")}</option><option value="some">{tr("only the first times")}</option></select>{#if rule.times} <input class="num" inputmode="numeric" aria-label={tr("How many times")} value={rule.times} onchange={(e) => { const n = number(e.currentTarget.value); if (n) change({ times: n }); }} />{/if}</label>
-        <label>{tr("Name")} <input value={rule.name ?? ""} placeholder={tr("such as Part not found")} onchange={(e) => change({ name: e.currentTarget.value.trim() || undefined })} /></label>
-      </fieldset>
+      <div class="case-links">
+        {#if conditions.length === 0}<button type="button" class="link" onclick={addCondition}>{tr("+ Only for certain calls")}</button>{/if}
+        <button type="button" class="link" aria-expanded={more} onclick={() => (more = !more)}>{more ? tr("Less") : tr("Time, name and more")}</button>
+      </div>
+      {#if more}
+        <fieldset class="case-more" transition:fold>
+          {#if !rule.events}<label>{tr("Takes")} <input class="num" inputmode="decimal" value={(rule.latency_ms ?? 0) / 1000} onchange={(e) => { const s = Number(e.currentTarget.value.replace(",", ".")); if (Number.isFinite(s) && s >= 0) change({ latency_ms: Math.round(s * 1000) || undefined }); }} /> {tr("seconds")}</label>{/if}
+          <label>{tr("Answers")} <select value={rule.times ? "some" : "all"} onchange={(e) => change({ times: e.currentTarget.value === "some" ? 1 : undefined })}><option value="all">{tr("every time")}</option><option value="some">{tr("only the first times")}</option></select>{#if rule.times} <input class="num" inputmode="numeric" aria-label={tr("How many times")} value={rule.times} onchange={(e) => { const n = number(e.currentTarget.value); if (n) change({ times: n }); }} />{/if}</label>
+          <label>{tr("Name")} <input value={rule.name ?? ""} placeholder={tr("such as Part not found")} onchange={(e) => change({ name: e.currentTarget.value.trim() || undefined })} /></label>
+        </fieldset>
+      {/if}
 
       <div class="case-tools">
         {#if canUseNext && target.endpoint && !rule.collection && !rule.events}<button type="button" class="btn small" title={tr("Answers the next call, whatever it sends")} onclick={onNext}><Icon name="events" size={13} />{tr("Use for the next call")}</button>{/if}

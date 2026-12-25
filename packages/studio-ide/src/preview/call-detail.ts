@@ -35,6 +35,8 @@ export interface CallDetail {
   readonly notSent?: NotSent;
   /** The case of the made-up server that answered (A-72). */
   readonly rule?: MockRulePlace;
+  /** The author switched the request to this answer for now (A-74). */
+  readonly switched?: boolean;
   /** What to keep when the author saves a test server's answer as mock data. */
   readonly recorded?: RecordedCall;
 }
@@ -106,7 +108,7 @@ export function queryText(query: SentFields): string {
 
 const SECRET = /auth|token|key|secret|cookie|password/i;
 
-export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined; readonly rule?: MockRulePlace | undefined; readonly noCase?: boolean | undefined } = {}): CallDetail {
+export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined; readonly rule?: MockRulePlace | undefined; readonly noCase?: boolean | undefined; readonly switched?: boolean | undefined } = {}): CallDetail {
   const query = queryText(spec.query);
   const err = res.ok ? null : res.error;
   const recorded = how.live ? recordedCall(spec, res) : null;
@@ -126,6 +128,7 @@ export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse,
     ...(how.live ? { live: true } : {}),
     ...(how.notSent ? { notSent: how.notSent } : {}),
     ...(how.rule ? { rule: how.rule } : {}),
+    ...(how.switched ? { switched: true } : {}),
     ...(recorded ? { recorded } : {}),
   };
 }

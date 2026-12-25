@@ -8,7 +8,11 @@
   import { typeWords } from "../model/complete.js";
   import { answerMisfit, startValues, testSpec, testValues, valueProblems } from "../model/test-request.js";
   import { callDetail, type CallDetail } from "../preview/call-detail.js";
+  import { shapeOf } from "../model/data-form.js";
+  import { parseSample } from "../model/sample-types.js";
+  import type { RowType } from "../model/server-data.js";
   import CallDetails from "./CallDetails.svelte";
+  import DataForm from "./DataForm.svelte";
   import Modal from "./Modal.svelte";
   import TestServerForm from "./TestServerForm.svelte";
 
@@ -47,6 +51,18 @@
   const bad = $derived(typeof values === "string" ? {} : valueProblems(values, typed));
   const changes = $derived(endpoint !== undefined && endpoint.method !== "GET");
   const ownHeaders = $derived(api.settings.some((s) => s.name === "headers"));
+
+  let asText = $state(false);
+
+  /** The JSON of a value as data for a form, or `null` when only its text will do. */
+  function bodyForm(name: string): { readonly value: unknown; readonly type: RowType } | null {
+    const a = app?.apis.find((x) => x.name === api.name);
+    const ty = a?.endpoints.find((e) => e.name === endpoint?.name)?.params.find((p) => p.name === name)?.ty;
+    const read = parseSample(typed[name] ?? "");
+    if (!app || !a || !ty || !read.ok) return null;
+    const type = { ty, jsonCase: a.json_case };
+    return shapeOf(read.value, app, type) === "text" ? null : { value: read.value, type };
+  }
 
   onMount(() => {
     void (async () => {
@@ -123,14 +139,23 @@
     {:else}
       <form onsubmit={send} novalidate>
         {#each values as v (v.name)}
-          <label>
-            {v.place === "body" ? tr("What to send (JSON)") : `${nameWords(v.name)} (${typeWords(v.typeSrc)})`}
-            {#if v.place === "body"}
-              <textarea class="mono sample" rows="5" spellcheck="false" bind:value={typed[v.name]} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}"></textarea>
+          {#if v.place === "body"}
+            {@const form = bodyForm(v.name)}
+            <div class="case-body-head">
+              <span>{tr("What to send")}</span>
+              {#if form}<button type="button" class="link" onclick={() => (asText = !asText)}>{asText ? tr("Show as a form") : tr("Show as text")}</button>{/if}
+            </div>
+            {#if form && !asText}
+              <DataForm label={tr("What to send")} value={form.value} ir={app} type={form.type} onValue={(x) => (typed[v.name] = JSON.stringify(x, null, 2))} />
             {:else}
-              <input bind:value={typed[v.name]} placeholder={v.list ? tr("Several, with commas between them") : ""} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}" spellcheck="false" />
+              <textarea class="mono sample" rows="5" spellcheck="false" aria-label={tr("What to send")} bind:value={typed[v.name]} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}"></textarea>
             {/if}
-          </label>
+          {:else}
+            <label>
+              {`${nameWords(v.name)} (${typeWords(v.typeSrc)})`}
+              <input bind:value={typed[v.name]} placeholder={v.list ? tr("Several, with commas between them") : ""} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}" spellcheck="false" />
+            </label>
+          {/if}
           {#if tried && bad[v.name]}<p id="{uid}-{v.name}" class="field-error" role="alert">{bad[v.name]}</p>{/if}
         {/each}
         {#if ownHeaders}<p class="muted small">{tr("Headers this connection works out in code are not sent here. Live mode in Preview sends them.")}</p>{/if}
