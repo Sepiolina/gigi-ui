@@ -16,10 +16,12 @@
   /** One case of a made-up server (A-72): when it answers and what, in a line; press it for the form. */
   import type { IrApp } from "@gembarq/ir-types";
   import { tr } from "../i18n/index.js";
-  import { answerWords, COMMON_STATUSES, conditionOf, fieldsOf, HOW_WORDS, isStream, madeUp, matchOf, rowsIn, toneOf, whenWords, withRowsIn, type Condition, type How, type Target } from "../model/made-up-server.js";
+  import { answerRows, answerWords, COMMON_STATUSES, conditionOf, fieldsOf, HOW_WORDS, isStream, madeUp, matchOf, toneOf, whenWords, withRowsIn, type Condition, type How, type Target } from "../model/made-up-server.js";
+  import type { Finding } from "../model/server-checks.js";
   import { statusWords } from "../preview/call-detail.js";
   import Icon from "./Icon.svelte";
   import { fold } from "./motion.js";
+  import BodyText from "./BodyText.svelte";
   import RowsTable from "./RowsTable.svelte";
 
   interface Props {
@@ -28,6 +30,8 @@
     rule: Rule;
     /** Name of the case that takes every call before this one, or `null`. */
     behind: string | null;
+    /** What is wrong with it (A-73). */
+    findings?: readonly Finding[];
     /** It answered the last call. */
     answered: boolean;
     open: boolean;
@@ -36,22 +40,26 @@
     /** The app plays: the case can answer the next call. */
     canUseNext: boolean;
     onToggle: () => void;
-    onRule: (rule: Rule) => void;
+    /** `typing`: letter by letter, which is one step to undo. */
+    onRule: (rule: Rule, typing?: boolean) => void;
+    /** Mends what a finding says. */
+    onFix: (f: Finding) => void;
     onMove: (by: -1 | 1) => void;
     onCopy: () => void;
     onDelete: () => void;
     onNext: () => void;
   }
 
-  let { ir, target, rule, behind, answered, open, first, last, canUseNext, onToggle, onRule, onMove, onCopy, onDelete, onNext }: Props = $props();
+  let { ir, target, rule, behind, findings = [], answered, open, first, last, canUseNext, onToggle, onRule, onFix, onMove, onCopy, onDelete, onNext }: Props = $props();
 
   const kind = $derived<Kind>(rule.fault ?? "answer");
   const fields = $derived(fieldsOf(ir, target));
   const conditions = $derived(Object.entries(rule.match ?? {}).map(([f, v]) => conditionOf(f, v)));
   const listId = $props.id();
+  const wrong = $derived(findings.find((f) => f.level === "wrong"));
 
-  function change(part: { readonly [K in keyof Rule]?: Rule[K] | undefined }): void {
-    onRule(Object.fromEntries(Object.entries({ ...rule, ...part }).filter(([, v]) => v !== undefined)) as Rule);
+  function change(part: { readonly [K in keyof Rule]?: Rule[K] | undefined }, typing = false): void {
+    onRule(Object.fromEntries(Object.entries({ ...rule, ...part }).filter(([, v]) => v !== undefined)) as Rule, typing);
   }
 
   function setConditions(next: readonly Condition[]): void {
@@ -73,46 +81,10 @@
   }
 
   // --- The answer's data: a table for rows, text for the rest ---
-  const table = $derived(rowsIn(rule.body));
+  const table = $derived(answerRows(ir, target, rule.body));
   let asText = $state(false);
-  let typed = $state<string | null>(null);
-  let bad = $state<string | null>(null);
-  const bodyText = $derived(typeof rule.body === "string" ? rule.body : rule.body === undefined ? "" : JSON.stringify(rule.body, null, 2));
-
-  /** Text that is not JSON is a plain answer, as many servers give for problems. */
-  function setBody(text: string): void {
-    typed = text;
-    const t = text.trim();
-    if (t === "") {
-      bad = null;
-      change({ body: undefined });
-      return;
-    }
-    try {
-      const body = JSON.parse(t) as unknown;
-      bad = null;
-      change({ body });
-    } catch (e) {
-      if (/^[[{"]/.test(t)) bad = e instanceof Error ? e.message : String(e);
-      else {
-        bad = null;
-        change({ body: text });
-      }
-    }
-  }
-
-  // --- Messages of a stream ---
   const events = $derived(rule.events ?? []);
-  let badEvent = $state<number | null>(null);
-  function setEvent(i: number, text: string): void {
-    try {
-      const data = JSON.parse(text) as unknown;
-      badEvent = null;
-      change({ events: events.map((e, n) => (n === i ? { ...e, data } : e)) });
-    } catch {
-      badEvent = i;
-    }
-  }
+  const setEvent = (i: number, data: unknown): void => change({ events: events.map((e, n) => (n === i ? { ...e, data: data ?? null } : e)) }, true);
 
   const number = (text: string): number | undefined => (/^\d+$/.test(text.trim()) ? Number(text) : undefined);
 </script>
@@ -126,6 +98,7 @@
         ><strong>{rule.name || whenWords(rule)}</strong><span class="case-answer">{[...(rule.name ? [whenWords(rule)] : []), answerWords(rule), ...(rule.latency_ms ? [tr("{1} s", rule.latency_ms / 1000)] : [])].join(" · ")}</span
         ></span
       >
+      {#if wrong}<span class="case-wrong" title={wrong.text}><Icon name="warning" size={14} label={tr("Needs a look")} /></span>{/if}
       {#if answered}<span class="case-last" title={tr("This case answered the last call")}><Icon name="check" size={13} />{tr("Answered")}</span>{/if}
       <Icon name="chevron-down" size={14} />
     </button>
@@ -133,6 +106,9 @@
   {#if behind !== null && !rule.off}<p class="case-behind muted">{tr("Has no turn: “{1}” above it takes every call.", behind)}</p>{/if}
   {#if open}
     <div class="case-form" transition:fold>
+      {#each findings.filter((f) => f.level === "wrong" || f.fix) as f (f.text)}
+        <p class="finding-in {f.level}"><Icon name="warning" size={14} /><span>{f.text} {#if f.fix}<button type="button" class="link" onclick={() => onFix(f)}>{f.fix.label}</button>{/if}</span></p>
+      {/each}
       <fieldset>
         <legend>{tr("When")}</legend>
         {#if conditions.length === 0}<p class="muted">{tr("For every call that gets here.")}</p>{/if}
@@ -158,12 +134,12 @@
         {#if rule.fault}
           <p class="muted">{KIND_HELP[kind]}.</p>
         {:else if rule.collection}
-          <p class="muted">{tr("Answers from the rows of “{1}” and keeps what the app changes. The rows are in the list below.", rule.collection)}</p>
+          <p class="muted">{tr("Answers from the rows of “{1}” and keeps what the app changes. The rows are under Data.", rule.collection)}</p>
         {:else if rule.events && isStream(target)}
           {#each events as ev, i (i)}
             <div class="case-event">
               <label>{tr("After")} <input class="num" inputmode="numeric" value={ev.delay_ms ?? 0} onchange={(e) => { const n = number(e.currentTarget.value); if (n !== undefined) change({ events: events.map((x, k) => (k === i ? { ...x, delay_ms: n } : x)) }); }} /> {tr("ms")}</label>
-              <textarea aria-label={tr("Message {1}", i + 1)} aria-invalid={badEvent === i} rows="3" spellcheck="false" value={JSON.stringify(ev.data ?? null, null, 2)} oninput={(e) => setEvent(i, e.currentTarget.value)}></textarea>
+              <div><BodyText label={tr("Message {1}", i + 1)} value={ev.data ?? null} onValue={(v) => setEvent(i, v)} /></div>
               <button type="button" class="icon-btn small" aria-label={tr("Remove message {1}", i + 1)} title={tr("Remove message {1}", i + 1)} onclick={() => change({ events: events.filter((_, n) => n !== i) })}><Icon name="close" size={13} /></button>
             </div>
           {/each}
@@ -180,15 +156,14 @@
             <div class="case-body-head">
               <span>{tr("What it sends")}</span>
               {#if table}
-                <button type="button" class="link" onclick={() => ((asText = !asText), (typed = null), (bad = null))}>{asText ? tr("As a table") : tr("As text")}</button>
+                <button type="button" class="link" onclick={() => (asText = !asText)}>{asText ? tr("As a table") : tr("As text")}</button>
               {/if}
-              <button type="button" class="link" title={tr("Puts in data that fits the request")} onclick={() => ((typed = null), (bad = null), change({ body: (rule.status ?? 200) < 400 ? madeUp(ir, target).body : { message: statusWords(rule.status ?? 200) } }))}>{tr("Fill in an example")}</button>
+              <button type="button" class="link" title={tr("Puts in data that fits the request")} onclick={() => change({ body: (rule.status ?? 200) < 400 ? madeUp(ir, target).body : { message: statusWords(rule.status ?? 200) } })}>{tr("Fill in an example")}</button>
             </div>
             {#if table && !asText}
-              <RowsTable label={tr("Rows of the answer")} rows={table.rows} onRows={(rows) => change({ body: withRowsIn(rule.body, table.at, rows) })} />
+              <RowsTable label={tr("Rows of the answer")} rows={table.rows} {ir} type={table.type} empty={tr("An empty list: nothing was found.")} onRows={(rows) => change({ body: withRowsIn(rule.body, table.at, rows) })} />
             {:else}
-              <textarea class="case-body" aria-label={tr("What it sends")} aria-invalid={bad !== null} rows={Math.min(12, Math.max(3, (typed ?? bodyText).split("\n").length))} spellcheck="false" value={typed ?? bodyText} oninput={(e) => setBody(e.currentTarget.value)} onblur={() => bad === null && (typed = null)}></textarea>
-              {#if bad !== null}<p class="error" role="alert">{tr("This is not right yet: {1}", bad)}</p>{/if}
+              <BodyText label={tr("What it sends")} value={rule.body} onValue={(body) => change({ body }, true)} />
             {/if}
           {/if}
         {/if}

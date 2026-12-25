@@ -172,6 +172,26 @@ describe("edits and single events (A-41)", () => {
     s.dispose();
   });
 
+  it("does not lose a call that waits while the servers are edited (A-73)", async () => {
+    const at = (ms: number) => ({ scenarios: { a: { "Mes.login": [{ status: 200, latency_ms: ms, body: { operatorId: "OP-17", displayName: "S" } }] } } });
+    const s = new PreviewSession({ ir: ir("mes_station_rest"), mocks: at(1000) });
+    s.start();
+    s.run({ kind: "scan", code: "OP-17" });
+    await vi.advanceTimersByTimeAsync(0);
+    s.runtime.emitWidgetEvent("sign_in", "click");
+    await vi.advanceTimersByTimeAsync(300);
+    const running = s.runtime;
+    s.apply({ ir: ir("mes_station_rest"), mocks: at(10) });
+    expect(s.runtime).toBe(running);
+    await vi.advanceTimersByTimeAsync(700);
+    expect(s.status().station).toBe("ShopFloor");
+    // Nothing waits any more: the next edit starts the screen's timers again.
+    await vi.advanceTimersByTimeAsync(1000);
+    s.apply({ ir: ir("mes_station_rest"), mocks: at(20) });
+    expect(s.runtime).not.toBe(running);
+    s.dispose();
+  });
+
   it("runs one event by sheet index, with typed values and its conditions", async () => {
     const app = ir("mes_station_rest");
     const s = new PreviewSession({ ir: app, mocks: mocks("mes_station_rest") });

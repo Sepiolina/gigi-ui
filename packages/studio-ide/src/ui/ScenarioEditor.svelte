@@ -1,65 +1,47 @@
 <script lang="ts">
-  import { tr } from "../i18n/index.js";
-  import { parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
-
   /**
-   * Scenario editor (RFC-001 §8.5): the app's `<app>.mocks.json` as text, checked as you type.
-   * Scenarios are a design aid; they are never packaged.
+   * The app's `<app>.mocks.json` as text (RFC-001 §8.5), checked as you type. A mistake says what
+   * is wrong in plain words; a press goes to its place (A-73). Scenarios are a design aid; they are
+   * never packaged.
    */
+  import type { ParsedScenarioFile } from "@gembarq/mock-sim";
+  import { tr } from "../i18n/index.js";
+  import { mistakeOffset, mistakeWords } from "../model/mistake-words.js";
+
   interface Props {
     text: string;
-    fileName: string;
+    parsed: ParsedScenarioFile;
     /** `false` when the host cannot write next to the source (browser dev mode). */
     canSave: boolean;
-    dirty: boolean;
     onText: (text: string) => void;
-    onApply: (file: MockScenarioFile) => void;
-    onSave: () => Promise<string | null>;
   }
 
-  let { text, fileName, canSave, dirty, onText, onApply, onSave }: Props = $props();
-  let saveMessage = $state<string | null>(null);
+  let { text, parsed, canSave, onText }: Props = $props();
+  let area = $state<HTMLTextAreaElement>();
+  const FEW = 8;
 
-  const parsed = $derived(parseScenarioFile(text));
-  const summary = $derived(
-    parsed.ok
-      ? Object.entries(parsed.file.scenarios).map(([name, sc]) => Object.keys(sc).length === 1 ? tr("{1} (1 endpoint)", name) : tr("{1} ({2} endpoints)", name, Object.keys(sc).length))
-      : [],
-  );
-
-  async function save(): Promise<void> {
-    const err = await onSave();
-    saveMessage = err ?? tr("Saved {1}", fileName);
+  function goTo(offset: number): void {
+    if (!area) return;
+    area.focus();
+    const end = text.indexOf("\n", offset);
+    area.setSelectionRange(offset, end < 0 ? text.length : end);
+    // Browsers do not scroll to a selection by themselves.
+    const line = text.slice(0, offset).split("\n").length;
+    area.scrollTop = Math.max(0, (line - 4) * (area.scrollHeight / text.split("\n").length));
   }
 </script>
 
-<section class="scenario-editor" aria-label={tr("Scenarios")}>
-  <header>
-    <strong>{fileName}</strong>{#if dirty}<span class="dirty" title={tr("Not saved")}>●</span>{/if}
-    <span class="spacer"></span>
-    <button disabled={!parsed.ok} onclick={() => parsed.ok && onApply(parsed.file)}>{tr("Apply to preview")}</button>
-    <button disabled={!parsed.ok || !canSave || !dirty} onclick={save} title={canSave ? "" : tr("Saving next to the source needs the desktop app")}>{tr("Save")}</button>
-  </header>
-  <textarea
-    aria-label={tr("Scenario file")}
-    spellcheck="false"
-    value={text}
-    aria-invalid={!parsed.ok}
-    oninput={(e) => {
-      saveMessage = null;
-      onText(e.currentTarget.value);
-    }}
-  ></textarea>
+<div class="scenario-editor">
+  <textarea bind:this={area} aria-label={tr("Scenario file")} spellcheck="false" value={text} aria-invalid={!parsed.ok} oninput={(e) => onText(e.currentTarget.value)}></textarea>
   {#if parsed.ok}
-    <p class="hint">{tr("Scenarios: {1}", summary.join(", "))}</p>
+    <p class="hint">{tr("Scenarios: {1}", Object.keys(parsed.file.scenarios).join(", "))}</p>
   {:else}
     <ul class="errors" role="alert">
-      {#each parsed.errors.slice(0, 8) as e, i (i)}<li>{e}</li>{/each}
-      {#if parsed.errors.length > 8}<li>{tr("… {1} more", parsed.errors.length - 8)}</li>{/if}
+      {#each parsed.mistakes.slice(0, FEW) as m, i (i)}<li><button type="button" class="link" title={tr("Go to this place")} onclick={() => goTo(mistakeOffset(text, m))}>{mistakeWords(m)}</button></li>{/each}
+      {#if parsed.mistakes.length > FEW}<li>{tr("… {1} more", parsed.mistakes.length - FEW)}</li>{/if}
     </ul>
   {/if}
   {#if !canSave}
     <p class="hint">{tr("Browser dev mode keeps scenarios in memory. The desktop app saves them next to the source.")}</p>
   {/if}
-  {#if saveMessage}<p class="hint" role="status">{saveMessage}</p>{/if}
-</section>
+</div>

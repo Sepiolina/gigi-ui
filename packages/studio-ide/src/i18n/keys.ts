@@ -84,6 +84,23 @@ function fromRuntimeLog(out: Map<string, string>): void {
   }
 }
 
+/** What is wrong with a `<app>.mocks.json` (A-73): which argument of a call has the words. */
+const MISTAKE_CALLS: Readonly<Record<string, number>> = { no: 0, say: 1, check: 2 };
+function fromMockFile(out: Map<string, string>): void {
+  for (const file of filesIn("packages/mock-sim/src", /(?:json-text|scenario-file)\.ts$/)) {
+    const names = new Map<string, string>();
+    const visit = (n: ts.Node): void => {
+      if (ts.isVariableDeclaration(n) && ts.isIdentifier(n.name) && n.initializer && ts.isStringLiteralLike(n.initializer)) names.set(n.name.text, n.initializer.text);
+      const words = ts.isCallExpression(n) && ts.isIdentifier(n.expression) ? n.arguments[MISTAKE_CALLS[n.expression.text] ?? -1] : undefined;
+      if (words) for (const t of ts.isIdentifier(words) ? [names.get(words.text)] : literals(words, true)) if (t) out.set(t, relative(ROOT, file));
+      const list = ts.isPropertyAssignment(n) && n.name.getText() === "text" ? n.initializer : undefined;
+      if (list) for (const t of literals(list)) out.set(t, relative(ROOT, file));
+      ts.forEachChild(n, visit);
+    };
+    visit(ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true));
+  }
+}
+
 /** The words of the descriptors, which Studio and the compiler both read. */
 function fromDescriptors(out: Map<string, string>): void {
   const add = (text: string | null | undefined): void => void (text && out.set(text, "descriptors"));
@@ -152,6 +169,7 @@ export function allTexts(): Map<string, string> {
   fromTypeScript(out);
   fromRust(out);
   fromRuntimeLog(out);
+  fromMockFile(out);
   fromDescriptors(out);
   fromExamples(out);
   for (const t of tableTexts) if (!out.has(t)) out.set(t, "a table");

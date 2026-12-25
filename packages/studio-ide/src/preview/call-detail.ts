@@ -27,6 +27,8 @@ export interface CallDetail {
   readonly tries: number;
   /** The answer was made up from the type: no scenario mentions the call (A-48). */
   readonly sample: boolean;
+  /** The request has cases, but none of them fits this call (A-73). */
+  readonly noCase?: boolean;
   /** A real test server answered (A-52). */
   readonly live?: boolean;
   /** Why the simulator answered although Live mode is on. */
@@ -104,7 +106,7 @@ export function queryText(query: SentFields): string {
 
 const SECRET = /auth|token|key|secret|cookie|password/i;
 
-export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined; readonly rule?: MockRulePlace | undefined } = {}): CallDetail {
+export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse, tries: number, sample: boolean, how: { readonly live?: boolean | undefined; readonly notSent?: NotSent | undefined; readonly rule?: MockRulePlace | undefined; readonly noCase?: boolean | undefined } = {}): CallDetail {
   const query = queryText(spec.query);
   const err = res.ok ? null : res.error;
   const recorded = how.live ? recordedCall(spec, res) : null;
@@ -120,6 +122,7 @@ export function callDetail(id: number, spec: HttpRequestSpec, res: HttpResponse,
     answer: res.ok ? (res.body === undefined || res.body === null || res.body === "" ? null : show(res.body)) : err!.tag === "Status" ? err!.body || null : "message" in err! ? err!.message : null,
     tries,
     sample,
+    ...(how.noCase ? { noCase: true } : {}),
     ...(how.live ? { live: true } : {}),
     ...(how.notSent ? { notSent: how.notSent } : {}),
     ...(how.rule ? { rule: how.rule } : {}),

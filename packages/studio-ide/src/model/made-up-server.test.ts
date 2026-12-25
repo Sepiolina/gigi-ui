@@ -98,7 +98,7 @@ describe("rows of a made-up server", () => {
     expect(r!.keys).toHaveLength(5);
     const t = target(orders, "OrderServer.create");
     const before = withCase(orders, empty, "happy_path", t, { match: { "body.partNo": "BAD*" }, status: 422 });
-    const file = valid(withResource(before, "happy_path", r!));
+    const file = valid(withResource(orders, before, "happy_path", r!));
     expect(rulesOf(file, "happy_path", t.key)).toEqual([{ match: { "body.partNo": "BAD*" }, status: 422 }, { collection: "orders" }]);
     // It works as the running app will use it.
     const host = new MockHost({ scenarioFile: file });

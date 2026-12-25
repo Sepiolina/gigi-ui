@@ -2,54 +2,79 @@
   /**
    * The made-up servers of the app (A-72): for each request the cases that answer it, ready-made
    * problems to try, scenarios, and rows that stay changed. Every change reaches the running app at
-   * once. The same file as text (`ScenarioEditor`) is one press away.
+   * once and can be undone. The data in them is the other part (`DataSetup`); both share the bar
+   * with undo and Save, and the list of what does not fit the app (A-73). The same file as text
+   * (`ScenarioEditor`) is one press away.
    */
   import type { IrApp } from "@gembarq/ir-types";
-  import { parseScenarioFile, type MockRulePlace, type MockScenarioFile } from "@gembarq/mock-sim";
+  import type { MockScenarioFile, ParsedScenarioFile } from "@gembarq/mock-sim";
   import { tr } from "../i18n/index.js";
-  import { fileText, hiddenBy, isStream, leavesGaps, madeUp, pathOf, READY_SCENARIOS, readyCases, renamed, resourcesOf, rulesOf, SCENARIO_WORDS, targetsOf, whenWords, withCase, withCollection, withResource, withRules, withScenario, withoutScenario, type ReadyScenario, type Rule, type Target } from "../model/made-up-server.js";
+  import { fileText, hiddenBy, isStream, leavesGaps, madeUp, pathOf, READY_SCENARIOS, readyCases, renamed, resourcesOf, rulesOf, SCENARIO_WORDS, targetsOf, whenWords, withCase, withResource, withRules, withScenario, withoutScenario, type ReadyScenario, type Rule, type Target } from "../model/made-up-server.js";
+  import { mistakeWords } from "../model/mistake-words.js";
+  import type { Finding, Spot } from "../model/server-checks.js";
   import type { CallDetail } from "../preview/call-detail.js";
+  import type { DataNow } from "../preview/session.js";
+  import DataSetup from "./DataSetup.svelte";
   import Icon from "./Icon.svelte";
   import { fold } from "./motion.js";
   import PopButton from "./PopButton.svelte";
-  import RowsTable from "./RowsTable.svelte";
+  import RealServerOffer from "./RealServerOffer.svelte";
   import ScenarioEditor from "./ScenarioEditor.svelte";
+  import { historyKeyOf, isTextEntry } from "./keys.js";
   import ServerCase from "./ServerCase.svelte";
+  import ServerFindings from "./ServerFindings.svelte";
+  import type { ServersFile } from "./servers-file.svelte.js";
 
   interface Props {
+    /** How the servers answer, or what is in them. */
+    part?: "servers" | "data";
     /** The app as last built; `null` while it does not build. */
     ir: IrApp | null;
-    text: string;
+    /** `<app>.mocks.json` as it is edited. */
+    file: ServersFile;
+    parsed: ParsedScenarioFile;
     fileName: string;
     canSave: boolean;
-    dirty: boolean;
     /** The app plays. */
     running: boolean;
     /** The scenario in use (bindable through `onScenario`). */
     scenario: string | null;
     /** Calls since the start, newest last. */
     calls: readonly CallDetail[];
-    /** A case or request to open, asked for from the Timeline. */
-    focus: MockRulePlace | null;
-    onText: (text: string) => void;
-    onApply: (file: MockScenarioFile) => void;
+    /** What does not fit the app. */
+    findings?: readonly Finding[];
+    /** The data as the running app has changed it. */
+    dataNow?: DataNow | null;
+    /** A case, request or part of the data to open, asked for from the Timeline or a finding. */
+    focus: Spot | null;
+    /** How many tests use a scenario. */
+    usedBy?: (scenario: string) => number;
+    /** The new text of the file; `typing` letter by letter. */
+    onEdit: (text: string, typing?: boolean) => void;
+    onUndo: (redo: boolean) => void;
     onScenario: (name: string) => void;
     onNext: (endpoint: string, rule: Rule) => void;
+    /** Takes back what the app did to a collection of rows. */
+    onReset?: (name: string) => void;
+    onShow?: (at: Spot) => void;
     onSave: () => Promise<string | null>;
+    /** The file changed on the disk: writes over it, or takes it. */
+    onKeepMine?: () => Promise<string | null>;
+    onLoadTheirs?: () => void;
   }
 
-  let { ir, text, fileName, canSave, dirty, running, scenario, calls, focus, onText, onApply, onScenario, onNext, onSave }: Props = $props();
+  let { part = "servers", ir, file: source, parsed, fileName, canSave, running, scenario, calls, findings = [], dataNow = null, focus, usedBy = () => 0, onEdit, onUndo, onScenario, onNext, onReset = () => undefined, onShow = () => undefined, onSave, onKeepMine = onSave, onLoadTheirs = () => undefined }: Props = $props();
 
   let asText = $state(false);
   let openKey = $state<string | null>(null);
   let openCase = $state<number | null>(null);
-  let note = $state<string | null>(null);
+  let note = $state.raw<{ readonly text: string; readonly undo: boolean } | null>(null);
+  let root = $state<HTMLElement>();
   let naming = $state(false);
   let addingScenario = $state(false);
   /** Request whose list of ready-made cases is open. */
   let adding = $state<string | null>(null);
 
-  const parsed = $derived(parseScenarioFile(text));
   const file = $derived(parsed.ok ? parsed.file : null);
   const names = $derived(file ? Object.keys(file.scenarios) : []);
   const now = $derived(scenario !== null && names.includes(scenario) ? scenario : (names[0] ?? ""));
@@ -59,25 +84,61 @@
 
   $effect(() => {
     if (!focus) return;
-    asText = false;
-    openKey = focus.key;
-    openCase = focus.index;
+    if (focus.kind === "case") {
+      openKey = focus.key;
+      openCase = focus.index;
+      // A request that the app no longer has is in the text only.
+      asText = ir !== null && file !== null && focus.key !== "" && focus.key !== "*" && !ir.apis.some((a) => focus.key === `${a.name}.*` || a.endpoints.some((e) => `${a.name}.${e.name}` === focus.key));
+    } else asText = false;
   });
 
-  let soon: ReturnType<typeof setTimeout> | undefined;
-  /** Writes the file and gives it to the app, once typing pauses unless `at` once. */
-  function put(next: MockScenarioFile, at: "soon" | "now" = "soon"): void {
+  // Another scenario has other cases: the open one would be a different one there.
+  let shownScenario = "";
+  $effect(() => {
+    if (now === shownScenario) return;
+    if (shownScenario !== "" && !(focus?.kind === "case" && focus.scenario === now)) openCase = null;
+    shownScenario = now;
+  });
+
+  const say = (text: string, undo = false): void => void (note = { text, undo });
+
+  function put(next: MockScenarioFile, typing = false): void {
     note = null;
-    onText(fileText(next));
-    clearTimeout(soon);
-    if (at === "now") onApply(next);
-    else soon = setTimeout(() => onApply(next), 250);
+    onEdit(fileText(next), typing);
   }
+
+  /** Something is gone: says so, with the way back, and keeps the keys here. */
+  function gone(next: MockScenarioFile, text: string): void {
+    put(next);
+    say(text, true);
+    root?.focus();
+  }
+
+  function undo(redo: boolean): void {
+    note = null;
+    onUndo(redo);
+  }
+
+  /** Undo here is for the servers; a field being typed in keeps its own. */
+  function keys(e: KeyboardEvent): void {
+    const which = historyKeyOf(e);
+    if (!which || e.defaultPrevented || isTextEntry(e.target)) return;
+    e.preventDefault();
+    undo(which === "redo");
+  }
+
+  function mend(f: Finding): void {
+    if (!f.fix) return;
+    put(f.fix.apply());
+    say(tr("{1}: {2}", f.where, tr("done")), true);
+  }
+
+  const findingsOf = (key: string, index: number): readonly Finding[] => findings.filter((f) => f.spot.kind === "case" && f.spot.scenario === now && f.spot.key === key && f.spot.index === index);
 
   const allOf = (api: string): Target => ({ key: `${api}.*`, api, endpoint: null });
 
-  function setRules(t: Target, rules: readonly Rule[]): void {
-    if (file) put(withRules(file, now, t.key, rules));
+  function setRules(t: Target, rules: readonly Rule[], typing = false): void {
+    if (file) put(withRules(file, now, t.key, rules), typing);
   }
 
   function add(t: Target, rule: Rule): void {
@@ -99,7 +160,7 @@
     if (!file || !ir) return;
     addingScenario = false;
     const made = withScenario(ir, file, now, kind);
-    put(made.file, "now");
+    put(made.file);
     onScenario(made.name);
   }
 
@@ -108,22 +169,24 @@
     if (!file || to.trim() === now) return;
     const next = renamed(file, now, to);
     if (!next) {
-      note = tr("There is already a scenario with this name.");
+      say(tr("There is already a scenario with this name."));
       return;
     }
-    put(next, "now");
+    source.rename(now, to.trim());
+    put(next);
     onScenario(to.trim());
   }
 
   function removeScenario(): void {
     if (!file || names.length < 2) return;
     const next = withoutScenario(file, now);
-    put(next, "now");
+    const tests = usedBy(now);
+    gone(next, tests === 0 ? tr("Deleted the scenario “{1}”.", now) : tests === 1 ? tr("Deleted the scenario “{1}”. 1 test uses it.", now) : tr("Deleted the scenario “{1}”. {2} tests use it.", now, tests));
     onScenario(Object.keys(next.scenarios)[0]!);
   }
 
   async function save(): Promise<void> {
-    note = (await onSave()) ?? tr("Saved {1}", fileName);
+    say((await onSave()) ?? tr("Saved {1}", fileName));
   }
 
   function togglesRequest(key: string): void {
@@ -176,11 +239,13 @@
                 last={i === rules.length - 1}
                 canUseNext={running}
                 onToggle={() => (openCase = openCase === i ? null : i)}
-                onRule={(r) => setRules(t, rules.map((x, n) => (n === i ? r : x)))}
+                findings={findingsOf(t.key, i)}
+                onRule={(r, typing) => setRules(t, rules.map((x, n) => (n === i ? r : x)), typing)}
+                onFix={mend}
                 onMove={(by) => move(t, rules, i, by)}
                 onCopy={() => { setRules(t, [...rules.slice(0, i + 1), structuredClone($state.snapshot(rule)) as Rule, ...rules.slice(i + 1)]); openCase = i + 1; }}
-                onDelete={() => { openCase = null; setRules(t, rules.filter((_, n) => n !== i)); }}
-                onNext={() => { onNext(t.key, rule); note = tr("The next call of {1} gets this answer.", t.key); }}
+                onDelete={() => { openCase = null; gone(withRules(file!, now, t.key, rules.filter((_, n) => n !== i)), tr("Deleted the case “{1}”.", rule.name || whenWords(rule))); }}
+                onNext={() => { onNext(t.key, rule); say(tr("The next call of {1} gets this answer.", t.key)); }}
               />
             {/each}
           </ol>
@@ -193,14 +258,30 @@
   </li>
 {/snippet}
 
-{#if asText}
-  <div class="server-text">
-    <button type="button" class="link back" onclick={() => (asText = false)}><Icon name="arrow-left" size={13} />{tr("Back to the forms")}</button>
-    <ScenarioEditor {text} {fileName} {canSave} {dirty} {onText} {onApply} {onSave} />
+<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section class="server-setup" class:text={asText} aria-label={part === "data" ? tr("Data") : tr("Servers")} tabindex="-1" bind:this={root} onkeydown={keys}>
+  <div class="servers-bar">
+    <span class="servers-file" title={source.unsaved ? tr("{1} has changes that are not saved", fileName) : fileName}><span class="servers-name">{fileName}</span>{#if source.unsaved}<span class="dirty" aria-label={tr("Not saved")}>●</span>{/if}</span>
+    <span class="spacer"></span>
+    <button type="button" class="icon-btn small" aria-label={tr("Undo in the servers")} title={tr("Undo in the servers")} disabled={!source.canUndo} onclick={() => undo(false)}><Icon name="undo" size={14} /></button>
+    <button type="button" class="icon-btn small" aria-label={tr("Redo in the servers")} title={tr("Redo in the servers")} disabled={!source.canRedo} onclick={() => undo(true)}><Icon name="redo" size={14} /></button>
+    <button type="button" class="icon-btn small" aria-pressed={asText} aria-label={tr("As text")} title={asText ? tr("Back to the forms") : tr("Show {1} as text", fileName)} onclick={() => (asText = !asText)}><Icon name="code" size={15} /></button>
+    <button type="button" class="btn small" disabled={!parsed.ok || !canSave || !source.canSave} title={canSave ? tr("Save {1} next to the app", fileName) : tr("Saving next to the source needs the desktop app")} onclick={() => void save()}>{tr("Save")}</button>
   </div>
+  {#if source.conflict !== null}
+    <div class="servers-conflict" role="alert">
+      <p>{tr("{1} changed on disk since you opened it.", fileName)}</p>
+      <button type="button" class="btn small" onclick={() => { note = null; onLoadTheirs(); }}>{tr("Load it")}</button>
+      <button type="button" class="btn small" onclick={async () => say((await onKeepMine()) ?? tr("Saved {1}", fileName))}>{tr("Keep mine")}</button>
+    </div>
+  {/if}
+  {#if note}<p class="servers-note" role="status" transition:fold>{note.text}{#if note.undo && source.canUndo}{" "}<button type="button" class="link" onclick={() => undo(false)}>{tr("Undo")}</button>{/if}</p>{/if}
+  {#if !asText}<ServerFindings {findings} onShow={(f) => onShow(f.spot)} onFix={mend} />{/if}
+{#if asText}
+  <ScenarioEditor text={source.text} {parsed} canSave={canSave} onText={(t) => onEdit(t, true)} />
 {:else}
-  <section class="server-setup" aria-label={tr("Servers")}>
-    <header>
+    {#if part === "servers"}<header>
       {#if naming}
         <!-- svelte-ignore a11y_autofocus -->
         <input class="scenario-name" autofocus value={now} aria-label={tr("Name of the scenario")} onblur={(e) => naming && rename(e.currentTarget.value)} onkeydown={(e) => { if (e.key === "Enter") rename(e.currentTarget.value); else if (e.key === "Escape") naming = false; }} />
@@ -218,24 +299,18 @@
       </PopButton>
       <button type="button" class="icon-btn small" aria-label={tr("Rename the scenario")} title={tr("Rename the scenario")} disabled={!file} onclick={() => (naming = true)}><Icon name="pencil" size={14} /></button>
       <button type="button" class="icon-btn small" aria-label={tr("Delete the scenario")} title={names.length < 2 ? tr("One scenario has to stay") : tr("Delete the scenario")} disabled={names.length < 2} onclick={removeScenario}><Icon name="trash" size={14} /></button>
-      <span class="spacer"></span>
-      <button type="button" class="icon-btn small" aria-label={tr("As text")} title={tr("Show {1} as text", fileName)} onclick={() => (asText = true)}><Icon name="code" size={15} /></button>
-      <button type="button" class="btn small" disabled={!parsed.ok || !canSave || !dirty} title={canSave ? tr("Save {1} next to the app", fileName) : tr("Saving next to the source needs the desktop app")} onclick={() => void save()}>{tr("Save")}</button>
-    </header>
-    {#if note}<p class="hint" role="status">{note}</p>{/if}
+    </header>{/if}
     {#if !parsed.ok}
-      <p class="error" role="alert">{tr("{1} has errors: {2}", fileName, parsed.errors[0] ?? "")} <button type="button" class="link" onclick={() => (asText = true)}>{tr("Show it as text")}</button></p>
+      <p class="error" role="alert">{tr("{1} has errors: {2}", fileName, mistakeWords(parsed.mistakes[0]!))} <button type="button" class="link" onclick={() => (asText = true)}>{tr("Show it as text")}</button></p>
     {:else if !ir}
       <p class="muted">{tr("The servers show here once the app has no errors.")}</p>
+    {:else if part === "data"}
+      <DataSetup {ir} file={file!} scenario={now} {dataNow} {focus} onPut={put} {onReset} onNote={say} />
     {:else if ir.apis.length === 0}
       <p class="muted">{tr("This app does not talk to a server yet. Add a connection in the outline, and its requests show here.")}</p>
     {:else}
       {#each resources as r (r.keys[0])}
-        <div class="server-offer">
-          <Icon name="server" size={18} />
-          <p><strong>{tr("Act like a real server")}</strong><span class="muted">{tr("What the app adds, changes or deletes in “{1}” is there when it asks again.", r.name)}</span></p>
-          <button type="button" class="btn small" onclick={() => file && put(withResource(file, now, r))}>{tr("Turn on")}</button>
-        </div>
+        <RealServerOffer resource={r} onTurnOn={() => { put(withResource(ir!, file!, now, r)); say(tr("The rows of “{1}” are under Data.", r.name), true); }} />
       {/each}
       {#each ir.apis as api (api.name)}
         {@const every = allOf(api.name)}
@@ -245,13 +320,6 @@
           {#each targetsOf(api) as t (t.key)}{@render request(t)}{/each}
         </ul>
       {/each}
-      {#each Object.entries(file!.collections ?? {}) as [name, c] (name)}
-        <h4>{tr("Rows of “{1}”", name)}<span class="muted">{c.path}</span></h4>
-        {#if (c.rows ?? []).length > 0}
-          <RowsTable label={tr("Rows of “{1}”", name)} rows={c.rows ?? []} onRows={(rows) => put(withCollection(file!, name, rows))} />
-          <p class="hint">{tr("The app starts with these. What it changes is kept until it starts again.")}</p>
-        {/if}
-      {/each}
     {/if}
-  </section>
 {/if}
+</section>

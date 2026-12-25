@@ -8,7 +8,10 @@ import { applyJsonCase, sampleWireValue } from "@gembarq/runtime-core";
 import { texts, tr } from "../i18n/index.js";
 import { statusWords } from "../preview/call-detail.js";
 import { sampleAnswer } from "../preview/sample-mocks.js";
+import { wireOf } from "./fits.js";
+import { baseType, newRowGaps, type Row, type RowType } from "./server-data.js";
 
+export type { Row } from "./server-data.js";
 export type Rule = MockResponseRule;
 type Rules = readonly Rule[];
 
@@ -41,7 +44,7 @@ export function withRules(file: MockScenarioFile, scenario: string, key: string,
 }
 
 /** Answers every call that reaches it, so nothing below it has a turn. */
-const takesAll = (r: Rule): boolean => !r.off && !r.times && Object.keys(r.match ?? {}).length === 0;
+export const takesAll = (r: Rule): boolean => !r.off && !r.times && Object.keys(r.match ?? {}).length === 0;
 
 /** Position of the case above `i` that takes every call, or `-1`. */
 export function hiddenBy(rules: Rules, i: number): number {
@@ -180,8 +183,6 @@ export const toneOf = (r: Rule): "ok" | "no" | "none" => (r.fault ? "none" : (r.
 
 // --- Rows ---
 
-export type Row = Readonly<Record<string, unknown>>;
-
 const isRow = (v: unknown): v is Row => typeof v === "object" && v !== null && !Array.isArray(v);
 const areRows = (v: unknown): v is readonly Row[] => Array.isArray(v) && v.length > 0 && v.every(isRow);
 
@@ -214,6 +215,19 @@ export function cellValue(text: string, was: unknown, column: readonly unknown[]
     }
   }
   return text;
+}
+
+/** The list of rows in an answer of this request, also when it is empty, with the type of a row (A-73). */
+export function answerRows(ir: IrApp, t: Target, body: unknown): { readonly rows: readonly Row[]; readonly at: string | null; readonly type: RowType | null } | null {
+  const api = ir.apis.find((a) => a.name === t.api);
+  const found = rowsIn(body);
+  if (!api || !t.endpoint) return found && { ...found, type: null };
+  const typeOf = (list: IrTy | null): RowType | null => (list && recordOf(ir, list) ? { ty: baseType(list, ir), jsonCase: api.json_case } : null);
+  const places = [{ at: null as string | null, type: typeOf(listOf(ir, t.endpoint.response)) }, ...(recordOf(ir, t.endpoint.response) ?? []).map((f) => ({ at: wireOf(f, api.json_case) as string | null, type: typeOf(listOf(ir, f.ty)) }))].filter((p) => p.type !== null);
+  if (found) return { ...found, type: places.find((p) => p.at === found.at)?.type ?? null };
+  const only = places.length === 1 ? places[0]! : null;
+  const list = only && (only.at === null ? body : isRow(body) ? body[only.at] : null);
+  return only && Array.isArray(list) && list.length === 0 ? { rows: [], ...only } : null;
 }
 
 /** One more row like the last: numbers at the end of a text go up. */
@@ -331,7 +345,7 @@ export function withScenario(ir: IrApp, file: MockScenarioFile, from: string, ki
 /** A new name for a scenario, in its place; `null` if the name is empty or taken. */
 export function renamed(file: MockScenarioFile, from: string, to: string): MockScenarioFile | null {
   const name = to.trim();
-  if (name === "" || (name !== from && name in file.scenarios)) return null;
+  if (name === "" || (name !== from && Object.hasOwn(file.scenarios, name))) return null;
   return { ...file, scenarios: Object.fromEntries(Object.entries(file.scenarios).map(([k, v]) => [k === from ? name : k, v])) };
 }
 
@@ -381,14 +395,21 @@ export function resourcesOf(ir: IrApp, file: MockScenarioFile, scenario: string)
 const servedByRows = (file: MockScenarioFile, scenario: string, key: string): boolean => [key, `${key.split(".")[0]}.*`, "*"].some((k) => rulesOf(file, scenario, k).some((r) => r.collection));
 
 /** Lets the rows answer: good answers make way, cases for certain calls and problems stay in front. */
-export function withResource(file: MockScenarioFile, scenario: string, r: Resource): MockScenarioFile {
+export function withResource(ir: IrApp, file: MockScenarioFile, scenario: string, r: Resource): MockScenarioFile {
   const name = freeName(Object.keys(file.collections ?? {}), r.name);
   let next: MockScenarioFile = { ...file, collections: { ...file.collections, [name]: r.spec } };
   for (const key of r.keys) {
     const stay = rulesOf(file, scenario, key).filter((x) => !takesAll(x) && ((x.status ?? 200) >= 400 || x.fault));
     next = withRules(next, scenario, key, [...stay, { collection: name }]);
   }
-  return next;
+  return withNewRows(ir, next, name);
+}
+
+/** Gives new rows what the app needs in them and does not send itself (A-73). */
+export function withNewRows(ir: IrApp, file: MockScenarioFile, name: string): MockScenarioFile {
+  const c = file.collections?.[name];
+  const gaps = newRowGaps(ir, file, name);
+  return c && Object.keys(gaps).length > 0 ? { ...file, collections: { ...file.collections, [name]: { ...c, new: { ...c.new, ...gaps } } } } : file;
 }
 
 export function withCollection(file: MockScenarioFile, name: string, rows: readonly Row[]): MockScenarioFile {

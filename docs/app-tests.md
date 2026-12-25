@@ -34,6 +34,7 @@ test is a warning there, not a lock.
 
 What the tests do not cover: real servers, scanners, printers and how the app looks. They use the
 made-up answers, so keep those like the real ones (**Keep as mock answer…** in the Timeline helps).
+When you rename a scenario in the **Servers** tab, the tests follow with the next Save.
 
 ## Run them on a build server
 

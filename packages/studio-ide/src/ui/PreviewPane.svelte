@@ -8,7 +8,7 @@
   import { onDestroy, untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import type { IrApp } from "@gembarq/ir-types";
-  import { mocksFileName, parseScenarioFile, type MockRulePlace, type MockScenarioFile, type NetworkName } from "@gembarq/mock-sim";
+  import { mocksFileName, parseScenarioFile, type MockScenarioFile, type NetworkName } from "@gembarq/mock-sim";
   import { addressWords } from "../model/connections.js";
   import type { DocumentStore } from "../document/store.js";
   import type { TestStep, ViewModel } from "@gembarq/ir-types/edit";
@@ -21,10 +21,13 @@
   import ScreenSizeMenu from "./ScreenSizeMenu.svelte";
   import { ranSteps, type RanSteps } from "../model/ran.js";
   import type { CallDetail } from "../preview/call-detail.js";
-  import { routeLive, type EventRun, type LiveMode, type LogRow, type PreviewCommand, type PreviewStatus, type TraceRow } from "../preview/session.js";
+  import { routeLive, type DataNow, type EventRun, type LiveMode, type LogRow, type PreviewCommand, type PreviewStatus, type TraceRow } from "../preview/session.js";
   import { starterScenarios } from "../preview/sample-mocks.js";
   import LiveDialog from "./LiveDialog.svelte";
+  import { mistakeWords } from "../model/mistake-words.js";
+  import { checkServers, type Spot } from "../model/server-checks.js";
   import ServerSetup from "./ServerSetup.svelte";
+  import { ServersFile } from "./servers-file.svelte.js";
   import RecordBar from "./RecordBar.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
   import { shownTexts } from "./language.svelte.js";
@@ -77,6 +80,10 @@
     network?: NetworkName;
     /** What the app is doing, for the buttons in the top bar (bindable). */
     running?: PlayState;
+    /** Servers with changes that are not saved (bindable, A-73). */
+    unsavedServers?: string | null;
+    /** Servers that were not saved when Studio closed, to bring back (A-73). */
+    restored?: string | null;
     onPlaySize?: ((b: Breakpoint) => void) | undefined;
     /** Goes to Layout, offered while the app has nothing to show (A-53). */
     onLayout?: (() => void) | undefined;
@@ -102,6 +109,8 @@
     playOnTop = false,
     network = $bindable("instant"),
     running = $bindable("stopped"),
+    unsavedServers = $bindable(null),
+    restored = null,
     onPlaySize,
     onLayout,
   }: Props = $props();
@@ -129,7 +138,6 @@
   $effect(() => {
     if (status) chosen = status.scenario;
   });
-  let caseToShow = $state.raw<MockRulePlace | null>(null);
   let ir = $state.raw<IrApp | null>(null);
   let runningVersion = $state<number | null>(null);
   let starting = $state(false);
@@ -140,12 +148,13 @@
   let appliedFlash = $state(false);
   let flashTimer: ReturnType<typeof setTimeout> | null = null;
   let problem = $state<string | null>(null);
-  let side = $state<"simulator" | "scenarios" | "tests">("simulator");
-  let mocksText = $state("");
-  let savedMocksText = $state<string | null>(null);
-  let mocksLoaded = $state(false);
-  /** The author changed the servers here; the made-up ones alone are not worth a file. */
-  let mocksEdited = false;
+  let side = $state<"simulator" | "scenarios" | "data" | "tests">("simulator");
+  /** `<app>.mocks.json` as it is edited here (A-73). */
+  const servers = new ServersFile();
+  const parsedServers = $derived(parseScenarioFile(servers.text));
+  /** What the app did to its made-up data, while it plays. */
+  let dataNow = $state.raw<DataNow | null>(null);
+  let spot = $state.raw<Spot | null>(null);
 
   /** Live mode: always off at first, and off again after Stop. */
   let live = $state.raw<LiveMode | null>(null);
@@ -219,8 +228,9 @@
 
   async function runTests(only?: string): Promise<void> {
     await store.settled();
-    if (!mocksLoaded) await loadMocks();
-    await bench.run(store.text, viewVersion, mocksText.trim() === "" ? null : mocksText, only);
+    if (!servers.loaded) await loadMocks();
+    const there = parsedServers.ok ? Object.keys(parsedServers.file.scenarios) : [];
+    await bench.run(store.text, viewVersion, servers.text.trim() === "" ? null : servers.text, only, (n) => servers.nameNow(n, there));
   }
 
   /** Opens the tests beside the app. */
@@ -240,8 +250,7 @@
   const tab = $derived(roomy && side === "simulator" ? "scenarios" : side);
   const scenarioNames = $derived.by(() => {
     if (status) return status.scenarios;
-    const p = parseScenarioFile(mocksText);
-    return p.ok ? Object.keys(p.file.scenarios) : [];
+    return parsedServers.ok ? Object.keys(parsedServers.file.scenarios) : [];
   });
 
   const mocksName = $derived(mocksFileName(sourceFile));
@@ -251,16 +260,74 @@
   );
   const canSaveMocks = $derived(typeof host.writeCompanion === "function");
 
+  async function onDisk(): Promise<string | null> {
+    return (await host.readCompanion?.(filePath, mocksName).catch(() => null)) ?? null;
+  }
+
   async function loadMocks(): Promise<void> {
-    let text: string | null = null;
-    try {
-      text = (await host.readCompanion?.(filePath, mocksName)) ?? null;
-    } catch {
-      text = null;
+    const text = await onDisk();
+    if (servers.loaded) return;
+    servers.load(text);
+    // Changes that Studio kept when it closed (A-33).
+    if (restored !== null) servers.edit(restored);
+  }
+
+  $effect(() => {
+    const text = restored;
+    if (text !== null) untrack(() => (servers.loaded ? changeServers(text) : void loadMocks()));
+  });
+
+  /** Somebody may have changed the file since it was read: a clean copy follows it. */
+  async function followDisk(): Promise<void> {
+    if (!servers.loaded) return loadMocks();
+    if (servers.unsaved || !canSaveMocks) return;
+    const text = await onDisk();
+    if (text !== null && text !== servers.saved && !servers.unsaved) servers.load(text);
+  }
+
+  /** Until the author changes them, the made-up answers follow the requests of the app. */
+  function makeUp(app: IrApp): void {
+    if (servers.text.trim() === "" || servers.madeUp) servers.fill(`${JSON.stringify(starterScenarios(app), null, 2)}\n`);
+  }
+
+  /** What is wrong in the servers and their data, for the list beside them. */
+  const findings = $derived(ir && parsedServers.ok ? checkServers(ir, parsedServers.file, chosen ?? "", bench.tests.map((t) => ({ name: t.name, scenario: t.scenario ? servers.nameNow(t.scenario, Object.keys(parsedServers.ok ? parsedServers.file.scenarios : {})) : null }))) : []);
+  const inData = (at: Spot): boolean => at.kind !== "case" && at.kind !== "tests";
+  const wrongIn = (data: boolean): boolean => findings.some((f) => f.level === "wrong" && inData(f.spot) === data);
+  $effect(() => {
+    unsavedServers = canSaveMocks && servers.loaded && servers.unsaved ? servers.text : null;
+  });
+
+  let soon: ReturnType<typeof setTimeout> | undefined;
+  /** An edit of the servers reaches the running app, once typing pauses. */
+  function changeServers(text: string, typing = false): void {
+    servers.edit(text, typing);
+    applySoon(typing ? 300 : 0);
+  }
+
+  function applySoon(ms: number): void {
+    clearTimeout(soon);
+    const now = (): void => {
+      if (parsedServers.ok) apply(parsedServers.file);
+    };
+    // At once, as a scenario that is new in the file may be picked right after.
+    if (ms === 0) now();
+    else soon = setTimeout(now, ms);
+  }
+
+  function undoServers(redo: boolean): void {
+    if (redo ? servers.redo() : servers.undo()) applySoon(0);
+  }
+
+  /** Shows the place of a finding. */
+  function show(at: Spot): void {
+    simOpen = true;
+    if (at.kind === "tests") side = "tests";
+    else {
+      side = at.kind === "case" ? "scenarios" : "data";
+      if (at.kind === "case" && at.scenario !== chosen) void pickScenario(at.scenario);
+      spot = { ...at };
     }
-    savedMocksText = text;
-    mocksText = text ?? "";
-    mocksLoaded = true;
   }
 
   /** Builds the current text: the IR, or why it does not compile. */
@@ -287,8 +354,7 @@
   }
 
   function currentMocks(): MockScenarioFile | null {
-    const parsed = parseScenarioFile(mocksText);
-    return parsed.ok ? parsed.file : null;
+    return parsedServers.ok ? parsedServers.file : null;
   }
 
   let applyJob: Promise<boolean> | null = null;
@@ -314,6 +380,7 @@
         held = message(res.error);
         return false;
       }
+      if (servers.madeUp) makeUp(res.ir);
       const mocks = currentMocks();
       if (!mocks) {
         held = tr("{1} has errors.", mocksName);
@@ -403,18 +470,16 @@
     starting = true;
     problem = null;
     try {
-      if (!mocksLoaded) await loadMocks();
+      await followDisk();
       const version = viewVersion;
       const made = await build();
       if (!made) return;
       const next = made.ir;
       ir = next;
-      if (mocksText.trim() === "") {
-        mocksText = JSON.stringify(starterScenarios(next), null, 2);
-      }
-      const parsed = parseScenarioFile(mocksText);
+      makeUp(next);
+      const parsed = parsedServers;
       if (!parsed.ok) {
-        problem = tr("{1} has errors: {2}", mocksName, parsed.errors[0] ?? "");
+        problem = tr("{1} has errors: {2}", mocksName, mistakeWords(parsed.mistakes[0]!));
         side = "scenarios";
         simOpen = true;
         return;
@@ -491,10 +556,11 @@
     logs = [];
     calls = [];
     runs = [];
+    dataNow = null;
     held = null;
     runningVersion = version;
     const scenario = chosen;
-    const known = scenario !== null && scenario in mocks.scenarios ? scenario : undefined;
+    const known = scenario !== null && Object.hasOwn(mocks.scenarios, scenario) ? scenario : undefined;
     recordingIn = known ?? Object.keys(mocks.scenarios)[0] ?? "";
     client?.load({ ir: next, mocks, ...(known ? { scenario: known } : {}), network, ...(startAt !== undefined ? { startAt } : {}), ...(live ? { live } : {}), ...(recording ? { record: true } : {}) });
   }
@@ -510,6 +576,7 @@
     live = null;
     runningVersion = null;
     status = null;
+    dataNow = null;
     startAt = undefined;
     if (ownWindow || link) {
       win?.close();
@@ -522,7 +589,7 @@
   function apply(mocks: MockScenarioFile): void {
     // The recording goes on with the answers it started with.
     if (recording) return;
-    if (ir && runningVersion !== null) client?.apply({ ir, mocks, ...(chosen !== null && chosen in mocks.scenarios ? { scenario: chosen } : {}) });
+    if (ir && runningVersion !== null) client?.apply({ ir, mocks, ...(chosen !== null && Object.hasOwn(mocks.scenarios, chosen) ? { scenario: chosen } : {}) });
   }
 
   function pickScenario(name: string): Promise<string | null> {
@@ -534,7 +601,7 @@
   export function showCase(call: CallDetail): void {
     simOpen = true;
     side = "scenarios";
-    caseToShow = call.rule ? { ...call.rule } : { scenario: chosen ?? "", key: call.name, index: 0 };
+    spot = { kind: "case", ...(call.rule ?? { scenario: chosen ?? "", key: call.name, index: 0 }) };
   }
 
   // The servers and their requests are there before the first start, and follow every edit.
@@ -543,29 +610,73 @@
     if (hidden || readOnly || runningVersion !== null) return;
     const t = setTimeout(async () => {
       if (starting || runningVersion !== null) return;
-      if (!mocksLoaded) await loadMocks();
+      if (!servers.loaded) await loadMocks();
       const res = await compile();
       if ("error" in res || version !== viewVersion || runningVersion !== null) return;
       ir = res.ir;
-      if (mocksText.trim() === "") mocksText = JSON.stringify(starterScenarios(res.ir), null, 2);
+      makeUp(res.ir);
     }, 60);
     return () => clearTimeout(t);
   });
 
   /** Saving the app keeps the changed servers too (A-72). Resolves to why it could not, or `null`. */
   export async function saveServers(): Promise<string | null> {
-    if (!mocksLoaded || !host.writeCompanion || mocksText.trim() === "" || !mocksEdited || mocksText === (savedMocksText ?? "") || !parseScenarioFile(mocksText).ok) return null;
+    if (!servers.loaded || !host.writeCompanion || !servers.unsaved) return null;
+    if (!parsedServers.ok) {
+      show({ kind: "case", scenario: chosen ?? "", key: "", index: 0 });
+      return tr("{1} was not saved: it has errors.", mocksName);
+    }
     return saveMocks();
   }
 
-  async function saveMocks(): Promise<string | null> {
+  /** The servers for an app that is saved under another name, or `null` if they are as on the disk. */
+  export function serversToMove(): string | null {
+    return servers.loaded && servers.unsaved && parsedServers.ok ? servers.text : null;
+  }
+
+  /** They are next to the app under its new name now. */
+  export function serversMoved(text: string): void {
+    if (servers.text === text) servers.markSaved(text);
+  }
+
+  /** `mine` writes over what somebody else saved meanwhile. */
+  async function saveMocks(mine = false): Promise<string | null> {
     if (!host.writeCompanion) return tr("Saving needs the desktop app.");
-    const res = await host.writeCompanion(filePath, mocksName, mocksText);
-    if (res.ok) {
-      savedMocksText = mocksText;
-      return null;
+    const text = servers.text;
+    const there = await onDisk();
+    if (!mine && there !== null && there !== servers.saved && there !== text) {
+      servers.conflict = there;
+      simOpen = true;
+      if (side !== "data") side = "scenarios";
+      return tr("{1} changed on disk. Load it or keep yours.", mocksName);
     }
-    return res.conflict ? tr("{1} changed on disk.", mocksName) : message(res.message);
+    const res = await host.writeCompanion(filePath, mocksName, text);
+    if (!res.ok) return res.conflict ? tr("{1} changed on disk.", mocksName) : message(res.message);
+    servers.markSaved(text);
+    return testsFollow();
+  }
+
+  /** Tests that name a scenario by its old name get the new one. */
+  async function testsFollow(): Promise<string | null> {
+    if (!servers.hasRenames) return null;
+    const there = scenarioNamesInFile();
+    await bench.load();
+    if (!bench.broken && bench.names().some((n) => servers.nameNow(n, there) !== n)) {
+      const err = await bench.renameScenarios((n) => servers.nameNow(n, there));
+      if (err !== null) return err;
+    }
+    servers.renamesDone();
+    return null;
+  }
+  const scenarioNamesInFile = (): string[] => (parsedServers.ok ? Object.keys(parsedServers.file.scenarios) : []);
+
+  /** The file on the disk instead of what is here; undo brings that back. */
+  function loadTheirs(): void {
+    const theirs = servers.conflict;
+    if (theirs === null) return;
+    servers.edit(theirs);
+    servers.markSaved(theirs);
+    applySoon(0);
   }
 
   /**
@@ -573,11 +684,10 @@
    * being edited. `saved` is the file as just written, or `null` if it could not be written.
    */
   export function mocksChanged(change: (text: string) => string | null, saved: string | null, now = false): void {
-    if (!mocksLoaded) return;
-    const unchanged = mocksText === (savedMocksText ?? "");
-    const next = unchanged && saved !== null ? saved : change(mocksText);
-    if (next !== null) mocksText = next;
-    if (saved !== null) savedMocksText = saved;
+    if (!servers.loaded) return;
+    const next = !servers.unsaved && saved !== null ? saved : change(servers.text);
+    if (next !== null) servers.edit(next);
+    if (saved !== null) servers.markSaved(saved);
     const mocks = now && runningVersion !== null ? currentMocks() : null;
     if (mocks) apply(mocks);
   }
@@ -608,6 +718,7 @@
       },
       onCalls: (batch) => (calls = calls.concat(batch).slice(-MAX_CALLS)),
       onRuns: (list) => (runs = list),
+      onData: (d) => (dataNow = d),
       onStatus: (s) => {
         if (runningVersion !== null) status = s;
       },
@@ -660,6 +771,7 @@
 
   onDestroy(() => {
     if (flashTimer) clearTimeout(flashTimer);
+    clearTimeout(soon);
     client?.stop();
     win?.close();
     dropLink();
@@ -762,7 +874,8 @@
       <div class="side-main">
       <div class="side-tabs" role="tablist" aria-label={tr("Preview tools")}>
         {#if !roomy}<button role="tab" aria-selected={side === "simulator"} class:active={side === "simulator"} onclick={() => (side = "simulator")}>{tr("Simulator")}</button>{/if}
-        <button role="tab" aria-selected={tab === "scenarios"} class:active={tab === "scenarios"} onclick={() => (side = "scenarios")}>{tr("Servers")}</button>
+        <button role="tab" aria-selected={tab === "scenarios"} class:active={tab === "scenarios"} class:failing={wrongIn(false)} onclick={() => (side = "scenarios")}>{tr("Servers")}</button>
+        <button role="tab" aria-selected={side === "data"} class:active={side === "data"} class:failing={wrongIn(true)} onclick={() => (side = "data")}>{tr("Data")}</button>
         <button role="tab" data-guide="tests-tab" aria-selected={side === "tests"} class:active={side === "tests"} class:failing={failedTests > 0} onclick={() => (side = "tests")}>{tr("Tests")}</button>
       </div>
       {#if tab === "simulator"}
@@ -771,20 +884,28 @@
         <TestsPanel {bench} version={viewVersion} cannotRecord={recording ? tr("A test is being recorded.") : cannotRecord} onRun={(only) => void runTests(only)} onRecord={() => void startRecording()} bind:open={openTest} />
       {:else}
         <ServerSetup
+          part={side === "data" ? "data" : "servers"}
           {ir}
-          text={mocksText}
+          file={servers}
+          parsed={parsedServers}
           fileName={mocksName}
           canSave={canSaveMocks}
-          dirty={mocksText !== (savedMocksText ?? "")}
           running={runningVersion !== null}
           scenario={chosen}
           {calls}
-          focus={caseToShow}
-          onText={(t) => ((mocksText = t), (mocksEdited = true))}
-          onApply={apply}
+          {findings}
+          {dataNow}
+          focus={spot}
+          usedBy={(s) => bench.tests.filter((t) => t.scenario && servers.nameNow(t.scenario, scenarioNamesInFile()) === s).length}
+          onEdit={changeServers}
+          onUndo={undoServers}
           onScenario={pickScenario}
           onNext={(endpoint, rule) => void runCmd({ kind: "force", endpoint, rule })}
-          onSave={saveMocks}
+          onReset={(name) => void runCmd({ kind: "reset_rows", name })}
+          onShow={show}
+          onSave={() => saveMocks()}
+          onKeepMine={() => saveMocks(true)}
+          onLoadTheirs={loadTheirs}
         />
       {/if}
       </div>

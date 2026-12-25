@@ -4,6 +4,7 @@ import { IR_VERSION } from "@gembarq/ir-types";
 export * from "./types.js";
 export * from "./mock-host.js";
 export * from "./scenario-file.js";
+export { jsonPlace, jsonProblem, type JsonProblem } from "./json-text.js";
 export { NETWORKS, type NetworkName } from "./networks.js";
 
 /**

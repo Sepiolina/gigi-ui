@@ -6,6 +6,8 @@ import { describe, expect, it } from "vitest";
 import type { SseEvent, SseSpec } from "@gembarq/host-bridge";
 import {
   createMockSimInfo,
+  jsonPlace,
+  jsonProblem,
   mocksFileName,
   MockHost,
   NETWORKS,
@@ -281,17 +283,17 @@ describe("@gembarq/mock-sim", () => {
       }),
     );
     expect(bad.ok ? [] : bad.errors).toEqual([
-      'unknown top-level field "extra"',
-      'scenarios.a["Mes.scan"][0]: unknown field "colour"',
-      'scenarios.a["Mes.scan"][0].status: must be an HTTP status (100–599)',
+      "extra: is not a field that can stand here",
+      'scenarios.a["Mes.scan"][0].colour: is not a field that can stand here',
+      'scenarios.a["Mes.scan"][0].status: must be a status from 100 to 599',
       'scenarios.a["Mes.scan"][0].latency_ms: must be a whole number of milliseconds',
       'scenarios.a["Mes.scan"][0].fault: must be "timeout", "network" or "denied"',
-      'scenarios.a["not a key"]: key must be "Api.endpoint", "Api.*" or "*"',
+      'scenarios.a["not a key"]: the name must be "Server.request", "Server.*" or "*"',
       'scenarios.a["Tools.log"][0].events[0].delay_ms: must be a whole number of milliseconds',
     ]);
     const badRecords = parseScenarioFile(JSON.stringify({ scenarios: { a: {} }, records: { checks: { serial: "A1" } } }));
     expect(badRecords.ok ? [] : badRecords.errors).toEqual([
-      '"records" must map record file names to lists of rows',
+      "records: must give each record file a list of rows",
     ]);
     expect(mocksFileName("line_7.gembarq")).toBe("line_7.mocks.json");
   });
@@ -429,10 +431,172 @@ describe("a made-up REST resource (A-64)", () => {
     };
     expect(errors(file)).toEqual([]);
     expect(errors({ scenarios: { a: { "Erp.*": [{ collection: "tools" }] } }, collections: { parts: { path: "parts", rows: [1], colour: 1 } } })).toEqual([
-      'collections.parts: unknown field "colour"',
+      'scenarios.a["Erp.*"][0].collection: there is no collection “tools”',
+      "collections.parts.colour: is not a field that can stand here",
       "collections.parts.path: must start with /",
-      "collections.parts.rows: must be a list of objects",
-      'scenarios.a["Erp.*"]: there is no collection "tools"',
+      "collections.parts.rows: must be a list of records",
     ]);
+  });
+});
+
+describe("a made-up server without surprises (A-73)", () => {
+  const json = (value: unknown): HttpRequestSpec["body"] => ({ kind: "json", value });
+  const asking = (host: MockHost) => async (method: string, path: string, more: Partial<HttpRequestSpec> = {}) => {
+    const r = await host.httpRequest(makeSpec({ api: "Erp", endpoint: "any", method, path, body: { kind: "none" }, ...more }), new AbortController().signal);
+    return r.ok ? r.body : r.error.tag === "Status" ? r.error.code : r.error.tag;
+  };
+  const serving = (rows: readonly Record<string, unknown>[], more: object = {}): MockScenarioFile => ({ scenarios: { a: { "Erp.*": [{ collection: "orders" }] } }, collections: { orders: { path: "/orders", rows, ...more } } });
+  const ids = (body: unknown): unknown[] => (body as { id: unknown }[]).map((r) => r.id);
+
+  it("never gives a new row the number of a deleted one, and keeps numbers numbers", async () => {
+    const ask = asking(new MockHost({ scenarioFile: serving([{ id: 8 }, { id: 9 }]) }));
+    await ask("DELETE", "/orders/9");
+    await ask("DELETE", "/orders/8");
+    expect(await ask("POST", "/orders", { body: json({ id: null }) })).toEqual({ id: 10 });
+    const empty = serving([]);
+    expect(await asking(new MockHost({ scenarioFile: empty }))("POST", "/orders", { body: json({}) })).toEqual({ id: "1" });
+    expect(await asking(new MockHost({ scenarioFile: empty, numbered: () => true }))("POST", "/orders", { body: json({}) })).toEqual({ id: 1 });
+  });
+
+  it("answers odd calls instead of breaking", async () => {
+    const ask = asking(new MockHost({ scenarioFile: serving([{ id: "50%", n: 10 }, { id: "b", n: 9 }, { id: "c", n: "10a" }]) }));
+    expect(await ask("POST", "/orders", { body: json(null) })).toBe(400);
+    expect(await ask("PUT", "/orders/b", { body: json([1]) })).toBe(400);
+    expect(await ask("GET", "/orders/50%")).toMatchObject({ n: 10 });
+    expect(ids(await ask("GET", "/orders", { query: { id: "", page: "x", limit: "-1" } }))).toHaveLength(3);
+    expect(ids(await ask("GET", "/orders", { query: { sort: "n:desc" } }))).toEqual(["c", "50%", "b"]);
+    expect(ids(await ask("GET", "/orders", { query: { sort: "n", order: "desc" } }))).toEqual(["c", "50%", "b"]);
+    expect(ids(await ask("GET", "/orders", { query: { sort: "n" } }))).toEqual(["b", "50%", "c"]);
+    expect(ids(await ask("GET", "/orders", { query: { q: "9" } }))).toEqual(["b"]);
+    expect(ids(await ask("GET", "/orders", { query: { offset: "2" } }))).toEqual(["c"]);
+  });
+
+  it("keeps the rows of one collection when another is edited, and takes changes back when asked", async () => {
+    const file = serving([{ id: "a" }]);
+    const host = new MockHost({ scenarioFile: file });
+    const seen: string[] = [];
+    host.onActivity((a) => a.kind === "rows" && seen.push(a.collection));
+    const ask = asking(host);
+    await ask("POST", "/orders", { body: json({ id: "b" }) });
+    host.loadScenarioFile({ ...file, collections: { ...file.collections, parts: { path: "/parts" } } }, "a");
+    expect(ids(host.collectionRows()["orders"])).toEqual(["b", "a"]);
+    expect(host.collectionRows()["parts"]).toEqual([]);
+    host.resetCollection("orders");
+    expect(ids(host.collectionRows()["orders"])).toEqual(["a"]);
+    expect(seen).toEqual(["orders", "orders"]);
+  });
+
+  it("goes on counting the answers of a case while other requests are edited", async () => {
+    const rules = { "Erp.any": [{ status: 503, times: 2 }, { body: "ok" }] };
+    const host = new MockHost({ scenarioFile: { scenarios: { a: rules } } });
+    const ask = asking(host);
+    expect(await ask("POST", "/x")).toBe(503);
+    host.loadScenarioFile({ scenarios: { a: { ...structuredClone(rules), "Erp.other": [{}] } } }, "a");
+    expect(await ask("POST", "/x")).toBe(503);
+    expect(await ask("POST", "/x")).toBe("ok");
+  });
+
+  it("makes up an answer for a request that this scenario leaves out", async () => {
+    const scenarioFile: MockScenarioFile = { scenarios: { a: {}, b: { "Erp.any": [{ match: { "headers.x-line": "L1" }, body: 1 }] } } };
+    const host = new MockHost({ scenarioFile, sample: () => ({ body: "made up" }) });
+    const ask = asking(host);
+    expect(await ask("GET", "/x")).toBe("made up");
+    host.setScenario("b");
+    expect(await ask("GET", "/x", { headers: { "X-Line": "L1" } })).toBe(1);
+    const calls: MockActivity[] = [];
+    host.onActivity((a) => a.kind === "call" && calls.push(a));
+    expect(await ask("GET", "/x")).toBe("Network");
+    expect(calls[0]).toMatchObject({ noCase: true, sample: false });
+    expect(() => host.setScenario("toString")).toThrow();
+  });
+
+  it("keeps the answer for the next call until a call gets through", async () => {
+    const host = new MockHost({ scenarioFile: { scenarios: { a: { "*": [{ body: "usual" }] } } }, schedule: (fn) => fn() });
+    const ask = asking(host);
+    host.setNetwork(NETWORKS.offline);
+    host.forceNextResponse("Erp.any", { status: 409 });
+    expect(await ask("POST", "/x")).toBe("Network");
+    host.setNetwork(NETWORKS.instant);
+    expect(await ask("POST", "/x")).toBe(409);
+    expect(await ask("POST", "/x")).toBe("usual");
+  });
+
+  it("refuses a stream that is not signed in, and leaves one without messages open", async () => {
+    const heard = async (rule: object): Promise<string[]> => {
+      const host = new MockHost({ scenarioFile: { scenarios: { a: { "Erp.*": [rule] } } }, schedule: (fn) => fn() });
+      const got: string[] = [];
+      host.sseOpen({ streamId: 1, scopeId: "app", epoch: 1, api: "Erp", endpoint: "log", path: "/log", query: {}, headers: {}, auth: { kind: "none" } } as unknown as SseSpec, (ev) => got.push(ev.kind === "error" ? ev.error.tag : ev.kind), new AbortController().signal);
+      await Promise.resolve();
+      return got;
+    };
+    expect(await heard({ status: 401 })).toEqual(["Status", "closed"]);
+    expect(await heard({ status: 200 })).toEqual(["open"]);
+    expect(await heard({ events: [] })).toEqual(["open", "closed"]);
+  });
+
+  it("starts record files and folders again only when their own part is edited", async () => {
+    const file: MockScenarioFile = { scenarios: { a: {} }, records: { log: [{ n: 1 }] }, folders: { x: { "a.txt": "1" }, y: { "b.txt": "1" } } };
+    const host = new MockHost({ scenarioFile: file });
+    host.records.seed("log", [{ n: 1 }, { n: 2 }]);
+    host.folders.save("x", "new.txt", "mine", 0);
+    host.loadScenarioFile({ ...file, folders: { ...file.folders, y: { "b.txt": "2" } } }, "a");
+    expect(host.records.rows("log")).toHaveLength(2);
+    expect(host.folders.list({ folder: "x", pattern: "*" } as never).files.map((f) => f.name)).toContain("new.txt");
+    host.loadScenarioFile({ ...file, records: { log: [{ n: 7 }] } }, "a");
+    expect(host.records.rows("log")).toEqual([{ n: 7 }]);
+  });
+});
+
+describe("mistakes in JSON, in plain words (A-73)", () => {
+  const at = (text: string): string | null => {
+    const p = jsonProblem(text);
+    return p && `${p.line}:${p.column} ${p.text}`;
+  };
+
+  it("says what is wrong and where", () => {
+    expect(at('{\n  "a": 1\n  "b": 2\n}')).toBe("2:9 A comma is missing here");
+    expect(at('{ "a": [1, 2,] }')).toBe("1:13 There is a comma too many before the end");
+    expect(at("{ a: 1 }")).toBe('1:3 A name in double quotes "…" is missing here');
+    expect(at("{ 'a': 1 }")).toBe('1:3 Texts stand in double quotes "…"');
+    expect(at('{ "a": open }')).toBe("1:8 “open” needs double quotes around it");
+    expect(at('{ "a": 007 }')).toBe("1:8 A number has no zeros in front");
+    expect(at('{ "a": "x }')).toBe('1:8 The text has no closing quote "');
+    expect(at('{\n "a": {\n "b": 1')).toBe("2:7 This { is never closed with }");
+    expect(at('{ "a": 1, "a": 2 }')).toBe("1:11 The name “a” is here twice; only the last one would count");
+    expect(at("{} // hi")).toBe("1:4 JSON has no comments: take this out");
+    expect(at("{} 1")).toBe("1:4 There is something after the end");
+    expect(at("")).toBe("1:1 A value is missing at the end");
+  });
+
+  it("finds a place in the text", () => {
+    const text = '{ "a": { "b": [ { "x\\"": 1, "s": "}" }, { "s": [2], "t": -1.5e3, "u": 7 } ] } }';
+    const from = (...at: (string | number)[]): string => text.slice(jsonPlace(text, at)).slice(0, 6);
+    expect(from("a", "b")).toBe('"b": [');
+    expect(from("a", "b", 1)).toBe('{ "s":');
+    expect(from("a", "b", 1, "s")).toBe('"s": [');
+    expect(from("a", "b", 1, "u")).toBe('"u": 7');
+    expect(from("a", "b", 0, "s")).toBe('"s": "');
+    // As far as it goes.
+    expect(from("a", "c", 1)).toBe('"a": {');
+    expect(from("a", "b", 9)).toBe('"b": [');
+  });
+
+  it("finds a mistake exactly where JSON.parse does", () => {
+    const good = JSON.stringify({ a: [1, -2.5e3, true, null, "x\"\\\n\u00e9"], b: { c: {}, d: [] } }, null, 1);
+    expect(jsonProblem(good)).toBeNull();
+    let seed = 7;
+    const next = (n: number): number => (seed = (seed * 48_271) % 2_147_483_647) % n;
+    for (let n = 0; n < 4000; n++) {
+      const i = next(good.length);
+      const text = next(2) ? good.slice(0, i) + good.slice(i + 1 + next(3)) : good.slice(0, i) + '{}[],:"\\0a1- \n'[next(16)] + good.slice(i);
+      let ok = true;
+      try {
+        JSON.parse(text);
+      } catch {
+        ok = false;
+      }
+      const p = jsonProblem(text);
+      if ((p === null) !== ok && !p?.text.includes("twice")) expect.fail(`${JSON.stringify(text)}: ${ok ? "good" : "bad"} for JSON.parse, ${p?.text ?? "good"} here`);
+    }
   });
 });

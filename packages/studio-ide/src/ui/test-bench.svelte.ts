@@ -94,18 +94,30 @@ export class TestBench {
     return err;
   }
 
+  /** The scenarios that the tests name. */
+  names(): readonly string[] {
+    return [...new Set(this.tests.flatMap((t) => [...(t.scenario ? [t.scenario] : []), ...t.steps.flatMap((s) => (s.kind === "scenario" && s.target ? [s.target] : []))]))];
+  }
+
+  /** Scenarios got other names: the tests follow (A-73). */
+  renameScenarios(to: (name: string) => string): Promise<string | null> {
+    return this.change((all) => all.map((t) => withScenarios(t, to)));
+  }
+
   /** Whether another test has this name already. */
   taken(name: string): boolean {
     return this.tests.some((t) => t.name === name.trim());
   }
 
   /** Runs all tests, or only the one called `only`. */
-  async run(source: string, version: number, mocks: string | null, only?: string): Promise<void> {
+  async run(source: string, version: number, mocks: string | null, only?: string, scenario: (name: string) => string = (n) => n): Promise<void> {
     if (this.running) return;
     this.running = true;
     try {
       const { client, name } = this.app();
-      const tests = await this.load();
+      const text = await this.load();
+      // Scenarios with a new name that is not saved yet.
+      const tests = this.names().some((n) => scenario(n) !== n) ? testsText(rawTests(text).map((t) => withScenarios(t, scenario))) : text;
       if (this.broken) return;
       // Results of an older text say nothing about this one.
       this.results = only === undefined || this.ranVersion !== version ? {} : without(this.results, only);
@@ -127,4 +139,12 @@ export class TestBench {
 
 function without<T>(all: Readonly<Record<string, T>>, name: string): Record<string, T> {
   return Object.fromEntries(Object.entries(all).filter(([k]) => k !== name));
+}
+
+function withScenarios(t: RawTest, to: (name: string) => string): RawTest {
+  return {
+    ...t,
+    ...(t.scenario !== undefined ? { scenario: to(t.scenario) } : {}),
+    steps: t.steps.map((s) => ("scenario" in s && typeof s.scenario === "string" ? { ...s, scenario: to(s.scenario) } : s)),
+  };
 }

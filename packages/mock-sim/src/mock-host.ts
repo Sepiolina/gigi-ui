@@ -36,7 +36,7 @@ import type {
 function globMatch(pattern: string, actual: string): boolean {
   if (pattern === "*") return true;
   const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
-  return new RegExp(`^${escaped}$`).test(actual);
+  return new RegExp(`^${escaped}$`, "s").test(actual);
 }
 
 function readRequestField(spec: HttpRequestSpec, key: string): unknown {
@@ -46,7 +46,9 @@ function readRequestField(spec: HttpRequestSpec, key: string): unknown {
     return spec.query[key.slice("query.".length)];
   }
   if (key.startsWith("headers.")) {
-    return spec.headers[key.slice("headers.".length)];
+    // The name of a header may be written in capitals or not.
+    const name = key.slice("headers.".length).toLowerCase();
+    return Object.entries(spec.headers).find(([k]) => k.toLowerCase() === name)?.[1];
   }
   if (key.startsWith("body.")) {
     const parts = key.slice("body.".length).split(".");
@@ -69,7 +71,8 @@ function ruleMatchesRequest(rule: MockResponseRule, spec: HttpRequestSpec): bool
     const actual = readRequestField(spec, key);
     if (actual === undefined || actual === null) return false;
     if (typeof expected === "string") {
-      if (!globMatch(expected, String(actual))) return false;
+      // A list, such as `?tag=a&tag=b`, fits when one of its values does.
+      if (!(Array.isArray(actual) ? actual : [actual]).some((v) => globMatch(expected, typeof v === "object" ? JSON.stringify(v) : String(v)))) return false;
     } else if (actual !== expected) {
       return false;
     }
@@ -116,6 +119,8 @@ export function pictureUrl(path: string, bytes: Uint8Array): string {
   for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return `data:${pictureType(path)};base64,${btoa(binary)}`;
 }
+
+const placeKey = (p: MockRulePlace): string => JSON.stringify([p.scenario, p.key, p.index]);
 
 interface ActiveSse {
   readonly spec: SseSpec;
@@ -196,11 +201,12 @@ export class MockHost implements HostBridge {
   private readonly fileStore = new Map<string, { readonly handle: FileHandle; readonly content: string }>();
   private readonly listeners = new Set<(a: MockActivity) => void>();
   private network = new NetworkSimulation(NETWORKS.instant);
-  /** Calls each rule with `times` has answered. */
-  private answered = new WeakMap<MockResponseRule, number>();
+  /** Calls each rule with `times` has answered, by its place. */
+  private readonly answered = new Map<string, number>();
   private nextDialogFiles: readonly FileHandle[] | null | undefined;
   private nextSaveOutcome: SaveOutcome | undefined;
   private readonly sample: MockHostOptions["sample"];
+  private readonly numbered: MockHostOptions["numbered"];
   private readonly live: MockHostOptions["live"];
   private readonly asset: MockHostOptions["asset"];
   private readonly sampleFile: MockHostOptions["sampleFile"];
@@ -215,6 +221,7 @@ export class MockHost implements HostBridge {
     this.now = options.now ?? Date.now;
     this.startedAt = this.now();
     this.sample = options.sample;
+    this.numbered = options.numbered;
     this.live = options.live;
     this.asset = options.asset;
     this.sampleFile = options.sampleFile;
@@ -236,19 +243,37 @@ export class MockHost implements HostBridge {
     }
   }
 
-  /** Starts each record file of the scenario file that has no rows yet with its `records` rows. */
-  private seedRecords(): void {
+  /** Starts each record file of the scenario file that has no rows yet, or new ones in the file, with its `records` rows. */
+  private seedRecords(before: MockScenarioFile["records"] = {}): void {
     for (const [file, rows] of Object.entries(this.scenarioFile.records ?? {})) {
-      if (this.records.rows(file).length === 0) this.records.seed(file, rows);
+      if (this.records.rows(file).length === 0 || JSON.stringify(before[file] ?? rows) !== JSON.stringify(rows)) this.records.seed(file, rows);
     }
   }
 
-  private seedCollections(): void {
-    this.collections = new Map(Object.entries(this.scenarioFile.collections ?? {}).map(([name, c]) => [name, new MemoryCollection(name, c, this.now)]));
+  /** Rows whose part of the file is as in `before` keep what the app did to them. */
+  private seedCollections(before: MockScenarioFile["collections"] = {}): void {
+    this.collections = new Map(
+      Object.entries(this.scenarioFile.collections ?? {}).map(([name, c]) => {
+        const kept = this.collections.get(name);
+        return [name, kept && JSON.stringify(before[name]) === JSON.stringify(c) ? kept : new MemoryCollection(name, c, this.now, this.numbered?.(name))];
+      }),
+    );
   }
 
-  private seedFolders(): void {
-    for (const [name, files] of Object.entries(this.scenarioFile.folders ?? {})) this.folders.seed(name, files, this.startedAt - 60_000);
+  /** The rows of the made-up REST resources as they are now, by name (A-73). */
+  collectionRows(): Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>> {
+    return Object.fromEntries([...this.collections].map(([name, c]) => [name, c.current()]));
+  }
+
+  /** Takes back what the app did to the rows of a collection (A-73). */
+  resetCollection(name: string): void {
+    this.collections.delete(name);
+    this.seedCollections(this.scenarioFile.collections);
+    this.emit({ kind: "rows", collection: name });
+  }
+
+  private seedFolders(before: MockScenarioFile["folders"] = {}): void {
+    for (const [name, files] of Object.entries(this.scenarioFile.folders ?? {})) if (JSON.stringify(before[name]) !== JSON.stringify(files)) this.folders.seed(name, files, this.startedAt - 60_000);
   }
 
   /** Text of a file made by `fileCreateText` (a record export), for a download in Preview. */
@@ -302,22 +327,26 @@ export class MockHost implements HostBridge {
 
   /** Switches active scenario live (takes effect on the very next request). */
   setScenario(name: string): void {
-    if (!(name in this.scenarioFile.scenarios)) {
+    if (!Object.hasOwn(this.scenarioFile.scenarios, name)) {
       throw new Error(`Unknown mock scenario '${name}'`);
     }
     this.activeScenario = name;
-    this.answered = new WeakMap();
+    this.answered.clear();
   }
 
   /** Replaces the entire scenario file (e.g. when user edits `<app>.mocks.json` in Studio). */
   loadScenarioFile(file: MockScenarioFile, scenarioName?: string): void {
-    const folders = JSON.stringify(this.scenarioFile.folders);
-    const collections = JSON.stringify(this.scenarioFile.collections);
+    const before = this.scenarioFile;
     this.scenarioFile = file;
-    this.seedRecords();
+    // A case that answers twice goes on counting while its request stays as it is.
+    for (const at of this.answered.keys()) {
+      const [scenario, key] = JSON.parse(at) as [string, string, number];
+      if (JSON.stringify(before.scenarios[scenario]?.[key]) !== JSON.stringify(file.scenarios[scenario]?.[key])) this.answered.delete(at);
+    }
+    this.seedRecords(before.records);
     // An edit of other answers must not undo what the app saved in its folders.
-    if (JSON.stringify(file.folders) !== folders) this.seedFolders();
-    if (JSON.stringify(file.collections) !== collections) this.seedCollections();
+    this.seedFolders(before.folders);
+    this.seedCollections(before.collections);
     const names = Object.keys(file.scenarios);
     this.activeScenario = scenarioName ?? names[0] ?? "default";
   }
@@ -333,9 +362,10 @@ export class MockHost implements HostBridge {
   }
 
   /** Forces a one-shot response or fault for `"Api.endpoint"` or `"*"` on the next matching call. */
-  forceNextResponse(endpointKey: string, rule: MockResponseRule): void {
+  forceNextResponse(endpointKey: string, rule: MockResponseRule, first = false): void {
     const list = this.forcedNext.get(endpointKey) ?? [];
-    list.push(rule);
+    if (first) list.unshift(rule);
+    else list.push(rule);
     this.forcedNext.set(endpointKey, list);
   }
 
@@ -418,7 +448,22 @@ export class MockHost implements HostBridge {
    * answers every try unless it has `times`, so a forced or scripted failure is what the app sees.
    * A `timeout` fault comes at once (or after the rule's `latency_ms`), to keep testing quick.
    */
+  /** Calls that wait for their answer. */
+  get waiting(): number {
+    return this.waitingCalls;
+  }
+  private waitingCalls = 0;
+
   async httpRequest(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
+    this.waitingCalls++;
+    try {
+      return await this.answer(spec, signal);
+    } finally {
+      this.waitingCalls--;
+    }
+  }
+
+  private async answer(spec: HttpRequestSpec, signal: AbortSignal): Promise<HttpResponse> {
     this.requestHistory.push(spec);
     let picked = this.selectRule(spec);
     const { forced } = picked;
@@ -435,7 +480,7 @@ export class MockHost implements HostBridge {
       const way = this.network.next();
       // A call that got lost never reached the server: no row changes and no case is used up.
       const rule = way.lost ? undefined : this.fromCollection(picked.rule, spec);
-      if (!way.lost) this.countAnswer(picked.rule);
+      if (!way.lost) this.countAnswer(picked);
       const delayMs = (rule?.latency_ms ?? 0) + this.extraLatencyMs + way.delayMs;
       const late = delayMs > limitMs;
       const response: HttpResponse = way.lost ? { ok: false, error: { tag: "Network", message: "No connection to the server" } } : late ? { ok: false, error: { tag: "Timeout" } } : this.ruleToResponse(rule, spec);
@@ -452,7 +497,9 @@ export class MockHost implements HostBridge {
         ...(tries > 1 ? { attempt: { n, of: tries } } : {}),
       });
       if (n >= tries) {
-        this.emit({ kind: "call", spec, response, tries: n, sample: picked.sample === true, ...(routed ? { notSent: routed } : {}), ...(picked.place && !way.lost ? { rule: picked.place } : {}) });
+        // An answer kept for the next call waits for one that gets through.
+        if (forced && way.lost) this.forceNextResponse(picked.key ?? "*", picked.rule!, true);
+        this.emit({ kind: "call", spec, response, tries: n, sample: picked.sample === true, ...(!rule && !way.lost ? { noCase: true } : {}), ...(routed ? { notSent: routed } : {}), ...(picked.place && !way.lost ? { rule: picked.place } : {}) });
         return response;
       }
       const backoff = Math.min((spec.retry?.backoffMs ?? 0) * 2 ** (n - 1), MAX_BACKOFF_MS);
@@ -461,13 +508,15 @@ export class MockHost implements HostBridge {
     }
   }
 
-  private countAnswer(rule: MockResponseRule | undefined): void {
-    if (rule?.times !== undefined) this.answered.set(rule, (this.answered.get(rule) ?? 0) + 1);
+  private countAnswer({ rule, place }: { readonly rule: MockResponseRule | undefined; readonly place?: MockRulePlace }): void {
+    if (rule?.times === undefined || !place) return;
+    const at = placeKey(place);
+    this.answered.set(at, (this.answered.get(at) ?? 0) + 1);
   }
 
   /** Whether a rule of the file answers now: switched on, not used up, and for this request. */
-  private answersNow(rule: MockResponseRule, spec: HttpRequestSpec): boolean {
-    return rule.off !== true && (rule.times === undefined || (this.answered.get(rule) ?? 0) < rule.times) && ruleMatchesRequest(rule, spec);
+  private answersNow(rule: MockResponseRule, place: MockRulePlace, spec: HttpRequestSpec): boolean {
+    return rule.off !== true && (rule.times === undefined || (this.answered.get(placeKey(place)) ?? 0) < rule.times) && ruleMatchesRequest(rule, spec);
   }
 
   /** Passes on what a test server answered. Its timeouts and tries are the real host's. */
@@ -527,10 +576,11 @@ export class MockHost implements HostBridge {
 
   /** Plays the active scenario's scripted events for a new stream (RFC-001 §8.5). */
   private playScript(entry: ActiveSse): void {
-    const { rule } = this.selectRule(sseRequestSpec(entry.spec));
+    const picked = this.selectRule(sseRequestSpec(entry.spec));
+    const { rule } = picked;
     const steps: Array<{ delay: number; ev: SseEvent | null }> = [];
     const way = this.network.next();
-    if (!way.lost) this.countAnswer(rule);
+    if (!way.lost) this.countAnswer(picked);
     steps.push({ delay: way.delayMs, ev: null });
     if (way.lost) {
       steps.push({ delay: 0, ev: { kind: "error", error: { tag: "Network", message: "No connection to the server" } } }, { delay: 0, ev: { kind: "closed" } });
@@ -544,7 +594,10 @@ export class MockHost implements HostBridge {
         },
       });
       steps.push({ delay: 0, ev: { kind: "closed" } });
-    } else if (rule) {
+    } else if (rule && rule.status !== undefined && (rule.status < 200 || rule.status > 299)) {
+      const body = rule.body ?? "";
+      steps.push({ delay: rule.latency_ms ?? 0, ev: { kind: "error", error: { tag: "Status", code: rule.status, body: typeof body === "string" ? body : JSON.stringify(body) } } }, { delay: 0, ev: { kind: "closed" } });
+    } else if (rule?.events || rule?.keep_open !== undefined) {
       steps.push({ delay: rule.latency_ms ?? 0, ev: { kind: "open" } });
       for (const e of rule.events ?? []) {
         const ev: SseEvent | null =
@@ -557,8 +610,8 @@ export class MockHost implements HostBridge {
       }
       if (!rule.keep_open) steps.push({ delay: 0, ev: { kind: "closed" } });
     } else {
-      // No rule: the stream opens and waits for injected events.
-      steps.push({ delay: 0, ev: { kind: "open" } });
+      // No rule, or one without messages: the stream opens and waits for injected events.
+      steps.push({ delay: rule?.latency_ms ?? 0, ev: { kind: "open" } });
     }
     const next = (i: number): void => {
       const step = steps[i];
@@ -739,7 +792,7 @@ export class MockHost implements HostBridge {
     // No-op in mock simulator; traces are recorded by GembarqRuntime.
   }
 
-  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean; sample?: boolean; place?: MockRulePlace } {
+  private selectRule(spec: HttpRequestSpec): { rule: MockResponseRule | undefined; forced: boolean; sample?: boolean; place?: MockRulePlace; key?: string } {
     const exactKey = `${spec.api}.${spec.endpoint}`;
     const apiWild = `${spec.api}.*`;
 
@@ -749,7 +802,7 @@ export class MockHost implements HostBridge {
       if (forced && forced.length > 0) {
         const idx = forced.findIndex((r) => ruleMatchesRequest(r, spec));
         if (idx >= 0) {
-          return { rule: forced.splice(idx, 1)[0], forced: true };
+          return { rule: forced.splice(idx, 1)[0], forced: true, key };
         }
       }
     }
@@ -758,14 +811,14 @@ export class MockHost implements HostBridge {
     const scenario = this.scenarioFile.scenarios[this.activeScenario];
     if (scenario) {
       for (const key of [exactKey, apiWild, "*"]) {
-        const index = scenario[key]?.findIndex((r) => this.answersNow(r, spec)) ?? -1;
+        const index = scenario[key]?.findIndex((r, i) => this.answersNow(r, { scenario: this.activeScenario, key, index: i }, spec)) ?? -1;
         if (index >= 0) return { rule: scenario[key]![index], forced: false, place: { scenario: this.activeScenario, key, index } };
       }
     }
 
-    // 3. Nobody has written an answer for this endpoint yet: one made from its type. A rule in
-    // any scenario means the author decides, so a missing match stays an error.
-    const mentioned = Object.values(this.scenarioFile.scenarios).some((sc) => [exactKey, apiWild, "*"].some((k) => sc[k] !== undefined && (sc[k].length === 0 || sc[k].some((r) => r.off !== true))));
+    // 3. This scenario has no answer for the endpoint: one made from its type (A-48, A-73). With
+    // cases of its own the author decides, so a call that fits none of them stays an error.
+    const mentioned = [exactKey, apiWild, "*"].some((k) => scenario?.[k] !== undefined && (scenario[k].length === 0 || scenario[k].some((r) => r.off !== true)));
     const made = mentioned ? undefined : this.sample?.(spec.api, spec.endpoint);
     if (made) return { rule: made, forced: false, sample: true };
     return { rule: undefined, forced: false };
@@ -775,7 +828,10 @@ export class MockHost implements HostBridge {
   private fromCollection(rule: MockResponseRule | undefined, spec: HttpRequestSpec): MockResponseRule | undefined {
     if (rule?.collection === undefined || rule.fault) return rule;
     const c = this.collections.get(rule.collection);
-    return c ? { latency_ms: rule.latency_ms ?? 0, ...c.answer(spec) } : rule;
+    if (!c) return rule;
+    const answer = c.answer(spec);
+    if (spec.method !== "GET" && (answer.status ?? 200) < 300) this.emit({ kind: "rows", collection: rule.collection });
+    return { latency_ms: rule.latency_ms ?? 0, ...answer };
   }
 
   private ruleToResponse(rule: MockResponseRule | undefined, spec: HttpRequestSpec): HttpResponse {
@@ -784,7 +840,7 @@ export class MockHost implements HostBridge {
         ok: false,
         error: {
           tag: "Network",
-          message: `No mock rule for ${spec.api}.${spec.endpoint} in scenario '${this.activeScenario}'`,
+          message: `No case of ${spec.api}.${spec.endpoint} fits this call in the scenario “${this.activeScenario}”`,
         },
       };
     }

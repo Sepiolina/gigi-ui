@@ -120,6 +120,13 @@
   /** The text the view in `snapshot` was read from: a view keeps standing while the text has errors. */
   let viewText = $state.raw("");
   let dirty = $state(false);
+  /** The text of the made-up servers while it has changes that are not saved (A-73). */
+  let unsavedServers = $state<string | null>(null);
+  /** Such a text from before Studio closed, to bring back. */
+  let restoredServers = $state<string | null>(null);
+  /** An unsaved app got servers or tests, which live only here until it is saved. */
+  let scratched = $state(false);
+  const unsaved = $derived(dirty || (host.writeCompanion !== undefined && (scratched || unsavedServers !== null)));
   let canUndo = $state(false);
   let canRedo = $state(false);
   let selectedPath = $state<string | null>(null);
@@ -150,6 +157,7 @@
       readCompanion: async (_src, name) => scratch.get(name) ?? null,
       writeCompanion: async (_src, name, text): Promise<SaveResult> => {
         scratch.set(name, text);
+        scratched = true;
         return { ok: true, hash: textHash(text) };
       },
       listAssets: async () => [...scratchAssets].map(([path, b]) => ({ path, size: b.length })).sort((a, b) => a.path.localeCompare(b.path)),
@@ -178,15 +186,16 @@
   function keepDraft(): void {
     const s = store;
     const f = file;
-    if (!s || !f || !s.dirty || recovery) return;
-    saveDraft({ path: f.path, name: f.name, text: s.text, baseText: s.savedText, at: Date.now() });
+    if (!s || !f || !unsaved || recovery) return;
+    saveDraft({ path: f.path, name: f.name, text: s.text, baseText: s.savedText, ...(unsavedServers !== null ? { servers: unsavedServers } : {}), at: Date.now() });
   }
 
   // While there are unsaved changes, keep the text (debounced); once saved or clean, drop it.
   $effect(() => {
     const f = file;
-    const d = dirty;
+    const d = unsaved;
     void snapshot;
+    void unsavedServers;
     if (!store || !f || recovery) return;
     if (!d) {
       clearDraft(f);
@@ -206,7 +215,11 @@
     const d = recovery;
     if (!d || !store) return;
     recovery = null;
-    await store.replaceText(d.text, tr("Restore unsaved changes"));
+    if (d.text !== store.text) await store.replaceText(d.text, tr("Restore unsaved changes"));
+    if (d.servers !== undefined) {
+      restoredServers = d.servers;
+      previewOpened = true;
+    }
     notice = { kind: "info", text: tr("Restored unsaved changes to {1}. Undo takes them back out.", d.name) };
   }
 
@@ -729,7 +742,7 @@
       if (at) openHelper(at.event.span, at.station, `on ${at.event.triggerSrc}`, tr("Fix this problem: {1}", d.message));
     },
   });
-  const title = $derived(`${dirty ? "● " : ""}${file?.name ?? tr("Untitled")} — Gembarq Studio`);
+  const title = $derived(`${unsaved ? "● " : ""}${file?.name ?? tr("Untitled")} — Gembarq Studio`);
 
   $effect(() => {
     onTitle?.(title);
@@ -775,6 +788,9 @@
     askActions = null;
     collapsed = new Set(["group:types", "group:config"]);
     conflict = null;
+    unsavedServers = null;
+    restoredServers = null;
+    scratched = false;
     computeLines(s.text);
     refreshStatus(s);
     unsubscribe = s.subscribe((e) => {
@@ -875,6 +891,8 @@
     stopApp: () => void;
     showCase: (call: CallDetail) => void;
     saveServers: () => Promise<string | null>;
+    serversToMove: () => string | null;
+    serversMoved: (text: string) => void;
     runEvent: (scope: string | null, index: number, values: readonly string[]) => Promise<string | null>;
     mocksChanged: (change: (text: string) => string | null, saved: string | null, now?: boolean) => void;
     scenarios: () => { names: readonly string[]; now: string } | null;
@@ -1043,7 +1061,7 @@
 
   // In a browser tab, closing or reloading with unsaved changes gets the browser's own warning.
   $effect(() => {
-    if (!dirty || host.kind === "tauri" || typeof window === "undefined") return;
+    if (!unsaved || host.kind === "tauri" || typeof window === "undefined") return;
     const warn = (e: BeforeUnloadEvent): void => {
       e.preventDefault();
     };
@@ -1056,7 +1074,7 @@
 
   /** Before leaving the document: Save / Don't save / Cancel. `true` when it is fine to go on. */
   async function confirmLeave(action: string): Promise<boolean> {
-    if (!store || !dirty) return true;
+    if (!store || !unsaved) return true;
     unsavedAsk?.resolve("cancel");
     const choice = await new Promise<UnsavedChoice>((resolve) => (unsavedAsk = { action, resolve }));
     if (choice === "cancel") return false;
@@ -1084,7 +1102,7 @@
       conflict = null;
       const servers = await previewPane?.saveServers();
       notice = servers ? { kind: "error", text: servers } : { kind: "info", text: tr("Saved {1}", file.name) };
-      return true;
+      return !servers;
     }
     if (res.conflict) {
       conflict = { text: res.diskText, hash: res.diskHash };
@@ -1102,7 +1120,7 @@
    */
   async function exportDocs(): Promise<void> {
     if (!store || !file || !host.writeDocs) return;
-    if ((file.path === "" || dirty) && !(await save())) return;
+    if ((file.path === "" || unsaved) && !(await save())) return;
     const s = store;
     const f = file;
     try {
@@ -1128,6 +1146,7 @@
     const text = store.text;
     const wasUntitled = file.path === "";
     const before = file;
+    const servers = previewPane?.serversToMove() ?? null;
     const f = await host.saveAs(text, file.name);
     if (!f) return false;
     if (before.path !== f.path) clearDraft(before);
@@ -1137,13 +1156,24 @@
     unwatch = host.watch(f.path, onExternalChange);
     remember(f);
     // An example's mocks and tests (or those saved in Preview) go next to the new file.
-    if (wasUntitled && host.writeCompanion) {
-      for (const [name, body] of scratch) {
+    // Under another name, the app takes its servers and tests along (A-73).
+    const along = wasUntitled ? new Map(scratch) : new Map<string, string>();
+    if (!wasUntitled && before.path !== f.path) {
+      for (const nameOf of [mocksFileName, testsFileName]) {
+        const body = await host.readCompanion?.(before.path, nameOf(before.name)).catch(() => null);
+        if (body != null) along.set(nameOf(before.name), body);
+      }
+    }
+    if (servers !== null) along.set(mocksFileName(before.name), servers);
+    if (host.writeCompanion) {
+      for (const [name, body] of along) {
         const target = name.endsWith(".mocks.json") ? mocksFileName(f.name) : name.endsWith(".tests.json") ? testsFileName(f.name) : name;
         await host.writeCompanion(f.path, target, body);
       }
+      if (servers !== null) previewPane?.serversMoved(servers);
     }
     scratch = new Map();
+    scratched = false;
     const lost = wasUntitled ? await saveScratchAssets(f.path) : [];
     void shelf.refresh();
     notice = lost.length > 0 ? { kind: "error", text: tr("Saved {1}, but not its files: {2}", f.name, lost.join("; ")) } : { kind: "info", text: tr("Saved {1}", f.name) };
@@ -1569,7 +1599,7 @@
     fileName={file?.name}
     filePath={file?.path}
     {untitled}
-    {dirty}
+    dirty={unsaved}
     canFormat={store !== null && !readOnly}
     recent={host.openPath ? recent.filter((r) => r.path !== file?.path) : []}
     {canUndo}
@@ -1808,6 +1838,8 @@
                 playSize={playChoices.size}
                 playOnTop={layout.playOnTop}
                 bind:network={layout.network}
+                bind:unsavedServers
+                restored={restoredServers}
                 bind:running={playState}
                 onPlaySize={(size) => setPlayChoices({ ...playChoices, size })}
                 onLayout={() => showPane("layout")}
@@ -1928,8 +1960,8 @@
       </div>
     </main>
     <footer class="status-bar" aria-label={tr("Status")}>
-      <span class="status-item" class:dirty={dirty || untitled}>
-        <span class="status-dot" aria-hidden="true"></span>{untitled ? tr("Not saved yet") : dirty ? tr("Unsaved changes") : tr("Saved")}
+      <span class="status-item" class:dirty={unsaved || untitled}>
+        <span class="status-dot" aria-hidden="true"></span>{untitled ? tr("Not saved yet") : unsaved ? tr("Unsaved changes") : tr("Saved")}
       </span>
       <button
         class="status-item status-problems"

@@ -14,6 +14,9 @@ describe("crash recovery drafts (A-33)", () => {
     saveDraft({ ...doc, text: "edited", baseText: "disk", at: 1 }, s);
     expect(draftToOffer({ ...doc, text: "disk" }, s)?.text).toBe("edited");
     expect(draftToOffer({ ...doc, text: "edited" }, s)).toBeNull();
+    // The same app, but its servers were not saved (A-73).
+    saveDraft({ ...doc, text: "edited", baseText: "disk", servers: "{}", at: 1 }, s);
+    expect(draftToOffer({ ...doc, text: "edited" }, s)?.servers).toBe("{}");
     clearDraft(doc, s);
     expect(loadDraft(doc, s)).toBeNull();
   });

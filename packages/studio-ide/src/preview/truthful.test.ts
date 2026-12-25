@@ -128,12 +128,18 @@ describe.runIf(wasmAvailable)("a truthful Preview (A-48)", () => {
     }
   });
 
-  it("does not make up an answer once a scenario mentions the endpoint", async () => {
-    const s = start({ scenarios: { a: {}, b: { "Erp.item": [{ match: { "path": "/items/ZZ" }, body: { serial: "Z", qty: 9 } }] } } });
+  it("does not make up an answer once the scenario has cases for the endpoint", async () => {
+    const s = start({ scenarios: { a: { "Erp.item": [{ match: { "path": "/items/ZZ" }, body: { serial: "Z", qty: 9 } }] }, b: {} } });
     click(s, "get");
     await vi.advanceTimersByTimeAsync(0);
     expect(s.runtime.getLocal("msg")).toBe("No connection to the server");
-    expect(lines(s, "api")).toEqual(["warn Erp.item failed: No mock rule for Erp.item in scenario 'a'"]);
+    expect(lines(s, "api")).toEqual(["warn Erp.item failed: No case of Erp.item fits this call in the scenario “a”"]);
+    expect(s.calls()[0]).toMatchObject({ noCase: true });
+    // Another scenario without any gets made-up answers, as the forms say.
+    s.run({ kind: "scenario", name: "b" });
+    click(s, "get");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(s.runtime.getLocal("msg")).toBe("serial 1/1");
     s.dispose();
   });
 
