@@ -468,7 +468,7 @@ impl Engine {
     /// what is wrong with the file (A-66).
     #[must_use]
     pub fn read_tests(&self, text: &str) -> String {
-        serde_json::to_string(&gembarq_edit::read_tests(text)).expect("tests serialize")
+        serde_json::to_string(&self.inner.read_tests(text)).expect("tests serialize")
     }
 
     /// The `gembarq-c explain` page (Markdown) for a diagnostic code, or `undefined` (A-36).
@@ -477,6 +477,14 @@ impl Engine {
         gembarq_sema::DiagnosticCode::parse(code)
             .and_then(gembarq_sema::explain::explain)
             .map(str::to_string)
+    }
+
+    /// Words events, diagrams and test steps with these translations from now on (A-69): a JSON
+    /// object of English texts and their translations, `{}` for English. Send a document's text
+    /// again (`apply_text` without edits) for a snapshot with the new words.
+    pub fn set_texts(&mut self, texts_json: &str) {
+        self.inner
+            .set_texts(serde_json::from_str(texts_json).unwrap_or_default());
     }
 
     /// Semantic token legend (`TokenLegend` JSON).

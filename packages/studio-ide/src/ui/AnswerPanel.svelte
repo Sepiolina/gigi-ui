@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import type { PickItem } from "../model/catalog.js";
   import type { AnswerChoice } from "../model/answers.js";
   import type { Look } from "../model/look.js";
@@ -32,13 +33,13 @@
   let busy = $state(false);
 
   const problem = (p: string): boolean => p.startsWith("Err");
-  const answers = $derived((choices ?? []).map((c): PickItem => ({ src: c.pattern, label: c.label, group: c.group ?? (problem(c.pattern) ? "Something went wrong" : "It worked"), needsInput: true })));
+  const answers = $derived((choices ?? []).map((c): PickItem => ({ src: c.pattern, label: c.label, group: c.group ?? (problem(c.pattern) ? tr("Something went wrong") : tr("It worked")), needsInput: true })));
   const rows = $derived(chosen ? sameAs(chosen.pattern) : []);
   const steps = $derived<PickItem[]>([
-    ...rows.map((r, i) => ({ src: String(i), label: r.label, group: "Do the same as", needsInput: false })),
-    ...(choices === null ? [] : [{ src: "", label: "Something else: add the actions next", group: "Or", needsInput: false }]),
+    ...rows.map((r, i) => ({ src: String(i), label: r.label, group: tr("Do the same as"), needsInput: false })),
+    ...(choices === null ? [] : [{ src: "", label: tr("Something else: add the actions next"), group: tr("Or"), needsInput: false }]),
   ]);
-  const title = $derived(chosen ? "Do the same as…" : "What else can happen?");
+  const title = $derived(chosen ? tr("Do the same as…") : tr("What else can happen?"));
   const lookOf = (i: PickItem): Look => (!chosen ? (problem(i.src) ? { icon: "warning", tone: "time" } : { icon: "check", tone: "check" }) : i.src === "" ? { icon: "plus", tone: "press" } : { icon: "copy", tone: "value" });
 
   function pick(item: PickItem): void {
@@ -72,16 +73,16 @@
 <div class="floating picker step-panel mode-pick" role="dialog" aria-label={title} tabindex="-1" use:floating={{ anchor, onAway: onClose }} onkeydown={onKeydown}>
   <header>
     {#if chosen && choices !== null}
-      <button type="button" class="icon back" aria-label="Back to the list" title="Back to the list" onclick={() => { chosen = null; error = null; }}><Icon name="arrow-left" size={15} /></button>
+      <button type="button" class="icon back" aria-label={tr("Back to the list")} title={tr("Back to the list")} onclick={() => { chosen = null; error = null; }}><Icon name="arrow-left" size={15} /></button>
     {/if}
     <strong>{title}</strong>
     <HelpToggle topic="answers" />
-    <button type="button" class="icon" aria-label="Close" title="Close (Esc)" onclick={onClose}><Icon name="close" size={14} /></button>
+    <button type="button" class="icon" aria-label={tr("Close")} title={tr("Close (Esc)")} onclick={onClose}><Icon name="close" size={14} /></button>
   </header>
   {#if chosen?.label}<p class="muted answer-for">{chosen.label}…</p>{/if}
-  <HelpNote topic="answers" text={chosen ? "The steps are copied, so you can change them here without changing the other row." : `Each row says what to do for one answer.${choices?.some((c) => c.group) ? "" : " “Any other problem” covers everything without a row of its own."}`} />
+  <HelpNote topic="answers" text={chosen ? tr("The steps are copied, so you can change them here without changing the other row.") : choices?.some((c) => c.group) ? tr("Each row says what to do for one answer.") : tr("Each row says what to do for one answer. “Any other problem” covers everything without a row of its own.")} />
   {#key chosen}
-    <Picker {title} items={chosen ? steps : answers} {lookOf} onPick={pick} empty={chosen ? "No other answer has steps that fit here." : "Every answer has a row already."} />
+    <Picker {title} items={chosen ? steps : answers} {lookOf} onPick={pick} empty={chosen ? tr("No other answer has steps that fit here.") : tr("Every answer has a row already.")} />
   {/key}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </div>

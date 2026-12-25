@@ -1,4 +1,5 @@
 /** One request sent by hand to a test server (A-52): its values, its spec and whether the answer fits. Pure. */
+import { tr } from "../i18n/index.js";
 import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { IrApp } from "@gembarq/ir-types";
 import type { ApiView, EndpointView } from "@gembarq/ir-types/edit";
@@ -22,14 +23,14 @@ export interface TestValue {
 
 /** What to fill in, or why this request can only be tried in Live mode. */
 export function testValues(ep: EndpointView): readonly TestValue[] | string {
-  if (ep.method === "SSE") return "This one keeps listening, so it can't be tried with one request.";
-  if (ep.bodyMode && ep.bodyMode !== "json") return "This request sends a form or files. Try it in Preview instead.";
-  if (/^(File|Bytes)\b/.test(ep.responseSrc)) return "This request answers with a file. Studio does not download files.";
+  if (ep.method === "SSE") return tr("This one keeps listening, so it can't be tried with one request.");
+  if (ep.bodyMode && ep.bodyMode !== "json") return tr("This request sends a form or files. Try it in Preview instead.");
+  if (/^(File|Bytes)\b/.test(ep.responseSrc)) return tr("This request answers with a file. Studio does not download files.");
   const inPath = new Set(pathNames(ep.path));
   const out: TestValue[] = [];
   for (const p of ep.params) {
     const place = p.kind ?? (inPath.has(p.name) ? "path" : hasBody(ep.method) ? "body" : "query");
-    if (place === "part") return "This request sends a form or files. Try it in Preview instead.";
+    if (place === "part") return tr("This request sends a form or files. Try it in Preview instead.");
     const list = place !== "body" && p.typeSrc.startsWith("List<");
     out.push({ name: p.name, wire: p.wire ?? p.name, typeSrc: p.typeSrc, place: place as Place, list, optional: list || p.typeSrc.endsWith("?") });
   }
@@ -54,7 +55,7 @@ export function valueProblems(values: readonly TestValue[], typed: Readonly<Reco
   for (const v of values) {
     const text = (typed[v.name] ?? "").trim();
     if (!text) {
-      if (!v.optional) out[v.name] = "Fill this in.";
+      if (!v.optional) out[v.name] = tr("Fill this in.");
     } else if (v.place === "body") {
       const p = parseSample(text);
       if (!p.ok) out[v.name] = p.message;

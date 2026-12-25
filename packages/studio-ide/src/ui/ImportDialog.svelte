@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { message, tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import type { ApiView, EditCommand, ViewModel } from "@gembarq/ir-types/edit";
   import { METHODS } from "../model/connections.js";
   import { alreadyThere, parseOpenApi, pathPrefix, planImport, type ApiDescription, type ApiOperation } from "../model/openapi.js";
@@ -29,7 +31,7 @@
   });
   const MAX_SHOWN = 200;
   const label = (o: ApiOperation): string => METHODS.find((m) => m.id === o.method)!.hint;
-  const plural = (n: number): string => `${n} request${n === 1 ? "" : "s"}`;
+  const plural = (n: number): string => n === 1 ? tr("1 request") : tr("{1} requests", n);
 
   async function choose(e: Event & { currentTarget: HTMLInputElement }): Promise<void> {
     const f = e.currentTarget.files?.[0];
@@ -40,9 +42,9 @@
     try {
       const r = parseOpenApi(await f.text());
       if (r.ok) found = r.api;
-      else error = r.message;
+      else error = message(r.message);
     } catch {
-      error = "This file can't be read.";
+      error = tr("This file can't be read.");
     }
   }
 
@@ -63,7 +65,7 @@
       for (const [i, cmd] of cmds.entries()) {
         error = await run({ ...cmd, api: api.node });
         if (error) {
-          error = `“${ops[i]!.path}” was not added: ${error}`;
+          error = tr("“{1}” was not added: {2}", ops[i]!.path, error);
           return;
         }
         added++;
@@ -76,18 +78,18 @@
   }
 </script>
 
-<Modal title="Add requests from an OpenAPI file" kind="live-dialog" onClose={() => onDone(added)}>
-  <p class="muted">Many servers describe their requests in a file called <code>openapi.json</code> or <code>swagger.json</code>. Save it on this computer, then pick it here.</p>
+<Modal title={tr("Add requests from an OpenAPI file")} kind="live-dialog" onClose={() => onDone(added)}>
+  <p class="muted"><Words text="Many servers describe their requests in a file called `openapi.json` or `swagger.json`. Save it on this computer, then pick it here." /></p>
   <label>
-    OpenAPI file (JSON)
+    {tr("OpenAPI file (JSON)")}
     <input type="file" accept=".json,application/json" onchange={choose} />
   </label>
   {#if found}
-    <p><b>{found.title || "This server"}</b> has {plural(found.operations.length)}. Pick the ones {api.name} needs.</p>
-    <input type="search" aria-label="Search requests" placeholder="Search requests" bind:value={search} />
+    <p><Words text={"**{1}** has {2}. Pick the ones {3} needs."} values={[found.title || tr("This server"), plural(found.operations.length), api.name]} /></p>
+    <input type="search" aria-label={tr("Search requests")} placeholder={tr("Search requests")} bind:value={search} />
     <ul class="import-list">
       {#each shown.slice(0, MAX_SHOWN) as o (o.id)}
-        {@const why = there.has(o.id) ? "Already in the app." : o.cannot}
+        {@const why = there.has(o.id) ? tr("Already in the app.") : o.cannot}
         <li>
           <label class:off={why !== null}>
             <input type="checkbox" checked={picked.has(o.id)} disabled={why !== null || busy} onchange={(e) => toggle(o.id, e.currentTarget.checked)} />
@@ -97,14 +99,14 @@
           </label>
         </li>
       {:else}
-        <li class="muted">Nothing fits your search.</li>
+        <li class="muted">{tr("Nothing fits your search.")}</li>
       {/each}
-      {#if shown.length > MAX_SHOWN}<li class="muted small">{shown.length - MAX_SHOWN} more. Search to find them.</li>{/if}
+      {#if shown.length > MAX_SHOWN}<li class="muted small">{tr("{1} more. Search to find them.", shown.length - MAX_SHOWN)}</li>{/if}
     </ul>
   {/if}
   {#if error}<p class="field-error" role="alert">{error}</p>{/if}
   <div class="actions">
-    <button type="button" onclick={() => onDone(added)}>{added ? "Close" : "Cancel"}</button>
-    <button type="button" class="primary" disabled={picked.size === 0 || busy} onclick={() => void add()}>{picked.size ? `Add ${plural(picked.size)}` : "Add requests"}</button>
+    <button type="button" onclick={() => onDone(added)}>{added ? tr("Close") : tr("Cancel")}</button>
+    <button type="button" class="primary" disabled={picked.size === 0 || busy} onclick={() => void add()}>{picked.size ? tr("Add {1}", plural(picked.size)) : tr("Add requests")}</button>
   </div>
 </Modal>

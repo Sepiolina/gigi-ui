@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { onDestroy, onMount } from "svelte";
+  import { message, tr } from "../i18n/index.js";
+  import { onDestroy, onMount, untrack } from "svelte";
   import Icon from "./Icon.svelte";
   import type { IrApp } from "@gembarq/ir-types";
   import { mocksFileName, parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
@@ -19,6 +20,7 @@
   import ScenarioEditor from "./ScenarioEditor.svelte";
   import RecordBar from "./RecordBar.svelte";
   import SimulatorPanel from "./SimulatorPanel.svelte";
+  import { shownTexts } from "./language.svelte.js";
   import { TestBench } from "./test-bench.svelte.js";
   import TestsPanel from "./TestsPanel.svelte";
 
@@ -124,12 +126,17 @@
 
   // --- Tests of the app (A-66) ---
   const bench = new TestBench(() => ({ client: store.client, host, path: filePath, name: sourceFile }));
+  // Again in another language: the compiler words the steps (A-69).
+  $effect(() => {
+    void shownTexts();
+    untrack(() => void bench.load());
+  });
   /** The test being recorded, and the scenario it started with. */
   let recording = $state.raw<Recording | null>(null);
   let recordingIn = "";
   let recordedWords = $state.raw<readonly TestStep[]>([]);
   let openTest = $state<string | null>(null);
-  const cannotRecord = $derived(readOnly ? "The app is read-only now." : blank ? "Put something on the screen first." : null);
+  const cannotRecord = $derived(readOnly ? tr("The app is read-only now.") : blank ? tr("Put something on the screen first.") : null);
   const failedTests = $derived(Object.values(bench.results).filter((t) => !t.ok).length);
 
   /** The app starts again, as a test does, and what is done from then on is written down. */
@@ -203,12 +210,12 @@
   async function compile(): Promise<{ ir: IrApp; from: { view: ViewModel; text: string } } | { error: string }> {
     await store.settled();
     const from = { view: store.snapshot.view, text: store.text };
-    if (!store.snapshot.parseOk) return { error: "The text has errors. Fix them to run the preview." };
+    if (!store.snapshot.parseOk) return { error: tr("The text has errors. Fix them to run the preview.") };
     const raw = await store.client.build(store.uri, sourceFile);
     const payload = raw ? (JSON.parse(raw) as { ok: boolean; ir?: IrApp | null; diagnostics?: { severity: string; message: string }[] }) : null;
     if (!payload?.ok || !payload.ir) {
       const n = payload?.diagnostics?.filter((d) => d.severity === "error").length ?? 1;
-      return { error: `The app does not compile (${n} error${n === 1 ? "" : "s"} in Problems).` };
+      return { error: n === 1 ? tr("The app does not compile (1 error in Problems).") : tr("The app does not compile ({1} errors in Problems).", n) };
     }
     return { ir: payload.ir, from };
   }
@@ -216,7 +223,7 @@
   async function build(): Promise<{ ir: IrApp; from: { view: ViewModel; text: string } } | null> {
     const res = await compile();
     if ("error" in res) {
-      problem = res.error;
+      problem = message(res.error);
       return null;
     }
     return res;
@@ -247,12 +254,12 @@
       const res = await compile();
       if (runningVersion === null) return false;
       if ("error" in res) {
-        held = res.error;
+        held = message(res.error);
         return false;
       }
       const mocks = currentMocks();
       if (!mocks) {
-        held = `${mocksName} has errors.`;
+        held = tr("{1} has errors.", mocksName);
         return false;
       }
       held = null;
@@ -284,11 +291,11 @@
    * newest text first. Resolves to why it did not run, or `null`.
    */
   export async function runEvent(scope: string | null, index: number, binders: readonly string[]): Promise<string | null> {
-    if (readOnly) return "The preview does not run in read-only mode.";
-    if (recording) return "A test is being recorded. Finish it first.";
+    if (readOnly) return tr("The preview does not run in read-only mode.");
+    if (recording) return tr("A test is being recorded. Finish it first.");
     if (runningVersion === null || startJob) {
       await start();
-      if (runningVersion === null) return problem ?? "The preview did not start.";
+      if (runningVersion === null) return problem ?? tr("The preview did not start.");
     } else {
       // An older edit may still be on its way to the app; then the newest needs another turn.
       for (let turn = 0; turn < 3 && runningVersion !== null && runningVersion !== viewVersion; turn++) {
@@ -322,7 +329,7 @@
       }
       const parsed = parseScenarioFile(mocksText);
       if (!parsed.ok) {
-        problem = `${mocksName} has errors: ${parsed.errors[0]}`;
+        problem = tr("{1} has errors: {2}", mocksName, parsed.errors[0] ?? "");
         side = "scenarios";
         simOpen = true;
         return;
@@ -370,13 +377,13 @@
   }
 
   async function saveMocks(): Promise<string | null> {
-    if (!host.writeCompanion) return "Saving needs the desktop app.";
+    if (!host.writeCompanion) return tr("Saving needs the desktop app.");
     const res = await host.writeCompanion(filePath, mocksName, mocksText);
     if (res.ok) {
       savedMocksText = mocksText;
       return null;
     }
-    return res.conflict ? `${mocksName} changed on disk.` : res.message;
+    return res.conflict ? tr("{1} changed on disk.", mocksName) : message(res.message);
   }
 
   /**
@@ -399,14 +406,14 @@
   }
 
   function runCmd(cmd: PreviewCommand): Promise<string | null> {
-    if (!client || runningVersion === null) return Promise.resolve("The preview is not running.");
+    if (!client || runningVersion === null) return Promise.resolve(tr("The preview is not running."));
     return client.run($state.snapshot(cmd) as PreviewCommand);
   }
 
   onMount(() => {
     client = new PreviewClient(window, () => frame?.contentWindow ?? null, {
       onStarted: (errors) => {
-        if (errors.length > 0) problem = `Config: ${errors.join("; ")}`;
+        if (errors.length > 0) problem = tr("Settings: {1}", errors.join("; "));
       },
       onTrace: (batch) => {
         const next = rows.concat(batch);
@@ -424,16 +431,15 @@
       onRecording: (r) => void recorded(r),
       // This side decides, whatever the page asks for.
       onLive: async (spec, signal) => {
-        if (!live || !host.liveRequest || routeLive(live, spec) !== "send") return { ok: false, error: { tag: "Denied", message: "Live mode is off for this request." } };
+        if (!live || !host.liveRequest || routeLive(live, spec) !== "send") return { ok: false, error: { tag: "Denied", message: tr("Live mode is off for this request.") } };
         return host.liveRequest(filePath, $state.snapshot(spec) as typeof spec, live.changes, signal);
       },
       onAsset: async (path) => (await host.readAsset?.(filePath, path)) ?? null,
       onFault: (m) => {
-        problem = `Preview stopped: ${m}`;
+        problem = tr("Preview stopped: {1}", m);
         recording = null;
       },
     });
-    void bench.load();
     if (!readOnly) void start();
   });
 
@@ -447,49 +453,49 @@
 
 <div class="preview-pane" class:hidden>
   <div class="preview-toolbar">
-    <button class="btn primary" onclick={() => void start()} disabled={starting || readOnly || recording !== null} title="Build the current text and restart">
+    <button class="btn primary" onclick={() => void start()} disabled={starting || readOnly || recording !== null} title={tr("Build the current text and restart")}>
       <Icon name={runningVersion === null ? "play" : "restart"} size={15} />
-      <span>{runningVersion === null ? "Run preview" : "Restart"}</span>
+      <span>{runningVersion === null ? tr("Run preview") : tr("Restart")}</span>
     </button>
-    <button class="btn" aria-label="Stop" title="Stop the app" onclick={stop} disabled={runningVersion === null || recording !== null}><Icon name="stop" size={14} /><span class="pt-word">Stop</span></button>
+    <button class="btn" aria-label={tr("Stop")} title={tr("Stop the app")} onclick={stop} disabled={runningVersion === null || recording !== null}><Icon name="stop" size={14} /><span class="pt-word">{tr("Stop")}</span></button>
     <span class="run-state" class:running={runningVersion !== null}>
-      <span class="status-dot" aria-hidden="true"></span><span class="run-word">{runningVersion === null ? "Not running" : "Running"}</span>
+      <span class="status-dot" aria-hidden="true"></span><span class="run-word">{runningVersion === null ? tr("Not running") : tr("Running")}</span>
     </span>
     {#if status}
       <span class="tb-divider" aria-hidden="true"></span>
-      <span class="chip-label">Screen</span>
+      <span class="chip-label">{tr("Screen")}</span>
       <span class="station-chip" data-testid="preview-station">{status.station ?? "—"}</span>
-      {#if status.busy}<span class="busy-chip">busy</span>{/if}
-      {#if !simOpen}<span class="chip-label">Scenario</span><span class="station-chip">{status.scenario}</span>{/if}
+      {#if status.busy}<span class="busy-chip">{tr("busy")}</span>{/if}
+      {#if !simOpen}<span class="chip-label">{tr("Scenario")}</span><span class="station-chip">{status.scenario}</span>{/if}
     {/if}
     {#if stale && (held || !liveApply)}
       <span class="stale-chip" role="status" title={held ?? undefined}>
-        {held ? "Has errors · running the last good version" : "Text changed"}
+        {held ? tr("Has errors · running the last good version") : tr("Text changed")}
       </span>
       {#if !held}
-        <button class="btn" onclick={() => void applyEdits()} disabled={applying}>Apply edits</button>
+        <button class="btn" onclick={() => void applyEdits()} disabled={applying}>{tr("Apply edits")}</button>
       {/if}
     {:else if appliedFlash}
-      <span class="applied-chip" role="status">Edits applied</span>
+      <span class="applied-chip" role="status">{tr("Edits applied")}</span>
     {/if}
     <span class="spacer"></span>
-    <ScreenSizeMenu label="Screen to try it on" screens={ALL_SCREENS} current={screen} onPick={(b) => (screen = b)} onFree={() => (screen = null)} />
+    <ScreenSizeMenu label={tr("Screen to try it on")} screens={ALL_SCREENS} current={screen} onPick={(b) => (screen = b)} onFree={() => (screen = null)} />
     {#if live}
-      <span class="live-pill" role="status" title="Requests of {live.apis.join(', ')} go to test servers. {live.changes ? 'Changes are sent too.' : 'Only reads are sent.'}">LIVE{live.changes ? "" : " · reads only"}</span>
-      <button class="btn" onclick={() => (choosingLive = true)}>Live mode…</button>
-      <button class="btn" onclick={() => setLive(null)}>Turn Live off</button>
+      <span class="live-pill" role="status" title={tr("Requests of {1} go to test servers. {2}", live.apis.join(', '), live.changes ? tr("Changes are sent too.") : tr("Only reads are sent."))}>{tr("LIVE")}{live.changes ? "" : ` · ${tr("reads only")}`}</span>
+      <button class="btn" onclick={() => (choosingLive = true)}>{tr("Live mode…")}</button>
+      <button class="btn" onclick={() => setLive(null)}>{tr("Turn Live off")}</button>
     {:else if canLive && liveApis.length}
-      <button class="btn" disabled={filePath === "" || readOnly || recording !== null} title={filePath === "" ? "Save the app first. Test servers belong to the app's file." : "Ask your test servers instead of the simulator"} onclick={() => (choosingLive = true)}>Live mode…</button>
+      <button class="btn" disabled={filePath === "" || readOnly || recording !== null} title={filePath === "" ? tr("Save the app first. Test servers belong to the app's file.") : tr("Ask your test servers instead of the simulator")} onclick={() => (choosingLive = true)}>{tr("Live mode…")}</button>
     {/if}
-    <label class="live-apply" title="Apply edits to the running app as you type. It stays on the same screen and keeps values whose type did not change.">
-      <input type="checkbox" aria-label="Apply edits live" bind:checked={liveApply} />Apply edits<span class="pt-word"> live</span>
+    <label class="live-apply" title={tr("Apply edits to the running app as you type. It stays on the same screen and keeps values whose type did not change.")}>
+      <input type="checkbox" aria-label={tr("Apply edits live")} bind:checked={liveApply} />{tr("Apply edits")}<span class="pt-word"> {tr("live")}</span>
     </label>
     <button
       class="btn toggle"
       aria-pressed={simOpen}
-      aria-label={simOpen ? "Hide simulator" : "Show simulator"}
-      title={simOpen ? "Hide simulator" : "Show simulator"}
-      onclick={() => (simOpen = !simOpen)}><Icon name="panel-right" size={15} /><span class="pt-word">Simulator</span></button>
+      aria-label={simOpen ? tr("Hide simulator") : tr("Show simulator")}
+      title={simOpen ? tr("Hide simulator") : tr("Show simulator")}
+      onclick={() => (simOpen = !simOpen)}><Icon name="panel-right" size={15} /><span class="pt-word">{tr("Simulator")}</span></button>
   </div>
   {#if problem}<p class="preview-problem" role="alert">{problem}</p>{/if}
   <div class="preview-body" class:sim-closed={!simOpen} class:live={live !== null}>
@@ -497,7 +503,7 @@
       <iframe
         bind:this={frame}
         src={previewUrl}
-        title="Live preview"
+        title={tr("Live preview")}
         class="preview-frame"
         style:width={screen ? `${screen.width}px` : undefined}
         style:height={screen ? `${screen.height}px` : undefined}
@@ -508,9 +514,9 @@
       {#if blank}
         <div class="preview-blank">
           <span class="empty-icon" aria-hidden="true"><Icon name="layout" size={26} /></span>
-          <p class="empty-title">Nothing to show yet</p>
-          <p class="muted">Put something on the screen first, then try it here.</p>
-          {#if onLayout}<button class="btn primary" onclick={onLayout}>Go to Layout</button>{/if}
+          <p class="empty-title">{tr("Nothing to show yet")}</p>
+          <p class="muted">{tr("Put something on the screen first, then try it here.")}</p>
+          {#if onLayout}<button class="btn primary" onclick={onLayout}>{tr("Go to Layout")}</button>{/if}
         </div>
       {/if}
     </div>
@@ -528,15 +534,15 @@
           onCancel={endRecording}
         />
       {/if}
-      <div class="side-tabs" role="tablist" aria-label="Preview tools">
-        <button role="tab" aria-selected={side === "simulator"} class:active={side === "simulator"} onclick={() => (side = "simulator")}>Simulator</button>
-        <button role="tab" aria-selected={side === "scenarios"} class:active={side === "scenarios"} onclick={() => (side = "scenarios")}>Scenarios</button>
-        <button role="tab" data-guide="tests-tab" aria-selected={side === "tests"} class:active={side === "tests"} class:failing={failedTests > 0} onclick={() => (side = "tests")}>Tests</button>
+      <div class="side-tabs" role="tablist" aria-label={tr("Preview tools")}>
+        <button role="tab" aria-selected={side === "simulator"} class:active={side === "simulator"} onclick={() => (side = "simulator")}>{tr("Simulator")}</button>
+        <button role="tab" aria-selected={side === "scenarios"} class:active={side === "scenarios"} onclick={() => (side = "scenarios")}>{tr("Scenarios")}</button>
+        <button role="tab" data-guide="tests-tab" aria-selected={side === "tests"} class:active={side === "tests"} class:failing={failedTests > 0} onclick={() => (side = "tests")}>{tr("Tests")}</button>
       </div>
       {#if side === "simulator"}
         <SimulatorPanel {status} {endpoints} run={runCmd} />
       {:else if side === "tests"}
-        <TestsPanel {bench} version={viewVersion} cannotRecord={recording ? "A test is being recorded." : cannotRecord} onRun={(only) => void runTests(only)} onRecord={() => void startRecording()} bind:open={openTest} />
+        <TestsPanel {bench} version={viewVersion} cannotRecord={recording ? tr("A test is being recorded.") : cannotRecord} onRun={(only) => void runTests(only)} onRecord={() => void startRecording()} bind:open={openTest} />
       {:else}
         <ScenarioEditor
           text={mocksText}

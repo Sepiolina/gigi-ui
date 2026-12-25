@@ -3,6 +3,7 @@
  * click, and pieces that come ready to use: a button has a name events can use, a text box
  * keeps what is typed.
  */
+import { texts } from "../i18n/index.js";
 import type { BehaviorSpec, StateFieldSpec, StationView, ViewModel, WidgetSpec, WidgetView } from "@gembarq/ir-types/edit";
 import { eachWidget } from "./catalog.js";
 import { behaviorsOf } from "./folders.js";
@@ -38,7 +39,7 @@ const INPUT_VALUES: Readonly<Record<string, { readonly typeSrc: string; readonly
 };
 
 /** Source of a new app whose only screen is `t`. */
-export function starterAppSource(t: ScreenTemplate, name: string = t.title): string {
+export function starterAppSource(t: ScreenTemplate, name: string = t.app): string {
   const { source, station } = instantiate(t, { stations: [], types: [], enums: [] });
   return `app "${cleanAppName(name) || "New App"}" version "0.1.0" start ${station}\n\n${source}`;
 }
@@ -167,7 +168,7 @@ export function wordsProp(kind: string): "text" | "label" | "title" | null {
 }
 
 /** What the quick bar calls the event of a piece, and the trigger it adds. */
-export const MAIN_TRIGGER: Readonly<Record<string, { readonly trigger: string; readonly binders: string; readonly label: string }>> = {
+export const MAIN_TRIGGER: Readonly<Record<string, { readonly trigger: string; readonly binders: string; readonly label: string }>> = texts(["label"], {
   Button: { trigger: "click", binders: "", label: "When pressed…" },
   TextInput: { trigger: "submit", binders: "(value)", label: "When Enter is pressed…" },
   NumberInput: { trigger: "submit", binders: "(value)", label: "When Enter is pressed…" },
@@ -177,7 +178,7 @@ export const MAIN_TRIGGER: Readonly<Record<string, { readonly trigger: string; r
   FileList: { trigger: "picked", binders: "(file)", label: "When a file is picked…" },
   FileField: { trigger: "picked", binders: "(file)", label: "When a file is picked…" },
   FileDropZone: { trigger: "dropped", binders: "(files)", label: "When files are dropped…" },
-};
+});
 
 /** The event of `s` that starts when `w` is used, if there is one. */
 export function eventOf(s: StationView, w: WidgetView): StationView["events"][number] | null {

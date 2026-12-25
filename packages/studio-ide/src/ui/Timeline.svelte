@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { tick } from "svelte";
   import type { CallDetail } from "../preview/call-detail.js";
   import type { LogRow, TraceRow } from "../preview/session.js";
@@ -41,7 +42,7 @@
   let follow = $state(true);
   let list = $state<HTMLElement | undefined>(undefined);
 
-  const CATEGORY_WORDS: Record<LogRow["category"], string> = { app: "App", screen: "Screens", event: "Events", api: "API" };
+  const CATEGORY_WORDS: Record<LogRow["category"], string> = $derived({ app: tr("App"), screen: tr("Screens"), event: tr("Events"), api: tr("API") });
 
   const shown = $derived.by(() => {
     const f = filter.trim().toLowerCase();
@@ -104,35 +105,35 @@
   }
 </script>
 
-<section class="trace-viewer timeline" aria-label="Timeline">
+<section class="trace-viewer timeline" aria-label={tr("Timeline")}>
   <header>
-    <strong class="tl-word">Timeline</strong>
-    <input type="search" placeholder="Filter (e.g. Mes.login, failed)" aria-label="Filter timeline" bind:value={filter} />
+    <strong class="tl-word">{tr("Timeline")}</strong>
+    <input type="search" placeholder={tr("Filter (e.g. Mes.login, failed)")} aria-label={tr("Filter timeline")} bind:value={filter} />
     <label>
-      <span class="tl-word">Show</span>
-      <select aria-label="Lowest level shown" value={floor} onchange={(e) => (floor = e.currentTarget.value as LogFloor)}>
-        <option value="error">Errors</option>
-        <option value="warn">Warnings and errors</option>
-        <option value="info">Info and above</option>
-        <option value="debug">Everything (debug)</option>
+      <span class="tl-word">{tr("Show")}</span>
+      <select aria-label={tr("Lowest level shown")} value={floor} onchange={(e) => (floor = e.currentTarget.value as LogFloor)}>
+        <option value="error">{tr("Errors")}</option>
+        <option value="warn">{tr("Warnings and errors")}</option>
+        <option value="info">{tr("Info and above")}</option>
+        <option value="debug">{tr("Everything (debug)")}</option>
       </select>
     </label>
     <label>
-      <span class="tl-word">From</span>
-      <select aria-label="Category" value={category} onchange={(e) => (category = e.currentTarget.value as typeof category)}>
-        <option value="all">Everything</option>
+      <span class="tl-word">{tr("From")}</span>
+      <select aria-label={tr("Category")} value={category} onchange={(e) => (category = e.currentTarget.value as typeof category)}>
+        <option value="all">{tr("Everything")}</option>
         {#each Object.entries(CATEGORY_WORDS) as [id, words] (id)}
           <option value={id}>{words}</option>
         {/each}
       </select>
     </label>
-    <label title="Add the runtime trace: triggers, busy-policy decisions, scopes and the simulator's activity">
-      <input type="checkbox" aria-label="Show engine details" bind:checked={engine} /> <span class="tl-word">Show</span> engine details
+    <label title={tr("Add the runtime trace: triggers, busy-policy decisions, scopes and the simulator's activity")}>
+      <input type="checkbox" aria-label={tr("Show engine details")} bind:checked={engine} /> <span class="tl-word">{tr("Show")}</span> {tr("engine details")}
     </label>
-    <label><input type="checkbox" bind:checked={follow} /> Follow</label>
+    <label><input type="checkbox" bind:checked={follow} /> {tr("Follow")}</label>
     <span class="count">{shown.length}/{total}</span>
-    <button onclick={() => void copy()} disabled={shown.length === 0}>{copied === "yes" ? "Copied" : copied === "no" ? "Can't copy here" : "Copy"}</button>
-    <button onclick={onClear} disabled={logs.length + trace.length === 0}>Clear</button>
+    <button onclick={() => void copy()} disabled={shown.length === 0}>{copied === "yes" ? tr("Copied") : copied === "no" ? tr("Can't copy here") : tr("Copy")}</button>
+    <button onclick={onClear} disabled={logs.length + trace.length === 0}>{tr("Clear")}</button>
   </header>
   <ol bind:this={list} data-testid="timeline">
     {#each shown as item (item.key)}
@@ -141,15 +142,15 @@
         {@const r = item.row}
         {@const call = callOf(r)}
         <li class="row log-row lvl-{r.level}" data-level={r.level} data-category={r.category}>
-          <span class="t">{r.t} ms</span>
+          <span class="t">{tr("{1} ms", r.t)}</span>
           <span class="lvl">{r.level}</span>
           <span class="cat">{CATEGORY_WORDS[r.category]}</span>
           {#if call}
             {@const isOpen = opened.has(item.key)}
-            <button class="detail link call-link" title={isOpen ? "Close" : "Show what was sent and what came back"} aria-expanded={isOpen} onclick={() => toggleCall(item.key)}><Icon name={isOpen ? "chevron-down" : "chevron-right"} size={13} />{logText(r)}<span class="fields">{logFieldsText(r.fields)}</span>{#if call.live}<span class="live-tag">test server</span>{/if}</button>
+            <button class="detail link call-link" title={isOpen ? tr("Close") : tr("Show what was sent and what came back")} aria-expanded={isOpen} onclick={() => toggleCall(item.key)}><Icon name={isOpen ? "chevron-down" : "chevron-right"} size={13} />{logText(r)}<span class="fields">{logFieldsText(r.fields)}</span>{#if call.live}<span class="live-tag">{tr("test server")}</span>{/if}</button>
             {#if isOpen}<CallDetails {call} onShow={target && onJump ? () => onJump(target) : undefined} onRecord={onRecord ? () => onRecord(call) : undefined} />{/if}
           {:else if target && onJump}
-            <button class="detail link" title="Show in the editor" onclick={() => onJump(target)}>{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
+            <button class="detail link" title={tr("Show in the editor")} onclick={() => onJump(target)}>{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</button>
           {:else}
             <span class="detail">{logText(r)}{#if Object.keys(r.fields).length > 0}<span class="fields">{logFieldsText(r.fields)}</span>{/if}</span>
           {/if}
@@ -157,11 +158,11 @@
       {:else}
         {@const r = item.row}
         <li class="row engine {tone(r.kind)}" data-kind={r.kind}>
-          <span class="t">{r.t} ms</span>
-          <span class="lvl engine-tag" title={r.source === "mock" ? "Simulator" : "Runtime trace"}>{r.source === "mock" ? "sim" : "engine"}</span>
+          <span class="t">{tr("{1} ms", r.t)}</span>
+          <span class="lvl engine-tag" title={r.source === "mock" ? tr("Simulator") : tr("Runtime trace")}>{r.source === "mock" ? tr("sim") : tr("engine")}</span>
           <span class="kind" title={r.kind}>{r.kind}</span>
           {#if target && onJump}
-            <button class="detail link" title={`${r.detail}\nClick to show it in the editor`} onclick={() => onJump(target)}>{r.detail}</button>
+            <button class="detail link" title={tr("{1}\nClick to show it in the editor", r.detail)} onclick={() => onJump(target)}>{r.detail}</button>
           {:else}
             <span class="detail" title={r.detail}>{r.detail}</span>
           {/if}
@@ -170,8 +171,8 @@
     {:else}
       <li class="muted">
         {logs.length + trace.length === 0
-          ? "Nothing yet. Use the app or the simulator; add log.info(\"…\") to an event to write your own lines."
-          : "Nothing matches. Show more levels, turn on engine details or clear the filter."}
+          ? tr("Nothing yet. Use the app or the simulator; add log.info(\"…\") to an event to write your own lines.")
+          : tr("Nothing matches. Show more levels, turn on engine details or clear the filter.")}
       </li>
     {/each}
   </ol>

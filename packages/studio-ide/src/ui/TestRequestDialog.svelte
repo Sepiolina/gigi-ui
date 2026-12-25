@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { errorText, tr } from "../i18n/index.js";
   import { onMount, untrack } from "svelte";
   import type { IrApp } from "@gembarq/ir-types";
   import type { ApiView, EndpointView } from "@gembarq/ir-types/edit";
@@ -52,7 +53,7 @@
       try {
         server = (await host.testServers!(filePath)).find((s) => s.api === api.name) ?? null;
       } catch (e) {
-        error = e instanceof Error ? e.message : String(e);
+        error = errorText(e);
         server = null;
       }
       app = await ir();
@@ -80,7 +81,7 @@
       call = callDetail(0, spec, res, 1, false, { live: true });
       misfit = answerMisfit(res, app, api.name, endpoint.name);
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     } finally {
       if (running === ctl) running = null;
     }
@@ -92,9 +93,9 @@
   }
 </script>
 
-<Modal title={endpoint && !asking ? `Try “${nameWords(endpoint.name)}”` : `Test server for ${api.name}`} kind="live-dialog" {onClose}>
+<Modal title={endpoint && !asking ? tr("Try “{1}”", nameWords(endpoint.name)) : tr("Test server for {1}", api.name)} kind="live-dialog" {onClose}>
   {#if server === undefined}
-    <p class="muted">Loading…</p>
+    <p class="muted">{tr("Loading…")}</p>
   {:else if asking}
     {#if error}<p class="field-error" role="alert">{error}</p>{/if}
     <TestServerForm
@@ -115,39 +116,39 @@
       onCancel={() => (endpoint && server ? (editing = false) : onClose())}
     />
   {:else if endpoint && server}
-    <p class="live-target"><span class="live-pill">TEST SERVER</span> <code>{server.address}</code> <button type="button" class="link-btn" onclick={() => (editing = true)}>Change…</button></p>
+    <p class="live-target"><span class="live-pill">{tr("TEST SERVER")}</span> <code>{server.address}</code> <button type="button" class="link-btn" onclick={() => (editing = true)}>{tr("Change…")}</button></p>
     {#if typeof values === "string"}
       <p>{values}</p>
-      <div class="actions"><button type="button" class="primary" onclick={onClose}>Close</button></div>
+      <div class="actions"><button type="button" class="primary" onclick={onClose}>{tr("Close")}</button></div>
     {:else}
       <form onsubmit={send} novalidate>
         {#each values as v (v.name)}
           <label>
-            {v.place === "body" ? "What to send (JSON)" : `${nameWords(v.name)} (${typeWords(v.typeSrc)})`}
+            {v.place === "body" ? tr("What to send (JSON)") : `${nameWords(v.name)} (${typeWords(v.typeSrc)})`}
             {#if v.place === "body"}
               <textarea class="mono sample" rows="5" spellcheck="false" bind:value={typed[v.name]} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}"></textarea>
             {:else}
-              <input bind:value={typed[v.name]} placeholder={v.list ? "Several, with commas between them" : ""} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}" spellcheck="false" />
+              <input bind:value={typed[v.name]} placeholder={v.list ? tr("Several, with commas between them") : ""} aria-invalid={tried && bad[v.name] !== undefined} aria-describedby="{uid}-{v.name}" spellcheck="false" />
             {/if}
           </label>
           {#if tried && bad[v.name]}<p id="{uid}-{v.name}" class="field-error" role="alert">{bad[v.name]}</p>{/if}
         {/each}
-        {#if ownHeaders}<p class="muted small">Headers this connection works out in code are not sent here. Live mode in Preview sends them.</p>{/if}
-        {#if changes}<p class="live-warning">This request can change data on the test server.</p>{/if}
+        {#if ownHeaders}<p class="muted small">{tr("Headers this connection works out in code are not sent here. Live mode in Preview sends them.")}</p>{/if}
+        {#if changes}<p class="live-warning">{tr("This request can change data on the test server.")}</p>{/if}
         {#if error}<p class="field-error" role="alert">{error}</p>{/if}
         {#if call}
           <CallDetails {call} />
-          {#if misfit}<p class="live-warning" role="alert">The app could not read this answer: {misfit}</p>{/if}
+          {#if misfit}<p class="live-warning" role="alert">{tr("The app could not read this answer: {1}", misfit)}</p>{/if}
         {/if}
         <div class="actions">
           {#if onUseAnswer && call?.recorded && typeof call.status === "number" && call.status < 300 && (misfit || endpoint.responseSrc === "Json")}
-            <button type="button" class="push-left" onclick={() => onUseAnswer(JSON.stringify(call!.recorded!.rule.body, null, 2))}>Use this as the example</button>
+            <button type="button" class="push-left" onclick={() => onUseAnswer(JSON.stringify(call!.recorded!.rule.body, null, 2))}>{tr("Use this as the example")}</button>
           {:else if call?.recorded && onRecord}
-            <button type="button" class="push-left" onclick={() => onRecord(call!)}>Keep as mock answer…</button>
+            <button type="button" class="push-left" onclick={() => onRecord(call!)}>{tr("Keep as mock answer…")}</button>
           {/if}
-          <button type="button" onclick={onClose}>Close</button>
-          {#if running}<button type="button" class="primary" onclick={stop}>Stop waiting</button>
-          {:else}<button type="submit" class="primary">{call ? "Send again" : "Send"}</button>{/if}
+          <button type="button" onclick={onClose}>{tr("Close")}</button>
+          {#if running}<button type="button" class="primary" onclick={stop}>{tr("Stop waiting")}</button>
+          {:else}<button type="submit" class="primary">{call ? tr("Send again") : tr("Send")}</button>{/if}
         </div>
       </form>
     {/if}

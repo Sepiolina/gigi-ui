@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { copyText, NO_CLIPBOARD } from "./clipboard.js";
+  import { tr } from "../i18n/index.js";
+  import { copyText, noClipboard } from "./clipboard.js";
   import Icon from "./Icon.svelte";
 
   /** Lines for a file on the client PC, with a button that copies them. */
@@ -9,11 +10,11 @@
 
   async function copy(): Promise<void> {
     copied = await copyText(text);
-    error = copied ? null : NO_CLIPBOARD;
+    error = copied ? null : noClipboard();
     if (copied) setTimeout(() => (copied = false), 1600);
   }
 </script>
 
 <pre class="pc-setup">{text}</pre>
-<button class="btn small" onclick={() => void copy()}><Icon name={copied ? "check" : "copy"} size={12} /> {copied ? "Copied" : "Copy"}</button>
+<button class="btn small" onclick={() => void copy()}><Icon name={copied ? "check" : "copy"} size={12} /> {copied ? tr("Copied") : tr("Copy")}</button>
 {#if error}<p class="error" role="alert">{error}</p>{/if}

@@ -1,3 +1,4 @@
+import { errorText, message, tr } from "../i18n/index.js";
 import type { AppTest } from "@gembarq/ir-types/edit";
 import { rawTests, testsFileName, testsText, type RawTest } from "../apptest/file.js";
 import { testApp } from "../apptest/suite.js";
@@ -59,12 +60,12 @@ export class TestBench {
   /** Reads, changes and writes the file. Returns why it could not, or `null`. */
   private async change(edit: (tests: RawTest[]) => RawTest[]): Promise<string | null> {
     const { host, path } = this.app();
-    if (!host.writeCompanion) return "Saving tests needs the desktop app.";
+    if (!host.writeCompanion) return tr("Saving tests needs the desktop app.");
     const before = await this.load();
-    if (this.broken) return `${this.fileName} has a mistake. Fix it first.`;
+    if (this.broken) return tr("{1} has a mistake. Fix it first.", this.fileName);
     const res = await host.writeCompanion(path, this.fileName, testsText(edit(rawTests(before))));
     await this.load();
-    return res.ok ? null : res.conflict ? `${this.fileName} changed on disk. Try again.` : res.message;
+    return res.ok ? null : res.conflict ? tr("{1} changed on disk. Try again.", this.fileName) : message(res.message);
   }
 
   add(test: RawTest): Promise<string | null> {
@@ -83,7 +84,7 @@ export class TestBench {
       if (index >= 0) gone = { test: all[index]!, index };
       return all.filter((_, i) => i !== index);
     });
-    return err ?? gone ?? `There is no test “${name}” any more.`;
+    return err ?? gone ?? tr("There is no test “{1}” any more.", name);
   }
 
   async rename(name: string, to: string): Promise<string | null> {
@@ -117,7 +118,7 @@ export class TestBench {
       );
       this.errors = r.errors;
     } catch (e) {
-      this.errors = [`The tests could not run: ${e instanceof Error ? e.message : String(e)}`];
+      this.errors = [tr("The tests could not run: {1}", errorText(e))];
     } finally {
       this.running = false;
     }

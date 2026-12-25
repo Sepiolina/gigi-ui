@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import type { TestStep } from "@gembarq/ir-types/edit";
   import type { RawStep, Recording } from "../apptest/recorder.js";
   import Icon from "./Icon.svelte";
@@ -51,8 +52,8 @@
   }
 
   async function save(): Promise<void> {
-    if (name.trim() === "") return void (problem = "Give the test a name.");
-    if (taken(name)) return void (problem = "Another test has this name.");
+    if (name.trim() === "") return void (problem = tr("Give the test a name."));
+    if (taken(name)) return void (problem = tr("Another test has this name."));
     busy = true;
     problem = await onSave(name.trim());
     busy = false;
@@ -61,23 +62,23 @@
   const focus = (el: HTMLInputElement): void => el.focus();
 </script>
 
-<section class="record-bar" aria-label="Recording a test">
+<section class="record-bar" aria-label={tr("Recording a test")}>
   <header>
     <span class="record-dot" aria-hidden="true"></span>
-    <strong>Recording</strong>
-    <span class="muted">{words.length === 0 ? "" : `${words.length} step${words.length === 1 ? "" : "s"}`}</span>
+    <strong>{tr("Recording")}</strong>
+    <span class="muted">{words.length === 0 ? "" : words.length === 1 ? tr("1 step") : tr("{1} steps", words.length)}</span>
     <span class="spacer"></span>
-    <button class="btn" onclick={onCancel}>Cancel</button>
+    <button class="btn" onclick={onCancel}>{tr("Cancel")}</button>
   </header>
 
   {#if words.length === 0}
-    <p class="record-hint" transition:fold>Use the app as an operator would: press, type, scan. Each step shows up here.</p>
+    <p class="record-hint" transition:fold>{tr("Use the app as an operator would: press, type, scan. Each step shows up here.")}</p>
   {:else}
     <ol class="steps recorded" bind:this={list}>
       {#each words as s, i (i)}
         <li class:check={s.check} data-state="new" in:fold>
           <span class="step-words">{s.words}</span>
-          <button class="icon-btn small" aria-label="Leave out: {s.words}" title="Leave this step out" onclick={() => onRemove(i)}><Icon name="close" size={12} /></button>
+          <button class="icon-btn small" aria-label={tr("Leave out: {1}", s.words)} title={tr("Leave this step out")} onclick={() => onRemove(i)}><Icon name="close" size={12} /></button>
         </li>
       {/each}
     </ol>
@@ -86,34 +87,34 @@
 
   {#if naming}
     <form class="record-name" transition:fold onsubmit={(e) => { e.preventDefault(); void save(); }}>
-      <label for="test-name">What does this test show?</label>
-      <input id="test-name" placeholder="An order can be saved" bind:value={name} use:focus oninput={() => (problem = null)} aria-invalid={problem !== null} />
+      <label for="test-name">{tr("What does this test show?")}</label>
+      <input id="test-name" placeholder={tr("An order can be saved")} bind:value={name} use:focus oninput={() => (problem = null)} aria-invalid={problem !== null} />
       {#if problem}<p class="step-why" role="alert">{problem}</p>{/if}
-      {#if checks === 0}<p class="muted">Nothing is checked yet, so it only fails when a step cannot be done. Add a check to say what must be on the screen.</p>{/if}
+      {#if checks === 0}<p class="muted">{tr("Nothing is checked yet, so it only fails when a step cannot be done. Add a check to say what must be on the screen.")}</p>{/if}
       <div class="record-actions">
-        <button type="submit" class="btn primary" disabled={busy || !canSave} title={canSave ? `Saves it in ${fileName}` : "Saving tests needs the desktop app"}>Save test</button>
-        <button type="button" class="btn" onclick={() => (naming = false)}>Go on recording</button>
+        <button type="submit" class="btn primary" disabled={busy || !canSave} title={canSave ? tr("Saves it in {1}", fileName) : tr("Saving tests needs the desktop app")}>{tr("Save test")}</button>
+        <button type="button" class="btn" onclick={() => (naming = false)}>{tr("Go on recording")}</button>
       </div>
     </form>
   {:else}
     <div class="record-actions">
-      <PopButton label="Check something" kind="btn" panel="check-panel" bind:open={checking} title="Say what must be on the screen now">
-        {#snippet button()}<Icon name="check" size={14} />Check something…{/snippet}
-        <div class="check-find"><input aria-label="Find a text on the screen" placeholder="A text on the screen" bind:value={find} /></div>
+      <PopButton label={tr("Check something")} kind="btn" panel="check-panel" bind:open={checking} title={tr("Say what must be on the screen now")}>
+        {#snippet button()}<Icon name="check" size={14} />{tr("Check something…")}{/snippet}
+        <div class="check-find"><input aria-label={tr("Find a text on the screen")} placeholder={tr("A text on the screen")} bind:value={find} /></div>
         <div class="check-list">
-          {#if texts.length > 0}<h4>This is on the screen</h4>{/if}
+          {#if texts.length > 0}<h4>{tr("This is on the screen")}</h4>{/if}
           {#each texts as t (t)}<button onclick={() => add({ see: t })}>{t}</button>{/each}
-          {#if buttons.length > 0}<h4>Buttons</h4>{/if}
-          {#each buttons as b, i (i)}<button onclick={() => add(which(b))}>“{b.target.replace(/^#/, "")}”{b.nth && b.nth > 1 ? ` (number ${b.nth})` : ""} {b.can ? "can be pressed" : "cannot be pressed"}</button>{/each}
+          {#if buttons.length > 0}<h4>{tr("Buttons")}</h4>{/if}
+          {#each buttons as b, i (i)}<button onclick={() => add(which(b))}>“{b.target.replace(/^#/, "")}”{b.nth && b.nth > 1 ? ` ${tr("(number {1})", b.nth)}` : ""} {b.can ? tr("can be pressed") : tr("cannot be pressed")}</button>{/each}
           {#if find.trim() !== "" && !recording.texts.some((t) => t.toLowerCase().includes(want))}
-            <h4>Not on the screen</h4>
-            <button onclick={() => add({ not_see: find.trim() })}>“{find.trim()}” is not there</button>
+            <h4>{tr("Not on the screen")}</h4>
+            <button onclick={() => add({ not_see: find.trim() })}>{tr("“{1}” is not there", find.trim())}</button>
           {/if}
-          <h4>Let time pass</h4>
+          <h4>{tr("Let time pass")}</h4>
           <div class="check-waits">{#each [["1 second", "1s"], ["10 seconds", "10s"], ["1 minute", "1m"]] as [label, ms] (ms)}<button onclick={() => add({ wait: ms })}>{label}</button>{/each}</div>
         </div>
       </PopButton>
-      <button class="btn primary" disabled={words.length === 0} onclick={() => (naming = true)}>Done</button>
+      <button class="btn primary" disabled={words.length === 0} onclick={() => (naming = true)}>{tr("Done")}</button>
     </div>
   {/if}
 </section>

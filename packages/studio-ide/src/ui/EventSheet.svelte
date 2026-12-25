@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { tick, untrack } from "svelte";
   import type { EditCommand, EventView, PolicyKind, Span, ViewModel } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
@@ -125,7 +127,7 @@
     settled: () => settled?.() ?? Promise.resolve(),
     run: (cmd: EditCommand) => exec(cmd),
     remove: async (node, what) => {
-      if (!(await exec({ kind: "delete_node", node }))) toast = { text: `Deleted the ${what}.`, key: Date.now() };
+      if (!(await exec({ kind: "delete_node", node }))) toast = { text: tr("Deleted the {1}.", what), key: Date.now() };
     },
     select: (p: string) => onSelect(p),
     menu: (e, title, entries) => {
@@ -224,7 +226,7 @@
 
   async function removeEvent(ev: EventView): Promise<void> {
     menu = null;
-    await ctx.remove(ev.node, "event");
+    await ctx.remove(ev.node, tr("event"));
   }
 
   // --- Finding and folding -----------------------------------------------------------------------
@@ -308,25 +310,25 @@
   function eventMenu(e: MouseEvent, ev: EventView, i: number): void {
     const isFolded = folded.has(foldKey(ev));
     ctx.menu(e, ev.triggerWords || ev.triggerSrc, [
-      onRunEvent && { label: "Try it in the preview", icon: "play", disabled: readOnly, run: () => startRun(ev, i) },
-      { label: "Add an action…", icon: "plus", keys: "Enter", disabled: readOnly, run: () => { setFolded(ev, false); openIn = ev.node.path; } },
+      onRunEvent && { label: tr("Try it in the preview"), icon: "play", disabled: readOnly, run: () => startRun(ev, i) },
+      { label: tr("Add an action…"), icon: "plus", keys: "Enter", disabled: readOnly, run: () => { setFolded(ev, false); openIn = ev.node.path; } },
       "line",
-      { label: "Make a copy", icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => void duplicate(ev, i) },
-      { label: "Move up", icon: "arrow-up", keys: "Alt ↑", disabled: readOnly || i === 0, run: () => void move(ev, i, -1) },
-      { label: "Move down", icon: "arrow-down", keys: "Alt ↓", disabled: readOnly || i === events.length - 1, run: () => void move(ev, i, 1) },
+      { label: tr("Make a copy"), icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => void duplicate(ev, i) },
+      { label: tr("Move up"), icon: "arrow-up", keys: "Alt ↑", disabled: readOnly || i === 0, run: () => void move(ev, i, -1) },
+      { label: tr("Move down"), icon: "arrow-down", keys: "Alt ↓", disabled: readOnly || i === events.length - 1, run: () => void move(ev, i, 1) },
       "line",
-      { label: isFolded ? "Unfold" : "Fold", icon: isFolded ? "expand" : "collapse", keys: isFolded ? "→" : "←", run: () => setFolded(ev, !isFolded) },
-      onReveal && { label: "Show in the code", icon: "code", run: () => onReveal(ev.span) },
+      { label: isFolded ? tr("Unfold") : tr("Fold"), icon: isFolded ? "expand" : "collapse", keys: isFolded ? "→" : "←", run: () => setFolded(ev, !isFolded) },
+      onReveal && { label: tr("Show in the code"), icon: "code", run: () => onReveal(ev.span) },
       "line",
-      { label: "Delete event", icon: "trash", keys: "Del", danger: true, disabled: readOnly, run: () => void removeEvent(ev) },
+      { label: tr("Delete event"), icon: "trash", keys: "Del", danger: true, disabled: readOnly, run: () => void removeEvent(ev) },
     ]);
   }
 
   /** The empty part of the sheet. */
   function sheetMenu(e: MouseEvent): void {
     ctx.menu(e, current.label, [
-      { label: "Add an event…", icon: "plus", disabled: readOnly, run: () => footerEl?.querySelector("button")?.click() },
-      events.length > 0 && { label: allFolded ? "Unfold all events" : "Fold all events", icon: allFolded ? "expand" : "collapse", run: foldAll },
+      { label: tr("Add an event…"), icon: "plus", disabled: readOnly, run: () => footerEl?.querySelector("button")?.click() },
+      events.length > 0 && { label: allFolded ? tr("Unfold all events") : tr("Fold all events"), icon: allFolded ? "expand" : "collapse", run: foldAll },
     ]);
   }
 
@@ -334,13 +336,13 @@
   let menu = $state<string | null>(null);
   const POLICIES = ["drop_if_busy", "cancel_previous", "queue"] as const;
 
-  const starters = $derived(events.length === 0 ? triggerChoices(view, station).filter((t) => t.group !== "Values").slice(0, 4) : []);
+  const starters = $derived(events.length === 0 ? triggerChoices(view, station).filter((t) => t.group !== tr("Values")).slice(0, 4) : []);
 </script>
 
-<section class="event-sheet" aria-label="Event Sheet">
+<section class="event-sheet" aria-label={tr("Event Sheet")}>
   <header class="pane-toolbar">
     <!-- One tab per sheet: the app's events, then each station's (A-32). -->
-    <div class="sheet-tabs" role="tablist" aria-label="Event scope" tabindex="-1" onkeydown={tabKey}>
+    <div class="sheet-tabs" role="tablist" aria-label={tr("Event scope")} tabindex="-1" onkeydown={tabKey}>
       {#each scopes as s (s.id)}
         <button
           role="tab"
@@ -350,36 +352,36 @@
           title={s.label}
           data-scope={s.id}
           onclick={() => onScope(s.id)}
-        ><span>{s.station ? s.station.name : "App"}</span><span class="tab-count">{s.events.length}</span></button>
+        ><span>{s.station ? s.station.name : tr("App")}</span><span class="tab-count">{s.events.length}</span></button>
       {/each}
     </div>
     <span class="sheet-tools">
       {#if events.length > 1}
-        <label class="sheet-find"><Icon name="search" size={14} /><input type="search" placeholder="Find an event…" aria-label="Find an event" bind:value={query} /></label>
-        <button class="icon" aria-label={allFolded ? "Unfold all" : "Fold all"} title={allFolded ? "Unfold all events" : "Fold all events"} onclick={foldAll}><Icon name={allFolded ? "chevron-down" : "chevron-up"} size={15} /></button>
+        <label class="sheet-find"><Icon name="search" size={14} /><input type="search" placeholder={tr("Find an event…")} aria-label={tr("Find an event")} bind:value={query} /></label>
+        <button class="icon" aria-label={allFolded ? tr("Unfold all") : tr("Fold all")} title={allFolded ? tr("Unfold all events") : tr("Fold all events")} onclick={foldAll}><Icon name={allFolded ? "chevron-down" : "chevron-up"} size={15} /></button>
       {/if}
-      <button class="icon" aria-label="Show code" title="Show the code instead of words" aria-pressed={sheetPrefs.showCode} onclick={() => setShowCode(!sheetPrefs.showCode)}><Icon name="code" size={15} /></button>
+      <button class="icon" aria-label={tr("Show code")} title={tr("Show the code instead of words")} aria-pressed={sheetPrefs.showCode} onclick={() => setShowCode(!sheetPrefs.showCode)}><Icon name="code" size={15} /></button>
       <HelpToggle topic="sheet" />
     </span>
   </header>
-  <HelpNote topic="sheet" text="Read each event like a sentence: when this happens, do these things. Click any part to change it." />
-  {#if error}<p class="notice error" role="alert">{error} <button class="link" aria-label="Dismiss" onclick={() => (error = null)}>×</button></p>{/if}
+  <HelpNote topic="sheet" text={tr("Read each event like a sentence: when this happens, do these things. Click any part to change it.")} />
+  {#if error}<p class="notice error" role="alert">{error} <button class="link" aria-label={tr("Dismiss")} onclick={() => (error = null)}>×</button></p>{/if}
 
-  <div class="sheet" class:dragging={drag !== null} role="list" aria-label="Events" tabindex="-1" bind:this={sheetEl} oncontextmenu={sheetMenu}>
+  <div class="sheet" class:dragging={drag !== null} role="list" aria-label={tr("Events")} tabindex="-1" bind:this={sheetEl} oncontextmenu={sheetMenu}>
     {#each shown as { ev, i } (ev.node.path)}
       {@const isFolded = folded.has(foldKey(ev))}
       {@const conds = splitConditions(ev.guardSrc ?? "")}
       {@const place = () => insideBlock(text, ev.span)}
       {#snippet eventHead()}
         <div class="head event-title">
-          <button class="icon fold" aria-label={isFolded ? "Unfold event" : "Fold event"} aria-expanded={!isFolded} onclick={() => setFolded(ev, !isFolded)}><Icon name="chevron-right" size={14} /></button>
+          <button class="icon fold" aria-label={isFolded ? tr("Unfold event") : tr("Fold event")} aria-expanded={!isFolded} onclick={() => setFolded(ev, !isFolded)}><Icon name="chevron-right" size={14} /></button>
           <LookIcon look={triggerLook(ev.triggerSrc, view, station)} size={30} />
           <Step
             {ctx}
             what="trigger"
             value={ev.triggerSrc}
             display={sheetPrefs.showCode ? null : ev.triggerWords || null}
-            title="When should this happen?"
+            title={tr("When should this happen?")}
             help={STEP_HELP.trigger}
             topic="trigger"
             class="trigger"
@@ -389,27 +391,27 @@
             {#if onRunEvent}
               <button
                 class="run-event"
-                aria-label="Run this event in the preview"
-                title="Try it: run as if this happened now"
+                aria-label={tr("Run this event in the preview")}
+                title={tr("Try it: run as if this happened now")}
                 aria-expanded={runInputs(ev).length > 0 ? runForm?.path === ev.node.path : undefined}
                 disabled={readOnly}
                 onclick={() => startRun(ev, i)}><Icon name="play" size={12} /></button>
             {/if}
             <span class="menu-anchor">
-              <button class="icon" aria-label="More for this event" title="Copy, move, delete…" aria-haspopup="true" aria-expanded={menu === ev.node.path} disabled={readOnly} onclick={() => (menu = menu === ev.node.path ? null : ev.node.path)}><Icon name="more" size={16} /></button>
+              <button class="icon" aria-label={tr("More for this event")} title={tr("Copy, move, delete…")} aria-haspopup="true" aria-expanded={menu === ev.node.path} disabled={readOnly} onclick={() => (menu = menu === ev.node.path ? null : ev.node.path)}><Icon name="more" size={16} /></button>
               {#if menu === ev.node.path}
                 <!-- svelte-ignore a11y_no_static_element_interactions -->
                 <div class="floating event-menu" use:floating={{ onAway: () => (menu = null) }} onkeydown={(e) => { if (e.key === "Escape") { e.stopPropagation(); menu = null; } }}>
-                  <button onclick={() => void duplicate(ev, i)}><Icon name="copy" size={15} /> Make a copy <kbd>Ctrl D</kbd></button>
-                  <button disabled={i === 0} onclick={() => void move(ev, i, -1)}><Icon name="arrow-up" size={15} /> Move up <kbd>Alt ↑</kbd></button>
-                  <button disabled={i === events.length - 1} onclick={() => void move(ev, i, 1)}><Icon name="arrow-down" size={15} /> Move down <kbd>Alt ↓</kbd></button>
+                  <button onclick={() => void duplicate(ev, i)}><Icon name="copy" size={15} /> {tr("Make a copy")} <kbd>Ctrl D</kbd></button>
+                  <button disabled={i === 0} onclick={() => void move(ev, i, -1)}><Icon name="arrow-up" size={15} /> {tr("Move up")} <kbd>Alt ↑</kbd></button>
+                  <button disabled={i === events.length - 1} onclick={() => void move(ev, i, 1)}><Icon name="arrow-down" size={15} /> {tr("Move down")} <kbd>Alt ↓</kbd></button>
                   <fieldset>
-                    <legend>If it happens again while still running</legend>
+                    <legend>{tr("If it happens again while still running")}</legend>
                     {#each POLICIES as p (p)}
                       <label title={policyWords(p).tip}><input type="radio" name="policy-{i}" checked={p === ev.policy} onchange={() => { menu = null; void setPolicy(ev, p); }} /> {policyWords(p).choice}</label>
                     {/each}
                   </fieldset>
-                  <button class="danger" onclick={() => void removeEvent(ev)}><Icon name="trash" size={15} /> Delete event <kbd>Del</kbd></button>
+                  <button class="danger" onclick={() => void removeEvent(ev)}><Icon name="trash" size={15} /> {tr("Delete event")} <kbd>Del</kbd></button>
                 </div>
               {/if}
             </span>
@@ -418,7 +420,7 @@
         {#if runForm && runForm.path === ev.node.path}
           <form
             class="run-form"
-            aria-label="Run this event"
+            aria-label={tr("Run this event")}
             onsubmit={(e) => {
               e.preventDefault();
               submitRun();
@@ -427,15 +429,15 @@
             {#each runForm.inputs as inp, k (inp.name)}
               <label><span class="run-name">{nameWords(inp.name)}</span><input bind:value={runForm.values[k]} placeholder={inp.hint} title={inp.hint} /></label>
             {/each}
-            <button class="btn primary small" type="submit"><Icon name="play" size={12} />Run</button>
-            <button class="btn small" type="button" onclick={() => (runForm = null)}>Cancel</button>
+            <button class="btn primary small" type="submit"><Icon name="play" size={12} />{tr("Run")}</button>
+            <button class="btn small" type="button" onclick={() => (runForm = null)}>{tr("Cancel")}</button>
           </form>
         {/if}
         {@const times = ran?.events.get(ev.node.path) ?? 0}
         {#if ev.label || ev.policyExplicit || times}
           <div class="head tags">
-            {#if ev.label}<span class="label-tag" title="The event's name in the code">{ev.label}</span>{/if}
-            {#if times}<span class="label-tag ran-tag" title="In Preview since your last edit. The check marks show what the last run did."><Icon name="check" size={11} /> Ran {times === 1 ? "once" : `${times} times`}</span>{/if}
+            {#if ev.label}<span class="label-tag" title={tr("The event's name in the code")}>{ev.label}</span>{/if}
+            {#if times}<span class="label-tag ran-tag" title={tr("In Preview since your last edit. The check marks show what the last run did.")}><Icon name="check" size={11} /> {times === 1 ? tr("Ran once") : tr("Ran {1} times", times)}</span>{/if}
             {#if ev.policyExplicit}<span class="label-tag policy" title={`${policyWords(ev.policy).tip} · ${policyLabel(ev)}`}>{policyWords(ev.policy).label}</span>{/if}
           </div>
         {/if}
@@ -446,18 +448,18 @@
                 {ctx}
                 what="condition"
                 value={c}
-                display={sheetPrefs.showCode ? null : condWords(ev.guardWords, conds, j, j === 0 ? "if" : "and")}
-                title="Change this condition"
+                display={sheetPrefs.showCode ? null : condWords(ev.guardWords, conds, j, j === 0 ? tr("if") : tr("and"))}
+                title={tr("Change this condition")}
                 help={STEP_HELP.condition}
                 topic="condition"
                 {place}
                 onCommit={(src) => setGuard(ev, conds.map((x, k) => (k === j ? src : x)))}
               />
-              <button class="del" aria-label="Delete condition" title="Delete" disabled={readOnly} onclick={() => setGuard(ev, conds.filter((_, k) => k !== j))}><Icon name="close" size={13} /></button>
+              <button class="del" aria-label={tr("Delete condition")} title={tr("Delete")} disabled={readOnly} onclick={() => setGuard(ev, conds.filter((_, k) => k !== j))}><Icon name="close" size={13} /></button>
             </div>
           {/each}
           {#if !readOnly}
-            <Step {ctx} what="condition" title="Add a condition" help={STEP_HELP.condition} topic="condition" {place} class="quiet" onCommit={(src) => setGuard(ev, [...conds, src])}>+ condition</Step>
+            <Step {ctx} what="condition" title={tr("Add a condition")} help={STEP_HELP.condition} topic="condition" {place} class="quiet" onCommit={(src) => setGuard(ev, [...conds, src])}>{tr("+ condition")}</Step>
           {/if}
         </div>
       {/snippet}
@@ -471,7 +473,7 @@
         tabindex="0"
         data-index={i}
         data-key={foldKey(ev)}
-        aria-label={`Event ${i + 1}: on ${ev.triggerSrc}`}
+        aria-label={tr("Event {1}: on {2}", i + 1, ev.triggerSrc)}
         onclickcapture={() => onSelect(ev.node.path)}
         oncontextmenucapture={() => onSelect(ev.node.path)}
         oncontextmenu={(e) => eventMenu(e, ev, i)}
@@ -479,11 +481,11 @@
       >
         {#if isFolded}
           {@const n = countActions(ev.body)}
-          <button class="folded-row" aria-label="Unfold event" transition:fold onclick={() => setFolded(ev, false)}>
+          <button class="folded-row" aria-label={tr("Unfold event")} transition:fold onclick={() => setFolded(ev, false)}>
             <Icon name="chevron-right" size={14} />
             <LookIcon look={triggerLook(ev.triggerSrc, view, station)} size={24} />
             <span class="folded-words">{ev.triggerWords || ev.triggerSrc}</span>
-            <span class="muted">{n} {n === 1 ? "action" : "actions"}</span>
+            <span class="muted">{n === 1 ? tr("1 action") : tr("{1} actions", n)}</span>
           </button>
         {:else}
           <div class="event-body" transition:fold><SheetBlock {ctx} holder={ev.node} body={ev.body} depth={0} head={eventHead} kind="event-head" {place} /></div>
@@ -491,12 +493,12 @@
       </div>
     {:else}
       {#if events.length > 0}
-        <p class="muted empty-sheet">No event has “{query}”. <button class="link" onclick={() => (query = "")}>Show all events</button></p>
+        <p class="muted empty-sheet">{tr("No event has “{1}”.", query)} <button class="link" onclick={() => (query = "")}>{tr("Show all events")}</button></p>
       {:else}
         <div class="empty-sheet first-event">
           <LookIcon look={{ icon: "events", tone: "press" }} size={48} />
-          <p class="empty-title">Nothing happens here yet</p>
-          <p class="muted">An event makes {station ? "this screen" : "the app"} do something: <b>when</b> something happens, <b>do</b> this. {starters.length && !readOnly ? "Pick one to start:" : ""}</p>
+          <p class="empty-title">{tr("Nothing happens here yet")}</p>
+          <p class="muted"><Words text={station ? "An event makes this screen do something: **when** something happens, **do** this." : "An event makes the app do something: **when** something happens, **do** this."} /> {starters.length && !readOnly ? tr("Pick one to start:") : ""}</p>
           {#if !readOnly}
             <div class="starters">
               {#each starters as t (t.src)}
@@ -513,13 +515,13 @@
     {#key toast.key}
       <div class="sheet-toast" role="status">
         <Icon name="trash" size={14} /> {toast.text}
-        {#if onUndo}<button class="link" onclick={() => { toast = null; onUndo?.(); }}>Undo</button>{/if}
-        <button class="icon" aria-label="Dismiss" onclick={() => (toast = null)}><Icon name="close" size={12} /></button>
+        {#if onUndo}<button class="link" onclick={() => { toast = null; onUndo?.(); }}>{tr("Undo")}</button>{/if}
+        <button class="icon" aria-label={tr("Dismiss")} onclick={() => (toast = null)}><Icon name="close" size={12} /></button>
       </div>
     {/key}
   {/if}
 
   <footer class="sheet-footer" bind:this={footerEl}>
-    <Step {ctx} what="trigger" title="When should this happen?" help={STEP_HELP.trigger} topic="trigger" class="big" onCommit={addEvent}>+ Event</Step>
+    <Step {ctx} what="trigger" title={tr("When should this happen?")} help={STEP_HELP.trigger} topic="trigger" class="big" onCommit={addEvent}>{tr("+ Event")}</Step>
   </footer>
 </section>

@@ -1,3 +1,4 @@
+import { said } from "../i18n/index.js";
 import type { FileHandle, HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { IrApp, IrBehavior, IrHandler, IrWidget } from "@gembarq/ir-types";
 import type { RuntimeResume } from "@gembarq/runtime-core";
@@ -36,6 +37,8 @@ export interface PreviewLoad {
   readonly live?: LiveMode | undefined;
   /** Write down what is done as the steps of a test (A-66). */
   readonly record?: boolean | undefined;
+  /** What the badge on the app says, in the language of Studio, which the preview's page does not know (A-69). */
+  readonly badge?: { readonly mock: string; readonly live: string } | undefined;
 }
 
 /** Which calls go to a real test server (A-52). */
@@ -543,16 +546,16 @@ export class PreviewSession {
   private runEvent(scope: string | null, index: number, binders: readonly string[]): string | null {
     const here = this.runtime.currentStationName;
     if (scope !== null && scope !== here) {
-      return `The preview shows ${here ?? "no screen"}. Open ${scope} there first, then run this event.`;
+      return here ? said("The preview shows {1}. Open {2} there first, then run this event.", here, scope) : said("The preview shows no screen. Open {1} there first, then run this event.", scope);
     }
     const handlers = scope === null ? this.load.ir.app_scope.handlers : (this.station()?.handlers ?? []);
     const h = handlers[index];
-    if (!h) return "This event is not in the running app. Apply your edits first.";
+    if (!h) return said("This event is not in the running app. Apply your edits first.");
     const values = h.binders.map((_, i) => this.binderValue(h.trigger, i, binders[i] ?? ""));
     this.push("mock", { kind: "inject", detail: `run event ${h.label ?? `#${index}`} of ${scope ?? "the app"}` });
     const res: RunHandlerResult = this.runtime.runHandler(scope === null ? "app" : "station", h.id, values);
-    if (res === "conditions") return "It did not run: its conditions are not met.";
-    if (res === "not_here") return "This event is not running right now.";
+    if (res === "conditions") return said("It did not run: its conditions are not met.");
+    if (res === "not_here") return said("This event is not running right now.");
     return null;
   }
 
@@ -574,14 +577,14 @@ export class PreviewSession {
     switch (cmd.kind) {
       case "scan": {
         const target = this.behaviors("KeyInput").find(({ b }) => "wedge" in b.props);
-        if (!target) return "No scanner (KeyInput with a wedge) in this station or the app.";
+        if (!target) return said("No scanner (KeyInput with a wedge) in this station or the app.");
         note(`scan ${JSON.stringify(cmd.code)} → ${target.scope}:${target.b.name}`);
         this.runtime.emitBehaviorEvent(target.scope, target.b.name, "scan", [cmd.code]);
         return null;
       }
       case "hotkey": {
         const targets = this.behaviors("KeyInput").filter(({ b }) => this.hotkeysOf(b).includes(cmd.key));
-        if (targets.length === 0) return `Nothing listens for ${cmd.key} here.`;
+        if (targets.length === 0) return said("Nothing listens for {1} here.", cmd.key);
         note(`hotkey ${cmd.key} → ${targets.map((t) => `${t.scope}:${t.b.name}`).join(", ")}`);
         for (const { scope, b } of targets) {
           this.runtime.emitBehaviorEvent(scope, b.name, "hotkey", [keyValue(cmd.key)]);
@@ -594,7 +597,7 @@ export class PreviewSession {
         return null;
       case "drop": {
         const zone = this.dropZoneWidgets()[0];
-        if (!zone) return "No FileDropZone in this station.";
+        if (!zone) return said("No FileDropZone in this station.");
         const files = cmd.names.map((n) => makeFileValue(this.file(n)));
         note(`drop ${cmd.names.join(", ")} → ${zone.name ?? `#${zone.id}`}`);
         this.runtime.emitWidgetEvent(zone.id, "dropped", [files as unknown as RuntimeValue]);
@@ -608,14 +611,14 @@ export class PreviewSession {
         return null;
       case "watch": {
         const n = this.host.emitWatch({ kind: "file_ready", file: this.file(cmd.name) });
-        if (n === 0) return "No folder watch is active.";
+        if (n === 0) return said("No folder watch is active.");
         note(`watch file_ready ${cmd.name}`);
         return null;
       }
       case "sse": {
         const open = this.host.openStreams();
         const last = open.at(-1);
-        if (!last) return "No SSE stream is open.";
+        if (!last) return said("No SSE stream is open.");
         note(`sse ${cmd.event} → ${last.label}`);
         this.host.emitSse(
           cmd.event === "message"
@@ -637,7 +640,7 @@ export class PreviewSession {
         note(`extra latency ${this.latencyMs} ms`);
         return null;
       case "scenario":
-        if (!cmd.name || !this.host.listScenarios().includes(cmd.name)) return `Unknown scenario ${cmd.name}.`;
+        if (!cmd.name || !this.host.listScenarios().includes(cmd.name)) return said("Unknown scenario {1}.", cmd.name);
         this.host.setScenario(cmd.name);
         note(`scenario ${cmd.name}`);
         return null;

@@ -1,3 +1,4 @@
+import { texts, tr } from "../i18n/index.js";
 import type { HttpBodySpec, HttpRequestSpec, HttpResponse, SentFields } from "@gembarq/host-bridge";
 import type { MockResponseRule, NotSent } from "@gembarq/mock-sim";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
@@ -56,18 +57,19 @@ function recordedCall(spec: HttpRequestSpec, res: HttpResponse): RecordedCall | 
   return { key: `${spec.api}.${spec.endpoint}`, method: spec.method, path: spec.path, query: { ...spec.query }, body: spec.body.kind === "json" ? spec.body.value : null, rule };
 }
 
-const NO_ANSWER = {
+const NO_ANSWER = texts("all", {
   timeout: "No answer in time",
   network: "No connection",
   denied: "Not allowed by this PC's settings",
   unreadable: "The answer could not be read",
-} as const;
+});
 
 /** What a call's status means, in words. */
 export function statusWords(status: CallDetail["status"]): string {
   if (typeof status !== "number") return NO_ANSWER[status];
-  if (status >= 300 && status < 400) return "the server points to another address, which Studio does not follow";
-  return HTTP_STATUS_WORDS[status] ?? (status < 300 ? "it worked" : "the server said no");
+  if (status >= 300 && status < 400) return tr("the server points to another address, which Studio does not follow");
+  const words = HTTP_STATUS_WORDS[status];
+  return words ? tr(words) : status < 300 ? tr("it worked") : tr("the server said no");
 }
 
 /** Longest text kept of a body; more would only slow the Timeline down. */

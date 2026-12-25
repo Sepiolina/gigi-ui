@@ -1,4 +1,6 @@
 /** Copies `text`; `false` when this window may not use the clipboard. */
+import { tr } from "../i18n/index.js";
+
 export async function copyText(text: string): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(text);
@@ -9,4 +11,4 @@ export async function copyText(text: string): Promise<boolean> {
 }
 
 /** Shown when {@link copyText} could not copy. */
-export const NO_CLIPBOARD = "The clipboard is not available here. Select the text and copy it.";
+export const noClipboard = (): string => tr("The clipboard is not available here. Select the text and copy it.");

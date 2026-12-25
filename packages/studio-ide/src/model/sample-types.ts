@@ -3,6 +3,7 @@
  * server sends and never writes a `type` line. Pure: the connection form shows the result, the
  * edit engine writes it.
  */
+import { tr } from "../i18n/index.js";
 import type { ViewModel } from "@gembarq/ir-types/edit";
 import { applyJsonCase } from "@gembarq/runtime-core";
 import { recordFieldsOf, type RecordField } from "./complete.js";
@@ -14,13 +15,13 @@ export type ParsedSample = { readonly ok: true; readonly value: unknown } | { re
 
 /** Parses pasted JSON; the message says where it stops being JSON. */
 export function parseSample(text: string): ParsedSample {
-  if (!text.trim()) return { ok: false, message: "Paste what the server answers." };
+  if (!text.trim()) return { ok: false, message: tr("Paste what the server answers.") };
   try {
     return { ok: true, value: JSON.parse(text) };
   } catch (e) {
     const at = errorOffset(text, e);
-    if (/[“”]/.test(text)) return { ok: false, message: "This has curly quotes (“ ”). JSON needs straight ones (\")." };
-    return { ok: false, message: at === null ? "This is not complete JSON. Check the brackets and quotes at the end." : `This is not JSON: check line ${text.slice(0, at).split("\n").length}.` };
+    if (/[“”]/.test(text)) return { ok: false, message: tr("This has curly quotes (“ ”). JSON needs straight ones (\").") };
+    return { ok: false, message: at === null ? tr("This is not complete JSON. Check the brackets and quotes at the end.") : tr("This is not JSON: check line {1}.", text.slice(0, at).split("\n").length) };
   }
 }
 
@@ -154,7 +155,7 @@ export function typesFor(value: unknown, name: string, jsonCase: JsonCase, taken
 
 /** {@link typesFor} for a shape. */
 export function typesOf(shape: Shape, name: string, jsonCase: JsonCase, taken: Set<string>, known: Map<string, readonly RecordField[]>, sent = false): SampleTypes {
-  const whole = sent ? "The request" : "The answer";
+  const whole = sent ? tr("The request") : tr("The answer");
   const decls: string[] = [];
   const notes: string[] = [];
   const note = (n: string): void => {
@@ -179,19 +180,19 @@ export function typesOf(shape: Shape, name: string, jsonCase: JsonCase, taken: S
       case "text": return "String";
       case "time": return "Timestamp";
       case "unknown":
-        note(`${at} is empty in the sample, so Studio guesses it is text.`);
+        note(tr("{1} is empty in the sample, so Studio guesses it is text.", at));
         return "String";
       case "any":
-        note(`${at} holds different kinds of values, so it stays as raw JSON.`);
+        note(tr("{1} holds different kinds of values, so it stays as raw JSON.", at));
         return "Json";
       case "opt": {
         const inner = write(s.of, called, at, parent);
         return inner === "Json" ? inner : `${inner}?`;
       }
       case "list":
-        return `List<${write(s.of, singular(called), `An item of ${at === whole ? whole.toLowerCase() : at}`, parent)}>`;
+        return `List<${write(s.of, singular(called), tr("An item of {1}", at === whole ? whole.toLowerCase() : at), parent)}>`;
       case "map":
-        return `Map<String, ${write(s.of, singular(called), `An entry of ${at === whole ? whole.toLowerCase() : at}`, parent)}>`;
+        return `Map<String, ${write(s.of, singular(called), tr("An entry of {1}", at === whole ? whole.toLowerCase() : at), parent)}>`;
       case "record": {
         if (s.name) called = s.name;
         const used = new Set<string>();

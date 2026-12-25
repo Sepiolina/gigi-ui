@@ -3,6 +3,7 @@
  * picks (A-52). Pure: the file comes from the author's disk, and links to other files or servers
  * in it are never followed.
  */
+import { tr } from "../i18n/index.js";
 import type { ApiView, EditCommand, ParamSpec, ViewModel } from "@gembarq/ir-types/edit";
 import { addressWords, hasBody, METHODS, nameFromPath, nameProblem, ownName, type Method } from "./connections.js";
 import { textOf } from "./forms.js";
@@ -88,14 +89,14 @@ class SchemaReader {
   private fields = 0;
   constructor(private readonly root: Obj) {}
 
-  read(v: unknown, seen: readonly string[] = [], what = "The answer"): Shape {
+  read(v: unknown, seen: readonly string[] = [], what = tr("The answer")): Shape {
     const hit = follow(this.root, v);
     if (!hit) {
-      if (isObj(v) && v["$ref"]) this.notes.add(`${what} is described in another file, so it stays as raw JSON.`);
+      if (isObj(v) && v["$ref"]) this.notes.add(tr("{1} is described in another file, so it stays as raw JSON.", what));
       return ANY;
     }
     if (hit.refs.some((r) => seen.includes(r)) || seen.length > MAX_DEPTH) {
-      this.notes.add(`${what} contains itself, so the inner one stays as raw JSON.`);
+      this.notes.add(tr("{1} contains itself, so the inner one stays as raw JSON.", what));
       return ANY;
     }
     const s = hit.value;
@@ -116,7 +117,7 @@ class SchemaReader {
         const only = this.read(real[0], seen, what);
         return real.length < either.length ? optional(only) : only;
       }
-      this.notes.add(`${what} can have different forms, so it stays as raw JSON.`);
+      this.notes.add(tr("{1} can have different forms, so it stays as raw JSON.", what));
       return ANY;
     }
     switch (type) {
@@ -142,7 +143,7 @@ class SchemaReader {
     const fields = new Map<string, Shape>();
     for (const [key, sub] of Object.entries(obj(s["properties"]))) {
       if (++this.fields > MAX_FIELDS) {
-        this.notes.add("This request is very large. Only its first part was read.");
+        this.notes.add(tr("This request is very large. Only its first part was read."));
         break;
       }
       const shape = this.read(sub, [...seen, ""], `“${key}”`);
@@ -184,7 +185,7 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
   const notes: string[] = [];
   let cannot: string | null = null;
   const no = (why: string): void => void (cannot ??= why);
-  if (op["deprecated"] === true) notes.push("The server says not to use it any more.");
+  if (op["deprecated"] === true) notes.push(tr("The server says not to use it any more."));
 
   // The request's own parameters win over the ones of its path.
   const byKey = new Map<string, Obj>();
@@ -209,9 +210,9 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
   /** A web form: its fields become the body's record, or parts next to files. */
   function webForm(schema: Obj, files: boolean): void {
     if (!files) {
-      const s = reader.read(schema, [], "What is sent");
+      const s = reader.read(schema, [], tr("What is sent"));
       if (s.k === "record" && [...s.fields.values()].every((f) => simple(f))) [body, form] = [s, "form"];
-      else no("It sends a form in a way Studio can't read.");
+      else no(tr("It sends a form in a way Studio can't read."));
       return;
     }
     form = "multipart";
@@ -224,10 +225,10 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
       const s = follow(root, sub)?.value ?? {};
       const type = isFile(s) ? "File" : s["type"] === "array" && isFile(s["items"]) ? "List<File>" : simple(reader.read(s, [], `“${name}”`));
       if (type && name && !/["\\]/.test(name)) add(name, "part", `${type}${required.has(name) ? "" : "?"}`);
-      else if (required.has(name)) no(`It needs “${name}”, which an app can't send.`);
-      else notes.push(`“${name}” is left out: an app can't send it.`);
+      else if (required.has(name)) no(tr("It needs “{1}”, which an app can't send.", name));
+      else notes.push(tr("“{1}” is left out: an app can't send it.", name));
     }
-    if (!params.some((p) => p.place === "part")) no("It sends a form in a way Studio can't read.");
+    if (!params.some((p) => p.place === "part")) no(tr("It sends a form in a way Studio can't read."));
   }
 
   for (const p of byKey.values()) {
@@ -235,7 +236,7 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
     const name = str(p["name"]);
     const required = p["required"] === true;
     if (place === "body") {
-      body = reader.read(p["schema"], [], "What is sent");
+      body = reader.read(p["schema"], [], tr("What is sent"));
       continue;
     }
     if (place === "formData") {
@@ -255,8 +256,8 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
     const shape = place === "query" || place === "header" ? reader.read(old ? p : p["schema"], [], `“${name}”`) : null;
     const type = shape ? simple(shape) : undefined;
     if (!type || !name || /["\\]/.test(name)) {
-      if (required) no(`It needs “${name}”, which an app can't send.`);
-      else notes.push(`“${name}” is left out: an app can't send it.`);
+      if (required) no(tr("It needs “{1}”, which an app can't send.", name));
+      else notes.push(tr("“{1}” is left out: an app can't send it.", name));
       continue;
     }
     add(name, place as "query" | "header", `${type}${required ? "" : "?"}`);
@@ -264,19 +265,19 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
   for (const m of shownPath.matchAll(/\{([^}]*)\}/g)) {
     if (!params.some((p) => p.place === "path" && p.name === m[1])) {
       if (IDENT.test(m[1]!) && !nameProblem(m[1]!, new Set())) params.push({ name: m[1]!, place: "path", typeSrc: "String" });
-      else no("Its path is written in a way Studio can't read.");
+      else no(tr("Its path is written in a way Studio can't read."));
     }
   }
-  if (!shownPath.startsWith("/") || /[\s"\\?#]/.test(shownPath)) no("Its path is written in a way Studio can't read.");
+  if (!shownPath.startsWith("/") || /[\s"\\?#]/.test(shownPath)) no(tr("Its path is written in a way Studio can't read."));
 
   if (op["requestBody"] !== undefined) {
     const rb = follow(root, op["requestBody"])?.value ?? {};
     const content = obj(rb["content"]);
     const json = jsonOf(content);
     const kind = Object.keys(content).find((t) => /^(multipart\/form-data|application\/x-www-form-urlencoded)\b/i.test(t));
-    if (json) body = reader.read(json.schema, [], "What is sent");
+    if (json) body = reader.read(json.schema, [], tr("What is sent"));
     else if (kind) webForm(follow(root, obj(content[kind])["schema"])?.value ?? {}, /^multipart/i.test(kind));
-    else if (Object.keys(content).length) no("It sends something other than JSON or a form.");
+    else if (Object.keys(content).length) no(tr("It sends something other than JSON or a form."));
   }
   if (oldForm.length) {
     const required = oldForm.filter((p) => p["required"] === true).map((p) => p["name"]);
@@ -285,7 +286,7 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
   if ((body || form) && !hasBody(method)) {
     body = null;
     form = null;
-    no("It sends data in a way an app can't.");
+    no(tr("It sends data in a way an app can't."));
   }
 
   const responses = obj(op["responses"]);
@@ -297,7 +298,7 @@ function operation(root: Obj, path: string, method: Method, op: Obj, shared: rea
     const content = obj(res["content"]);
     const json = jsonOf(content);
     if (json) answer = json.schema === undefined ? ANY : reader.read(json.schema);
-    else if (Object.keys(content).length) no("It does not answer with JSON.");
+    else if (Object.keys(content).length) no(tr("It does not answer with JSON."));
   }
 
   const wanted = snakeName(str(op["operationId"]).replace(/^.*[./]/, ""));
@@ -332,17 +333,17 @@ function baseOf(root: Obj, old: boolean): string {
 
 /** Reads the text of an OpenAPI file. */
 export function parseOpenApi(text: string): ParsedDescription {
-  if (text.length > MAX_TEXT) return { ok: false, message: "This file is too large." };
+  if (text.length > MAX_TEXT) return { ok: false, message: tr("This file is too large.") };
   let root: unknown;
   try {
     root = JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch {
-    if (/^\s*(#.*\n\s*)*["']?(openapi|swagger)["']?\s*:/m.test(text)) return { ok: false, message: "This file is YAML. Studio reads the JSON version: most servers offer both, often at /openapi.json or /swagger/v1/swagger.json." };
-    return { ok: false, message: "This is not a JSON file." };
+    if (/^\s*(#.*\n\s*)*["']?(openapi|swagger)["']?\s*:/m.test(text)) return { ok: false, message: tr("This file is YAML. Studio reads the JSON version: most servers offer both, often at /openapi.json or /swagger/v1/swagger.json.") };
+    return { ok: false, message: tr("This is not a JSON file.") };
   }
-  if (!isObj(root)) return { ok: false, message: "This is not an OpenAPI file." };
+  if (!isObj(root)) return { ok: false, message: tr("This is not an OpenAPI file.") };
   const old = str(root["swagger"]).startsWith("2");
-  if (!old && !str(root["openapi"]).startsWith("3")) return { ok: false, message: "This is JSON, but not an OpenAPI file. It has no “openapi” or “swagger” version." };
+  if (!old && !str(root["openapi"]).startsWith("3")) return { ok: false, message: tr("This is JSON, but not an OpenAPI file. It has no “openapi” or “swagger” version.") };
   const operations: ApiOperation[] = [];
   for (const [path, item] of Object.entries(obj(root["paths"]))) {
     const at = follow(root, item)?.value ?? {};
@@ -351,7 +352,7 @@ export function parseOpenApi(text: string): ParsedDescription {
       if (isObj(op) && operations.length < MAX_OPERATIONS) operations.push(operation(root, path, m.id, op, list(at["parameters"]), old));
     }
   }
-  if (!operations.length) return { ok: false, message: "This file describes no requests." };
+  if (!operations.length) return { ok: false, message: tr("This file describes no requests.") };
   return { ok: true, api: { title: str(obj(root["info"])["title"]), base: baseOf(root, old), operations } };
 }
 

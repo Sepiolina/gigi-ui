@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type { HttpRequestSpec } from "@gembarq/host-bridge";
 import type { IrWidget } from "@gembarq/ir-types";
 import { formatValue, isBuiltinEnumValue, isFileValue, type OutsideInput, type RuntimeValue } from "@gembarq/runtime-core";
@@ -284,7 +285,7 @@ export class TestRecorder {
       case "dropped":
         return this.act({ drop_files: (Array.isArray(value) ? value : []).filter(isFileValue).map((f) => f.handle.name) });
       default:
-        this.note = `“${event}” cannot be repeated by a test, so it was left out.`;
+        this.note = tr("“{1}” cannot be repeated by a test, so it was left out.", event);
         this.changed();
     }
   }
@@ -321,7 +322,7 @@ export class TestRecorder {
     if (step === "nothing") return go();
     const before = { steps: this.steps, lastAt: this.lastAt };
     if (step === null) {
-      this.note = "A test cannot repeat that, so it was left out of the recording.";
+      this.note = tr("A test cannot repeat that, so it was left out of the recording.");
     } else {
       if (cmd.kind === "scan") this.entered.add(cmd.code);
       this.act(step);

@@ -2,6 +2,7 @@
  * How large a piece is on small and large screens (A-58), as choices in plain words: its width for
  * each group of screens, and a height that follows the window. Pure: no DOM.
  */
+import { texts, tr } from "../i18n/index.js";
 import type { WidgetView } from "@gembarq/ir-types/edit";
 import { effectiveSpan, SPAN_FROM, type SpanValue } from "./canvas.js";
 import type { PropChange } from "./set-props.js";
@@ -23,22 +24,22 @@ export interface HeightChoice {
   readonly share: number | null;
 }
 
-const FOLLOWING: readonly HeightChoice[] = [
+const FOLLOWING: readonly HeightChoice[] = texts(["label", "hint"], [
   { id: "fill", label: "Fill", hint: "Takes what is left of the window, on every screen", share: null },
   { id: "small", label: "Third", hint: "A third of the window", share: 1 / 3 },
   { id: "medium", label: "Half", hint: "Half of the window", share: 1 / 2 },
   { id: "large", label: "Most", hint: "Three quarters of the window", share: 3 / 4 },
   { id: "giant", label: "Whole", hint: "As tall as the window", share: 1 },
-];
+]);
 
 /** What a piece does when no height is chosen. A PDF viewer fills the window then. */
-const OWN: Readonly<Record<string, string>> = {
+const OWN: Readonly<Record<string, string>> = texts("all", {
   DataTable: "About nine rows, longer lists scroll",
   LogView: "About twelve lines, longer logs scroll",
   FileList: "About five files, longer lists scroll",
   FileView: "About twelve lines, longer files scroll",
   Image: "As tall as the picture",
-};
+});
 
 /** Pieces whose height can be chosen, or dragged on the canvas. */
 export const TALL_PIECES: ReadonlySet<string> = new Set(["PdfView", ...Object.keys(OWN)]);
@@ -46,7 +47,7 @@ export const TALL_PIECES: ReadonlySet<string> = new Set(["PdfView", ...Object.ke
 /** The heights a piece can have, for the buttons. */
 export function heightChoices(kind: string): readonly HeightChoice[] {
   const own = OWN[kind];
-  return own ? [{ id: "own", label: "Normal", hint: own, share: null }, ...FOLLOWING] : FOLLOWING;
+  return own ? [{ id: "own", label: tr("Normal"), hint: own, share: null }, ...FOLLOWING] : FOLLOWING;
 }
 
 /** Lowest and highest fixed height that can be set by dragging or typing, in pixels. */
@@ -99,11 +100,11 @@ export interface ScreenGroup {
 }
 
 /** The three groups of screens a width can be set for, as `span: { sm, md, lg }` has them. */
-export const SCREEN_GROUPS: readonly ScreenGroup[] = [
+export const SCREEN_GROUPS: readonly ScreenGroup[] = texts(["label", "hint"], [
   { key: "sm", label: "Small", hint: "Narrower than 1024, such as 800 × 600" },
   { key: "md", label: "Medium", hint: "1024 wide, such as 1024 × 768, and upright screens" },
   { key: "lg", label: "Large", hint: "1280 wide and more" },
-];
+]);
 
 /** The group a window of this width is in. */
 export function screenGroup(width: number): ScreenGroup["key"] {
@@ -119,12 +120,12 @@ export interface WidthChoice {
 /** Widths that come out even in a grid with `cols` columns. */
 export function widthChoices(cols: number): readonly WidthChoice[] {
   const parts: readonly [string, string, number][] = [
-    ["¼", "A quarter", 1 / 4],
-    ["⅓", "A third", 1 / 3],
-    ["½", "Half", 1 / 2],
-    ["⅔", "Two thirds", 2 / 3],
-    ["¾", "Three quarters", 3 / 4],
-    ["All", "The whole width", 1],
+    ["¼", tr("A quarter"), 1 / 4],
+    ["⅓", tr("A third"), 1 / 3],
+    ["½", tr("Half"), 1 / 2],
+    ["⅔", tr("Two thirds"), 2 / 3],
+    ["¾", tr("Three quarters"), 3 / 4],
+    [tr("All"), tr("The whole width"), 1],
   ];
   return parts.map(([label, name, f]) => ({ label, name, cols: Math.round(cols * f * 1000) / 1000 })).filter((c) => Number.isInteger(c.cols));
 }

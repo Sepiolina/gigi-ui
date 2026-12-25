@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { edgePath, labelSvg, shapePath, type DiagramLayout, type PlacedNode } from "../model/diagram-layout.js";
 
   /**
@@ -25,27 +26,27 @@
   let { layout, title, zoom, selected, folded, groups, problems, onSelect, onOpen, onToggle, onZoom, viewport = $bindable() }: Props = $props();
   const uid = $props.id();
 
-  const SHAPE_WORDS: Record<string, string> = {
-    start: "Start",
-    end: "End",
-    screen: "Screen",
-    event: "Trigger",
-    move: "Trigger",
-    action: "Action",
-    call: "API call",
-    decision: "Decision",
-    loop: "Loop",
-    goto: "Go to screen",
-    state: "State",
-    field: "Input",
-    note: "Note",
-  };
+  const SHAPE_WORDS: Record<string, string> = $derived({
+    start: tr("Start"),
+    end: tr("End"),
+    screen: tr("Screen"),
+    event: tr("Trigger"),
+    move: tr("Trigger"),
+    action: tr("Action"),
+    call: tr("API call"),
+    decision: tr("Decision"),
+    loop: tr("Loop"),
+    goto: tr("Go to screen"),
+    state: tr("State"),
+    field: tr("Input"),
+    note: tr("Note"),
+  });
 
   function nodeLabel(n: PlacedNode): string {
     const parts = [`${SHAPE_WORDS[n.shape] ?? n.shape}: ${n.label}`];
     const p = problems.get(n.id);
-    if (p) parts.push(p === "error" ? "has an error" : "has a warning");
-    if (folded.has(n.id)) parts.push(`${n.hidden} steps folded`);
+    if (p) parts.push(p === "error" ? tr("has an error") : tr("has a warning"));
+    if (folded.has(n.id)) parts.push(tr("{1} steps folded", n.hidden));
     return parts.join(", ");
   }
 
@@ -165,14 +166,14 @@
           transform="translate({n.x + n.w - (isFolded ? 22 : 9)} {n.y - 9})"
           role="button"
           tabindex="-1"
-          aria-label={isFolded ? `Unfold ${n.label} (${n.hidden} steps)` : `Fold ${n.label}`}
+          aria-label={isFolded ? tr("Unfold {1} ({2} steps)", n.label, n.hidden) : tr("Fold {1}", n.label)}
           onclick={(e) => {
             e.stopPropagation();
             onToggle(n.id);
           }}
           onkeydown={() => {}}
         >
-          <title>{isFolded ? `Unfold (${n.hidden} steps hidden)` : "Fold the steps inside"}</title>
+          <title>{isFolded ? tr("Unfold ({1} steps hidden)", n.hidden) : tr("Fold the steps inside")}</title>
           {#if isFolded}
             <rect width="31" height="18" rx="9" />
             <text x="15.5" y="12.5">+{n.hidden}</text>

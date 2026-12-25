@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { tick } from "svelte";
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import { nameWords } from "../model/catalog.js";
@@ -103,7 +104,7 @@
     <SuggestInput
       bind:value={() => draft, (v) => { draft = v; onChange(v.trim() || BLANK); }}
       {label}
-      placeholder="Pick or type a value"
+      placeholder={tr("Pick or type a value")}
       openOnFocus
       suggest={(d, at) => suggestValue(view, place, bare, d, at)}
       {onEnter}
@@ -117,28 +118,28 @@
     </span>
   {:else if choices}
     <select aria-label={label} value={blank ? "" : src} onchange={(e) => onChange(e.currentTarget.value)}>
-      <option value="" disabled>Choose…</option>
+      <option value="" disabled>{tr("Choose…")}</option>
       {#each choices as c (c.src)}<option value={c.src}>{c.label}</option>{/each}
     </select>
   {:else if bare === "String"}
-    <input class="text" type="text" bind:this={textEl} aria-label={label} placeholder={hint ?? "Type the words"} value={text} oninput={(e) => onChange(textSource(e.currentTarget.value))} onkeydown={onKey} />
+    <input class="text" type="text" bind:this={textEl} aria-label={label} placeholder={hint ?? tr("Type the words")} value={text} oninput={(e) => onChange(textSource(e.currentTarget.value))} onkeydown={onKey} />
   {:else if bare === "Pattern"}
-    <input class="text mono-input" type="text" spellcheck="false" aria-label={label} placeholder={hint ?? "Type a pattern"} value={pattern} aria-invalid={patternTrouble(pattern, "whole") !== null} oninput={(e) => onChange(e.currentTarget.value === "" ? BLANK : patternSource(e.currentTarget.value))} onkeydown={onKey} />
-    <button type="button" class="btn small" onclick={() => (patternOpen = true)}>Build and try…</button>
+    <input class="text mono-input" type="text" spellcheck="false" aria-label={label} placeholder={hint ?? tr("Type a pattern")} value={pattern} aria-invalid={patternTrouble(pattern, "whole") !== null} oninput={(e) => onChange(e.currentTarget.value === "" ? BLANK : patternSource(e.currentTarget.value))} onkeydown={onKey} />
+    <button type="button" class="btn small" onclick={() => (patternOpen = true)}>{tr("Build and try…")}</button>
     {#if patternTrouble(pattern, "whole")}<span class="error" role="alert">{patternTrouble(pattern, "whole")}</span>{/if}
   {:else if bare === "List<String>"}
-    <input class="text" type="text" aria-label={label} placeholder={hint ?? "Words with commas between them"} value={words} oninput={(e) => { words = e.currentTarget.value; onChange(wordsSource(words)); }} onkeydown={onKey} />
+    <input class="text" type="text" aria-label={label} placeholder={hint ?? tr("Words with commas between them")} value={words} oninput={(e) => { words = e.currentTarget.value; onChange(wordsSource(words)); }} onkeydown={onKey} />
   {:else if bare === "Duration"}
     <input class="num" type="text" inputmode="numeric" aria-label={label} placeholder="2" value={time?.n ?? ""} oninput={(e) => {
       const n = e.currentTarget.value.replace(/\D/g, "");
       e.currentTarget.value = n;
       onChange(n ? `${n}${time?.unit ?? unit}` : BLANK);
     }} onkeydown={onKey} />
-    <select aria-label="Unit" value={time?.unit ?? unit} onchange={(e) => {
+    <select aria-label={tr("Unit")} value={time?.unit ?? unit} onchange={(e) => {
       unit = e.currentTarget.value as TimeUnit;
       if (time) onChange(`${time.n}${unit}`);
     }}>
-      <option value="ms">milliseconds</option><option value="s">seconds</option><option value="m">minutes</option><option value="h">hours</option>
+      <option value="ms">{tr("milliseconds")}</option><option value="s">{tr("seconds")}</option><option value="m">{tr("minutes")}</option><option value="h">{tr("hours")}</option>
     </select>
   {:else}
     <input class="num" type="text" inputmode="decimal" aria-label={label} placeholder="0" value={blank ? "" : src} oninput={(e) => {
@@ -150,13 +151,13 @@
   {#if !fixed && (canSimple || onNew)}
     <span class="value-tools">
       {#if !asCode && bare === "String" && inserts.length}
-        <select class="insert" aria-label="Put a value into the words" value="" onchange={(e) => { insertValue(e.currentTarget.value); e.currentTarget.value = ""; }}>
-          <option value="">+ Add a value…</option>
+        <select class="insert" aria-label={tr("Put a value into the words")} value="" onchange={(e) => { insertValue(e.currentTarget.value); e.currentTarget.value = ""; }}>
+          <option value="">{tr("+ Add a value…")}</option>
           {#each inserts as v (v.src)}<option value={v.src}>{v.label}</option>{/each}
         </select>
       {/if}
-      {#if canSimple}<button type="button" class="link" onclick={toggle}>{asCode ? (choices ? "Choose from the list" : "Type it myself") : "Pick a value"}</button>{/if}
-      {#if asCode && onNew}<button type="button" class="link" onclick={onNew}>Make a new field…</button>{/if}
+      {#if canSimple}<button type="button" class="link" onclick={toggle}>{asCode ? (choices ? tr("Choose from the list") : tr("Type it myself")) : tr("Pick a value")}</button>{/if}
+      {#if asCode && onNew}<button type="button" class="link" onclick={onNew}>{tr("Make a new field…")}</button>{/if}
     </span>
   {/if}
 </span>

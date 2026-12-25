@@ -4,12 +4,15 @@
  * station or type already in the app. Templates use only station-scoped behaviors, so they
  * work in any app without changes to its header.
  */
+import { texts } from "../i18n/index.js";
 import type { ViewModel } from "@gembarq/ir-types/edit";
 
 export interface ScreenTemplate {
   readonly id: "counter" | "sign_in" | "scan_confirm" | "list_detail" | "log_files";
   readonly title: string;
   readonly blurb: string;
+  /** What a new app that starts with this screen is called, the same in every language of Studio. */
+  readonly app: string;
   /** Station name to start from (`SignIn`, then `SignIn2`, …). */
   readonly station: string;
   /** Record type the template declares, if any. */
@@ -18,11 +21,12 @@ export interface ScreenTemplate {
   readonly source: string;
 }
 
-export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
+export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = texts(["title", "blurb"], [
   {
     id: "counter",
     title: "Counter",
     blurb: "Press a button, a number goes up",
+    app: "Counter",
     station: "Counter",
     source: `station $S {
   title = "Counter"
@@ -56,6 +60,7 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
     id: "sign_in",
     title: "Sign in",
     blurb: "Badge number, then PIN, one after the other",
+    app: "Sign in",
     station: "SignIn",
     source: `station $S {
   title = "Sign in"
@@ -93,6 +98,7 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
     id: "scan_confirm",
     title: "Scan and confirm",
     blurb: "Scan a barcode, then press Confirm",
+    app: "Scan and confirm",
     station: "Scan",
     source: `station $S {
   title = "Scan and confirm"
@@ -133,6 +139,7 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = [
     id: "list_detail",
     title: "List and details",
     blurb: "Pick a row to see more about it",
+    app: "List and details",
     station: "Items",
     type: "Item",
     source: `type $T = { id: String, name: String, qty: Int }
@@ -183,6 +190,7 @@ station $S {
     id: "log_files",
     title: "Log files",
     blurb: "Find a log in a folder on the PC and look inside it",
+    app: "Log files",
     station: "LogFiles",
     source: `station $S {
   title = "Log files"
@@ -226,7 +234,7 @@ station $S {
 }
 `,
   },
-];
+]);
 
 /** `base`, or `base2`, `base3`, … whichever is not in `taken`. */
 export function freeName(base: string, taken: ReadonlySet<string>): string {

@@ -2599,17 +2599,15 @@ impl<'a> TypeChecker<'a> {
         };
         if args.len() != f.args.len() {
             let names: Vec<&str> = f.args.iter().map(|a| a.name.as_str()).collect();
-            let values = if names.len() == 1 { "value" } else { "values" };
-            self.diagnostics.push(Diagnostic::error(
-                DiagnosticCode::E2003,
-                range,
-                format!(
-                    "'{fname}' takes {} {values}: {fname}({}), found {}",
-                    names.len(),
-                    names.join(", "),
-                    args.len()
-                ),
-            ));
+            let (count, list, found) = (names.len(), names.join(", "), args.len());
+            // Two whole sentences, because Studio translates them.
+            let message = if count == 1 {
+                format!("'{fname}' takes 1 value: {fname}({list}), found {found}")
+            } else {
+                format!("'{fname}' takes {count} values: {fname}({list}), found {found}")
+            };
+            self.diagnostics
+                .push(Diagnostic::error(DiagnosticCode::E2003, range, message));
         }
         for (i, &a) in args.iter().enumerate() {
             let want = f.args.get(i).map(|p| match p.ty.as_str() {

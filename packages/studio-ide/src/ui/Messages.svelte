@@ -3,6 +3,7 @@
    * What Studio has to say (A-63): cards that float over the work, so nothing under them moves.
    * Questions and errors stay until answered; good news leaves by itself.
    */
+  import { tr } from "../i18n/index.js";
   import type { Snippet } from "svelte";
   import Icon from "./Icon.svelte";
   import { stayMs, type Message } from "./messages.js";
@@ -49,8 +50,8 @@
   {#if lockShown}
     <div class="message danger" role="status" transition:rise>
       <Icon name="error" />
-      <span class="message-text">Text has errors — fix to resume visual editing.</span>
-      {#if errorLine !== null}<button class="btn small" onclick={onGoToError}>Go to line {errorLine}</button>{/if}
+      <span class="message-text">{tr("Text has errors — fix to resume visual editing.")}</span>
+      {#if errorLine !== null}<button class="btn small" onclick={onGoToError}>{tr("Go to line {1}", errorLine)}</button>{/if}
     </div>
   {/if}
   {#if notice}
@@ -64,8 +65,8 @@
     >
       <Icon name={notice.kind === "error" ? "error" : "check"} />
       <span class="message-text">{notice.text}</span>
-      {#if notice.undo}<button class="btn small" onclick={() => (notice?.undo?.(), onDismiss())}>Undo</button>{/if}
-      <button class="icon-btn small" aria-label="Dismiss" title="Dismiss" onclick={onDismiss}><Icon name="close" size={14} /></button>
+      {#if notice.undo}<button class="btn small" onclick={() => (notice?.undo?.(), onDismiss())}>{tr("Undo")}</button>{/if}
+      <button class="icon-btn small" aria-label={tr("Dismiss")} title={tr("Dismiss")} onclick={onDismiss}><Icon name="close" size={14} /></button>
     </div>
   {/if}
 </div>

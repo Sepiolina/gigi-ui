@@ -162,5 +162,7 @@ export class FakeEngine implements EngineClient {
     return undefined;
   }
 
+  async setTexts() {}
+
   dispose(): void {}
 }

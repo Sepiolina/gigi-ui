@@ -4,6 +4,7 @@
  * the diagnostic's start. The canvas and the sheet put a red dot there; the outline shows counts
  * per station.
  */
+import { tr } from "../i18n/index.js";
 import type { DiagnosticView, Span, StmtView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 
 export interface ProblemCount {
@@ -98,9 +99,9 @@ export function placeProblems(view: ViewModel, diagnostics: readonly DiagnosticV
 /** `2 errors, 1 warning` (for labels and tooltips). */
 export function countLabel(c: ProblemCount): string {
   const parts: string[] = [];
-  if (c.errors) parts.push(`${c.errors} error${c.errors === 1 ? "" : "s"}`);
-  if (c.warnings) parts.push(`${c.warnings} warning${c.warnings === 1 ? "" : "s"}`);
-  return parts.join(", ") || "No problems";
+  if (c.errors) parts.push(c.errors === 1 ? tr("1 error") : tr("{1} errors", c.errors));
+  if (c.warnings) parts.push(c.warnings === 1 ? tr("1 warning") : tr("{1} warnings", c.warnings));
+  return parts.join(", ") || tr("No problems");
 }
 
 export function countOf(list: readonly DiagnosticView[]): ProblemCount {

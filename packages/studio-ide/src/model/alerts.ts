@@ -3,6 +3,7 @@
  * puts it in words, and gives it a fill-in form. The form keeps an `ask`'s buttons and the rows
  * under it together: renaming a button renames its row. Pure: no DOM.
  */
+import { listTexts, texts, tr, trParts } from "../i18n/index.js";
 import type { BranchView } from "@gembarq/ir-types/edit";
 import { nameWords, valueWords, type PickItem, type WordPart } from "./catalog.js";
 import { BLANK, splitArgs, textOf, type Form, type FormOption, type FormPart } from "./forms.js";
@@ -55,38 +56,35 @@ export function alertButtons(call: AlertCall): string[] | null {
   return call.action === "ask" ? items(call.args[2]) : null;
 }
 
-const said = (src: string | undefined): string => (src === undefined ? "" : (textOf(src) ?? valueWords(src)));
+const spoken = (src: string | undefined): string => (src === undefined ? "" : (textOf(src) ?? valueWords(src)));
 
 /** What is on the screen while the event waits, for the row of an `ask`. */
 export function alertMessage(call: AlertCall): string {
-  return said(call.args[1]);
+  return spoken(call.args[1]);
 }
+
+const ALERT_WORDS: Readonly<Record<AlertAction, string>> = {
+  show: "Show the popup {1}",
+  ask: "Ask {1}",
+  hold: "Alert {1} and wait until the button is held",
+  unlock: "Alert {1} and wait for a code",
+};
+listTexts(Object.values(ALERT_WORDS).flatMap((w) => [w, `${w}, kept as “{2}”`]));
 
 /** A popup in words: `Show the popup “Done”`, `Ask “Scrap this part?”`. */
 export function alertParts(src: string): WordPart[] | null {
   const call = alertCall(src);
   if (!call) return null;
-  const words: Record<AlertAction, [string, string]> = {
-    show: ["Show the popup ", ""],
-    ask: ["Ask ", ""],
-    hold: ["Alert ", " and wait until the button is held"],
-    unlock: ["Alert ", " and wait for a code"],
-  };
-  const [before, after] = words[call.action];
+  const title = `“${spoken(call.args[0])}”`;
   const name = /^let\s+(\w+)/.exec(call.lead)?.[1];
-  const kept = name ? `${after}, kept as “${nameWords(name)}”` : after;
-  return [
-    { text: before, value: false },
-    { text: `“${said(call.args[0])}”`, value: true },
-    ...(kept ? [{ text: kept, value: false }] : []),
-  ];
+  return name ? trParts(`${ALERT_WORDS[call.action]}, kept as “{2}”`, [title], [nameWords(name)]) : trParts(ALERT_WORDS[call.action], [title]);
 }
 
 /** A row under an `ask` in words, or `null` when `head` asks nothing with buttons. */
 export function buttonWords(head: string, pattern: string): string | null {
   if (alertCall(head)?.action !== "ask") return null;
   const text = textOf(pattern.trim());
-  return text !== null ? `If “${text}” is pressed` : pattern.trim() === "_" ? "If any other button is pressed" : null;
+  return text !== null ? tr("If “{1}” is pressed", text) : pattern.trim() === "_" ? tr("If any other button is pressed") : null;
 }
 
 /** The buttons of the `ask` in `head` that have no row in `arms` yet. */
@@ -97,31 +95,29 @@ export function openButtons(head: string, arms: readonly BranchView[]): { patter
   return (alertButtons(call) ?? []).filter((b) => textOf(b) !== null && !have.has(b)).map((b) => ({ pattern: b, label: buttonWords(head, b)! }));
 }
 
-const GROUP = "Messages and sounds";
-
 /** The popups the action list offers. */
 export function alertChoices(): PickItem[] {
   return [
-    { label: "Show a popup with an OK button", src: 'await alert.show("…", "")', group: GROUP, needsInput: true },
-    { label: "Ask with a popup and buttons", src: 'match await alert.ask("…", "", ["Yes", "No"]) {\n  "Yes" => {}\n  "No" => {}\n}', group: GROUP, needsInput: true },
-    { label: "Show an alert that is hard to close", src: 'await alert.hold("…", "", "I have seen this")', group: GROUP, needsInput: true },
-    { label: "Show an alert that needs a code", src: 'await alert.unlock("…", "", ["…"])', group: GROUP, needsInput: true },
+    { label: tr("Show a popup with an OK button"), src: 'await alert.show("…", "")', group: tr("Messages and sounds"), needsInput: true },
+    { label: tr("Ask with a popup and buttons"), src: 'match await alert.ask("…", "", ["Yes", "No"]) {\n  "Yes" => {}\n  "No" => {}\n}', group: tr("Messages and sounds"), needsInput: true },
+    { label: tr("Show an alert that is hard to close"), src: 'await alert.hold("…", "", "I have seen this")', group: tr("Messages and sounds"), needsInput: true },
+    { label: tr("Show an alert that needs a code"), src: 'await alert.unlock("…", "", ["…"])', group: tr("Messages and sounds"), needsInput: true },
   ];
 }
 
 // ---- the form ------------------------------------------------------------------------------
 
-const CLOSES: readonly FormOption[] = [
+const CLOSES: readonly FormOption[] = texts(["label"], [
   { src: "show", label: "closes with one press on OK" },
   { src: "hold", label: "closes when a button is held for 3 seconds" },
   { src: "unlock", label: "closes with a code" },
-];
-const COUNTS: readonly FormOption[] = [
+]);
+const COUNTS: readonly FormOption[] = texts(["label"], [
   { src: "1", label: "1 button" },
   { src: "2", label: "2 buttons" },
   { src: "3", label: "3 buttons" },
-];
-const TONES: readonly FormOption[] = [
+]);
+const TONES: readonly FormOption[] = texts(["label"], [
   { src: "Tone.Info", label: "blue (information)" },
   { src: "Tone.Success", label: "green (good news)" },
   { src: "Tone.Warn", label: "yellow (a warning)" },
@@ -131,7 +127,7 @@ const TONES: readonly FormOption[] = [
   { src: "Tone.Violet", label: "violet" },
   { src: "Tone.Pink", label: "pink" },
   { src: "Tone.Orange", label: "orange" },
-];
+]);
 const DEFAULT_TONE: Readonly<Record<AlertAction, string>> = { show: "Tone.Info", ask: "Tone.Info", hold: "Tone.Danger", unlock: "Tone.Danger" };
 const TONE_AT: Readonly<Record<AlertAction, number>> = { show: 2, ask: 3, hold: 3, unlock: 3 };
 
@@ -233,14 +229,14 @@ function askForm(call: AlertCall): Form | null {
   const twice = buttons.some((b, i) => b !== BLANK && buttons.indexOf(b) !== i);
   return {
     parts: [
-      text("Ask with a popup and"),
-      choice("count", "How many buttons", COUNTS, String(buttons.length)),
-      text("in"),
-      choice("tone", "Colour", TONES, tone),
-      value("title", "Title", "String", title),
-      value("message", "Message (can stay empty)", "String", message),
-      ...buttons.map((b, i) => value(`button${i}`, `Button ${i + 1}`, "String", b, true)),
-      ...(twice ? [text("Two buttons say the same. Give each its own words.")] : []),
+      text(tr("Ask with a popup and")),
+      choice("count", tr("How many buttons"), COUNTS, String(buttons.length)),
+      text(tr("in")),
+      choice("tone", tr("Colour"), TONES, tone),
+      value("title", tr("Title"), "String", title),
+      value("message", tr("Message (can stay empty)"), "String", message),
+      ...buttons.map((b, i) => value(`button${i}`, tr("Button {1}", i + 1), "String", b, true)),
+      ...(twice ? [text(tr("Two buttons say the same. Give each its own words."))] : []),
     ],
     with: (id, x) => {
       if (id === "count") {
@@ -282,14 +278,14 @@ export function alertForm(src: string): Form | null {
   };
   return {
     parts: [
-      text("Show a popup that"),
-      choice("action", "How it closes", CLOSES, action),
-      text("in"),
-      choice("tone", "Colour", TONES, tone),
-      value("title", "Title", "String", title),
-      value("message", "Message (can stay empty)", "String", message),
-      ...(action === "hold" ? [value("how", "Words on the button", "String", how!, true)] : []),
-      ...(action === "unlock" ? [value("how", one ? "Code that closes it" : "Codes that close it", one ? "String" : "List<String>", how!)] : []),
+      text(tr("Show a popup that")),
+      choice("action", tr("How it closes"), CLOSES, action),
+      text(tr("in")),
+      choice("tone", tr("Colour"), TONES, tone),
+      value("title", tr("Title"), "String", title),
+      value("message", tr("Message (can stay empty)"), "String", message),
+      ...(action === "hold" ? [value("how", tr("Words on the button"), "String", how!, true)] : []),
+      ...(action === "unlock" ? [value("how", one ? tr("Code that closes it") : tr("Codes that close it"), one ? "String" : "List<String>", how!)] : []),
     ],
     with: (id, x) => {
       if (id === "message") return write({ message: x === BLANK ? '""' : x });

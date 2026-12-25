@@ -3,6 +3,7 @@
  * takes the author there, and may tick itself off when the app shows the step is done. Authors
  * can also tick a step by hand. Pure data and checks; `ui/GuidePanel.svelte` shows them.
  */
+import { texts } from "../i18n/index.js";
 import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { eachWidget } from "./catalog.js";
 import { openTexts } from "./languages.js";
@@ -84,7 +85,7 @@ const hasBehavior = (v: ViewModel | null, kind: string): boolean =>
 const LAYOUT_TAB = '[data-tour="tab-layout"]';
 const buttons = (v: ViewModel | null): WidgetView[] => (v ? v.stations.flatMap((s) => eachWidget(s.widgets).filter((w) => w.kind === "Button")) : []);
 
-export const GUIDES: readonly Guide[] = [
+export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label", "text"], [
   {
     id: "first_app",
     title: "Make your first app",
@@ -605,7 +606,7 @@ export const GUIDES: readonly Guide[] = [
       },
     ],
   },
-];
+]);
 
 export function guideById(id: string): Guide | undefined {
   return GUIDES.find((g) => g.id === id);

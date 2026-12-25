@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { onMount } from "svelte";
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import type { FieldPlace, PlaceScope } from "../model/complete.js";
@@ -63,7 +64,7 @@
             {#each g.list as o (o.src)}<option value={o.src}>{o.label}</option>{/each}
           {/if}
         {/each}
-        {#if canMake(p.id)}<option value={NEW}>+ Make a new field…</option>{/if}
+        {#if canMake(p.id)}<option value={NEW}>{tr("+ Make a new field…")}</option>{/if}
       </select>
     {:else}
       {#key p.ty}

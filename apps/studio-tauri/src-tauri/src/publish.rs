@@ -211,10 +211,12 @@ fn run(
         .filter(|d| d.severity == gembarq_sema::Severity::Warning)
         .count();
     let (Some(ir), Some(canonical)) = (res.ir.as_ref(), res.canonical_json.as_deref()) else {
-        return Err(format!(
-            "The app does not compile ({errors} error{}).",
-            if errors == 1 { "" } else { "s" }
-        ));
+        // Two whole sentences, because Studio translates them.
+        return Err(if errors == 1 {
+            "The app does not compile (1 error).".into()
+        } else {
+            format!("The app does not compile ({errors} errors).")
+        });
     };
 
     let highest = highest_sequence(dir, &req.name)?;

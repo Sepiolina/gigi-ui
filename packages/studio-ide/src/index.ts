@@ -23,6 +23,7 @@ export { createTextView, describeSymbol, type TextView, type TextViewOptions } f
 export { semanticHighlighting, setSemanticTokens, tokenRanges, type TokenRange } from "./editor/semantic.js";
 export { toLintDiagnostics } from "./editor/diagnostics.js";
 export { keepsOwnMenu } from "./ui/context-menu.js";
+export { texts, tr } from "./i18n/index.js";
 export { ancestorKeys, buildOutline, indexView, selectionAt, type OutlineItem, type Selection } from "./model/outline.js";
 export {
   BREAKPOINTS,

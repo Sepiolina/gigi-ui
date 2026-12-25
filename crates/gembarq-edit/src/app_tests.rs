@@ -5,12 +5,12 @@
 //! generated docs all use the steps as they come out of [`read_tests`].
 
 use std::collections::BTreeSet;
-use std::fmt::Write as _;
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
+use crate::say::{self, say, text};
 use crate::words::{name_words, subject_words};
 
 /// What a step does or checks. The key it has in the file is its name here.
@@ -543,56 +543,68 @@ fn answer(o: &Map<String, Value>) -> Result<Value, String> {
 /// `Save` → `"Save"`, `#save_btn` → `save btn`; the second of two → `"Save" (number 2)`.
 fn target_words(s: &TestStep) -> String {
     let t = s.target.as_deref().unwrap_or_default();
-    let mut out = match t.strip_prefix('#') {
+    let out = match t.strip_prefix('#') {
         Some(name) => name_words(name),
         None => format!("\"{t}\""),
     };
-    if let Some(n) = s.nth.filter(|n| *n > 1) {
-        let _ = write!(out, " (number {n})");
+    match s.nth.filter(|n| *n > 1) {
+        Some(n) => say!("{1} (number {2})", out, n.to_string()),
+        None => out,
     }
-    out
 }
 
 fn value_text(v: &Value) -> String {
     match v {
-        Value::Null => "empty".into(),
-        Value::Bool(true) => "yes".into(),
-        Value::Bool(false) => "no".into(),
+        Value::Null => say!("empty"),
+        Value::Bool(true) => say!("yes"),
+        Value::Bool(false) => say!("no"),
         Value::String(s) => format!("\"{s}\""),
         other => other.to_string(),
     }
 }
 
 fn time_words(ms: u32) -> String {
-    let (n, unit) = match ms {
-        m if m % 60_000 == 0 && m > 0 => (m / 60_000, "minute"),
-        m if m % 1_000 == 0 && m > 0 => (m / 1_000, "second"),
-        m => (m, "millisecond"),
+    let (n, one, many) = match ms {
+        m if m % 60_000 == 0 && m > 0 => (m / 60_000, text!("1 minute"), text!("{1} minutes")),
+        m if m % 1_000 == 0 && m > 0 => (m / 1_000, text!("1 second"), text!("{1} seconds")),
+        m => (m, text!("1 millisecond"), text!("{1} milliseconds")),
     };
-    format!("{n} {unit}{}", if n == 1 { "" } else { "s" })
+    say::fill(if n == 1 { one } else { many }, &[&n.to_string()])
 }
 
 fn step_words(s: &TestStep) -> String {
     let target = target_words(s);
     let name = s.target.as_deref().unwrap_or_default();
     let text = s.text.as_deref().unwrap_or_default();
-    let place = if s.target.is_some() {
-        format!(" in {target}")
-    } else {
-        String::new()
+    // `Pick the row with "A12"`, or `… in "Orders"` where the step says where.
+    let in_place = |anywhere: &str, there: &str| {
+        if s.target.is_some() {
+            say::fill(there, &[text, &target])
+        } else {
+            say::fill(anywhere, &[text])
+        }
     };
     match s.kind {
-        TestStepKind::Press => format!("Press {target}"),
-        TestStepKind::Type if text.is_empty() => format!("Empty {target}"),
-        TestStepKind::Type => format!("Type \"{text}\" into {target}"),
-        TestStepKind::Enter => format!("Press Enter in {target}"),
-        TestStepKind::Choose => format!("Choose \"{text}\" in {target}"),
-        TestStepKind::TurnOn => format!("Switch {target} on"),
-        TestStepKind::TurnOff => format!("Switch {target} off"),
-        TestStepKind::OpenTab => format!("Open the tab {target}"),
-        TestStepKind::PickRow => format!("Pick the row with \"{text}\"{place}"),
-        TestStepKind::PickFile => format!("Pick the file \"{text}\"{place}"),
-        TestStepKind::OpenFile => format!("Open the file \"{text}\"{place}"),
+        TestStepKind::Press => say!("Press {1}", target),
+        TestStepKind::Type if text.is_empty() => say!("Empty {1}", target),
+        TestStepKind::Type => say!("Type \"{1}\" into {2}", text, target),
+        TestStepKind::Enter => say!("Press Enter in {1}", target),
+        TestStepKind::Choose => say!("Choose \"{1}\" in {2}", text, target),
+        TestStepKind::TurnOn => say!("Switch {1} on", target),
+        TestStepKind::TurnOff => say!("Switch {1} off", target),
+        TestStepKind::OpenTab => say!("Open the tab {1}", target),
+        TestStepKind::PickRow => in_place(
+            text!("Pick the row with \"{1}\""),
+            text!("Pick the row with \"{1}\" in {2}"),
+        ),
+        TestStepKind::PickFile => in_place(
+            text!("Pick the file \"{1}\""),
+            text!("Pick the file \"{1}\" in {2}"),
+        ),
+        TestStepKind::OpenFile => in_place(
+            text!("Open the file \"{1}\""),
+            text!("Open the file \"{1}\" in {2}"),
+        ),
         TestStepKind::DropFiles => {
             let names: Vec<String> = s
                 .data
@@ -601,38 +613,42 @@ fn step_words(s: &TestStep) -> String {
                 .flatten()
                 .map(value_text)
                 .collect();
-            format!("Drop {} on the screen", names.join(", "))
+            say!("Drop {1} on the screen", names.join(", "))
         }
-        TestStepKind::Scan => format!("Scan \"{text}\""),
-        TestStepKind::Key => format!("Press the {text} key"),
+        TestStepKind::Scan => say!("Scan \"{1}\"", text),
+        TestStepKind::Key => say!("Press the {1} key", text),
         // The code itself does not belong in a document.
-        TestStepKind::Unlock => "Type the code into the popup".into(),
-        TestStepKind::Wait => format!("Wait {}", time_words(s.ms.unwrap_or_default())),
-        TestStepKind::Scenario => format!("From now on, servers answer as in \"{name}\""),
+        TestStepKind::Unlock => say!("Type the code into the popup"),
+        TestStepKind::Wait => say!("Wait {1}", time_words(s.ms.unwrap_or_default())),
+        TestStepKind::Scenario => say!("From now on, servers answer as in \"{1}\"", name),
         TestStepKind::Answer => {
             let get = |k: &str| s.data.as_ref().and_then(|d| d.get(k));
             match (
                 get("fault").and_then(Value::as_str),
                 get("status").and_then(Value::as_u64),
             ) {
-                (Some("timeout"), _) => format!("Next time, {name} does not answer in time"),
-                (Some("denied"), _) => format!("Next time, this PC may not ask {name}"),
-                (Some(_), _) => format!("Next time, {name} cannot be reached"),
+                (Some("timeout"), _) => say!("Next time, {1} does not answer in time", name),
+                (Some("denied"), _) => say!("Next time, this PC may not ask {1}", name),
+                (Some(_), _) => say!("Next time, {1} cannot be reached", name),
                 (_, Some(code)) if !(200..300).contains(&code) => {
-                    format!("Next time, {name} answers with the problem {code}")
+                    say!(
+                        "Next time, {1} answers with the problem {2}",
+                        name,
+                        code.to_string()
+                    )
                 }
-                _ => format!("Next time, {name} answers as given"),
+                _ => say!("Next time, {1} answers as given", name),
             }
         }
-        TestStepKind::NextFile if s.text.is_none() => "Cancel the next file dialog".into(),
-        TestStepKind::NextFile => format!("Pick \"{text}\" in the next file dialog"),
-        TestStepKind::NextSave if text == "saved" => "Save in the next Save As dialog".into(),
-        TestStepKind::NextSave => "Cancel the next Save As dialog".into(),
-        TestStepKind::Message => "The server sends a live message".into(),
-        TestStepKind::NewFile => format!("The file \"{text}\" appears in the folder"),
-        TestStepKind::Screen => format!("The screen is {name}"),
-        TestStepKind::See => format!("The screen shows \"{text}\""),
-        TestStepKind::NotSee => format!("The screen does not show \"{text}\""),
+        TestStepKind::NextFile if s.text.is_none() => say!("Cancel the next file dialog"),
+        TestStepKind::NextFile => say!("Pick \"{1}\" in the next file dialog", text),
+        TestStepKind::NextSave if text == "saved" => say!("Save in the next Save As dialog"),
+        TestStepKind::NextSave => say!("Cancel the next Save As dialog"),
+        TestStepKind::Message => say!("The server sends a live message"),
+        TestStepKind::NewFile => say!("The file \"{1}\" appears in the folder", text),
+        TestStepKind::Screen => say!("The screen is {1}", name),
+        TestStepKind::See => say!("The screen shows \"{1}\"", text),
+        TestStepKind::NotSee => say!("The screen does not show \"{1}\"", text),
         TestStepKind::Value => {
             let subject = subject_words(name);
             let mut c = subject.chars();
@@ -642,18 +658,20 @@ fn step_words(s: &TestStep) -> String {
                 .flat_map(char::to_uppercase)
                 .chain(c)
                 .collect();
-            format!(
-                "{subject} is {}",
+            say!(
+                "{1} is {2}",
+                subject,
                 value_text(s.data.as_ref().unwrap_or(&Value::Null))
             )
         }
-        TestStepKind::CanPress => format!("{target} can be pressed"),
-        TestStepKind::CannotPress => format!("{target} cannot be pressed"),
+        TestStepKind::CanPress => say!("{1} can be pressed", target),
+        TestStepKind::CannotPress => say!("{1} cannot be pressed", target),
         TestStepKind::Sent => {
-            let mut out = format!("{name} was sent");
-            if let Some(n) = s.times {
-                let _ = write!(out, " {n} time{}", if n == 1 { "" } else { "s" });
-            }
+            let mut out = match s.times {
+                None => say!("{1} was sent", name),
+                Some(1) => say!("{1} was sent 1 time", name),
+                Some(n) => say!("{1} was sent {2} times", name, n.to_string()),
+            };
             let with: Vec<String> = s
                 .data
                 .iter()
@@ -665,11 +683,11 @@ fn step_words(s: &TestStep) -> String {
                 })
                 .collect();
             if !with.is_empty() {
-                let _ = write!(out, " with {}", with.join(", "));
+                out = say!("{1} with {2}", out, with.join(", "));
             }
             out
         }
-        TestStepKind::NotSent => format!("{name} was not sent"),
+        TestStepKind::NotSent => say!("{1} was not sent", name),
     }
 }
 

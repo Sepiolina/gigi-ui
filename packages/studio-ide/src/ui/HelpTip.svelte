@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
+
   /**
    * A "?" next to a setting (A-33): hover shows the descriptor's help as a tooltip; click or
    * Enter shows it in place (and screen readers announce it). Escape or leaving hides it.
@@ -32,7 +34,7 @@
   <button
     type="button"
     class="help-btn"
-    aria-label="What is {topic}?"
+    aria-label={tr("What is {1}?", topic)}
     aria-expanded={open}
     aria-controls={uid}
     title={text}

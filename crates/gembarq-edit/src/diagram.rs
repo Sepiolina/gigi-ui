@@ -15,8 +15,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::{NodeRef, Span};
 use crate::flow::{FlowEvent, FlowField, FlowModel, FlowStation, FlowStep, each_step};
+use crate::say::say;
 use crate::words::{
-    binders, event_words, question, split_all, statement, subject_words, trigger_words, value_words,
+    binders, either, event_words, question, split_all, statement, subject_words, trigger_words,
+    value_words,
 };
 
 /// A generated diagram.
@@ -249,14 +251,14 @@ pub fn index(m: &FlowModel) -> Vec<DiagramRef> {
     let mut out = vec![DiagramRef {
         id: "map".into(),
         kind: "map".into(),
-        title: "App map".into(),
+        title: say!("App map"),
         group: "App".into(),
     }];
     if !m.events.is_empty() {
         out.push(DiagramRef {
             id: "lanes:@app".into(),
             kind: "lanes".into(),
-            title: "Who does what (app-wide)".into(),
+            title: say!("Who does what (app-wide)"),
             group: "App".into(),
         });
     }
@@ -265,7 +267,7 @@ pub fn index(m: &FlowModel) -> Vec<DiagramRef> {
             out.push(DiagramRef {
                 id: format!("state:{}", g.node.path),
                 kind: "state".into(),
-                title: format!("States of {}", g.place),
+                title: say!("States of {1}", g.place),
                 group: "App".into(),
             });
         }
@@ -283,7 +285,7 @@ pub fn index(m: &FlowModel) -> Vec<DiagramRef> {
             out.push(DiagramRef {
                 id: format!("lanes:{}", s.name),
                 kind: "lanes".into(),
-                title: format!("Who does what on {}", s.name),
+                title: say!("Who does what on {1}", s.name),
                 group: s.name.clone(),
             });
         }
@@ -292,7 +294,7 @@ pub fn index(m: &FlowModel) -> Vec<DiagramRef> {
                 out.push(DiagramRef {
                     id: format!("state:{}", f.node.path),
                     kind: "state".into(),
-                    title: format!("States of {}", f.place),
+                    title: say!("States of {1}", f.place),
                     group: s.name.clone(),
                 });
             }
@@ -301,7 +303,7 @@ pub fn index(m: &FlowModel) -> Vec<DiagramRef> {
             out.push(DiagramRef {
                 id: format!("input:{}", i.node.path),
                 kind: "input".into(),
-                title: format!("Field order ({})", i.name),
+                title: say!("Field order ({1})", i.name),
                 group: s.name.clone(),
             });
         }
@@ -418,7 +420,10 @@ fn move_label(e: &FlowEvent) -> String {
     if keys.is_empty() {
         words
     } else {
-        format!("When {} is pressed", keys.join(" or "))
+        say!(
+            "When {1} is pressed",
+            either(keys.iter().map(ToString::to_string))
+        )
     }
 }
 
@@ -428,15 +433,15 @@ fn app_map(m: &FlowModel) -> Diagram {
         "map".into(),
         "map",
         if m.name.is_empty() {
-            "App map".into()
+            say!("App map")
         } else {
-            format!("{} — app map", m.name)
+            say!("{1} — app map", m.name)
         },
         "LR",
     );
     let sid = |n: &str| format!("s_{n}");
     if let Some(start) = &m.start {
-        b.named("start", "Start", "start", None, None, None, None);
+        b.named("start", &say!("Start"), "start", None, None, None, None);
         if m.stations.iter().any(|s| &s.name == start) {
             b.edge("start", &sid(start), None, false);
         }
@@ -492,12 +497,12 @@ fn app_map(m: &FlowModel) -> Diagram {
     }) {
         b.named(
             "any",
-            "Any screen",
+            &say!("Any screen"),
             "note",
             None,
             None,
             None,
-            Some("App-wide events run on every screen"),
+            Some(&say!("App-wide events run on every screen")),
         );
         add_events(&mut b, "any", &m.events);
     }
@@ -511,7 +516,7 @@ fn app_map(m: &FlowModel) -> Diagram {
 fn event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> Diagram {
     let title = match scope {
         Some(s) => format!("{} · {}", s.name, e.summary),
-        None => format!("App · {}", e.summary),
+        None => say!("App · {1}", e.summary),
     };
     let mut b = Builder::new(id.into(), "event", title, "TB");
     let start = b.node(
@@ -524,7 +529,7 @@ fn event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> Diagram {
     );
     let ends = steps_flow(&mut b, &e.steps, vec![(start, None)], None);
     if !ends.is_empty() {
-        let done = b.node("Done", "end", None, None, None, None);
+        let done = b.node(&say!("Done"), "end", None, None, None, None);
         for (from, label) in ends {
             b.edge(&from, &done, label.as_deref(), false);
         }
@@ -564,11 +569,11 @@ fn steps_flow(b: &mut Builder, steps: &[FlowStep], mut preds: Ends, group: Optio
                 for (i, br) in st.branches.iter().enumerate() {
                     let edge_label = if st.kind == "when" {
                         if i == 0 {
-                            "yes".to_string()
+                            say!("yes")
                         } else if br.label == "else" {
-                            "no".to_string()
+                            say!("no")
                         } else {
-                            format!("no, if {}", statement(&br.label))
+                            say!("no, if {1}", statement(&br.label))
                         }
                     } else {
                         br.label.clone()
@@ -581,7 +586,7 @@ fn steps_flow(b: &mut Builder, steps: &[FlowStep], mut preds: Ends, group: Optio
                     ));
                 }
                 if st.kind == "when" && !st.branches.iter().any(|br| br.label == "else") {
-                    ends.push((dec.clone(), Some("no".into())));
+                    ends.push((dec.clone(), Some(say!("no"))));
                 }
                 preds = ends;
             }
@@ -600,11 +605,11 @@ fn steps_flow(b: &mut Builder, steps: &[FlowStep], mut preds: Ends, group: Optio
                     .first()
                     .map(|br| br.steps.as_slice())
                     .unwrap_or_default();
-                let ends = steps_flow(b, body, vec![(lp.clone(), Some("each".into()))], Some(&lp));
+                let ends = steps_flow(b, body, vec![(lp.clone(), Some(say!("each")))], Some(&lp));
                 for (from, _) in ends {
-                    b.edge(&from, &lp, Some("next"), true);
+                    b.edge(&from, &lp, Some(&say!("next")), true);
                 }
-                preds = vec![(lp, Some("done".into()))];
+                preds = vec![(lp, Some(say!("done")))];
             }
             _ => {
                 let shape = if st.goto.is_some() {
@@ -643,7 +648,7 @@ fn steps_flow(b: &mut Builder, steps: &[FlowStep], mut preds: Ends, group: Optio
 fn official_event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> Diagram {
     let title = match scope {
         Some(s) => format!("{} · {}", s.name, e.summary),
-        None => format!("App · {}", e.summary),
+        None => say!("App · {1}", e.summary),
     };
     let mut b = Builder::new(id.into(), "event", title, "TB");
     let (head, rest) = event_words(&e.trigger, e.guard.as_deref());
@@ -669,12 +674,12 @@ fn official_event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> 
             Some(&format!("when {g}")),
         );
         connect(&mut b, &preds, &q);
-        preds = vec![(q.clone(), Some(YES.into()))];
-        ends.push((q, Some(NO.into())));
+        preds = vec![(q.clone(), yes())];
+        ends.push((q, no()));
     }
     ends.extend(official_steps(&mut b, &e.steps, preds, None));
     if !ends.is_empty() {
-        let done = b.node("End", "end", None, None, None, None);
+        let done = b.node(&say!("End"), "end", None, None, None, None);
         for (from, label) in ends {
             b.edge(&from, &done, label.as_deref(), false);
         }
@@ -682,8 +687,12 @@ fn official_event_flow(id: &str, scope: Option<&FlowStation>, e: &FlowEvent) -> 
     b.d
 }
 
-const YES: &str = "Yes";
-const NO: &str = "No";
+fn yes() -> Option<String> {
+    Some(say!("Yes"))
+}
+fn no() -> Option<String> {
+    Some(say!("No"))
+}
 
 fn official_steps(
     b: &mut Builder,
@@ -713,7 +722,7 @@ fn official_steps(
                 let ends = official_steps(
                     b,
                     body,
-                    vec![(lp.clone(), Some("Each item".into()))],
+                    vec![(lp.clone(), Some(say!("Each item")))],
                     Some(&lp),
                 );
                 // A question's "No" keeps its label on the way back to the loop.
@@ -721,17 +730,17 @@ fn official_steps(
                     b.edge(
                         &from,
                         &lp,
-                        Some(label.as_deref().unwrap_or("Next item")),
+                        Some(&label.unwrap_or_else(|| say!("Next item"))),
                         false,
                     );
                 }
-                preds = vec![(lp, Some("No more items".into()))];
+                preds = vec![(lp, Some(say!("No more items")))];
             }
             _ => {
                 let (label, shape) = if let Some(to) = &st.goto {
-                    (format!("Go to {to}"), "goto")
+                    (say!("Go to {1}", to), "goto")
                 } else if st.stop {
-                    ("End".to_string(), "end")
+                    (say!("End"), "end")
                 } else if st.calls.iter().any(|c| c.kind == "api") {
                     (st.text.clone(), "call")
                 } else {
@@ -782,10 +791,10 @@ fn official_when(b: &mut Builder, st: &FlowStep, preds: Ends, group: Option<&str
         ends.extend(official_steps(
             b,
             &br.steps,
-            vec![(q.clone(), Some(YES.into()))],
+            vec![(q.clone(), yes())],
             Some(&inner),
         ));
-        incoming = vec![(q, Some(NO.into()))];
+        incoming = vec![(q, no())];
     }
     ends.extend(incoming);
     ends
@@ -805,7 +814,7 @@ fn official_match(b: &mut Builder, st: &FlowStep, mut preds: Ends, group: Option
             &subject
                 .strip_prefix("await ")
                 .and_then(crate::flow::alert_words)
-                .unwrap_or_else(|| format!("Call {}", c.target)),
+                .unwrap_or_else(|| say!("Call {1}", c.target)),
             if c.kind == "api" { "call" } else { "action" },
             group,
             None,
@@ -838,10 +847,10 @@ fn official_match(b: &mut Builder, st: &FlowStep, mut preds: Ends, group: Option
         ends.extend(official_steps(
             b,
             &br.steps,
-            vec![(q.clone(), Some(YES.into()))],
+            vec![(q.clone(), yes())],
             Some(&inner),
         ));
-        preds = vec![(q, Some(NO.into()))];
+        preds = vec![(q, no())];
     }
     ends.extend(preds);
     ends
@@ -851,34 +860,37 @@ fn official_match(b: &mut Builder, st: &FlowStep, mut preds: Ends, group: Option
 fn arm_question(subject: &str, call: Option<&str>, pattern: &str) -> String {
     let p = pattern.trim();
     if call == Some("alert.ask") && p.starts_with('"') {
-        return format!("Was {} pressed?", split_all(p, &[" | "]).join(" or "));
+        return say!(
+            "Was {1} pressed?",
+            either(split_all(p, &[" | "]).iter().map(ToString::to_string))
+        );
     }
     if let Some(t) = call {
         let inner = p.strip_prefix("Err(").and_then(|r| r.strip_suffix(')'));
         if p.starts_with("Ok") {
-            return format!("Did {t} succeed?");
+            return say!("Did {1} succeed?", t);
         }
         if let Some(err) = inner {
             let err = err.trim();
             return if err.starts_with("Timeout") {
-                format!("Did {t} time out?")
+                say!("Did {1} time out?", t)
             } else if let Some(st) = err.strip_prefix("Status(") {
                 let code = st.split([',', ')']).next().unwrap_or("").trim();
                 if code.chars().all(|c| c.is_ascii_digit()) && !code.is_empty() {
-                    format!("Did {t} answer with status {code}?")
+                    say!("Did {1} answer with status {2}?", t, code)
                 } else {
-                    format!("Did {t} answer with an error status?")
+                    say!("Did {1} answer with an error status?", t)
                 }
             } else if err.starts_with("Network") {
-                format!("Did {t} fail to connect?")
+                say!("Did {1} fail to connect?", t)
             } else if err.starts_with("Decode") {
-                format!("Did {t} send an answer that cannot be read?")
+                say!("Did {1} send an answer that cannot be read?", t)
             } else if err.starts_with("Denied") {
-                format!("Was {t} refused?")
+                say!("Was {1} refused?", t)
             } else if err.starts_with("Cancelled") {
-                format!("Was {t} cancelled?")
+                say!("Was {1} cancelled?", t)
             } else {
-                format!("Did {t} fail?")
+                say!("Did {1} fail?", t)
             };
         }
     }
@@ -888,17 +900,17 @@ fn arm_question(subject: &str, call: Option<&str>, pattern: &str) -> String {
         .map(|a| {
             let a = a.trim();
             if a.starts_with("Some") {
-                "set".to_string()
+                say!("set")
             } else if a == "None" {
-                "missing".to_string()
+                say!("missing")
             } else if a == "\"\"" {
-                "empty".to_string()
+                say!("empty")
             } else {
                 value_words(a)
             }
         })
         .collect();
-    format!("Is {s} {}?", alts.join(" or "))
+    say!("Is {1} {2}?", s, either(alts))
 }
 
 fn trigger_lane(e: &FlowEvent) -> &'static str {
@@ -982,26 +994,26 @@ fn swimlane(m: &FlowModel, id: &str, target: &str) -> Diagram {
     let scope = m.stations.iter().find(|s| s.name == target);
     let (title, events, screen) = if target == "@app" {
         (
-            "Who does what (app-wide)".to_string(),
+            say!("Who does what (app-wide)"),
             m.events.as_slice(),
-            "Screen (any)".to_string(),
+            say!("Screen (any)"),
         )
     } else {
         (
-            format!("Who does what on {target}"),
+            say!("Who does what on {1}", target),
             scope.map(|s| s.events.as_slice()).unwrap_or_default(),
-            format!("Screen ({target})"),
+            say!("Screen ({1})", target),
         )
     };
     let mut b = Builder::new(id.into(), "lanes", title, "LR");
     let mut lanes = vec![
         DiagramLane {
             id: "operator".into(),
-            label: "Operator".into(),
+            label: say!("Operator"),
         },
         DiagramLane {
             id: "devices".into(),
-            label: "Devices and timers".into(),
+            label: say!("Devices and timers"),
         },
         DiagramLane {
             id: "screen".into(),
@@ -1078,7 +1090,7 @@ fn swimlane(m: &FlowModel, id: &str, target: &str) -> Diagram {
             if let Some(g) = &s.goto {
                 LaneItem::add(
                     &mut items,
-                    format!("Go to {g}"),
+                    say!("Go to {1}", g),
                     "goto",
                     "screen".into(),
                     s,
@@ -1102,7 +1114,7 @@ fn swimlane(m: &FlowModel, id: &str, target: &str) -> Diagram {
             );
             b.edge(&handler, &n, None, false);
             if it.answered {
-                b.edge(&n, &handler, Some("answer"), true);
+                b.edge(&n, &handler, Some(&say!("answer")), true);
             }
         }
     }
@@ -1136,7 +1148,7 @@ fn state_diagram(
     f: &FlowField,
 ) -> Option<Diagram> {
     let en = enum_of(m, &f.ty)?;
-    let mut b = Builder::new(id.into(), "state", format!("States of {}", f.place), "LR");
+    let mut b = Builder::new(id.into(), "state", say!("States of {1}", f.place), "LR");
     let vid = |v: &str| format!("v_{v}");
     for v in &en.variants {
         b.named(&vid(v), v, "state", None, None, None, None);
@@ -1148,7 +1160,7 @@ fn state_diagram(
     {
         b.named(
             "start",
-            "Start",
+            &say!("Start"),
             "start",
             None,
             None,
@@ -1241,7 +1253,7 @@ fn state_diagram(
         }
     }
     if seen.keys().any(|(f, _)| f == "*") {
-        b.named("any", "Any state", "note", None, None, None, None);
+        b.named("any", &say!("Any state"), "note", None, None, None, None);
     }
     for ((from, to), names) in seen {
         let src = if from == "*" {
@@ -1259,7 +1271,7 @@ fn input_diagram(id: &str, s: &FlowStation, i: &crate::flow::FlowInput) -> Diagr
     let mut b = Builder::new(
         id.into(),
         "input",
-        format!("Field order ({} on {})", i.name, s.name),
+        say!("Field order ({1} on {2})", i.name, s.name),
         "LR",
     );
     let mut prev: Option<String> = None;
@@ -1280,17 +1292,17 @@ fn input_diagram(id: &str, s: &FlowStation, i: &crate::flow::FlowInput) -> Diagr
         );
         if let Some(p) = &prev {
             let auto = i.auto.contains(&prev_id(p));
-            b.edge(p, &n, Some(if auto { "auto" } else { "Enter" }), false);
+            b.edge(p, &n, Some(&forward(auto)), false);
             if i.back_on_empty {
-                b.edge(&n, p, Some("Backspace"), true);
+                b.edge(&n, p, Some(&say!("Backspace")), true);
             }
         }
         prev = Some(n);
     }
     if let Some(p) = prev {
-        b.named("done", "Finished", "end", None, None, None, None);
+        b.named("done", &say!("Finished"), "end", None, None, None, None);
         let auto = i.auto.contains(&prev_id(&p));
-        b.edge(&p, "done", Some(if auto { "auto" } else { "Enter" }), false);
+        b.edge(&p, "done", Some(&forward(auto)), false);
         if let Some(e) = s
             .events
             .iter()
@@ -1299,7 +1311,7 @@ fn input_diagram(id: &str, s: &FlowStation, i: &crate::flow::FlowInput) -> Diagr
             let first = e
                 .steps
                 .first()
-                .map_or_else(|| "nothing".to_string(), |st| st.text.clone());
+                .map_or_else(|| say!("nothing"), |st| st.text.clone());
             let then = b.node(
                 &first,
                 "action",
@@ -1312,6 +1324,11 @@ fn input_diagram(id: &str, s: &FlowStation, i: &crate::flow::FlowInput) -> Diagr
         }
     }
     b.d
+}
+
+/// How an operator gets to the next field.
+fn forward(auto: bool) -> String {
+    if auto { say!("auto") } else { say!("Enter") }
 }
 
 fn prev_id(n: &str) -> String {

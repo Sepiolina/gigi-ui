@@ -4,6 +4,7 @@
  * the one truth: a form is read from it ({@link formFor}) and writes it back ({@link Form.with}).
  * Anything a form cannot show in full stays code. Pure: no DOM.
  */
+import { texts, tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { ViewModel } from "@gembarq/ir-types/edit";
 import { alertForm } from "./alerts.js";
@@ -67,16 +68,16 @@ function compound(src: string): boolean {
 
 function placeLabel(src: string): string {
   const [scope, name] = src.split(".") as [string, string];
-  return scope === "global" ? `${nameWords(name)} (whole app)` : nameWords(name);
+  return scope === "global" ? tr("{1} (whole app)", nameWords(name)) : nameWords(name);
 }
 
-const TOAST: readonly FormOption[] = [
+const TOAST: readonly FormOption[] = texts(["label"], [
   { src: "info", label: "a message" }, { src: "success", label: "good news" }, { src: "warn", label: "a warning" }, { src: "error", label: "a problem" },
-];
-const LOG: readonly FormOption[] = [
+]);
+const LOG: readonly FormOption[] = texts(["label"], [
   { src: "info", label: "a line" }, { src: "warn", label: "a warning" }, { src: "error", label: "an error" }, { src: "debug", label: "a detail" },
-];
-const SET_OPS: readonly FormOption[] = [{ src: "=", label: "to" }, { src: "+=", label: "up by" }, { src: "-=", label: "down by" }];
+]);
+const SET_OPS: readonly FormOption[] = texts(["label"], [{ src: "=", label: "to" }, { src: "+=", label: "up by" }, { src: "-=", label: "down by" }]);
 
 function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog): Form | null {
   const s = src.trim();
@@ -91,10 +92,10 @@ function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: De
     if (op !== "=" && !num) return null;
     return {
       parts: [
-        text("Set"),
-        choice("place", "What to set", all.map((p) => ({ src: p.src, label: placeLabel(p.src), group: p.src.startsWith("local.") ? "This screen" : "Whole app" })), place),
-        num ? choice("op", "How", SET_OPS, op) : text("to"),
-        value("value", "New value", ty, v),
+        text(tr("Set")),
+        choice("place", tr("What to set"), all.map((p) => ({ src: p.src, label: placeLabel(p.src), group: p.src.startsWith("local.") ? tr("This screen") : tr("Whole app") })), place),
+        num ? choice("op", tr("How"), SET_OPS, op) : text(tr("to")),
+        value("value", tr("New value"), ty, v),
       ],
       with: (id, x) => {
         if (id === "place") {
@@ -109,25 +110,25 @@ function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: De
     const place = m[1]!;
     const all = scope.places();
     if (!all.some((p) => p.src === place)) return null;
-    return { parts: [text("Put"), choice("place", "What to reset", all.map((p) => ({ src: p.src, label: placeLabel(p.src) })), place), text("back to how it started")], with: (_, x) => `reset ${x}` };
+    return { parts: [text(tr("Put")), choice("place", tr("What to reset"), all.map((p) => ({ src: p.src, label: placeLabel(p.src) })), place), text(tr("back to how it started"))], with: (_, x) => `reset ${x}` };
   }
   if ((m = /^goto\s+(\w+)$/.exec(s))) {
     const to = m[1]!;
     if (!view.stations.some((x) => x.name === to)) return null;
-    return { parts: [text("Go to the screen"), choice("screen", "Screen", view.stations.map((x) => ({ src: x.name, label: x.name })), to)], with: (_, x) => `goto ${x}` };
+    return { parts: [text(tr("Go to the screen")), choice("screen", tr("Screen"), view.stations.map((x) => ({ src: x.name, label: x.name })), to)], with: (_, x) => `goto ${x}` };
   }
-  if ((m = /^wait\s+(\S+)$/.exec(s))) return { parts: [text("Wait"), value("time", "How long", "Duration", m[1]!)], with: (_, x) => `wait ${x}` };
+  if ((m = /^wait\s+(\S+)$/.exec(s))) return { parts: [text(tr("Wait")), value("time", tr("How long"), "Duration", m[1]!)], with: (_, x) => `wait ${x}` };
   if ((m = /^(toast|log)\.(info|success|warn|error|debug)\(([\s\S]*)\)$/.exec(s))) {
     const [, obj, level, arg] = m as unknown as [string, string, string, string];
     if (splitArgs(arg).length !== 1) return null;
     const v = arg.trim() === `"${BLANK}"` ? BLANK : arg.trim();
     return {
-      parts: [text(obj === "toast" ? "Show" : "Write"), choice("level", "Kind", obj === "toast" ? TOAST : LOG, level), text(obj === "toast" ? "that says" : "in the log:"), value("text", "Words", "String", v)],
+      parts: [text(obj === "toast" ? tr("Show") : tr("Write")), choice("level", tr("Kind"), obj === "toast" ? TOAST : LOG, level), text(obj === "toast" ? tr("that says") : tr("in the log:")), value("text", tr("Words"), "String", v)],
       with: (id, x) => (id === "level" ? `${obj}.${x}(${v})` : `${obj}.${level}(${x})`),
     };
   }
   if ((m = /^audio\.play\((Cue\.\w+)\)$/.exec(s))) {
-    return { parts: [text("Play the sound"), choice("cue", "Sound", BUILTIN_ENUMS["Cue"]!.map((c) => ({ src: `Cue.${c}`, label: c })), m[1]!)], with: (_, x) => `audio.play(${x})` };
+    return { parts: [text(tr("Play the sound")), choice("cue", tr("Sound"), BUILTIN_ENUMS["Cue"]!.map((c) => ({ src: `Cue.${c}`, label: tr(c) })), m[1]!)], with: (_, x) => `audio.play(${x})` };
   }
   if ((m = /^match\s+await\s+(\w+)\.(\w+)\(([\s\S]*?)\)\s*(\{\n[\s\S]*)$/.exec(s))) {
     // The answer rows after the call are kept as they are.
@@ -136,7 +137,7 @@ function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: De
     const params = api?.params ?? behaviorArgs(view, scope, obj, name, catalog);
     if (!params) return null;
     const args = splitArgs(argSrc);
-    const parts: FormPart[] = [text(api ? `Ask ${obj} for “${nameWords(name)}”` : `${name === "add" ? "Save in" : nameWords(name)} ${name === "add" ? nameWords(obj) : `(${nameWords(obj)})`}`)];
+    const parts: FormPart[] = [text(api ? tr("Ask {1} for “{2}”", obj, nameWords(name)) : name === "add" ? tr("Save in {1}", nameWords(obj)) : `${nameWords(name)} (${nameWords(obj)})`)];
     const cells: { id: string; arg: number; key?: string; src: string }[] = [];
     params.forEach((p, i) => {
       const rec = scope.record(p.ty);
@@ -187,7 +188,7 @@ interface Op {
   readonly write: (x: string, v: string) => string;
   /** The type of the value compared with, or `null` when there is none. */
   readonly arg: string | null;
-  readonly hint?: string;
+  readonly hint?: string | undefined;
 }
 
 /** Yes-or-no functions on a text and one more value: `contains`, `like`, `matches`, … (A-62). */
@@ -198,10 +199,14 @@ const TEXT_TESTS: readonly Op[] = BUILTIN_DESCRIPTORS.functions.flatMap((f): Op[
   const example = sample && (ty === "Pattern" ? patternFromSource(sample) : (wordsOf(sample) ?? textOf(sample)));
   return [{
     id: f.name,
-    label: says.replace("{0}", "").replace("{1}", "").trim(),
+    get label() {
+      return tr(says).replace("{0}", "").replace("{1}", "").trim();
+    },
     arg: ty,
     write: (x, v) => `${f.name}(${x}, ${v})`,
-    ...(example ? { hint: `For example ${example}` } : {}),
+    get hint() {
+      return example ? tr("For example {1}", example) : undefined;
+    },
   }];
 });
 const TEXT_TEST = new RegExp(`^(${TEXT_TESTS.map((t) => t.id).join("|")})\\(([\\w.]+),\\s*([\\s\\S]+)\\)$`);
@@ -210,28 +215,28 @@ function ops(view: ViewModel, s: CondSubject): Op[] {
   const ty = s.ty.trim();
   const cmp = (o: string, label: string): Op => ({ id: o, label, arg: ty.replace(/\?$/, ""), write: (x, v) => `${x} ${o} ${v}` });
   if (ty.endsWith("?")) return [
-    { id: "set", label: "has a value", arg: null, write: (x) => `${x} != none` },
-    { id: "unset", label: "has no value", arg: null, write: (x) => `${x} == none` },
-    cmp("==", "is"),
+    { id: "set", label: tr("has a value"), arg: null, write: (x) => `${x} != none` },
+    { id: "unset", label: tr("has no value"), arg: null, write: (x) => `${x} == none` },
+    cmp("==", tr("is")),
   ];
   if (ty === "Bool") return [
-    { id: "on", label: s.state ? `is ${s.state}` : "is on", arg: null, write: (x) => x },
-    { id: "off", label: s.state ? `is not ${s.state}` : "is off", arg: null, write: (x) => `not ${x}` },
+    { id: "on", label: s.state ? tr("is {1}", s.state) : tr("is on"), arg: null, write: (x) => x },
+    { id: "off", label: s.state ? tr("is not {1}", s.state) : tr("is off"), arg: null, write: (x) => `not ${x}` },
   ];
   if (ty === "String") return [
-    { id: "empty", label: "is empty", arg: null, write: (x) => `${x} == ""` },
-    { id: "filled", label: "is not empty", arg: null, write: (x) => `${x} != ""` },
-    cmp("==", "is exactly"), cmp("!=", "is not"),
+    { id: "empty", label: tr("is empty"), arg: null, write: (x) => `${x} == ""` },
+    { id: "filled", label: tr("is not empty"), arg: null, write: (x) => `${x} != ""` },
+    cmp("==", tr("is exactly")), cmp("!=", tr("is not")),
     ...TEXT_TESTS,
   ];
   if (ty === "Int" || ty === "Float" || ty === "Duration") return [
-    cmp("==", "is"), cmp("!=", "is not"), cmp(">", "is more than"), cmp("<", "is less than"), cmp(">=", "is at least"), cmp("<=", "is at most"),
+    cmp("==", tr("is")), cmp("!=", tr("is not")), cmp(">", tr("is more than")), cmp("<", tr("is less than")), cmp(">=", tr("is at least")), cmp("<=", tr("is at most")),
   ];
   if (ty.startsWith("List<")) return [
-    { id: "empty", label: "is empty", arg: null, write: (x) => `len(${x}) == 0` },
-    { id: "filled", label: "has items", arg: null, write: (x) => `len(${x}) > 0` },
+    { id: "empty", label: tr("is empty"), arg: null, write: (x) => `len(${x}) == 0` },
+    { id: "filled", label: tr("has items"), arg: null, write: (x) => `len(${x}) > 0` },
   ];
-  if (ty === "Key" || enumVariants(view, ty)) return [cmp("==", "is"), cmp("!=", "is not")];
+  if (ty === "Key" || enumVariants(view, ty)) return [cmp("==", tr("is")), cmp("!=", tr("is not"))];
   return [];
 }
 
@@ -273,11 +278,11 @@ function conditionForm(view: ViewModel, scope: PlaceScope, src: string, catalog:
   const op = list.find((o) => o.id === opId);
   if (!op) return null;
   const parts: FormPart[] = [
-    text("If"),
-    choice("subject", "What to check", all.map((t) => ({ src: t.src, label: t.words, group: t.group })), x),
-    choice("op", "How", list.map((o) => ({ src: o.id, label: o.label })), opId),
+    text(tr("If")),
+    choice("subject", tr("What to check"), all.map((t) => ({ src: t.src, label: t.words, group: t.group })), x),
+    choice("op", tr("How"), list.map((o) => ({ src: o.id, label: o.label })), opId),
   ];
-  if (op.arg !== null) parts.push({ kind: "value", id: "value", label: "Compared with", ty: op.arg, src: v || BLANK, ...(op.arg === "Pattern" ? { fixed: true } : {}), ...(op.hint ? { hint: op.hint } : {}) });
+  if (op.arg !== null) parts.push({ kind: "value", id: "value", label: tr("Compared with"), ty: op.arg, src: v || BLANK, ...(op.arg === "Pattern" ? { fixed: true } : {}), ...(op.hint ? { hint: op.hint } : {}) });
   return {
     parts,
     with: (id, next) => {
@@ -341,9 +346,9 @@ export function durationOf(src: string): { n: string; unit: TimeUnit } | null {
 /** The choices of a type that has a fixed set: yes / no, an enum, a key. */
 export function choicesOf(view: ViewModel, ty: string): readonly FormOption[] | null {
   const t = ty.trim();
-  if (t === "Bool") return [{ src: "true", label: "Yes" }, { src: "false", label: "No" }];
+  if (t === "Bool") return [{ src: "true", label: tr("Yes") }, { src: "false", label: tr("No") }];
   if (t === "Key") return ["Enter", "Escape", "Tab", "Space", "Backspace", "Up", "Down", "Left", "Right", ...Array.from({ length: 12 }, (_, i) => `F${i + 1}`)].map((k) => ({ src: `Key.${k}`, label: k }));
-  return enumVariants(view, t)?.map((v) => ({ src: `${t}.${v}`, label: v })) ?? null;
+  return enumVariants(view, t)?.map((v) => ({ src: `${t}.${v}`, label: BUILTIN_ENUMS[t] && !view.enums.some((e) => e.name === t) ? tr(v) : v })) ?? null;
 }
 
 /**
@@ -361,14 +366,14 @@ export function askChoices(view: ViewModel, scope: PlaceScope, catalog: Descript
       // A stream is listened to with an HttpStream behavior, not asked.
       if (e.method === "SSE") continue;
       const params = scope.endpoint(api.name, e.name)?.params;
-      if (params) add(`Ask ${api.name} for “${nameWords(e.name)}”`, `${api.name}.${e.name}`, params, "Servers");
+      if (params) add(tr("Ask {1} for “{2}”", api.name, nameWords(e.name)), `${api.name}.${e.name}`, params, tr("Servers"));
     }
   }
   for (const b of [...(scope.station?.behaviors ?? []), ...view.behaviors]) {
     for (const [a, d] of Object.entries(catalog.behaviors[b.kind]?.actions ?? {})) {
       if (!d.async || !d.return_ty.startsWith("Result")) continue;
       const noun = nounWords(b.name, b.kind, catalog);
-      add(a === "add" ? `Save a record in ${noun}` : a === "export" ? `Export ${noun} to a file` : `${nameWords(a)} with ${noun}`, `${b.name}.${a}`, d.args, "Devices and timers");
+      add(a === "add" ? tr("Save a record in {1}", noun) : a === "export" ? tr("Export {1} to a file", noun) : tr("{1} with {2}", tr(nameWords(a)), noun), `${b.name}.${a}`, d.args, tr("Devices and timers"));
     }
   }
   return out;

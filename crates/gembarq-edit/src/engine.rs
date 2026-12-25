@@ -2,6 +2,7 @@
 //! (RFC-001 §8.3).
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 
 use gembarq_sema::{FixIt, SemaResult, Severity};
 use gembarq_syntax::{Parse, SyntaxNode};
@@ -14,6 +15,7 @@ use crate::commands::{CmdError, Ctx, PostCheck};
 use crate::cst::{node_at, off};
 use crate::ops::{Select, container_items};
 use crate::path::{is_stable, path_of, resolve};
+use crate::say::{Texts, speaking};
 use crate::symbols::{SymbolIndex, TOKEN_MODIFIERS, TOKEN_TYPES, semantic_tokens};
 use crate::text::{
     OffsetEncoding, OffsetMap, TextEdit, apply_edits, diff_minimal, normalize_edits,
@@ -160,6 +162,7 @@ impl Document {
 pub struct Engine {
     encoding: OffsetEncoding,
     docs: BTreeMap<String, Document>,
+    texts: Rc<Texts>,
 }
 
 fn reject(reason: RejectReason, msg: impl Into<String>) -> Rejected {
@@ -173,7 +176,15 @@ impl Engine {
         Self {
             encoding,
             docs: BTreeMap::new(),
+            texts: Rc::default(),
         }
+    }
+
+    /// Words triggers, conditions, diagrams and test steps with these translations from now on
+    /// (A-69); none is English. A snapshot made before keeps its words. Generated docs, command
+    /// titles and messages stay English: they end up in files, or Studio translates them itself.
+    pub fn set_texts(&mut self, texts: Texts) {
+        self.texts = Rc::new(texts);
     }
 
     /// The offset encoding.
@@ -195,7 +206,9 @@ impl Engine {
     pub fn open(&mut self, uri: &str, text: &str) -> Snapshot {
         let prev = self.docs.remove(uri);
         let version = prev.as_ref().map_or(0, |d| d.version + 1);
-        let doc = Document::analyze(text.to_string(), version, self.encoding, prev.as_ref());
+        let doc = speaking(&self.texts, || {
+            Document::analyze(text.to_string(), version, self.encoding, prev.as_ref())
+        });
         let snap = doc.snapshot();
         self.docs.insert(uri.to_string(), doc);
         snap
@@ -287,7 +300,9 @@ impl Engine {
         let utf8 = self.to_utf8_edits(doc, edits)?;
         let new_text =
             apply_edits(&doc.text, &utf8).map_err(|e| reject(RejectReason::InvalidTarget, e.0))?;
-        let next = Document::analyze(new_text, doc.version + 1, self.encoding, Some(doc));
+        let next = speaking(&self.texts, || {
+            Document::analyze(new_text, doc.version + 1, self.encoding, Some(doc))
+        });
         let snap = next.snapshot();
         self.docs.insert(uri.to_string(), next);
         Ok(snap)
@@ -352,7 +367,9 @@ impl Engine {
                 format!("the edit would not parse: {}", e.message),
             ));
         }
-        let next = Document::analyze(new_text, doc.version + 1, self.encoding, Some(doc));
+        let next = speaking(&self.texts, || {
+            Document::analyze(new_text, doc.version + 1, self.encoding, Some(doc))
+        });
 
         if let PostCheck::Rename { symbol, ranges } = &post {
             let mut got: Vec<(usize, usize)> = next.index.of(symbol).map(|o| o.range).collect();
@@ -432,14 +449,17 @@ impl Engine {
             version: doc.version,
         };
         let root = doc.parse.syntax();
-        let view = vb.build(&root);
-        Some(crate::flow::FlowBuilder::new(&vb, &view).build(&root, &view))
+        speaking(&self.texts, || {
+            let view = vb.build(&root);
+            Some(crate::flow::FlowBuilder::new(&vb, &view).build(&root, &view))
+        })
     }
 
     /// The diagrams this document has (A-35).
     #[must_use]
     pub fn diagram_index(&self, uri: &str) -> Option<Vec<crate::diagram::DiagramRef>> {
-        self.flow(uri).map(|m| crate::diagram::index(&m))
+        let m = self.flow(uri)?;
+        Some(speaking(&self.texts, || crate::diagram::index(&m)))
     }
 
     /// One diagram by id (see [`crate::diagram::index`]).
@@ -456,8 +476,15 @@ impl Engine {
         id: &str,
         style: crate::diagram::DiagramStyle,
     ) -> Option<crate::diagram::Diagram> {
-        self.flow(uri)
-            .and_then(|m| crate::diagram::diagram_in(&m, id, style))
+        let m = self.flow(uri)?;
+        speaking(&self.texts, || crate::diagram::diagram_in(&m, id, style))
+    }
+
+    /// The tests in the text of a tests file (see [`crate::read_tests`]), with their steps in the
+    /// language of [`Engine::set_texts`].
+    #[must_use]
+    pub fn read_tests(&self, text: &str) -> crate::AppTests {
+        speaking(&self.texts, || crate::read_tests(text))
     }
 
     /// Markdown documentation pages for an open document (same output as `gembarq-c doc`).

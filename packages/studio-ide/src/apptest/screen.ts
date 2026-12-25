@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type { FileHandle } from "@gembarq/host-bridge";
 import type { IrWidget } from "@gembarq/ir-types";
 import { formatValue, isFileValue, isRecordValue, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
@@ -125,12 +126,12 @@ export class ScreenReader {
   }
 
   private offBecause(w: IrWidget): string | null {
-    if (this.prop(w, "enabled") === false) return "it is switched off";
-    if (this.prop(w, "busy") === true) return "it is busy";
-    if (this.prop(w, "readonly") === true) return "it is only for reading";
+    if (this.prop(w, "enabled") === false) return tr("it is switched off");
+    if (this.prop(w, "busy") === true) return tr("it is busy");
+    if (this.prop(w, "readonly") === true) return tr("it is only for reading");
     const step = this.runtime().inputFlowStep(w.id);
-    if (step?.state === "locked") return "the fields before it come first";
-    if (step?.state === "done" && !step.reopenable) return "it is filled in already";
+    if (step?.state === "locked") return tr("the fields before it come first");
+    if (step?.state === "done" && !step.reopenable) return tr("it is filled in already");
     return null;
   }
 

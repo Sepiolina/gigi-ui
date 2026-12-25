@@ -2,6 +2,7 @@
  * What authors know from other code editors (A-47): suggestions while typing, closing and
  * matching brackets, folding, indenting, find and replace, and going to a declaration.
  */
+import { tr } from "../i18n/index.js";
 import {
   acceptCompletion,
   autocompletion,
@@ -62,7 +63,7 @@ export function completionSource(store: DocumentStore): (cx: CompletionContext) 
       const have = new Set([...r.items.flatMap((i) => i.label.split(/\W+/)), word.text]);
       for (const w of documentWords(text, have, cx.pos)) {
         if (list.length >= 60) break;
-        if (w.toLowerCase().startsWith(word.text.toLowerCase())) list.push({ label: w, insert: w, kind: "word", detail: "in this file", boost: 0 });
+        if (w.toLowerCase().startsWith(word.text.toLowerCase())) list.push({ label: w, insert: w, kind: "word", detail: tr("in this file"), boost: 0 });
       }
     }
     return list.length ? { from, options: list.map(toCompletion), filter: false } : null;

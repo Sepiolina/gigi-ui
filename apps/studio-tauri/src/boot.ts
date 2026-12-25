@@ -1,6 +1,7 @@
 import {
   BrowserStudioHost,
   MemoryStudioHost,
+  texts,
   WorkerEngineClient,
   type Endpoint,
   type EngineClient,
@@ -106,7 +107,7 @@ export function demoFrame(search: string): WindowFrame | undefined {
 }
 
 /** The reference apps, offered on the welcome screen as unsaved copies (A-33). */
-export const EXAMPLES: readonly StudioExample[] = [
+export const EXAMPLES: readonly StudioExample[] = texts(["title", "blurb"], [
   {
     id: "mes_station_rest",
     title: "MES station (REST)",
@@ -203,4 +204,4 @@ export const EXAMPLES: readonly StudioExample[] = [
       assets: await instructionPdfs(),
     }),
   },
-];
+]);

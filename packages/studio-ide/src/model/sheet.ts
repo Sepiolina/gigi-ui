@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type { EventView, NodeRef, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
 
 /**
@@ -92,8 +93,8 @@ export const ACTION_TEMPLATES: readonly { readonly label: string; readonly src: 
 /** Event scopes the sheet can show: the app sheet, then every station's. */
 export function sheetScopes(view: ViewModel): { readonly id: string; readonly label: string; readonly events: readonly EventView[]; readonly station?: StationView }[] {
   return [
-    { id: "app", label: "App events", events: view.events },
-    ...view.stations.map((s) => ({ id: `station:${s.name}`, label: `${s.name} events`, events: s.events, station: s })),
+    { id: "app", label: tr("App events"), events: view.events },
+    ...view.stations.map((s) => ({ id: `station:${s.name}`, label: tr("{1} events", s.name), events: s.events, station: s })),
   ];
 }
 
@@ -156,10 +157,10 @@ export function runInputs(ev: Pick<EventView, "triggerSrc" | "guardSrc">): RunIn
       break;
     }
     const hint =
-      event === "hotkey" ? "A key, such as F12" :
-      event === "scan" ? "The scanned code" :
-      event === "dropped" ? "File names, separated by commas" :
-      "Text, a number, or JSON";
+      event === "hotkey" ? tr("A key, such as F12") :
+      event === "scan" ? tr("The scanned code") :
+      event === "dropped" ? tr("File names, separated by commas") :
+      tr("Text, a number, or JSON");
     return { name, value, hint };
   });
 }

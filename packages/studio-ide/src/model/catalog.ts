@@ -3,6 +3,7 @@
  * actions are available in a scope, and the values of the built-in enums. The words here are
  * UI only; the file format keeps its own names.
  */
+import { listTexts, studioLanguage, texts, tr, trNamed, trParts, type TextPart } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
@@ -22,13 +23,13 @@ export interface WidgetInfo {
   readonly mainProps?: readonly string[];
 }
 
-export const WIDGET_GROUPS: readonly { id: WidgetGroup; label: string }[] = [
+export const WIDGET_GROUPS: readonly { id: WidgetGroup; label: string }[] = texts(["label"], [
   { id: "show", label: "Show" },
   { id: "ask", label: "Ask the operator" },
   { id: "arrange", label: "Arrange" },
-];
+]);
 
-export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
+export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = texts(["label", "blurb"], {
   Heading: { icon: "H", label: "Title", blurb: "A big line of text at the top", group: "show", common: true, mainProps: ["text", "level", "tone"] },
   Text: { icon: "T", label: "Text", blurb: "A line or paragraph of text", group: "show", common: true, mainProps: ["text", "size", "tone"] },
   StatusBanner: { icon: "▬", label: "Status banner", blurb: "A large coloured message, like PASS or FAIL", group: "show", common: true, mainProps: ["text", "tone", "size"] },
@@ -57,7 +58,7 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
   Spacer: { icon: "↕", label: "Space", blurb: "Empty space between items", group: "arrange", mainProps: ["size"] },
   Column: { icon: "▥", label: "Table column", blurb: "One column of a table", group: "show", mainProps: ["title", "value", "width"] },
   Tab: { icon: "▭", label: "Tab page", blurb: "One page of Tabs", group: "arrange", mainProps: ["title", "key"] },
-};
+});
 
 export function widgetInfo(kind: string): WidgetInfo {
   return WIDGET_INFO[kind] ?? { icon: "◇", label: kind, blurb: "", group: "show" };
@@ -83,15 +84,16 @@ export const BUILTIN_ENUMS: Readonly<Record<string, readonly string[]>> = {
   Size: ["Small", "Medium", "Large", "Giant"],
   Cue: ["Pass", "Fail", "Warn", "Info"],
 };
+listTexts(Object.values(BUILTIN_ENUMS).flat());
 
 /** Choices for a prop's quick picker, or `null` if the type has none. */
 export function quickChoices(ty: string | undefined, name?: string): { label: string; src: string }[] | null {
   if (name === "pattern") return PATTERN_PRESETS.map(({ label, src }) => ({ label, src }));
   if (!ty) return null;
   const bare = ty.replace(/^Expr<(.*)>$/, "$1");
-  if (bare === "Bool") return [{ label: "yes", src: "true" }, { label: "no", src: "false" }];
+  if (bare === "Bool") return [{ label: tr("yes"), src: "true" }, { label: tr("no"), src: "false" }];
   const values = BUILTIN_ENUMS[bare];
-  return values ? values.map((v) => ({ label: v, src: `${bare}.${v}` })) : null;
+  return values ? values.map((v) => ({ label: tr(v), src: `${bare}.${v}` })) : null;
 }
 
 // ---- Event Sheet pickers ------------------------------------------------------------------
@@ -130,16 +132,22 @@ function kindNoun(kind: string | undefined, catalog: DescriptorCatalog): { word:
 export function nounWords(name: string, kind?: string, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): string {
   const w = nameWords(name);
   const noun = kindNoun(kind, catalog);
-  const suffix = noun?.word ?? "";
+  if (!noun) return tr("the {1}", w);
   const last = w.split(" ").at(-1) ?? "";
-  if (suffix.startsWith(`${last} `)) return `the ${w}${suffix.slice(last.length)}`;
-  const has =
-    !suffix ||
-    w.endsWith(suffix) ||
-    (noun?.also.includes(last) ?? false);
-  return has ? `the ${w}` : `the ${w} ${suffix}`;
+  let word = tr(noun.word);
+  // The part of the name that says the kind already: `scan button`, `scan btn`, `drop`.
+  let said = "";
+  if (noun.word.startsWith(`${last} `)) said = last;
+  else if (w === noun.word || w.endsWith(` ${noun.word}`)) said = noun.word;
+  else if (w.endsWith(noun.word)) return tr("the {1}", w);
+  else if (noun.also.includes(last)) {
+    said = last;
+    // English keeps the author's own word for it.
+    if (studioLanguage() === "en") word = last;
+  }
+  const own = w.slice(0, w.length - said.length).trim();
+  return own ? tr("the {1} {2}", own, word) : tr("the {1}", word);
 }
-
 
 /**
  * A trigger in words, as the engine words it in the sheet (`words.rs::trigger_words`); both read
@@ -147,12 +155,12 @@ export function nounWords(name: string, kind?: string, catalog: DescriptorCatalo
  */
 function triggerLabel(target: string, kind: string, trigger: string, catalog: DescriptorCatalog): string {
   const words = catalog.trigger_words[trigger];
-  return words ? words.replace("{name}", nounWords(target, kind, catalog)) : `When ${target}.${trigger} happens`;
+  return words ? trNamed(words, nounWords(target, kind, catalog)) : tr("When {1}.{2} happens", target, trigger);
 }
 
 /** `local.lot` → `the lot`, `global.line_id` → `the line id`. */
 export function placeNoun(place: string): string {
-  return `the ${nameWords(place.split(".").at(-1) ?? place)}`;
+  return tr("the {1}", nameWords(place.split(".").at(-1) ?? place));
 }
 
 export function eachWidget(list: readonly WidgetView[], out: WidgetView[] = []): WidgetView[] {
@@ -170,46 +178,46 @@ export function triggerChoices(view: ViewModel, station: StationView | null, cat
     out.push({ label, src, group, needsInput: false });
   };
   if (station) {
-    add("When the screen opens", "station.enter", "Screen");
-    add("When the screen closes", "station.exit", "Screen");
+    add(tr("When the screen opens"), "station.enter", tr("Screen"));
+    add(tr("When the screen closes"), "station.exit", tr("Screen"));
     for (const w of eachWidget(station.widgets)) {
       if (!w.id) continue;
       for (const [t, d] of Object.entries(catalog.widgets[w.kind]?.triggers ?? {})) {
         const binders = d.binders.map((b) => b.name).join(", ");
-        add(triggerLabel(w.id, w.kind, t, catalog), `${w.id}.${t}${binders ? `(${binders})` : ""}`, "On screen");
+        add(triggerLabel(w.id, w.kind, t, catalog), `${w.id}.${t}${binders ? `(${binders})` : ""}`, tr("On screen"));
       }
     }
   } else {
-    add("When the app starts", "app.start", "App");
-    add("When something goes wrong", "app.error(err)", "App");
+    add(tr("When the app starts"), "app.start", tr("App"));
+    add(tr("When something goes wrong"), "app.error(err)", tr("App"));
   }
   const behaviors = station ? station.behaviors : view.behaviors;
   for (const b of behaviors) {
     for (const [t, d] of Object.entries(catalog.behaviors[b.kind]?.triggers ?? {})) {
       const binders = d.binders.map((x) => x.name).join(", ");
-      add(triggerLabel(b.name, b.kind, t, catalog), `${b.name}.${t}${binders ? `(${binders})` : ""}`, "Devices and timers");
+      add(triggerLabel(b.name, b.kind, t, catalog), `${b.name}.${t}${binders ? `(${binders})` : ""}`, tr("Devices and timers"));
     }
   }
   const fields = [...view.globals.map((f) => `global.${f.name}`), ...(station?.locals.map((f) => `local.${f.name}`) ?? [])];
-  for (const f of fields) add(`When ${placeNoun(f)} changes`, `change ${f}(old, new)`, "Values");
+  for (const f of fields) add(tr("When {1} changes", placeNoun(f)), `change ${f}(old, new)`, tr("Values"));
   return out;
 }
 
-const ACTION_WORDS: Readonly<Record<string, string>> = {
-  start: "Start",
-  stop: "Stop",
-  restart: "Restart",
-  clear: "Clear",
-  open: "Open",
-  close: "Close",
-  next: "Confirm the current step of",
-  back: "Go back one step in",
-  add: "Save a record in",
-  export: "Export to CSV:",
-  refresh: "Look for new files in",
-  choose: "Let the operator pick another place for",
-  use_default: "Go back to the usual place of",
-};
+const ACTION_WORDS: Readonly<Record<string, string>> = texts("all", {
+  start: "Start {1}",
+  stop: "Stop {1}",
+  restart: "Restart {1}",
+  clear: "Clear {1}",
+  open: "Open {1}",
+  close: "Close {1}",
+  next: "Confirm the current step of {1}",
+  back: "Go back one step in {1}",
+  add: "Save a record in {1}",
+  export: "Export to CSV: {1}",
+  refresh: "Look for new files in {1}",
+  choose: "Let the operator pick another place for {1}",
+  use_default: "Go back to the usual place of {1}",
+});
 
 /** Actions a new row can do, in the app scope or a station. Calls that wait for an answer are in `forms.ts::askChoices`. */
 export function actionChoices(view: ViewModel, station: StationView | null, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PickItem[] {
@@ -218,35 +226,37 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
     out.push({ label, src, group, needsInput });
   };
   const places = [
-    ...(station?.locals.map((f) => ({ src: `local.${f.name}`, ty: f.typeSrc, group: "This screen's values" })) ?? []),
-    ...view.globals.map((f) => ({ src: `global.${f.name}`, ty: f.typeSrc, group: "App values" })),
+    ...(station?.locals.map((f) => ({ src: `local.${f.name}`, ty: f.typeSrc, group: tr("This screen's values") })) ?? []),
+    ...view.globals.map((f) => ({ src: `global.${f.name}`, ty: f.typeSrc, group: tr("App values") })),
   ];
-  for (const s of view.stations) if (s.name !== station?.name) add(`Go to the ${nameWords(s.name)} screen`, `goto ${s.name}`, "Screens");
-  add("Show a message", 'toast.info("…")', "Messages and sounds");
-  add("Show good news", 'toast.success("…")', "Messages and sounds");
-  add("Show a problem", 'toast.error("…")', "Messages and sounds");
+  for (const s of view.stations) if (s.name !== station?.name) add(tr("Go to the {1} screen", nameWords(s.name)), `goto ${s.name}`, tr("Screens"));
+  add(tr("Show a message"), 'toast.info("…")', tr("Messages and sounds"));
+  add(tr("Show good news"), 'toast.success("…")', tr("Messages and sounds"));
+  add(tr("Show a problem"), 'toast.error("…")', tr("Messages and sounds"));
   out.push(...alertChoices());
-  for (const cue of BUILTIN_ENUMS["Cue"]!) add(`Play the ${cue} sound`, `audio.play(Cue.${cue})`, "Messages and sounds");
+  for (const cue of BUILTIN_ENUMS["Cue"]!) add(tr("Play the {1} sound", tr(cue)), `audio.play(Cue.${cue})`, tr("Messages and sounds"));
   for (const p of places) {
-    add(`Set ${placeNoun(p.src)} to…`, `set ${p.src} = …`, p.group);
-    if (p.ty === "Int" || p.ty === "Float") add(`Add to ${placeNoun(p.src)}…`, `set ${p.src} += …`, p.group);
+    add(tr("Set {1} to…", placeNoun(p.src)), `set ${p.src} = …`, p.group);
+    if (p.ty === "Int" || p.ty === "Float") add(tr("Add to {1}…", placeNoun(p.src)), `set ${p.src} += …`, p.group);
   }
-  for (const p of places) add(`Put ${placeNoun(p.src)} back to how it started`, `reset ${p.src}`, p.group);
+  for (const p of places) add(tr("Put {1} back to how it started", placeNoun(p.src)), `reset ${p.src}`, p.group);
   const behaviors = [...(station?.behaviors ?? []), ...view.behaviors];
   for (const b of behaviors) {
     for (const [a, d] of Object.entries(catalog.behaviors[b.kind]?.actions ?? {})) {
       if (d.async && d.return_ty.startsWith("Result")) continue;
       const args = d.args.map(() => "…").join(", ");
-      const verb = ACTION_WORDS[a] ?? a.replace(/_/g, " ");
-      add(`${verb[0]!.toUpperCase()}${verb.slice(1)} ${nounWords(b.name, b.kind, catalog)}`, `${d.async ? "await " : ""}${b.name}.${a}(${args})`, "Devices and timers");
+      const verb = a.replace(/_/g, " ");
+      const noun = nounWords(b.name, b.kind, catalog);
+      const words = ACTION_WORDS[a] ?? `${verb[0]!.toUpperCase()}${verb.slice(1)} {1}`;
+      add(words.replace("{1}", noun), `${d.async ? "await " : ""}${b.name}.${a}(${args})`, tr("Devices and timers"));
     }
   }
-  add("Wait a moment…", "wait …", "More");
-  add("Stop here", "stop", "More");
-  add("Write a line in the log", 'log.info("…")', "More");
-  add("Write a warning in the log", 'log.warn("…")', "More");
-  add("Write an error in the log", 'log.error("…")', "More");
-  add("Write a detail in the log (debug)", 'log.debug("…")', "More");
+  add(tr("Wait a moment…"), "wait …", tr("More"));
+  add(tr("Stop here"), "stop", tr("More"));
+  add(tr("Write a line in the log"), 'log.info("…")', tr("More"));
+  add(tr("Write a warning in the log"), 'log.warn("…")', tr("More"));
+  add(tr("Write an error in the log"), 'log.error("…")', tr("More"));
+  add(tr("Write a detail in the log (debug)"), 'log.debug("…")', tr("More"));
   return out;
 }
 
@@ -293,41 +303,41 @@ function subjectTests(view: ViewModel, s: CondSubject): { label: string; src: st
   const x = s.src;
   const w = s.words;
   if (ty.endsWith("?")) return [
-    { label: `${w} has a value`, src: `${x} != none` },
-    { label: `${w} has no value`, src: `${x} == none` },
+    { label: tr("{1} has a value", w), src: `${x} != none` },
+    { label: tr("{1} has no value", w), src: `${x} == none` },
   ];
   if (ty === "Bool" && s.state) return [
-    { label: `${w} is ${s.state}`, src: x },
-    { label: `${w} is not ${s.state}`, src: `not ${x}` },
+    { label: tr("{1} is {2}", w, s.state), src: x },
+    { label: tr("{1} is not {2}", w, s.state), src: `not ${x}` },
   ];
   if (ty === "Bool") return [
-    { label: `${w} is on (true)`, src: x },
-    { label: `${w} is off (false)`, src: `not ${x}` },
+    { label: tr("{1} is on (true)", w), src: x },
+    { label: tr("{1} is off (false)", w), src: `not ${x}` },
   ];
   if (ty === "String") return [
-    { label: `${w} is empty`, src: `${x} == ""` },
-    { label: `${w} is not empty`, src: `${x} != ""` },
-    { label: `${w} is exactly…`, src: `${x} == "…"` },
-    { label: `${w} contains…`, src: `contains(${x}, "…")` },
-    { label: `${w} starts with…`, src: `starts_with(${x}, "…")` },
-    { label: `${w} looks like… (SN-*)`, src: `like(${x}, "…")` },
-    { label: `${w} fits a pattern…`, src: `matches(${x}, "…")` },
+    { label: tr("{1} is empty", w), src: `${x} == ""` },
+    { label: tr("{1} is not empty", w), src: `${x} != ""` },
+    { label: tr("{1} is exactly…", w), src: `${x} == "…"` },
+    { label: tr("{1} contains…", w), src: `contains(${x}, "…")` },
+    { label: tr("{1} starts with…", w), src: `starts_with(${x}, "…")` },
+    { label: tr("{1} looks like… (SN-*)", w), src: `like(${x}, "…")` },
+    { label: tr("{1} fits a pattern…", w), src: `matches(${x}, "…")` },
   ];
   if (ty === "Int" || ty === "Float" || ty === "Duration") return [
-    { label: `${w} is more than…`, src: `${x} > …` },
-    { label: `${w} is less than…`, src: `${x} < …` },
-    { label: `${w} equals…`, src: `${x} == …` },
+    { label: tr("{1} is more than…", w), src: `${x} > …` },
+    { label: tr("{1} is less than…", w), src: `${x} < …` },
+    { label: tr("{1} equals…", w), src: `${x} == …` },
   ];
-  if (ty === "Key") return [{ label: `${w} is… (for example F12)`, src: `${x} == Key.…` }];
+  if (ty === "Key") return [{ label: tr("{1} is… (for example F12)", w), src: `${x} == Key.…` }];
   if (ty.startsWith("List<")) return [
-    { label: `${w} is empty`, src: `len(${x}) == 0` },
-    { label: `${w} has items`, src: `len(${x}) > 0` },
+    { label: tr("{1} is empty", w), src: `len(${x}) == 0` },
+    { label: tr("{1} has items", w), src: `len(${x}) > 0` },
   ];
   const variants = enumVariants(view, ty);
   if (variants) {
     return variants.length <= 8
-      ? variants.map((v) => ({ label: `${w} is ${v}`, src: `${x} == ${ty}.${v}` }))
-      : [{ label: `${w} is…`, src: `${x} == ${ty}.…` }];
+      ? variants.map((v) => ({ label: tr("{1} is {2}", w, v), src: `${x} == ${ty}.${v}` }))
+      : [{ label: tr("{1} is…", w), src: `${x} == ${ty}.…` }];
   }
   return [];
 }
@@ -346,7 +356,7 @@ export function conditionChoices(
   const out: PickItem[] = [];
   for (const s of condSubjects(view, station, given, catalog)) {
     for (const t of subjectTests(view, s)) {
-      const label = `If ${t.label}`;
+      const label = tr("If {1}", t.label);
       out.push({ label, src: t.src, group: s.group, needsInput: t.src.includes("…") });
     }
   }
@@ -364,16 +374,16 @@ export function condSubjects(
   catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS,
 ): CondSubject[] {
   const subjects: CondSubject[] = [];
-  for (const b of given) subjects.push({ src: b.name, words: `the ${nameWords(b.name.split(".").at(-1)!)}`, ty: b.ty, group: "From this event" });
-  for (const f of station?.locals ?? []) subjects.push({ src: `local.${f.name}`, words: placeNoun(f.name), ty: f.typeSrc, group: "This screen's values" });
-  for (const f of view.globals) subjects.push({ src: `global.${f.name}`, words: placeNoun(f.name), ty: f.typeSrc, group: "App values" });
+  for (const b of given) subjects.push({ src: b.name, words: tr("the {1}", nameWords(b.name.split(".").at(-1)!)), ty: b.ty, group: tr("From this event") });
+  for (const f of station?.locals ?? []) subjects.push({ src: `local.${f.name}`, words: placeNoun(f.name), ty: f.typeSrc, group: tr("This screen's values") });
+  for (const f of view.globals) subjects.push({ src: `global.${f.name}`, words: placeNoun(f.name), ty: f.typeSrc, group: tr("App values") });
   for (const b of [...(station?.behaviors ?? []), ...view.behaviors]) {
     for (const [e, d] of Object.entries(catalog.behaviors[b.kind]?.expressions ?? {})) {
       const noun = nounWords(b.name, b.kind, catalog);
       subjects.push(
         d.ty === "Bool"
-          ? { src: `${b.name}.${e}`, words: noun, ty: d.ty, group: "Devices and timers", state: nameWords(e) }
-          : { src: `${b.name}.${e}`, words: `${noun}'s ${nameWords(e)}`, ty: d.ty, group: "Devices and timers" },
+          ? { src: `${b.name}.${e}`, words: noun, ty: d.ty, group: tr("Devices and timers"), state: tr(nameWords(e)) }
+          : { src: `${b.name}.${e}`, words: tr("{1}'s {2}", noun, tr(nameWords(e))), ty: d.ty, group: tr("Devices and timers") },
       );
     }
   }
@@ -394,24 +404,23 @@ export function fillTemplate(src: string): { text: string; cursor: number } {
 
 /** `log.<level>` in words (A-38). */
 const LOG_WORDS: Readonly<Record<string, string>> = {
-  info: "Log",
-  warn: "Log a warning",
-  error: "Log an error",
-  debug: "Log a detail",
+  info: "Log {1}",
+  warn: "Log a warning {1}",
+  error: "Log an error {1}",
+  debug: "Log a detail {1}",
 };
+listTexts(Object.values(LOG_WORDS));
 
 const TOAST_WORDS: Readonly<Record<string, string>> = {
-  info: "Show message",
-  success: "Show success",
-  warn: "Show warning",
-  error: "Show error",
+  info: "Show message {1}",
+  success: "Show success {1}",
+  warn: "Show warning {1}",
+  error: "Show error {1}",
 };
+listTexts(Object.values(TOAST_WORDS));
 
 /** One piece of a row's words: a value the author chose stands out from the sentence around it. */
-export interface WordPart {
-  readonly text: string;
-  readonly value: boolean;
-}
+export type WordPart = TextPart;
 
 /**
  * An action row in plain words (A-32), or `null` when it is best read as code (`await` calls with
@@ -421,33 +430,30 @@ export interface WordPart {
 export function actionParts(src: string, kindOf: (name: string) => string | undefined = () => undefined): WordPart[] | null {
   const s = src.trim();
   let m: RegExpExecArray | null;
-  const say = (strings: TemplateStringsArray, ...values: string[]): WordPart[] =>
-    strings.flatMap((t, i) => [{ text: t, value: false }, ...(i < values.length ? [{ text: values[i]!, value: true }] : [])]).filter((p) => p.text !== "");
-  /** Joins plain words with one value after them. */
-  const then = (words: string, value: string, tail = ""): WordPart[] => say`${words}${value}${tail}`.map((p, i) => (i === 1 ? p : { ...p, value: false }));
-  if ((m = /^(?:set\s+)?([\w.]+)\s*\+=\s*([\s\S]+)$/.exec(s))) return then("Add ", valueWords(m[2]!), ` to ${placeNoun(m[1]!)}`);
-  if ((m = /^(?:set\s+)?([\w.]+)\s*-=\s*([\s\S]+)$/.exec(s))) return then("Subtract ", valueWords(m[2]!), ` from ${placeNoun(m[1]!)}`);
-  if ((m = /^set\s+([\w.]+)\s*=\s*([\s\S]+)$/.exec(s))) return then(`Set ${placeNoun(m[1]!)} to `, valueWords(m[2]!));
-  if ((m = /^reset\s+([\w.]+)$/.exec(s))) return [{ text: `Put ${placeNoun(m[1]!)} back to how it started`, value: false }];
-  if ((m = /^goto\s+(\w+)$/.exec(s))) return then("Go to the ", nameWords(m[1]!), " screen");
+  const plain = (text: string): WordPart[] => [{ text, value: false }];
+  if ((m = /^(?:set\s+)?([\w.]+)\s*\+=\s*([\s\S]+)$/.exec(s))) return trParts("Add {1} to {2}", [valueWords(m[2]!)], [placeNoun(m[1]!)]);
+  if ((m = /^(?:set\s+)?([\w.]+)\s*-=\s*([\s\S]+)$/.exec(s))) return trParts("Subtract {1} from {2}", [valueWords(m[2]!)], [placeNoun(m[1]!)]);
+  if ((m = /^set\s+([\w.]+)\s*=\s*([\s\S]+)$/.exec(s))) return trParts("Set {2} to {1}", [valueWords(m[2]!)], [placeNoun(m[1]!)]);
+  if ((m = /^reset\s+([\w.]+)$/.exec(s))) return plain(tr("Put {1} back to how it started", placeNoun(m[1]!)));
+  if ((m = /^goto\s+(\w+)$/.exec(s))) return trParts("Go to the {1} screen", [nameWords(m[1]!)]);
   const popup = alertParts(s);
   if (popup) return popup;
-  if (s === "stop") return [{ text: "Stop here", value: false }];
-  if ((m = /^wait\s+(.+)$/.exec(s))) return then("Wait ", timeWords(m[1]!.trim()));
-  if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return then(`${TOAST_WORDS[m[1]!]} `, m[2]!.trim());
-  if ((m = /^audio\.play\(Cue\.(\w+)\)$/.exec(s))) return then("Play the ", m[1]!, " sound");
-  if ((m = /^log\.(info|warn|error|debug)\(([\s\S]*)\)$/.exec(s))) return then(`${LOG_WORDS[m[1]!]} `, m[2]!.trim());
+  if (s === "stop") return plain(tr("Stop here"));
+  if ((m = /^wait\s+(.+)$/.exec(s))) return trParts("Wait {1}", [timeWords(m[1]!.trim())]);
+  if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return trParts(TOAST_WORDS[m[1]!]!, [m[2]!.trim()]);
+  if ((m = /^audio\.play\(Cue\.(\w+)\)$/.exec(s))) return trParts("Play the {1} sound", [tr(m[1]!)]);
+  if ((m = /^log\.(info|warn|error|debug)\(([\s\S]*)\)$/.exec(s))) return trParts(LOG_WORDS[m[1]!]!, [m[2]!.trim()]);
   if ((m = /^audio\.play\(if ([\s\S]+) then Cue\.(\w+) else Cue\.(\w+)\)$/.exec(s))) {
-    const cond = m[1]!.trim().replaceAll(" == ", " is ").replaceAll(" != ", " is not ");
-    return [
-      ...then("Play the ", m[2]!, ` sound if ${cond}, otherwise the `),
-      { text: m[3]!, value: true },
-      { text: " sound", value: false },
-    ];
+    const cond = m[1]!
+      .trim()
+      .split(" != ")
+      .map((side) => side.split(" == ").reduce((a, b) => tr("{1} is {2}", a, b)))
+      .reduce((a, b) => tr("{1} is not {2}", a, b));
+    return trParts("Play the {1} sound if {3}, otherwise the {2} sound", [tr(m[2]!), tr(m[3]!)], [cond]);
   }
   if ((m = /^(?:(?:let\s+_\w*\s*=\s*)?await\s+)?(\w+)\.(\w+)\(\s*\)$/.exec(s))) {
-    const verb = ACTION_WORDS[m[2]!];
-    if (verb) return [{ text: `${verb} ${nounWords(m[1]!, kindOf(m[1]!))}`, value: false }];
+    const words = ACTION_WORDS[m[2]!];
+    if (words) return plain(words.replace("{1}", nounWords(m[1]!, kindOf(m[1]!))));
   }
   return null;
 }
@@ -460,20 +466,27 @@ export function describeAction(src: string, kindOf?: (name: string) => string | 
 /** A value as read aloud: `local.badge` → `the badge`, `true` → `yes`; anything longer as written. */
 export function valueWords(src: string): string {
   const v = src.trim();
-  if (v === "true") return "yes";
-  if (v === "false") return "no";
-  if (v === "none") return "nothing";
+  if (v === "true") return tr("yes");
+  if (v === "false") return tr("no");
+  if (v === "none") return tr("nothing");
   if (/^(local|global|config)\.\w+$/.test(v)) return placeNoun(v);
-  const choice = /^[A-Z]\w*\.([A-Z]\w*)$/.exec(v);
-  return choice ? nameWords(choice[1]!) : timeWords(v);
+  const choice = /^([A-Z]\w*)\.([A-Z]\w*)$/.exec(v);
+  if (!choice) return timeWords(v);
+  return BUILTIN_ENUMS[choice[1]!]?.includes(choice[2]!) ? tr(choice[2]!) : nameWords(choice[2]!);
 }
 
-const UNIT_WORDS: Readonly<Record<string, string>> = { ms: "millisecond", s: "second", m: "minute", h: "hour" };
+const UNIT_WORDS: Readonly<Record<string, readonly [one: string, many: string]>> = {
+  ms: ["1 millisecond", "{1} milliseconds"],
+  s: ["1 second", "{1} seconds"],
+  m: ["1 minute", "{1} minutes"],
+  h: ["1 hour", "{1} hours"],
+};
+listTexts(Object.values(UNIT_WORDS).flat());
 
 /** `3s` → `3 seconds`. */
 function timeWords(src: string): string {
   const m = /^(\d+)(ms|s|m|h)$/.exec(src);
-  return m ? `${m[1]} ${UNIT_WORDS[m[2]!]}${m[1] === "1" ? "" : "s"}` : placeWord(src);
+  return m ? tr(UNIT_WORDS[m[2]!]![m[1] === "1" ? 0 : 1], m[1]!) : placeWord(src);
 }
 
 const placeWord = (v: string): string => (/^(local|global|config)\.\w+$/.test(v) ? placeNoun(v) : v);
@@ -492,13 +505,13 @@ export function wordParts(words: string): WordPart[] {
 }
 
 /** Waiting for a `Folder` or a `CsvReader` (A-60), read before its name. */
-const FILE_WORDS: Readonly<Record<string, string>> = {
-  read: "Read a file with",
-  read_text: "Read the text of a file in",
-  save: "Save a copy of a file in",
-  save_text: "Save text as a file in",
-  refresh: "Look for new files in",
-};
+const FILE_WORDS: Readonly<Record<string, string>> = texts("all", {
+  read: "Read a file with {1}",
+  read_text: "Read the text of a file in {1}",
+  save: "Save a copy of a file in {1}",
+  save_text: "Save text as a file in {1}",
+  refresh: "Look for new files in {1}",
+});
 
 const kindOfName = (view: ViewModel, name: string): string | undefined =>
   [...view.behaviors, ...view.stations.flatMap((s) => s.behaviors)].find((b) => b.name === name)?.kind;
@@ -511,17 +524,17 @@ export function describeHead(head: string, view: ViewModel): string {
   let m = /^match\s+await\s+(\w+)\.(\w+)\(/.exec(s);
   if (m) {
     const [, obj, name] = m as unknown as [string, string, string];
-    if (view.apis.some((a) => a.name === obj)) return `Ask ${obj} for “${nameWords(name)}”`;
-    if (name === "add") return `Save a record in ${nameWords(obj)}`;
-    if (name === "export") return `Export ${nameWords(obj)} to a file`;
+    if (view.apis.some((a) => a.name === obj)) return tr("Ask {1} for “{2}”", obj, nameWords(name));
+    if (name === "add") return tr("Save a record in {1}", nameWords(obj));
+    if (name === "export") return tr("Export {1} to a file", nameWords(obj));
     const file = FILE_WORDS[name];
-    if (file) return `${file} ${nounWords(obj, kindOfName(view, obj))}`;
+    if (file) return file.replace("{1}", nounWords(obj, kindOfName(view, obj)));
     return `${nameWords(obj)}: “${nameWords(name)}”`;
   }
   m = /^match\s+([\w.]+)$/.exec(s);
-  if (m) return `Look at ${placeNoun(m[1]!)}`;
+  if (m) return tr("Look at {1}", placeNoun(m[1]!));
   m = /^for\s+(\w+)\s+in\s+([\w.]+)$/.exec(s);
-  return m ? `For each “${m[1]}” in ${placeNoun(m[2]!)}` : s;
+  return m ? tr("For each “{1}” in {2}", m[1]!, placeNoun(m[2]!)) : s;
 }
 
 /**
@@ -533,34 +546,43 @@ export function describePattern(pattern: string, afterErr = false, head = ""): s
   const button = buttonWords(head, p);
   if (button) return button;
   let m: RegExpExecArray | null;
-  const kept = (n: string | undefined): string => (n && !n.startsWith("_") ? ` (“${n}” is the answer)` : "");
-  if ((m = /^Ok(?:\(\s*(\w+)?\s*\))?$/.exec(p))) return `If it worked${kept(m[1])}`;
-  if (/^Err\(\s*Timeout\s*\)$/.test(p)) return "If it took too long";
-  if (/^Err\(\s*Network\(.*\)\s*\)$/.test(p)) return "If there is no connection";
-  if (/^Err\(\s*Denied\(.*\)\s*\)$/.test(p)) return "If it is not allowed";
-  if (/^Err\(\s*Decode\(.*\)\s*\)$/.test(p)) return "If the answer makes no sense";
-  if ((m = /^Err\(\s*Status\(\s*(\d+)\s*,.*\)\s*\)$/.exec(p))) return `If the server says ${m[1]}${HTTP_STATUS_WORDS[Number(m[1])] ? ` (${HTTP_STATUS_WORDS[Number(m[1])]})` : ""}`;
-  if (/^Err\(\s*Status\(.*\)\s*\)$/.test(p)) return "If the server says no";
-  if (/^Err(?:\(\s*\w*\s*\))?$/.test(p)) return afterErr ? "If anything else goes wrong" : "If something goes wrong";
-  if (/^Err\(\s*NotFound\(.*\)\s*\)$/.test(p)) return "If the file is not there";
-  if (/^Err\(\s*Permission\(.*\)\s*\)$/.test(p)) return "If the file may not be opened";
-  if (/^Err\(\s*TooLarge\(.*\)\s*\)$/.test(p)) return "If the file is too large";
-  if (/^Err\(\s*Io\(.*\)\s*\)$/.test(p)) return "If the disk has a problem";
-  if ((m = /^Some\(\s*(\w+)\s*\)$/.exec(p))) return `If there is one${m[1]!.startsWith("_") ? "" : ` (called “${m[1]}”)`}`;
-  if (/^(none|None)$/.test(p)) return "If there is none";
-  if (p === "_") return "Otherwise";
-  if (p === "true") return "If yes";
-  if (p === "false") return "If no";
-  if ((m = /^(?:\w+\.)?([A-Z]\w*)$/.exec(p))) return `If it is ${nameWords(m[1]!)}`;
-  if (/^(".*"|-?\d+(\.\d+)?)$/.test(p)) return `If it is ${p}`;
+  const kept = (n: string | undefined): string => (n && !n.startsWith("_") ? tr(" (“{1}” is the answer)", n) : "");
+  if ((m = /^Ok(?:\(\s*(\w+)?\s*\))?$/.exec(p))) return tr("If it worked{1}", kept(m[1]));
+  if (/^Err\(\s*Timeout\s*\)$/.test(p)) return tr("If it took too long");
+  if (/^Err\(\s*Network\(.*\)\s*\)$/.test(p)) return tr("If there is no connection");
+  if (/^Err\(\s*Denied\(.*\)\s*\)$/.test(p)) return tr("If it is not allowed");
+  if (/^Err\(\s*Decode\(.*\)\s*\)$/.test(p)) return tr("If the answer makes no sense");
+  if ((m = /^Err\(\s*Status\(\s*(\d+)\s*,.*\)\s*\)$/.exec(p))) {
+    const status = HTTP_STATUS_WORDS[Number(m[1])];
+    return status ? tr("If the server says {1} ({2})", m[1]!, tr(status)) : tr("If the server says {1}", m[1]!);
+  }
+  if (/^Err\(\s*Status\(.*\)\s*\)$/.test(p)) return tr("If the server says no");
+  if (/^Err(?:\(\s*\w*\s*\))?$/.test(p)) return afterErr ? tr("If anything else goes wrong") : tr("If something goes wrong");
+  if (/^Err\(\s*NotFound\(.*\)\s*\)$/.test(p)) return tr("If the file is not there");
+  if (/^Err\(\s*Permission\(.*\)\s*\)$/.test(p)) return tr("If the file may not be opened");
+  if (/^Err\(\s*TooLarge\(.*\)\s*\)$/.test(p)) return tr("If the file is too large");
+  if (/^Err\(\s*Io\(.*\)\s*\)$/.test(p)) return tr("If the disk has a problem");
+  if ((m = /^Some\(\s*(\w+)\s*\)$/.exec(p))) return m[1]!.startsWith("_") ? tr("If there is one") : tr("If there is one (called “{1}”)", m[1]!);
+  if (/^(none|None)$/.test(p)) return tr("If there is none");
+  if (p === "_") return tr("Otherwise");
+  if (p === "true") return tr("If yes");
+  if (p === "false") return tr("If no");
+  if ((m = /^(?:\w+\.)?([A-Z]\w*)$/.exec(p))) return tr("If it is {1}", nameWords(m[1]!));
+  if (/^(".*"|-?\d+(\.\d+)?)$/.test(p)) return tr("If it is {1}", p);
   return null;
 }
 
-const POLICY_WORDS: Readonly<Record<string, { label: string; choice: string; tip: string }>> = {
+/** A pattern in words without its "If", for a list of them: `it took too long`. */
+export function withoutIf(words: string): string {
+  const lead = tr("If");
+  return words.startsWith(lead) ? words.slice(lead.length).trimStart() : words;
+}
+
+const POLICY_WORDS: Readonly<Record<string, { label: string; choice: string; tip: string }>> = texts("all", {
   drop_if_busy: { label: "If busy: ignore", choice: "Ignore it", tip: "While this event is still running, new triggers are ignored (drop_if_busy)" },
   cancel_previous: { label: "If busy: restart", choice: "Stop and start over", tip: "A new trigger stops the running one and starts over (cancel_previous)" },
   queue: { label: "If busy: wait in line", choice: "Wait in line", tip: "New triggers wait and run one after another (queue)" },
-};
+});
 
 /** Concurrency policy in plain words, with the source name in the tooltip. */
 export function policyWords(policy: string): { label: string; choice: string; tip: string } {

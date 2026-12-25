@@ -3,6 +3,7 @@
  * no row yet, and adding one that does the same as another. Works on the source of the `match`,
  * so every change is one `replace_stmt` and one undo step. Pure: no DOM.
  */
+import { tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { BranchView, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
@@ -47,7 +48,7 @@ export function sentValues(head: string, view: ViewModel, station: StationView |
     .filter(Boolean)
     .flatMap((arg, i) => {
       const rec = /^\{([\s\S]*)\}$/.exec(arg);
-      if (!rec) return [{ name: nameWords(names[i] ?? "value"), value: valueWords(arg) }];
+      if (!rec) return [{ name: names[i] ? nameWords(names[i]!) : tr("value"), value: valueWords(arg) }];
       return splitArgs(rec[1]!)
         .filter(Boolean)
         .map((f) => {
@@ -82,7 +83,7 @@ export function openAnswers(head: string, arms: readonly BranchView[], view: Vie
   const ask = askParts(head);
   if (!ask) return [];
   const buttons = openButtons(head, arms);
-  if (buttons.length) return buttons.map((b) => ({ ...b, group: "Buttons" }));
+  if (buttons.length) return buttons.map((b) => ({ ...b, group: tr("Buttons") }));
   const have = new Set(arms.map((a) => shape(a.condSrc ?? "")));
   if (have.has("_")) return [];
   const isApi = view.apis.some((a) => a.name === ask[0]);
@@ -90,8 +91,8 @@ export function openAnswers(head: string, arms: readonly BranchView[], view: Vie
   if (!isApi && !ret.startsWith("Result")) return [];
   const problems = ret.includes("HttpError") ? SERVER_PROBLEMS : ret.includes("FileError") ? FILE_PROBLEMS : [];
   const all: AnswerChoice[] = problems.map((p) => ({ pattern: p, label: describePattern(p) ?? p }));
-  if (!arms.some((a) => /^Ok\b/.test((a.condSrc ?? "").trim()))) all.unshift({ pattern: "Ok(answer)", label: "If it worked" });
-  all.push({ pattern: REST, label: "For any other problem" });
+  if (!arms.some((a) => /^Ok\b/.test((a.condSrc ?? "").trim()))) all.unshift({ pattern: "Ok(answer)", label: tr("If it worked") });
+  all.push({ pattern: REST, label: tr("For any other problem") });
   return all.filter((a) => !have.has(shape(a.pattern)));
 }
 

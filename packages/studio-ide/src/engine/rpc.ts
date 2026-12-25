@@ -36,6 +36,7 @@ const METHODS: ReadonlySet<string> = new Set<EngineMethod>([
   "docs",
   "readTests",
   "explain",
+  "setTexts",
 ]);
 
 /**
@@ -132,6 +133,7 @@ export class WorkerEngineClient implements EngineClient {
   docs: EngineClient["docs"] = (uri, file, near = {}, style = "modern") => this.call("docs", uri, file, near, style);
   readTests: EngineClient["readTests"] = (text) => this.call("readTests", text);
   explain: EngineClient["explain"] = (code) => this.call("explain", code);
+  setTexts: EngineClient["setTexts"] = (texts) => this.call("setTexts", texts);
 
   dispose(): void {
     this.port.removeEventListener?.("message", this.onMessage);

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import type { MockResponseRule } from "@gembarq/mock-sim";
   import { languageLabel } from "../model/languages.js";
   import { PREVIEW_KEYS, type PreviewCommand, type PreviewStatus } from "../preview/session.js";
@@ -68,28 +69,28 @@
   function force(): void {
     const body = parseJson(forceBody);
     if (!body.ok) {
-      message = { kind: "error", text: "The response body is not valid JSON." };
+      message = { kind: "error", text: tr("The response body is not valid JSON.") };
       return;
     }
     const n = Number(forceOutcome);
     const rule: MockResponseRule = Number.isInteger(n)
       ? { status: n, ...(body.value !== undefined ? { body: body.value } : {}) }
       : { fault: forceOutcome as "timeout" | "network" | "denied" };
-    void send({ kind: "force", endpoint: forceEndpoint, rule }, `Next ${forceEndpoint} → ${forceOutcome}`);
+    void send({ kind: "force", endpoint: forceEndpoint, rule }, tr("Next {1} → {2}", forceEndpoint, forceOutcome));
   }
 
   function sse(event: "message" | "error" | "closed"): void {
     if (event === "message") {
       const data = parseJson(sseData);
       if (!data.ok || data.value === undefined) {
-        message = { kind: "error", text: "The SSE message must be JSON." };
+        message = { kind: "error", text: tr("The SSE message must be JSON.") };
         return;
       }
-      void send({ kind: "sse", event, data: data.value }, "SSE message sent");
+      void send({ kind: "sse", event, data: data.value }, tr("SSE message sent"));
     } else if (event === "error") {
-      void send({ kind: "sse", event, message: "Injected stream error" }, "SSE error sent");
+      void send({ kind: "sse", event, message: "Injected stream error" }, tr("SSE error sent"));
     } else {
-      void send({ kind: "sse", event }, "SSE stream closed");
+      void send({ kind: "sse", event }, tr("SSE stream closed"));
     }
   }
 
@@ -97,7 +98,7 @@
     const name = newFileName.trim();
     if (!name) return;
     added = name;
-    void send({ kind: "add_file", name, text: newFileText }, `Added ${name}`).then(() => {
+    void send({ kind: "add_file", name, text: newFileText }, tr("Added {1}", name)).then(() => {
       fileName = name;
       newFileName = "";
       newFileText = "";
@@ -121,13 +122,13 @@
 <!-- Each group is drawn with the ones the app uses, or under "More". -->
 {#snippet scenario()}
   <div class="sim-group">
-    <h4>Answers from servers</h4>
+    <h4>{tr("Answers from servers")}</h4>
     <div class="sim-row">
       <select
-        aria-label="Scenario"
+        aria-label={tr("Scenario")}
         value={status?.scenario ?? ""}
         {disabled}
-        onchange={(e) => void send({ kind: "scenario", name: e.currentTarget.value }, `Scenario ${e.currentTarget.value}`)}
+        onchange={(e) => void send({ kind: "scenario", name: e.currentTarget.value }, tr("Scenario {1}", e.currentTarget.value))}
       >
         {#each status?.scenarios ?? [] as s (s)}<option value={s}>{s}</option>{/each}
       </select>
@@ -135,20 +136,20 @@
           type="number"
           min="0"
           step="100"
-          aria-label="Extra latency (ms)"
+          aria-label={tr("Extra latency (ms)")}
           bind:value={latency}
           {disabled}
-          onchange={() => void send({ kind: "latency", ms: Number(latency) || 0 }, `Extra latency ${latency} ms`)}
-        /> ms</label>
+          onchange={() => void send({ kind: "latency", ms: Number(latency) || 0 }, tr("Extra latency {1} ms", latency))}
+        /> {tr("ms")}</label>
     </div>
   </div>
 {/snippet}
 
 {#snippet languages()}
   <div class="sim-group">
-    <h4>Language</h4>
+    <h4>{tr("Language")}</h4>
     <div class="sim-row">
-      <select aria-label="Language" value={status?.language ?? ""} disabled={disabled || (status?.languages.length ?? 0) < 2} onchange={(e) => void send({ kind: "language", code: e.currentTarget.value }, `Shown in ${languageLabel(e.currentTarget.value)}`)}>
+      <select aria-label={tr("Language")} value={status?.language ?? ""} disabled={disabled || (status?.languages.length ?? 0) < 2} onchange={(e) => void send({ kind: "language", code: e.currentTarget.value }, tr("Shown in {1}", languageLabel(e.currentTarget.value)))}>
         {#each status?.languages ?? [] as c (c)}<option value={c}>{languageLabel(c)}</option>{/each}
       </select>
     </div>
@@ -157,97 +158,97 @@
 
 {#snippet scanner()}
   <div class="sim-group">
-    <h4>Scan a code</h4>
-    <form class="sim-row" onsubmit={(e) => { e.preventDefault(); void send({ kind: "scan", code: scanCode }, `Scanned ${scanCode}`); }}>
-      <input aria-label="Barcode" bind:value={scanCode} />
-      <button type="submit" disabled={disabled || scanCode === ""}>Scan</button>
+    <h4>{tr("Scan a code")}</h4>
+    <form class="sim-row" onsubmit={(e) => { e.preventDefault(); void send({ kind: "scan", code: scanCode }, tr("Scanned {1}", scanCode)); }}>
+      <input aria-label={tr("Barcode")} bind:value={scanCode} />
+      <button type="submit" disabled={disabled || scanCode === ""}>{tr("Scan")}</button>
     </form>
-    <p class="hint">{status?.scanTargets.length ? `→ ${status.scanTargets[0]}` : "This screen has no scanner."}</p>
+    <p class="hint">{status?.scanTargets.length ? `→ ${status.scanTargets[0]}` : tr("This screen has no scanner.")}</p>
   </div>
 {/snippet}
 
 {#snippet keys()}
   <div class="sim-group">
-    <h4>Press a key</h4>
+    <h4>{tr("Press a key")}</h4>
     <div class="sim-row wrap">
       {#each status?.hotkeys ?? [] as k (k)}
-        <button onclick={() => void send({ kind: "hotkey", key: k }, `Pressed ${k}`)}>{k}</button>
+        <button onclick={() => void send({ kind: "hotkey", key: k }, tr("Pressed {1}", k))}>{k}</button>
       {:else}
-        <span class="hint">This screen has no shortcut keys.</span>
+        <span class="hint">{tr("This screen has no shortcut keys.")}</span>
       {/each}
-      <select aria-label="Other key" bind:value={otherKey} {disabled}>
+      <select aria-label={tr("Other key")} bind:value={otherKey} {disabled}>
         {#each PREVIEW_KEYS as k (k)}<option value={k}>{k}</option>{/each}
       </select>
-      <button {disabled} onclick={() => void send({ kind: "hotkey", key: otherKey }, `Pressed ${otherKey}`)}>Press</button>
+      <button {disabled} onclick={() => void send({ kind: "hotkey", key: otherKey }, tr("Pressed {1}", otherKey))}>{tr("Press")}</button>
     </div>
   </div>
 {/snippet}
 
 {#snippet filesGroup()}
   <div class="sim-group">
-    <h4>Files</h4>
+    <h4>{tr("Files")}</h4>
     <div class="sim-row wrap">
-      <select aria-label="Mock file" bind:value={fileName} disabled={disabled || files.length === 0}>
+      <select aria-label={tr("Mock file")} bind:value={fileName} disabled={disabled || files.length === 0}>
         {#each fileChoices as f (f)}<option value={f}>{f}</option>{/each}
       </select>
-      <button disabled={disabled || !fileName} onclick={() => void send({ kind: "next_pick", names: [fileName] }, `Next file pick → ${fileName}`)}>Next pick</button>
-      <button {disabled} onclick={() => void send({ kind: "next_pick", names: null }, "Next file pick → Cancel")}>Next pick: cancel</button>
-      <button disabled={disabled || !fileName || !status?.dropZones.length} onclick={() => void send({ kind: "drop", names: [fileName] }, `Dropped ${fileName}`)}>Drop</button>
-      <button disabled={disabled || !fileName || !status?.watches.length} onclick={() => void send({ kind: "watch", name: fileName }, `Watcher saw ${fileName}`)}>New file in the folder</button>
+      <button disabled={disabled || !fileName} onclick={() => void send({ kind: "next_pick", names: [fileName] }, tr("Next file pick → {1}", fileName))}>{tr("Next pick")}</button>
+      <button {disabled} onclick={() => void send({ kind: "next_pick", names: null }, tr("Next file pick → Cancel"))}>{tr("Next pick: cancel")}</button>
+      <button disabled={disabled || !fileName || !status?.dropZones.length} onclick={() => void send({ kind: "drop", names: [fileName] }, tr("Dropped {1}", fileName))}>{tr("Drop")}</button>
+      <button disabled={disabled || !fileName || !status?.watches.length} onclick={() => void send({ kind: "watch", name: fileName }, tr("Watcher saw {1}", fileName))}>{tr("New file in the folder")}</button>
     </div>
     <details>
-      <summary>Add a file</summary>
+      <summary>{tr("Add a file")}</summary>
       <div class="sim-col">
-        <input aria-label="New file name" placeholder="batch_2.csv" bind:value={newFileName} />
-        <textarea aria-label="New file content" rows="3" bind:value={newFileText}></textarea>
-        <button disabled={disabled || newFileName.trim() === ""} onclick={addFile}>Add</button>
+        <input aria-label={tr("New file name")} placeholder={tr("batch_2.csv")} bind:value={newFileName} />
+        <textarea aria-label={tr("New file content")} rows="3" bind:value={newFileText}></textarea>
+        <button disabled={disabled || newFileName.trim() === ""} onclick={addFile}>{tr("Add")}</button>
       </div>
     </details>
     <div class="sim-row">
-      <span class="hint">Save As:</span>
-      <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "saved" }, "Next Save As → saved")}>saves</button>
-      <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "cancelled" }, "Next Save As → cancelled")}>is cancelled</button>
+      <span class="hint">{tr("Save As:")}</span>
+      <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "saved" }, tr("Next Save As → saved"))}>{tr("saves")}</button>
+      <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "cancelled" }, tr("Next Save As → cancelled"))}>{tr("is cancelled")}</button>
     </div>
   </div>
 {/snippet}
 
 {#snippet stream()}
   <div class="sim-group">
-    <h4>Live messages</h4>
+    <h4>{tr("Live messages")}</h4>
     <div class="sim-row">
-      <input aria-label="SSE message (JSON)" bind:value={sseData} />
-      <button disabled={disabled || !status?.streams.length} onclick={() => sse("message")}>Send</button>
+      <input aria-label={tr("SSE message (JSON)")} bind:value={sseData} />
+      <button disabled={disabled || !status?.streams.length} onclick={() => sse("message")}>{tr("Send")}</button>
     </div>
     <div class="sim-row">
-      <span class="hint">{status?.streams.length ? `→ ${status.streams.at(-1)}` : "No live messages are open."}</span>
-      <button disabled={disabled || !status?.streams.length} onclick={() => sse("error")}>Error</button>
-      <button disabled={disabled || !status?.streams.length} onclick={() => sse("closed")}>Close</button>
+      <span class="hint">{status?.streams.length ? `→ ${status.streams.at(-1)}` : tr("No live messages are open.")}</span>
+      <button disabled={disabled || !status?.streams.length} onclick={() => sse("error")}>{tr("Error")}</button>
+      <button disabled={disabled || !status?.streams.length} onclick={() => sse("closed")}>{tr("Close")}</button>
     </div>
   </div>
 {/snippet}
 
 {#snippet nextAnswer()}
   <div class="sim-group">
-    <h4>Change the next answer</h4>
+    <h4>{tr("Change the next answer")}</h4>
     <div class="sim-row wrap">
-      <select aria-label="Endpoint" bind:value={forceEndpoint} {disabled}>
+      <select aria-label={tr("Endpoint")} bind:value={forceEndpoint} {disabled}>
         {#each endpoints as e (e)}<option value={e}>{e}</option>{/each}
-        <option value="*">any endpoint</option>
+        <option value="*">{tr("any endpoint")}</option>
       </select>
-      <select aria-label="Outcome" bind:value={forceOutcome} {disabled}>
+      <select aria-label={tr("Outcome")} bind:value={forceOutcome} {disabled}>
         {#each OUTCOMES as o (o)}<option value={o}>{o}</option>{/each}
       </select>
-      <button {disabled} onclick={force}>Force</button>
+      <button {disabled} onclick={force}>{tr("Force")}</button>
     </div>
     {#if Number.isInteger(Number(forceOutcome))}
-      <input aria-label="Forced body (JSON)" placeholder="body (JSON, optional)" bind:value={forceBody} />
+      <input aria-label={tr("Forced body (JSON)")} placeholder={tr("body (JSON, optional)")} bind:value={forceBody} />
     {/if}
   </div>
 {/snippet}
 
-<section class="simulator" aria-label="Mock simulator">
+<section class="simulator" aria-label={tr("Mock simulator")}>
   {#if status && used.length === 0}
-    <p class="sim-none">Press the buttons on the screen to try your app. Scanners, keys, files and server answers show up here when your app uses them.</p>
+    <p class="sim-none">{tr("Press the buttons on the screen to try your app. Scanners, keys, files and server answers show up here when your app uses them.")}</p>
   {/if}
   {#each used as g (g.id)}{@render g.draw()}{/each}
   {#if message}
@@ -255,7 +256,7 @@
   {/if}
   {#if rest.length}
     <details class="sim-more">
-      <summary>More to try</summary>
+      <summary>{tr("More to try")}</summary>
       {#each rest as g (g.id)}{@render g.draw()}{/each}
     </details>
   {/if}

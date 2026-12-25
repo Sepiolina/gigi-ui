@@ -9,6 +9,7 @@
 //!   → "When F12 is pressed".
 
 use crate::flow::FlowTrigger;
+use crate::say::{self, say, text};
 use gembarq_behaviors::{DescriptorRegistry, FunctionDescriptor};
 
 /// `badge_scanner` → `badge scanner`, `badgeScanner` → `badge scanner`.
@@ -41,22 +42,41 @@ pub fn name_words(name: &str) -> String {
 #[must_use]
 pub fn noun(name: &str, kind: Option<&str>) -> String {
     let w = name_words(name);
-    let desc = kind.and_then(|k| DescriptorRegistry::builtin().noun(k));
-    let suffix = desc.map_or("", |n| n.word.as_str());
+    let Some(desc) = kind.and_then(|k| DescriptorRegistry::builtin().noun(k)) else {
+        return say!("the {1}", w);
+    };
     let last = w.rsplit(' ').next().unwrap_or("");
-    // `drop` + `drop zone` → `the drop zone`.
-    if let Some(rest) = suffix.strip_prefix(last)
-        && rest.starts_with(' ')
+    let ends_with = |s: &str| {
+        w.strip_suffix(s)
+            .is_some_and(|b| b.is_empty() || b.ends_with(' '))
+    };
+    let mut word = say::phrase(&desc.word);
+    // The part of the name that says the kind already: `scan button`, `scan btn`, or `drop` of a
+    // `drop zone`.
+    let said = if desc
+        .word
+        .strip_prefix(last)
+        .is_some_and(|r| r.starts_with(' '))
     {
-        return format!("the {w}{rest}");
-    }
-    let has = suffix.is_empty()
-        || w.ends_with(suffix)
-        || desc.is_some_and(|n| n.also.iter().any(|a| a == last));
-    if has {
-        format!("the {w}")
+        last
+    } else if ends_with(&desc.word) {
+        &desc.word
+    } else if w.ends_with(&desc.word) {
+        return say!("the {1}", w);
+    } else if desc.also.iter().any(|a| a == last) {
+        // English keeps the author's own word for it.
+        if say::in_english() {
+            word = last.to_string();
+        }
+        last
     } else {
-        format!("the {w} {suffix}")
+        ""
+    };
+    let own = w[..w.len() - said.len()].trim();
+    if own.is_empty() {
+        say!("the {1}", word)
+    } else {
+        say!("the {1} {2}", own, word)
     }
 }
 
@@ -73,10 +93,10 @@ pub fn subject_words(expr: &str) -> String {
         return found_words(e).unwrap_or_else(|| e.to_string());
     }
     if let Some(r) = e.strip_prefix("config.") {
-        return format!("the {} setting", name_words(r));
+        return say!("the {1} setting", name_words(r));
     }
     let last = e.rsplit('.').next().unwrap_or(e);
-    format!("the {}", name_words(last))
+    say!("the {1}", name_words(last))
 }
 
 /// A call of a built-in function: its descriptor and its arguments as written.
@@ -94,18 +114,10 @@ fn call(e: &str) -> Option<(&'static FunctionDescriptor, Vec<&str>)> {
 
 /// `{0} contains {1}` with the arguments put in as words.
 fn filled(form: &str, args: &[&str]) -> String {
-    let mut out = String::with_capacity(form.len() + 32);
-    let mut rest = form;
-    while let Some((before, after)) = rest.split_once('{') {
-        out.push_str(before);
-        let (n, after) = after.split_once('}').unwrap_or((after, ""));
-        if let Some(a) = n.parse::<usize>().ok().and_then(|i| args.get(i)) {
-            out.push_str(&argument_words(a));
-        }
-        rest = after;
-    }
-    out.push_str(rest);
-    out
+    say::fill_slots(form, |slot| {
+        args.get(slot.parse::<usize>().ok()?)
+            .map(|a| argument_words(a))
+    })
 }
 
 /// An argument as an author reads it: a text without its doubled braces and backslashes, and a
@@ -153,20 +165,40 @@ pub fn value_words(v: &str) -> String {
     v.to_string()
 }
 
-/// One condition as subject and predicate, so it reads as a question or a statement.
+/// One condition as a question and as a statement, each a whole sentence: where the subject and
+/// the value stand in it is up to the language.
 struct Clause {
-    subject: String,
-    pred: String,
-    /// Question and statement of a function that has its own words, such as `contains`.
-    own: Option<(String, String)>,
+    question: String,
+    statement: String,
 }
 
+/// A pair of sentences with `{1}` for the subject and `{2}` for the value.
+type Forms = (&'static str, &'static str);
+
+const EMPTY: Forms = (text!("is {1} empty"), text!("{1} is empty"));
+const NOT_EMPTY: Forms = (text!("is {1} not empty"), text!("{1} is not empty"));
+const THERE: Forms = (text!("is {1} there"), text!("{1} is there"));
+const SET: Forms = (text!("is {1} set"), text!("{1} is set"));
+const MISSING: Forms = (text!("is {1} missing"), text!("{1} is missing"));
+const TRUE: Forms = (text!("is {1} true"), text!("{1} is true"));
+const FALSE: Forms = (text!("is {1} false"), text!("{1} is false"));
+const IS: Forms = (text!("is {1} {2}"), text!("{1} is {2}"));
+const IS_NOT: Forms = (text!("is {1} not {2}"), text!("{1} is not {2}"));
+const EQUAL: Forms = (text!("is {1} equal to {2}"), text!("{1} is equal to {2}"));
+const NOT_EQUAL: Forms = (
+    text!("is {1} not equal to {2}"),
+    text!("{1} is not equal to {2}"),
+);
+const AT_LEAST: Forms = (text!("is {1} at least {2}"), text!("{1} is at least {2}"));
+const AT_MOST: Forms = (text!("is {1} at most {2}"), text!("{1} is at most {2}"));
+const MORE: Forms = (text!("is {1} more than {2}"), text!("{1} is more than {2}"));
+const LESS: Forms = (text!("is {1} less than {2}"), text!("{1} is less than {2}"));
+
 impl Clause {
-    fn new(subject: String, pred: impl Into<String>) -> Self {
+    fn new((question, statement): Forms, subject: &str, value: &str) -> Self {
         Self {
-            subject,
-            pred: pred.into(),
-            own: None,
+            question: say::fill(question, &[subject, value]),
+            statement: say::fill(statement, &[subject, value]),
         }
     }
     /// A yes-or-no function: `does the log contain "FAIL"` / `the log contains "FAIL"`.
@@ -174,33 +206,18 @@ impl Clause {
         let (f, args) = call(c)?;
         let words = f.words.as_ref()?;
         let (says, asks) = (words.says.as_ref()?, words.asks.as_ref()?);
-        let own = if not {
-            // `does {0} contain {1}` → `{0} does not contain {1}`.
-            let rest = asks.strip_prefix("does {0} ")?;
-            (
-                filled(&format!("does {{0}} not {rest}"), &args),
-                filled(&format!("{{0}} does not {rest}"), &args),
-            )
-        } else {
-            (filled(asks, &args), filled(says, &args))
-        };
+        if !not {
+            return Some(Self {
+                question: filled(asks, &args),
+                statement: filled(says, &args),
+            });
+        }
+        // `does {0} contain {1}` → `{0} does not contain {1}`.
+        let rest = asks.strip_prefix("does {0} ")?;
         Some(Self {
-            subject: String::new(),
-            pred: String::new(),
-            own: Some(own),
+            question: filled(&format!("does {{0}} not {rest}"), &args),
+            statement: filled(&format!("{{0}} does not {rest}"), &args),
         })
-    }
-    fn question(&self) -> String {
-        if let Some((q, _)) = &self.own {
-            return q.clone();
-        }
-        format!("is {} {}", self.subject, self.pred)
-    }
-    fn statement(&self) -> String {
-        if let Some((_, s)) = &self.own {
-            return s.clone();
-        }
-        format!("{} is {}", self.subject, self.pred)
     }
 }
 
@@ -216,9 +233,12 @@ fn clause(c: &str) -> Clause {
             return own;
         }
         if simple(r) {
-            return Clause::new(subject_words(r), "false");
+            return Clause::new(FALSE, &subject_words(r), "");
         }
-        return Clause::new("it".into(), format!("false that {r}"));
+        return Clause {
+            question: say!("is it false that {1}", r),
+            statement: say!("it is false that {1}", r),
+        };
     }
     if let Some(own) = Clause::of_call(c, false) {
         return own;
@@ -227,55 +247,65 @@ fn clause(c: &str) -> Clause {
         let s = subject_words(lhs);
         let p = pat.trim();
         return if p.starts_with("Some") {
-            Clause::new(
-                s,
-                if found_words(lhs).is_some() {
-                    "there"
-                } else {
-                    "set"
-                },
-            )
+            let found = found_words(lhs).is_some();
+            Clause::new(if found { THERE } else { SET }, &s, "")
         } else if p == "None" || p == "none" {
-            Clause::new(s, "missing")
+            Clause::new(MISSING, &s, "")
         } else {
-            let alts: Vec<String> = split_all(p, &[" | "])
-                .iter()
-                .map(|a| value_words(a))
-                .collect();
-            Clause::new(s, alts.join(" or "))
+            let alts = split_all(p, &[" | "]);
+            Clause::new(IS, &s, &either(alts.iter().map(|a| value_words(a))))
         };
     }
-    for (op, words) in [
-        ("==", ""),
-        ("!=", "not "),
-        (">=", "at least "),
-        ("<=", "at most "),
-        (">", "more than "),
-        ("<", "less than "),
+    for (op, forms) in [
+        ("==", IS),
+        ("!=", IS_NOT),
+        (">=", AT_LEAST),
+        ("<=", AT_MOST),
+        (">", MORE),
+        ("<", LESS),
     ] {
         if let Some((lhs, rhs)) = split_top(c, &format!(" {op} ")) {
             let s = subject_words(lhs);
             let r = rhs.trim();
             let neg = op == "!=";
-            let not = if neg { "not " } else { "" };
-            return match r {
-                "\"\"" => Clause::new(s, format!("{not}empty")),
-                "none" if neg && found_words(lhs).is_some() => Clause::new(s, "there"),
-                "none" => Clause::new(s, if neg { "set" } else { "missing" }),
-                "true" => Clause::new(s, if neg { "false" } else { "true" }),
-                "false" => Clause::new(s, if neg { "true" } else { "false" }),
-                _ if r.parse::<f64>().is_ok() && op == "==" => {
-                    Clause::new(s, format!("equal to {r}"))
-                }
-                _ if r.parse::<f64>().is_ok() && neg => Clause::new(s, format!("not equal to {r}")),
-                _ => Clause::new(s, format!("{words}{}", value_words(r))),
+            let number = r.parse::<f64>().is_ok();
+            let forms = match r {
+                "\"\"" if neg => NOT_EMPTY,
+                "\"\"" => EMPTY,
+                "none" if neg && found_words(lhs).is_some() => THERE,
+                "none" if neg => SET,
+                "none" => MISSING,
+                "true" if neg => FALSE,
+                "true" => TRUE,
+                "false" if neg => TRUE,
+                "false" => FALSE,
+                _ if number && op == "==" => EQUAL,
+                _ if number && neg => NOT_EQUAL,
+                _ => forms,
             };
+            return Clause::new(forms, &s, &value_words(r));
         }
     }
     if simple(c) {
-        return Clause::new(subject_words(c), "true");
+        return Clause::new(TRUE, &subject_words(c), "");
     }
-    Clause::new(c.to_string(), "true")
+    Clause::new(TRUE, c, "")
+}
+
+/// `a and b`.
+pub(crate) fn both(parts: impl IntoIterator<Item = String>) -> String {
+    parts
+        .into_iter()
+        .reduce(|a, b| say!("{1} and {2}", a, b))
+        .unwrap_or_default()
+}
+
+/// `a or b`.
+pub(crate) fn either(parts: impl IntoIterator<Item = String>) -> String {
+    parts
+        .into_iter()
+        .reduce(|a, b| say!("{1} or {2}", a, b))
+        .unwrap_or_default()
 }
 
 /// Splits at the first `sep` outside brackets and strings.
@@ -335,18 +365,14 @@ pub fn conditions(guard: &str) -> Vec<&str> {
         .collect()
 }
 
-fn joined(cond: &str, form: fn(&Clause) -> String) -> String {
-    split_all(cond, &[" or "])
-        .iter()
-        .map(|o| {
+fn joined(cond: &str, form: fn(Clause) -> String) -> String {
+    either(split_all(cond, &[" or "]).into_iter().map(|o| {
+        both(
             split_all(o, &[", ", " and "])
-                .iter()
-                .map(|c| form(&clause(c)))
-                .collect::<Vec<_>>()
-                .join(" and ")
-        })
-        .collect::<Vec<_>>()
-        .join(" or ")
+                .into_iter()
+                .map(|c| form(clause(c))),
+        )
+    }))
 }
 
 fn capitalized(s: &str) -> String {
@@ -359,17 +385,17 @@ fn capitalized(s: &str) -> String {
 /// A condition as one plain yes/no question: `local.badge == ""` → `Is the badge empty?`.
 #[must_use]
 pub fn question(cond: &str) -> String {
-    let q = joined(cond, Clause::question);
+    let q = joined(cond, |c| c.question);
     if q.is_empty() {
         return q;
     }
-    format!("{}?", capitalized(&q))
+    say!("{1}?", capitalized(&q))
 }
 
 /// A condition as a statement: `local.badge == ""` → `the badge is empty`.
 #[must_use]
 pub fn statement(cond: &str) -> String {
-    joined(cond, Clause::statement)
+    joined(cond, |c| c.statement)
 }
 
 /// `local.lot` → `the lot`, `global.line_id` → `the line id`.
@@ -383,16 +409,16 @@ fn place_noun(place: &str) -> String {
 pub fn trigger_words(t: &FlowTrigger) -> String {
     let n = noun(&t.source, t.source_kind.as_deref());
     match (t.kind.as_str(), t.member.as_str()) {
-        ("change", _) => format!("When {} changes", place_noun(&t.source)),
-        ("station", "enter") => "When the screen opens".to_string(),
-        ("station", "exit") => "When the screen closes".to_string(),
-        ("app", "start") => "When the app starts".to_string(),
-        ("app", "error") => "When something goes wrong".to_string(),
+        ("change", _) => say!("When {1} changes", place_noun(&t.source)),
+        ("station", "enter") => say!("When the screen opens"),
+        ("station", "exit") => say!("When the screen closes"),
+        ("app", "start") => say!("When the app starts"),
+        ("app", "error") => say!("When something goes wrong"),
         (_, m) if let Some(w) = DescriptorRegistry::builtin().trigger_words(m) => {
-            w.replace("{name}", &n)
+            say::fill_slots(w, |slot| (slot == "name").then(|| n.clone()))
         }
-        (_, m) if !m.is_empty() => format!("When {}.{m} happens", t.source),
-        _ => format!("When {} happens", t.src),
+        (_, m) if !m.is_empty() => say!("When {1}.{2} happens", t.source, m),
+        _ => say!("When {1} happens", t.src),
     }
 }
 
@@ -438,7 +464,7 @@ pub fn event_words<'g>(t: &FlowTrigger, guard: Option<&'g str>) -> (String, Vec<
         && let Some(i) = rest.iter().position(|c| key_of(c, binder).is_some())
     {
         let key = key_of(rest.remove(i), binder).unwrap_or_default();
-        return (format!("When {key} is pressed"), rest);
+        return (say!("When {1} is pressed", key), rest);
     }
     (trigger_words(t), rest)
 }
@@ -450,8 +476,7 @@ pub fn event_summary(t: &FlowTrigger, guard: Option<&str>) -> String {
     if rest.is_empty() {
         return head;
     }
-    let conds: Vec<String> = rest.iter().map(|c| statement(c)).collect();
-    format!("{head}, if {}", conds.join(" and "))
+    say!("{1}, if {2}", head, both(rest.iter().map(|c| statement(c))))
 }
 
 /// Parses a trigger's source into a [`FlowTrigger`], given the kinds of the names in scope.

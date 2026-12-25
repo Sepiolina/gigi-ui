@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type {
   CommandResult,
   EditCommand,
@@ -229,7 +230,7 @@ export class DocumentStore {
    * Records edits the text view has already applied (CodeMirror `iterChanges` against the old
    * document). Consecutive typing merges into one undo step.
    */
-  editorChange(edits: readonly TextEdit[], title = "Typing"): void {
+  editorChange(edits: readonly TextEdit[], title = tr("Typing")): void {
     if (edits.length === 0) return;
     const before = this.localText;
     this.localText = applyEdits(before, edits);
@@ -275,12 +276,17 @@ export class DocumentStore {
     return new Promise((done, fail) => this.enqueue({ kind: "format", done, fail }));
   }
 
+  /** Asks the engine for the view again, after it changed its language (A-69). The text stays. */
+  reword(): void {
+    this.enqueue({ kind: "text", edits: [] });
+  }
+
   /** Reverts the last change of any origin. */
   undo(): boolean {
     const entry = this.undoStack.pop();
     if (!entry) return false;
     this.redoStack.push(entry);
-    this.localChange(entry.before, "undo", `Undo ${entry.title}`);
+    this.localChange(entry.before, "undo", tr("Undo {1}", entry.title));
     return true;
   }
 
@@ -289,7 +295,7 @@ export class DocumentStore {
     const entry = this.redoStack.pop();
     if (!entry) return false;
     this.undoStack.push(entry);
-    this.localChange(entry.after, "redo", `Redo ${entry.title}`);
+    this.localChange(entry.after, "redo", tr("Redo {1}", entry.title));
     return true;
   }
 
@@ -308,7 +314,7 @@ export class DocumentStore {
       if (node && span) anchor = { node, delta: cursor - span.from };
     }
     const edits = diffText(this.localText, text);
-    this.localChange(text, "external", "Reload from disk");
+    this.localChange(text, "external", tr("Reload from disk"));
     await this.settled();
     if (cursor === undefined) return undefined;
     if (anchor) {
@@ -467,7 +473,7 @@ export class DocumentStore {
           return () => op.done(applied);
         }
         this.accept(applied.snapshot);
-        this.applyRemote(res.edits, "format", "Format document");
+        this.applyRemote(res.edits, "format", tr("Format document"));
         return () => op.done({ ok: true, changed: true });
       }
     }

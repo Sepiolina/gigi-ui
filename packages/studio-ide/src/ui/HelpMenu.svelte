@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import type { Guide } from "../model/guides.js";
   import type { StudioExample } from "./api.js";
   import Icon from "./Icon.svelte";
@@ -46,33 +47,33 @@
     class="icon-btn"
     class:on={open}
     bind:this={button}
-    aria-label="Help"
+    aria-label={tr("Help")}
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls="{uid}-menu"
-    title="Help, guides and shortcuts (F1)"
+    title={tr("Help, guides and shortcuts (F1)")}
     onclick={() => (open = !open)}><span class="help-glyph" aria-hidden="true">?</span></button>
   {#if open}
-    <div class="menu help-dropdown" id="{uid}-menu" role="menu" aria-label="Help" tabindex="-1" use:menu={{ onClose: close }} out:leave>
-      <p class="menu-label" id="{uid}-guides">Step-by-step guides</p>
+    <div class="menu help-dropdown" id="{uid}-menu" role="menu" aria-label={tr("Help")} tabindex="-1" use:menu={{ onClose: close }} out:leave>
+      <p class="menu-label" id="{uid}-guides">{tr("Step-by-step guides")}</p>
       {#each guides as g (g.id)}
         <button role="menuitem" tabindex="-1" onclick={() => choose(() => onGuide(g.id))}>
           <Icon name="guide" size={14} /><span><b>{g.title}</b><small>{g.blurb}</small></span>
         </button>
       {/each}
       <hr />
-      <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>Set up signing…</b><small>Keys and PC trust files</small></span></button>
-      <button role="menuitem" tabindex="-1" onclick={() => choose(onPattern)}><Icon name="search" size={14} /><span><b>Try a text pattern…</b><small>Find or check parts of a text</small></span></button>
-      <button role="menuitem" tabindex="-1" onclick={() => choose(onShortcuts)}><Icon name="keyboard" size={14} /><span><b>Keyboard shortcuts</b></span><kbd>Ctrl /</kbd></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>{tr("Set up signing…")}</b><small>{tr("Keys and PC trust files")}</small></span></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onPattern)}><Icon name="search" size={14} /><span><b>{tr("Try a text pattern…")}</b><small>{tr("Find or check parts of a text")}</small></span></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onShortcuts)}><Icon name="keyboard" size={14} /><span><b>{tr("Keyboard shortcuts")}</b></span><kbd>Ctrl /</kbd></button>
       {#if examples.length > 0}
         <hr />
-        <p class="menu-label">Examples</p>
+        <p class="menu-label">{tr("Examples")}</p>
         {#each examples as ex (ex.id)}
           <button role="menuitem" tabindex="-1" onclick={() => choose(() => onExample(ex))}><Icon name="station" size={14} /><span><b>{ex.title}</b></span></button>
         {/each}
       {/if}
       <hr />
-      <button role="menuitem" tabindex="-1" onclick={() => choose(onAbout)}><Icon name="info" size={14} /><span><b>About Gembarq Studio</b></span></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onAbout)}><Icon name="info" size={14} /><span><b>{tr("About Gembarq Studio")}</b></span></button>
     </div>
   {/if}
 </span>

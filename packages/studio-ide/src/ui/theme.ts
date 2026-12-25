@@ -3,6 +3,7 @@
  * shell sets `data-theme` on `<html>` so every pane (and the CodeMirror view) picks up the same
  * tokens from `studio.css`. The preview frame and the canvas keep the app's own theme.
  */
+import { texts } from "../i18n/index.js";
 
 export type ThemePref = "system" | "light" | "dark";
 export type Theme = "light" | "dark";
@@ -40,7 +41,7 @@ export function resolveTheme(pref: ThemePref, system: Theme = systemTheme()): Th
 }
 
 /** Studio's own colour (A-55): it marks what is picked and the main button of each area. */
-export const ACCENTS = [
+export const ACCENTS = texts(["label"], [
   { id: "blue", label: "Blue", color: "#2f6be6" },
   { id: "violet", label: "Violet", color: "#7c4dea" },
   { id: "teal", label: "Teal", color: "#0f8a80" },
@@ -48,7 +49,7 @@ export const ACCENTS = [
   { id: "orange", label: "Orange", color: "#cf4d12" },
   { id: "pink", label: "Pink", color: "#cc2670" },
   { id: "graphite", label: "Graphite", color: "#55647a" },
-] as const;
+] as const);
 export type Accent = (typeof ACCENTS)[number]["id"];
 
 export const ACCENT_KEY = "gembarq.studio.accent";

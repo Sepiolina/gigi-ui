@@ -50,6 +50,11 @@ export interface EngineClient {
   docs(uri: string, file: string, near?: DocsNear, style?: DiagramStyle): Promise<DocFile[] | undefined>;
   /** The tests in the text of a tests file, with each step in words (A-66). */
   readTests(text: string): Promise<AppTests>;
+  /**
+   * The language of what the engine words: events, conditions, diagrams and test steps (A-69).
+   * Open documents get their new words with `DocumentStore.reword`.
+   */
+  setTexts(texts: Readonly<Record<string, string>>): Promise<void>;
   /** Stops the worker, if any. */
   dispose(): void;
 }
@@ -129,6 +134,9 @@ export class LocalEngineClient implements EngineClient {
 
   readTests(text: string): Promise<AppTests> {
     return run(() => this.engine.readTests(text));
+  }
+  setTexts(texts: Readonly<Record<string, string>>): Promise<void> {
+    return run(() => this.engine.setTexts(texts));
   }
   dispose(): void {}
 }

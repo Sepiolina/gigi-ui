@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type { NodeRef, Span, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { widgetParent } from "../model/canvas.js";
 import { widgetInfo } from "../model/catalog.js";
@@ -35,32 +36,32 @@ const EVENTS_OF = (scope: string): string => (scope === "app" ? "events" : `stat
 /** The rows of the menu for a row of the outline. `sel` is what the row stands for; headings have none. */
 export function outlineMenu(item: OutlineItem, sel: Selection | undefined, view: ViewModel, act: OutlineActions): MenuEntry[] {
   const off = act.readOnly;
-  const add = (t: AddTarget): MenuEntry => ({ label: `${addLabel(t).replace(/ to \w+$/, "")}…`, icon: "plus", disabled: off, run: () => act.add(t) });
-  if (!sel) return [item.key === "group:stations" && { label: "Add a screen…", icon: "plus", disabled: off, run: act.addScreen }, item.add && add(item.add)];
+  const add = (t: AddTarget): MenuEntry => ({ label: `${addLabel(t, true)}…`, icon: "plus", disabled: off, run: () => act.add(t) });
+  if (!sel) return [item.key === "group:stations" && { label: tr("Add a screen…"), icon: "plus", disabled: off, run: act.addScreen }, item.add && add(item.add)];
 
   const path = item.path ?? "";
-  const code = (span: Span): MenuEntry => ({ label: "Show in the code", icon: "code", run: () => act.showCode(span) });
-  const rename: MenuEntry = { label: "Rename…", icon: "pencil", disabled: off, run: () => act.rename(path) };
+  const code = (span: Span): MenuEntry => ({ label: tr("Show in the code"), icon: "code", run: () => act.showCode(span) });
+  const rename: MenuEntry = { label: tr("Rename…"), icon: "pencil", disabled: off, run: () => act.rename(path) };
   const remove = (label: string, node: NodeRef, what: string, disabled = false): MenuEntry => ({ label, icon: "trash", danger: true, disabled: off || disabled, run: () => act.remove(node, what) });
   const moves = (node: NodeRef, parent: NodeRef, index: number, count: number): MenuEntry[] => [
-    { label: "Move up", icon: "arrow-up", disabled: off || index <= 0, run: () => act.move(node, parent, index - 1) },
-    { label: "Move down", icon: "arrow-down", disabled: off || index >= count - 1, run: () => act.move(node, parent, index + 1) },
+    { label: tr("Move up"), icon: "arrow-up", disabled: off || index <= 0, run: () => act.move(node, parent, index - 1) },
+    { label: tr("Move down"), icon: "arrow-down", disabled: off || index >= count - 1, run: () => act.move(node, parent, index + 1) },
   ];
 
   switch (sel.kind) {
     case "app":
-      return [{ label: "Languages…", icon: "language", run: () => act.translate("") }, "line", code(sel.span)];
+      return [{ label: tr("Languages…"), icon: "language", run: () => act.translate("") }, "line", code(sel.span)];
     case "station": {
       const s = sel.station;
       return [
-        { label: "Show the screen", icon: "layout", run: () => act.showScreen(s.name, path) },
+        { label: tr("Show the screen"), icon: "layout", run: () => act.showScreen(s.name, path) },
         add({ what: "field", scope: s.name }),
         add({ what: "behavior", scope: s.name }),
         "line",
         rename,
         code(s.span),
         "line",
-        remove("Delete screen", s.node, `the screen ${s.name}`, view.stations.length < 2),
+        remove(tr("Delete screen"), s.node, tr("the screen {1}", s.name), view.stations.length < 2),
       ];
     }
     case "widget": {
@@ -72,44 +73,44 @@ export function outlineMenu(item: OutlineItem, sel: Selection | undefined, view:
       return [
         main && { label: main.label, icon: "events", disabled: off && !(station && eventOf(station, w)), run: () => act.openPieceEvent(w, sel.station) },
         "line",
-        { label: "Make a copy", icon: "copy", disabled: off, run: () => act.copyPiece(w, sel.station) },
-        text !== null && { label: "Translate…", icon: "language", run: () => act.translate(text) },
+        { label: tr("Make a copy"), icon: "copy", disabled: off, run: () => act.copyPiece(w, sel.station) },
+        text !== null && { label: tr("Translate…"), icon: "language", run: () => act.translate(text) },
         ...(at && station ? moves(w.node, at.parent?.node ?? station.layout ?? station.node, at.index, (at.parent?.children ?? station.widgets).length) : []),
         "line",
         w.id ? rename : null,
         code(w.span),
         "line",
-        remove("Remove it", w.node, `the ${widgetInfo(w.kind).label.toLowerCase()}`),
+        remove(tr("Remove it"), w.node, tr("the {1}", widgetInfo(w.kind).label.toLowerCase())),
       ];
     }
     case "event": {
       const list = sel.scope === "app" ? view.events : (view.stations.find((s) => s.name === sel.scope)?.events ?? []);
       const parent = { path: EVENTS_OF(sel.scope), version: sel.event.node.version };
       return [
-        { label: "Open in the Event Sheet", icon: "events", run: () => act.showEvent(path) },
+        { label: tr("Open in the Event Sheet"), icon: "events", run: () => act.showEvent(path) },
         "line",
         ...moves(sel.event.node, parent, list.findIndex((e) => e.node.path === path), list.length),
         code(sel.event.span),
         "line",
-        remove("Delete event", sel.event.node, "the event"),
+        remove(tr("Delete event"), sel.event.node, tr("the event")),
       ];
     }
     case "behavior":
-      return [rename, code(sel.behavior.span), "line", remove("Delete", sel.behavior.node, sel.behavior.name)];
+      return [rename, code(sel.behavior.span), "line", remove(tr("Delete"), sel.behavior.node, sel.behavior.name)];
     case "field":
-      return [rename, code(sel.field.span), "line", remove("Delete", sel.field.node, sel.field.name)];
+      return [rename, code(sel.field.span), "line", remove(tr("Delete"), sel.field.node, sel.field.name)];
     case "decl": {
       const api = view.apis.find((a) => a.node.path === path || a.endpoints.some((e) => e.node.path === path));
       const server: MenuEntry[] =
         api && sel.what === "api"
           ? [
-              { label: "Add a request…", icon: "plus", disabled: off, run: () => act.connect({ kind: "request", api: api.name }) },
-              { label: "Change server…", icon: "server", disabled: off, run: () => act.connect({ kind: "settings", api: api.name }) },
+              { label: tr("Add a request…"), icon: "plus", disabled: off, run: () => act.connect({ kind: "request", api: api.name }) },
+              { label: tr("Change server…"), icon: "server", disabled: off, run: () => act.connect({ kind: "settings", api: api.name }) },
             ]
           : api
-            ? [{ label: "Change request…", icon: "sliders", disabled: off, run: () => act.connect({ kind: "request", api: api.name, endpoint: sel.name }) }]
+            ? [{ label: tr("Change request…"), icon: "sliders", disabled: off, run: () => act.connect({ kind: "request", api: api.name, endpoint: sel.name }) }]
             : [];
-      return [...server, "line", rename, code(sel.span), "line", remove("Delete", sel.node, sel.name)];
+      return [...server, "line", rename, code(sel.span), "line", remove(tr("Delete"), sel.node, sel.name)];
     }
   }
 }

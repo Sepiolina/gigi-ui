@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { errorText, tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import { untrack } from "svelte";
   import { nameWords } from "../model/catalog.js";
   import { callMatch } from "../model/connections.js";
@@ -38,7 +40,7 @@
       try {
         body = JSON.parse(text);
       } catch {
-        error = "The answer is no longer valid JSON. Check your last change.";
+        error = tr("The answer is no longer valid JSON. Check your last change.");
         return;
       }
     }
@@ -46,7 +48,7 @@
     try {
       error = await save({ ...call, rule: { ...call.rule, body } }, into, special && only ? match : {});
     } catch (e) {
-      error = e instanceof Error ? e.message : String(e);
+      error = errorText(e);
     } finally {
       busy = false;
     }
@@ -54,25 +56,25 @@
   }
 </script>
 
-<Modal title="Keep as mock answer" kind="live-dialog" {onClose}>
+<Modal title={tr("Keep as mock answer")} kind="live-dialog" {onClose}>
   <form onsubmit={submit} novalidate>
-    <p>Preview then answers “{nameWords(call.key.split(".")[1] ?? call.key)}” with this, without the server.</p>
+    <p>{tr("Preview then answers “{1}” with this, without the server.", nameWords(call.key.split(".")[1] ?? call.key))}</p>
     <label>
-      <span>Answer: {status}, {statusWords(status)}</span>
+      <span>{tr("Answer: {1}, {2}", status, statusWords(status))}</span>
       <textarea class="mono sample" rows="10" spellcheck="false" bind:value={text}></textarea>
     </label>
-    <p class="live-warning">This is saved in <code>{fileName}</code> next to the app, and goes wherever the project goes. Replace names, serial numbers and other private data first.</p>
+    <p class="live-warning"><Words text={"This is saved in `{1}` next to the app, and goes wherever the project goes. Replace names, serial numbers and other private data first."} values={[fileName]} /></p>
     <label>
-      Scenario
+      {tr("Scenario")}
       <select bind:value={into}>{#each scenarios as s (s)}<option value={s}>{s}</option>{/each}</select>
     </label>
     {#if special}
-      <label><input type="checkbox" bind:checked={only} /> Only for this one: <code>{call.path}{Object.keys(call.query).length ? `?${queryText(call.query)}` : ""}</code></label>
+      <label><input type="checkbox" bind:checked={only} /> {tr("Only for this one:")} <code>{call.path}{Object.keys(call.query).length ? `?${queryText(call.query)}` : ""}</code></label>
     {/if}
     {#if error}<p class="field-error" role="alert">{error}</p>{/if}
     <div class="actions">
-      <button type="button" onclick={onClose}>Cancel</button>
-      <button type="submit" class="primary" disabled={busy}>Save mock answer</button>
+      <button type="button" onclick={onClose}>{tr("Cancel")}</button>
+      <button type="submit" class="primary" disabled={busy}>{tr("Save mock answer")}</button>
     </div>
   </form>
 </Modal>

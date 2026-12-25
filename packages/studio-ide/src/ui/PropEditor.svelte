@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { untrack } from "svelte";
   import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
   import { nameWords } from "../model/catalog.js";
@@ -84,7 +85,7 @@
 
 <div class="prop" class:unset={row.exprSrc === null} class:unknown={row.unknown}>
   <label>
-    <span class="name" title={row.name}>{nameWords(row.name)}{#if row.required}<span class="req" title="required">*</span>{/if}{#if row.doc}<HelpTip text={row.doc} topic={row.name} />{/if}</span>
+    <span class="name" title={row.name}>{tr(nameWords(row.name))}{#if row.required}<span class="req" title={tr("required")}>*</span>{/if}{#if row.doc}<HelpTip text={tr(row.doc)} topic={tr(nameWords(row.name))} />{/if}</span>
     {#if row.ty}<span class="ty" title={row.ty}>{typeWords(row.ty.replace(/^Expr<(.*)>$/, "$1"))}</span>{/if}
     <SuggestInput
       label={row.name}
@@ -106,16 +107,16 @@
   {#if control?.kind === "list"}
     <select
       class="quick"
-      aria-label="Choose {row.name}"
+      aria-label={tr("Choose {1}", tr(nameWords(row.name)))}
       disabled={readOnly}
       value={control.options.some((c) => c.src === row.exprSrc) ? row.exprSrc : ""}
       onchange={(e) => choose(e.currentTarget.value)}
     >
-      <option value="">{custom ? "custom" : "default"}</option>
+      <option value="">{custom ? tr("custom") : tr("default")}</option>
       {#each control.options as c (c.src)}<option value={c.src}>{c.label}</option>{/each}
     </select>
   {:else if control}
-    <div class="choices look-{control.kind === "space" ? "space" : control.look}" role="radiogroup" aria-label="Choose {row.name}">
+    <div class="choices look-{control.kind === "space" ? "space" : control.look}" role="radiogroup" aria-label={tr("Choose {1}", tr(nameWords(row.name)))}>
       {#each control.options as o (o.src)}
         {@const on = row.exprSrc === o.src}
         <button
@@ -132,26 +133,26 @@
         >
           {#if control.kind === "space"}<span class="space-bar" style:width="{Math.max(2, Number(o.label) / 2)}px" aria-hidden="true"></span>{/if}
           {#if o.glyph}<span class="glyph" aria-hidden="true">{o.glyph}</span>{/if}
-          <span class="choice-label">{o.label}</span>
+          <span class="choice-label">{tr(o.label)}</span>
         </button>
       {/each}
     </div>
-    {#if custom}<p class="custom-note muted">Set by the expression above. Pick a button to replace it.</p>{/if}
+    {#if custom}<p class="custom-note muted">{tr("Set by the expression above. Pick a button to replace it.")}</p>{/if}
   {/if}
   {#if row.exprSrc !== null && !readOnly}
-    <button class="remove" title="Remove {row.name}" aria-label="Remove {row.name}" onclick={() => choose("")}>×</button>
+    <button class="remove" title={tr("Remove {1}", tr(nameWords(row.name)))} aria-label={tr("Remove {1}", tr(nameWords(row.name)))} onclick={() => choose("")}>×</button>
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
-  {#if isPattern && !readOnly}<button type="button" class="link pattern-open" onclick={() => (patternOpen = true)}>Build and try a pattern…</button>{/if}
+  {#if isPattern && !readOnly}<button type="button" class="link pattern-open" onclick={() => (patternOpen = true)}>{tr("Build and try a pattern…")}</button>{/if}
   {#if patternOpen}
     <PatternDialog src={row.exprSrc} use="whole" onUse={(p) => { patternOpen = false; choose(p); }} onClose={() => (patternOpen = false)} />
   {/if}
   {#if isPattern && row.exprSrc !== null}
     <label class="try">
-      <span>Try a value</span>
-      <input type="text" spellcheck="false" aria-label="Try a value for pattern" bind:value={sample} />
-      {#if sampleResult === true}<span class="try-ok" role="status">✓ matches</span>
-      {:else if sampleResult === false}<span class="try-bad" role="status">✗ does not match</span>{/if}
+      <span>{tr("Try a value")}</span>
+      <input type="text" spellcheck="false" aria-label={tr("Try a value for pattern")} bind:value={sample} />
+      {#if sampleResult === true}<span class="try-ok" role="status">{tr("✓ matches")}</span>
+      {:else if sampleResult === false}<span class="try-bad" role="status">{tr("✗ does not match")}</span>{/if}
     </label>
   {/if}
 </div>

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
+  import Words from "./Words.svelte";
   import type { EditCommand, ViewModel } from "@gembarq/ir-types/edit";
   import { languageName } from "@gembarq/runtime-core";
   import { untrack } from "svelte";
@@ -109,7 +111,7 @@
         aria-label={r.text}
         value={r.translation}
         disabled={readOnly}
-        placeholder={r.needed ? "Not translated yet" : "Same as the text"}
+        placeholder={r.needed ? tr("Not translated yet") : tr("Same as the text")}
         spellcheck="false"
         autocomplete="off"
         onkeydown={onKey}
@@ -120,17 +122,17 @@
   </li>
 {/snippet}
 
-<Modal title="Languages" kind="languages" {onClose}>
-  <p class="muted lang-intro">Operators read the app in their own language. What the app keeps and sends stays the same in every one.</p>
+<Modal title={tr("Languages")} kind="languages" {onClose}>
+  <p class="muted lang-intro">{tr("Operators read the app in their own language. What the app keeps and sends stays the same in every one.")}</p>
   <div class="lang-bar">
-    <label class="lang-main" for="{uid}-main">The app is written in
+    <label class="lang-main" for="{uid}-main">{tr("The app is written in")}
       <select id="{uid}-main" disabled={readOnly || !view.app} value={main} onchange={(e) => view.app && void run(setLanguageCommand(view.app, e.currentTarget.value)).then((err) => (error = err))}>
         {#each [...new Set([main, ...LANGUAGE_CODES])].filter((c) => c === main || !codes.includes(c)) as c (c)}<option value={c}>{languageLabel(c)}</option>{/each}
       </select>
     </label>
-    <label for="{uid}-add">Translate it into
+    <label for="{uid}-add">{tr("Translate it into")}
       <select id="{uid}-add" disabled={readOnly} value="" onchange={(e) => { const c = e.currentTarget.value; e.currentTarget.value = ""; if (c) void add(c); }}>
-        <option value="">Add a language…</option>
+        <option value="">{tr("Add a language…")}</option>
         {#each LANGUAGE_CODES.filter((c) => c !== main && !codes.includes(c)) as c (c)}<option value={c}>{languageLabel(c)}</option>{/each}
       </select>
     </label>
@@ -139,53 +141,53 @@
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 
   {#if code !== null}
-    <div class="lang-tabs" role="group" aria-label="Languages of the app">
+    <div class="lang-tabs" role="group" aria-label={tr("Languages of the app")}>
       {#each codes as c (c)}
         {@const n = openTexts(view, c)}
         <button type="button" class="btn toggle" aria-pressed={c === code} onclick={() => show(c)}>
-          <span lang={c}>{languageName(c)}</span>{#if n > 0}<span class="count">{n} left</span>{:else}<Icon name="check" size={13} /><span class="sr-only">, complete</span>{/if}
+          <span lang={c}>{languageName(c)}</span>{#if n > 0}<span class="count">{tr("{1} left", n)}</span>{:else}<Icon name="check" size={13} /><span class="sr-only">{tr(", complete")}</span>{/if}
         </button>
       {/each}
     </div>
     <div class="lang-tools">
-      <input type="search" placeholder="Find a text" aria-label="Find a text" bind:value={search} />
-      <label><input type="checkbox" checked={onlyOpen} onchange={(e) => { onlyOpen = e.currentTarget.checked; keep = new Set(); }} />Only what is missing</label>
+      <input type="search" placeholder={tr("Find a text")} aria-label={tr("Find a text")} bind:value={search} />
+      <label><input type="checkbox" checked={onlyOpen} onchange={(e) => { onlyOpen = e.currentTarget.checked; keep = new Set(); }} />{tr("Only what is missing")}</label>
       <span class="spacer"></span>
       {#if removing}
-        <button type="button" class="btn small danger" onclick={() => void remove()}>Remove all {view.languages?.find((l) => l.code === code)?.texts.length ?? 0} translations</button>
-        <button type="button" class="btn small" onclick={() => (removing = false)}>Keep them</button>
+        <button type="button" class="btn small danger" onclick={() => void remove()}>{tr("Remove all {1} translations", view.languages?.find((l) => l.code === code)?.texts.length ?? 0)}</button>
+        <button type="button" class="btn small" onclick={() => (removing = false)}>{tr("Keep them")}</button>
       {:else}
-        <button type="button" class="btn small" disabled={readOnly} onclick={() => (removing = true)}><Icon name="trash" size={13} /> Remove {languageName(code)}</button>
+        <button type="button" class="btn small" disabled={readOnly} onclick={() => (removing = true)}><Icon name="trash" size={13} /> {tr("Remove {1}", languageName(code))}</button>
       {/if}
     </div>
-    <ul class="tr-list" bind:this={list} aria-label="Texts and their translations">
+    <ul class="tr-list" bind:this={list} aria-label={tr("Texts and their translations")}>
       {#each shown as r (`${code} ${r.key}`)}{@render row(r)}{/each}
       {#if shown.length === 0}
-        <li class="tr-none">{rows.texts.length === 0 ? "The app shows no text yet." : onlyOpen && search.trim() === "" ? "Everything is translated." : "No text fits."}</li>
+        <li class="tr-none">{rows.texts.length === 0 ? tr("The app shows no text yet.") : onlyOpen && search.trim() === "" ? tr("Everything is translated.") : tr("No text fits.")}</li>
       {/if}
     </ul>
     <p class="muted lang-help">
-      {left === 0 ? "Every text is translated." : `${left} ${left === 1 ? "text is" : "texts are"} still shown in ${languageLabel(main)}.`}
-      {"{1}"} and {"{2}"} are the values in a text. Put them where they belong in the translation.
-      {#if !speaksBuiltin(code)}The app's own small texts, such as “Search files”, are not available in this language yet and stay English.{/if}
+      {left === 0 ? tr("Every text is translated.") : left === 1 ? tr("1 text is still shown in {1}.", languageLabel(main)) : tr("{1} texts are still shown in {2}.", left, languageLabel(main))}
+      {tr("{1} and {2} are the values in a text. Put them where they belong in the translation.")}
+      {#if !speaksBuiltin(code)}{tr("The app's own small texts, such as “Search files”, are not available in this language yet and stay English.")}{/if}
     </p>
     <details class="more-props" bind:open={othersOpen}>
-      <summary>Words from a server or a file ({rows.others.length})</summary>
-      <p class="muted lang-help">A word the app gets from somewhere else, such as RELEASED, is translated too when it is listed here. Clear a translation to take its line out.</p>
-      <ul class="tr-list others" aria-label="Words from elsewhere">
+      <summary>{tr("Words from a server or a file ({1})", rows.others.length)}</summary>
+      <p class="muted lang-help">{tr("A word the app gets from somewhere else, such as RELEASED, is translated too when it is listed here. Clear a translation to take its line out.")}</p>
+      <ul class="tr-list others" aria-label={tr("Words from elsewhere")}>
         {#each rows.others as r (`${code} ${r.key}`)}{@render row(r)}{/each}
       </ul>
       <form class="tr-add" onsubmit={addWord}>
-        <input aria-label="Word" placeholder="RELEASED" bind:value={word} disabled={readOnly} spellcheck="false" autocomplete="off" />
-        <input aria-label="Its translation" lang={code} dir="auto" bind:value={wordText} disabled={readOnly} spellcheck="false" autocomplete="off" />
-        <button type="submit" class="btn small" disabled={readOnly || word.trim() === "" || wordText.trim() === ""}>Add</button>
+        <input aria-label={tr("Word")} placeholder={tr("RELEASED")} bind:value={word} disabled={readOnly} spellcheck="false" autocomplete="off" />
+        <input aria-label={tr("Its translation")} lang={code} dir="auto" bind:value={wordText} disabled={readOnly} spellcheck="false" autocomplete="off" />
+        <button type="submit" class="btn small" disabled={readOnly || word.trim() === "" || wordText.trim() === ""}>{tr("Add")}</button>
       </form>
     </details>
   {:else}
     <div class="lang-empty">
-      <p>Add a language to see every text of the app next to its translation.</p>
-      <p class="muted">Operators switch with a <b>Language buttons</b> piece on a screen. A PC can also start in its own language, with <code>language = "th"</code> in its instancer.toml.</p>
+      <p>{tr("Add a language to see every text of the app next to its translation.")}</p>
+      <p class="muted"><Words text={"Operators switch with a **Language buttons** piece on a screen. A PC can also start in its own language, with `language = \"th\"` in its instancer.toml."} /></p>
     </div>
   {/if}
-  <div class="actions"><button type="button" class="primary" onclick={onClose}>Done</button></div>
+  <div class="actions"><button type="button" class="primary" onclick={onClose}>{tr("Done")}</button></div>
 </Modal>

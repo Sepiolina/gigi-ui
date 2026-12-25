@@ -19,7 +19,7 @@
 </script>
 
 <div class="gembarq-preview-root">
-  <div class="gembarq-preview-pill" class:live={live !== null} role="status" data-testid="preview-pill">{live ? "PREVIEW · TEST SERVER" : "PREVIEW · MOCK API"}</div>
+  <div class="gembarq-preview-pill" class:live={live !== null} role="status" data-testid="preview-pill">{live ? session.load.badge?.live : session.load.badge?.mock}</div>
   <GembarqApp runtime={session.runtime} />
 </div>
 

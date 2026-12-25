@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import { addLabel, type AddTarget, type OutlineItem } from "../model/outline.js";
   import { countLabel, type ProblemCount } from "../model/problems.js";
   import { widgetInfo } from "../model/catalog.js";
@@ -42,7 +43,7 @@
   const q = $derived(query.trim().toLowerCase());
   const shown = $derived(q ? filterItems(items, q) : items);
 
-  const SHORT: Record<AddTarget["what"], string> = { field: "Value", server: "Server", behavior: "Device or timer" };
+  const SHORT: Record<AddTarget["what"], string> = $derived({ field: tr("Value"), server: tr("Server"), behavior: tr("Device or timer") });
 
   const KIND_ICON: Record<string, IconName> = {
     app: "app",
@@ -72,7 +73,7 @@
         oncontextmenu={(e) => onMenu?.(e, item)}
       >
         {#if item.children.length}
-          <button class="twisty" class:open aria-label={open ? "Collapse" : "Expand"} onclick={() => onToggle(item.key)}><Icon name="chevron-right" size={14} /></button>
+          <button class="twisty" class:open aria-label={open ? tr("Collapse") : tr("Expand")} onclick={() => onToggle(item.key)}><Icon name="chevron-right" size={14} /></button>
         {:else}
           <span class="twisty"></span>
         {/if}
@@ -105,22 +106,22 @@
   {/each}
 {/snippet}
 
-<nav class="project-tree" aria-label="Project">
+<nav class="project-tree" aria-label={tr("Project")}>
   <div class="tree-filter">
     <span class="search-icon" aria-hidden="true"><Icon name="search" size={14} /></span>
-    <input type="search" placeholder="Filter outline…" aria-label="Filter outline" bind:value={query} spellcheck="false" />
+    <input type="search" placeholder={tr("Filter outline…")} aria-label={tr("Filter outline")} bind:value={query} spellcheck="false" />
     {#if onCollapseAll}
-      <button class="icon-btn small" aria-label="Collapse all" title="Collapse all" disabled={q !== ""} onclick={onCollapseAll}><Icon name="collapse" size={14} /></button>
+      <button class="icon-btn small" aria-label={tr("Collapse all")} title={tr("Collapse all")} disabled={q !== ""} onclick={onCollapseAll}><Icon name="collapse" size={14} /></button>
     {/if}
   </div>
   <ul role="tree">{@render rows(shown, 0)}</ul>
   {#if !q && more.length && onAdd}
-    <div class="tree-more" role="group" aria-label="Add to the app">
-      <span>Add to the app</span>
+    <div class="tree-more" role="group" aria-label={tr("Add to the app")}>
+      <span>{tr("Add to the app")}</span>
       {#each more as t (t.what)}
         <button class="tree-chip" aria-label={addLabel(t)} title={addLabel(t)} onclick={() => onAdd(t)}><Icon name="plus" size={12} />{SHORT[t.what]}</button>
       {/each}
     </div>
   {/if}
-  {#if q && shown.length === 0}<p class="muted tree-empty">Nothing matches “{query}”.</p>{/if}
+  {#if q && shown.length === 0}<p class="muted tree-empty">{tr("Nothing matches “{1}”.", query)}</p>{/if}
 </nav>

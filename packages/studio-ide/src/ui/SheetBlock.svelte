@@ -1,8 +1,9 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
   import { armBody, copyable, isProblem, openAnswers, sentValues, withAnswer, withSteps } from "../model/answers.js";
-  import { actionParts, describeAction, describeHead, describePattern } from "../model/catalog.js";
+  import { actionParts, describeAction, describeHead, describePattern, withoutIf } from "../model/catalog.js";
   import { insideBlock, suggestIn, type FieldPlace } from "../model/complete.js";
   import { actionLook, countActions } from "../model/look.js";
   import { condWords, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
@@ -76,24 +77,24 @@
     const src = ctx.text.slice(step.span.from, step.span.to);
     const to = (i: number) => () => void ctx.run({ kind: "move_node", node: step.node, newParent: holder, index: i });
     ctx.menu(e, title, [
-      change && { label: "Change…", icon: "pencil", disabled: off, run: () => change.click() },
+      change && { label: tr("Change…"), icon: "pencil", disabled: off, run: () => change.click() },
       // A name can be given once, so a step that gives one cannot stand there twice.
-      { label: "Make a copy", icon: "copy", disabled: off || /^let\s/.test(src), run: () => void insert(index + 1, src) },
-      { label: "Move up", icon: "arrow-up", disabled: off || index === 0, run: to(index - 1) },
-      { label: "Move down", icon: "arrow-down", disabled: off || index === body.length - 1, run: to(index + 1) },
+      { label: tr("Make a copy"), icon: "copy", disabled: off || /^let\s/.test(src), run: () => void insert(index + 1, src) },
+      { label: tr("Move up"), icon: "arrow-up", disabled: off || index === 0, run: to(index - 1) },
+      { label: tr("Move down"), icon: "arrow-down", disabled: off || index === body.length - 1, run: to(index + 1) },
       "line",
-      ctx.reveal && { label: "Show in the code", icon: "code", run: () => ctx.reveal?.(step.span) },
+      ctx.reveal && { label: tr("Show in the code"), icon: "code", run: () => ctx.reveal?.(step.span) },
       "line",
-      { label: `Delete ${what}`, icon: "trash", danger: true, disabled: off, run: () => void ctx.remove(step.node, what) },
+      { label: tr("Delete {1}", what), icon: "trash", danger: true, disabled: off, run: () => void ctx.remove(step.node, what) },
     ]);
   }
 
   /** The menu of an "Or if", an "Otherwise" or an answer: it can only go, or be looked at. */
   function branchMenu(e: MouseEvent, b: BranchView, what: string, title: string): void {
     ctx.menu(e, title, [
-      ctx.reveal && { label: "Show in the code", icon: "code", run: () => ctx.reveal?.(b.span) },
+      ctx.reveal && { label: tr("Show in the code"), icon: "code", run: () => ctx.reveal?.(b.span) },
       "line",
-      { label: `Delete ${what}`, icon: "trash", danger: true, disabled: ctx.readOnly, run: () => void ctx.remove(b.node, what) },
+      { label: tr("Delete {1}", what), icon: "trash", danger: true, disabled: ctx.readOnly, run: () => void ctx.remove(b.node, what) },
     ]);
   }
 
@@ -135,7 +136,7 @@
 
   async function setBranchConds(b: BranchView, conds: string[]): Promise<string | null> {
     const src = joinConditions(conds);
-    if (src === null && b.kind === "when") return "A sub-event needs at least one condition";
+    if (src === null && b.kind === "when") return tr("A sub-event needs at least one condition");
     return ctx.run({ kind: "set_condition", node: b.node, condSrc: src });
   }
 
@@ -169,7 +170,7 @@
     const arms = m.arms ?? [];
     return copyable(ctx.text, arms.filter((a) => a !== but), pattern).map((a) => {
       const n = countActions(a.body);
-      return { label: `“${patternWords(arms, arms.indexOf(a), m.head ?? "")}” (${n} ${n === 1 ? "action" : "actions"})`, body: armBody(ctx.text, a) };
+      return { label: n === 1 ? tr("“{1}” (1 action)", patternWords(arms, arms.indexOf(a), m.head ?? "")) : tr("“{1}” ({2} actions)", patternWords(arms, arms.indexOf(a), m.head ?? ""), n), body: armBody(ctx.text, a) };
     });
   }
 
@@ -188,7 +189,7 @@
 </script>
 
 {#snippet ranMark(path: string)}
-  {#if ran(path)}<span class="ran-mark" role="img" aria-label="Ran" title="Ran the last time this event happened in Preview"><Icon name="check" size={12} /></span>{/if}
+  {#if ran(path)}<span class="ran-mark" role="img" aria-label={tr("Ran")} title={tr("Ran the last time this event happened in Preview")}><Icon name="check" size={12} /></span>{/if}
 {/snippet}
 
 {#snippet actionRow(stmt: StmtView, index: number)}
@@ -199,28 +200,28 @@
     data-path={stmt.node.path}
     draggable={canDrag}
     role="listitem"
-    oncontextmenu={(e) => stepMenu(e, stmt, index, "action", describeAction(stmt.src ?? "", kindOf) ?? "This action")}
+    oncontextmenu={(e) => stepMenu(e, stmt, index, "action", describeAction(stmt.src ?? "", kindOf) ?? tr("This action"))}
     ondragstart={(e) => dragStart(e, stmt.node, { holder, index })}
     ondragover={(e) => dragOver(e, index)}
     ondrop={dropHere}
     ondragend={dragEnd}
   >
-    <span class="grip" aria-hidden="true" title="Drag to move"><Icon name="grip" size={14} /></span>
+    <span class="grip" aria-hidden="true" title={tr("Drag to move")}><Icon name="grip" size={14} /></span>
     <LookIcon look={actionLook(stmt.src ?? "")} />
     <Step
       {ctx}
       what="action"
       value={stmt.src ?? ""}
       display={sheetPrefs.showCode ? null : actionParts(stmt.src ?? "", kindOf)}
-      title="Change this action"
+      title={tr("Change this action")}
       help={STEP_HELP.action}
       topic="action"
       {place}
       onCommit={(src) => ctx.run({ kind: "replace_stmt", node: stmt.node, stmtSrc: src })}
     />
     {@render ranMark(stmt.node.path)}
-    <ProblemDot path={stmt.node.path} what="this action" />
-    <button class="del" aria-label="Delete action" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(stmt.node, "action")}><Icon name="close" size={13} /></button>
+    <ProblemDot path={stmt.node.path} what={tr("this action")} />
+    <button class="del" aria-label={tr("Delete action")} title={tr("Delete")} disabled={ctx.readOnly} onclick={() => ctx.remove(stmt.node, tr("action"))}><Icon name="close" size={13} /></button>
   </div>
 {/snippet}
 
@@ -240,20 +241,20 @@
           {ctx}
           what="condition"
           value={c}
-          display={sheetPrefs.showCode ? null : condWords(words, conds, i, i === 0 ? lead : "and")}
-          title="Change this condition"
+          display={sheetPrefs.showCode ? null : condWords(words, conds, i, i === 0 ? lead : tr("and"))}
+          title={tr("Change this condition")}
           help={STEP_HELP.condition}
           topic="condition"
           {place}
           onCommit={(src) => save(conds.map((x, j) => (j === i ? src : x)))}
         />
         {#if removable || conds.length > 1}
-          <button class="del" aria-label="Delete condition" title="Delete" disabled={ctx.readOnly} onclick={() => save(conds.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
+          <button class="del" aria-label={tr("Delete condition")} title={tr("Delete")} disabled={ctx.readOnly} onclick={() => save(conds.filter((_, j) => j !== i))}><Icon name="close" size={13} /></button>
         {/if}
       </div>
     {/each}
     {#if !ctx.readOnly}
-      <Step {ctx} what="condition" title="Add a condition" help={STEP_HELP.condition} topic="condition" {place} class="quiet" onCommit={(src) => save([...conds, src])}>+ condition</Step>
+      <Step {ctx} what="condition" title={tr("Add a condition")} help={STEP_HELP.condition} topic="condition" {place} class="quiet" onCommit={(src) => save([...conds, src])}>{tr("+ condition")}</Step>
     {/if}
   </div>
 {/snippet}
@@ -270,7 +271,7 @@
   ondragstart={dragNode ? (e) => dragStart(e, dragNode.node, dragNode.slot) : undefined}
   ondragend={dragEnd}
 >
-  <div class="cond-cell"><ProblemDot path={holder.path} what={kind === "event-head" ? "this event" : "this block"} />{@render head()}</div>
+  <div class="cond-cell"><ProblemDot path={holder.path} what={kind === "event-head" ? tr("this event") : tr("this block")} />{@render head()}</div>
   <div class="act-cell">
     {#if first}{@render actions(first.items)}{/if}
   </div>
@@ -279,7 +280,7 @@
 {#each rest as seg (seg.kind === "compound" ? seg.stmt.node.path : `a${seg.items[0]?.index}`)}
   {#if seg.kind === "actions"}
     <div class="row then" style:--depth={depth}>
-      <div class="cond-cell"><span class="muted">then</span></div>
+      <div class="cond-cell"><span class="muted">{tr("then")}</span></div>
       <div class="act-cell">{@render actions(seg.items)}</div>
     </div>
   {:else if seg.stmt.kind === "sub_event"}
@@ -291,16 +292,16 @@
         <div class="head">
           <LookIcon look={{ icon: b.kind === "else" ? "branch" : "question", tone: "check" }} size={22} />
           {#if b.kind === "else"}
-            <span class="kw">Otherwise</span>
+            <span class="kw">{tr("Otherwise")}</span>
           {:else}
-            {@render condChips(splitConditions(b.condSrc ?? ""), b.condWords, (next) => setBranchConds(b, next), b.kind === "else_when", b.kind === "when" ? "If" : "Or if")}
+            {@render condChips(splitConditions(b.condSrc ?? ""), b.condWords, (next) => setBranchConds(b, next), b.kind === "else_when", b.kind === "when" ? tr("If") : tr("Or if"))}
           {/if}
           <span class="tools">
             {@render ranMark(b.node.path)}
             {#if k === 0}
-              <button class="icon del" aria-label="Delete sub-event" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(sub.node, "sub-event")}><Icon name="close" size={13} /></button>
+              <button class="icon del" aria-label={tr("Delete sub-event")} title={tr("Delete")} disabled={ctx.readOnly} onclick={() => ctx.remove(sub.node, tr("sub-event"))}><Icon name="close" size={13} /></button>
             {:else}
-              <button class="icon del" aria-label="Delete branch" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(b.node, "branch")}><Icon name="close" size={13} /></button>
+              <button class="icon del" aria-label={tr("Delete branch")} title={tr("Delete")} disabled={ctx.readOnly} onclick={() => ctx.remove(b.node, tr("branch"))}><Icon name="close" size={13} /></button>
             {/if}
           </span>
         </div>
@@ -315,7 +316,7 @@
         place={within(b)}
         dragNode={k === 0 ? { node: sub.node, slot: { holder, index: seg.index } } : undefined}
         onMenu={(e) => {
-          const words = b.kind === "else" ? "Otherwise" : `${k === 0 ? "If" : "Or if"}…`;
+          const words = b.kind === "else" ? tr("Otherwise") : k === 0 ? tr("If…") : tr("Or if…");
           if (k === 0) stepMenu(e, sub, seg.index, "sub-event", words);
           else branchMenu(e, b, "branch", words);
         }}
@@ -324,9 +325,9 @@
     {#if !ctx.readOnly}
       <div class="row more-row" style:--depth={depth + 1}>
         <div class="cond-cell">
-          <Step {ctx} what="condition" title="Or if…" help={STEP_HELP.sub} topic="sub-event" {place} class="quiet" onCommit={(src) => ctx.run({ kind: "add_branch", node: sub.node, condSrc: src })}>+ Or if…</Step>
+          <Step {ctx} what="condition" title={tr("Or if…")} help={STEP_HELP.sub} topic="sub-event" {place} class="quiet" onCommit={(src) => ctx.run({ kind: "add_branch", node: sub.node, condSrc: src })}>{tr("+ Or if…")}</Step>
           {#if !hasElse}
-            <button class="add quiet" onclick={() => ctx.run({ kind: "add_branch", node: sub.node, condSrc: null })}>+ Otherwise</button>
+            <button class="add quiet" onclick={() => ctx.run({ kind: "add_branch", node: sub.node, condSrc: null })}>{tr("+ Otherwise")}</button>
           {/if}
         </div>
         <div class="act-cell"></div>
@@ -353,18 +354,18 @@
       ondragend={dragEnd}
     >
       <div class="cond-cell">
-        <ProblemDot path={m.node.path} what="this block" />
+        <ProblemDot path={m.node.path} what={tr("this block")} />
         <div class="head">
           <LookIcon look={ask ? actionLook(ask) : { icon: "branch", tone: "check" }} size={22} />
           {#if ask}
             <Step
               {ctx}
               what="action"
-              label="Question"
+              label={tr("Question")}
               value={ask}
               display={sheetPrefs.showCode ? (m.head ?? "") : describeHead(m.head ?? "", ctx.view)}
-              title="Change this question"
-              help="What to ask for. The rows below say what happens with the answer."
+              title={tr("Change this question")}
+              help={tr("What to ask for. The rows below say what happens with the answer.")}
               topic="ask"
               {place}
               onCommit={(src) => ctx.run({ kind: "replace_stmt", node: m.node, stmtSrc: src })}
@@ -373,18 +374,18 @@
             <span class="kw" title={m.head}>{describeHead(m.head ?? "", ctx.view)}</span>
           {/if}
           <span class="tools">
-            <button class="icon del" aria-label="Delete match" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(m.node, "question")}><Icon name="close" size={13} /></button>
+            <button class="icon del" aria-label={tr("Delete match")} title={tr("Delete")} disabled={ctx.readOnly} onclick={() => ctx.remove(m.node, tr("question"))}><Icon name="close" size={13} /></button>
           </span>
         </div>
       </div>
       <div class="act-cell">
         {#if popup && alertMessage(popup)}
-          <p class="sent"><span class="muted">Says</span> <b class="val">{alertMessage(popup)}</b></p>
+          <p class="sent"><span class="muted">{tr("Says")}</span> <b class="val">{alertMessage(popup)}</b></p>
         {/if}
         {#if sent?.length}
-          <p class="sent"><span class="muted">Sends</span> {#each sent as v, i (i)}<span class="sent-value"><span class="muted">{v.name}:</span> <b class="val">{v.value}</b></span>{/each}</p>
+          <p class="sent"><span class="muted">{tr("Sends")}</span> {#each sent as v, i (i)}<span class="sent-value"><span class="muted">{v.name}:</span> <b class="val">{v.value}</b></span>{/each}</p>
         {/if}
-        <span class="muted">{popup ? "Waits for a press, then…" : ask ? "Waits for the answer, then…" : "Then…"}</span>
+        <span class="muted">{popup ? tr("Waits for a press, then…") : ask ? tr("Waits for the answer, then…") : tr("Then…")}</span>
       </div>
     </div>
     {#each arms as arm, k (arm.node.path)}
@@ -395,13 +396,13 @@
             <button class="problems-fold" aria-expanded={!folded} onclick={() => (shownProblems[askKey(m)] = folded)}>
               <Icon name={folded ? "chevron-right" : "chevron-down"} size={14} />
               <LookIcon look={{ icon: "warning", tone: "time" }} size={22} />
-              <span>If something goes wrong <span class="muted">({errs.length} rows)</span></span>
+              <span>{tr("If something goes wrong")} <span class="muted">{tr("({1} rows)", errs.length)}</span></span>
             </button>
           </div>
           <div class="act-cell">
             {#if folded}
-              <span class="muted problems-list">{errs.map((a) => patternWords(arms, arms.indexOf(a)).replace(/^If /, "")).join(" · ")}</span>
-              {#if hit}<span class="ran-note"><Icon name="check" size={12} /> Last time: {patternWords(arms, arms.indexOf(hit)).replace(/^If /, "")}</span>{/if}
+              <span class="muted problems-list">{errs.map((a) => withoutIf(patternWords(arms, arms.indexOf(a)))).join(" · ")}</span>
+              {#if hit}<span class="ran-note"><Icon name="check" size={12} /> {tr("Last time: {1}", withoutIf(patternWords(arms, arms.indexOf(hit))))}</span>{/if}
             {/if}
           </div>
         </div>
@@ -411,7 +412,7 @@
           <LookIcon look={isProblem(arm.condSrc) ? { icon: "warning", tone: "time" } : { icon: "check", tone: "check" }} size={22} />
           <InlineEdit
             value={arm.condSrc ?? ""}
-            label="Pattern"
+            label={tr("Pattern")}
             readOnly={ctx.readOnly}
             chip="pattern"
             display={sheetPrefs.showCode ? null : describePattern(arm.condSrc ?? "", arms.slice(0, k).some((a) => isProblem(a.condSrc)), m.head ?? "")}
@@ -421,9 +422,9 @@
           <span class="tools">
             {@render ranMark(arm.node.path)}
             {#if ask && !ctx.readOnly && isProblem(arm.condSrc) && sameAs(m, arm.condSrc ?? "", arm).length}
-              <button class="icon" aria-label="Do the same as another answer" title="Do the same as…" aria-haspopup="dialog" onclick={(e) => (answering = { match: m.node.path, arm: arm.node.path, anchor: e.currentTarget })}><Icon name="copy" size={13} /></button>
+              <button class="icon" aria-label={tr("Do the same as another answer")} title={tr("Do the same as…")} aria-haspopup="dialog" onclick={(e) => (answering = { match: m.node.path, arm: arm.node.path, anchor: e.currentTarget })}><Icon name="copy" size={13} /></button>
             {/if}
-            <button class="icon del" aria-label="Delete arm" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(arm.node, "answer")}><Icon name="close" size={13} /></button>
+            <button class="icon del" aria-label={tr("Delete arm")} title={tr("Delete")} disabled={ctx.readOnly} onclick={() => ctx.remove(arm.node, tr("answer"))}><Icon name="close" size={13} /></button>
           </span>
         </div>
       {/snippet}
@@ -436,12 +437,12 @@
       <div class="row more-row" style:--depth={depth + 2}>
         <div class="cond-cell">
           {#if choices.length}
-            <button class="add quiet" aria-haspopup="dialog" onclick={(e) => (answering = answering ? null : { match: m.node.path, arm: null, anchor: e.currentTarget })}>+ Another answer</button>
+            <button class="add quiet" aria-haspopup="dialog" onclick={(e) => (answering = answering ? null : { match: m.node.path, arm: null, anchor: e.currentTarget })}>{tr("+ Another answer")}</button>
           {/if}
           <InlineEdit
             value=""
-            label="New arm pattern"
-            placeholder={choices.length ? "Write one as code" : "+ Another answer"}
+            label={tr("New arm pattern")}
+            placeholder={choices.length ? tr("Write one as code") : tr("+ Another answer")}
             chip="add quiet"
             suggest={(d, at) => suggestIn(ctx.view, { before: ctx.text.slice(0, m.span.to).replace(/\}\s*$/, "") }, d, at)}
             onCommit={(src) => ctx.run({ kind: "add_branch", node: m.node, condSrc: src })}
@@ -473,7 +474,7 @@
         <LookIcon look={{ icon: "loop", tone: "flow" }} size={22} />
         <span class="kw" title={f.head}>{describeHead(f.head ?? "", ctx.view)}</span>
         <span class="tools">
-          <button class="icon del" aria-label="Delete loop" title="Delete" disabled={ctx.readOnly} onclick={() => ctx.remove(f.node, "loop")}><Icon name="close" size={13} /></button>
+          <button class="icon del" aria-label={tr("Delete loop")} title={tr("Delete")} disabled={ctx.readOnly} onclick={() => ctx.remove(f.node, tr("loop"))}><Icon name="close" size={13} /></button>
         </span>
       </div>
     {/snippet}
@@ -490,18 +491,18 @@
   class:drop-before={isDropAt(body.length)}
   style:--depth={depth}
   role="group"
-  aria-label="Add to block"
+  aria-label={tr("Add to block")}
   ondragover={dragOverEnd}
   ondrop={dropHere}
 >
-  <div class="cond-cell">{#if depth === 0 && segs.at(-1)?.kind === "compound"}<span class="muted">then</span>{/if}</div>
+  <div class="cond-cell">{#if depth === 0 && segs.at(-1)?.kind === "compound"}<span class="muted">{tr("then")}</span>{/if}</div>
   <div class="act-cell">
     {#if !ctx.readOnly}
-      <Step {ctx} what="action" title="Add an action" help={STEP_HELP.action} topic="action" {place} bind:open={adding} onCommit={(src) => insert(body.length, src)}>+ Action</Step>
+      <Step {ctx} what="action" title={tr("Add an action")} help={STEP_HELP.action} topic="action" {place} bind:open={adding} onCommit={(src) => insert(body.length, src)}>{tr("+ Action")}</Step>
       <Step
         {ctx}
         what="condition"
-        title="Add a sub-event"
+        title={tr("Add a sub-event")}
         help={STEP_HELP.sub}
         topic="sub-event"
         {place}
@@ -512,7 +513,7 @@
           const err = await insert(at, `when ${src.trim()} {}`);
           if (!err) newSub = at;
           return err;
-        }}>+ Sub-event</Step>
+        }}>{tr("+ Sub-event")}</Step>
     {/if}
   </div>
 </div>

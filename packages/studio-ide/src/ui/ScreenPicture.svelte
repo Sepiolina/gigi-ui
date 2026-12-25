@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { tr } from "../i18n/index.js";
+
   /** A small drawing of a screen for the start page and the ready-made screens (A-53). */
   interface Props {
     name: string;

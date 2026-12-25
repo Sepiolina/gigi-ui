@@ -1,3 +1,4 @@
+import { tr } from "../i18n/index.js";
 import type {
   BehaviorView,
   EventView,
@@ -41,11 +42,11 @@ export type AddTarget =
   /** A server connection: Studio opens its form (A-49). */
   | { readonly what: "server"; readonly scope: "app" };
 
-/** The + button's words for an add target. */
-export function addLabel(t: AddTarget): string {
-  if (t.what === "server") return "Connect to a server";
-  if (t.what === "field") return t.scope === "global" ? "Add an app value" : `Add a value to ${t.scope}`;
-  return t.scope === "app" ? "Add an app device or timer" : `Add a device or timer to ${t.scope}`;
+/** The + button's words for an add target; `here` where the screen it goes to is clear. */
+export function addLabel(t: AddTarget, here = false): string {
+  if (t.what === "server") return tr("Connect to a server");
+  if (t.what === "field") return t.scope === "global" ? tr("Add an app value") : here ? tr("Add a value") : tr("Add a value to {1}", t.scope);
+  return t.scope === "app" ? tr("Add an app device or timer") : here ? tr("Add a device or timer") : tr("Add a device or timer to {1}", t.scope);
 }
 
 /** A row of the project tree. */
@@ -108,10 +109,10 @@ function widgetItem(w: WidgetView): OutlineItem {
 
 function stationItem(s: StationView): OutlineItem {
   const children = [
-    ...group(`${s.name}/local`, "Values", s.locals.map((f) => fieldItem(f, "local")), { what: "field", scope: s.name }),
-    ...group(`${s.name}/behaviors`, "Devices and timers", s.behaviors.map(behaviorItem), { what: "behavior", scope: s.name }),
-    ...group(`${s.name}/layout`, "On the screen", s.widgets.map(widgetItem)),
-    ...group(`${s.name}/events`, "What happens", s.events.map(eventItem)),
+    ...group(`${s.name}/local`, tr("Values"), s.locals.map((f) => fieldItem(f, "local")), { what: "field", scope: s.name }),
+    ...group(`${s.name}/behaviors`, tr("Devices and timers"), s.behaviors.map(behaviorItem), { what: "behavior", scope: s.name }),
+    ...group(`${s.name}/layout`, tr("On the screen"), s.widgets.map(widgetItem)),
+    ...group(`${s.name}/events`, tr("What happens"), s.events.map(eventItem)),
   ];
   return { key: s.node.path, label: s.name, kind: "station", path: s.node.path, span: s.span, children };
 }
@@ -148,21 +149,21 @@ export function buildOutline(view: ViewModel): OutlineItem[] {
   });
   return [
     ...app,
-    ...group("stations", "Screens", view.stations.map(stationItem)),
-    ...group("config", "Set on each PC", view.config.map((f) => fieldItem(f, "config"))),
-    ...group("global", "App values", view.globals.map((f) => fieldItem(f, "global")), { what: "field", scope: "global" }),
-    ...group("types", "Kinds of data", [...view.enums.map(decl("enum")), ...view.types.map(decl("type"))]),
+    ...group("stations", tr("Screens"), view.stations.map(stationItem)),
+    ...group("config", tr("Set on each PC"), view.config.map((f) => fieldItem(f, "config"))),
+    ...group("global", tr("App values"), view.globals.map((f) => fieldItem(f, "global")), { what: "field", scope: "global" }),
+    ...group("types", tr("Kinds of data"), [...view.enums.map(decl("enum")), ...view.types.map(decl("type"))]),
     ...group(
       "apis",
-      "Servers",
+      tr("Servers"),
       view.apis.map((a) => ({
         ...decl("api")(a),
         children: a.endpoints.map((e) => ({ ...decl("request")(e), label: nameWords(e.name), detail: e.method, hint: `${a.name}.${e.name} ${e.path}` })),
       })),
       { what: "server", scope: "app" },
     ),
-    ...group("behaviors", "App devices and timers", view.behaviors.map(behaviorItem), { what: "behavior", scope: "app" }),
-    ...group("events", "What happens in the app", view.events.map(eventItem)),
+    ...group("behaviors", tr("App devices and timers"), view.behaviors.map(behaviorItem), { what: "behavior", scope: "app" }),
+    ...group("events", tr("What happens in the app"), view.events.map(eventItem)),
   ];
 }
 

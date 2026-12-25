@@ -7,6 +7,7 @@
  * A field in the Event Sheet or the Inspector asks as if its text stood in the file, see
  * {@link suggestIn}. Pure: no DOM.
  */
+import { listTexts, tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { FieldView, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
 import { alertButtons, alertCall, alertChoices } from "./alerts.js";
@@ -56,7 +57,9 @@ const FUNCTIONS: readonly { name: string; args: string; ret: string; info: strin
   name: f.name,
   args: f.args.map((a, i) => (i > 0 ? (a.sample ?? "…") : "…")).join(", "),
   ret: f.return_ty === "Number" ? "" : f.return_ty,
-  info: f.doc,
+  get info() {
+    return tr(f.doc);
+  },
 }));
 
 /** What an empty answer can be replaced with, where a value must be there. */
@@ -71,16 +74,18 @@ const BASIC_TYPES: readonly [string, string][] = [
   ["String", "text"], ["Int", "whole number"], ["Float", "number"], ["Bool", "yes or no"],
   ["Duration", "length of time"], ["Timestamp", "date and time"], ["List", "list"],
 ];
+listTexts(BASIC_TYPES.map(([, words]) => words));
 
 /** `String?` → `text, can be empty`: a type as an author says it. */
 export function typeWords(ty: string): string {
   const t = ty.trim();
-  if (t.endsWith("?")) return `${typeWords(t.slice(0, -1))}, can be empty`;
+  if (t.endsWith("?")) return tr("{1}, can be empty", typeWords(t.slice(0, -1)));
   const list = /^List<(.+)>$/.exec(t);
-  if (list) return `list of ${typeWords(list[1]!)}`;
+  if (list) return tr("list of {1}", typeWords(list[1]!));
   const named = /^Behavior<(\w+)>$/.exec(t);
-  if (named) return `a ${named[1]!.toLowerCase()} of the app`;
-  return BASIC_TYPES.find(([n]) => n === t)?.[1] ?? t;
+  if (named) return tr("a {1} of the app", nameWords(named[1]!).toLowerCase());
+  const basic = BASIC_TYPES.find(([n]) => n === t)?.[1];
+  return basic ? tr(basic) : t;
 }
 
 const KNOWN_HEAD = /^(station|config|global|local|behaviors|layout|events|api|enum|type|on|when|else|match|for)\b/;
@@ -182,6 +187,7 @@ const HTTP_ERRORS: readonly [string, string][] = [
   ["Err(Network(msg))", "no connection"],
   ["Err(Status(…, _))", "the server answered with this number, such as 404"],
 ];
+listTexts(HTTP_ERRORS.map(([, words]) => words));
 
 /** What can be named at one place of the file: the screen, the values and their types. */
 class Scope {
@@ -339,17 +345,17 @@ function members(s: Scope, base: string, trigger: boolean): Suggestion[] {
   if (api) {
     for (const e of api.endpoints) {
       const d = s.endpoint(base, e.name);
-      put(e.name, "api", d ? `gives ${typeWords(d.ret)}` : undefined, requestCall(s, base, e.name), e.doc ?? e.src.split("\n")[0]);
+      put(e.name, "api", d ? tr("gives {1}", typeWords(d.ret)) : undefined, requestCall(s, base, e.name), e.doc ?? e.src.split("\n")[0]);
     }
     return out;
   }
   if (trigger && base === "station") return [
-    { label: "enter", insert: "enter", kind: "event", detail: "the screen opens", boost: 0 },
-    { label: "exit", insert: "exit", kind: "event", detail: "the screen closes", boost: 0 },
+    { label: "enter", insert: "enter", kind: "event", detail: tr("the screen opens"), boost: 0 },
+    { label: "exit", insert: "exit", kind: "event", detail: tr("the screen closes"), boost: 0 },
   ];
   if (trigger && base === "app") return [
-    { label: "start", insert: "start", kind: "event", detail: "the app starts", boost: 0 },
-    { label: "error", insert: "error(err)", kind: "event", detail: "something goes wrong", boost: 0 },
+    { label: "start", insert: "start", kind: "event", detail: tr("the app starts"), boost: 0 },
+    { label: "error", insert: "error(err)", kind: "event", detail: tr("something goes wrong"), boost: 0 },
   ];
   const kind = s.behavior(base);
   const wkind = kind ? undefined : s.widget(base);
@@ -357,7 +363,7 @@ function members(s: Scope, base: string, trigger: boolean): Suggestion[] {
     const triggers = kind ? catalog.behaviors[kind]?.triggers : wkind ? catalog.widgets[wkind]?.triggers : undefined;
     for (const [t, d] of Object.entries(triggers ?? {})) {
       const b = d.binders.map((x) => x.name).join(", ");
-      put(t, "event", b ? `gives ${b}` : undefined, b ? `${t}(${b})` : t);
+      put(t, "event", b ? tr("gives {1}", b) : undefined, b ? `${t}(${b})` : t);
     }
     return out;
   }
@@ -367,7 +373,7 @@ function members(s: Scope, base: string, trigger: boolean): Suggestion[] {
     for (const [e, x] of Object.entries(d?.expressions ?? {})) put(e, "field", typeWords(x.ty));
     return out;
   }
-  if (labels(s).includes(base)) put("busy", "field", "yes or no", "busy", "True while that event is still running.");
+  if (labels(s).includes(base)) put("busy", "field", tr("yes or no"), "busy", tr("True while that event is still running."));
   for (const f of s.record(s.typeOf(base))) put(f.name, "field", typeWords(f.ty));
   return out;
 }
@@ -389,7 +395,7 @@ function requestCall(s: Scope, api: string, name: string): string {
 
 /** The texts a setting takes, such as `"left"` and `"center"` for `align`. */
 function listed(prop: { readonly values?: readonly string[] } | undefined): Suggestion[] {
-  return (prop?.values ?? []).map((v, i) => ({ label: `"${v}"`, insert: `"${v}"`, kind: "choice", detail: "choice", boost: 50 - i / 100 }));
+  return (prop?.values ?? []).map((v, i) => ({ label: `"${v}"`, insert: `"${v}"`, kind: "choice", detail: tr("choice"), boost: 50 - i / 100 }));
 }
 
 /** Everything that can be a value here; what fits `want` comes first. */
@@ -406,33 +412,33 @@ function values(s: Scope, want: string, waits: boolean): Suggestion[] {
     out.push({ label, insert, kind, boost, ...(detail ? { detail } : {}), ...(info ? { info } : {}) });
   };
   if (bare === "Bool") {
-    add("true", "choice", 45, "yes");
-    add("false", "choice", 45, "no");
+    add("true", "choice", 45, tr("yes"));
+    add("false", "choice", 45, tr("no"));
   }
   const variants = bare === "Key" ? KEYS : bare ? enumVariants(s.view, bare) : null;
-  variants?.forEach((v, i) => add(`${bare}.${v}`, "choice", 45 - i / 100, "choice"));
-  if (w.endsWith("?")) add("none", "choice", 44, "empty");
-  if (bare === "String") add('"…"', "choice", 40, "type your own text", '"…"');
-  if (bare.startsWith("List<")) add("[]", "choice", 40, "empty list", "[…]");
-  if (bare === "Duration") for (const d of ["1s", "5s", "30s", "1m"]) add(d, "choice", 35, "length of time");
-  for (const v of [...s.vars].reverse()) add(v.name, "variable", 25 + fits(v.ty), v.ty ? `${typeWords(v.ty)} · from this event` : "from this event");
+  variants?.forEach((v, i) => add(`${bare}.${v}`, "choice", 45 - i / 100, tr("choice")));
+  if (w.endsWith("?")) add("none", "choice", 44, tr("empty"));
+  if (bare === "String") add('"…"', "choice", 40, tr("type your own text"), '"…"');
+  if (bare.startsWith("List<")) add("[]", "choice", 40, tr("empty list"), "[…]");
+  if (bare === "Duration") for (const d of ["1s", "5s", "30s", "1m"]) add(d, "choice", 35, tr("length of time"));
+  for (const v of [...s.vars].reverse()) add(v.name, "variable", 25 + fits(v.ty), v.ty ? tr("{1} · from this event", typeWords(v.ty)) : tr("from this event"));
   for (const scope of ["local", "global", "config"] as const) {
-    const where = scope === "local" ? "this screen" : scope === "global" ? "whole app" : "setting";
+    const where = scope === "local" ? tr("this screen") : scope === "global" ? tr("whole app") : tr("setting");
     for (const f of s.fields(scope)) add(`${scope}.${f.name}`, "field", (scope === "local" ? 12 : 6) + fits(f.typeSrc), `${typeWords(f.typeSrc)} · ${where}`, undefined, f.doc);
   }
   for (const b of [...(s.station?.behaviors ?? []), ...s.view.behaviors]) {
     for (const [e, d] of Object.entries(s.catalog.behaviors[b.kind]?.expressions ?? {})) add(`${b.name}.${e}`, "device", fits(d.ty), typeWords(d.ty));
   }
-  for (const l of labels(s)) add(`${l}.busy`, "event", fits("Bool"), "yes or no", undefined, "True while that event is still running.");
+  for (const l of labels(s)) add(`${l}.busy`, "event", fits("Bool"), tr("yes or no"), undefined, tr("True while that event is still running."));
   for (const f of FUNCTIONS) {
     // `find` may find nothing; a text field needs a text all the same.
     const instead = f.ret === `${w}?` ? FALLBACK[w] : undefined;
-    add(`${f.name}()`, "function", -5 + (f.ret ? fits(f.ret) / 3 : 0), f.ret ? typeWords(f.ret) : "number", `${f.name}(${f.args})${instead ? ` ?? ${instead}` : ""}`, f.info);
+    add(`${f.name}()`, "function", -5 + (f.ret ? fits(f.ret) / 3 : 0), f.ret ? typeWords(f.ret) : tr("number"), `${f.name}(${f.args})${instead ? ` ?? ${instead}` : ""}`, f.info);
   }
-  if (!variants) for (const e of s.view.enums) add(e.name, "type", -8, "choices", `${e.name}.`);
-  add("if … then … else …", "block", -10, "one value or another", "if … then … else …");
+  if (!variants) for (const e of s.view.enums) add(e.name, "type", -8, tr("choices"), `${e.name}.`);
+  add("if … then … else …", "block", -10, tr("one value or another"), "if … then … else …");
   if (waits) {
-    for (const a of s.view.apis) for (const e of a.endpoints) add(`await ${a.name}.${e.name}`, "api", 5, "ask the server", `await ${a.name}.${requestCall(s, a.name, e.name)}`);
+    for (const a of s.view.apis) for (const e of a.endpoints) add(`await ${a.name}.${e.name}`, "api", 5, tr("ask the server"), `await ${a.name}.${requestCall(s, a.name, e.name)}`);
   }
   return out;
 }
@@ -441,20 +447,20 @@ function triggers(s: Scope): Suggestion[] {
   const out: Suggestion[] = [];
   const add = (insert: string, detail: string, boost: number, kind: SuggestKind = "event"): void => void out.push({ label: insert, insert, kind, detail, boost });
   if (s.station) {
-    add("station.enter", "the screen opens", 10);
-    add("station.exit", "the screen closes", 9);
+    add("station.enter", tr("the screen opens"), 10);
+    add("station.exit", tr("the screen closes"), 9);
     for (const w of eachWidget(s.station.widgets)) {
       if (!w.id) continue;
       for (const [t, d] of Object.entries(s.catalog.widgets[w.kind]?.triggers ?? {})) add(d.binders.length ? `${w.id}.${t}(${d.binders.map((b) => b.name).join(", ")})` : `${w.id}.${t}`, widgetInfo(w.kind).label, 20, "widget");
     }
   } else {
-    add("app.start", "the app starts", 10);
-    add("app.error(err)", "something goes wrong", 9);
+    add("app.start", tr("the app starts"), 10);
+    add("app.error(err)", tr("something goes wrong"), 9);
   }
   for (const b of s.station ? s.station.behaviors : s.view.behaviors) {
     for (const [t, d] of Object.entries(s.catalog.behaviors[b.kind]?.triggers ?? {})) add(d.binders.length ? `${b.name}.${t}(${d.binders.map((x) => x.name).join(", ")})` : `${b.name}.${t}`, nameWords(b.kind), 15, "device");
   }
-  for (const scope of ["local", "global"]) for (const f of s.fields(scope)) add(`change ${scope}.${f.name}(old, new)`, "the value changes", 0, "field");
+  for (const scope of ["local", "global"]) for (const f of s.fields(scope)) add(`change ${scope}.${f.name}(old, new)`, tr("the value changes"), 0, "field");
   return out;
 }
 
@@ -469,25 +475,25 @@ function places(s: Scope): Suggestion[] {
 function statements(s: Scope): Suggestion[] {
   const b = (label: string, insert: string, detail: string, boost: number, kind: SuggestKind = "block"): Suggestion => ({ label, insert, detail, boost, kind });
   const out: Suggestion[] = [
-    b("set", "set … = …", "change a value", 30, "keyword"),
-    b("reset", "reset …", "back to its first value", 24, "keyword"),
-    b("goto", "goto …", "open another screen", 26, "keyword"),
-    b("when", "when … {\n  …\n}", "only if something is true", 28),
-    b("when … else", "when … {\n  …\n} else {\n  …\n}", "one thing or the other", 22),
-    b("let", "let … = …", "name a value for later", 18, "keyword"),
-    b("wait", "wait 1s", "pause", 15, "keyword"),
-    b("stop", "stop", "end this event here", 14, "keyword"),
-    b("for", "for item in … {\n  …\n}", "do it for each item", 10),
-    b("match", "match … {\n  … => …\n}", "one row per choice", 9),
-    b('toast.info("…")', 'toast.info("…")', "show a message", 20, "action"),
-    b('toast.success("…")', 'toast.success("…")', "show a green message", 19, "action"),
-    b('toast.error("…")', 'toast.error("…")', "show a red message", 18, "action"),
+    b("set", "set … = …", tr("change a value"), 30, "keyword"),
+    b("reset", "reset …", tr("back to its first value"), 24, "keyword"),
+    b("goto", "goto …", tr("open another screen"), 26, "keyword"),
+    b("when", "when … {\n  …\n}", tr("only if something is true"), 28),
+    b("when … else", "when … {\n  …\n} else {\n  …\n}", tr("one thing or the other"), 22),
+    b("let", "let … = …", tr("name a value for later"), 18, "keyword"),
+    b("wait", "wait 1s", tr("pause"), 15, "keyword"),
+    b("stop", "stop", tr("end this event here"), 14, "keyword"),
+    b("for", "for item in … {\n  …\n}", tr("do it for each item"), 10),
+    b("match", "match … {\n  … => …\n}", tr("one row per choice"), 9),
+    b('toast.info("…")', 'toast.info("…")', tr("show a message"), 20, "action"),
+    b('toast.success("…")', 'toast.success("…")', tr("show a green message"), 19, "action"),
+    b('toast.error("…")', 'toast.error("…")', tr("show a red message"), 18, "action"),
     ...alertChoices().map((c, i) => b(/alert\.\w+/.exec(c.src)![0], c.src.replaceAll("{}", "…"), c.label[0]!.toLowerCase() + c.label.slice(1), 17 - i, "action")),
-    b('log.info("…")', 'log.info("…")', "write to the log", 8, "action"),
+    b('log.info("…")', 'log.info("…")', tr("write to the log"), 8, "action"),
   ];
-  for (const c of BUILTIN_ENUMS["Cue"]!) out.push(b(`audio.play(Cue.${c})`, `audio.play(Cue.${c})`, "play a sound", 12, "action"));
+  for (const c of BUILTIN_ENUMS["Cue"]!) out.push(b(`audio.play(Cue.${c})`, `audio.play(Cue.${c})`, tr("play a sound"), 12, "action"));
   for (const p of places(s)) out.push({ ...p, label: `set ${p.label}`, insert: `set ${p.label} = …`, boost: 16 });
-  for (const st of s.view.stations) if (st.name !== s.station?.name) out.push(b(`goto ${st.name}`, `goto ${st.name}`, "open that screen", 13, "screen"));
+  for (const st of s.view.stations) if (st.name !== s.station?.name) out.push(b(`goto ${st.name}`, `goto ${st.name}`, tr("open that screen"), 13, "screen"));
   for (const x of [...(s.station?.behaviors ?? []), ...s.view.behaviors]) {
     for (const [a, d] of Object.entries(s.catalog.behaviors[x.kind]?.actions ?? {})) {
       const call = `${x.name}.${callInsert(a, d.args.length)}`;
@@ -495,7 +501,7 @@ function statements(s: Scope): Suggestion[] {
     }
   }
   for (const a of s.view.apis) for (const e of a.endpoints) {
-    out.push({ ...b(`match await ${a.name}.${e.name}`, `match await ${a.name}.${requestCall(s, a.name, e.name)} {\n  Ok(r) => …\n  Err(e) => toast.error(e.message)\n}`, "ask the server", 17, "api"), ...(e.doc ? { info: e.doc } : {}) });
+    out.push({ ...b(`match await ${a.name}.${e.name}`, `match await ${a.name}.${requestCall(s, a.name, e.name)} {\n  Ok(r) => …\n  Err(e) => toast.error(e.message)\n}`, tr("ask the server"), 17, "api"), ...(e.doc ? { info: e.doc } : {}) });
   }
   return out;
 }
@@ -503,33 +509,33 @@ function statements(s: Scope): Suggestion[] {
 function patterns(s: Scope, subject: string): Suggestion[] {
   const p = (label: string, detail: string, boost: number): Suggestion => ({ label, insert: `${label} => …`, kind: "choice", detail, boost });
   const ask = alertCall(subject);
-  if (ask?.action === "ask") return [...(alertButtons(ask) ?? []).map((x, i) => p(x, "this button is pressed", 30 - i)), p("_", "any other button", 5)];
+  if (ask?.action === "ask") return [...(alertButtons(ask) ?? []).map((x, i) => p(x, tr("this button is pressed"), 30 - i)), p("_", tr("any other button"), 5)];
   const ty = s.typeOf(subject);
   const out: Suggestion[] = [];
   if (ty.startsWith("Result<")) {
-    out.push(p("Ok(r)", "it worked", 30), p("Err(e)", "it failed", 25));
-    if (/HttpError>$/.test(ty)) for (const [src, d] of HTTP_ERRORS) out.push(p(src, d, 20));
-    if (/SaveOutcome/.test(ty)) out.push(p("Ok(Saved(name))", "it was saved", 31), p("Ok(Cancelled)", "cancelled", 30));
-  } else if (ty.endsWith("?")) out.push(p("Some(x)", "there is a value", 30), p("None", "it is empty", 25));
+    out.push(p("Ok(r)", tr("it worked"), 30), p("Err(e)", tr("it failed"), 25));
+    if (/HttpError>$/.test(ty)) for (const [src, d] of HTTP_ERRORS) out.push(p(src, tr(d), 20));
+    if (/SaveOutcome/.test(ty)) out.push(p("Ok(Saved(name))", tr("it was saved"), 31), p("Ok(Cancelled)", tr("cancelled"), 30));
+  } else if (ty.endsWith("?")) out.push(p("Some(x)", tr("there is a value"), 30), p("None", tr("it is empty"), 25));
   else {
     const vs = ty === "Key" ? KEYS : enumVariants(s.view, ty);
-    vs?.forEach((v, i) => out.push(p(`${ty}.${v}`, "choice", 30 - i / 100)));
-    if (ty === "Bool") out.push(p("true", "yes", 30), p("false", "no", 29));
+    vs?.forEach((v, i) => out.push(p(`${ty}.${v}`, tr("choice"), 30 - i / 100)));
+    if (ty === "Bool") out.push(p("true", tr("yes"), 30), p("false", tr("no"), 29));
   }
-  out.push(p("_", "anything else", 5));
+  out.push(p("_", tr("anything else"), 5));
   return out;
 }
 
 function typeNames(s: Scope): Suggestion[] {
   return [
-    ...BASIC_TYPES.map(([n, d], i): Suggestion => ({ label: n, insert: n === "List" ? "List<…>" : n, kind: "type", detail: d, boost: 20 - i })),
-    ...s.view.enums.map((e): Suggestion => ({ label: e.name, insert: e.name, kind: "type", detail: "choices", boost: 5 })),
-    ...s.view.types.map((t): Suggestion => ({ label: t.name, insert: t.name, kind: "type", detail: "record", boost: 4 })),
+    ...BASIC_TYPES.map(([n, d], i): Suggestion => ({ label: n, insert: n === "List" ? "List<…>" : n, kind: "type", detail: tr(d), boost: 20 - i })),
+    ...s.view.enums.map((e): Suggestion => ({ label: e.name, insert: e.name, kind: "type", detail: tr("choices"), boost: 5 })),
+    ...s.view.types.map((t): Suggestion => ({ label: t.name, insert: t.name, kind: "type", detail: tr("record"), boost: 4 })),
   ];
 }
 
 function blocks(list: readonly [string, string, string][]): Suggestion[] {
-  return list.map(([label, insert, detail], i) => ({ label, insert, detail, kind: "block", boost: 20 - i }));
+  return list.map(([label, insert, detail], i) => ({ label, insert, detail: tr(detail), kind: "block", boost: 20 - i }));
 }
 
 const TOP_BLOCKS: readonly [string, string, string][] = [
@@ -542,6 +548,7 @@ const TOP_BLOCKS: readonly [string, string, string][] = [
   ["behaviors", "behaviors {\n  …\n}", "devices and timers for the whole app"],
   ["events", "events {\n  …\n}", "what happens in the whole app"],
 ];
+listTexts(TOP_BLOCKS.map(([, , words]) => words));
 const STATION_BLOCKS: readonly [string, string, string][] = [
   ["title", 'title = "…"', "the name on screen"],
   ["local", "local {\n  …: String = \"\"\n}", "this screen's values"],
@@ -549,11 +556,12 @@ const STATION_BLOCKS: readonly [string, string, string][] = [
   ["events", "events {\n  …\n}", "what happens when"],
   ["behaviors", "behaviors {\n  …\n}", "devices and timers"],
 ];
+listTexts(STATION_BLOCKS.map(([, , words]) => words));
 
 function settings(props: Readonly<Record<string, { ty: string; required: boolean; doc?: string; values?: readonly string[] }>>, used: string): Suggestion[] {
   return Object.entries(props)
     .filter(([n]) => !new RegExp(`\\b${n}\\s*:`).test(used))
-    .map(([n, d]) => ({ label: n, insert: `${n}: …`, kind: "setting", detail: typeWords(d.ty), boost: d.required ? 20 : 0, ...(d.doc ? { info: d.doc } : {}) }));
+    .map(([n, d]) => ({ label: n, insert: `${n}: …`, kind: "setting", detail: typeWords(d.ty), boost: d.required ? 20 : 0, ...(d.doc ? { info: tr(d.doc) } : {}) }));
 }
 
 /** Text of the innermost bracket so far: the settings already written there. */
@@ -652,8 +660,8 @@ export function suggestAt(
     if (/^enum\b/.test(h)) return null;
     if (/^api\b/.test(h)) {
       if (start) return result(blocks([
-        ["GET", 'GET …() "/…" -> …', "read from the server"], ["POST", 'POST …(req: …) "/…" -> …', "send to the server"],
-        ["base_url", "base_url = config.…", "where the server is"], ["timeout", "timeout = 5s", "how long to wait"], ["auth", 'auth = profile("…")', "how to sign in"],
+        ["GET", 'GET …() "/…" -> …', tr("read from the server")], ["POST", 'POST …(req: …) "/…" -> …', tr("send to the server")],
+        ["base_url", "base_url = config.…", tr("where the server is")], ["timeout", "timeout = 5s", tr("how long to wait")], ["auth", 'auth = profile("…")', tr("how to sign in")],
       ]));
       return /(->|[:<])\s*$/.test(lead) ? result(typeNames(s)) : /=\s*$/.test(lead) ? result(values(s, "", false)) : null;
     }
@@ -663,11 +671,11 @@ export function suggestAt(
       return result(Object.values(catalog.behaviors).filter((b) => b.scopes.includes(scope) && !b.singleton).map((b) => ({ label: b.kind, insert: `${b.kind} … { … }`, kind: "device", detail: b.noun?.word ?? "device", boost: 0 })));
     }
     if (inEvents) {
-      if (start) return result([{ label: "on", insert: "on … {\n  …\n}", kind: "block", detail: "when something happens", boost: 10 }, ...triggers(s).map((t) => ({ ...t, insert: `on ${t.insert} {\n  …\n}` }))]);
+      if (start) return result([{ label: "on", insert: "on … {\n  …\n}", kind: "block", detail: tr("when something happens"), boost: 10 }, ...triggers(s).map((t) => ({ ...t, insert: `on ${t.insert} {\n  …\n}` }))]);
       if (/^on\s+$/.test(lead)) return result(triggers(s));
       if (/^on\s+change\s+$/.test(lead)) return result(places(s));
       if (/\bwhen\s|,\s*$/.test(lead)) return result(forValue(s, before, false));
-      return result(["when", "as", "drop_if_busy", "cancel_previous", "queue"].map((k, i) => ({ label: k, insert: k === "when" ? "when … " : k === "as" ? "as … " : k, kind: "keyword", detail: ["only if", "give it a name", "ignore new ones while busy", "start over", "one after another"][i]!, boost: 10 - i })));
+      return result(["when", "as", "drop_if_busy", "cancel_previous", "queue"].map((k, i) => ({ label: k, insert: k === "when" ? "when … " : k === "as" ? "as … " : k, kind: "keyword", detail: [tr("only if"), tr("give it a name"), tr("ignore new ones while busy"), tr("start over"), tr("one after another")][i]!, boost: 10 - i })));
     }
     const props = propsOf(s, h);
     if (props) {
@@ -724,7 +732,7 @@ export function suggestAt(
 }
 
 function screens(s: Scope, but: string | null): Suggestion[] {
-  return s.view.stations.filter((x) => x.name !== but).map((x) => ({ label: x.name, insert: x.name, kind: "screen", detail: "screen", boost: 0, ...(x.doc ? { info: x.doc } : {}) }));
+  return s.view.stations.filter((x) => x.name !== but).map((x) => ({ label: x.name, insert: x.name, kind: "screen", detail: tr("screen"), boost: 0, ...(x.doc ? { info: x.doc } : {}) }));
 }
 
 /** Where a small field's text belongs in the file. */

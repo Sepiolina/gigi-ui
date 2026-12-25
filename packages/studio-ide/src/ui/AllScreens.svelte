@@ -3,6 +3,7 @@
    * The layout on every screen size at once (A-58), each with what does not fit there and a fix.
    * A click on a screen goes on with that one.
    */
+  import { tr } from "../i18n/index.js";
   import type { StationView, WidgetView } from "@gembarq/ir-types/edit";
   import type { GembarqRuntime } from "@gembarq/runtime-core";
   import { checkFit, type FitReport } from "@gembarq/runtime-svelte";
@@ -58,10 +59,10 @@
   });
 </script>
 
-<div class="all-screens" role="region" aria-label="All screens">
+<div class="all-screens" role="region" aria-label={tr("All screens")}>
   <p class="as-head" role="status">
-    {#if Object.keys(reports).length === 0}Checking…{:else if bad === 0}<Icon name="check" size={14} /> Everything fits on all {ALL_SCREENS.length} screens.{:else}<Icon name="warning" size={14} /> Something does not fit on {bad} of {ALL_SCREENS.length} screens.{/if}
-    <span class="muted">Checked with the texts shown here. Longer ones may need more room.</span>
+    {#if Object.keys(reports).length === 0}{tr("Checking…")}{:else if bad === 0}<Icon name="check" size={14} /> {tr("Everything fits on all {1} screens.", ALL_SCREENS.length)}{:else}<Icon name="warning" size={14} /> {tr("Something does not fit on {1} of {2} screens.", bad, ALL_SCREENS.length)}{/if}
+    <span class="muted">{tr("Checked with the texts shown here. Longer ones may need more room.")}</span>
   </p>
   <div class="as-grid">
     {#each shown as { screen: s, notes, verdict } (s.id)}
@@ -73,7 +74,7 @@
               {#key runtime}<GembarqApp {runtime} designMode={true} />{/key}
             </div>
           </div>
-          <button title="Go on with this screen" aria-label="Go on with {s.label}" onclick={() => onPick(s)}></button>
+          <button title={tr("Go on with this screen")} aria-label={tr("Go on with {1}", s.label)} onclick={() => onPick(s)}></button>
         </div>
         <h3>{s.label}{#if s.note}<small>{s.note}</small>{/if}</h3>
         {#if verdict}<p class="as-verdict" class:ok={verdict.ok}>{verdict.text}</p>{/if}
@@ -85,7 +86,7 @@
                 {#if n.fix && !readOnly}{@const fix = n.fix}<button class="btn small" onclick={() => onFix(fix)}>{n.fix.label}</button>{/if}
               </li>
             {/each}
-            {#if notes.length > 4}<li class="muted">and {notes.length - 4} more</li>{/if}
+            {#if notes.length > 4}<li class="muted">{tr("and {1} more", notes.length - 4)}</li>{/if}
           </ul>
         {/if}
       </article>

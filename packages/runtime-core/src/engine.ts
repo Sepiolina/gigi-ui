@@ -1273,11 +1273,14 @@ export class GembarqRuntime {
       }
       case "queue": {
         if (hs.queue.length >= policy.max) {
-          this.logger.log("event", "warn", `Queue full (${policy.max}), dropped the ${policy.overflow === "drop_oldest" ? "oldest" : "newest"}: ${hs.eventName}`, {
-            event: hs.eventName,
-            ...this.screenField(scope),
-          });
-          if (policy.overflow === "drop_oldest") {
+          const oldest = policy.overflow === "drop_oldest";
+          this.logger.log(
+            "event",
+            "warn",
+            oldest ? `Queue full (${policy.max}), dropped the oldest: ${hs.eventName}` : `Queue full (${policy.max}), dropped the newest: ${hs.eventName}`,
+            { event: hs.eventName, ...this.screenField(scope) },
+          );
+          if (oldest) {
             hs.queue.shift();
             hs.queue.push({ binders, cascadeDepth });
             this.trace.record(
