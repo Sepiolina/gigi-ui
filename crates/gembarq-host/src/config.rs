@@ -510,7 +510,7 @@ impl InstancerConfig {
             );
         }
 
-        let log = LogConfig::from_raw(raw.log, |p| resolve(p))?;
+        let log = LogConfig::from_raw(raw.log, &raw.instancer_id, |p| resolve(p))?;
         let watch = WatchConfig {
             allowed_dirs: raw
                 .watch

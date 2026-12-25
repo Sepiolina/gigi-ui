@@ -94,13 +94,14 @@ function fakeFrame(edge: "system" | "page" = "page") {
 describe("Instancer window frame (A-55)", () => {
   it("draws a title bar with the app's name, version and PC, outside the app's reach", async () => {
     const host = new InstancerFakeHost();
-    host.boots = [{ ok: true, info: info("dev_signed") }];
+    host.boots = [{ ok: true, info: { ...info("dev_signed"), logFolder: "D:\\Gembarq\\logs" } }];
     const { frame, calls, set } = fakeFrame();
     const { container } = render(Instancer, { props: { host, frame } });
     await screen.findByText("Operator sign-in");
     const bar = container.querySelector<HTMLElement>(".title-bar")!;
     expect(bar.textContent).toContain("MES Station (REST)");
     expect(bar.textContent).toContain("LINE01-ST07");
+    expect(bar.querySelector<HTMLElement>(".pc")!.title).toBe("This PC\nLog files: D:\\Gembarq\\logs");
     expect(container.querySelector(".gembarq-root")!.contains(bar)).toBe(false);
     expect(container.querySelector(".view .gembarq-root")).not.toBeNull();
     // This PC asks for 125 percent (A-58).
@@ -152,6 +153,8 @@ describe("Instancer shell", () => {
           message: "unsupported behaviors: SerialPort@1",
           instancerId: "LINE01-ST07",
           configPath: "/etc/gembarq/instancer.toml",
+          logFolder: "/var/log/gembarq",
+          logProblem: "[log] folder `/mnt/share` cannot be written: not found",
         },
       },
       { ok: true, info: info("dev_signed") },
@@ -161,6 +164,9 @@ describe("Instancer shell", () => {
     expect(err.textContent).toContain("This app cannot run on this PC");
     expect(err.textContent).toContain("SerialPort@1");
     expect(err.textContent).toContain("/etc/gembarq/instancer.toml");
+    // Whoever is called for help finds the log (A-75).
+    expect(err.textContent).toContain("/var/log/gembarq");
+    expect(err.textContent).toContain("`/mnt/share` cannot be written");
 
     await fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByTestId("boot-error")).toBeNull());

@@ -22,6 +22,7 @@ export type GuideAction =
   | "signing"
   | "shortcuts"
   | "pattern"
+  | "log-files"
   | "languages"
   | `example:${string}`;
 
@@ -383,6 +384,12 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
           "Gembarq Instancer picks up the package at its next poll. A signed package runs without the “UNSIGNED DEV PACKAGE” pill, and its log records its version, sequence and trust level. To check a package by hand, run gembarq-c verify with your trusted_keys.toml: it prints “DEV-SIGNED · key dev:…”.",
           "If a PC refuses the package, the signing setup lists the usual reasons and fixes.",
         ],
+      },
+      {
+        id: "logs",
+        title: "Know where the log is",
+        body: ["When something goes wrong on a PC, its log says what. It is in the Windows user's own folder unless you choose another, such as D:\\Gembarq\\logs or a shared folder with the logs of every PC."],
+        action: { label: "Where logs go…", run: "log-files" },
       },
       {
         id: "window",

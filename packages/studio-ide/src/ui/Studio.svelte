@@ -22,6 +22,7 @@
   import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
   import PatternDialog from "./PatternDialog.svelte";
   import LanguagesDialog from "./LanguagesDialog.svelte";
+  import LogFilesDialog from "./LogFilesDialog.svelte";
   import ShortcutsDialog from "./ShortcutsDialog.svelte";
   import AboutDialog from "./AboutDialog.svelte";
   import GuidePanel from "./GuidePanel.svelte";
@@ -1234,6 +1235,7 @@
   let templatesOpen = $state(false);
   let shortcutsOpen = $state(false);
   let patternOpen = $state(false);
+  let logFilesOpen = $state(false);
   /** The Languages window (A-68), and the language it showed last. */
   let translating = $state.raw<{ readonly find: string } | null>(null);
   let translatedInto = $state<string | null>(null);
@@ -1465,6 +1467,9 @@
       case "pattern":
         patternOpen = true;
         break;
+      case "log-files":
+        logFilesOpen = true;
+        break;
       case "languages":
         if (needDoc()) translating = { find: "" };
         break;
@@ -1645,6 +1650,7 @@
     onSigning={() => openSigning()}
     onShortcuts={() => (shortcutsOpen = true)}
     onPattern={() => (patternOpen = true)}
+    onLogFiles={() => (logFilesOpen = true)}
     onExample={(ex) => void openExample(ex)}
     onAbout={() => (aboutOpen = true)}
     onPublish={() => (publishing = true)}
@@ -1914,6 +1920,7 @@
                 traceTarget={(r) => (r.source === "runtime" && view ? traceTarget(view, r.kind, r.detail) : null)}
                 logTarget={(r) => (view ? logTarget(view, r.fields) : null)}
                 logText={(r) => logText(view, r)}
+                onLogFiles={() => (logFilesOpen = true)}
                 onJump={jumpFromTrace}
                 onCase={(c) => void showCase(c)}
                 onRecord={(c) => void startRecording(c.recorded)}
@@ -2030,6 +2037,9 @@
   {/if}
   {#if patternOpen}
     <PatternDialog onClose={() => (patternOpen = false)} />
+  {/if}
+  {#if logFilesOpen}
+    <LogFilesDialog onClose={() => (logFilesOpen = false)} />
   {/if}
   {#if translating && view}
     <LanguagesDialog

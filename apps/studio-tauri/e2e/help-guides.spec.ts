@@ -17,7 +17,7 @@ test("help menu, the signing guide and the signing setup", async ({ page }) => {
 
   const guide = page.getByRole("complementary", { name: "Put your app on the PCs" });
   // The dev host already has a "dev" key, and the app has no errors: two steps are done.
-  await expect(guide).toContainText("Guide · 2 of 6");
+  await expect(guide).toContainText("Guide · 2 of 7");
   await expect(guide.getByRole("button", { name: /Make the PCs trust it/ })).toHaveAttribute("aria-current", "step");
   await guide.getByRole("button", { name: "Set up signing…" }).click();
 
@@ -39,7 +39,7 @@ test("help menu, the signing guide and the signing setup", async ({ page }) => {
   await setup.getByRole("button", { name: "Close" }).click();
 
   // Key and trust file made: the guide ticked both and moved to publishing.
-  await expect(guide).toContainText("Guide · 3 of 6");
+  await expect(guide).toContainText("Guide · 3 of 7");
   await expect(guide.getByRole("button", { name: /Publish signed/ })).toHaveAttribute("aria-current", "step");
   if (shots) await page.screenshot({ path: `${shots}/guide.png` });
 
@@ -51,7 +51,7 @@ test("help menu, the signing guide and the signing setup", async ({ page }) => {
   await publish.getByRole("button", { name: "Publish", exact: true }).click();
   await expect(publish.getByRole("status")).toContainText("signed by");
   await publish.getByRole("button", { name: "Close" }).click();
-  await expect(guide).toContainText("Guide · 4 of 6");
+  await expect(guide).toContainText("Guide · 4 of 7");
 });
 
 test("guides from the welcome screen, and About", async ({ page }) => {

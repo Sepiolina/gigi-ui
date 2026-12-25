@@ -5,6 +5,7 @@
 
 import type { DiagramStyle } from "@gembarq/ir-types/edit";
 import { isLoopbackUrl } from "../host.js";
+import { readLogSetup, type LogSetup } from "../model/log-setup.js";
 import { DEFAULT_HELPER, HELPER_KEY, type HelperSettings } from "../model/helper.js";
 
 type Read = Pick<Storage, "getItem"> | undefined;
@@ -154,6 +155,19 @@ export function saveDiagramStyle(style: DiagramStyle, storage: Write = store()):
   } catch {
     // Applies to this window only.
   }
+}
+
+// --- Log files on the client PC (A-75) ------------------------------------------------------
+
+export const LOG_SETUP_KEY = "gembarq.studio.logSetup";
+
+/** What was chosen last, so the same lines can be copied for the next PC. */
+export function loadLogSetup(storage: Read = store()): LogSetup {
+  return readLogSetup(readJson(LOG_SETUP_KEY, storage));
+}
+
+export function saveLogSetup(setup: LogSetup, storage: Write = store()): void {
+  writeJson(LOG_SETUP_KEY, setup, storage);
 }
 
 // --- Density --------------------------------------------------------------------------------

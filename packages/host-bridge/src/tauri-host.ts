@@ -61,6 +61,8 @@ export interface BootInfo {
   readonly transport: string;
   /** Log level per category from `instancer.toml` `[log]` (A-38); missing means `info`. */
   readonly logLevels?: Readonly<Record<string, string>>;
+  /** Folder with the log files (A-75); missing when none can be written. */
+  readonly logFolder?: string;
 }
 
 /** Boot failure shown on the Instancer error screen. */
@@ -69,6 +71,10 @@ export interface BootError {
   readonly message: string;
   readonly instancerId?: string;
   readonly configPath?: string;
+  /** Folder with the log files (A-75). */
+  readonly logFolder?: string;
+  /** Why the log is not in the folder that `instancer.toml` names. */
+  readonly logProblem?: string;
 }
 
 /** Result of {@link TauriHost.boot}. */

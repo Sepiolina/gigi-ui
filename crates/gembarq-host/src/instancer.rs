@@ -20,6 +20,7 @@ use crate::audio::{AudioService, AudioSink};
 use crate::config::InstancerConfig;
 use crate::folders::FolderService;
 use crate::http::{HttpEngine, HttpLimits};
+use crate::logging::LogPlace;
 use crate::net::NetworkPolicy;
 use crate::package::{
     LoadOrigin, PackageCache, PackageSource, SharedVerifier, source_from_config,
@@ -131,6 +132,12 @@ pub struct BootError {
     pub instancer_id: Option<String>,
     /// Path of the `instancer.toml` that was used.
     pub config_path: String,
+    /// Folder with the log files, filled in by the shell (A-75).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log_folder: Option<String>,
+    /// Why the log is not in the folder that `instancer.toml` names.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log_problem: Option<String>,
 }
 
 impl std::fmt::Display for BootError {
@@ -200,6 +207,9 @@ pub struct BootInfo {
     /// Log level per category the app writes (`app`, `screen`, `event`, `api`; A-38), so the
     /// webview drops entries the files would not keep.
     pub log_levels: std::collections::BTreeMap<String, String>,
+    /// Folder with the log files, filled in by the shell (A-75).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log_folder: Option<String>,
 }
 
 /// `pkg_status` events (§9.9, D-21).
@@ -341,6 +351,8 @@ impl Instancer {
             message,
             instancer_id: instancer_id.map(str::to_string),
             config_path: config_path.clone(),
+            log_folder: None,
+            log_problem: None,
         };
         let config = InstancerConfig::load(&opts.config_path)
             .map_err(|e| fail(BootStage::Config, e.to_string(), None))?;
@@ -432,6 +444,7 @@ impl Instancer {
             language: config.language.clone(),
             transport: transport.describe(),
             log_levels: config.log.webview_levels(),
+            log_folder: None,
         };
         Ok(Self {
             config,
@@ -695,6 +708,7 @@ pub struct InstancerHost {
     /// Serializes boots; holds the last result.
     boot: tokio::sync::Mutex<Option<Result<Arc<Instancer>, BootError>>>,
     current: RwLock<Option<Arc<Instancer>>>,
+    log_place: std::sync::OnceLock<LogPlace>,
 }
 
 impl InstancerHost {
@@ -705,7 +719,19 @@ impl InstancerHost {
             opts,
             boot: tokio::sync::Mutex::new(None),
             current: RwLock::new(None),
+            log_place: std::sync::OnceLock::new(),
         }
+    }
+
+    /// Remembers where the shell writes the log files, to say it in the app's window (A-75).
+    pub fn set_log_place(&self, place: LogPlace) {
+        let _ = self.log_place.set(place);
+    }
+
+    /// Where the log files are, once the shell has said so.
+    #[must_use]
+    pub fn log_place(&self) -> LogPlace {
+        self.log_place.get().cloned().unwrap_or_default()
     }
 
     /// Boot options.

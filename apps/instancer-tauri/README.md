@@ -50,14 +50,14 @@ Relative paths are resolved against the folder of `instancer.toml`. Without `GEM
 
 ## Logs
 
-The Instancer writes one rotating log, `instancer.log`, with its own lines and the app's: the author's `log.info("…")` lines (category `app`), app start and screens (`screen`), events that ran, were ignored while busy or failed (`event`) and API calls with endpoint, status and time (`api`; never request or response bodies). Fields whose name looks secret (`password`, `token`, `api_key`, `authorization`, …) are written as `[redacted]`. Settings live in `instancer.toml`, all optional:
+The Instancer writes one rotating log, `instancer.log`, with its own lines and the app's: the author's `log.info("…")` lines (category `app`), app start and screens (`screen`), events that ran, were ignored while busy or failed (`event`) and API calls with endpoint, status and time (`api`; never request or response bodies). Fields whose name looks secret (`password`, `token`, `api_key`, `authorization`, …) are written as `[redacted]`. Settings live in `instancer.toml`, all optional. Studio writes these lines for you: **Help → Where logs go…**, or the same button in the Timeline.
 
 ```toml
 [log]
 level       = "info"         # off | error | warn | info | debug | trace (default info)
-folder      = 'D:\Gembarq\logs' # default: %LOCALAPPDATA%\com.gembarq.instancer\logs, ~/.local/share/com.gembarq.instancer/logs
+folder      = 'D:\Gembarq\logs' # {instancer_id} in it is this PC's ID; default: %LOCALAPPDATA%\com.gembarq.instancer\logs, ~/.local/share/com.gembarq.instancer/logs
 max_file_mb = 10             # rotate at this size (1–1024)
-keep_files  = 10             # rotated files kept (1–1000)
+keep_files  = 10             # rotated files kept besides the current one (1–1000)
 format      = "text"         # text | json (one object per line, for log collectors)
 
 [log.categories]             # per category, overriding `level`
@@ -65,7 +65,11 @@ api   = "debug"
 event = "warn"
 ```
 
-A text line reads `2026-12-20T14:55:01.123Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes app="MES Station (REST)" endpoint=login event=login method=POST ms=42 screen=Login status=200`. The levels are sent to the app at boot, so lines a level would drop never cross the IPC boundary. A broken `[log]` section stops the boot like any other config error; logging itself falls back to the defaults so the error is logged. Studio's Preview shows the same lines in its **Log** tab.
+A text line reads `2026-12-20T14:55:01.123Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes app="MES Station (REST)" endpoint=login event=login method=POST ms=42 screen=Login status=200`. The levels are sent to the app at boot, so lines a level would drop never cross the IPC boundary. A broken `[log]` section stops the boot like any other config error; logging itself falls back to the defaults so the error is logged. Studio's Preview shows the same lines in its **Timeline**.
+
+**One folder for every PC.** Write `folder = '\\nas01\gembarq\logs\{instancer_id}'`: each PC then has its own folder on the share, and the same lines suit every PC. Two PCs must never write the same file. A character of the ID that a folder name cannot have becomes `_`.
+
+**When the folder cannot be used** (the network is down, the drive is missing, no right to write), the Instancer still starts. It logs to the usual folder and the first line says why; if that one fails too, it runs without log files. The folder in use shows when you point at the PC's ID in the window's bar, and on the error screen. The folder is chosen when the Instancer starts, so restart it once the share is back.
 
 ## Build installers
 
