@@ -8,8 +8,8 @@
   "actions": {
     "show": {
       "args": [
-        { "name": "title", "ty": "String" },
-        { "name": "message", "ty": "String" },
+        { "name": "title", "ty": "String", "shown": true },
+        { "name": "message", "ty": "String", "shown": true },
         { "name": "tone", "ty": "Tone", "optional": true }
       ],
       "return_ty": "Unit",
@@ -18,9 +18,9 @@
     },
     "ask": {
       "args": [
-        { "name": "title", "ty": "String" },
-        { "name": "message", "ty": "String" },
-        { "name": "buttons", "ty": "List<String>" },
+        { "name": "title", "ty": "String", "shown": true },
+        { "name": "message", "ty": "String", "shown": true },
+        { "name": "buttons", "ty": "List<String>", "shown": true },
         { "name": "tone", "ty": "Tone", "optional": true }
       ],
       "return_ty": "String",
@@ -29,9 +29,9 @@
     },
     "hold": {
       "args": [
-        { "name": "title", "ty": "String" },
-        { "name": "message", "ty": "String" },
-        { "name": "button", "ty": "String" },
+        { "name": "title", "ty": "String", "shown": true },
+        { "name": "message", "ty": "String", "shown": true },
+        { "name": "button", "ty": "String", "shown": true },
         { "name": "tone", "ty": "Tone", "optional": true }
       ],
       "return_ty": "Unit",
@@ -40,8 +40,8 @@
     },
     "unlock": {
       "args": [
-        { "name": "title", "ty": "String" },
-        { "name": "message", "ty": "String" },
+        { "name": "title", "ty": "String", "shown": true },
+        { "name": "message", "ty": "String", "shown": true },
         { "name": "codes", "ty": "List<String>" },
         { "name": "tone", "ty": "Tone", "optional": true }
       ],

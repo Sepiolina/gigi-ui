@@ -1,4 +1,5 @@
 {
+  "examples/count_boxes.gembarq": "blake3:50c9c408a466476400e51803d9f7d02b0e81234b46e1de81d459ec2d39cf1f29",
   "examples/mes_station_rest.gembarq": "blake3:9285f3eb7236528ea36190a31fb7f7aa853f8c0b1dc515d279899b2e38e6ab64",
   "examples/tool_batch_processor.gembarq": "blake3:d0c7e881c3e741ef47297df0a27410c11a1f79d2fe8eb52de7ad4dc49862ebe7",
   "examples/guided_entry.gembarq": "blake3:6c3255c9fcb7fa03cf56ad3728b0137dab1cd4f167f8c3bdea567c0851a1ad02",

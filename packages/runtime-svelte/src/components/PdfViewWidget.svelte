@@ -7,7 +7,7 @@
   import { fillWindow, windowShare, type HeightRule } from "../fill-window.js";
   import type { Fit, PdfDocumentView, StartFit } from "../pdf/viewer.js";
   import { useScale } from "../scale.js";
-  import { asBool, asNumber, asText } from "../widget-utils.js";
+  import { asBool, asNumber, asText, speaker } from "../widget-utils.js";
 
   /**
    * `PdfView` (A-56): a document the operator can zoom, drag, turn pages of and search, made for
@@ -34,6 +34,8 @@
     const expr = widget.props[name];
     return expr ? runtime.evalPureExpr(expr) : undefined;
   }
+
+  const say = speaker(() => runtime, () => rev);
 
   let src = $derived(asText(prop("src"), ""));
   let source = $derived(documentSource(prop("file"), src));
@@ -245,42 +247,42 @@
   class="gembarq-pdf"
   class:large
   role="group"
-  aria-label={src || "Document"}
+  aria-label={src || say("Document")}
   data-phase={designMode ? "design" : phase}
   onkeydown={onKey}
 >
   {#if toolbar}
-    <div class="gembarq-pdf-bar" role="toolbar" aria-label="Document">
+    <div class="gembarq-pdf-bar" role="toolbar" aria-label={say("Document")}>
       <div class="gembarq-pdf-group">
-        {@render button("Previous page", "M15 6l-6 6 6 6", () => view?.goTo(page - 1), !ready || page <= 1)}
+        {@render button(say("Previous page"), "M15 6l-6 6 6 6", () => view?.goTo(page - 1), !ready || page <= 1)}
         <input
           class="gembarq-pdf-page"
           type="text"
           inputmode="numeric"
-          aria-label="Page"
+          aria-label={say("Page")}
           value={phase === "open" ? page : ""}
           disabled={!ready}
           onchange={typedPage}
           onkeydown={(ev) => ev.key === "Enter" && ev.currentTarget.blur()}
           onfocus={(ev) => ev.currentTarget.select()}
         />
-        <span class="gembarq-pdf-of">{phase === "open" ? `of ${pages}` : "of –"}</span>
-        {@render button("Next page", "M9 6l6 6-6 6", () => view?.goTo(page + 1), !ready || page >= pages)}
+        <span class="gembarq-pdf-of">{phase === "open" ? say("of {1}", pages) : say("of {1}", "–")}</span>
+        {@render button(say("Next page"), "M9 6l6 6-6 6", () => view?.goTo(page + 1), !ready || page >= pages)}
       </div>
       <div class="gembarq-pdf-group">
-        {@render button("Zoom out", "M5 12h14", () => view?.zoomStep(-1), !ready)}
-        <button type="button" class="gembarq-pdf-button gembarq-pdf-percent" title="Show at real size" aria-label="Zoom {Math.round(scale * 100)}%. Show at real size" disabled={!ready} onclick={() => view?.realSize()}
+        {@render button(say("Zoom out"), "M5 12h14", () => view?.zoomStep(-1), !ready)}
+        <button type="button" class="gembarq-pdf-button gembarq-pdf-percent" title={say("Show at real size")} aria-label={say("Zoom {1}%. Show at real size", Math.round(scale * 100))} disabled={!ready} onclick={() => view?.realSize()}
           >{phase === "open" ? `${Math.round(scale * 100)}%` : "–"}</button
         >
-        {@render button("Zoom in", "M12 5v14M5 12h14", () => view?.zoomStep(1), !ready)}
-        {@render button("Fill the width", "M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3", () => view?.setFit("width"), !ready, "", shownFit === "width")}
-        {@render button("Show the whole page", "M7 3h10v18H7zM10 8h4M10 12h4M10 16h4", () => view?.setFit("page"), !ready, "", shownFit === "page")}
+        {@render button(say("Zoom in"), "M12 5v14M5 12h14", () => view?.zoomStep(1), !ready)}
+        {@render button(say("Fill the width"), "M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3", () => view?.setFit("width"), !ready, "", shownFit === "width")}
+        {@render button(say("Show the whole page"), "M7 3h10v18H7zM10 8h4M10 12h4M10 16h4", () => view?.setFit("page"), !ready, "", shownFit === "page")}
       </div>
       <div class="gembarq-pdf-group gembarq-pdf-end">
-        {@render button("Turn the page a quarter", "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7", () => view?.rotate(), !ready, "gembarq-pdf-extra")}
-        {@render button("Find text", "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4", () => (finding ? closeFind() : openFind()), !ready, "", finding)}
+        {@render button(say("Turn the page a quarter"), "M20 11a8 8 0 1 0-2.3 6.3M20 4v7h-7", () => view?.rotate(), !ready, "gembarq-pdf-extra")}
+        {@render button(say("Find text"), "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4", () => (finding ? closeFind() : openFind()), !ready, "", finding)}
         {@render button(
-          large ? "Back to normal size" : "Show larger",
+          large ? say("Back to normal size") : say("Show larger"),
           large ? "M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" : "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
           () => (large = !large),
           designMode,
@@ -295,8 +297,8 @@
         bind:this={findInput}
         bind:value={query}
         type="text"
-        placeholder="Find in this document"
-        aria-label="Find in this document"
+        placeholder={say("Find in this document")}
+        aria-label={say("Find in this document")}
         oninput={() => view?.find(query)}
         onkeydown={(ev) => {
           if (ev.key !== "Enter") return;
@@ -305,11 +307,11 @@
         }}
       />
       <span class="gembarq-pdf-count" role="status"
-        >{query === "" ? "" : found.total > 0 ? `${found.current} of ${found.total}` : found.searching ? "Searching…" : "Not found"}</span
+        >{query === "" ? "" : found.total > 0 ? say("{1} of {2}", found.current, found.total) : found.searching ? say("Searching…") : say("Not found")}</span
       >
-      {@render button("Previous match", "M6 15l6-6 6 6", () => view?.find(query, "previous"), found.total === 0)}
-      {@render button("Next match", "M6 9l6 6 6-6", () => view?.find(query, "next"), found.total === 0)}
-      {@render button("Close", "M6 6l12 12M18 6L6 18", closeFind, false)}
+      {@render button(say("Previous match"), "M6 15l6-6 6 6", () => view?.find(query, "previous"), found.total === 0)}
+      {@render button(say("Next match"), "M6 9l6 6 6-6", () => view?.find(query, "next"), found.total === 0)}
+      {@render button(say("Close"), "M6 6l12 12M18 6L6 18", closeFind, false)}
     </div>
   {/if}
 
@@ -324,20 +326,20 @@
     {:else}
       <!-- A scrolling region must be reachable with the keyboard. -->
       <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-      <div class="gembarq-pdf-box" bind:this={box} tabindex="0" role="document" aria-label={src || "Document"} class:off={phase !== "open"}>
+      <div class="gembarq-pdf-box" bind:this={box} tabindex="0" role="document" aria-label={src || say("Document")} class:off={phase !== "open"}>
         <div class="pdfViewer" bind:this={sheet}></div>
       </div>
       {#if phase !== "open"}
         <div class="gembarq-pdf-note" data-phase={phase} role={phase === "failed" ? "alert" : "status"}>
           {#if phase === "loading"}
             <span class="gembarq-pdf-spinner" aria-hidden="true"></span>
-            <span>Opening the document…</span>
+            <span>{say("Opening the document…")}</span>
           {:else if phase === "failed"}
             {@render icon("M12 8v5M12 16.5v.5M12 3l10 18H2z")}
-            <span>{problem}</span>
+            <span>{(void rev, runtime.translate(problem))}</span>
           {:else}
             {@render icon("M7 3h7l4 4v14H7zM14 3v4h4")}
-            <span>No document to show.</span>
+            <span>{say("No document to show.")}</span>
           {/if}
         </div>
       {/if}

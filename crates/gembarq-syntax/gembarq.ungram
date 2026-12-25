@@ -16,6 +16,7 @@ MetaEntry =
 
 Item =
   EnumDecl
+| LanguageDecl
 | TypeDecl
 | ConfigBlock
 | GlobalBlock
@@ -31,6 +32,12 @@ EnumDecl =
 
 EnumVariant =
   name:'ident' ('=' wire:StringLit)?
+
+LanguageDecl =
+  'language' code:'ident' '{' TextEntry* '}'
+
+TextEntry =
+  text:StringLit '=' translation:StringLit ';'?
 
 TypeDecl =
   'type' name:'ident' '=' TypeExpr ';'?

@@ -19,7 +19,7 @@ export interface TestCheck {
 }
 
 export interface CheckItem {
-  readonly id: "errors" | "version" | "tests" | "mocks" | "docs" | "assets";
+  readonly id: "errors" | "version" | "tests" | "mocks" | "docs" | "assets" | "languages";
   readonly state: CheckState;
   readonly label: string;
   readonly detail?: string;
@@ -164,6 +164,8 @@ export interface CheckInput {
   readonly tests?: TestCheck | "running" | null | undefined;
   /** The app and screens with no description (A-35); see {@link undescribed}. */
   readonly undescribed?: readonly string[];
+  /** Languages the app is translated into, and how many texts each still lacks (A-68). */
+  readonly languages?: readonly { readonly name: string; readonly open: number }[];
   /**
    * PDFs and pictures the screens name that will not be in the package, and how many they name
    * (A-56). Left out when they name none.
@@ -223,6 +225,15 @@ export function publishChecks(c: CheckInput): CheckItem[] {
     } else {
       items.push({ id: "mocks", state: "ok", label: `Every API endpoint has a mock (${c.endpoints.length})` });
     }
+  }
+
+  if (c.languages?.length) {
+    const behind = c.languages.filter((l) => l.open > 0);
+    items.push(
+      behind.length === 0
+        ? { id: "languages", state: "ok", label: `Every text is translated into ${c.languages.map((l) => l.name).join(", ")}` }
+        : { id: "languages", state: "warn", label: `Not translated yet: ${behind.map((l) => `${l.open} text${l.open === 1 ? "" : "s"} in ${l.name}`).join(", ")}`, detail: "Operators see these as they are written in the app. File › Languages lists them." },
+    );
   }
 
   if (c.assets) {

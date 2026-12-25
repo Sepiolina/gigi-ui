@@ -42,8 +42,10 @@ import {
 import type { FolderAccess } from "./behaviors/folder.js";
 import type { FlowConfirmResult, FlowStepInfo, WidgetInteraction } from "./behaviors/input-flow.js";
 import { AlertQueue, type AlertKind, type AlertView } from "./alerts.js";
+import type { BuiltinText } from "./builtin-texts.js";
 import { SystemClock, type Clock } from "./clock.js";
 import { evalExpr, extendEvalEnv, matchPattern, type EvalEnv } from "./eval.js";
+import { AppLanguages } from "./languages.js";
 import { RuntimeLogger, type LogLevels } from "./logger.js";
 import type { OutsideInput } from "./operator.js";
 import { patternOf } from "./pattern.js";
@@ -98,6 +100,8 @@ export interface RuntimeOptions {
   readonly trace?: TraceLog;
   /** Log levels per category (A-38); Gembarq Instancer sends them at boot. Default: `info`. */
   readonly logLevels?: LogLevels;
+  /** The language to show first (A-68), when the app has it. Default: the one it is written in. */
+  readonly language?: string;
   /**
    * Carry on from an earlier run of the same app after an edit (A-41): the start events do not
    * fire again, the named screen opens without its `enter` event, and kept values replace the
@@ -110,6 +114,8 @@ export interface RuntimeOptions {
 export interface RuntimeResume {
   /** The screen that was open, by name. */
   readonly station: string | null;
+  /** The language that was shown (A-68). */
+  readonly language?: string;
   readonly globals: Readonly<Record<string, RuntimeValue>>;
   readonly locals: Readonly<Record<string, RuntimeValue>>;
 }
@@ -143,6 +149,7 @@ export class GembarqRuntime {
   private readonly toastListeners = new Set<(toast: ToastMessage) => void>();
   readonly toasts: ToastMessage[] = [];
   private readonly alerts: AlertQueue;
+  private readonly speech: AppLanguages;
 
   private appScope: ScopeRuntime | null = null;
   private stationScope: ScopeRuntime | null = null;
@@ -169,6 +176,8 @@ export class GembarqRuntime {
     this.behaviors = options.behaviors ?? createDefaultBehaviorRegistry();
     this.keySource = options.keySource;
     this.resume = options.resume;
+    this.speech = new AppLanguages(this.ir, options.language);
+    if (options.resume?.language !== undefined) this.speech.set(options.resume.language);
     this.logger = new RuntimeLogger(this.host, this.clock, options.logLevels ?? {}, { app: this.ir.app.name });
     this.alerts = new AlertQueue(this.clock, () => this.logger.log("event", "error", "An alert has no code that opens it. Holding its button closes it instead.", {}));
 
@@ -343,6 +352,36 @@ export class GembarqRuntime {
     };
   }
 
+  // ---- Languages (A-68) ----
+
+  /** The language the app is written in, then the ones it is translated into. */
+  get languages(): readonly string[] {
+    return this.speech.all;
+  }
+
+  /** The language of the texts on the screen. */
+  get language(): string {
+    return this.speech.current;
+  }
+
+  /** Shows the app in one of its {@link languages}. What it keeps and sends does not change. */
+  setLanguage(code: string): void {
+    if (code === this.language || !this.speech.set(code)) return;
+    this.trace.record(this.clock.now(), "language", code);
+    this.logger.log("screen", "info", "Language changed", { language: code });
+    this.flushUi();
+  }
+
+  /** A text of Gembarq itself, such as the name of a button in a file list. */
+  say(text: BuiltinText, ...values: (string | number)[]): string {
+    return this.speech.say(text, values);
+  }
+
+  /** A finished text in the language of the screen, or as it is when nobody translated it. */
+  translate(text: string): string {
+    return this.speech.text(text);
+  }
+
   // ---- Popups (A-54) ----
 
   /** The popup on the screen, or `null`. */
@@ -460,7 +499,7 @@ export class GembarqRuntime {
     const locals: Record<string, RuntimeValue> = {};
     const st = this.stationScope;
     for (const l of st?.stationDef?.locals ?? []) locals[l.name] = deepClone(st!.locals[l.slot] ?? null);
-    return { station: this.currentStationName, globals, locals };
+    return { station: this.currentStationName, language: this.language, globals, locals };
   }
 
   /**
@@ -517,12 +556,25 @@ export class GembarqRuntime {
   }
 
   /**
+   * What an operator reads for `expr`, in the language of the screen (A-68). Use it for the
+   * settings that the descriptors mark as `shown`, and {@link evalPureExpr} for values.
+   */
+  evalText(expr: IrExpr): RuntimeValue {
+    return this.evalShown(expr, this.makeShownEnv(), true);
+  }
+
+  /** {@link evalText} for a cell of a table or a line of a log. */
+  evalTextWithRow(expr: IrExpr, row: RuntimeValue): RuntimeValue {
+    return this.evalShown(expr, { ...this.makeShownEnv(), readRow: () => row }, true);
+  }
+
+  /**
    * A value of the screen. One that cannot be worked out is `null`, so the setting falls back to
    * its default and the rest of the screen stays usable.
    */
-  private evalShown(expr: IrExpr, env: EvalEnv): RuntimeValue {
+  private evalShown(expr: IrExpr, env: EvalEnv, translated = false): RuntimeValue {
     try {
-      return evalExpr(expr, env);
+      return translated ? this.speech.eval(expr, env) : evalExpr(expr, env);
     } catch (fault) {
       this.displayFault(fault);
       return null;
@@ -1007,8 +1059,8 @@ export class GembarqRuntime {
         ...(this.keySource !== undefined ? { keySource: this.keySource } : {}),
         ...(scope.kind === "station" ? { widgets: this.makeWidgetAccess(scope) } : {}),
         resolveApiRequestMeta: (apiId) => apiRequestMeta(this.ir.apis[apiId], this.makePureEnv(this.stationScope, new Map())),
-        emitToast: (severity, text) => this.pushToast(severity, text),
-        openAlert: (kind, args, signal) => this.openAlert(kind, args, signal),
+        emitToast: (severity, text) => this.pushToast(severity, this.translate(text)),
+        openAlert: (kind, args, signal) => this.openAlert(kind, args, args.map((a) => this.speech.value(a)), signal),
         alertOpen: () => this.alerts.current !== null,
         bindType: (prop) => {
           const place = bdef.binds?.[prop];
@@ -1148,12 +1200,12 @@ export class GembarqRuntime {
     return true;
   }
 
-  private openAlert(kind: AlertKind, args: readonly RuntimeValue[], signal: AbortSignal, fields: Record<string, unknown> = {}): Promise<RuntimeValue> {
+  private openAlert(kind: AlertKind, args: readonly RuntimeValue[], seen: readonly RuntimeValue[], signal: AbortSignal, fields: Record<string, unknown> = {}): Promise<RuntimeValue> {
     this.trace.record(this.clock.now(), "alert", `${kind}: ${formatValue(args[0] ?? "")}`);
     // The title may hold a value of the app, so the log names the event instead.
     this.logger.log("event", "info", "Alert opened", { ...fields, alert: kind });
     const openedAt = this.clock.now();
-    return this.alerts.open(kind, args, signal).then((answer) => {
+    return this.alerts.open(kind, args, signal, seen, this.say("OK")).then((answer) => {
       const how = signal.aborted ? "its event stopped" : kind === "ask" ? `“${formatValue(answer)}” was pressed` : kind === "unlock" ? "a code opened it" : "the operator closed it";
       this.trace.record(this.clock.now(), "alert:closed", how);
       this.logger.log("event", "info", `Alert closed: ${how}`, { ...fields, alert: kind, ms: this.clock.now() - openedAt });
@@ -1450,7 +1502,7 @@ export class GembarqRuntime {
       event: hs.eventName,
       fault: fault.kind,
     });
-    this.pushToast("error", fault.message);
+    this.pushToast("error", this.translate(fault.message));
 
     if (!inAppError && !this.disposed) {
       this.enqueueTrigger({
@@ -1626,7 +1678,8 @@ export class GembarqRuntime {
 
       case "call_singleton": {
         const args = action.args.map((a) => evalExpr(a, env));
-        this.invokeSingleton(action.singleton, action.action, args, run);
+        const text = action.singleton === "toast" && action.args[0] ? formatValue(this.speech.eval(action.args[0], env)) : "";
+        this.invokeSingleton(action.singleton, action.action, args, text, run);
         return { kind: "continue" };
       }
 
@@ -1649,7 +1702,7 @@ export class GembarqRuntime {
 
       case "await_singleton": {
         const args = action.args.map((a) => evalExpr(a, env));
-        return this.suspendSingletonCall(action.singleton, action.action, args, run, allowExiting).then(
+        return this.suspendSingletonCall(action.singleton, action.action, args, action.args.map((a) => this.speech.eval(a, env)), run, allowExiting).then(
           (): StepOutcome => ({ kind: this.isRunLive(run, allowExiting) ? "continue" : "aborted" }),
         );
       }
@@ -1796,7 +1849,7 @@ export class GembarqRuntime {
     }
     if (expr.op === "await_singleton") {
       const args = expr.args.map((a) => evalExpr(a, env));
-      return this.suspendSingletonCall(expr.singleton, expr.action, args, run, allowExiting);
+      return this.suspendSingletonCall(expr.singleton, expr.action, args, expr.args.map((a) => this.speech.eval(a, env)), run, allowExiting);
     }
     if (expr.op === "await_behavior") {
       const args = expr.args.map((a) => evalExpr(a, env));
@@ -1923,13 +1976,13 @@ export class GembarqRuntime {
   }
 
   /** `await alert.ask(…)`: the event waits, as it does for a server. */
-  private suspendSingletonCall(singleton: string, action: string, args: readonly RuntimeValue[], run: RunContext, allowExiting: boolean): Promise<RuntimeValue | null> {
+  private suspendSingletonCall(singleton: string, action: string, args: readonly RuntimeValue[], seen: readonly RuntimeValue[], run: RunContext, allowExiting: boolean): Promise<RuntimeValue | null> {
     this.commitSegment(run, false);
     if (singleton !== "alert") return Promise.resolve(null);
-    return this.openAlert(action as AlertKind, args, run.controller.signal, this.runFields(run)).then((answer) => (this.isRunLive(run, allowExiting) ? answer : null));
+    return this.openAlert(action as AlertKind, args, seen, run.controller.signal, this.runFields(run)).then((answer) => (this.isRunLive(run, allowExiting) ? answer : null));
   }
 
-  private invokeSingleton(singleton: string, action: string, args: readonly RuntimeValue[], run?: RunContext): void {
+  private invokeSingleton(singleton: string, action: string, args: readonly RuntimeValue[], toast: string, run?: RunContext): void {
     if (singleton === "log") {
       // A-38: the author's own log line, with the screen and event it came from.
       const level = action === "debug" || action === "warn" || action === "error" ? action : "info";
@@ -1950,8 +2003,7 @@ export class GembarqRuntime {
     if (singleton === "toast") {
       const sev =
         action === "success" || action === "warn" || action === "error" ? action : "info";
-      const text = formatValue(args[0] ?? "");
-      this.pushToast(sev, text);
+      this.pushToast(sev, toast);
     }
   }
 

@@ -1,0 +1,151 @@
+---
+source: crates/gembarq-syntax/tests/parse_fixtures.rs
+expression: parsed.dump_cst()
+---
+SOURCE_FILE@0..253
+  APP_HEADER@0..42
+    APP_KW@0..3 "app"
+    WHITESPACE@3..4 " "
+    STRING_LIT@4..15
+      STRING_START@4..5 "\""
+      STRING_TEXT@5..14 "Languages"
+      STRING_END@14..15 "\""
+    WHITESPACE@15..16 " "
+    VERSION_KW@16..23 "version"
+    WHITESPACE@23..24 " "
+    STRING_LIT@24..31
+      STRING_START@24..25 "\""
+      STRING_TEXT@25..30 "0.1.0"
+      STRING_END@30..31 "\""
+    WHITESPACE@31..32 " "
+    START_KW@32..37 "start"
+    WHITESPACE@37..38 " "
+    IDENT@38..42 "Main"
+  NEWLINE@42..43 "\n"
+  LANGUAGE_DECL@43..119
+    IDENT@43..51 "language"
+    WHITESPACE@51..52 " "
+    IDENT@52..54 "th"
+    WHITESPACE@54..55 " "
+    L_BRACE@55..56 "{"
+    NEWLINE@56..57 "\n"
+    WHITESPACE@57..59 "  "
+    TEXT_ENTRY@59..88
+      STRING_LIT@59..65
+        STRING_START@59..60 "\""
+        STRING_TEXT@60..64 "Save"
+        STRING_END@64..65 "\""
+      WHITESPACE@65..66 " "
+      EQ@66..67 "="
+      WHITESPACE@67..68 " "
+      STRING_LIT@68..88
+        STRING_START@68..69 "\""
+        STRING_TEXT@69..87 "บ\u{e31}นท\u{e36}ก"
+        STRING_END@87..88 "\""
+    NEWLINE@88..89 "\n"
+    WHITESPACE@89..91 "  "
+    TEXT_ENTRY@91..117
+      STRING_LIT@91..103
+        STRING_START@91..92 "\""
+        STRING_INTERP@92..95
+          INTERP_START@92..93 "{"
+          LITERAL_EXPR@93..94
+            INT@93..94 "1"
+          INTERP_END@94..95 "}"
+        STRING_TEXT@95..99 " of "
+        STRING_INTERP@99..102
+          INTERP_START@99..100 "{"
+          LITERAL_EXPR@100..101
+            INT@100..101 "2"
+          INTERP_END@101..102 "}"
+        STRING_END@102..103 "\""
+      WHITESPACE@103..104 " "
+      EQ@104..105 "="
+      WHITESPACE@105..106 " "
+      STRING_LIT@106..117
+        STRING_START@106..107 "\""
+        STRING_INTERP@107..110
+          INTERP_START@107..108 "{"
+          LITERAL_EXPR@108..109
+            INT@108..109 "2"
+          INTERP_END@109..110 "}"
+        STRING_TEXT@110..113 " / "
+        STRING_INTERP@113..116
+          INTERP_START@113..114 "{"
+          LITERAL_EXPR@114..115
+            INT@114..115 "1"
+          INTERP_END@115..116 "}"
+        STRING_END@116..117 "\""
+    NEWLINE@117..118 "\n"
+    R_BRACE@118..119 "}"
+  NEWLINE@119..120 "\n"
+  LANGUAGE_DECL@120..167
+    IDENT@120..128 "language"
+    WHITESPACE@128..129 " "
+    IDENT@129..134 "pt_BR"
+    WHITESPACE@134..135 " "
+    L_BRACE@135..136 "{"
+    WHITESPACE@136..137 " "
+    TEXT_ENTRY@137..155
+      STRING_LIT@137..143
+        STRING_START@137..138 "\""
+        STRING_TEXT@138..142 "Save"
+        STRING_END@142..143 "\""
+      WHITESPACE@143..144 " "
+      EQ@144..145 "="
+      WHITESPACE@145..146 " "
+      STRING_LIT@146..154
+        STRING_START@146..147 "\""
+        STRING_TEXT@147..153 "Salvar"
+        STRING_END@153..154 "\""
+      SEMI@154..155 ";"
+    WHITESPACE@155..156 " "
+    TEXT_ENTRY@156..165
+      STRING_LIT@156..160
+        STRING_START@156..157 "\""
+        STRING_TEXT@157..159 "Go"
+        STRING_END@159..160 "\""
+      WHITESPACE@160..161 " "
+      STRING_LIT@161..165
+        STRING_START@161..162 "\""
+        STRING_TEXT@162..164 "Ir"
+        STRING_END@164..165 "\""
+    WHITESPACE@165..166 " "
+    R_BRACE@166..167 "}"
+  NEWLINE@167..168 "\n"
+  STATION_DECL@168..252
+    STATION_KW@168..175 "station"
+    WHITESPACE@175..176 " "
+    IDENT@176..180 "Main"
+    WHITESPACE@180..181 " "
+    L_BRACE@181..182 "{"
+    NEWLINE@182..183 "\n"
+    WHITESPACE@183..185 "  "
+    LINE_COMMENT@185..216 "// Still a name like any other."
+    NEWLINE@216..217 "\n"
+    WHITESPACE@217..219 "  "
+    LOCAL_BLOCK@219..250
+      LOCAL_KW@219..224 "local"
+      WHITESPACE@224..225 " "
+      L_BRACE@225..226 "{"
+      WHITESPACE@226..227 " "
+      STATE_FIELD@227..248
+        IDENT@227..235 "language"
+        COLON@235..236 ":"
+        WHITESPACE@236..237 " "
+        TYPE_REF@237..243
+          PATH@237..243
+            IDENT@237..243 "String"
+        WHITESPACE@243..244 " "
+        EQ@244..245 "="
+        WHITESPACE@245..246 " "
+        STRING_LIT@246..248
+          STRING_START@246..247 "\""
+          STRING_END@247..248 "\""
+      WHITESPACE@248..249 " "
+      R_BRACE@249..250 "}"
+    NEWLINE@250..251 "\n"
+    R_BRACE@251..252 "}"
+  NEWLINE@252..253 "\n"
+--- errors ---
+161..162: expected '='

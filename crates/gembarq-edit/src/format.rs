@@ -13,6 +13,8 @@ fn is_unit(k: SyntaxKind) -> bool {
             SyntaxKind::APP_HEADER
                 | SyntaxKind::ENUM_DECL
                 | SyntaxKind::TYPE_DECL
+                | SyntaxKind::LANGUAGE_DECL
+                | SyntaxKind::TEXT_ENTRY
                 | SyntaxKind::CONFIG_BLOCK
                 | SyntaxKind::CONFIG_FIELD
                 | SyntaxKind::GLOBAL_BLOCK

@@ -1,0 +1,27 @@
+app "Languages" version "0.1.0" start Main {
+  language = "Thai language"
+}
+
+station Main {
+  local { name: String = "" }
+  layout {
+    Text(text: "Hello {local.name}")
+    Text(text: "Plain")
+  }
+}
+
+language en {
+  "Hello {1}" = "Hi {1}"
+  "Plain" = "Plain"
+}
+
+language th {
+  "Hello {1}" = "สวัสดี {2}"
+  "Hello {1}" = "สวัสดี {1}"
+  "Plain" = "ธรรมดา {1}"
+  "Plain" = "ธรรมดา"
+}
+
+language th {
+  "Hello {name}" = "สวัสดี {name}"
+}

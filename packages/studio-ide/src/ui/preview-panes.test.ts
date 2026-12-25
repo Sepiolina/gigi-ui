@@ -7,7 +7,7 @@ import Timeline from "./Timeline.svelte";
 
 const base: PreviewStatus = {
   station: "Processor",
-  busy: false,
+  busy: false, languages: ["en"], language: "en",
   scenario: "happy_path",
   scenarios: ["happy_path", "upload_failed"],
   latencyMs: 0,

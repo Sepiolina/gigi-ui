@@ -5,6 +5,7 @@
  */
 import type { ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { eachWidget } from "./catalog.js";
+import { openTexts } from "./languages.js";
 import { endpointsOf, unmockedEndpoints } from "./publish-check.js";
 
 /** Things a step's button can do; Studio carries them out. */
@@ -20,6 +21,7 @@ export type GuideAction =
   | "signing"
   | "shortcuts"
   | "pattern"
+  | "languages"
   | `example:${string}`;
 
 /** What the checks can see. */
@@ -520,6 +522,45 @@ export const GUIDES: readonly Guide[] = [
         body: ["Every answer has a branch for problems. {e.message} is the server's own text, when it gives one. Status 412 means that somebody else was faster, 401 that the key is wrong. The example's scenarios show each of them."],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => c.visited.has("preview"),
+      },
+    ],
+  },
+  {
+    id: "languages",
+    title: "Show the app in several languages",
+    blurb: "One app, and every operator reads it in their own language",
+    steps: [
+      {
+        id: "example",
+        title: "See it working",
+        body: ["The box counting example is written in English and translated into Thai. Press the language buttons in Preview: the screen, the popup and the messages change."],
+        action: { label: "Open the example", run: "example:count_boxes" },
+      },
+      {
+        id: "add",
+        title: "Add a language",
+        body: ["Studio lists every text that operators can read. Write the translation next to it. {1} and {2} are the values in a text, and you can put them in another order."],
+        action: { label: "Languages…", run: "languages" },
+        done: (c) => (c.view?.languages?.length ?? 0) > 0,
+      },
+      {
+        id: "finish",
+        title: "Translate what is missing",
+        body: ["A text without a translation is shown as it is written in the app, and Problems says how many there are. After changing a text, translate it again."],
+        action: { label: "Languages…", run: "languages" },
+        done: (c) => !!c.view?.languages?.length && c.view.languages.every((l) => openTexts(c.view!, l.code) === 0),
+      },
+      {
+        id: "switch",
+        title: "Let operators choose",
+        body: ["Put Language buttons on the first screen. If everybody at a PC reads the same language, write language = \"th\" in its instancer.toml instead, and the app starts in it."],
+        action: { label: "Open Layout", run: "show-layout" },
+        done: (c) => !!c.view && c.view.stations.some((s) => eachWidget(s.widgets).some((w) => w.kind === "LanguagePicker")),
+      },
+      {
+        id: "same",
+        title: "The app itself stays the same",
+        body: ["Conditions, requests, logs and tests use the texts as they are written in the app. A list keeps “Box damaged” for everybody, even when an operator picked it in Thai."],
       },
     ],
   },

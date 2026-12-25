@@ -3,6 +3,7 @@ import { IR_VERSION } from "@gembarq/ir-types";
 
 export { ALERT_HOLD_MS, isHardAlert, type AlertKind, type AlertNote, type AlertView } from "./alerts.js";
 export * from "./behavior.js";
+export { BUILTIN_LANGUAGES, type BuiltinText } from "./builtin-texts.js";
 export * from "./behaviors/index.js";
 export * from "./behaviors/conformance-kit.js";
 export * from "./clock.js";
@@ -11,6 +12,7 @@ export * from "./csv.js";
 export * from "./engine.js";
 export type { RunStep } from "./engine-state.js";
 export * from "./eval.js";
+export { languageName, matchLanguage } from "./languages.js";
 export * from "./logger.js";
 export * from "./operator.js";
 export { patternOf, patternProblem, Pattern, type Hit } from "./pattern.js";

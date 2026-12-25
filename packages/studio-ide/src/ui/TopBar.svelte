@@ -43,6 +43,7 @@
     onOpenRecent: (r: RecentFile) => void;
     onSave: () => void;
     onSaveAs: () => void;
+    onLanguages: () => void;
     onDocs?: (() => void) | undefined;
     onFormat: () => void;
     onUndo: () => void;
@@ -89,6 +90,7 @@
     onOpenRecent,
     onSave,
     onSaveAs,
+    onLanguages,
     onDocs,
     onFormat,
     onUndo,
@@ -131,7 +133,7 @@
     {/if}
     <span class="tb-divider" aria-hidden="true"></span>
     <div class="btn-row" role="group" aria-label="File">
-      <FileMenu {hasDoc} {canFormat} {recent} {onNewProject} {onNewApp} {onOpen} {onOpenRecent} {onSave} {onSaveAs} {onDocs} {onFormat} />
+      <FileMenu {hasDoc} {canFormat} {recent} {onNewProject} {onNewApp} {onOpen} {onOpenRecent} {onSave} {onSaveAs} {onLanguages} {onDocs} {onFormat} />
       <button class="icon-btn" data-tour="save" aria-label="Save" title="Save (Ctrl+S)" onclick={onSave} disabled={!hasDoc}><Icon name="save" /></button>
     </div>
     <span class="tb-divider" aria-hidden="true"></span>

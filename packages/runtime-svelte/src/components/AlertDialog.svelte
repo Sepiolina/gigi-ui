@@ -1,6 +1,7 @@
 <script lang="ts">
   import { isHardAlert, type AlertView } from "@gembarq/runtime-core";
   import { onMount } from "svelte";
+  import type { Say } from "../widget-utils.js";
 
   /**
    * One popup over the whole screen (A-54). What closes it is decided in `runtime-core`
@@ -11,12 +12,13 @@
     alert: AlertView;
     /** Popups behind this one. */
     waiting: number;
+    say: Say;
     onPress: (id: number, index: number) => void;
     onHold: (id: number, down: boolean) => void;
     onCode: (id: number, code: string) => boolean;
   }
 
-  let { alert, waiting, onPress, onHold, onCode }: Props = $props();
+  let { alert, waiting, say, onPress, onHold, onCode }: Props = $props();
 
   /** A double tap on the button that opened the popup must not press a button in it. */
   const REST_MS = 350;
@@ -29,11 +31,11 @@
   const seconds = $derived(Math.round(alert.holdMs / 1000));
   const note = $derived(
     alert.note === "wrong_code"
-      ? "That code does not open this alert."
+      ? say("That code does not open this alert.")
       : alert.note === "let_go"
-        ? `Keep holding for ${seconds} seconds.`
+        ? say("Keep holding for {1} seconds.", seconds)
         : alert.note === "ignored_scan"
-          ? "Close this first. The scan was not used."
+          ? say("Close this first. The scan was not used.")
           : "",
   );
 
@@ -115,11 +117,11 @@
 
     {#if alert.kind === "unlock"}
       <form class="gembarq-alert-code" onsubmit={submit}>
-        <label for="gembarq-alert-code">Scan or type the code</label>
+        <label for="gembarq-alert-code">{say("Scan or type the code")}</label>
         <div>
           <!-- Dots, but not a password field: the PC must not offer to remember it. -->
           <input id="gembarq-alert-code" class="gembarq-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" bind:this={codeEl} bind:value={code} />
-          <button type="submit" class="gembarq-btn" data-variant="primary" disabled={!ready || code.trim() === ""}>Open</button>
+          <button type="submit" class="gembarq-btn" data-variant="primary" disabled={!ready || code.trim() === ""}>{say("Open")}</button>
         </div>
       </form>
     {:else if alert.kind === "hold"}
@@ -139,18 +141,18 @@
         onkeyup={(e) => holdKey(e, false)}
       >
         <span class="gembarq-alert-fill" aria-hidden="true"></span>
-        <span class="gembarq-alert-hold-text">{alert.buttons[0]}</span>
-        <span class="gembarq-alert-hold-hint">Hold for {seconds} seconds</span>
+        <span class="gembarq-alert-hold-text">{alert.labels[0]}</span>
+        <span class="gembarq-alert-hold-hint">{say("Hold for {1} seconds", seconds)}</span>
       </button>
     {:else}
       <div class="gembarq-alert-buttons">
-        {#each alert.buttons as text, i (text)}
+        {#each alert.labels as text, i (i)}
           <button type="button" class="gembarq-btn" data-variant={i === 0 ? "primary" : "secondary"} disabled={!ready} onclick={() => onPress(alert.id, i)}>{text}</button>
         {/each}
       </div>
     {/if}
 
     <p class="gembarq-alert-note" role="status" aria-live="polite">{note}</p>
-    {#if waiting > 0}<p class="gembarq-alert-more">{waiting} more after this</p>{/if}
+    {#if waiting > 0}<p class="gembarq-alert-more">{say("{1} more after this", waiting)}</p>{/if}
   </div>
 </div>

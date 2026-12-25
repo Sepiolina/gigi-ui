@@ -44,6 +44,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       log_files: (await import("../../../examples/log_files.gembarq?raw")).default,
       report_reader: (await import("../../../examples/report_reader.gembarq?raw")).default,
       rest_orders: (await import("../../../examples/rest_orders.gembarq?raw")).default,
+      count_boxes: (await import("../../../examples/count_boxes.gembarq?raw")).default,
       work_instructions: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
       new_app: (await import("./templates/new_app.gembarq?raw")).default,
     };
@@ -65,6 +66,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["rest_orders.tests.json"] = (await import("../../../examples/rest_orders.tests.json?raw")).default;
     files["guided_entry.tests.json"] = (await import("../../../examples/guided_entry.tests.json?raw")).default;
     files["packing_alerts.tests.json"] = (await import("../../../examples/packing_alerts.tests.json?raw")).default;
+    files["count_boxes.tests.json"] = (await import("../../../examples/count_boxes.tests.json?raw")).default;
     const name = `${example}.gembarq`;
     const host = new MemoryStudioHost(files, name in files ? name : null);
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
@@ -152,6 +154,15 @@ export const EXAMPLES: readonly StudioExample[] = [
       source: (await import("../../../examples/torque_log.gembarq?raw")).default,
       mocks: (await import("../../../examples/torque_log.mocks.json?raw")).default,
       tests: (await import("../../../examples/torque_log.tests.json?raw")).default,
+    }),
+  },
+  {
+    id: "count_boxes",
+    title: "Count boxes (two languages)",
+    blurb: "One screen in English and Thai, with buttons to switch",
+    load: async () => ({
+      source: (await import("../../../examples/count_boxes.gembarq?raw")).default,
+      tests: (await import("../../../examples/count_boxes.tests.json?raw")).default,
     }),
   },
   {

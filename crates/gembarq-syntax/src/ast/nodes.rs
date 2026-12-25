@@ -160,6 +160,8 @@ ast_enum! {
     pub enum Item {
         /// `enum Name { ... }`
         EnumDecl(EnumDecl),
+        /// `language th { "text" = "translation" }`
+        LanguageDecl(LanguageDecl),
         /// `type Name = TypeExpr`
         TypeDecl(TypeDecl),
         /// `config { ... }`
@@ -186,6 +188,14 @@ ast_node!(
 ast_node!(
     /// Single variant inside [`EnumDecl`].
     EnumVariant => ENUM_VARIANT
+);
+ast_node!(
+    /// `language th { "text" = "translation" }` (A-68)
+    LanguageDecl => LANGUAGE_DECL
+);
+ast_node!(
+    /// `"text" = "translation"` inside [`LanguageDecl`].
+    TextEntry => TEXT_ENTRY
 );
 ast_node!(
     /// `type Name = TypeExpr`
@@ -249,6 +259,38 @@ impl EnumVariant {
     #[must_use]
     pub fn wire_value(&self) -> Option<StringLit> {
         support::child(&self.syntax)
+    }
+}
+
+impl LanguageDecl {
+    /// Language code token (`th`, `pt_BR`).
+    #[must_use]
+    pub fn code(&self) -> Option<SyntaxToken> {
+        self.syntax
+            .children_with_tokens()
+            .filter_map(NodeOrToken::into_token)
+            .filter(|t| t.kind().is_ident_like())
+            .nth(1)
+    }
+
+    /// Iterates over the translations.
+    #[must_use]
+    pub fn entries(&self) -> AstChildren<TextEntry> {
+        support::children(&self.syntax)
+    }
+}
+
+impl TextEntry {
+    /// The text as the app writes it.
+    #[must_use]
+    pub fn text(&self) -> Option<StringLit> {
+        support::children(&self.syntax).next()
+    }
+
+    /// Its translation.
+    #[must_use]
+    pub fn translation(&self) -> Option<StringLit> {
+        support::children(&self.syntax).nth(1)
     }
 }
 
@@ -1872,6 +1914,24 @@ impl StringLit {
             .collect()
     }
 
+    /// What identifies a text for its translations (A-68): the source between the quotes, with
+    /// `{1}`, `{2}`… for the values in it. No names are in it, so renaming a value or copying a
+    /// piece (A-67) keeps its translations.
+    #[must_use]
+    pub fn text_key(&self) -> String {
+        let mut n = 0;
+        self.parts()
+            .iter()
+            .map(|p| match p {
+                StringPart::Text(t) => t.text().to_string(),
+                StringPart::Interp(_) => {
+                    n += 1;
+                    format!("{{{n}}}")
+                }
+            })
+            .collect()
+    }
+
     /// Returns `true` if the string contains no `{ expr }` interpolations.
     #[must_use]
     pub fn is_plain(&self) -> bool {
@@ -1883,6 +1943,13 @@ impl StringLit {
 }
 
 impl StringInterp {
+    /// The number of a `{1}` in a translation, or `None` when it holds anything else (A-68).
+    #[must_use]
+    pub fn number(&self) -> Option<usize> {
+        let text = self.expr()?.syntax().text().to_string();
+        text.trim().parse().ok().filter(|n| *n > 0)
+    }
+
     /// Interpolated expression inside `{ ... }`.
     #[must_use]
     pub fn expr(&self) -> Option<Expr> {

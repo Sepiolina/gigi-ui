@@ -48,6 +48,7 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = {
   Toggle: { icon: "◐", label: "Switch", blurb: "On or off", group: "ask", mainProps: ["label", "bind"] },
   FileField: { icon: "▯", label: "File field", blurb: "A Browse button to pick a file from anywhere", group: "ask", mainProps: ["label", "bind", "accept", "placeholder"] },
   FolderField: { icon: "🗀", label: "Folder field", blurb: "Shows which folder is used, and lets the operator point at another", group: "ask", mainProps: ["label", "folder"] },
+  LanguagePicker: { icon: "文", label: "Language buttons", blurb: "Lets the operator pick the language of the app", group: "ask", mainProps: ["label"] },
   FileDropZone: { icon: "⇩", label: "File drop area", blurb: "Drop files here", group: "ask", mainProps: ["hint", "accept", "multiple"] },
   Grid: { icon: "⊞", label: "Grid", blurb: "Places items in rows of 12 columns", group: "arrange", common: true, mainProps: ["cols", "gap", "padding"] },
   Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side (a row) or stacked (a column)", group: "arrange", mainProps: ["direction", "gap", "align"] },

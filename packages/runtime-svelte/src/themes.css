@@ -129,6 +129,12 @@
   margin-bottom: calc(10px * var(--gembarq-scale));
 }
 
+.gembarq-languages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(8px * var(--gembarq-scale));
+}
+
 .gembarq-panel {
   padding: calc(var(--gembarq-padding, 16px) * var(--gembarq-scale));
   background: var(--gembarq-surface);

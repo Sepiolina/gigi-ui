@@ -3,8 +3,21 @@ import {
   formatValue,
   isBuiltinEnumValue,
   isRecordValue,
+  type BuiltinText,
+  type GembarqRuntime,
   type RuntimeValue,
 } from "@gembarq/runtime-core";
+
+/** Says a text of Gembarq itself in the language of the screen (A-68). */
+export type Say = (text: BuiltinText, ...values: (string | number)[]) => string;
+
+/** A {@link Say} that is asked again at every change of the screen, `rev`. */
+export function speaker(runtime: () => GembarqRuntime, rev: () => number): Say {
+  return (text, ...values) => {
+    void rev();
+    return runtime().say(text, ...values);
+  };
+}
 
 /** Complete list of all built-in v1 widget kinds rendered by `@gembarq/runtime-svelte`. */
 export const SUPPORTED_WIDGETS = [
@@ -22,6 +35,7 @@ export const SUPPORTED_WIDGETS = [
   "Heading",
   "Image",
   "KeyValue",
+  "LanguagePicker",
   "LogView",
   "NumberInput",
   "Panel",

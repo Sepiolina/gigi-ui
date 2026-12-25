@@ -45,6 +45,44 @@ pub(crate) fn enum_decl(p: &mut Parser<'_>) {
     p.finish_node();
 }
 
+/// `LanguageDecl = "language" IDENT "{" { STRING "=" STRING Terminator } "}"` (A-68)
+///
+/// `language` is a contextual keyword: it stays free to use as a name everywhere else.
+pub(crate) fn language_decl(p: &mut Parser<'_>) {
+    p.start_item_node(SyntaxKind::LANGUAGE_DECL);
+    p.expect(SyntaxKind::IDENT); // 'language'
+    p.expect_ident_like();
+    if p.expect(SyntaxKind::L_BRACE) {
+        while !p.at_eof() && !p.at(SyntaxKind::R_BRACE) {
+            p.eat_trivia_before_item();
+            if p.at(SyntaxKind::R_BRACE) || p.at_eof() {
+                break;
+            }
+            let before = p.pos();
+            if p.at(SyntaxKind::STRING_START) {
+                p.start_item_node(SyntaxKind::TEXT_ENTRY);
+                exprs::string_lit(p);
+                p.expect(SyntaxKind::EQ);
+                if p.at(SyntaxKind::STRING_START) {
+                    exprs::string_lit(p);
+                } else {
+                    p.error("expected the translation in quotes");
+                }
+                p.eat_terminator();
+                p.finish_node();
+            } else {
+                p.bump_error("expected a text of the app in quotes");
+            }
+            if p.pos() == before {
+                p.bump_error("unexpected token in language block");
+            }
+        }
+        p.eat_trivia();
+        p.expect(SyntaxKind::R_BRACE);
+    }
+    p.finish_node();
+}
+
 /// `TypeDecl = "type" IDENT "=" TypeExpr Terminator`
 pub(crate) fn type_decl(p: &mut Parser<'_>) {
     p.start_item_node(SyntaxKind::TYPE_DECL);

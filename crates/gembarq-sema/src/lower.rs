@@ -120,6 +120,13 @@ impl Lowerer {
                                 self.hir.theme = Some(name);
                             }
                         }
+                        "language" => {
+                            if let Expr::String(s) = val {
+                                let code = unquote_plain(&s);
+                                self.check_language(&code, s.syntax().text_range());
+                                self.hir.language = Some(code);
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -138,6 +145,7 @@ impl Lowerer {
         for item in file.items() {
             match item {
                 Item::EnumDecl(e) => self.collect_enum(&e),
+                Item::LanguageDecl(l) => self.collect_language(&l),
                 Item::TypeDecl(t) => {
                     if let Some(id) = self.collect_type_decl(&t) {
                         type_asts.push((id, t));
@@ -466,6 +474,39 @@ impl Lowerer {
             range,
         });
         self.enums.insert(name, id);
+    }
+
+    /// `language th { "text" = "translation" }` (A-68).
+    fn collect_language(&mut self, l: &ast::LanguageDecl) {
+        let Some(tok) = l.code() else { return };
+        let code = tok.text().replace('_', "-");
+        self.check_language(&code, tok.text_range());
+        let texts = l.entries().filter_map(|e| text_def(&e)).collect();
+        self.hir.languages.push(LanguageDef {
+            code,
+            code_range: tok.text_range(),
+            texts,
+        });
+    }
+
+    fn check_language(&mut self, code: &str, range: TextRange) {
+        let mut parts = code.split('-');
+        let base = parts.next().unwrap_or_default();
+        let ok = (2..=3).contains(&base.len())
+            && base.chars().all(|c| c.is_ascii_lowercase())
+            && parts.all(|p| {
+                (2..=8).contains(&p.len()) && p.chars().all(|c| c.is_ascii_alphanumeric())
+            });
+        if !ok {
+            self.diagnostics.push(
+                Diagnostic::error(
+                    DiagnosticCode::E2058,
+                    range,
+                    format!("`{code}` is not the code of a language"),
+                )
+                .with_help("Use the short code: `th` for Thai, `de` for German, `my` for Burmese, `pt_BR` for the Portuguese of Brazil."),
+            );
+        }
     }
 
     fn collect_type_decl(&mut self, t: &ast::TypeDecl) -> Option<TypeId> {
@@ -1723,6 +1764,7 @@ impl Lowerer {
                 }
                 ExprKind::StringLit {
                     raw: unquote_plain(s),
+                    key: s.text_key(),
                     parts,
                     interps,
                 }
@@ -2419,6 +2461,49 @@ fn unquote_template(s: &ast::StringLit) -> String {
         .and_then(|r| r.strip_suffix('"'))
         .unwrap_or(&raw)
         .to_string()
+}
+
+/// One translation; `None` while its line is not complete.
+fn text_def(e: &ast::TextEntry) -> Option<TextDef> {
+    let text = e.text()?;
+    let translation = e.translation()?;
+    let mut values = 0;
+    let mut wrong_value = None;
+    let mut wrong = |at: TextRange| {
+        wrong_value.get_or_insert(at);
+    };
+    for part in text.parts() {
+        if let ast::StringPart::Interp(i) = part {
+            values += 1;
+            // The values of a text are numbered in its own order.
+            if i.number() != Some(values) {
+                wrong(i.syntax().text_range());
+            }
+        }
+    }
+    let mut parts = Vec::new();
+    for part in translation.parts() {
+        match part {
+            ast::StringPart::Text(t) => {
+                let text = unescape_string_segment(t.text());
+                if !text.is_empty() {
+                    parts.push(TextPart::Lit(text));
+                }
+            }
+            ast::StringPart::Interp(i) => match i.number() {
+                Some(n) if n <= values => parts.push(TextPart::Value(n)),
+                _ => wrong(i.syntax().text_range()),
+            },
+        }
+    }
+    Some(TextDef {
+        key: text.text_key(),
+        text: unquote_plain(&text),
+        values,
+        parts,
+        wrong_value,
+        range: e.syntax().text_range(),
+    })
 }
 
 fn unquote_plain(s: &ast::StringLit) -> String {

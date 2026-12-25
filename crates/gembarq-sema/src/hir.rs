@@ -56,6 +56,10 @@ pub struct HirApp {
     pub lang: u32,
     /// Optional theme declared in `app ... { theme = "..." }`.
     pub theme: Option<String>,
+    /// Language the texts of the app are written in (`language = "th"`, A-68).
+    pub language: Option<String>,
+    /// Translations (`language th { … }`, A-68).
+    pub languages: Vec<LanguageDef>,
     /// Resolved `start` station ID (if found).
     pub start_station: Option<StationId>,
     /// Declared `config` fields.
@@ -99,6 +103,12 @@ impl Default for HirApp {
 }
 
 impl HirApp {
+    /// The language the app is written in; English when it does not say (A-68).
+    #[must_use]
+    pub fn main_language(&self) -> &str {
+        self.language.as_deref().unwrap_or("en")
+    }
+
     /// Creates an empty HIR container.
     #[must_use]
     pub fn new() -> Self {
@@ -107,6 +117,8 @@ impl HirApp {
             version: String::new(),
             lang: 1,
             theme: None,
+            language: None,
+            languages: Vec::new(),
             start_station: None,
             configs: Arena::new(),
             enums: Arena::new(),
@@ -159,6 +171,57 @@ pub struct EnumDef {
     pub variants: Vec<(String, Option<String>, TextRange)>,
     /// Source span.
     pub range: TextRange,
+}
+
+/// Translations into one language (A-68).
+#[derive(Debug, Clone)]
+pub struct LanguageDef {
+    /// Language code as in BCP 47 (`th`, `pt-BR`).
+    pub code: String,
+    /// Where the code is written.
+    pub code_range: TextRange,
+    /// Translated texts in file order.
+    pub texts: Vec<TextDef>,
+}
+
+/// One `"text" = "translation"`.
+#[derive(Debug, Clone)]
+pub struct TextDef {
+    /// The source of the text, with `{1}`, `{2}` for its values.
+    pub key: String,
+    /// The text as it is shown (without escapes); only used when it has no values.
+    pub text: String,
+    /// How many values the text has.
+    pub values: usize,
+    /// The translation in parts.
+    pub parts: Vec<TextPart>,
+    /// First `{ … }` that names no value of the text.
+    pub wrong_value: Option<TextRange>,
+    /// Source span.
+    pub range: TextRange,
+}
+
+/// A piece of a translation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TextPart {
+    /// Text without escapes.
+    Lit(String),
+    /// The value with this number, from 1.
+    Value(usize),
+}
+
+impl TextDef {
+    /// Nothing is written yet, so the text of the app is shown.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.parts.is_empty()
+    }
+
+    /// Whether the translation shows value `n`.
+    #[must_use]
+    pub fn uses(&self, n: usize) -> bool {
+        self.parts.contains(&TextPart::Value(n))
+    }
 }
 
 /// User `type` alias definition.
@@ -482,6 +545,8 @@ pub enum ExprKind {
     StringLit {
         /// Unescaped plain string text (for plain literals without interpolation).
         raw: String,
+        /// What its translations are found by (A-68).
+        key: String,
         /// Ordered literal chunks and interpolated expressions.
         parts: Vec<StringPartHir>,
         /// Interpolated expression IDs (convenience projection of `parts`).

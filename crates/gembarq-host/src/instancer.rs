@@ -52,8 +52,17 @@ pub const SUPPORTED_BEHAVIORS: [&str; 14] = [
 ];
 
 /// Host capabilities this Instancer provides.
-pub const SUPPORTED_CAPABILITIES: [&str; 9] = [
-    "audio", "dialog", "files", "http", "pdf", "records", "rest", "text", "watch",
+pub const SUPPORTED_CAPABILITIES: [&str; 10] = [
+    "audio",
+    "dialog",
+    "files",
+    "http",
+    "languages",
+    "pdf",
+    "records",
+    "rest",
+    "text",
+    "watch",
 ];
 
 /// Start of a [`DocumentInfo::id`] that names a package asset.
@@ -183,6 +192,9 @@ pub struct BootInfo {
     pub kiosk: bool,
     /// How large the app is drawn on this PC, in percent (`[window] zoom`).
     pub zoom: u32,
+    /// Language of the operators on this PC (`language`, A-68).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
     /// `ApiTransport` description.
     pub transport: String,
     /// Log level per category the app writes (`app`, `screen`, `event`, `api`; A-38), so the
@@ -417,6 +429,7 @@ impl Instancer {
             instancer_id: config.instancer_id.clone(),
             kiosk: config.kiosk,
             zoom: config.window.zoom,
+            language: config.language.clone(),
             transport: transport.describe(),
             log_levels: config.log.webview_levels(),
         };

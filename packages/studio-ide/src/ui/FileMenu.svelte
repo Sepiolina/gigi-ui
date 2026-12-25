@@ -20,12 +20,14 @@
     onOpenRecent: (r: RecentFile) => void;
     onSave: () => void;
     onSaveAs: () => void;
+    /** Opens the window with the translations (A-68). */
+    onLanguages: () => void;
     /** Write Markdown docs next to the open file (A-35); omitted when the host cannot write them. */
     onDocs?: (() => void) | undefined;
     onFormat: () => void;
   }
 
-  let { hasDoc, canFormat, recent, onNewProject, onNewApp, onOpen, onOpenRecent, onSave, onSaveAs, onDocs, onFormat }: Props = $props();
+  let { hasDoc, canFormat, recent, onNewProject, onNewApp, onOpen, onOpenRecent, onSave, onSaveAs, onLanguages, onDocs, onFormat }: Props = $props();
   const uid = $props.id();
   let open = $state(false);
   let root = $state<HTMLElement | undefined>(undefined);
@@ -72,6 +74,7 @@
       <hr />
       <button role="menuitem" tabindex="-1" disabled={!hasDoc} onclick={() => choose(onSave)}><Icon name="save" size={14} /><span><b>Save</b></span><kbd>Ctrl S</kbd></button>
       <button role="menuitem" tabindex="-1" disabled={!hasDoc} onclick={() => choose(onSaveAs)}><Icon name="save-as" size={14} /><span><b>Save As…</b></span><kbd>Ctrl Shift S</kbd></button>
+      <button role="menuitem" tabindex="-1" disabled={!hasDoc} onclick={() => choose(onLanguages)}><Icon name="language" size={14} /><span><b>Languages…</b><small>Translate what operators read</small></span></button>
       {#if onDocs}
         <button role="menuitem" tabindex="-1" onclick={() => choose(onDocs)}><Icon name="diagram" size={14} /><span><b>Export docs…</b><small>Markdown pages with diagrams in docs/</small></span></button>
       {/if}

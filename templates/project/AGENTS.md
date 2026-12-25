@@ -53,6 +53,7 @@ station Name {      // one screen
   layout { … }      // widgets
   events { … }      // what happens when
 }
+language th { … }   // translations of the texts operators see
 ```
 
 ## Rules that trip models up
@@ -168,6 +169,28 @@ refer to it. Arguments are `name: value`.
   `plum`, `graphite`, `industrial-light`, `sky`, `mint`, `paper`, `contrast-dark`,
   `contrast-light`; minimalist `minimal-light`, `minimal-dark`; like the signs in a station
   `sign-black`, `sign-blue`, `sign-yellow`; retro `retro-grey`, `retro-green`, `retro-amber`. An app names colours by meaning only; it cannot set its own hex values.
+
+### Several languages
+
+Write the app in one language and say which in the header. A `language` block translates its texts.
+The text itself is the name; `{1}`, `{2}` stand for the values in it, in their order.
+
+```text
+app "Counter" version "0.1.0" start Main { language = "en" }
+
+language th {
+  "Save" = "บันทึก"
+  "{1} of {2} boxes" = "{1} จาก {2} กล่อง"     // for the text "{local.done} of {local.goal} boxes"
+}
+```
+
+- Operators pick their language with `LanguagePicker()` on a screen. `language = "th"` in
+  `instancer.toml` sets the first one of a client PC.
+- Only what is shown changes. State, logs, requests and `match await alert.ask(…)` keep the texts of
+  the app, so never compare with a translation or write `if` for a language.
+- Put a whole sentence in one text. Words glued together with `+` cannot be translated well.
+- `check` lists texts without a translation (W2059) and translations that nothing uses (W2060).
+  After changing a text, change its name in every `language` block too.
 
 Run `gembarq-c schema --descriptors-out catalog.json` to get every widget and behavior with each
 setting's type and a one-line description. It is the exact list the compiler checks against.

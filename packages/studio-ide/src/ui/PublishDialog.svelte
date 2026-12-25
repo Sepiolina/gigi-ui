@@ -17,6 +17,7 @@
     recordPublish,
     type TestCheck,
   } from "../model/publish-check.js";
+  import { languageLabel, openTexts } from "../model/languages.js";
   import { assetRefs, missingAssets } from "../model/assets.js";
   import Icon from "./Icon.svelte";
 
@@ -82,7 +83,7 @@
   });
   const checks = $derived(
     view
-      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText, tests: tested, undescribed: undescribed(view), assets: assetCheck })
+      ? publishChecks({ errors: errorCount ?? (hasErrors ? 1 : 0), version, last, endpoints: endpointsOf(view), mocks: mocksText, tests: tested, undescribed: undescribed(view), languages: (view.languages ?? []).map((l) => ({ name: languageLabel(l.code), open: openTexts(view, l.code) })), assets: assetCheck })
       : [],
   );
   const changes = $derived(view && last ? changesSince(last.inventory, inventoryOf(view)) : []);

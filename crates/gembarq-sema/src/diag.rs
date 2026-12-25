@@ -124,6 +124,13 @@ pub enum DiagnosticCode {
     W2056,
     /// A record, map or file is sent in an address or a header, which only take plain values (A-64).
     W2057,
+    /// A `language` block is written wrong: a language or a text that is there twice, a code that
+    /// is no language, or a value the text does not have (A-68).
+    E2058,
+    /// A translation is missing or leaves out a value (A-68).
+    W2059,
+    /// A translation of a text with values that the app does not show (A-68).
+    W2060,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -222,6 +229,9 @@ impl DiagnosticCode {
             Self::W2055 => "W2055",
             Self::W2056 => "W2056",
             Self::W2057 => "W2057",
+            Self::E2058 => "E2058",
+            Self::W2059 => "W2059",
+            Self::W2060 => "W2060",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",
@@ -295,6 +305,9 @@ impl DiagnosticCode {
         Self::W2055,
         Self::W2056,
         Self::W2057,
+        Self::E2058,
+        Self::W2059,
+        Self::W2060,
         Self::E3001,
         Self::W3002,
         Self::E4001,

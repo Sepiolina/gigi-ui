@@ -2,7 +2,7 @@
   import type { IrWidget } from "@gembarq/ir-types";
   import { isFileValue, makeFileValue, pickFile, type GembarqRuntime, type RuntimeValue } from "@gembarq/runtime-core";
   import { dialogFilters, sizeText, textList } from "../file-tools.js";
-  import { asText } from "../widget-utils.js";
+  import { asText, speaker } from "../widget-utils.js";
 
   interface Props {
     widget: IrWidget;
@@ -21,6 +21,13 @@
     return expr ? runtime.evalPureExpr(expr) : undefined;
   }
 
+  function text(name: string): string {
+    void rev;
+    const expr = widget.props[name];
+    return expr ? asText(runtime.evalText(expr), "") : "";
+  }
+
+  const say = speaker(() => runtime, () => rev);
   let own = $state.raw<RuntimeValue>(null);
   let value = $derived.by(() => {
     void rev;
@@ -28,8 +35,8 @@
     const v = place ? runtime.readPlaceValue(place) : own;
     return isFileValue(v) ? v.handle : null;
   });
-  let label = $derived(asText(prop("label"), ""));
-  let placeholder = $derived(asText(prop("placeholder"), "") || "No file picked");
+  let label = $derived(text("label"));
+  let placeholder = $derived(text("placeholder") || say("No file picked"));
   let asking = $state(false);
   let locked = $derived(designMode || !enabled);
 
@@ -57,12 +64,12 @@
 <div class="gembarq-field">
   {#if label}<span class="gembarq-field-label">{label}</span>{/if}
   <div class="gembarq-input gembarq-file-field" data-empty={value === null}>
-    <button type="button" class="gembarq-file-pick" disabled={locked || asking} aria-label={`${label || "File"}: ${value ? value.name : placeholder}. Browse…`} onclick={() => void browse()}>
+    <button type="button" class="gembarq-file-pick" disabled={locked || asking} aria-label={`${label || say("File")}: ${value ? value.name : placeholder}. ${say("Browse…")}`} onclick={() => void browse()}>
       <span>{value ? value.name : placeholder}{#if value}<small> {sizeText(value.size)}</small>{/if}</span>
-      <b>Browse…</b>
+      <b>{say("Browse…")}</b>
     </button>
     {#if value && !locked}
-      <button type="button" class="gembarq-mini-btn icon" aria-label="Take the file out" title="Take the file out" onclick={() => keep(null)}>
+      <button type="button" class="gembarq-mini-btn icon" aria-label={say("Take the file out")} title={say("Take the file out")} onclick={() => keep(null)}>
         <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5.5 5.5 9 9m0-9-9 9" /></svg>
       </button>
     {/if}

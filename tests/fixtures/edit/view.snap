@@ -56,6 +56,32 @@ expression: body
     }
   ],
   "apis": [],
+  "texts": [
+    {
+      "key": "Main",
+      "text": "Main",
+      "station": "Main",
+      "needed": true
+    },
+    {
+      "key": "ไทย",
+      "text": "ไทย",
+      "station": "Main",
+      "needed": false
+    },
+    {
+      "key": "Run",
+      "text": "Run",
+      "station": "Main",
+      "needed": true
+    },
+    {
+      "key": "busy",
+      "text": "busy",
+      "station": "Main",
+      "needed": false
+    }
+  ],
   "behaviors": [],
   "events": [],
   "stations": [

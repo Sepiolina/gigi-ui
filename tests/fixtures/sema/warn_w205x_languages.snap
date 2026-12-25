@@ -1,0 +1,24 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+warning[W2059]: no `th` translation yet for "Plain" and 1 more
+  --> 12:10
+   |
+12 | language th {
+   |          ^^
+   = help: Until there is one, the text is shown as the app has it. In Studio, Languages lists what is missing.
+
+warning[W2059]: the translation leaves out {1}
+  --> 13:3
+   |
+13 |   "Hello {1}" = "สวัสดี"
+   |   ^^^^^^^^^^^^^^^^^^^^^^
+   = help: Operators who read it do not see that value.
+
+warning[W2060]: the app does not show this text
+  --> 14:3
+   |
+14 |   "Goodbye {1}" = "ลาก่อน {1}"
+   |   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+   = help: The text may have changed since. A text with values can only be translated where it is shown, not when it is kept in a value first.

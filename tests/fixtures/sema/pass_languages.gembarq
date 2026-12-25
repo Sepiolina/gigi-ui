@@ -1,0 +1,61 @@
+// Every place that shows a text can have it translated (A-68).
+app "Languages" version "0.1.0" start Main {
+  language = "en"
+}
+
+station Main {
+  title = "First screen"
+
+  local {
+    count: Int = 0
+    state: String = "Waiting"
+  }
+
+  layout {
+    Grid(cols: 12) {
+      LanguagePicker(label: "Language")
+      Heading(text: "Order {local.count} of {local.count + 1}")
+      Text(text: local.state)
+      Text(text: if local.count > 0 then "Some \"parts\"" else "None {{yet}}")
+      Badge(text: "L-01")
+      Button#go(text: "Go")
+    }
+  }
+
+  events {
+    on go.click drop_if_busy {
+      set local.state = "Running"
+      toast.info("Part {local.count} is done")
+      await alert.show("Look", "Nothing to do")
+      log.info("Only for the log")
+    }
+  }
+}
+
+language th {
+  "First screen" = "หน้าแรก"
+  "Language" = "ภาษา"
+  "Order {1} of {2}" = "จาก {2} คำสั่งที่ {1}"
+  "Waiting" = "รอ"
+  "Some \"parts\"" = "มีชิ้นส่วน"
+  "None {{yet}}" = "ยังไม่มี"
+  "Go" = "ไป"
+  "Running" = "กำลังทำงาน"
+  "Part {1} is done" = "ชิ้นที่ {1} เสร็จแล้ว"
+  "Look" = "ดู"
+  "Nothing to do" = "ไม่มีอะไรต้องทำ"
+  // A word the server sends.
+  "RELEASED" = "ปล่อยแล้ว"
+}
+
+language pt_BR {
+  "First screen" = "Primeira tela"
+  "Language" = "Idioma"
+  "Order {1} of {2}" = "Pedido {1} de {2}"
+  "Some \"parts\"" = "Algumas peças"
+  "None {{yet}}" = "Nenhuma"
+  "Go" = "Ir"
+  "Part {1} is done" = "Peça {1} pronta"
+  "Look" = "Veja"
+  "Nothing to do" = "Nada a fazer"
+}

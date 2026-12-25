@@ -18,13 +18,13 @@ export function sentence(text: string): string {
 const two = (n: number): string => String(n).padStart(2, "0");
 
 /** `08:15` today, `Yesterday 08:15`, else `2026-12-01 08:15`, in the PC's own time. */
-export function changedText(ms: number | undefined, now: number): string {
+export function changedText(ms: number | undefined, now: number, yesterday = "Yesterday"): string {
   if (ms === undefined) return "";
   const d = new Date(ms);
   const time = `${two(d.getHours())}:${two(d.getMinutes())}`;
   const days = Math.round((startOfDay(now) - startOfDay(ms)) / 86_400_000);
   if (days === 0) return time;
-  return `${days === 1 ? "Yesterday" : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`} ${time}`;
+  return `${days === 1 ? yesterday : `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`} ${time}`;
 }
 
 export function startOfDay(ms: number): number {

@@ -172,6 +172,8 @@ impl Formatter {
 
             SyntaxKind::ENUM_DECL => self.fmt_enum_decl(node),
             SyntaxKind::ENUM_VARIANT => self.fmt_enum_variant(node),
+            SyntaxKind::LANGUAGE_DECL => self.fmt_language_decl(node),
+            SyntaxKind::TEXT_ENTRY => self.fmt_text_entry(node),
             SyntaxKind::TYPE_DECL => self.fmt_type_decl(node),
             SyntaxKind::TYPE_REF => self.fmt_type_ref(node),
             SyntaxKind::TYPE_ARG_LIST => self.fmt_delim_list(node, "<", ">", false, false),
@@ -412,6 +414,43 @@ impl Formatter {
         if let Some(wire) = find_child(node, SyntaxKind::STRING_LIT) {
             self.push_str(" = ");
             self.fmt_node(&wire);
+        }
+    }
+
+    fn fmt_language_decl(&mut self, node: &SyntaxNode) {
+        self.emit_attached_docs(node);
+        self.push_str("language ");
+        let code = node
+            .children_with_tokens()
+            .filter_map(NodeOrToken::into_token)
+            .filter(|t| t.kind().is_ident_like())
+            .nth(1);
+        if let Some(code) = code {
+            self.push_str(code.text());
+        }
+        self.push_char(' ');
+        self.fmt_braced_lines(node, false);
+    }
+
+    /// A long text puts its translation on the next line.
+    fn fmt_text_entry(&mut self, node: &SyntaxNode) {
+        self.emit_attached_docs(node);
+        let mut texts = node
+            .children()
+            .filter(|n| n.kind() == SyntaxKind::STRING_LIT);
+        if let Some(text) = texts.next() {
+            self.fmt_node(&text);
+        }
+        self.push_str(" =");
+        if let Some(translation) = texts.next() {
+            let flat = self.try_flat(&translation).unwrap_or_default();
+            if self.current_col() + 1 + flat.chars().count() > MAX_LINE_WIDTH {
+                self.push_newline();
+                self.push_indent_extra(INDENT_WIDTH);
+            } else {
+                self.push_char(' ');
+            }
+            self.fmt_node(&translation);
         }
     }
 

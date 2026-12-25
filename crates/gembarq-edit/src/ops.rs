@@ -128,6 +128,7 @@ pub(crate) fn rank(kind: SyntaxKind, in_station: bool) -> u8 {
     } else {
         match kind {
             SyntaxKind::APP_HEADER => 0,
+            SyntaxKind::LANGUAGE_DECL => 8,
             SyntaxKind::CONFIG_BLOCK => 1,
             SyntaxKind::ENUM_DECL | SyntaxKind::TYPE_DECL => 2,
             SyntaxKind::GLOBAL_BLOCK => 3,

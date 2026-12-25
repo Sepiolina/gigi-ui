@@ -10,6 +10,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::api::{NodeRef, Span};
 use crate::cst::{child, children, idents, is_expr, off, token};
+use crate::languages::{LanguageView, TextView};
 use crate::path::{body_stmts, decl_name, event_trigger, path_of, scope_items, widget_children};
 use crate::text::OffsetMap;
 
@@ -30,6 +31,12 @@ pub struct ViewModel {
     pub globals: Vec<FieldView>,
     /// Apis.
     pub apis: Vec<ApiView>,
+    /// Translations, one per language (A-68).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub languages: Vec<LanguageView>,
+    /// Every text operators can read (A-68).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub texts: Vec<TextView>,
     /// App-scoped behaviors.
     pub behaviors: Vec<BehaviorView>,
     /// App-scoped events.
@@ -58,6 +65,9 @@ pub struct AppView {
     /// Name of the look (`theme = "…"`), without quotes (A-55).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<String>,
+    /// Language the app is written in (`language = "…"`), without quotes (A-68).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 /// A named declaration with only a source body.
@@ -487,17 +497,23 @@ impl ViewBuilder<'_> {
                     .find(|t| t.kind().is_ident_like())
                     .map(|t| t.text().to_string())
             }),
-            theme: children(h, SyntaxKind::META_BLOCK)
-                .iter()
-                .flat_map(|b| children(b, SyntaxKind::META_ENTRY))
-                .find(|e| {
-                    e.children_with_tokens()
-                        .filter_map(NodeOrToken::into_token)
-                        .any(|t| t.text() == "theme")
-                })
-                .and_then(|e| children(&e, SyntaxKind::STRING_LIT).into_iter().next())
-                .map(|s| self.src(&s).trim_matches('"').to_string()),
+            theme: self.meta(h, "theme"),
+            language: self.meta(h, "language"),
         }
+    }
+
+    /// A text in the `{ }` of the app header, without quotes.
+    fn meta(&self, header: &SyntaxNode, name: &str) -> Option<String> {
+        children(header, SyntaxKind::META_BLOCK)
+            .iter()
+            .flat_map(|b| children(b, SyntaxKind::META_ENTRY))
+            .find(|e| {
+                e.children_with_tokens()
+                    .filter_map(NodeOrToken::into_token)
+                    .any(|t| t.text() == name)
+            })
+            .and_then(|e| children(&e, SyntaxKind::STRING_LIT).into_iter().next())
+            .map(|s| self.src(&s).trim_matches('"').to_string())
     }
 
     fn named(&self, n: &SyntaxNode) -> NamedView {

@@ -6,7 +6,7 @@
   import { fillWindow, type HeightRule } from "../fill-window.js";
   import { useScale } from "../scale.js";
   import { computeVirtualWindow } from "../virtualize.js";
-  import { asBool } from "../widget-utils.js";
+  import { asBool, speaker } from "../widget-utils.js";
 
   interface Props {
     widget: IrWidget;
@@ -28,6 +28,8 @@
     const expr = widget.props[name];
     return expr ? runtime.evalPureExpr(expr) : undefined;
   }
+
+  const say = speaker(() => runtime, () => rev);
 
   let file = $derived.by(() => {
     const v = prop("file");
@@ -177,29 +179,29 @@
       <div class="gembarq-textfile-bar">
         <span class="gembarq-textfile-name" title={file.name}>{file.name}</span>
         {#if flaggedCount > 0}
-          <button type="button" class="gembarq-mini-btn" data-tone="danger" aria-pressed={only} title="Show only the lines that stand out" onclick={() => { only = !only; hit = 0; scrollTo("start"); }}>{flaggedCount} marked</button>
+          <button type="button" class="gembarq-mini-btn" data-tone="danger" aria-pressed={only} title={say("Show only the lines that stand out")} onclick={() => { only = !only; hit = 0; scrollTo("start"); }}>{say("{1} marked", flaggedCount)}</button>
         {/if}
         <input
           type="search"
           class="gembarq-input"
-          placeholder="Search"
-          aria-label="Search in the file"
+          placeholder={say("Search")}
+          aria-label={say("Search in the file")}
           value={search}
           oninput={(ev) => { search = ev.currentTarget.value; goTo(0); }}
           onkeydown={(ev) => { if (ev.key === "Enter") { ev.preventDefault(); goTo(hit + (ev.shiftKey ? -1 : 1)); } }}
         />
-        {#if needle !== ""}<span class="gembarq-textfile-hits" aria-live="polite">{hits.length === 0 ? "not found" : `${hit + 1} of ${hits.length}`}</span>{/if}
+        {#if needle !== ""}<span class="gembarq-textfile-hits" aria-live="polite">{hits.length === 0 ? say("not found") : say("{1} of {2}", hit + 1, hits.length)}</span>{/if}
       </div>
     {/if}
     <!-- Focus lets the arrow keys scroll it. -->
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="gembarq-textfile-text" bind:this={wrapEl} bind:clientHeight={shownHeight} onscroll={(ev) => (scrollTop = ev.currentTarget.scrollTop)} role="region" aria-label={file ? file.name : "File"} tabindex="0">
+    <div class="gembarq-textfile-text" bind:this={wrapEl} bind:clientHeight={shownHeight} onscroll={(ev) => (scrollTop = ev.currentTarget.scrollTop)} role="region" aria-label={file ? file.name : say("File")} tabindex="0">
       {#if phase === "empty"}
-        <p class="gembarq-files-note">No file to show yet.</p>
+        <p class="gembarq-files-note">{say("No file to show yet.")}</p>
       {:else if phase === "failed"}
-        <p class="gembarq-files-note" data-tone="danger" role="alert">The file cannot be shown: {problem}</p>
+        <p class="gembarq-files-note" data-tone="danger" role="alert">{say("The file cannot be shown: {1}", problem)}</p>
       {:else if phase === "ready" && lines.length === 0}
-        <p class="gembarq-files-note">The file is empty.</p>
+        <p class="gembarq-files-note">{say("The file is empty.")}</p>
       {:else}
         <div style:height={`${slice.topSpacerPx}px`}></div>
         {#each { length: slice.endIndex - slice.startIndex } as _, k (slice.startIndex + k)}
@@ -213,6 +215,6 @@
         <div style:height={`${slice.bottomSpacerPx}px`}></div>
       {/if}
     </div>
-    {#if cut}<div class="gembarq-files-foot"><span>Only the last {lines.length} lines of this long file are shown.</span></div>{/if}
+    {#if cut}<div class="gembarq-files-foot"><span>{say("Only the last {1} lines of this long file are shown.", lines.length)}</span></div>{/if}
   </div>
 </div>

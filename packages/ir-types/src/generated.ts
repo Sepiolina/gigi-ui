@@ -312,6 +312,10 @@ export type IrExpr =
       scrutinee: IrExpr;
     }
   | {
+      /**
+       * Finds the translations of the text (A-68). Only given when it has one.
+       */
+      key?: string | null;
       op: "interp";
       /**
        * Ordered literal and expression parts.
@@ -1101,6 +1105,27 @@ export type IrTrigger =
        */
       widget: number;
     };
+/**
+ * Piece of a translated text with values.
+ *
+ * This interface was referenced by `IrApp`'s JSON-Schema
+ * via the `definition` "IrTextPart".
+ */
+export type IrTextPart =
+  | {
+      part: "lit";
+      /**
+       * The text.
+       */
+      text: string;
+    }
+  | {
+      /**
+       * Which one, from 0 in the order of the text.
+       */
+      index: number;
+      part: "value";
+    };
 
 /**
  * Complete compiled IR for a single `.gembarq` application (`ir_version: 1`).
@@ -1134,6 +1159,10 @@ export interface IrApp {
    * Schema format version (currently `1`).
    */
   ir_version: number;
+  /**
+   * Translations of the texts the app shows (`language th { … }`, A-68). Left out of the JSON when there are none, so apps without them keep their digests.
+   */
+  languages?: IrLanguage[];
   /**
    * Required behaviors and host capabilities inferred from the application.
    */
@@ -1340,6 +1369,10 @@ export interface IrAppMeta {
    * DSL language version (`lang = 1`).
    */
   lang: number;
+  /**
+   * Language the app is written in (`language = "th"`, A-68); English when it is not given.
+   */
+  language?: string | null;
   /**
    * Human-readable application name.
    */
@@ -1590,6 +1623,30 @@ export interface IrGlobalSlot {
    * Optional compile-time write guard (`null` = writable from any scope).
    */
   writable_by?: IrScopeRef[] | null;
+}
+/**
+ * Translations into one language (A-68).
+ *
+ * This interface was referenced by `IrApp`'s JSON-Schema
+ * via the `definition` "IrLanguage".
+ */
+export interface IrLanguage {
+  /**
+   * Language code (`th`, `pt-BR`).
+   */
+  code: string;
+  /**
+   * Texts with values, by [`IrExpr::Interp`]'s `key`.
+   */
+  templates: {
+    [k: string]: IrTextPart[];
+  };
+  /**
+   * Texts without values, by the text as the app shows it.
+   */
+  texts: {
+    [k: string]: string;
+  };
 }
 /**
  * Runtime and host capability requirements inferred during compilation.

@@ -1,11 +1,12 @@
 //! `EditCommand` → [`Plan`] (minimal text edits + selection) — RFC-001 §8.3.
 
 use gembarq_sema::FixIt;
+use gembarq_syntax::ast::{self, AstNode};
 use gembarq_syntax::{SyntaxKind, SyntaxNode, TextRange, TextSize, format_node_at};
 
 use crate::api::{
     ApiSpec, BehaviorSpec, EditCommand, EndpointSpec, EventSpec, NodeRef, PolicySpec, PropSpec,
-    Scope, ScopeKeyword, SettingSpec, StateFieldSpec, SymbolRef, WidgetSpec,
+    Scope, ScopeKeyword, SettingSpec, StateFieldSpec, SymbolRef, TranslationSpec, WidgetSpec,
 };
 use crate::cst::{
     attached_start, child, children, column, enclosing, first_ident, idents, indent, is_stmt,
@@ -111,6 +112,9 @@ impl Ctx<'_> {
             }
             EditCommand::UpsertBehavior { scope, behavior } => {
                 self.upsert_behavior(scope, behavior)?
+            }
+            EditCommand::SetTranslations { language, texts } => {
+                self.set_translations(language, texts)?
             }
             EditCommand::UpsertApi { api, config } => self.upsert_api(api, config.as_ref())?,
             EditCommand::UpsertEndpoint {
@@ -407,22 +411,24 @@ impl Ctx<'_> {
                     (None, None) => Vec::new(),
                 }
             }
-            SyntaxKind::APP_HEADER if prop == "theme" => {
-                self.set_theme(&n, snip.as_ref().map(|s| &s.node))?
+            SyntaxKind::APP_HEADER if matches!(prop, "theme" | "language") => {
+                self.set_meta(&n, prop, snip.as_ref().map(|s| &s.node))?
             }
             _ => {
                 return invalid(
-                    "props can be set on widgets, behaviors, a station's title and the app's theme",
+                    "props can be set on widgets, behaviors, a station's title, and the app's theme and language",
                 );
             }
         };
         Ok(Plan { edits, select })
     }
 
-    /// Sets or removes `theme = "…"` in the app header (A-55), adding or dropping the `{ }` block.
-    fn set_theme(
+    /// Sets or removes `theme = "…"` (A-55) or `language = "…"` (A-68) in the app header, adding or
+    /// dropping the `{ }` block.
+    fn set_meta(
         &self,
         header: &SyntaxNode,
+        name: &str,
         value: Option<&SyntaxNode>,
     ) -> Result<Vec<TextEdit>, CmdError> {
         let block = child(header, SyntaxKind::META_BLOCK);
@@ -432,23 +438,25 @@ impl Ctx<'_> {
             .collect();
         let theme = entries
             .iter()
-            .find(|e| first_ident(e).is_some_and(|t| t.text() == "theme"));
+            .find(|e| first_ident(e).is_some_and(|t| t.text() == name));
         let end = |n: &SyntaxNode| off(n.text_range().end()) as u32;
         let start = |n: &SyntaxNode| off(n.text_range().start()) as u32;
         let raw = match (theme, value) {
             (None, None) => return Ok(Vec::new()),
             (_, Some(v)) if v.kind() != SyntaxKind::STRING_LIT => {
-                return invalid("a theme is a name in quotes, such as \"midnight\"");
+                return invalid(format!(
+                    "a {name} is a name in quotes, such as \"midnight\" or \"en\""
+                ));
             }
             (Some(t), Some(v)) => {
                 let old = t
                     .children()
                     .find(|c| crate::cst::is_expr(c.kind()))
-                    .ok_or_else(|| CmdError::Invalid("theme has no value".into()))?;
+                    .ok_or_else(|| CmdError::Invalid(format!("{name} has no value")))?;
                 TextEdit::new(start(&old), end(&old), Self::fmt(v, 0, 0))
             }
             (None, Some(v)) => {
-                let entry = format!("theme = {}", Self::fmt(v, 0, 0));
+                let entry = format!("{name} = {}", Self::fmt(v, 0, 0));
                 match &block {
                     // Before the closing brace, on a line of its own.
                     Some(b) => {
@@ -743,6 +751,89 @@ impl Ctx<'_> {
         let mut plan = plan_insert(self.text, &container, usize::MAX, &make)?;
         plan.select = select;
         Ok(plan)
+    }
+
+    // ---- languages (A-68) ----
+
+    fn set_translations(
+        &self,
+        language: &str,
+        texts: &[TranslationSpec],
+    ) -> Result<Plan, CmdError> {
+        let path = format!("language:{language}");
+        let old = resolve(&self.root, &path);
+        let line = |t: &TranslationSpec| {
+            let typed = t.translation.as_deref().unwrap_or_default().trim();
+            (!typed.is_empty())
+                .then(|| format!("\"{}\" = \"{}\"", t.key, crate::languages::text_src(typed)))
+        };
+        let Some(old) = old else {
+            let lines: Vec<String> = texts.iter().filter_map(line).collect();
+            let src = format!(
+                "language {} {{\n{}\n}}",
+                language.replace('-', "_"),
+                lines.join("\n")
+            );
+            let snip =
+                snippet::decl(&src, &[SyntaxKind::LANGUAGE_DECL], "language").map_err(bad_src)?;
+            return Ok(Plan {
+                edits: self.insert_top_level(&snip.node)?,
+                select: Select::Path(path),
+            });
+        };
+
+        // The block is written again as a whole: comments and the order of its lines stay.
+        let from = off(old.text_range().start());
+        let mut edits = Vec::new();
+        let mut new = String::new();
+        let entries = children(&old, SyntaxKind::TEXT_ENTRY);
+        for t in texts {
+            let entry = entries.iter().find(|e| {
+                ast::TextEntry::cast((*e).clone())
+                    .and_then(|e| e.text())
+                    .is_some_and(|s| s.text_key() == t.key)
+            });
+            match (entry, line(t)) {
+                (Some(e), Some(l)) => {
+                    // From the text on: a comment above it stays.
+                    let first = child(e, SyntaxKind::STRING_LIT)
+                        .map_or(e.text_range().start(), |s| s.text_range().start());
+                    edits.push(TextEdit::new(first.into(), e.text_range().end().into(), l));
+                }
+                (Some(e), None) => edits.push(delete_edit(self.text, e)),
+                (None, Some(l)) => new.push_str(&format!("{l}\n")),
+                (None, None) => {}
+            }
+        }
+        let close = off(old.text_range().end()) - 1;
+        if !new.is_empty() {
+            let sep = if self.text[..close].ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
+            edits.push(TextEdit::insert(close as u32, format!("{sep}{new}")));
+        }
+        edits.sort_by_key(|e| e.from);
+        let end = off(old.text_range().end());
+        let mut src = String::new();
+        let mut at = from;
+        for e in &edits {
+            src.push_str(&self.text[at..e.from as usize]);
+            src.push_str(&e.insert);
+            at = e.to as usize;
+        }
+        src.push_str(&self.text[at..end]);
+        let snip =
+            snippet::decl(&src, &[SyntaxKind::LANGUAGE_DECL], "language").map_err(bad_src)?;
+        Ok(Plan {
+            edits: vec![TextEdit::new(
+                from as u32,
+                end as u32,
+                Self::fmt(&snip.node, 0, 0),
+            )],
+            select: Select::Path(path),
+        })
     }
 
     // ---- server connections ----

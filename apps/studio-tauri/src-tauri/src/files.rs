@@ -345,6 +345,27 @@ impl FileWatch {
                 let Ok(bytes) = std::fs::read(&path) else {
                     continue;
                 };
+                if known.get().as_deref() == Some(hash(&bytes).as_str()) {
+                    continue;
+                }
+                // Read again before telling Studio: this may be a file that another program has
+                // emptied and not written yet.
+                let mut stopped = false;
+                let bytes = settled(
+                    bytes,
+                    || {
+                        thread::sleep(DEBOUNCE);
+                        stopped = stop_rx.try_recv().is_ok();
+                        !stopped
+                    },
+                    || std::fs::read(&path).ok(),
+                );
+                if stopped {
+                    return;
+                }
+                let Some(bytes) = bytes else {
+                    continue;
+                };
                 let h = hash(&bytes);
                 if !known.update(&h) {
                     continue;
@@ -367,6 +388,24 @@ impl Drop for FileWatch {
     fn drop(&mut self) {
         let _ = self.stop.send(());
     }
+}
+
+/// Reads until two reads in a row give the same content. `None` when `wait` says to give up or
+/// the file cannot be read.
+fn settled(
+    first: Vec<u8>,
+    mut wait: impl FnMut() -> bool,
+    mut read: impl FnMut() -> Option<Vec<u8>>,
+) -> Option<Vec<u8>> {
+    let mut last = first;
+    while wait() {
+        let next = read()?;
+        if next == last {
+            return Some(last);
+        }
+        last = next;
+    }
+    None
 }
 
 fn stamp_of(path: &Path) -> Option<(SystemTime, u64)> {
@@ -510,6 +549,17 @@ mod tests {
             s,
             serde_json::json!({ "ok": false, "conflict": true, "diskText": "x", "diskHash": "h" })
         );
+    }
+
+    #[test]
+    fn a_file_that_is_still_being_written_is_read_again() {
+        // Emptied, half written, written.
+        let mut reads = [&b"thr"[..], b"three", b"three"].into_iter();
+        let got = settled(Vec::new(), || true, || reads.next().map(<[u8]>::to_vec));
+        assert_eq!(got.as_deref(), Some(&b"three"[..]));
+        // The watch ended, or the file is gone for a moment.
+        assert_eq!(settled(Vec::new(), || false, || Some(Vec::new())), None);
+        assert_eq!(settled(Vec::new(), || true, || None), None);
     }
 
     fn wait_for(rx: &mpsc::Receiver<ExternalChange>) -> Option<ExternalChange> {

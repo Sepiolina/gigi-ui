@@ -44,6 +44,10 @@ A profile signs in with `headers`, with `bearer = "env:MES_TOKEN"`, or with a us
 
 Relative paths are resolved against the folder of `instancer.toml`. Without `GEMBARQ_INSTANCER_TOML` the Instancer reads `%ProgramData%\Gembarq\instancer.toml` (Windows) or `/etc/gembarq/instancer.toml` (Linux).
 
+## Language
+
+`language = "th"` at the top of `instancer.toml` sets the language that operators see first. An app needs translations for its own texts; Gembarq's own ("Browse…", "Hold for 3 seconds") come in English and Thai. Without the line, an app starts in the language it is written in. Operators can change it on a screen that has a `LanguagePicker`.
+
 ## Logs
 
 The Instancer writes one rotating log, `instancer.log`, with its own lines and the app's: the author's `log.info("…")` lines (category `app`), app start and screens (`screen`), events that ran, were ignored while busy or failed (`event`) and API calls with endpoint, status and time (`api`; never request or response bodies). Fields whose name looks secret (`password`, `token`, `api_key`, `authorization`, …) are written as `[redacted]`. Settings live in `instancer.toml`, all optional:

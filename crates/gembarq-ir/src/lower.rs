@@ -15,6 +15,9 @@ use crate::schema::*;
 /// parameters, lists after `?`, and leaving out empty fields.
 const REST_CAPABILITY: &str = "rest";
 
+/// Host capability for apps in several languages: an older Instancer would show only the first (A-68).
+const LANGUAGES_CAPABILITY: &str = "languages";
+
 /// Error returned when HIR cannot be lowered to IR.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum LowerError {
@@ -57,6 +60,7 @@ pub fn lower(
     let mut ctx = LowerCtx::new(&sema.hir, &sema.types, registry);
     ctx.build_index_maps();
 
+    let languages = ctx.lower_languages();
     let config = ctx.lower_configs();
     let types = ctx.lower_types();
     let enums = ctx.lower_enums();
@@ -77,9 +81,11 @@ pub fn lower(
             version: sema.hir.version.clone(),
             lang: sema.hir.lang,
             theme: sema.hir.theme.clone(),
+            language: sema.hir.language.clone(),
             start_station: start_station_id.into_raw(),
         },
         requires,
+        languages,
         config,
         types,
         enums,
@@ -111,6 +117,9 @@ struct LowerCtx<'a> {
     endpoint_coords: HashMap<EndpointId, (u32, u32)>,
     enum_by_name: HashMap<String, u32>,
 
+    /// Keys of the texts with values that have a translation.
+    translated: BTreeSet<String>,
+
     req_behaviors: BTreeSet<String>,
     req_caps: BTreeSet<String>,
 }
@@ -129,6 +138,7 @@ impl<'a> LowerCtx<'a> {
             station_handler_idx: HashMap::new(),
             endpoint_coords: HashMap::new(),
             enum_by_name: HashMap::new(),
+            translated: BTreeSet::new(),
             req_behaviors: BTreeSet::new(),
             req_caps: BTreeSet::new(),
         }
@@ -194,6 +204,38 @@ impl<'a> LowerCtx<'a> {
                 self.req_caps.insert(cap.clone());
             }
         }
+    }
+
+    fn lower_languages(&mut self) -> Vec<IrLanguage> {
+        if !self.hir.languages.is_empty() {
+            self.req_caps.insert(LANGUAGES_CAPABILITY.into());
+        }
+        let mut out = Vec::new();
+        for l in &self.hir.languages {
+            let mut texts = BTreeMap::new();
+            let mut templates = BTreeMap::new();
+            // One without a translation yet is shown as the app has it.
+            for t in l.texts.iter().filter(|t| !t.is_empty()) {
+                if t.values > 0 {
+                    let parts = t.parts.iter().map(|p| match p {
+                        TextPart::Lit(text) => IrTextPart::Lit { text: text.clone() },
+                        TextPart::Value(n) => IrTextPart::Value {
+                            index: *n as u32 - 1,
+                        },
+                    });
+                    self.translated.insert(t.key.clone());
+                    templates.insert(t.key.clone(), parts.collect());
+                } else if let [TextPart::Lit(text)] = t.parts.as_slice() {
+                    texts.insert(t.text.clone(), text.clone());
+                }
+            }
+            out.push(IrLanguage {
+                code: l.code.clone(),
+                texts,
+                templates,
+            });
+        }
+        out
     }
 
     fn lower_configs(&mut self) -> Vec<IrConfigField> {
@@ -1008,7 +1050,9 @@ impl<'a> LowerCtx<'a> {
     fn lower_expr(&mut self, eid: ExprId) -> IrExpr {
         match &self.hir.exprs[eid].kind {
             ExprKind::Literal(raw) => lower_scalar_literal(raw),
-            ExprKind::StringLit { raw, parts, .. } => {
+            ExprKind::StringLit {
+                raw, key, parts, ..
+            } => {
                 let has_interp = parts.iter().any(|p| matches!(p, StringPartHir::Expr(_)));
                 if !has_interp {
                     IrExpr::String { value: raw.clone() }
@@ -1025,6 +1069,7 @@ impl<'a> LowerCtx<'a> {
                                 },
                             })
                             .collect(),
+                        key: self.translated.get(key).cloned(),
                     }
                 }
             }

@@ -227,3 +227,15 @@ proptest! {
         prop_assert_eq!(once, twice);
     }
 }
+
+/// A-68: one text per line, comments stay, and an empty block stays on one line.
+#[test]
+fn languages_are_formatted_one_text_per_line() {
+    let src = "app \"A\" version \"0.1.0\" start Main\nlanguage   th{ \"Save\"=\"บันทึก\";\"Go\"   = \"ไป\" // later\n\n // ask\n\"No\"=\"\"}\nlanguage pt_BR {\n}\nstation Main {}\n";
+    let out = assert_fmt_properties("languages", src);
+    assert!(
+        out.contains("language th {\n  \"Save\" = \"บันทึก\"\n  \"Go\" = \"ไป\" // later\n\n  // ask\n  \"No\" = \"\"\n}\n"),
+        "{out}"
+    );
+    assert!(out.contains("language pt_BR {}\n"), "{out}");
+}

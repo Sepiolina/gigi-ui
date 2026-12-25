@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { MockResponseRule } from "@gembarq/mock-sim";
+  import { languageLabel } from "../model/languages.js";
   import { PREVIEW_KEYS, type PreviewCommand, type PreviewStatus } from "../preview/session.js";
 
   /**
@@ -105,6 +106,7 @@
 
   /** What this app can react to comes first; the rest is folded away (A-53). */
   const groups = $derived([
+    { id: "language", draw: languages, on: (status?.languages.length ?? 0) > 1 },
     { id: "scan", draw: scanner, on: !!status?.scanTargets.length },
     { id: "keys", draw: keys, on: !!status?.hotkeys.length },
     { id: "files", draw: filesGroup, on: !!(status?.dropZones.length || status?.watches.length || files.length) },
@@ -138,6 +140,17 @@
           {disabled}
           onchange={() => void send({ kind: "latency", ms: Number(latency) || 0 }, `Extra latency ${latency} ms`)}
         /> ms</label>
+    </div>
+  </div>
+{/snippet}
+
+{#snippet languages()}
+  <div class="sim-group">
+    <h4>Language</h4>
+    <div class="sim-row">
+      <select aria-label="Language" value={status?.language ?? ""} disabled={disabled || (status?.languages.length ?? 0) < 2} onchange={(e) => void send({ kind: "language", code: e.currentTarget.value }, `Shown in ${languageLabel(e.currentTarget.value)}`)}>
+        {#each status?.languages ?? [] as c (c)}<option value={c}>{languageLabel(c)}</option>{/each}
+      </select>
     </div>
   </div>
 {/snippet}

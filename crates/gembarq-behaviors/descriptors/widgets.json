@@ -37,7 +37,7 @@
       "container": true,
       "provides_row": false,
       "props": {
-        "title": { "ty": "String", "required": false, "doc": "Heading shown at the top of the panel." },
+        "title": { "ty": "String", "required": false, "shown": true, "doc": "Heading shown at the top of the panel." },
         "padding": { "ty": "Int", "required": false, "default": 16, "min": 0, "doc": "Space inside the edge, in pixels." }
       },
       "triggers": {}
@@ -58,7 +58,7 @@
       "container": true,
       "provides_row": false,
       "props": {
-        "title": { "ty": "String", "required": true, "doc": "Text on the tab." },
+        "title": { "ty": "String", "required": true, "shown": true, "doc": "Text on the tab." },
         "key": { "ty": "String", "required": false, "doc": "Name the Tabs active value uses for this tab." }
       },
       "triggers": {}
@@ -68,7 +68,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true, "doc": "The heading text. Use {braces} to show values." },
+        "text": { "ty": "String", "required": true, "shown": true, "doc": "The heading text. Use {braces} to show values." },
         "level": { "ty": "Int", "required": false, "default": 1, "min": 1, "doc": "Size: 1 is the largest." },
         "align": { "ty": "String", "required": false, "values": ["left", "center", "right"], "doc": "Where the text sits: \"left\", \"center\" or \"right\"." }
       },
@@ -79,7 +79,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true, "doc": "The text. Use {braces} to show values." },
+        "text": { "ty": "String", "required": true, "shown": true, "doc": "The text. Use {braces} to show values." },
         "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." },
         "muted": { "ty": "Bool", "required": false, "default": false, "doc": "Shows the text in a softer colour." },
         "align": { "ty": "String", "required": false, "values": ["left", "center", "right"], "doc": "Where the text sits: \"left\", \"center\" or \"right\"." }
@@ -91,7 +91,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true, "doc": "The message. Pair it with tone for colour." },
+        "text": { "ty": "String", "required": true, "shown": true, "doc": "The message. Pair it with tone for colour." },
         "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." }
       },
       "triggers": {}
@@ -101,7 +101,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true, "doc": "Short label, such as a status." }
+        "text": { "ty": "String", "required": true, "shown": true, "doc": "Short label, such as a status." }
       },
       "triggers": {}
     },
@@ -111,7 +111,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true, "doc": "Label on the button." },
+        "text": { "ty": "String", "required": true, "shown": true, "doc": "Label on the button." },
         "variant": { "ty": "Variant", "required": false, "doc": "Look: Variant.Primary for the main action, Variant.Danger for risky ones, or Secondary and Ghost." },
         "size": { "ty": "Size", "required": false, "doc": "How big the button is. Size.Large and Size.Giant are easy to hit with gloves." },
         "busy": { "ty": "Bool", "required": false, "default": false, "doc": "Shows a spinner and blocks clicks while true." }
@@ -126,15 +126,15 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false, "doc": "Label above the field." },
-        "placeholder": { "ty": "String", "required": false, "doc": "Grey hint inside the empty field." },
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Label above the field." },
+        "placeholder": { "ty": "String", "required": false, "shown": true, "doc": "Grey hint inside the empty field." },
         "bind": { "ty": "String", "required": false, "writes": true, "doc": "The state field the input reads and writes, such as local.badge." },
         "autofocus": { "ty": "Bool", "required": false, "default": false, "doc": "Puts the cursor here when the screen opens." },
         "readonly": { "ty": "Bool", "required": false, "default": false, "doc": "Shows the value without letting the operator change it." },
         "pattern": { "ty": "String", "required": false, "doc": "Format the value must match (a regular expression). Write literal braces as {{ }}." },
         "max_length": { "ty": "Int", "required": false, "min": 1, "doc": "Most characters the operator can type." },
         "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on as soon as the value matches the pattern." },
-        "hint": { "ty": "String", "required": false, "doc": "Help text under the field." },
+        "hint": { "ty": "String", "required": false, "shown": true, "doc": "Help text under the field." },
         "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the value when an earlier step changes." }
       },
       "triggers": {
@@ -148,12 +148,12 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false, "doc": "Label above the field." },
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Label above the field." },
         "bind": { "ty": "Float", "required": false, "writes": true, "doc": "The state field the input reads and writes." },
         "min": { "ty": "Float", "required": false, "doc": "Smallest value allowed." },
         "max": { "ty": "Float", "required": false, "doc": "Largest value allowed." },
         "step": { "ty": "Float", "required": false, "doc": "Amount the arrows add or take away." },
-        "hint": { "ty": "String", "required": false, "doc": "Help text under the field." },
+        "hint": { "ty": "String", "required": false, "shown": true, "doc": "Help text under the field." },
         "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the value when an earlier step changes." }
       },
       "triggers": {
@@ -167,9 +167,9 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false, "doc": "Label above the list." },
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Label above the list." },
         "bind": { "ty": "String", "required": false, "writes": true, "doc": "The state field that holds the chosen option." },
-        "options": { "ty": "List<String>", "required": true, "doc": "The choices, such as [\"L01\", \"L02\"]." },
+        "options": { "ty": "List<String>", "required": true, "shown": true, "doc": "The choices, such as [\"L01\", \"L02\"]." },
         "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on as soon as an option is picked." },
         "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the choice when an earlier step changes." }
       },
@@ -183,7 +183,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false, "doc": "Label beside the switch." },
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Label beside the switch." },
         "bind": { "ty": "Bool", "required": false, "writes": true, "doc": "The Bool state field the switch reads and writes." },
         "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on when switched." },
         "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the value when an earlier step changes." }
@@ -213,8 +213,8 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "title": { "ty": "String", "required": true, "doc": "Column heading." },
-        "value": { "ty": "String", "required": true, "doc": "What the cell shows, using row: row.serial or \"{row.qty} pcs\"." },
+        "title": { "ty": "String", "required": true, "shown": true, "doc": "Column heading." },
+        "value": { "ty": "String", "required": true, "shown": true, "doc": "What the cell shows, using row: row.serial or \"{row.qty} pcs\"." },
         "width": { "ty": "Int", "required": false, "min": 1, "doc": "Width in pixels; leave it out to share the rest." },
         "align": { "ty": "String", "required": false, "values": ["left", "center", "right"], "doc": "\"left\", \"center\" or \"right\" (numbers read best right-aligned)." }
       },
@@ -243,7 +243,7 @@
       "provides_row": false,
       "props": {
         "accept": { "ty": "List<String>", "required": false, "doc": "File types it takes, such as [\".csv\", \".xlsx\"]." },
-        "hint": { "ty": "String", "required": false, "doc": "Text shown inside the drop area." },
+        "hint": { "ty": "String", "required": false, "shown": true, "doc": "Text shown inside the drop area." },
         "multiple": { "ty": "Bool", "required": false, "default": true, "doc": "Takes several files at once." }
       },
       "triggers": {
@@ -257,14 +257,24 @@
       "provides_row": false,
       "host_capabilities": ["files", "dialog"],
       "props": {
-        "label": { "ty": "String", "required": false, "doc": "Text shown with the field." },
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Text shown with the field." },
         "bind": { "ty": "File?", "required": false, "writes": true, "doc": "Where the picked file goes, such as local.report. Its type is File?." },
         "accept": { "ty": "List<String>", "required": false, "doc": "File types it takes, such as [\".csv\", \".xlsx\"]." },
-        "placeholder": { "ty": "String", "required": false, "doc": "Text shown while no file is picked." }
+        "placeholder": { "ty": "String", "required": false, "shown": true, "doc": "Text shown while no file is picked." }
       },
       "triggers": {
         "picked": { "binders": [{ "name": "file", "ty": "File" }] }
       }
+    },
+    {
+      "kind": "LanguagePicker",
+      "noun": { "word": "language picker" },
+      "container": false,
+      "provides_row": false,
+      "props": {
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Text shown with the buttons." }
+      },
+      "triggers": {}
     },
     {
       "kind": "FolderField",
@@ -272,7 +282,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "label": { "ty": "String", "required": false, "doc": "Text shown with the field." },
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Text shown with the field." },
         "folder": { "ty": "Behavior<Folder>", "required": true, "doc": "The Folder it is for, by its name in behaviors." }
       },
       "triggers": {}
@@ -288,7 +298,7 @@
         "checked": { "ty": "List<File>", "required": false, "writes": true, "doc": "Adds boxes to tick several files, such as local.files. Its type is List<File>." },
         "choose": { "ty": "Bool", "required": false, "default": false, "doc": "Lets the operator point at another folder. A button brings the usual one back." },
         "search": { "ty": "Bool", "required": false, "default": true, "doc": "Shows a box to search by name, and buttons for today and the last 7 days." },
-        "empty": { "ty": "String", "required": false, "doc": "Text shown when there are no files." },
+        "empty": { "ty": "String", "required": false, "shown": true, "doc": "Text shown when there are no files." },
         "fill": { "ty": "Bool", "required": false, "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it." },
         "size": { "ty": "Size", "required": false, "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it." },
         "height": { "ty": "Int", "required": false, "min": 1, "doc": "A fixed height in pixels. It is used instead of fill and size." }
@@ -321,7 +331,7 @@
       "props": {
         "value": { "ty": "Float", "required": true, "doc": "How far along it is." },
         "max": { "ty": "Float", "required": false, "default": 100.0, "doc": "The value that means done." },
-        "label": { "ty": "String", "required": false, "doc": "Text shown with the bar." }
+        "label": { "ty": "String", "required": false, "shown": true, "doc": "Text shown with the bar." }
       },
       "triggers": {}
     },
@@ -330,7 +340,7 @@
       "container": false,
       "provides_row": false,
       "props": {
-        "items": { "ty": "List<{ label: String, value: String }>", "required": true, "doc": "Rows of { label, value } shown as a two-column list." }
+        "items": { "ty": "List<{ label: String, value: String }>", "required": true, "shown": true, "doc": "Rows of { label, value } shown as a two-column list." }
       },
       "triggers": {}
     },
@@ -340,7 +350,7 @@
       "provides_row": false,
       "props": {
         "src": { "ty": "String", "required": true, "doc": "File name of the picture in the app's assets folder, such as \"parts/a100.png\"." },
-        "alt": { "ty": "String", "required": false, "doc": "Text read out when the picture cannot be seen." },
+        "alt": { "ty": "String", "required": false, "shown": true, "doc": "Text read out when the picture cannot be seen." },
         "fill": { "ty": "Bool", "required": false, "doc": "Takes what is left of the window, on every screen. Pieces that fill below each other share it." },
         "size": { "ty": "Size", "required": false, "doc": "Height as a share of the window: Size.Small is a third, Size.Medium half, Size.Large three quarters, Size.Giant all of it." },
         "height": { "ty": "Int", "required": false, "min": 1, "doc": "A fixed height in pixels. It is used instead of fill and size. Without any of them the picture has its own height." }

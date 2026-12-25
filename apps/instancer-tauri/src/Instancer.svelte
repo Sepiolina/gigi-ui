@@ -12,7 +12,7 @@
   } from "@gembarq/host-bridge";
   import { UNKNOWN_WINDOW } from "@gembarq/host-bridge";
   import type { IrApp } from "@gembarq/ir-types";
-  import { GembarqRuntime, parseLogLevels } from "@gembarq/runtime-core";
+  import { GembarqRuntime, parseLogLevels, type BuiltinText } from "@gembarq/runtime-core";
   import { DomKeyEventSource, FileDropZoneRegistry, windowDrag } from "@gembarq/runtime-svelte";
   import { GembarqApp, WindowButtons } from "@gembarq/runtime-svelte/svelte";
   import {
@@ -51,7 +51,16 @@
 
   let view = $state<View>({ kind: "booting" });
   let pendingUpdate = $state<string | null>(null);
-  let notice = $state<string | null>(null);
+  let cached = $state(false);
+  /** The language of the app (A-68), for the texts around it. */
+  let language = $state("en");
+  /** What an operator picked, which an update of the package must not undo. */
+  let picked: string | undefined;
+  const say = (text: BuiltinText, ...values: string[]): string => {
+    void language;
+    // Before an app runs there is no language yet, and administrators read these screens.
+    return view.kind === "running" ? view.runtime.say(text, ...values) : text;
+  };
   let win = $state.raw<WindowState>(UNKNOWN_WINDOW);
   $effect(() => frame?.watch((s) => (win = s)));
   /** Kiosk mode fills the screen: there is no window to move or close. */
@@ -83,12 +92,18 @@
       config,
       keySource: new DomKeyEventSource(),
       logLevels: parseLogLevels(res.info.logLevels),
+      ...(res.info.language !== undefined ? { language: res.info.language } : {}),
+    });
+    if (picked !== undefined) runtime.setLanguage(picked);
+    const first = (language = runtime.language);
+    runtime.onFlush(() => {
+      if (runtime.language !== first) picked = runtime.language;
+      else if (picked !== undefined) picked = first;
+      language = runtime.language;
     });
     runtime.start();
     view = { kind: "running", info: res.info, runtime };
-    notice = res.info.package.cacheReason
-      ? "Package source unreachable: running the last cached package."
-      : null;
+    cached = res.info.package.cacheReason !== undefined;
     host
       .pkgStatus((u) => {
         if (u.kind === "update_available") {
@@ -153,11 +168,11 @@
       {#if view.kind === "running"}
         <span class="app-name">{(view.info.ir as IrApp).app.name}</span>
         <span class="app-version">{(view.info.ir as IrApp).app.version}</span>
-        <span class="pc" title="This PC">{view.info.instancerId}</span>
+        <span class="pc" title={say("This PC")}>{view.info.instancerId}</span>
       {:else}
         <span class="app-name">Gembarq Instancer</span>
       {/if}
-      <WindowButtons {frame} state={win} />
+      <WindowButtons {frame} state={win} {say} />
     </header>
   {/if}
   <!-- The app stays inside this box, its popups too: it can never cover the title bar. -->
@@ -188,10 +203,10 @@
           {dropRegistry}
           zoom={view.info.zoom / 100}
         />
-        {#if notice || pendingUpdate}
+        {#if cached || pendingUpdate}
           <div class="instancer-bar" role="status" data-testid="instancer-bar">
-            {#if notice}<span>{notice}</span>{/if}
-            {#if pendingUpdate}<span>Update {pendingUpdate} will be applied when the app is idle.</span>{/if}
+            {#if cached}<span>{say("Package source unreachable: running the last cached package.")}</span>{/if}
+            {#if pendingUpdate}<span>{say("Update {1} will be applied when the app is idle.", pendingUpdate)}</span>{/if}
           </div>
         {/if}
       {/if}

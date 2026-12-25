@@ -22,6 +22,7 @@
     asText,
     enumVariantLower,
     inputModeForPattern,
+    speaker,
     spanStyleVars,
   } from "../widget-utils.js";
   import { windowShare, type HeightRule } from "../fill-window.js";
@@ -33,6 +34,7 @@
   import FileViewWidget from "./FileViewWidget.svelte";
   import FolderBar from "./FolderBar.svelte";
   import LogViewWidget from "./LogViewWidget.svelte";
+  import LanguagePickerWidget from "./LanguagePickerWidget.svelte";
   import PdfViewWidget from "./PdfViewWidget.svelte";
   import PictureWidget from "./PictureWidget.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
@@ -52,6 +54,15 @@
     const expr = widget.props[name];
     return expr ? runtime.evalPureExpr(expr) : undefined;
   }
+
+  /** A setting that the operator reads, in the language of the screen (A-68). */
+  function evalText(name: string): RuntimeValue | undefined {
+    void rev;
+    const expr = widget.props[name];
+    return expr ? runtime.evalText(expr) : undefined;
+  }
+
+  const say = speaker(() => runtime, () => rev);
 
   let visible = $derived(asBool(evalProp("visible"), true));
   let enabled = $derived(asBool(evalProp("enabled"), true));
@@ -76,13 +87,15 @@
   let pickedTab = $state<number | null>(null);
   let tabs = $derived.by(() => {
     void rev;
-    const shown = (tab: IrWidget, prop: string) =>
+    const value = (tab: IrWidget, prop: string) =>
       tab.props[prop] ? asText(runtime.evalPureExpr(tab.props[prop])) : "";
     return widget.children
       .filter((c) => c.kind === "Tab")
       .map((tab, idx) => {
-        const title = shown(tab, "title") || `Tab ${idx + 1}`;
-        return { tab, title, key: shown(tab, "key") || title };
+        const title = tab.props["title"] ? asText(runtime.evalText(tab.props["title"])) : "";
+        // The app keeps the title as it is written, whatever language is shown.
+        const key = value(tab, "key") || value(tab, "title") || `Tab ${idx + 1}`;
+        return { tab, title: title || say("Tab {1}", idx + 1), key };
       });
   });
   let activeTab = $derived.by(() => {
@@ -185,10 +198,10 @@
   }
 
   function hintText(hint: string): string {
-    if (invalid) return hint || "This value does not match the expected format";
+    if (invalid) return hint || say("This value does not match the expected format");
     if (flow?.state === "active") {
       if (hint) return hint;
-      return flow.autoAdvance ? "Moves on when the value is complete" : "Press Enter to continue";
+      return flow.autoAdvance ? say("Moves on when the value is complete") : say("Press Enter to continue");
     }
     return flow ? "" : hint;
   }
@@ -238,7 +251,7 @@
         {#if flow.state === "done"}✓{:else}{#if flow.state === "locked"}<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>{/if}{flow.index + 1}{/if}
       </span>
       {label}
-      <span class="gembarq-sr-only">, step {flow.index + 1} of {flow.count}{flow.state === "locked" ? ", locked" : flow.state === "done" ? ", done" : ""}</span>
+      <span class="gembarq-sr-only">, {say("step {1} of {2}", flow.index + 1, flow.count)}{flow.state === "locked" ? `, ${say("locked")}` : flow.state === "done" ? `, ${say("done")}` : ""}</span>
     </span>
   {:else if label}
     <span class="gembarq-field-label">{label}</span>
@@ -293,7 +306,7 @@
       </div>
 
     {:else if widget.kind === "Panel"}
-      {@const title = asText(evalProp("title"), "")}
+      {@const title = asText(evalText("title"), "")}
       {@const padding = asNumber(evalProp("padding"), 16)}
       <section class="gembarq-panel" data-tone={toneSet} style={`--gembarq-padding:${padding}px;`}>
         {#if title}
@@ -340,7 +353,7 @@
       {/each}
 
     {:else if widget.kind === "Heading"}
-      {@const text = asText(evalProp("text"), "")}
+      {@const text = asText(evalText("text"), "")}
       {@const align = asText(evalProp("align"), "") || undefined}
       {@const level = Math.min(6, Math.max(1, Math.round(asNumber(evalProp("level"), 1))))}
       {#if level === 1}
@@ -352,24 +365,24 @@
       {/if}
 
     {:else if widget.kind === "Text"}
-      {@const text = asText(evalProp("text"), "")}
+      {@const text = asText(evalText("text"), "")}
       {@const muted = asBool(evalProp("muted"), false)}
       {@const size = enumVariantLower(evalProp("size"), "md")}
       <p class="gembarq-text" data-tone={toneSet} data-align={asText(evalProp("align"), "") || undefined} data-muted={muted} data-size={size}>{text}</p>
 
     {:else if widget.kind === "StatusBanner"}
-      {@const text = asText(evalProp("text"), "")}
+      {@const text = asText(evalText("text"), "")}
       {@const size = enumVariantLower(evalProp("size"), "md")}
       <div class="gembarq-banner" data-tone={tone} data-size={size} role="status">
         {text}
       </div>
 
     {:else if widget.kind === "Badge"}
-      {@const text = asText(evalProp("text"), "")}
+      {@const text = asText(evalText("text"), "")}
       <span class="gembarq-badge" data-tone={tone}>{text}</span>
 
     {:else if widget.kind === "Button"}
-      {@const text = asText(evalProp("text"), "")}
+      {@const text = asText(evalText("text"), "")}
       {@const variant = enumVariantLower(evalProp("variant"), "secondary")}
       {@const busy = asBool(evalProp("busy"), false)}
       <button
@@ -397,13 +410,13 @@
       </button>
 
     {:else if widget.kind === "TextInput"}
-      {@const label = asText(evalProp("label"), "")}
-      {@const placeholder = asText(evalProp("placeholder"), "")}
+      {@const label = asText(evalText("label"), "")}
+      {@const placeholder = asText(evalText("placeholder"), "")}
       {@const readonly = asBool(evalProp("readonly"), false)}
       {@const val = asText(readBound("bind"), "")}
       {@const pattern = asText(evalProp("pattern"), "")}
       {@const maxLen = evalProp("max_length")}
-      {@const hint = asText(evalProp("hint"), "")}
+      {@const hint = asText(evalText("hint"), "")}
       <label class="gembarq-field" data-flow={flowState ?? undefined} data-invalid={invalid ? "true" : undefined}>
         {@render fieldLabel(label)}
         <input
@@ -443,12 +456,12 @@
       </label>
 
     {:else if widget.kind === "NumberInput"}
-      {@const label = asText(evalProp("label"), "")}
+      {@const label = asText(evalText("label"), "")}
       {@const min = evalProp("min")}
       {@const max = evalProp("max")}
       {@const step = evalProp("step")}
       {@const val = asNumber(readBound("bind"), 0)}
-      {@const hint = asText(evalProp("hint"), "")}
+      {@const hint = asText(evalText("hint"), "")}
       <label class="gembarq-field" data-flow={flowState ?? undefined} data-invalid={invalid ? "true" : undefined}>
         {@render fieldLabel(label)}
         <input
@@ -485,7 +498,7 @@
       </label>
 
     {:else if widget.kind === "Select"}
-      {@const label = asText(evalProp("label"), "")}
+      {@const label = asText(evalText("label"), "")}
       {@const rawOpts = evalProp("options")}
       {@const options = Array.isArray(rawOpts) ? rawOpts.map((o) => asText(o)) : []}
       {@const val = asText(readBound("bind"), options[0] ?? "")}
@@ -513,14 +526,14 @@
           }}
         >
           {#each options as opt (opt)}
-            <option value={opt}>{opt}</option>
+            <option value={opt}>{(void rev, runtime.translate(opt))}</option>
           {/each}
         </select>
         {@render fieldHint("")}
       </label>
 
     {:else if widget.kind === "Toggle"}
-      {@const label = asText(evalProp("label"), "")}
+      {@const label = asText(evalText("label"), "")}
       {@const checked = asBool(readBound("bind"), false)}
       <label
         class="gembarq-toggle"
@@ -566,17 +579,17 @@
       <FileFieldWidget {widget} {runtime} {rev} {designMode} {enabled} />
 
     {:else if widget.kind === "FolderField"}
-      {@const label = asText(evalProp("label"), "")}
+      {@const label = asText(evalText("label"), "")}
       {@const folder = (void rev, runtime.folder(widget.props["folder"]))}
       {@const view = (void rev, folder?.view() ?? null)}
       <div class="gembarq-field">
         {#if label}<span class="gembarq-field-label">{label}</span>{/if}
-        <FolderBar {folder} {view} choose {designMode} disabled={designMode || !enabled} />
+        <FolderBar {folder} {view} {say} choose {designMode} disabled={designMode || !enabled} />
         {#if view?.problem}<span class="gembarq-field-hint" data-tone="danger">{sentence(view.problem)}</span>{/if}
       </div>
 
     {:else if widget.kind === "FileDropZone"}
-      {@const hint = asText(evalProp("hint"), "Drop files here")}
+      {@const hint = asText(evalText("hint"), "") || say("Drop files here")}
       <div
         bind:this={dropZoneEl}
         class="gembarq-dropzone"
@@ -598,7 +611,7 @@
     {:else if widget.kind === "ProgressBar"}
       {@const value = asNumber(evalProp("value"), 0)}
       {@const max = Math.max(1, asNumber(evalProp("max"), 100))}
-      {@const label = asText(evalProp("label"), "")}
+      {@const label = asText(evalText("label"), "")}
       {@const pct = Math.min(100, Math.max(0, (value / max) * 100))}
       <div class="gembarq-field">
         {#if label}<span class="gembarq-field-label">{label}</span>{/if}
@@ -614,7 +627,7 @@
       </div>
 
     {:else if widget.kind === "KeyValue"}
-      {@const rawItems = evalProp("items")}
+      {@const rawItems = evalText("items")}
       {@const items = Array.isArray(rawItems) ? rawItems : []}
       <dl class="gembarq-kv" data-tone={toneSet} style="margin:0;">
         {#each items as item, idx (idx)}
@@ -627,10 +640,13 @@
         {/each}
       </dl>
 
+    {:else if widget.kind === "LanguagePicker"}
+      <LanguagePickerWidget {runtime} {rev} {designMode} disabled={!enabled} label={asText(evalText("label"), "")} />
+
     {:else if widget.kind === "Image"}
       {@const src = asText(evalProp("src"), "")}
-      {@const alt = asText(evalProp("alt"), "")}
-      <PictureWidget {src} {alt} height={fixedHeight} rule={heightRule} {runtime} />
+      {@const alt = asText(evalText("alt"), "")}
+      <PictureWidget {src} {alt} height={fixedHeight} rule={heightRule} {runtime} {say} />
 
     {:else if widget.kind === "PdfView"}
       <PdfViewWidget {widget} {runtime} {rev} {designMode} {enabled} write={writeBound} read={readBound} />

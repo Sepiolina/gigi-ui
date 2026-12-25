@@ -72,6 +72,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
         ("examples/log_files.gembarq", 1),
         ("examples/report_reader.gembarq", 1),
         ("examples/rest_orders.gembarq", 3),
+        ("examples/count_boxes.gembarq", 1),
         ("examples/work_instructions/work_instructions.gembarq", 1),
     ] {
         let src = fs::read_to_string(repo_root().join(rel))
@@ -454,4 +455,22 @@ fn fixture_pass_pdf_view() {
 #[test]
 fn fixture_fail_pdf_view_file_is_not_a_name() {
     run_sema_fixture("fail_e2001_pdf_file", &[DiagnosticCode::E2001]);
+}
+
+#[test]
+fn fixture_pass_languages() {
+    run_sema_fixture("pass_languages", &[]);
+}
+
+#[test]
+fn fixture_fail_e2058_languages() {
+    run_sema_fixture("fail_e2058_languages", &[DiagnosticCode::E2058]);
+}
+
+#[test]
+fn fixture_warn_w2059_w2060_languages() {
+    run_sema_fixture(
+        "warn_w205x_languages",
+        &[DiagnosticCode::W2059, DiagnosticCode::W2060],
+    );
 }

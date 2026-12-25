@@ -56,6 +56,9 @@ pub struct PropDescriptor {
     /// Largest number that makes sense; milliseconds for a `Duration` (W2054).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max: Option<i64>,
+    /// Operators read this text, so it can be translated (A-68).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shown: bool,
     /// One-line help Studio shows next to the setting (A-33). Not used by the compiler.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
@@ -71,6 +74,9 @@ pub struct ParamDescriptor {
     /// May be left out of a call (A-54). Only the last arguments of an action can be.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub optional: bool,
+    /// Operators read this text, so it can be translated (A-68).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub shown: bool,
 }
 
 /// Trigger descriptor for a behavior or widget.

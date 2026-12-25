@@ -19,6 +19,7 @@
   import NewProjectDialog from "./NewProjectDialog.svelte";
   import ScreenTemplatesDialog from "./ScreenTemplatesDialog.svelte";
   import PatternDialog from "./PatternDialog.svelte";
+  import LanguagesDialog from "./LanguagesDialog.svelte";
   import ShortcutsDialog from "./ShortcutsDialog.svelte";
   import AboutDialog from "./AboutDialog.svelte";
   import GuidePanel from "./GuidePanel.svelte";
@@ -553,6 +554,7 @@
       canvasStation = station;
       void openPieceEvent(w);
     },
+    translate: (find) => (translating = { find }),
     copyPiece: (w, station) => void duplicatePiece(w, station),
     add: startAdd,
     addScreen: () => (templatesOpen = true),
@@ -1143,6 +1145,9 @@
   let templatesOpen = $state(false);
   let shortcutsOpen = $state(false);
   let patternOpen = $state(false);
+  /** The Languages window (A-68), and the language it showed last. */
+  let translating = $state.raw<{ readonly find: string } | null>(null);
+  let translatedInto = $state<string | null>(null);
 
   // --- Help, guides and signing setup (A-34) ---
   let helpOpen = $state(false);
@@ -1371,6 +1376,9 @@
       case "pattern":
         patternOpen = true;
         break;
+      case "languages":
+        if (needDoc()) translating = { find: "" };
+        break;
       case "shortcuts":
         shortcutsOpen = true;
         break;
@@ -1515,6 +1523,7 @@
     onOpenRecent={(r) => void openRecent(r)}
     onSave={() => void save()}
     onSaveAs={() => void saveAs()}
+    onLanguages={() => (translating = { find: "" })}
     onDocs={store && host.writeDocs ? () => void exportDocs() : undefined}
     onFormat={() => void format()}
     onUndo={() => store?.undo()}
@@ -1657,6 +1666,7 @@
                 onAddScreen={() => (templatesOpen = true)}
                 onFill={(t) => void fillBlank(t)}
                 onEvent={(w) => void openPieceEvent(w)}
+                onTranslate={(find) => (translating = { find })}
                 onCopy={(w) => void duplicatePiece(w, shownStation)}
                 onMenu={(m) => (menuOpen = m)}
                 onReveal={revealFromDiagram}
@@ -1826,6 +1836,7 @@
             onCancelAdd={() => (adding = null)}
             onConnect={(target) => (connecting = { target })}
             onTool={openTool}
+            onLanguages={() => (translating = { find: "" })}
             {canTest}
             onSelect={pick}
           />{/if}
@@ -1902,6 +1913,21 @@
   {/if}
   {#if patternOpen}
     <PatternDialog onClose={() => (patternOpen = false)} />
+  {/if}
+  {#if translating && view}
+    <LanguagesDialog
+      {view}
+      {readOnly}
+      find={translating.find}
+      language={translatedInto}
+      onLanguage={(c) => (translatedInto = c)}
+      run={async (cmd) => {
+        const err = await run(cmd);
+        await store?.settled();
+        return err;
+      }}
+      onClose={() => (translating = null)}
+    />
   {/if}
   {#if shortcutsOpen}
     <ShortcutsDialog onClose={() => (shortcutsOpen = false)} />

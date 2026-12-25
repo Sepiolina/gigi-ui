@@ -32,6 +32,8 @@ pub struct InstancerConfig {
     pub instancer_id: String,
     /// Fullscreen kiosk mode (used by the Tauri shell).
     pub kiosk: bool,
+    /// Language of the operators on this PC, such as `th` (A-68); the app's own when not set.
+    pub language: Option<String>,
     /// How large the program's window opens when it is not a kiosk.
     pub window: WindowConfig,
     /// Where the package comes from.
@@ -197,6 +199,15 @@ impl WindowConfig {
     }
 }
 
+/// Whether `code` looks like `th`, `pt-BR` or `zh_Hant_TW`.
+fn is_language(code: &str) -> bool {
+    let mut parts = code.split(['-', '_']);
+    parts
+        .next()
+        .is_some_and(|p| (2..=3).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphabetic()))
+        && parts.all(|p| (2..=8).contains(&p.len()) && p.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
 impl Default for WindowConfig {
     fn default() -> Self {
         Self {
@@ -223,6 +234,7 @@ struct RawConfig {
     instancer_id: String,
     #[serde(default)]
     kiosk: bool,
+    language: Option<String>,
     #[serde(default)]
     window: WindowConfig,
     package: RawPackage,
@@ -398,6 +410,11 @@ impl InstancerConfig {
         if raw.instancer_id.trim().is_empty() {
             return Err(ConfigError("`instancer_id` must not be empty".into()));
         }
+        if let Some(l) = raw.language.as_deref().filter(|l| !is_language(l)) {
+            return Err(ConfigError(format!(
+                "language = \"{l}\" is not the code of a language: use one such as \"th\", \"en\" or \"pt-BR\""
+            )));
+        }
 
         let pkg = raw.package;
         let poll = non_empty(pkg.poll)
@@ -526,6 +543,7 @@ impl InstancerConfig {
         Ok(Self {
             instancer_id: raw.instancer_id,
             kiosk: raw.kiosk,
+            language: raw.language,
             window: raw.window.check()?,
             package,
             trust,
@@ -704,6 +722,23 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
         assert_eq!(with("[window]\nzoom = 125").unwrap().window.zoom, 125);
         let err = with("[window]\nzoom = 1").unwrap_err().to_string();
         assert!(err.contains("a percentage from 50 to 300"), "{err}");
+    }
+
+    #[test]
+    fn language_is_optional_and_a_code() {
+        let base = Path::new("/etc/gembarq");
+        let with = |line: &str| InstancerConfig::parse(&format!("{line}\n{RFC_EXAMPLE}"), base);
+        assert_eq!(with("").unwrap().language, None);
+        for code in ["th", "pt-BR", "zh_Hant_TW"] {
+            let c = with(&format!("language = \"{code}\"")).unwrap();
+            assert_eq!(c.language.as_deref(), Some(code));
+        }
+        for bad in ["", "Thai", "t", "th-"] {
+            let err = with(&format!("language = \"{bad}\""))
+                .unwrap_err()
+                .to_string();
+            assert!(err.contains("not the code of a language"), "{err}");
+        }
     }
 
     #[test]

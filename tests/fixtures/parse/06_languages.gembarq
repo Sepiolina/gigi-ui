@@ -1,0 +1,10 @@
+app "Languages" version "0.1.0" start Main
+language th {
+  "Save" = "บันทึก"
+  "{1} of {2}" = "{2} / {1}"
+}
+language pt_BR { "Save" = "Salvar"; "Go" "Ir" }
+station Main {
+  // Still a name like any other.
+  local { language: String = "" }
+}

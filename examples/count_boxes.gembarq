@@ -1,0 +1,131 @@
+// One app for operators who read different languages (Amendment A-68).
+//
+// The app is written in English. `language th` has its Thai texts, with `{1}`, `{2}` for the
+// values. Operators pick their language with the buttons at the top, and `language = "th"` in
+// `instancer.toml` sets the first one of a client PC. What the app keeps and sends stays the same
+// in every language: the reason below is always kept as "Box damaged".
+app "Count Boxes" version "0.1.0" start Counting {
+  lang = 1
+  language = "en"
+}
+
+config {
+  line: String = "L-01"
+}
+
+station Counting {
+  title = "Count boxes"
+
+  local {
+    good: Int = 0
+    held: Int = 0
+    goal: Int = 40
+    reason: String = "Box damaged"
+    last: String = "Ready for the first box"
+  }
+
+  layout {
+    Grid(cols: 12, gap: 16, padding: 24) {
+      Heading(text: "Line {config.line}", span: { sm: 12, lg: 7 })
+      LanguagePicker(span: { sm: 12, lg: 5 })
+      StatusBanner(
+        text: local.last,
+        tone: if local.held > 0 then Tone.Warn else Tone.Neutral,
+        size: Size.Large,
+        span: 12,
+      )
+      ProgressBar(
+        value: local.good,
+        max: local.goal,
+        label: "{local.good} of {local.goal} boxes",
+        span: 12,
+      )
+      Button#count_good(
+        text: "Count a good box",
+        variant: Variant.Primary,
+        size: Size.Large,
+        span: { sm: 12, lg: 6 },
+      )
+      Button#undo(
+        text: "Take one back",
+        enabled: local.good > 0,
+        size: Size.Large,
+        span: { sm: 12, lg: 6 },
+      )
+      Select#why(
+        label: "What is wrong with the box?",
+        options: ["Box damaged", "Wrong label", "Too light"],
+        bind: local.reason,
+        span: { sm: 12, lg: 6 },
+      )
+      Button#hold(
+        text: "Hold this box",
+        variant: Variant.Danger,
+        span: { sm: 12, lg: 6 },
+      )
+      KeyValue(
+        items: [
+          { label: "Good", value: "{local.good}" },
+          { label: "On hold", value: "{local.held}" },
+        ],
+        span: 12,
+      )
+    }
+  }
+
+  events {
+    on count_good.click {
+      set local.good += 1
+      set local.last = "The box is counted"
+      when local.good == local.goal {
+        toast.success("All {local.goal} boxes are done")
+      }
+    }
+
+    on undo.click {
+      set local.good -= 1
+      set local.last = "One box was taken back"
+    }
+
+    on hold.click drop_if_busy {
+      match await alert.ask(
+        "Hold this box?",
+        "{local.reason}. Put it on the red pallet.",
+        ["Hold it", "Go back"],
+        Tone.Warn
+      ) {
+        "Hold it" => {
+          set local.held += 1
+          set local.last = "A box is on hold"
+          log.info("Box on hold: {local.reason}")
+          reset local.reason
+        }
+        "Go back" => stop
+      }
+    }
+  }
+}
+
+language th {
+  "Count boxes" = "นับกล่อง"
+  "Line {1}" = "สายการผลิต {1}"
+  "{1} of {2} boxes" = "{1} จาก {2} กล่อง"
+  "Count a good box" = "นับกล่องที่ดี"
+  "Take one back" = "ลดหนึ่งกล่อง"
+  "What is wrong with the box?" = "กล่องมีปัญหาอะไร"
+  "Box damaged" = "กล่องเสียหาย"
+  "Wrong label" = "ฉลากผิด"
+  "Too light" = "เบาเกินไป"
+  "Hold this box" = "กักกล่องนี้"
+  "Good" = "ดี"
+  "On hold" = "กักไว้"
+  "Ready for the first box" = "พร้อมสำหรับกล่องแรก"
+  "The box is counted" = "นับกล่องแล้ว"
+  "One box was taken back" = "ลดไปหนึ่งกล่องแล้ว"
+  "All {1} boxes are done" = "ครบ {1} กล่องแล้ว"
+  "Hold this box?" = "กักกล่องนี้ใช่ไหม"
+  "{1}. Put it on the red pallet." = "{1} วางกล่องบนพาเลทสีแดง"
+  "Hold it" = "กักไว้"
+  "Go back" = "ย้อนกลับ"
+  "A box is on hold" = "กักกล่องไว้หนึ่งกล่อง"
+}
