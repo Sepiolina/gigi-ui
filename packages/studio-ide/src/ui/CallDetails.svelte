@@ -32,12 +32,13 @@
   </div>
   <div class="call-part">
     <h4>{tr("Came back")}</h4>
-    <p>{#if typeof call.status === "number"}<code>{call.status}</code> {/if}{statusWords(call.status)}{call.tries > 1 ? tr(" · after {1} tries", call.tries) : ""}</p>
+    <p>{#if call.noCase}{tr("No answer")}{:else}{#if typeof call.status === "number"}<code>{call.status}</code> {/if}{statusWords(call.status)}{/if}{call.tries > 1 ? tr(" · after {1} tries", call.tries) : ""}</p>
     {#if call.live}<p class="muted">{tr("From the test server.")}</p>{/if}
     {#if call.notSent}<p class="muted">{tr("Answered by the simulator, because {1}.", NOT_SENT[call.notSent])}</p>{/if}
-    {#if call.sample}<p class="muted">{tr("Made up by Preview: no scenario has an answer for this call yet.")}</p>{/if}
-    {#if onCase && !call.live}<p><button class="link" onclick={onCase}>{tr("Change this answer")}</button></p>{/if}
-    {#if call.answer !== null}<pre>{call.answer}</pre>{:else}<p class="muted">{tr("Nothing.")}</p>{/if}
+    {#if call.sample}<p class="muted">{tr("Made up by Preview: the scenario has no case for this request yet.")}</p>{/if}
+    {#if call.noCase}<p class="muted">{tr("The request has cases, but none of them fits this call, so the app got no answer.")}</p>{/if}
+    {#if onCase && !call.live}<p><button class="link" onclick={onCase}>{call.noCase ? tr("Show its cases") : tr("Change this answer")}</button></p>{/if}
+    {#if call.noCase}{:else if call.answer !== null}<pre>{call.answer}</pre>{:else}<p class="muted">{tr("Nothing.")}</p>{/if}
   </div>
   <p class="call-note muted">{tr("Only shown here. It is not written to a log or a file.")}{#if onShow} <button class="link" onclick={onShow}>{tr("Show in the editor")}</button>{/if}{#if onRecord && call.recorded} <button class="link" onclick={onRecord}>{tr("Keep as mock answer…")}</button>{/if}</p>
 </div>

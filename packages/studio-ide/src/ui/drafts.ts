@@ -16,6 +16,8 @@ export interface Draft {
   readonly text: string;
   /** The text on disk the draft was edited from (to tell a stale draft from a fresh one). */
   readonly baseText: string;
+  /** The text of `<app>.mocks.json`, when that has unsaved changes too (A-73). */
+  readonly servers?: string | undefined;
   /** When it was kept (ms since epoch). */
   readonly at: number;
 }
@@ -76,10 +78,10 @@ export function clearDraft(doc: { path: string; name: string }, s: Storage | und
   }
 }
 
-/** A draft worth offering for this file: it differs from what is on disk now. */
+/** A draft worth offering for this file: it differs from what is on disk now, or has servers that were not saved. */
 export function draftToOffer(doc: { path: string; name: string; text: string }, s: Storage | undefined = storage()): Draft | null {
   const d = loadDraft(doc, s);
-  return d && d.text !== doc.text ? d : null;
+  return d && (d.text !== doc.text || d.servers !== undefined) ? d : null;
 }
 
 /** "5 minutes ago", "yesterday at 14:05". */

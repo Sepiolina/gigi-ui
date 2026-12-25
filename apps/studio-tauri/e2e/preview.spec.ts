@@ -125,19 +125,18 @@ test("scenario editor checks the file, applies it live and saves it next to the 
   const { app, sim } = await openPreview(page, "mes_station_rest");
   await expect(station(page)).toHaveText("Login");
   await page.getByRole("tab", { name: "Servers" }).click();
-  await page.getByRole("region", { name: "Servers" }).getByRole("button", { name: "As text" }).click();
-  const editor = page.getByRole("region", { name: "Scenarios" });
+  const editor = page.getByRole("region", { name: "Servers" });
+  await editor.getByRole("button", { name: "As text" }).click();
   const text = editor.getByLabel("Scenario file");
   const original = await text.inputValue();
   await text.fill(original.replace('"happy_path"', '"happy path"').replace('"status": 401', '"status": 42'));
-  await expect(editor.getByRole("alert")).toContainText("must be an HTTP status");
-  await expect(editor.getByRole("button", { name: "Apply to preview" })).toBeDisabled();
+  await expect(editor.getByRole("alert")).toContainText("must be a status from 100 to 599");
+  await expect(editor.getByRole("button", { name: "Save" })).toBeDisabled();
 
-  // Make every login slow, apply, and save.
+  // Make every login slow, and save.
   await text.fill(original.replace('"latency_ms": 100', '"latency_ms": 2500'));
   await expect(editor.getByText("Scenarios: happy_path", { exact: false })).toBeVisible();
   if (shots) await page.screenshot({ path: `${shots}/4-scenario-editor.png` });
-  await editor.getByRole("button", { name: "Apply to preview" }).click();
   await editor.getByRole("button", { name: "Save" }).click();
   await expect(editor.getByRole("status")).toHaveText("Saved mes_station_rest.mocks.json");
   await page.getByRole("tab", { name: "Simulator" }).click();

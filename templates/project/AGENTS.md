@@ -490,8 +490,11 @@ A rule may also have `"name"` (shown in Studio), `"off": true` (left out for now
 "Mes.scan": [{ "status": 503, "times": 2 }, { "status": 200, "body": { "verdict": "PASSED" } }]
 ```
 
-In Studio the **Servers** tab of Preview edits the same file with forms, and **Play** (F5) opens the
-app in a window of its real size.
+A call that fits none of the rules for its endpoint gets no answer, so end the list with one without
+`match`. An endpoint without rules in the scenario gets a made-up answer.
+
+In Studio the **Servers** and **Data** tabs of Preview edit the same file with forms and say what does
+not fit the app, and **Play** (F5) opens the app in a window of its real size.
 
 ## Tests
 

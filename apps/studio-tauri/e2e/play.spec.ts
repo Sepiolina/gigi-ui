@@ -125,13 +125,15 @@ test("a made-up server: a problem in two presses, the case that answered, and th
 test("a server that keeps what the app changes, and a scenario where it is off", async ({ page }) => {
   await open(page, "rest_orders");
   await page.getByRole("tab", { name: "Preview" }).click();
-  const servers = page.getByRole("region", { name: "Servers" });
-  const cell = servers.getByLabel("partNo, row 1", { exact: true });
+  await page.getByRole("tab", { name: "Data", exact: true }).click();
+  const cell = page.getByRole("region", { name: "Data", exact: true }).getByLabel("partNo, row 1", { exact: true });
   await cell.fill("NEW-PART");
   await cell.press("Tab");
   await shot(page, "6-rows-of-a-server");
   const app = await play(page, () => page.keyboard.press("F5"));
   await expect(app.getByText("NEW-PART")).toBeVisible();
+  await page.getByRole("tab", { name: "Servers", exact: true }).click();
+  const servers = page.getByRole("region", { name: "Servers" });
   await servers.getByRole("button", { name: "Add a scenario" }).click();
   await page.getByRole("button", { name: /^Server is off/ }).click();
   await expect(servers.getByLabel("Scenario in use")).toHaveValue("server_down_2");

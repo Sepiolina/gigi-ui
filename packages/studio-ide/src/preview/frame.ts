@@ -1,7 +1,7 @@
 import { said, tr } from "../i18n/index.js";
 import type { HttpRequestSpec, HttpResponse } from "@gembarq/host-bridge";
 import type { CallDetail } from "./call-detail.js";
-import type { EventRun, LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
+import type { DataNow, EventRun, LogRow, PreviewCommand, PreviewLoad, PreviewStatus, TraceRow } from "./session.js";
 import { PreviewSession } from "./session.js";
 import { TestRecorder, type RawStep, type Recording } from "../apptest/recorder.js";
 import type { KeyEventSource } from "@gembarq/runtime-core";
@@ -35,6 +35,8 @@ export type FromFrame =
   | { readonly gembarqPreview: 1; readonly type: "log"; readonly rows: readonly LogRow[] }
   /** What calls sent and got back (A-50); before the log lines that name them. */
   | { readonly gembarqPreview: 1; readonly type: "calls"; readonly calls: readonly CallDetail[] }
+  /** The made-up data as the app has changed it (A-73), when it changed. */
+  | { readonly gembarqPreview: 1; readonly type: "data"; readonly data: DataNow }
   /** What the last run of each event did (A-50): the whole list, when it changed. */
   | { readonly gembarqPreview: 1; readonly type: "runs"; readonly runs: readonly EventRun[] }
   | { readonly gembarqPreview: 1; readonly type: "status"; readonly status: PreviewStatus }
@@ -91,6 +93,7 @@ export function servePreview(opts: {
   let pendingLog: LogRow[] = [];
   let pendingCalls: CallDetail[] = [];
   let sentRuns = 0;
+  let sentData = 0;
   let recorder: TestRecorder | null = null;
   let sentRecording = "";
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -136,6 +139,9 @@ export function servePreview(opts: {
     const { version, runs } = session.eventRuns();
     if (version !== sentRuns) post({ type: "runs", runs });
     sentRuns = version;
+    const now = session.dataNow();
+    if (now.version !== sentData) post({ type: "data", data: now.data() });
+    sentData = now.version;
     if (pendingLog.length > 0) post({ type: "log", rows: pendingLog });
     pending = [];
     pendingLog = [];
@@ -158,6 +164,7 @@ export function servePreview(opts: {
     pendingLog = [];
     pendingCalls = [];
     sentRuns = 0;
+    sentData = 0;
     recorder?.dispose();
     recorder = null;
     sentRecording = "";
@@ -259,6 +266,8 @@ export class PreviewClient {
       readonly onLog?: (rows: readonly LogRow[]) => void;
       readonly onCalls?: (calls: readonly CallDetail[]) => void;
       readonly onRuns?: (runs: readonly EventRun[]) => void;
+      /** The app changed its made-up data (A-73). */
+      readonly onData?: (data: DataNow) => void;
       readonly onStatus?: (s: PreviewStatus) => void;
       /** The steps of the test being recorded changed (A-66). */
       readonly onRecording?: (r: Recording) => void;
@@ -300,6 +309,9 @@ export class PreviewClient {
           break;
         case "runs":
           this.handlers.onRuns?.(m.runs);
+          break;
+        case "data":
+          this.handlers.onData?.(m.data);
           break;
         case "recording":
           this.handlers.onRecording?.(m.recording);

@@ -137,12 +137,14 @@ export type MockActivity =
       readonly attempt?: { readonly n: number; readonly of: number };
     }
   /** A call that got its final answer, with what was sent and what came back (A-50). */
-  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean; readonly live?: boolean; readonly notSent?: NotSent; readonly rule?: MockRulePlace }
+  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean; readonly live?: boolean; readonly notSent?: NotSent; readonly rule?: MockRulePlace; readonly noCase?: boolean }
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
   | { readonly kind: "dialog"; readonly detail: string }
   | { readonly kind: "folder"; readonly detail: string }
-  | { readonly kind: "records"; readonly detail: string };
+  | { readonly kind: "records"; readonly detail: string }
+  /** The app added, changed or deleted a row of a collection (A-73). */
+  | { readonly kind: "rows"; readonly collection: string };
 
 /** Options for constructing [`MockHost`]. */
 export interface MockHostOptions {
@@ -157,6 +159,8 @@ export interface MockHostOptions {
    * call fails with "No mock rule".
    */
   readonly sample?: (api: string, endpoint: string) => MockResponseRule | undefined;
+  /** Whether the rows of a collection without any are numbered, or named by a text (A-73). */
+  readonly numbered?: (collection: string) => boolean;
   /** Asked for every call that has no forced answer (A-52). */
   readonly live?: LiveRoute;
   /** Text for a made-up file with this name, for folders the scenario file does not mention (A-60). */

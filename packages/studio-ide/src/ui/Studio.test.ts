@@ -5,6 +5,7 @@ import { LocalEngineClient } from "../engine/client.js";
 import { MemoryStudioHost } from "../host.js";
 import { loadWasm, memoryStorage, readRepoFile, wasmAvailable } from "../test-utils.js";
 import type { StudioApi } from "./api.js";
+import { saveDraft } from "./drafts.js";
 import Studio from "./Studio.svelte";
 
 /** File → Open… (A-39: the file actions live in the File menu). */
@@ -232,6 +233,96 @@ station M {
 
     // Nothing unsaved: no question.
     expect(await api.confirmClose()).toBe(true);
+  });
+
+  describe("the made-up servers are part of the app (A-73)", () => {
+    const mocks = readRepoFile("examples/mes_station_rest.mocks.json");
+    const tests = JSON.stringify({ tests: [{ name: "Sign in", scenario: "happy_path", steps: [{ scenario: "happy_path" }] }] });
+    const files = (): Record<string, string> => ({ "mes.gembarq": src, "mes.mocks.json": mocks, "mes.tests.json": tests, "other.gembarq": src });
+    const onDisk = (host: MemoryStudioHost, name = "mes.mocks.json") => JSON.parse(host.files.get(name)!) as { scenarios: Record<string, unknown> };
+
+    async function servers() {
+      await fireEvent.click(await screen.findByRole("tab", { name: "Preview" }));
+      await fireEvent.click(await screen.findByRole("tab", { name: "Servers" }));
+      const panel = within(await screen.findByRole("region", { name: "Servers" }));
+      await waitFor(() => expect((panel.getByLabelText("Scenario in use") as HTMLSelectElement).disabled).toBe(false));
+      return panel;
+    }
+    async function rename(panel: Awaited<ReturnType<typeof servers>>, to: string) {
+      await fireEvent.click(panel.getByRole("button", { name: "Rename the scenario" }));
+      const field = panel.getByLabelText("Name of the scenario");
+      await fireEvent.input(field, { target: { value: to } });
+      await fireEvent.keyDown(field, { key: "Enter" });
+    }
+
+    it("asks before they are lost, and saves them with the app; the tests follow a new name", async () => {
+      const host = new MemoryStudioHost(files(), "mes.gembarq");
+      host.nextDialogPath = "other.gembarq";
+      const { api, titles } = await mount(host);
+      await rename(await servers(), "good day");
+      await waitFor(() => expect(titles.at(-1)).toMatch(/^● /));
+      expect(api.store!.dirty).toBe(false);
+      await fileOpen();
+      await fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Save changes to mes.gembarq?" })).getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(api.file?.name).toBe("other.gembarq"));
+      expect(Object.keys(onDisk(host).scenarios)).toContain("good day");
+      expect(JSON.parse(host.files.get("mes.tests.json")!)).toMatchObject({ tests: [{ scenario: "good day", steps: [{ scenario: "good day" }] }] });
+      expect(await api.confirmClose()).toBe(true);
+    });
+
+    it("does not write over what somebody else saved", async () => {
+      const host = new MemoryStudioHost(files(), "mes.gembarq");
+      await mount(host);
+      const panel = await servers();
+      await rename(panel, "mine");
+      const theirs = JSON.stringify({ scenarios: { theirs: {} } });
+      host.files.set("mes.mocks.json", theirs);
+      await fireEvent.click(panel.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(panel.getByRole("button", { name: "Load it" })).toBeTruthy());
+      expect(host.files.get("mes.mocks.json")).toBe(theirs);
+      // Theirs, and with undo mine again.
+      await fireEvent.click(panel.getByRole("button", { name: "Load it" }));
+      await waitFor(() => expect((panel.getByLabelText("Scenario in use") as HTMLSelectElement).value).toBe("theirs"));
+      await fireEvent.click(panel.getByRole("button", { name: "Undo in the servers" }));
+      await fireEvent.click(panel.getByRole("button", { name: "Save" }));
+      await waitFor(() => expect(Object.keys(onDisk(host).scenarios)).toContain("mine"));
+    });
+
+    it("says that broken text was not saved, and shows it", async () => {
+      const host = new MemoryStudioHost(files(), "mes.gembarq");
+      const { api } = await mount(host);
+      const panel = await servers();
+      await fireEvent.click(panel.getByRole("button", { name: "As text" }));
+      await fireEvent.input(panel.getByLabelText("Scenario file"), { target: { value: "{ half" } });
+      const closing = api.confirmClose();
+      await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save" }));
+      expect(await closing).toBe(false);
+      expect(host.files.get("mes.mocks.json")).toBe(mocks);
+      expect(screen.getByText("mes.mocks.json was not saved: it has errors.")).toBeTruthy();
+    });
+
+    it("go along when the app is saved under another name", async () => {
+      const host = new MemoryStudioHost(files(), "mes.gembarq");
+      const { api } = await mount(host);
+      await rename(await servers(), "copy");
+      host.nextDialogPath = "line2.gembarq";
+      await fireEvent.click(screen.getByRole("button", { name: "File" }));
+      await fireEvent.click(await screen.findByRole("menuitem", { name: /^Save as/i }));
+      await waitFor(() => expect(api.file?.name).toBe("line2.gembarq"));
+      await waitFor(() => expect(Object.keys(onDisk(host, "line2.mocks.json").scenarios)).toContain("copy"));
+      expect(host.files.has("line2.tests.json")).toBe(true);
+      expect(host.files.get("mes.mocks.json")).toBe(mocks);
+    });
+
+    it("come back after Studio closed without saving", async () => {
+      const servers2 = JSON.stringify({ scenarios: { kept: {} } });
+      saveDraft({ path: "mes.gembarq", name: "mes.gembarq", text: src, baseText: src, servers: servers2, at: Date.now() });
+      await mount(new MemoryStudioHost(files(), "mes.gembarq"));
+      await fireEvent.click(await screen.findByRole("button", { name: /^Restore/ }));
+      const panel = await servers();
+      await waitFor(() => expect((panel.getByLabelText("Scenario in use") as HTMLSelectElement).value).toBe("kept"));
+      expect((panel.getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+    });
   });
 
   it("shows the read-only banner while the text has syntax errors", async () => {

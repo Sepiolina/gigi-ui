@@ -19,6 +19,7 @@ import {
 } from "@gembarq/runtime-core";
 import { callDetail, type CallDetail } from "./call-detail.js";
 import { PausableClock, pausableKeys } from "./pause.js";
+import { isNumbered } from "../model/server-data.js";
 import { sampleFile, sampleAnswer } from "./sample-mocks.js";
 
 /**
@@ -99,6 +100,8 @@ export type PreviewCommand =
   | { readonly kind: "pause"; readonly on: boolean }
   /** Shows the app in another of its languages (A-68). */
   | { readonly kind: "language"; readonly code: string }
+  /** Takes back what the app did to the rows of a made-up REST resource (A-73). */
+  | { readonly kind: "reset_rows"; readonly name: string }
   /** Turns Live mode on, changes it, or turns it off (`null`) (A-52). */
   | { readonly kind: "live"; readonly mode: LiveMode | null }
   /** Adds a mock file (files pick and drop by name; the first with a name wins). */
@@ -123,6 +126,14 @@ export interface TraceRow {
   readonly source: "runtime" | "mock";
   readonly kind: string;
   readonly detail: string;
+}
+
+/** The made-up data as the running app has changed it (A-73). */
+export interface DataNow {
+  /** Rows of each made-up REST resource. */
+  readonly rows: Readonly<Record<string, readonly Readonly<Record<string, unknown>>[]>>;
+  /** Rows of each record file, oldest first. */
+  readonly records: Readonly<Record<string, readonly unknown[]>>;
 }
 
 /** What the simulator panel shows next to the preview. */
@@ -252,6 +263,7 @@ export class PreviewSession {
   private readonly callOf = new Map<number, number>();
   private readonly runs = new Map<string, { runId: number; event: readonly [number, number]; times: number; steps: Map<string, readonly [number, number, number]> }>();
   private runsVersion = 0;
+  private dataVersion = 1;
   private readonly unsub: Array<() => void> = [];
   /** Listeners on the current runtime (replaced with it). */
   private runtimeUnsub: Array<() => void> = [];
@@ -290,11 +302,12 @@ export class PreviewSession {
     };
     this.host = new MockHost({
       scenarioFile: load.mocks,
-      ...(load.scenario !== undefined && load.scenario in load.mocks.scenarios
+      ...(load.scenario !== undefined && Object.hasOwn(load.mocks.scenarios, load.scenario)
         ? { initialScenario: load.scenario }
         : {}),
       sample: (api, endpoint) => sampleAnswer(this.load.ir, api, endpoint),
       sampleFile: (name) => sampleFile(this.load.ir, name),
+      numbered: (name) => isNumbered(this.load.ir, this.load.mocks, name),
       schedule: opts.schedule ?? ((fn, ms, signal) => void clock.setTimeout(fn, ms, signal)),
       now: () => clock.now(),
       ...(send ? { live: route } : {}),
@@ -340,22 +353,20 @@ export class PreviewSession {
   /**
    * Applies an edit without a restart (A-41): the new app takes over on the same screen with the
    * values that still fit. Running events stop; the mock host (files, scenario, latency) stays.
-   * Rows keep counting, so the Timeline reads on.
+   * Rows keep counting, so the Timeline reads on. An edit of the servers alone leaves an app that
+   * waits for an answer as it is: that call would be gone without a word (A-73).
    */
   apply(load: PreviewLoad): void {
+    const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+    const goesOn = this.host.waiting > 0 && same(load.mocks.config, this.load.mocks.config) && same(load.ir, this.load.ir);
+    if (goesOn) {
+      this.loadServers(load);
+      return this.changed();
+    }
     const keep = this.runtime.snapshotState();
-    const scenario = this.host.currentScenario;
     for (const u of this.runtimeUnsub.splice(0)) u();
     this.runtime.dispose();
-    this.host.loadScenarioFile(
-      load.mocks,
-      scenario in load.mocks.scenarios ? scenario : undefined,
-    );
-    const known = new Set(this.host.listFiles().map((f) => f.name));
-    for (const [name, text] of Object.entries(load.mocks.files ?? {})) {
-      if (!known.has(name)) this.host.registerVirtualFile(name, text);
-    }
-    this.load = load;
+    this.loadServers(load);
     this.callOf.clear();
     this.runs.clear();
     this.runsVersion++;
@@ -364,6 +375,21 @@ export class PreviewSession {
     this.configErrors = made.errors;
     this.runtime.start();
     this.changed();
+  }
+
+  /** The made-up servers and their data after an edit, in the same scenario. */
+  private loadServers(load: PreviewLoad): void {
+    const scenario = this.host.currentScenario;
+    this.host.loadScenarioFile(
+      load.mocks,
+      Object.hasOwn(load.mocks.scenarios, scenario) ? scenario : undefined,
+    );
+    this.dataVersion++;
+    const known = new Set(this.host.listFiles().map((f) => f.name));
+    for (const [name, text] of Object.entries(load.mocks.files ?? {})) {
+      if (!known.has(name)) this.host.registerVirtualFile(name, text);
+    }
+    this.load = load;
   }
 
   dispose(): void {
@@ -405,6 +431,14 @@ export class PreviewSession {
   /** What the last run of each event did, and a number that changes with it. */
   eventRuns(): { readonly version: number; readonly runs: readonly EventRun[] } {
     return { version: this.runsVersion, runs: [...this.runs.values()].map((r) => ({ event: r.event, times: r.times, steps: [...r.steps.values()] })) };
+  }
+
+  /** The made-up data as it is now, and a number that changes with it. */
+  dataNow(): { readonly version: number; readonly data: () => DataNow } {
+    return {
+      version: this.dataVersion,
+      data: () => ({ rows: this.host.collectionRows(), records: Object.fromEntries(this.host.records.fileNames().map((f) => [f, this.host.records.rows(f)])) }),
+    };
   }
 
   private pushStep(s: RunStep): void {
@@ -470,7 +504,7 @@ export class PreviewSession {
         });
         break;
       case "call": {
-        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample, { live: a.live, notSent: a.notSent, rule: a.rule });
+        const c = callDetail(this.nextCall++, a.spec, a.response, a.tries, a.sample, { live: a.live, notSent: a.notSent, rule: a.rule, noCase: a.noCase });
         this.callOf.set(a.spec.reqId, c.id);
         this.callList.push(c);
         if (this.callList.length > KEEP_CALLS) this.callList.shift();
@@ -489,7 +523,12 @@ export class PreviewSession {
       case "folder":
         this.push("mock", { kind: "mock:folder", detail: a.detail });
         break;
+      case "rows":
+        this.dataVersion++;
+        this.changed();
+        break;
       case "records":
+        this.dataVersion++;
         this.push("mock", { kind: "mock:records", detail: a.detail });
         break;
     }
@@ -690,6 +729,10 @@ export class PreviewSession {
         return null;
       case "language":
         this.runtime.setLanguage(cmd.code);
+        return null;
+      case "reset_rows":
+        this.host.resetCollection(cmd.name);
+        note(`rows ${cmd.name} start again`);
         return null;
       case "live":
         this.live = cmd.mode;

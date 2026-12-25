@@ -101,7 +101,11 @@ match await OrderServer.update(order.id, order.version, changes) {
 ## A made-up server in Preview
 
 The **Servers** tab of Preview sets this up with forms: every request with its cases, ready-made
-problems (not found, too busy, no connection, fails twice and then works) and the rows of a table.
+problems (not found, too busy, no connection, fails twice and then works).
+The **Data** tab has the rows as a table. Type in it, or paste rows from a spreadsheet. While the app
+plays, **Now** shows what it changed; keep that as the start, or start again.
+Studio compares both tabs with the app. It names an answer that the app could not read, a case that
+never has a turn and the like, and **Make it fit** mends what it can.
 **Network** in the simulator adds the delays of a factory network, weak Wi-Fi or a cable that is out.
 The forms write `<app>.mocks.json`, and **As text** shows it. This is what stands in it.
 
