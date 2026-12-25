@@ -43,6 +43,8 @@
     const fits = (r: TranslationRow): boolean => q === "" || `${r.text}\n${r.translation}`.toLowerCase().includes(q);
     return rows.texts.filter((r) => fits(r) && (!onlyOpen || keep.has(r.key) || (r.needed && r.translation === "")));
   });
+  /** The words from elsewhere: open when there are some. After that it is up to the author. */
+  let othersOpen = $state(untrack(() => rows.others.length > 0));
   const left = $derived(code === null ? 0 : openTexts(view, code));
 
   function show(next: string): void {
@@ -50,6 +52,7 @@
     removing = false;
     error = null;
     keep = new Set();
+    if (rows.others.length > 0) othersOpen = true;
     onLanguage?.(next);
   }
 
@@ -166,7 +169,7 @@
       {"{1}"} and {"{2}"} are the values in a text. Put them where they belong in the translation.
       {#if !speaksBuiltin(code)}The app's own small texts, such as “Search files”, are not available in this language yet and stay English.{/if}
     </p>
-    <details class="more-props" open={rows.others.length > 0}>
+    <details class="more-props" bind:open={othersOpen}>
       <summary>Words from a server or a file ({rows.others.length})</summary>
       <p class="muted lang-help">A word the app gets from somewhere else, such as RELEASED, is translated too when it is listed here. Clear a translation to take its line out.</p>
       <ul class="tr-list others" aria-label="Words from elsewhere">
