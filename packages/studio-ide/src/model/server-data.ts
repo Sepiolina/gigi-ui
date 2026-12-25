@@ -36,7 +36,8 @@ export function baseType(ty: IrTy, ir: IrApp): IrTy {
   return ty;
 }
 
-function columnType(ir: IrApp, name: string, ty: IrTy): ColumnType {
+/** A field with this name and type, as a cell of a table or a line of a form is typed. */
+export function columnType(ir: IrApp, name: string, ty: IrTy): ColumnType {
   const base = baseType(ty, ir);
   return { name, ty, base, optional: ty.k === "opt", choices: base.k === "enum" ? (ir.enums[base.id]?.variants.map((v) => v.wire) ?? null) : null, words: typeWords(ty, ir) };
 }

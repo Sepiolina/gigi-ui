@@ -15,9 +15,9 @@ test("the Log tab shows app and runtime lines with levels", async ({ page }) => 
   await expect(page.getByTestId("preview-station")).toHaveText("Login");
 
   // A refused badge, then a good sign-in.
-  await sim.getByLabel("Endpoint").selectOption("Mes.login");
-  await sim.getByLabel("Outcome").selectOption("401");
-  await sim.getByRole("button", { name: "Force" }).click();
+  await sim.getByLabel("Request").selectOption("Mes.login");
+  await sim.getByRole("radio", { name: "Not signed in" }).click();
+  await sim.getByRole("button", { name: "Use for the next call" }).click();
   await app.getByLabel("Badge").fill("OP-17");
   await app.getByRole("button", { name: "Start shift" }).click();
   await expect(app.getByText("Unknown badge")).toBeVisible();

@@ -100,8 +100,15 @@ match await OrderServer.update(order.id, order.version, changes) {
 
 ## A made-up server in Preview
 
-The **Servers** tab of Preview sets this up with forms: every request with its cases, ready-made
-problems (not found, too busy, no connection, fails twice and then works).
+The **Servers** tab of Preview lists every request. Press the green **Works** next to one to see what
+your app does when the server has nothing, says no, is too slow or is off. The switch of a server does
+it for all its requests. A switch is only for now and is not saved; **Put all back** ends it.
+
+Open a request to change what it answers. The answer is a form with the fields your app declares.
+**Another answer** adds one for certain calls, or a ready-made problem such as "fails twice and then
+works". **Try it** sends the request without playing the app, and shows what came back. Your app and
+its rows do not notice.
+
 The **Data** tab has the rows as a table. Type in it, or paste rows from a spreadsheet. While the app
 plays, **Now** shows what it changed; keep that as the start, or start again.
 Studio compares both tabs with the app. It names an answer that the app could not read, a case that

@@ -8,8 +8,7 @@ import { applyJsonCase, sampleWireValue } from "@gembarq/runtime-core";
 import { texts, tr } from "../i18n/index.js";
 import { statusWords } from "../preview/call-detail.js";
 import { sampleAnswer } from "../preview/sample-mocks.js";
-import { wireOf } from "./fits.js";
-import { baseType, newRowGaps, type Row, type RowType } from "./server-data.js";
+import { newRowGaps, type Row } from "./server-data.js";
 
 export type { Row } from "./server-data.js";
 export type Rule = MockResponseRule;
@@ -194,7 +193,7 @@ export function rowsIn(body: unknown): { readonly rows: readonly Row[]; readonly
   return found.length === 1 ? { rows: found[0]![1] as readonly Row[], at: found[0]![0] } : null;
 }
 
-export const withRowsIn = (body: unknown, at: string | null, rows: readonly Row[]): unknown => (at === null ? rows : { ...(body as Row), [at]: rows });
+const withRowsIn = (body: unknown, at: string | null, rows: readonly Row[]): unknown => (at === null ? rows : { ...(body as Row), [at]: rows });
 
 export const columnsOf = (rows: readonly Row[]): readonly string[] => [...new Set(rows.flatMap((r) => Object.keys(r)))];
 
@@ -215,19 +214,6 @@ export function cellValue(text: string, was: unknown, column: readonly unknown[]
     }
   }
   return text;
-}
-
-/** The list of rows in an answer of this request, also when it is empty, with the type of a row (A-73). */
-export function answerRows(ir: IrApp, t: Target, body: unknown): { readonly rows: readonly Row[]; readonly at: string | null; readonly type: RowType | null } | null {
-  const api = ir.apis.find((a) => a.name === t.api);
-  const found = rowsIn(body);
-  if (!api || !t.endpoint) return found && { ...found, type: null };
-  const typeOf = (list: IrTy | null): RowType | null => (list && recordOf(ir, list) ? { ty: baseType(list, ir), jsonCase: api.json_case } : null);
-  const places = [{ at: null as string | null, type: typeOf(listOf(ir, t.endpoint.response)) }, ...(recordOf(ir, t.endpoint.response) ?? []).map((f) => ({ at: wireOf(f, api.json_case) as string | null, type: typeOf(listOf(ir, f.ty)) }))].filter((p) => p.type !== null);
-  if (found) return { ...found, type: places.find((p) => p.at === found.at)?.type ?? null };
-  const only = places.length === 1 ? places[0]! : null;
-  const list = only && (only.at === null ? body : isRow(body) ? body[only.at] : null);
-  return only && Array.isArray(list) && list.length === 0 ? { rows: [], ...only } : null;
 }
 
 /** One more row like the last: numbers at the end of a text go up. */

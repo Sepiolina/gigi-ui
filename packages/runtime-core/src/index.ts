@@ -10,6 +10,7 @@ export * from "./clock.js";
 export * from "./conformance.js";
 export * from "./csv.js";
 export * from "./engine.js";
+export { requestByHand } from "./engine-http.js";
 export type { RunStep } from "./engine-state.js";
 export * from "./eval.js";
 export { languageName, matchLanguage } from "./languages.js";

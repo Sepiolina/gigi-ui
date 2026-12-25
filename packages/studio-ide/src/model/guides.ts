@@ -234,7 +234,7 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
         id: "mocks",
         title: "Give every endpoint a mock answer",
         body: [
-          "The answer you pasted is already what the made-up server says. In Preview, open Servers and press + at a request to add more: a problem, a long list, or an answer for certain calls. They are saved next to the app as <app>.mocks.json, so they go into Git with the source.",
+          "The answer you pasted is already what the made-up server says. In Preview, open Servers. Press the green Works next to a request to see what your app does when the server says no, is too slow or is off. Open the request to change its answer, or to add one for certain calls. Answers are saved next to the app as <app>.mocks.json, so they go into Git with the source.",
         ],
         action: { label: "Open Preview", run: "show-preview" },
         done: (c) => {

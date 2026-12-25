@@ -6,6 +6,7 @@ import type { IrApp } from "@gembarq/ir-types";
 import { parseScenarioFile, type MockScenarioFile } from "@gembarq/mock-sim";
 import { describe, expect, it, vi } from "vitest";
 import { checkServers } from "../model/server-checks.js";
+import type { Switches } from "../model/switches.js";
 import RowsTable from "./RowsTable.svelte";
 import { ServersFile } from "./servers-file.svelte.js";
 import ServerSetup from "./ServerSetup.svelte";
@@ -37,6 +38,7 @@ function setup(text: string, app: IrApp = ir) {
 describe("ServerSetup (A-72)", () => {
   it("adds a problem in two presses, changes it, and gives it to the app", async () => {
     const s = setup(JSON.stringify({ scenarios: { happy_path: {} } }));
+    await fireEvent.click(screen.getByRole("button", { name: /^POST login/ }));
     await fireEvent.click(screen.getByRole("button", { name: "Add a case to Mes.login" }));
     await fireEvent.click(screen.getByRole("button", { name: /401 Not signed in/ }));
     expect(s.file().scenarios["happy_path"]!["Mes.login"]).toEqual([{ status: 401, body: { message: "Please sign in again" } }]);
@@ -57,7 +59,8 @@ describe("ServerSetup (A-72)", () => {
   it("says what is wrong with typed data and keeps the last good data", async () => {
     const s = setup(JSON.stringify({ scenarios: { a: { "Mes.login": [{ status: 200, body: { operatorId: "1" } }] } } }));
     await fireEvent.click(screen.getByRole("button", { name: /^POST login/ }));
-    await fireEvent.click(screen.getByRole("button", { name: /^Every call/ }));
+    // Its only case is open already, as a form.
+    await fireEvent.click(screen.getByRole("button", { name: "Show as text" }));
     const body = screen.getByRole("textbox", { name: "What it sends" });
     await fireEvent.input(body, { target: { value: '{"operatorId": ' } });
     expect(screen.getByRole("alert").textContent).toBe("This is not right yet. Line 1: A value is missing at the end");
@@ -257,5 +260,75 @@ describe("RowsTable", () => {
     expect(onRows.mock.lastCall![0][2]).toEqual({ id: "A-3", n: 3, ok: true });
     await fireEvent.click(screen.getByRole("button", { name: "Delete row 1" }));
     expect(onRows).toHaveBeenLastCalledWith([{ id: "A-2", n: 2, ok: true }]);
+  });
+});
+
+describe("answers without JSON (A-74)", () => {
+  const login = JSON.stringify({ scenarios: { a: { "Mes.login": [{ status: 200, body: { operatorId: "OP-1", displayName: "Ann", extra: 5 } }] } } });
+
+  it("changes an answer in a form, field by field", async () => {
+    const s = setup(login);
+    await fireEvent.click(screen.getByRole("button", { name: /^POST login/ }));
+    const form = screen.getByRole("group", { name: "What it sends" });
+    await fireEvent.change(within(form).getByLabelText("displayName"), { target: { value: "Bea" } });
+    expect(s.file().scenarios["a"]!["Mes.login"]![0]!.body).toEqual({ operatorId: "OP-1", displayName: "Bea", extra: 5 });
+    expect(within(form).getByText("extra").title).toBe("The app does not use this");
+  });
+
+  it("shows the answer that Preview made up, and takes it over", async () => {
+    const s = setup(JSON.stringify({ scenarios: { a: {} } }));
+    await fireEvent.click(screen.getByRole("button", { name: /^POST login/ }));
+    expect(screen.getByRole("group", { name: "Made-up answer" })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: "Change the made-up answer" }));
+    expect(s.file().scenarios["a"]!["Mes.login"]).toHaveLength(1);
+    expect(screen.getByRole("group", { name: "What it sends" })).toBeTruthy();
+  });
+
+  it("switches a request and a server with pictures, without touching the file", async () => {
+    const s = setup(login);
+    let switches: Switches = {};
+    const onSwitches = (to: Switches): void => { switches = to; void s.show({ switches, onSwitches }); };
+    await s.show({ switches, onSwitches });
+    await fireEvent.click(screen.getByRole("button", { name: /^login: Works/ }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Says no" }));
+    expect(switches).toEqual({ "Mes.login": { mood: "no" } });
+    await fireEvent.click(screen.getByRole("radio", { name: "Not signed in" }));
+    expect(switches).toEqual({ "Mes.login": { mood: "no", status: 401 } });
+    expect(screen.getByRole("button", { name: /^login: Not signed in/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /^Mes: Mixed/ })).toBeTruthy();
+    await fireEvent.click(screen.getByRole("button", { name: /^Mes: Mixed/ }));
+    await fireEvent.click(screen.getByRole("radio", { name: "Off" }));
+    expect(Object.values(switches)).toEqual([{ mood: "off" }, { mood: "off" }, { mood: "off" }]);
+    await fireEvent.click(screen.getByRole("button", { name: "Put all back" }));
+    expect(switches).toEqual({});
+    expect(s.source.text).toBe(login);
+    await s.show({ switches, onSwitches, cannotSwitch: "Not now" });
+    expect((screen.getByRole("button", { name: /^login: Works/ }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("tries a request without the app, and forgets the answer when something changes", async () => {
+    const s = setup(login);
+    await fireEvent.click(screen.getByRole("button", { name: /^POST login/ }));
+    await fireEvent.click(screen.getByRole("button", { name: "Try it" }));
+    const form = screen.getByRole("form", { name: "Try Mes.login" });
+    await fireEvent.submit(form);
+    const got = await within(form).findByRole("group", { name: "What Mes.login sent and got back" });
+    expect(within(got).getByText("it worked")).toBeTruthy();
+    expect(within(got).getByText("Ann")).toBeTruthy();
+    await s.show({ switches: { "Mes.login": { mood: "off" } } });
+    expect(within(form).queryByRole("group", { name: /got back/ })).toBeNull();
+    await fireEvent.submit(form);
+    expect(await within(form).findByText("No connection")).toBeTruthy();
+  });
+
+  it("shows the last call in place", async () => {
+    const s = setup(login);
+    await s.show({ calls: [{ id: 1, name: "Mes.login", method: "POST", path: "/auth/operator", headers: [], signIn: null, sent: '{"badge":"OP-9"}', status: 200, answer: '{"operatorId":"OP-1"}', tries: 1, sample: false }] });
+    await fireEvent.click(screen.getByRole("button", { name: /^POST login/ }));
+    await fireEvent.click(screen.getByRole("button", { name: "Last call" }));
+    expect(screen.getByText("OP-9")).toBeTruthy();
+    const detail = screen.getByRole("group", { name: "What Mes.login sent and got back" });
+    await fireEvent.click(within(detail).getByRole("button", { name: "Show as text" }));
+    expect(within(detail).getByText('{"badge":"OP-9"}')).toBeTruthy();
   });
 });

@@ -14,7 +14,11 @@
 
 <script lang="ts">
   import { tr } from "../i18n/index.js";
-  import { NETWORKS, type MockResponseRule } from "@gembarq/mock-sim";
+  import type { IrApp } from "@gembarq/ir-types";
+  import { NETWORKS } from "@gembarq/mock-sim";
+  import { madeUp, targetsOf } from "../model/made-up-server.js";
+  import { MOOD_WORDS, moodsOf, reasonsOf, switchRule, type Switch } from "../model/switches.js";
+  import MoodButtons from "./MoodButtons.svelte";
   import { languageLabel } from "../model/languages.js";
   import { PREVIEW_KEYS, type PreviewCommand, type PreviewStatus } from "../preview/session.js";
 
@@ -24,8 +28,8 @@
    */
   interface Props {
     status: PreviewStatus | null;
-    /** `Api.endpoint` names of the app, for forced responses. */
-    endpoints: readonly string[];
+    /** The app, for the answers its requests can get; `null` while it does not build. */
+    ir: IrApp | null;
     run: (cmd: PreviewCommand) => Promise<string | null>;
     /** How the network behaves, also for the next start (A-72). */
     network: NetworkName;
@@ -36,7 +40,7 @@
     onScenario: (name: string) => Promise<string | null>;
   }
 
-  let { status, endpoints, run, network, onNetwork, scenarios, scenario: inUse, onScenario }: Props = $props();
+  let { status, ir, run, network, onNetwork, scenarios, scenario: inUse, onScenario }: Props = $props();
 
   let message = $state<{ kind: "ok" | "error"; text: string } | null>(null);
   let scanCode = $state("SN-2026-0099");
@@ -45,12 +49,13 @@
   let newFileName = $state("");
   let newFileText = $state("");
   let sseData = $state('{ "text": "hello" }');
-  let forceEndpoint = $state("");
-  let forceOutcome = $state("500");
-  let forceBody = $state("");
+  /** The request whose next answer is picked, and that answer; `null` for a good one. */
+  let nextKey = $state("");
+  let next = $state.raw<Switch | null>({ mood: "no" });
   let latency = $state(0);
 
-  const OUTCOMES = ["200", "400", "401", "404", "409", "500", "503", "timeout", "network", "denied"];
+  const targets = $derived(ir ? ir.apis.flatMap(targetsOf) : []);
+  const target = $derived(targets.find((t) => t.key === nextKey) ?? targets[0]);
   const disabled = $derived(status === null);
   const files = $derived(status?.files ?? []);
 
@@ -59,9 +64,6 @@
   const fileChoices = $derived(added === "" || files.includes(added) ? files : [...files, added]);
   $effect(() => {
     if (!fileChoices.includes(fileName)) fileName = fileChoices[0] ?? "";
-  });
-  $effect(() => {
-    if (!endpoints.includes(forceEndpoint)) forceEndpoint = endpoints[0] ?? "*";
   });
   // Follow the preview's latency only when it changes there (not on every status update).
   let shownLatency = -1;
@@ -87,17 +89,13 @@
     }
   }
 
-  function force(): void {
-    const body = parseJson(forceBody);
-    if (!body.ok) {
-      message = { kind: "error", text: tr("The response body is not valid JSON.") };
-      return;
-    }
-    const n = Number(forceOutcome);
-    const rule: MockResponseRule = Number.isInteger(n)
-      ? { status: n, ...(body.value !== undefined ? { body: body.value } : {}) }
-      : { fault: forceOutcome as "timeout" | "network" | "denied" };
-    void send({ kind: "force", endpoint: forceEndpoint, rule }, tr("Next {1} → {2}", forceEndpoint, forceOutcome));
+  /** The next call gets this answer, and only that one. A test being recorded has it as a step. */
+  function answerNext(): void {
+    if (!ir || !target) return;
+    const wanted = next && moodsOf(ir, target).includes(next.mood) ? next : null;
+    const rule = wanted ? switchRule(ir, target, wanted) : madeUp(ir, target);
+    const word = !wanted ? MOOD_WORDS.works.label : wanted.mood === "no" ? (reasonsOf(ir, target).find((x) => x.status === (wanted.status ?? 500))?.label ?? "") : MOOD_WORDS[wanted.mood].label;
+    if (rule) void send({ kind: "force", endpoint: target.key, rule }, tr("Next call of {1}: {2}", target.key, word));
   }
 
   function sse(event: "message" | "error" | "closed"): void {
@@ -132,8 +130,8 @@
     { id: "scan", draw: scanner, on: !!status?.scanTargets.length },
     { id: "keys", draw: keys, on: !!status?.hotkeys.length },
     { id: "files", draw: filesGroup, on: !!(status?.dropZones.length || status?.watches.length || files.length) },
-    { id: "scenario", draw: scenario, on: endpoints.length > 0 || scenarios.length > 1 },
-    { id: "force", draw: nextAnswer, on: endpoints.length > 0 },
+    { id: "scenario", draw: scenario, on: targets.length > 0 || scenarios.length > 1 },
+    { id: "force", draw: nextAnswer, on: targets.length > 0 },
     { id: "stream", draw: stream, on: !!status?.streams.length },
   ]);
   const used = $derived(groups.filter((g) => g.on));
@@ -266,18 +264,12 @@
 {#snippet nextAnswer()}
   <div class="sim-group">
     <h4>{tr("Change the next answer")}</h4>
-    <div class="sim-row wrap">
-      <select aria-label={tr("Endpoint")} bind:value={forceEndpoint} {disabled}>
-        {#each endpoints as e (e)}<option value={e}>{e}</option>{/each}
-        <option value="*">{tr("any endpoint")}</option>
+    {#if ir && target}
+      <select aria-label={tr("Request")} value={target.key} {disabled} onchange={(e) => (nextKey = e.currentTarget.value)}>
+        {#each targets as t (t.key)}<option value={t.key}>{t.key}</option>{/each}
       </select>
-      <select aria-label={tr("Outcome")} bind:value={forceOutcome} {disabled}>
-        {#each OUTCOMES as o (o)}<option value={o}>{o}</option>{/each}
-      </select>
-      <button {disabled} onclick={force}>{tr("Force")}</button>
-    </div>
-    {#if Number.isInteger(Number(forceOutcome))}
-      <input aria-label={tr("Forced body (JSON)")} placeholder={tr("body (JSON, optional)")} bind:value={forceBody} />
+      <MoodButtons label={tr("The next answer")} moods={moodsOf(ir, target)} now={next && moodsOf(ir, target).includes(next.mood) ? next.mood : "works"} reasons={reasonsOf(ir, target)} status={next?.status} {disabled} onPick={(to) => (next = to)} />
+      <button class="next-answer" {disabled} onclick={answerNext}>{tr("Use for the next call")}</button>
     {/if}
   </div>
 {/snippet}

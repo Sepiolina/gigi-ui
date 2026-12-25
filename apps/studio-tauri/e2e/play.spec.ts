@@ -96,6 +96,7 @@ test("a made-up server: a problem in two presses, the case that answered, and th
   const app = await play(page, () => page.keyboard.press("F5"));
   await page.getByRole("tab", { name: "Preview" }).click();
   const servers = page.getByRole("region", { name: "Servers" });
+  await servers.getByRole("button", { name: /^POST login/ }).click();
   await servers.getByRole("button", { name: "Add a case to Mes.login" }).click();
   await shot(page, "4-ready-made-cases");
   await page.getByRole("button", { name: /^403 Not allowed/ }).click();
@@ -119,7 +120,7 @@ test("a made-up server: a problem in two presses, the case that answered, and th
   await page.getByRole("tab", { name: /^Timeline/ }).click();
   await page.getByTestId("timeline").getByText(/Mes\.items/).first().click();
   await page.getByRole("button", { name: "Change this answer" }).click();
-  await expect(servers.getByRole("table", { name: "Rows of the answer" })).toBeVisible();
+  await expect(servers.getByRole("table", { name: "What it sends" })).toBeVisible();
 });
 
 test("a server that keeps what the app changes, and a scenario where it is off", async ({ page }) => {

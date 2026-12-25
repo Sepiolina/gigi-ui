@@ -137,7 +137,7 @@ export type MockActivity =
       readonly attempt?: { readonly n: number; readonly of: number };
     }
   /** A call that got its final answer, with what was sent and what came back (A-50). */
-  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean; readonly live?: boolean; readonly notSent?: NotSent; readonly rule?: MockRulePlace; readonly noCase?: boolean }
+  | { readonly kind: "call"; readonly spec: HttpRequestSpec; readonly response: HttpResponse; readonly tries: number; readonly sample: boolean; readonly live?: boolean; readonly notSent?: NotSent; readonly rule?: MockRulePlace; readonly noCase?: boolean; readonly switched?: boolean }
   | { readonly kind: "aborted"; readonly api: string; readonly endpoint: string }
   | { readonly kind: "sse"; readonly api: string; readonly endpoint: string; readonly event: string }
   | { readonly kind: "dialog"; readonly detail: string }

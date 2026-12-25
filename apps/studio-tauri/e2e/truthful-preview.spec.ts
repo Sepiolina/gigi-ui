@@ -82,11 +82,20 @@ test("a new app's calls work at once, and the Timeline says what went wrong", as
   await sim.getByLabel("Extra latency (ms)").press("Tab");
 
   // An answer that does not fit is a problem in the log, not a plain 200.
-  await sim.getByLabel("Outcome").selectOption("200");
-  await sim.getByLabel("Forced body (JSON)").fill('{"serial":"A1"}');
-  await sim.getByRole("button", { name: "Force" }).click();
-  await app.getByRole("button", { name: "Get" }).click();
-  await expect(log.locator('[data-level="warn"]').last()).toContainText("answered 200, but the answer does not fit its type: $.qty: missing required field");
+  await page.getByRole("tab", { name: "Servers", exact: true }).click();
+  const servers = page.getByRole("region", { name: "Servers", exact: true });
+  await servers.getByRole("button", { name: /^GET item/ }).click();
+  const make = servers.getByRole("button", { name: "Change the made-up answer" });
+  if (await make.isVisible()) await make.click();
+  await servers.getByRole("button", { name: "Show as text" }).click();
+  await servers.getByRole("textbox", { name: "What it sends" }).fill('{"serial":"A1"}');
+  await expect(servers.getByText("“qty” is missing.").first()).toBeVisible();
+  await page.getByRole("tab", { name: "Simulator", exact: true }).click();
+  // The app has the edited answer a moment later.
+  await expect(async () => {
+    await app.getByRole("button", { name: "Get" }).click();
+    await expect(log.locator('[data-level="warn"]').last()).toContainText("answered 200, but the answer does not fit its type: $.qty: missing required field", { timeout: 500 });
+  }).toPass({ timeout: 5000 });
 
   // A scan that nothing reacts to says which condition stopped it, and leads to the event.
   await sim.getByRole("button", { name: "Scan" }).click();

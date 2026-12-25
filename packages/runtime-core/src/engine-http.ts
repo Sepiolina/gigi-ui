@@ -161,3 +161,25 @@ export function buildHttpRequestSpec(
     ? { ...baseSpec, retry: { max: retryCfg.max, backoffMs: retryCfg.backoff_ms } }
     : baseSpec;
 }
+
+/**
+ * The request for one call with values given by hand (Studio's **Try it**, A-74). The app's own
+ * headers and sign-in are left out, because they need a running app.
+ */
+export function requestByHand(ir: IrApp, api: IrApi, ep: IrEndpoint, args: readonly RuntimeValue[]): HttpRequestSpec {
+  return {
+    reqId: 0,
+    scopeId: "try",
+    epoch: 0,
+    runId: 0,
+    api: api.name,
+    endpoint: ep.name,
+    method: ep.method,
+    ...addressAndHeaders(ep, args),
+    body: requestBody(ir, api, ep, args),
+    responseKind: ep.response.k === "unit" ? "unit" : "json",
+    timeoutMs: ep.timeout_ms ?? api.timeout_ms,
+    idempotent: ep.idempotent,
+    auth: { kind: "none" },
+  };
+}

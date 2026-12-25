@@ -521,6 +521,49 @@ describe("a made-up server without surprises (A-73)", () => {
     expect(await ask("POST", "/x")).toBe("usual");
   });
 
+  it("answers as a request is switched, until it is put back (A-74)", async () => {
+    const host = new MockHost({ scenarioFile: { scenarios: { a: { "Erp.any": [{ body: "once", times: 1 }, { body: "usual" }] } } }, schedule: (fn) => fn() });
+    const ask = asking(host);
+    const calls: MockActivity[] = [];
+    host.onActivity((a) => a.kind === "call" && calls.push(a));
+    host.setSwitches({ "Erp.any": { status: 404 } });
+    expect(await ask("GET", "/x")).toBe(404);
+    expect(calls[0]).toMatchObject({ switched: true });
+    expect(calls[0]).not.toHaveProperty("rule");
+    // What is meant for the next call still goes first, and another file or scenario leaves the switch on.
+    host.forceNextResponse("Erp.any", { status: 409 });
+    expect(await ask("GET", "/x")).toBe(409);
+    host.loadScenarioFile({ scenarios: { a: { "Erp.any": [{ body: "once", times: 1 }, { body: "usual" }] } } });
+    expect(await ask("GET", "/x")).toBe(404);
+    // No case was used up meanwhile.
+    host.setSwitches({});
+    expect(await ask("GET", "/x")).toBe("once");
+    expect(await ask("GET", "/x")).toBe("usual");
+  });
+
+  it("does not ask a test server while a request is switched (A-74)", async () => {
+    let asked = 0;
+    const host = new MockHost({ schedule: (fn) => fn(), live: () => { asked++; return Promise.resolve({ ok: true, status: 200, headers: {}, body: "real" }); } });
+    const ask = asking(host);
+    host.setSwitches({ "Erp.any": { fault: "network" } });
+    expect(await ask("GET", "/x")).toBe("Network");
+    expect(asked).toBe(0);
+    host.setSwitches({});
+    expect(await ask("GET", "/x")).toBe("real");
+  });
+
+  it("breaks an open stream off when its server is switched off, once (A-74)", async () => {
+    const host = new MockHost({ scenarioFile: { scenarios: { a: { "Erp.*": [{ status: 200 }] } } }, schedule: (fn) => fn() });
+    const got: string[] = [];
+    host.sseOpen({ streamId: 1, scopeId: "app", epoch: 1, api: "Erp", endpoint: "log", path: "/log", query: {}, headers: {}, auth: { kind: "none" } } as unknown as SseSpec, (ev) => got.push(ev.kind === "error" ? ev.error.tag : ev.kind), new AbortController().signal);
+    await Promise.resolve();
+    host.setSwitches({ "Erp.other": { fault: "network" } });
+    expect(got).toEqual(["open"]);
+    host.setSwitches({ "Erp.log": { fault: "network" } });
+    host.setSwitches({ "Erp.log": { fault: "network" }, "Erp.other": { fault: "network" } });
+    expect(got).toEqual(["open", "Network", "closed"]);
+  });
+
   it("refuses a stream that is not signed in, and leaves one without messages open", async () => {
     const heard = async (rule: object): Promise<string[]> => {
       const host = new MockHost({ scenarioFile: { scenarios: { a: { "Erp.*": [rule] } } }, schedule: (fn) => fn() });
