@@ -16,7 +16,7 @@
 //! This module has no logging dependency; the Instancer shell maps [`LogLevel`] onto its logger.
 
 use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
 use serde_json::{Map, Value};
@@ -142,9 +142,11 @@ fn level_of(where_: &str, s: &str) -> Result<LogLevel, ConfigError> {
 }
 
 impl LogConfig {
-    /// Validates the raw table; `resolve` turns a relative folder into a path next to the file.
+    /// Validates the raw table; `resolve` turns a relative folder into a path next to the file, and
+    /// `instancer_id` stands in for `{instancer_id}` in it (A-75).
     pub(crate) fn from_raw(
         raw: RawLog,
+        instancer_id: &str,
         resolve: impl Fn(&str) -> PathBuf,
     ) -> Result<Self, ConfigError> {
         let d = Self::default();
@@ -175,12 +177,14 @@ impl LogConfig {
             let lvl = level_of(&format!("[log.categories] {name}"), &lvl)?;
             categories.insert(name, lvl);
         }
+        let folder = raw
+            .folder
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| fill_folder(&s, instancer_id))
+            .transpose()?;
         Ok(Self {
             level,
-            folder: raw
-                .folder
-                .filter(|s| !s.trim().is_empty())
-                .map(|s| resolve(&s)),
+            folder: folder.map(|s| resolve(&s)),
             max_file_mb,
             keep_files,
             format: raw.format.unwrap_or_default(),
@@ -204,6 +208,85 @@ impl LogConfig {
             .map(|c| ((*c).to_string(), self.level_for(c).as_str().to_string()))
             .collect()
     }
+}
+
+/// Puts the PC's id where `folder` says `{instancer_id}`, so PCs that share a folder on the network
+/// each write in their own. What a folder name cannot hold becomes `_`.
+fn fill_folder(folder: &str, instancer_id: &str) -> Result<String, ConfigError> {
+    let id: String = instancer_id
+        .trim()
+        .chars()
+        .map(|c| {
+            if c.is_alphanumeric() || matches!(c, '-' | '_' | '.' | ' ') {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect();
+    // Windows drops dots at the end, and `..` would lead out of the folder.
+    let id = id.trim_matches(['.', ' ']);
+    let id = if id.is_empty() { "_" } else { id };
+    let filled = folder.replace("{instancer_id}", id);
+    if filled.contains(['{', '}']) {
+        return Err(ConfigError(format!(
+            "[log] folder `{folder}`: only {{instancer_id}} can stand in braces"
+        )));
+    }
+    Ok(filled)
+}
+
+/// Name of the log file, without `.log`.
+pub const LOG_FILE: &str = "instancer";
+
+/// Where the log files really go (A-75).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LogPlace {
+    /// The folder in use; `None` when no folder can be written.
+    pub folder: Option<PathBuf>,
+    /// Why it is not the folder from `[log] folder`.
+    pub problem: Option<String>,
+}
+
+impl LogPlace {
+    /// The folder from `instancer.toml` when files can be written there, else the usual one. A drive
+    /// or a share that is away must not keep an app from starting.
+    #[must_use]
+    pub fn choose(configured: Option<&Path>, usual: Option<&Path>) -> Self {
+        let mut problem = None;
+        for (folder, name) in [(configured, "[log] folder"), (usual, "usual log folder")] {
+            let Some(folder) = folder else { continue };
+            match try_folder(folder) {
+                Ok(()) => {
+                    return Self {
+                        folder: Some(folder.to_path_buf()),
+                        problem,
+                    };
+                }
+                Err(e) => {
+                    let text = format!("{name} `{}` cannot be written: {e}", folder.display());
+                    problem = Some(match problem {
+                        Some(first) => format!("{first}; {text}"),
+                        None => text,
+                    });
+                }
+            }
+        }
+        Self {
+            folder: None,
+            problem,
+        }
+    }
+}
+
+/// Makes the folder and opens the log file in it, as the logger will.
+fn try_folder(folder: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(folder)?;
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(folder.join(LOG_FILE).with_extension("log"))
+        .map(|_| ())
 }
 
 /// `true` for field names that usually hold a secret.
@@ -404,7 +487,45 @@ mod tests {
 
     fn parse(text: &str) -> Result<LogConfig, ConfigError> {
         let raw: RawLog = toml::from_str(text).map_err(|e| ConfigError(e.to_string()))?;
-        LogConfig::from_raw(raw, |p| PathBuf::from("/etc/gembarq").join(p))
+        LogConfig::from_raw(raw, "LINE01/ST:07", |p| {
+            PathBuf::from("/etc/gembarq").join(p)
+        })
+    }
+
+    #[test]
+    fn each_pc_gets_its_own_folder_on_a_share() {
+        let c = parse("folder = 'logs/{instancer_id}'").unwrap();
+        assert_eq!(
+            c.folder,
+            Some(PathBuf::from("/etc/gembarq/logs/LINE01_ST_07"))
+        );
+        assert_eq!(fill_folder("x/{instancer_id}", "..").unwrap(), "x/_");
+        let e = parse("folder = 'logs/{pc}'").unwrap_err().0;
+        assert!(e.contains("{instancer_id}") && e.contains("{pc}"), "{e}");
+    }
+
+    #[test]
+    fn a_folder_that_is_away_gives_way_to_the_usual_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let (wanted, usual) = (dir.path().join("a/logs"), dir.path().join("usual"));
+        let place = LogPlace::choose(Some(&wanted), Some(&usual));
+        assert_eq!((place.folder, place.problem), (Some(wanted), None));
+        assert!(!usual.exists());
+
+        // A file stands where the folder should be: like a missing drive, it cannot be made.
+        std::fs::write(dir.path().join("file"), "").unwrap();
+        let away = dir.path().join("file/logs");
+        let place = LogPlace::choose(Some(&away), Some(&usual));
+        assert_eq!(place.folder, Some(usual));
+        let problem = place.problem.unwrap();
+        assert!(
+            problem.contains("[log] folder") && problem.contains("logs"),
+            "{problem}"
+        );
+
+        let place = LogPlace::choose(Some(&away), Some(&away));
+        assert_eq!(place.folder, None);
+        assert!(place.problem.unwrap().contains("usual log folder"));
     }
 
     #[test]

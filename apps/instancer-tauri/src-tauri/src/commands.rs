@@ -47,10 +47,13 @@ pub fn assets_base(digest: &str) -> String {
 /// Boots on first call (§10.2) and returns `BootInfo`, or a `BootError` for the error screen.
 #[tauri::command]
 pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
+    let logs = host.log_place();
+    let log_folder = logs.folder.map(|f| f.display().to_string());
     match host.boot().await {
         Ok(st) => {
             let mut info = st.info().clone();
             info.assets_base = assets_base(&info.package.digest);
+            info.log_folder = log_folder;
             log::info!(
                 "booted {} {} (sequence {}, trust {}) from {}",
                 info.package.name,
@@ -66,7 +69,11 @@ pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
         }
         Err(e) => {
             log::error!("{e}");
-            Err(e)
+            Err(BootError {
+                log_folder,
+                log_problem: logs.problem,
+                ..e
+            })
         }
     }
 }

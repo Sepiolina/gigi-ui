@@ -7,6 +7,7 @@ use std::time::Duration;
 use gembarq_host::instancer::BootOptions;
 use gembarq_host::{HttpLimits, InstancerHost, NullSink};
 use serde_json::{Value, json};
+use tauri::Manager;
 use tauri::ipc::{CallbackFn, InvokeBody, InvokeResponseBody};
 use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder};
 use tauri::webview::InvokeRequest;
@@ -73,6 +74,29 @@ fn respond(
             invoke_key: INVOKE_KEY.to_string(),
         },
     )
+}
+
+/// The log goes where `[log] folder` says, and the error screen can say where that is (A-75).
+#[test]
+fn log_files_go_to_the_chosen_folder_and_the_webview_knows_it() {
+    let temp = tempfile::tempdir().unwrap();
+    let logs = temp.path().join("share").join("LINE01");
+    let (app, window) = app(temp.path().join("missing.toml"), temp.path());
+    let config = gembarq_host::logging::LogConfig {
+        folder: Some(logs.clone()),
+        ..Default::default()
+    };
+    let place = crate::start_logging(app.handle(), &config);
+    assert_eq!(place.folder.as_deref(), Some(logs.as_path()));
+    assert_eq!(place.problem, None);
+    app.state::<Arc<InstancerHost>>().set_log_place(place);
+
+    let err = call(&window, "boot", json!({})).unwrap_err();
+    assert_eq!(err["logFolder"], logs.display().to_string());
+    assert!(err.get("logProblem").is_none(), "{err}");
+    log::logger().flush();
+    let text = std::fs::read_to_string(logs.join("instancer.log")).unwrap();
+    assert!(text.contains("boot failed"), "{text}");
 }
 
 #[test]

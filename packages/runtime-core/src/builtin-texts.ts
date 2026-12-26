@@ -121,6 +121,7 @@ type Part =
   | "Maximize"
   | "Restore"
   | "This PC"
+  | "Log files: {1}"
   | "UNSIGNED DEV PACKAGE"
   | "Package source unreachable: running the last cached package."
   | "Update {1} will be applied when the app is idle.";
@@ -234,6 +235,7 @@ const TH: Readonly<Record<BuiltinText, string>> = {
   Maximize: "ขยายหน้าต่าง",
   Restore: "คืนขนาดเดิม",
   "This PC": "เครื่องนี้",
+  "Log files: {1}": "ไฟล์บันทึก: {1}",
   "UNSIGNED DEV PACKAGE": "แพ็กเกจทดสอบ ไม่มีลายเซ็น",
   "Package source unreachable: running the last cached package.": "เข้าถึงแหล่งแพ็กเกจไม่ได้ กำลังใช้แพ็กเกจล่าสุดที่เก็บไว้",
   "Update {1} will be applied when the app is idle.": "จะติดตั้งอัปเดต {1} เมื่อไม่มีการใช้งานแอป",

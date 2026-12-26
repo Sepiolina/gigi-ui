@@ -168,7 +168,7 @@
       {#if view.kind === "running"}
         <span class="app-name">{(view.info.ir as IrApp).app.name}</span>
         <span class="app-version">{(view.info.ir as IrApp).app.version}</span>
-        <span class="pc" title={say("This PC")}>{view.info.instancerId}</span>
+        <span class="pc" title={view.info.logFolder === undefined ? say("This PC") : `${say("This PC")}\n${say("Log files: {1}", view.info.logFolder)}`}>{view.info.instancerId}</span>
       {:else}
         <span class="app-name">Gembarq Instancer</span>
       {/if}
@@ -192,6 +192,8 @@
           <dl>
             {#if view.error.instancerId}<dt>PC</dt><dd>{view.error.instancerId}</dd>{/if}
             {#if view.error.configPath}<dt>Configuration</dt><dd>{view.error.configPath}</dd>{/if}
+            {#if view.error.logFolder}<dt>Log files</dt><dd>{view.error.logFolder}</dd>{/if}
+            {#if view.error.logProblem}<dt>Log problem</dt><dd>{view.error.logProblem}</dd>{/if}
             <dt>Stage</dt><dd>{view.error.stage}</dd>
           </dl>
           <button type="button" onclick={() => void start()}>Retry</button>

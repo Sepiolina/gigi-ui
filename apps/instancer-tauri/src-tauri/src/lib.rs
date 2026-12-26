@@ -6,12 +6,14 @@
 
 pub mod commands;
 
+use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use gembarq_host::config::{InstancerConfig, WindowConfig};
 use gembarq_host::instancer::BootOptions;
 use gembarq_host::logging::{
-    CATEGORIES, LogConfig, LogFormat, LogLevel, format_line, target_of, utc_timestamp,
+    CATEGORIES, LOG_FILE, LogConfig, LogFormat, LogLevel, LogPlace, format_line, target_of,
+    utc_timestamp,
 };
 use gembarq_host::{AudioSink, InstancerHost, NullSink};
 use tauri::http::{Response, StatusCode, header};
@@ -160,23 +162,20 @@ fn level_filter(l: LogLevel) -> log::LevelFilter {
     }
 }
 
-/// The log plugin as `[log]` describes it (A-38): rotating files in the chosen folder (or the
-/// Instancer's log folder), stdout, a level per category, and text or JSON lines.
-fn log_plugin<R: Runtime>(c: &LogConfig) -> TauriPlugin<R> {
+/// The log plugin as `[log]` describes it (A-38): rotating files in `folder` (none when no folder
+/// can be written), stdout, a level per category, and text or JSON lines.
+fn log_plugin<R: Runtime>(c: &LogConfig, folder: Option<&Path>) -> TauriPlugin<R> {
     use tauri_plugin_log::{Builder, RotationStrategy, Target, TargetKind};
-    let file = match &c.folder {
-        Some(path) => TargetKind::Folder {
-            path: path.clone(),
-            file_name: Some("instancer".into()),
-        },
-        None => TargetKind::LogDir {
-            file_name: Some("instancer".into()),
-        },
-    };
+    let file = folder.map(|path| {
+        Target::new(TargetKind::Folder {
+            path: path.to_path_buf(),
+            file_name: Some(LOG_FILE.into()),
+        })
+    });
     let format = c.format;
     let mut b = Builder::new()
         .clear_targets()
-        .targets([Target::new(TargetKind::Stdout), Target::new(file)])
+        .targets(std::iter::once(Target::new(TargetKind::Stdout)).chain(file))
         .rotation_strategy(RotationStrategy::KeepSome(c.keep_files))
         .max_file_size(u128::from(c.max_file_mb) * 1024 * 1024)
         .level(level_filter(c.level_for("host")))
@@ -211,6 +210,24 @@ fn log_plugin<R: Runtime>(c: &LogConfig) -> TauriPlugin<R> {
     b.build()
 }
 
+/// Starts logging in the folder that `instancer.toml` names, or in the usual one when that cannot be
+/// written (A-75). An app runs without its log rather than not at all.
+pub(crate) fn start_logging<R: Runtime>(app: &tauri::AppHandle<R>, c: &LogConfig) -> LogPlace {
+    let usual = app.path().app_log_dir().ok();
+    let mut place = LogPlace::choose(c.folder.as_deref(), usual.as_deref());
+    if let Err(e) = app.plugin(log_plugin(c, place.folder.as_deref())) {
+        place = LogPlace {
+            folder: None,
+            problem: Some(e.to_string()),
+        };
+        eprintln!("Gembarq Instancer runs without a log: {e}");
+    }
+    if let Some(problem) = &place.problem {
+        log::warn!("{problem}");
+    }
+    place
+}
+
 /// The real audio device, or a silent sink (and the reason) when the machine has none.
 fn audio_sink() -> (Arc<dyn AudioSink>, Option<String>) {
     match gembarq_host::audio::RodioSink::open() {
@@ -231,7 +248,9 @@ pub fn run() {
     let _ = LOG_FORMAT.set(log_config.format);
     let host = Arc::new(InstancerHost::new(options));
     let app = tauri::Builder::default()
-        .setup(move |_| {
+        .setup(move |app| {
+            app.state::<Arc<InstancerHost>>()
+                .set_log_place(start_logging(app.handle(), &log_config));
             if let Some(e) = audio_error {
                 log::warn!("no audio output ({e}); audio cues are muted");
             }
@@ -246,7 +265,6 @@ pub fn run() {
                 let _ = w.set_focus();
             }
         }))
-        .plugin(log_plugin(&log_config))
         .plugin(tauri_plugin_dialog::init())
         .plugin(plugin(host))
         .build(tauri::generate_context!());

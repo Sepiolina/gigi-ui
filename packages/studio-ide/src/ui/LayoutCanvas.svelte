@@ -368,6 +368,13 @@
     return frameEl?.querySelector<HTMLElement>(`[data-widget-id="${id}"]`) ?? null;
   }
 
+  /** The drawing of a piece, also in the moment after an edit when the canvas still shows the app from before it. */
+  function drawnEl(path: string): HTMLElement | null {
+    const id = byPath.get(path)?.id;
+    if (id !== undefined) return elFor(id);
+    return marked === path && markedEl?.isConnected ? markedEl : null;
+  }
+
   const selectedWidget = $derived(selected ? (byPath.get(selected) ?? null) : null);
   /** An edit was made and the app for it is on its way: the marks stay as they are meanwhile (A-63). */
   const settling = $derived(!live && !readOnly && ir !== null && buildErrors === 0);
@@ -488,6 +495,7 @@
     measureOthers(selectedWidget.w);
     const was = marked;
     marked = selected;
+    markedEl = el;
     selBox = el ? rel(el.getBoundingClientRect()) : null;
     if (was !== null && was !== marked && selBox) settle();
     if (el && selected !== revealed) {
@@ -498,6 +506,7 @@
 
   /** The piece the box was drawn around last. */
   let marked: string | null = null;
+  let markedEl: HTMLElement | null = null;
   /** The piece the canvas was scrolled to last. */
   let revealed: string | null = null;
 
@@ -529,8 +538,8 @@
   type Pending =
     | { kind: "move"; w: WidgetView; x: number; y: number }
     | { kind: "insert"; item: PaletteItem; x: number; y: number }
-    | { kind: "resize"; w: WidgetView; grid: HTMLElement; widgetLeft: number; cols: number }
-    | { kind: "height"; w: WidgetView; top: number };
+    | { kind: "resize"; w: WidgetView }
+    | { kind: "height"; w: WidgetView };
   let pending: Pending | null = null;
   let dragging = $state<"move" | "insert" | "resize" | "height" | null>(null);
   type Target = { parent: NodeRef; parentPath: string; index: number; indicator: Box; empty: boolean };
@@ -672,38 +681,80 @@
   });
   onDestroy(() => (inserter = null));
 
+  /** The grid a piece is drawn in, and how many columns it has right now. */
+  function gridOf(el: HTMLElement | null): { grid: HTMLElement; cols: number } | null {
+    const grid = el?.parentElement?.closest<HTMLElement>(".gembarq-grid");
+    return grid ? { grid, cols: getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length || 12 } : null;
+  }
+
+  // The handles stay in place while an edit is on its way to the canvas (A-63), so they work then too.
+  // Where the piece stands is read on every move, because the canvas may draw it anew during the drag.
   function onResizePointerDown(e: PointerEvent): void {
-    if (e.button !== 0 || !live || !selectedWidget) return;
+    if (e.button !== 0 || !steady || !barWidget || !gridOf(drawnEl(barWidget.node.path))) return;
     e.preventDefault();
     e.stopPropagation();
-    const el = elFor(selectedWidget.id);
-    const grid = el?.parentElement?.closest<HTMLElement>(".gembarq-grid");
-    if (!el || !grid) return;
-    const cols = getComputedStyle(grid).gridTemplateColumns.split(" ").filter(Boolean).length || 12;
-    pending = { kind: "resize", w: selectedWidget.w, grid, widgetLeft: el.getBoundingClientRect().left, cols };
+    pending = { kind: "resize", w: barWidget };
     dragging = "resize";
     listen();
   }
 
   /** Drags the lower edge of a piece with a height of its own (A-56). */
   function onHeightPointerDown(e: PointerEvent): void {
-    if (e.button !== 0 || !live || !selectedWidget) return;
+    if (e.button !== 0 || !steady || !barWidget || !drawnEl(barWidget.node.path)) return;
     e.preventDefault();
     e.stopPropagation();
-    const el = elFor(selectedWidget.id);
-    if (!el) return;
-    pending = { kind: "height", w: selectedWidget.w, top: el.getBoundingClientRect().top };
+    pending = { kind: "height", w: barWidget };
     dragging = "height";
     listen();
   }
 
   function onHeightKey(e: KeyboardEvent): void {
     const step = e.key === "ArrowDown" ? 20 : e.key === "ArrowUp" ? -20 : 0;
-    const el = selectedWidget && live ? elFor(selectedWidget.id) : null;
-    if (!step || !el || !selectedWidget) return;
+    const w = barWidget;
+    if (!step || !steady || !w) return;
     e.preventDefault();
     e.stopPropagation();
-    void change(selectedWidget.w, setHeight(selectedWidget.w, el.offsetHeight / drawn + step), tr("Change the height"));
+    // Counts on from the height asked for last, or the one that is set: the drawing may be a moment behind.
+    const set = Number(w.props.find((p) => p.name === "height")?.exprSrc ?? NaN);
+    const from = askedHeight?.path === w.node.path ? askedHeight.px : Number.isFinite(set) ? set : (drawnEl(w.node.path)?.offsetHeight ?? NaN) / drawn;
+    if (!Number.isFinite(from)) return;
+    const { min, max } = heightLimits(w.kind);
+    const asked = { path: w.node.path, px: Math.min(max, Math.max(min, Math.round(from + step))) };
+    askedHeight = asked;
+    void ask(`height ${asked.path}`, asked.path, (now) => setHeight(now, asked.px), tr("Change the height")).then(() => {
+      if (askedHeight === asked) askedHeight = null;
+    });
+  }
+  /** The height asked for last with the arrow keys, until it is in the app. */
+  let askedHeight: { readonly path: string; readonly px: number } | null = null;
+
+  type Wish = { readonly path: string; readonly changes: (w: WidgetView) => readonly PropChange[]; readonly title: string };
+  const wishes = new Map<string, Wish>();
+  let granting: Promise<void> | null = null;
+
+  /**
+   * Makes a change that is asked for again and again, such as by quick presses. One is made at a
+   * time, on the newest version of the piece; of those that wait, only the last one counts.
+   */
+  function ask(key: string, path: string, changes: Wish["changes"], title: string): Promise<void> {
+    wishes.set(key, { path, changes, title });
+    granting ??= grant();
+    return granting;
+  }
+
+  async function grant(): Promise<void> {
+    try {
+      for (let next = wishes.entries().next(); !next.done; next = wishes.entries().next()) {
+        const [key, wish] = next.value;
+        wishes.delete(key);
+        await store.settled();
+        const w = store.snapshot.view.stations.flatMap((x) => [...eachWidget(x.widgets)]).find((x) => x.node.path === wish.path);
+        if (w) await change(w, wish.changes(w), wish.title);
+        await store.settled();
+      }
+    } finally {
+      granting = null;
+    }
   }
 
   async function change(w: WidgetView, changes: readonly PropChange[], title: string): Promise<void> {
@@ -719,17 +770,22 @@
     const p = pending;
     if (!p) return;
     if (p.kind === "resize") {
-      const cs = getComputedStyle(p.grid);
-      const r = p.grid.getBoundingClientRect();
+      const el = drawnEl(p.w.node.path);
+      const at = gridOf(el);
+      if (!el || !at) return;
+      const cs = getComputedStyle(at.grid);
+      const r = at.grid.getBoundingClientRect();
       const pad = (parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight)) * scale;
       const gap = (parseFloat(cs.columnGap) || 0) * scale;
-      const colW = (r.width - pad - gap * (p.cols - 1)) / p.cols;
-      resizeSpan = Math.max(1, Math.min(p.cols, Math.round((e.clientX - p.widgetLeft + gap) / (colW + gap))));
+      const colW = (r.width - pad - gap * (at.cols - 1)) / at.cols;
+      resizeSpan = Math.max(1, Math.min(at.cols, Math.round((e.clientX - el.getBoundingClientRect().left + gap) / (colW + gap))));
       return;
     }
     if (p.kind === "height") {
+      const el = drawnEl(p.w.node.path);
+      if (!el) return;
       const { min, max } = heightLimits(p.w.kind);
-      resizeHeight = Math.min(max, Math.max(min, Math.round((e.clientY - p.top) / scale / drawn / 10) * 10));
+      resizeHeight = Math.min(max, Math.max(min, Math.round((e.clientY - el.getBoundingClientRect().top) / scale / drawn / 10) * 10));
       return;
     }
     if (!dragging && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 5) return;
@@ -784,8 +840,7 @@
     if (next === cur) return;
     const asked = { path: w.node.path, src: setSpan(span, bp.width, next) };
     askedSpan = asked;
-    notice = await run({ kind: "set_prop", node: w.node, prop: "span", exprSrc: asked.src });
-    await store.settled();
+    await ask(`span ${asked.path}`, asked.path, () => [{ prop: "span", exprSrc: asked.src }], tr("Change the size"));
     if (askedSpan?.path === asked.path && askedSpan.src === asked.src) askedSpan = null;
   }
 

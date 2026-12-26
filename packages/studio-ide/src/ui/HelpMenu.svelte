@@ -16,11 +16,13 @@
     onShortcuts: () => void;
     /** Opens the window that builds and tries a text pattern (A-62). */
     onPattern: () => void;
+    /** Log files on the client PC (A-75). */
+    onLogFiles: () => void;
     onExample: (ex: StudioExample) => void;
     onAbout: () => void;
   }
 
-  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onPattern, onExample, onAbout }: Props = $props();
+  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onPattern, onLogFiles, onExample, onAbout }: Props = $props();
   const uid = $props.id();
   let root = $state<HTMLElement | undefined>(undefined);
   let button = $state<HTMLButtonElement | undefined>(undefined);
@@ -63,6 +65,7 @@
       {/each}
       <hr />
       <button role="menuitem" tabindex="-1" onclick={() => choose(onSigning)}><Icon name="publish" size={14} /><span><b>{tr("Set up signing…")}</b><small>{tr("Keys and PC trust files")}</small></span></button>
+      <button role="menuitem" tabindex="-1" onclick={() => choose(onLogFiles)}><Icon name="disk" size={14} /><span><b>{tr("Where logs go…")}</b><small>{tr("Log files on each client PC")}</small></span></button>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onPattern)}><Icon name="search" size={14} /><span><b>{tr("Try a text pattern…")}</b><small>{tr("Find or check parts of a text")}</small></span></button>
       <button role="menuitem" tabindex="-1" onclick={() => choose(onShortcuts)}><Icon name="keyboard" size={14} /><span><b>{tr("Keyboard shortcuts")}</b></span><kbd>Ctrl /</kbd></button>
       {#if examples.length > 0}

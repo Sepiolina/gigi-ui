@@ -21,6 +21,8 @@
     /** What calls sent and got back (A-50); an API line opens its own. */
     calls?: readonly CallDetail[];
     onClear: () => void;
+    /** Opens the setup of the log files on a client PC (A-75). */
+    onLogFiles?: (() => void) | undefined;
     /** Source node a trace row points at, or `null`. */
     traceTarget?: (row: TraceRow) => string | null;
     /** Source node a log line points at, or `null`. */
@@ -37,7 +39,7 @@
     engine?: boolean;
   }
 
-  let { logs, trace, calls = [], onClear, traceTarget, logTarget, logText = (r) => r.msg, onJump, onRecord, onCase, engine = $bindable(false) }: Props = $props();
+  let { logs, trace, calls = [], onClear, onLogFiles, traceTarget, logTarget, logText = (r) => r.msg, onJump, onRecord, onCase, engine = $bindable(false) }: Props = $props();
   let filter = $state("");
   let floor = $state<LogFloor>("info");
   let category = $state<"all" | LogRow["category"]>("all");
@@ -136,6 +138,7 @@
     <span class="count">{shown.length}/{total}</span>
     <button onclick={() => void copy()} disabled={shown.length === 0}>{copied === "yes" ? tr("Copied") : copied === "no" ? tr("Can't copy here") : tr("Copy")}</button>
     <button onclick={onClear} disabled={logs.length + trace.length === 0}>{tr("Clear")}</button>
+    {#if onLogFiles}<button class="with-icon" onclick={onLogFiles} aria-label={tr("Where logs go…")} title={tr("Where a client PC keeps these lines, and how much it writes")}><Icon name="folder" size={13} /><span class="tl-word">{tr("Where logs go…")}</span></button>{/if}
   </header>
   <ol bind:this={list} data-testid="timeline">
     {#each shown as item (item.key)}

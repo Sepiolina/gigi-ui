@@ -1213,7 +1213,7 @@ An `alert` call stops its event until the operator has closed the popup. There a
 
 ### 10.2 Boot sequence
 
-1. Load `instancer.toml` (machine-wide; §10.11). Initialize logging from its `[log]` table (rotating files, levels per category, A-38). A `[log]` table that does not parse stops the boot like any other config error; a `instancer.toml` that cannot be read at all leaves logging on its defaults and logs why.
+1. Load `instancer.toml` (machine-wide; §10.11). Initialize logging from its `[log]` table (rotating files, levels per category, A-38). The folder is `[log] folder` if it can be written, else the OS log folder with a warning that says why, else no files: a log folder never stops the boot (A-75). A `[log]` table that does not parse stops the boot like any other config error; a `instancer.toml` that cannot be read at all leaves logging on its defaults and logs why.
 2. Build the seams from config: `PackageSource`, `TrustVerifier`, `ApiTransport` (+ credential profiles).
 3. `PackageSource.fetch` → `TrustVerifier.verify` (§11.4) → check `requires` (runtime range, behaviors, host capabilities) → resolve `config` keys (missing required key = boot error screen, not a crash).
 4. Build the **network allowlist** from the manifest's declared APIs plus the resolved `base_url`s.
@@ -1448,7 +1448,7 @@ dir = 'D:\Gembarq\records'                 # default: %ProgramData%\Gembarq\reco
 
 [log]                                       # A-38; every key is optional
 level      = "info"                         # off | error | warn | info | debug | trace
-folder     = 'D:\Gembarq\logs'              # default: the OS log folder for com.gembarq.instancer
+folder     = 'D:\Gembarq\logs'              # `{instancer_id}` is this PC's ID (A-75); default: the OS log folder for com.gembarq.instancer
 max_file_mb = 10                            # a file is rotated at this size (1 – 1024)
 keep_files = 10                             # rotated files kept (1 – 1000)
 format     = "text"                         # text | json (one object per line)
@@ -1459,6 +1459,8 @@ host = "warn"
 ```
 
 **Logging (A-38).** The log has five categories: **app** (the app's own `log.info/warn/error/debug("…")` calls), **screen** (app start, screen changes, boot and package problems), **event** (each event's start and end with its outcome and time, failures, events ignored while busy, dropped from a full queue or restarted, and events skipped because a condition was not met, with the event's `row` in the sheet and the number of the `condition` (A-48): info when a press or scan made nothing run or a queued event was skipped, else debug), **api** (each call's API, endpoint, method, status and time, or why it failed, with a warning that names the field when an answer does not fit its type (A-48); request and response bodies are never logged; Studio's Preview shows those of its made-up calls on screen only, A-50) and **host** (the Instancer's own Rust side). `boot` sends `logLevels` (every category but `host`), so the runtime does not even build a line the Instancer would drop. Unknown keys, levels and categories are config errors that list the valid choices. Fields whose names look like secrets (password, secret, token, api key, authorization, cookie, credential, private key; case, `-` and `_` ignored) are written as `[redacted]` at any depth. A text line reads `2026-12-20T08:30:00.042Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes endpoint=login event=login method=POST ms=42 screen=Login status=200`. The app's `log.*` calls also go to the trace as `log` events; the automatic lines do not, so golden traces are unchanged.
+
+**Where the log goes (A-75).** `{instancer_id}` in `folder` becomes this PC's ID, with `_` for characters that a folder name cannot have, so that PCs which share a folder never write the same file; any other `{…}` is a config error. `boot` answers with `logFolder`, and a failed boot also with `logProblem` when the configured folder could not be used; the window's bar and the error screen show them. Studio's window **Log files on the client PC** (Help → **Where logs go…**, and the Timeline) turns three choices, the place, how much to write and the space to use, into the `[log]` lines, shows the path and sample lines, and names mistakes such as a network drive letter. The choices are kept in Studio, not in the project: they belong to the PCs, not to the app.
 
 ---
 
