@@ -93,7 +93,12 @@ fn updates<R: Runtime>(app: &tauri::AppHandle<R>) -> UpdateState {
         Ok(base) if cfg!(debug_assertions) => Source::pretend(&base),
         _ => Source::github(),
     };
-    let installed = Installed::now(app.env().appimage);
+    // Tauri knows an AppImage's own file only on Linux; elsewhere there are none.
+    #[cfg(target_os = "linux")]
+    let appimage = app.env().appimage;
+    #[cfg(not(target_os = "linux"))]
+    let appimage = None;
+    let installed = Installed::now(appimage);
     UpdateState::new(source, update::this_version(), installed, dir)
 }
 
