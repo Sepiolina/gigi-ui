@@ -221,7 +221,7 @@ Declare behaviors in `behaviors { Kind name { settings } }`, at app level or in 
 | `HttpStream` | server-sent events from an `SSE` endpoint (`source: Api.endpoint`) | `message(v)`, `error(e)`, `closed` | `open(args)`, `close()` |
 | `FilePicker` | open and save files (station only) | | `open()`, `save_as(file, name)`, `read_text(file)` |
 | `FileWatcher` | new files in a folder (`dir: config.x`, `pattern`) | `file_ready(file)`, `error(e)` | `start()`, `stop()` |
-| `Folder` | the files of a folder on the client PC (`folder: "tester_logs"`, `pattern: "*.csv;*.txt"`, `subfolders`, `every: 10s`) | `error(e)` | `refresh()`, `choose()`, `use_default()`, `read_text(file)`, `save(file, name)`, `save_text(text, name)`; `files`, `count`, `path` |
+| `Folder` | the files of a folder on the client PC (`folder: "tester_logs"`, `pattern: "*.csv;*.txt"`, `subfolders`, `every: 10s`); on a network also `when_away: "keep"`, `new_folder: "day"`, `prefix: "L1_"` | `error(e)`, `away`, `back` | `refresh()`, `choose()`, `use_default()`, `read_text(file)`, `save(file, name)`, `save_text(text, name)`, `add_line(line, name)`, `make_folder(name)`, `check()`; `files`, `count`, `path`, `reachable`, `waiting` |
 | `CsvReader` | a CSV or text table into a list (`rows: local.readings`) | | `read(file)`, `clear()`; `count` |
 | `RecordStore` | records kept on the client PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `export(name)`; `count` |
 
@@ -539,7 +539,8 @@ below:
 - **Does:** `press`, `type` + `into`, `enter`, `choose` + `in`, `turn_on`, `turn_off`, `open_tab`,
   `pick_row`, `pick_file`, `open_file`, `drop_files`, `unlock`.
 - **Happens:** `scan`, `key`, `wait` (`"5s"`), `scenario`, `answer` + `status`, `body` or `fault` (the
-  next answer of one request), `message`, `new_file`, `next_file`, `next_save`.
+  next answer of one request), `message`, `new_file`, `folder_away`, `folder_back` (+ `wait` `"5s"`),
+  `next_file`, `next_save`.
 - **Checks:** `screen`, `see`, `not_see`, `can_press`, `cannot_press`, `value` + `is`, `sent` + `with`,
   `times`, `not_sent`.
 - One thing per step. `"nth": 2` means the second one with the same text.

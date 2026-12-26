@@ -63,6 +63,10 @@ pub struct PropDescriptor {
     /// Operators read this text, so it can be translated (A-68).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shown: bool,
+    /// Host capability that only an app which uses this asks for, so an older Instancer still runs
+    /// the others (A-76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<String>,
     /// One-line help Studio shows next to the setting (A-33). Not used by the compiler.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub doc: Option<String>,
@@ -129,6 +133,10 @@ pub struct ParamDescriptor {
     /// Operators read this text, so it can be translated (A-68).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub shown: bool,
+    /// Host capability that only an app which uses this asks for, so an older Instancer still runs
+    /// the others (A-76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<String>,
 }
 
 /// Trigger descriptor for a behavior or widget.
@@ -137,6 +145,10 @@ pub struct TriggerDescriptor {
     /// Ordered binder parameters passed into `on target.event(a, b)`.
     #[serde(default)]
     pub binders: Vec<ParamDescriptor>,
+    /// Host capability that only an app which uses this asks for, so an older Instancer still runs
+    /// the others (A-76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<String>,
 }
 
 /// Action method descriptor on a behavior.
@@ -156,6 +168,10 @@ pub struct ActionDescriptor {
     /// Whether cancelling an in-flight call is safe without server side effects.
     #[serde(default = "default_true")]
     pub idempotent: bool,
+    /// Host capability that only an app which uses this asks for, so an older Instancer still runs
+    /// the others (A-76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -167,6 +183,10 @@ fn default_true() -> bool {
 pub struct ExprDescriptor {
     /// Type signature string.
     pub ty: String,
+    /// Host capability that only an app which uses this asks for, so an older Instancer still runs
+    /// the others (A-76).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub needs: Option<String>,
 }
 
 /// How authors name things of a kind in plain words (A-42): `Select` is a `list`, so

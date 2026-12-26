@@ -81,6 +81,16 @@ log_archive = { path = '\\server\archive\logs', write = true }
 
 `log_files.mocks.json` fills `tester_logs` in Preview.
 
+## `shared_results.gembarq`
+
+A small example of a **folder on the network that can be away** (Amendment A-76): a scale that writes its results to a share.
+
+- **Save result** adds a line to `2026-12-26\scale1_results.csv`: `new_folder: "day"` makes the folder and `prefix: "scale1_"` starts the name. With `when_away: "keep"` the line waits on the PC while the network is down, also after a restart, and is sent once the folder is back.
+- **The banner** reads `results.reachable` and `results.waiting`. The events `on results.away` and `on results.back` do something at the moment it changes.
+- **Send the shift report** first asks `await results.check()` and does something else when the folder is away.
+
+Each client PC sets the folder in `instancer.toml` (`line_results = { path = '\\nas01\line\results', write = true }`). In Preview, untick **“line_results” can be reached** in the Simulator to try it.
+
 ## `report_reader.gembarq`
 
 A small example of the **text tools** (Amendment A-62): pulling values out of a tester's text reports.

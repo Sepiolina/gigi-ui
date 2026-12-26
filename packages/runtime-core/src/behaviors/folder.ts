@@ -1,12 +1,15 @@
-import type { FileHandle, FolderPage } from "@gembarq/host-bridge";
+import type { FileHandle, FolderPage, FolderSaveSpec, FolderState } from "@gembarq/host-bridge";
 import type { BehaviorContext, BehaviorDefinition } from "../behavior.js";
 import { formatValue, isFileValue, makeErr, makeFileValue, makeOk, makeTagged, type RuntimeValue } from "../value.js";
+import { spreadsheetTime } from "./record-store.js";
 
 /** Most files a folder lists. */
 const MAX_SHOW = 5_000;
 const DEFAULT_SHOW = 200;
 /** Listing a folder more often than this helps nobody and loads network shares. */
 const SHORTEST_EVERY_MS = 1_000;
+/** How often a folder that can be away is looked at (A-76). */
+export const LOOK_EVERY_MS = 5_000;
 /** Most text `read_text` returns. */
 export const MAX_TEXT_BYTES = 10 * 1024 * 1024;
 
@@ -43,18 +46,36 @@ export function fileError(err: unknown): RuntimeValue {
   return makeErr(makeTagged("Io", [err instanceof Error ? err.message : String(err)]));
 }
 
+/** Folder for the date in this PC's time zone: `day` → `2026-12-26`, `month` → `2026-12`. */
+export function datedFolder(every: string, now: number): string {
+  const length = { day: 10, month: 7, year: 4 }[every];
+  return length === undefined ? "" : spreadsheetTime(new Date(now).toISOString()).slice(0, length);
+}
+
+/** Whether an event waits for this folder to go away or to come back. */
+function isWatched(ctx: BehaviorContext): boolean {
+  const handlers = ctx.scope === "app" ? ctx.ir.app_scope.handlers : ctx.ir.stations.flatMap((s) => s.handlers);
+  return handlers.some((h) => {
+    const t = h.trigger;
+    return (t.kind === "app_behavior" || t.kind === "station_behavior") && t.behavior === ctx.behaviorId && (t.event === "away" || t.event === "back");
+  });
+}
+
 /** Built-in `Folder@1` behavior (A-60): the newest files of a folder on the client PC. */
 export const folderBehavior: BehaviorDefinition = {
   kind: "Folder",
   version: 1,
-  triggers: ["error"],
-  actions: ["refresh", "choose", "use_default", "read_text", "save", "save_text"],
-  expressions: ["files", "count", "path", "chosen", "busy", "problem"],
+  triggers: ["error", "away", "back"],
+  actions: ["refresh", "choose", "use_default", "read_text", "check", "make_folder", "add_line", "save", "save_text"],
+  expressions: ["files", "count", "path", "chosen", "busy", "problem", "reachable", "waiting"],
   create(ctx: BehaviorContext) {
     const folder = formatValue(ctx.props["folder"] ?? "");
     const pattern = formatValue(ctx.props["pattern"] ?? "").trim();
     const show = ctx.props["show"];
     const every = ctx.props["every"];
+    const keep = ctx.props["when_away"] === "keep";
+    const prefix = formatValue(ctx.props["prefix"] ?? "");
+    const newFolder = formatValue(ctx.props["new_folder"] ?? "none");
     const spec = {
       scopeId: ctx.scopeId,
       epoch: ctx.epoch,
@@ -112,6 +133,61 @@ export const folderBehavior: BehaviorDefinition = {
       return running;
     };
 
+    /** Until the folder was looked at, nothing says that it is away. */
+    let state: FolderState = { reachable: true, waiting: 0 };
+    let looking: Promise<void> | null = null;
+    let watching = false;
+
+    const lookOnce = async (): Promise<void> => {
+      let next: FolderState;
+      try {
+        next = await ctx.host.folderCheck(folder, ctx.signal);
+      } catch (err) {
+        next = { ...state, reachable: false, problem: err instanceof Error ? err.message : String(err) };
+      }
+      if (ctx.signal.aborted) return;
+      const before = state;
+      state = next;
+      if (next.reachable !== before.reachable) {
+        ctx.emit(next.reachable ? "back" : "away", []);
+        // The files of a folder that is back are not those from before.
+        if (next.reachable) void refresh(true);
+      }
+      if (next.reachable !== before.reachable || next.waiting !== before.waiting) ctx.changed?.();
+    };
+
+    /** One look at a time: a server that hangs is not asked again meanwhile. */
+    const look = (): Promise<void> => {
+      looking ??= lookOnce().finally(() => { looking = null; });
+      return looking;
+    };
+
+    /** Looks now and every few seconds. Only apps that care about it ask the network for it. */
+    const watch = (): void => {
+      if (watching || ctx.signal.aborted) return;
+      watching = true;
+      void look();
+      ctx.clock.setInterval(() => void look(), LOOK_EVERY_MS, ctx.signal);
+    };
+
+    const save = async (what: Pick<FolderSaveSpec, "fileId" | "line">, name: string, into: RuntimeValue): Promise<RuntimeValue> => {
+      const place = [datedFolder(newFolder, ctx.clock.now()), formatValue(into ?? "")].filter((p) => p !== "").join("/");
+      const got = await ctx.host.folderSave(
+        { folder, ...what, name: prefix + name, ...(place ? { into: place } : {}), ...(keep ? { keep } : {}) },
+        ctx.signal,
+      );
+      if (!ctx.signal.aborted) {
+        if (got.waiting !== state.waiting) {
+          state = { ...state, waiting: got.waiting };
+          ctx.changed?.();
+        }
+        // Something waits, so the folder is away: say so now rather than at the next look.
+        if (got.waiting > 0) void look();
+        void refresh(what.line !== undefined);
+      }
+      return makeOk(got.name);
+    };
+
     const choose = async (): Promise<boolean> => {
       let done: boolean;
       try {
@@ -131,6 +207,7 @@ export const folderBehavior: BehaviorDefinition = {
     };
 
     void refresh();
+    if (keep || isWatched(ctx)) watch();
     if (typeof every === "number" && every > 0) {
       ctx.clock.setInterval(() => { if (!running) void refresh(true); }, Math.max(SHORTEST_EVERY_MS, every), ctx.signal);
     }
@@ -167,6 +244,12 @@ export const folderBehavior: BehaviorDefinition = {
             return busy;
           case "problem":
             return problem;
+          case "reachable":
+            watch();
+            return state.reachable;
+          case "waiting":
+            watch();
+            return state.waiting;
           default:
             return null;
         }
@@ -191,6 +274,21 @@ export const folderBehavior: BehaviorDefinition = {
               return fileError(err);
             }
           }
+          case "check":
+            await look();
+            return state.reachable;
+          case "make_folder":
+            try {
+              return makeOk(await ctx.host.folderMake(folder, formatValue(args[0] ?? ""), ctx.signal));
+            } catch (err) {
+              return fileError(err);
+            }
+          case "add_line":
+            try {
+              return await save({ line: formatValue(args[0] ?? "") }, formatValue(args[1] ?? "") || "log.txt", args[2] ?? null);
+            } catch (err) {
+              return fileError(err);
+            }
           case "save":
           case "save_text": {
             const name = formatValue(args[1] ?? "");
@@ -208,9 +306,7 @@ export const folderBehavior: BehaviorDefinition = {
                 id = made.id;
               }
               if (ctx.signal.aborted) return null;
-              const got = await ctx.host.folderSave(folder, id, name || (isFileValue(what) ? what.handle.name : "text.txt"), ctx.signal);
-              if (!ctx.signal.aborted) void refresh();
-              return makeOk(got);
+              return await save({ fileId: id }, name || (isFileValue(what) ? what.handle.name : "text.txt"), args[2] ?? null);
             } catch (err) {
               return fileError(err);
             }

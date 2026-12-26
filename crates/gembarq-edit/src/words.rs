@@ -95,6 +95,9 @@ pub fn subject_words(expr: &str) -> String {
     if let Some(r) = e.strip_prefix("config.") {
         return say!("the {1} setting", name_words(r));
     }
+    if let Some(folder) = folder_of(e, "waiting") {
+        return say!("the number of files that wait for {1}", folder);
+    }
     let last = e.rsplit('.').next().unwrap_or(e);
     say!("the {1}", name_words(last))
 }
@@ -184,6 +187,16 @@ const TRUE: Forms = (text!("is {1} true"), text!("{1} is true"));
 const FALSE: Forms = (text!("is {1} false"), text!("{1} is false"));
 const IS: Forms = (text!("is {1} {2}"), text!("{1} is {2}"));
 const IS_NOT: Forms = (text!("is {1} not {2}"), text!("{1} is not {2}"));
+const REACHED: Forms = (text!("can {1} be reached"), text!("{1} can be reached"));
+const NOT_REACHED: Forms = (
+    text!("can {1} not be reached"),
+    text!("{1} cannot be reached"),
+);
+const WAITS: Forms = (text!("do files wait for {1}"), text!("files wait for {1}"));
+const NOTHING_WAITS: Forms = (
+    text!("do no files wait for {1}"),
+    text!("no files wait for {1}"),
+);
 const EQUAL: Forms = (text!("is {1} equal to {2}"), text!("{1} is equal to {2}"));
 const NOT_EQUAL: Forms = (
     text!("is {1} not equal to {2}"),
@@ -221,6 +234,14 @@ impl Clause {
     }
 }
 
+/// `logs.reachable` → `the logs folder`: these two belong to a `Folder` (A-76).
+fn folder_of(e: &str, prop: &str) -> Option<String> {
+    let (name, field) = e.trim().split_once('.')?;
+    let plain = !["local", "global", "config"].contains(&name)
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    (plain && field == prop).then(|| noun(name, Some("Folder")))
+}
+
 fn clause(c: &str) -> Clause {
     let c = c.trim();
     let simple = |s: &str| {
@@ -231,6 +252,9 @@ fn clause(c: &str) -> Clause {
         let r = r.trim();
         if let Some(own) = Clause::of_call(r, true) {
             return own;
+        }
+        if let Some(folder) = folder_of(r, "reachable") {
+            return Clause::new(NOT_REACHED, &folder, "");
         }
         if simple(r) {
             return Clause::new(FALSE, &subject_words(r), "");
@@ -269,6 +293,14 @@ fn clause(c: &str) -> Clause {
             let r = rhs.trim();
             let neg = op == "!=";
             let number = r.parse::<f64>().is_ok();
+            let waits = folder_of(lhs, "waiting");
+            if let Some(folder) = &waits
+                && r == "0"
+                && [">", "!=", "=="].contains(&op)
+            {
+                let forms = if op == "==" { NOTHING_WAITS } else { WAITS };
+                return Clause::new(forms, folder, "");
+            }
             let forms = match r {
                 "\"\"" if neg => NOT_EMPTY,
                 "\"\"" => EMPTY,
@@ -285,6 +317,9 @@ fn clause(c: &str) -> Clause {
             };
             return Clause::new(forms, &s, &value_words(r));
         }
+    }
+    if let Some(folder) = folder_of(c, "reachable") {
+        return Clause::new(REACHED, &folder, "");
     }
     if simple(c) {
         return Clause::new(TRUE, &subject_words(c), "");
@@ -590,6 +625,27 @@ mod tests {
         );
         assert_eq!(conditions("a, f(b, c), d"), vec!["a", "f(b, c)", "d"]);
         assert_eq!(conditions(r#"f("\"", a), b"#), vec![r#"f("\"", a)"#, "b"]);
+    }
+
+    #[test]
+    fn a_folder_that_can_be_away_reads_as_a_sentence() {
+        for (src, says) in [
+            ("logs.reachable", "the logs can be reached"),
+            (
+                "not nas_folder.reachable",
+                "the nas folder cannot be reached",
+            ),
+            ("logs.waiting > 0", "files wait for the logs"),
+            ("logs.waiting == 0", "no files wait for the logs"),
+            (
+                "logs.waiting >= 10",
+                "the number of files that wait for the logs is at least 10",
+            ),
+            ("local.waiting > 0", "the waiting is more than 0"),
+        ] {
+            assert_eq!(statement(src), says);
+        }
+        assert_eq!(question("logs.reachable"), "Can the logs be reached?");
     }
 
     #[test]

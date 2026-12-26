@@ -2116,6 +2116,10 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .log-folder { padding-top: 10px; }
 .log-folder input { width: 100%; margin-top: 4px; font-family: var(--st-mono); }
 .log-folder p { margin-top: 6px; font-size: 12px; }
+.log-names { display: grid; grid-template-columns: 1fr auto; gap: 10px; margin-top: 10px; }
+.modal .log-names label { display: flex; flex-direction: column; font-size: 12px; }
+.log-names select { margin-top: 4px; }
+.sim-folder { display: flex; align-items: center; gap: 6px; }
 .log-warn { color: var(--st-warn); }
 .log-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 6px; }
 .modal .log-space { flex-direction: row; align-items: center; gap: 8px; }

@@ -4,15 +4,21 @@
 //! The webview only ever names a folder (`tester_logs`); it gets file handles, never access by
 //! path. Listing never leaves the folder: links are skipped. Saving needs `write = true` in
 //! `instancer.toml` and never replaces a file.
+//!
+//! A folder on the network can be away (A-76). [`FolderService::check`] says so without hanging, and
+//! what is saved with `keep` waits in the [`Outbox`] until the folder is back. The folder itself is
+//! never made, only folders inside it: a share that is not connected must not become a folder of
+//! this PC.
 
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::time::{Duration, SystemTime};
 
 use serde::{Deserialize, Serialize};
 
+use crate::outbox::{Content, Outbox};
 use crate::scope::{FileHandle, ScopeError, ScopeRegistry};
 use crate::watch::glob_match;
 
@@ -22,6 +28,9 @@ pub const MAX_SHOW: usize = 5_000;
 const MAX_LOOKED_AT: usize = 200_000;
 /// How many folders deep a listing with `subfolders` goes.
 const MAX_DEPTH: usize = 8;
+/// How long a folder may take to answer [`FolderService::check`]. Windows can wait a minute for a
+/// server that is off.
+const CHECK_TIME: Duration = Duration::from_secs(5);
 
 /// One entry of `[folders]`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -71,6 +80,56 @@ pub struct FolderPage {
     pub problem: Option<String>,
 }
 
+/// `FolderSaveSpec` from the webview: a copy of a file, or a line for the end of one (A-76).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FolderSaveSpec {
+    /// Name under `[folders]`.
+    pub folder: String,
+    /// The file to copy. Without it `line` is added.
+    #[serde(default)]
+    pub file_id: Option<String>,
+    /// The line to add.
+    #[serde(default)]
+    pub line: Option<String>,
+    /// Name of the file in the folder.
+    pub name: String,
+    /// Folders inside the folder, with `/` between them. They are made when they are needed.
+    #[serde(default)]
+    pub into: String,
+    /// Keeps it on this PC while the folder is away, and sends it later.
+    #[serde(default)]
+    pub keep: bool,
+}
+
+/// What became of something that was saved.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FolderSaved {
+    /// Where it is in the folder, such as `2026-12-26/result.csv`.
+    pub name: String,
+    /// How many files wait on this PC until the folder is back.
+    pub waiting: usize,
+}
+
+/// Whether a folder can be reached now.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct FolderState {
+    /// It answered.
+    pub reachable: bool,
+    /// How many files wait on this PC until the folder is back.
+    pub waiting: usize,
+    /// Why it cannot be reached.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub problem: Option<String>,
+}
+
+/// A look at a folder that is on its way. A share that hangs is not asked twice at a time.
+#[derive(Debug, Default)]
+struct Look {
+    found: Mutex<Option<Result<(), String>>>,
+    done: Condvar,
+}
+
 /// Folders of the running app.
 #[derive(Debug)]
 pub struct FolderService {
@@ -78,6 +137,8 @@ pub struct FolderService {
     configured: BTreeMap<String, FolderConfig>,
     /// Folders the operator pointed at, until the app is started again.
     chosen: Mutex<HashMap<String, PathBuf>>,
+    outbox: Outbox,
+    looks: Arc<Mutex<HashMap<PathBuf, Arc<Look>>>>,
 }
 
 struct Found {
@@ -89,14 +150,34 @@ struct Found {
 }
 
 impl FolderService {
-    /// Creates the service from `[folders]`.
+    /// Creates the service from `[folders]`. What waits in `outbox` for one of them is sent from now
+    /// on, whichever app saved it.
     #[must_use]
-    pub fn new(scopes: Arc<ScopeRegistry>, configured: BTreeMap<String, FolderConfig>) -> Self {
+    pub fn new(
+        scopes: Arc<ScopeRegistry>,
+        configured: BTreeMap<String, FolderConfig>,
+        outbox: Outbox,
+    ) -> Self {
+        outbox.set_places(
+            configured
+                .iter()
+                .filter(|(_, c)| c.write)
+                .map(|(name, c)| (name.clone(), c.path.clone()))
+                .collect(),
+        );
         Self {
             scopes,
             configured,
             chosen: Mutex::new(HashMap::new()),
+            outbox,
+            looks: Arc::default(),
         }
+    }
+
+    /// The outbox that [`Self::save`] keeps files in.
+    #[must_use]
+    pub fn outbox(&self) -> &Outbox {
+        &self.outbox
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, HashMap<String, PathBuf>> {
@@ -199,10 +280,8 @@ impl FolderService {
         Ok(page)
     }
 
-    /// Copies a file handle into the folder under `name` and returns the name it got: a file that
-    /// is there already is never replaced, the new one becomes `name (2)`.
-    pub fn save(&self, folder: &str, file_id: &str, name: &str) -> Result<String, ScopeError> {
-        let (src, handle) = self.scopes.file_path(file_id)?;
+    /// Where to save in `folder`, and whether the operator chose it.
+    fn save_place(&self, folder: &str) -> Result<(PathBuf, bool), ScopeError> {
         let (dir, chosen) = self.place(folder)?;
         if !self.configured.get(folder).is_some_and(|c| c.write) {
             return Err(ScopeError::Io(format!(
@@ -214,18 +293,189 @@ impl FolderService {
                 "the chosen folder is not there any more".into(),
             ));
         }
-        let wanted = safe_file_name(if name.trim().is_empty() {
-            &handle.name
+        Ok((dir, chosen))
+    }
+
+    /// Copies a file into the folder, or adds a line to a file in it, and returns the name it got: a
+    /// file that is there already is never replaced, the new one becomes `name (2)`.
+    ///
+    /// With `keep` it waits on this PC while the folder is away. A folder that the operator chose is
+    /// not waited for: they are there to choose another one. Blocks: call it off the async threads.
+    pub fn save(&self, spec: &FolderSaveSpec) -> Result<FolderSaved, ScopeError> {
+        let source = match &spec.file_id {
+            Some(id) => Some(self.scopes.file_path(id)?),
+            None => None,
+        };
+        let content = match (&source, &spec.line) {
+            (Some((path, _)), _) => Content::File(path),
+            (None, Some(line)) => Content::Line(line),
+            (None, None) => return Err(ScopeError::Io("there is nothing to save".into())),
+        };
+        let (dir, chosen) = self.save_place(&spec.folder)?;
+        let own_name = source.as_ref().map_or("log.txt", |(_, h)| &h.name);
+        let wanted = safe_file_name(if spec.name.trim().is_empty() {
+            own_name
         } else {
-            name
+            &spec.name
         });
-        save_new(&src, &dir, &wanted)
-            .map_err(|e| ScopeError::Io(format!("cannot save \"{wanted}\": {e}")))
+        let into = inside(&spec.into);
+        let direct = || -> std::io::Result<String> {
+            let at = make_inside(&dir, &into)?;
+            match content {
+                Content::File(src) => save_new(src, &at, &wanted, &part_tag(), None),
+                Content::Line(line) => {
+                    let line = crate::outbox::one_line(line);
+                    crate::outbox::add_lines(&at.join(&wanted), line.as_bytes())
+                        .map(|()| wanted.clone())
+                }
+            }
+        };
+        let got = if spec.keep && !chosen {
+            match self.outbox.put(&spec.folder, &into, &wanted, content) {
+                Ok(put) => Ok(put.name),
+                // This PC cannot keep it, but the folder may well take it.
+                Err(kept) => direct().map_err(|e| {
+                    std::io::Error::other(format!(
+                        "{}, and it cannot be kept on this PC: {kept}",
+                        why_not(&e)
+                    ))
+                }),
+            }
+        } else {
+            direct()
+        };
+        let name =
+            got.map_err(|e| ScopeError::Io(format!("cannot save \"{wanted}\": {}", why_not(&e))))?;
+        let mut path = into;
+        path.push(name);
+        Ok(FolderSaved {
+            name: path.join("/"),
+            waiting: self.outbox.waiting(&spec.folder),
+        })
+    }
+
+    /// Makes a folder inside the folder, and those on the way to it, and returns its name. One that
+    /// is there already is fine.
+    pub fn make(&self, folder: &str, name: &str) -> Result<String, ScopeError> {
+        let (dir, _) = self.save_place(folder)?;
+        let into = inside(name);
+        if into.is_empty() {
+            return Err(ScopeError::Io("the new folder has no name".into()));
+        }
+        make_inside(&dir, &into)
+            .map(|_| into.join("/"))
+            .map_err(|e| {
+                ScopeError::Io(format!(
+                    "cannot make the folder \"{}\": {}",
+                    into.join("/"),
+                    why_not(&e)
+                ))
+            })
+    }
+
+    /// Whether the folder can be reached now. Answers within a few seconds, also when the server
+    /// behind it does not. Blocks: call it off the async threads.
+    pub fn check(&self, folder: &str) -> FolderState {
+        let problem = match self.place(folder) {
+            Ok((dir, chosen)) => {
+                let found = self.look(&dir, CHECK_TIME);
+                if found.is_ok() && !chosen {
+                    self.outbox.poke(folder);
+                }
+                found.err()
+            }
+            Err(e) => Some(e.to_string()),
+        };
+        FolderState {
+            reachable: problem.is_none(),
+            waiting: self.outbox.waiting(folder),
+            problem,
+        }
+    }
+
+    fn look(&self, dir: &Path, time: Duration) -> Result<(), String> {
+        let look = {
+            let mut looks = self.looks.lock().unwrap_or_else(PoisonError::into_inner);
+            if let Some(l) = looks.get(dir) {
+                Arc::clone(l)
+            } else {
+                let look = Arc::new(Look::default());
+                let (all, mine, at) = (
+                    Arc::clone(&self.looks),
+                    Arc::clone(&look),
+                    dir.to_path_buf(),
+                );
+                std::thread::Builder::new()
+                    .name("gembarq-folder".into())
+                    .spawn(move || {
+                        let found = std::fs::read_dir(&at)
+                            .map(|_| ())
+                            .map_err(|e| read_problem(&e));
+                        all.lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .remove(&at);
+                        *mine.found.lock().unwrap_or_else(PoisonError::into_inner) = Some(found);
+                        mine.done.notify_all();
+                    })
+                    .map_err(|e| e.to_string())?;
+                looks.insert(dir.to_path_buf(), Arc::clone(&look));
+                look
+            }
+        };
+        let found = look.found.lock().unwrap_or_else(PoisonError::into_inner);
+        look.done
+            .wait_timeout_while(found, time, |f| f.is_none())
+            .unwrap_or_else(PoisonError::into_inner)
+            .0
+            .clone()
+            .unwrap_or_else(|| Err("the folder does not answer".into()))
+    }
+}
+
+/// The parts of `2026-12-26/OK` as folder names that every system takes. Nothing in it leads out of
+/// the folder.
+pub(crate) fn inside(path: &str) -> Vec<String> {
+    path.split(['/', '\\'])
+        .map(str::trim)
+        .filter(|p| !p.is_empty() && !p.chars().all(|c| c == '.'))
+        .take(MAX_DEPTH)
+        .map(safe_file_name)
+        .collect()
+}
+
+/// Makes the folders `into` below `root`, one by one so that `root` itself is never made.
+pub(crate) fn make_inside(root: &Path, into: &[String]) -> std::io::Result<PathBuf> {
+    let mut at = root.to_path_buf();
+    for part in into {
+        at.push(part);
+        match std::fs::create_dir(&at) {
+            Err(e) if e.kind() != std::io::ErrorKind::AlreadyExists => return Err(e),
+            _ => {}
+        }
+    }
+    Ok(at)
+}
+
+/// Tells two copies apart that are made in the same folder at the same time.
+fn part_tag() -> String {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("{}-{n}", std::process::id())
+}
+
+/// Why something could not be saved, in words for the operator.
+fn why_not(e: &std::io::Error) -> String {
+    match e.kind() {
+        std::io::ErrorKind::NotFound => {
+            "the folder is not there, or the network is not connected".into()
+        }
+        std::io::ErrorKind::PermissionDenied => "this PC's user may not save there".into(),
+        _ => e.to_string(),
     }
 }
 
 /// Why a folder could not be read, in words for the operator.
-fn read_problem(e: &std::io::Error) -> String {
+pub(crate) fn read_problem(e: &std::io::Error) -> String {
     match e.kind() {
         std::io::ErrorKind::NotFound => {
             "the folder is not there, or the network is not connected".into()
@@ -282,6 +532,12 @@ fn find_files(dir: &Path, pattern: Option<&str>, subfolders: bool) -> std::io::R
     Ok(out)
 }
 
+/// `text` as the start of a file name: without what a name cannot hold.
+pub(crate) fn safe_part(text: &str) -> String {
+    let clean = safe_file_name(&format!("{text}x"));
+    clean.strip_suffix('x').unwrap_or(&clean).to_string()
+}
+
 /// `name` as a file name on every system: no folders, no characters or names Windows refuses.
 #[must_use]
 pub fn safe_file_name(name: &str) -> String {
@@ -316,9 +572,36 @@ pub fn safe_file_name(name: &str) -> String {
     out
 }
 
-/// Copies `src` to `dir/name`, or `name (2)`, … when that is taken. The name is reserved first
-/// and the content put in place in one step, so nobody reads half a file under the final name.
-fn save_new(src: &Path, dir: &Path, name: &str) -> std::io::Result<String> {
+/// Copies `src` to `dir/name`, or `name (2)`, … when that is taken. The copy is complete before it
+/// gets its name, so nobody reads half a file and a network that fails on the way leaves no file.
+/// `tag` tells it from other copies on their way; `modified` is the time the file gets.
+pub(crate) fn save_new(
+    src: &Path,
+    dir: &Path,
+    name: &str,
+    tag: &str,
+    modified: Option<SystemTime>,
+) -> std::io::Result<String> {
+    let part = dir.join(format!(".{name}.{tag}.gembarq-partial"));
+    let done = std::fs::copy(src, &part).and_then(|_| {
+        if let Some(t) = modified {
+            // Not every share lets a PC set the time.
+            let _ = std::fs::File::options()
+                .write(true)
+                .open(&part)
+                .and_then(|f| f.set_modified(t));
+        }
+        take_name(&part, dir, name)
+    });
+    if done.is_err() {
+        let _ = std::fs::remove_file(&part);
+    }
+    done
+}
+
+/// Gives a finished copy the first free name. The name is reserved with an empty file first, so two
+/// PCs never take the same one.
+fn take_name(part: &Path, dir: &Path, name: &str) -> std::io::Result<String> {
     let (stem, ext) = match name.rsplit_once('.') {
         Some((s, e)) if !s.is_empty() => (s, format!(".{e}")),
         _ => (name, String::new()),
@@ -335,10 +618,7 @@ fn save_new(src: &Path, dir: &Path, name: &str) -> std::io::Result<String> {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => continue,
             Err(e) => return Err(e),
         }
-        let part = dir.join(format!(".{candidate}.gembarq-partial"));
-        let done = std::fs::copy(src, &part).and_then(|_| std::fs::rename(&part, &dest));
-        if let Err(e) = done {
-            let _ = std::fs::remove_file(&part);
+        if let Err(e) = std::fs::rename(part, &dest) {
             let _ = std::fs::remove_file(&dest);
             return Err(e);
         }
@@ -352,7 +632,7 @@ fn save_new(src: &Path, dir: &Path, name: &str) -> std::io::Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::time::Duration;
+    use crate::outbox::OutboxOptions;
 
     struct Setup {
         root: tempfile::TempDir,
@@ -376,6 +656,10 @@ mod tests {
                     choose,
                 },
             )]),
+            Outbox::open(OutboxOptions {
+                retry: Duration::from_millis(20),
+                ..OutboxOptions::new(root.path().join("outbox"), 1024 * 1024)
+            }),
         );
         Setup {
             root,
@@ -394,6 +678,32 @@ mod tests {
                 .unwrap()
                 .set_modified(SystemTime::now() - Duration::from_secs(age_s))
                 .unwrap();
+        }
+        fn save(
+            &self,
+            id: &str,
+            name: &str,
+            into: &str,
+            keep: bool,
+        ) -> Result<FolderSaved, ScopeError> {
+            self.folders.save(&FolderSaveSpec {
+                folder: "logs".into(),
+                file_id: Some(id.into()),
+                line: None,
+                name: name.into(),
+                into: into.into(),
+                keep,
+            })
+        }
+        fn line(&self, line: &str, keep: bool) -> Result<FolderSaved, ScopeError> {
+            self.folders.save(&FolderSaveSpec {
+                folder: "logs".into(),
+                file_id: None,
+                line: Some(line.into()),
+                name: "day.log".into(),
+                into: String::new(),
+                keep,
+            })
         }
         fn list(&self, pattern: Option<&str>, subfolders: bool, limit: usize) -> FolderPage {
             self.folders
@@ -501,17 +811,17 @@ mod tests {
         s.file("usb/r.csv", 1);
         let src = s.root.path().join("usb/r.csv");
         let h = s.scopes.register_file("app", &src, None).unwrap();
-        let e = s.folders.save("logs", &h.id, "r.csv").unwrap_err();
+        let e = s.save(&h.id, "r.csv", "", false).unwrap_err();
         assert!(e.to_string().contains("write = true"));
 
         let s = setup(true, true);
         s.file("usb/r.csv", 1);
         let src = s.root.path().join("usb/r.csv");
         let h = s.scopes.register_file("app", &src, None).unwrap();
-        assert_eq!(s.folders.save("logs", &h.id, "").unwrap(), "r.csv");
-        assert_eq!(s.folders.save("logs", &h.id, "r.csv").unwrap(), "r (2).csv");
+        assert_eq!(s.save(&h.id, "", "", false).unwrap().name, "r.csv");
+        assert_eq!(s.save(&h.id, "r.csv", "", false).unwrap().name, "r (2).csv");
         assert_eq!(
-            s.folders.save("logs", &h.id, "../../up.csv").unwrap(),
+            s.save(&h.id, "../../up.csv", "", false).unwrap().name,
             "_.._up.csv"
         );
         let mut there: Vec<_> = std::fs::read_dir(s.root.path().join("logs"))
@@ -520,6 +830,59 @@ mod tests {
             .collect();
         there.sort();
         assert_eq!(there, ["_.._up.csv", "line2", "r (2).csv", "r.csv"]);
+    }
+
+    #[test]
+    fn folders_inside_are_made_and_lines_added() {
+        let s = setup(true, true);
+        s.file("usb/r.csv", 1);
+        let src = s.root.path().join("usb/r.csv");
+        let h = s.scopes.register_file("app", &src, None).unwrap();
+        let got = s.save(&h.id, "r.csv", "2026-12-26/../OK:1/", false);
+        assert_eq!(got.unwrap().name, "2026-12-26/OK_1/r.csv");
+        assert!(s.root.path().join("logs/2026-12-26/OK_1/r.csv").is_file());
+        assert_eq!(s.folders.make("logs", "a\\b").unwrap(), "a/b");
+        assert_eq!(s.folders.make("logs", "a/b").unwrap(), "a/b");
+        assert!(s.folders.make("logs", " / .. ").is_err());
+        s.line("one", false).unwrap();
+        assert_eq!(s.line("two\nhalves\n", true).unwrap().name, "day.log");
+        let text = std::fs::read_to_string(s.root.path().join("logs/day.log")).unwrap();
+        assert_eq!(text, "one\ntwo halves\n");
+    }
+
+    #[test]
+    fn a_folder_that_is_away_is_told_and_kept_for() {
+        let s = setup(true, true);
+        s.file("usb/r.csv", 1);
+        let src = s.root.path().join("usb/r.csv");
+        let h = s.scopes.register_file("app", &src, None).unwrap();
+        let logs = s.root.path().join("logs");
+        assert!(s.folders.check("logs").reachable);
+        std::fs::rename(&logs, s.root.path().join("unplugged")).unwrap();
+        let state = s.folders.check("logs");
+        assert!(!state.reachable && state.problem.unwrap().contains("network"));
+        // Without `keep` the app is told at once, and no folder of that name is made here.
+        let e = s.save(&h.id, "r.csv", "day", false).unwrap_err();
+        assert!(e.to_string().contains("network"), "{e}");
+        assert!(s.folders.make("logs", "day").is_err());
+        assert!(!logs.exists());
+        assert_eq!(s.save(&h.id, "r.csv", "day", true).unwrap().waiting, 1);
+        assert_eq!(s.line("one", true).unwrap().waiting, 2);
+        std::fs::rename(s.root.path().join("unplugged"), &logs).unwrap();
+        let t = std::time::Instant::now();
+        while s.folders.check("logs").waiting > 0 {
+            assert!(t.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert!(logs.join("day/r.csv").is_file() && logs.join("day.log").is_file());
+        assert!(!s.folders.check("other").reachable);
+    }
+
+    #[test]
+    fn a_folder_that_may_not_be_written_is_never_kept_for() {
+        let s = setup(false, true);
+        assert!(s.line("one", true).is_err());
+        assert_eq!(s.folders.outbox().waiting("logs"), 0);
     }
 
     #[test]

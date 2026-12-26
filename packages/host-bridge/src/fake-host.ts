@@ -8,6 +8,9 @@ import type {
   FileHandle,
   FolderListSpec,
   FolderPage,
+  FolderSaved,
+  FolderSaveSpec,
+  FolderState,
   HostBridge,
   HttpErrorValue,
   HttpRequestSpec,
@@ -43,7 +46,9 @@ export type FakeHostLogEntry =
   | { readonly op: "records_read_all"; readonly file: string }
   | { readonly op: "folder_list"; readonly spec: FolderListSpec }
   | { readonly op: "folder_choose" | "folder_default"; readonly folder: string }
-  | { readonly op: "folder_save"; readonly folder: string; readonly fileId: string; readonly name: string }
+  | { readonly op: "folder_save"; readonly spec: FolderSaveSpec }
+  | { readonly op: "folder_make"; readonly folder: string; readonly name: string }
+  | { readonly op: "folder_check"; readonly folder: string }
   | { readonly op: "file_create_text"; readonly spec: TextFileSpec };
 
 /** Pending in-flight HTTP request tracked by [`FakeHost`]. */
@@ -465,10 +470,21 @@ export class FakeHost implements HostBridge {
     return Promise.resolve();
   }
 
-  folderSave(folder: string, fileId: string, name: string, _signal: AbortSignal): Promise<string> {
-    this.logEntries.push({ op: "folder_save", folder, fileId, name });
-    const text = this.fileContents.get(fileId) ?? this.folders.file(fileId)?.text;
-    if (text === undefined) return Promise.reject(new Error(`unknown file handle \`${fileId}\``));
-    return Promise.resolve(this.folders.save(folder, name, text, 0));
+  folderSave(spec: FolderSaveSpec, _signal: AbortSignal): Promise<FolderSaved> {
+    this.logEntries.push({ op: "folder_save", spec });
+    const id = spec.fileId;
+    const text = id === undefined ? spec.line : (this.fileContents.get(id) ?? this.folders.file(id)?.text);
+    if (text === undefined) return Promise.reject(new Error(`unknown file handle \`${id}\``));
+    return Promise.resolve().then(() => this.folders.put(spec, text, 0));
+  }
+
+  folderMake(folder: string, name: string, _signal: AbortSignal): Promise<string> {
+    this.logEntries.push({ op: "folder_make", folder, name });
+    return Promise.resolve().then(() => this.folders.make(folder, name));
+  }
+
+  folderCheck(folder: string, _signal: AbortSignal): Promise<FolderState> {
+    this.logEntries.push({ op: "folder_check", folder });
+    return Promise.resolve(this.folders.check(folder));
   }
 }

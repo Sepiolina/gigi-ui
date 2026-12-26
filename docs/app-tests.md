@@ -109,6 +109,7 @@ passed, 1 when one failed, and 2 when nothing could be run.
 | `{ "answer": "Erp.save", "status": 500 }` | Only the next answer of one request; also `"body"`, or `"fault": "timeout"` |
 | `{ "message": { "text": "Hello" } }` | A live message on the open stream |
 | `{ "new_file": "log.csv" }` | A file appears in a watched folder |
+| `{ "folder_away": "line_results" }`, `{ "folder_back": "line_results" }` | The network goes down and comes back for one folder. An app looks every 5 seconds, so add `{ "wait": "5s" }` before checking `away` and `back` |
 | `{ "next_file": "log.csv" }`, `{ "next_save": "cancelled" }` | What the next file dialog answers; `null` in `next_file` means Cancel |
 
 **Checks**

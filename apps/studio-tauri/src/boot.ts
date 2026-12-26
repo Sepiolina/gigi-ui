@@ -55,6 +55,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
       log_files: (await import("../../../examples/log_files.gembarq?raw")).default,
       report_reader: (await import("../../../examples/report_reader.gembarq?raw")).default,
+      shared_results: (await import("../../../examples/shared_results.gembarq?raw")).default,
       rest_orders: (await import("../../../examples/rest_orders.gembarq?raw")).default,
       count_boxes: (await import("../../../examples/count_boxes.gembarq?raw")).default,
       work_instructions: (await import("../../../examples/work_instructions/work_instructions.gembarq?raw")).default,
@@ -75,6 +76,8 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["log_files.tests.json"] = (await import("../../../examples/log_files.tests.json?raw")).default;
     files["report_reader.mocks.json"] = (await import("../../../examples/report_reader.mocks.json?raw")).default;
     files["report_reader.tests.json"] = (await import("../../../examples/report_reader.tests.json?raw")).default;
+    files["shared_results.mocks.json"] = (await import("../../../examples/shared_results.mocks.json?raw")).default;
+    files["shared_results.tests.json"] = (await import("../../../examples/shared_results.tests.json?raw")).default;
     files["rest_orders.mocks.json"] = (await import("../../../examples/rest_orders.mocks.json?raw")).default;
     files["rest_orders.tests.json"] = (await import("../../../examples/rest_orders.tests.json?raw")).default;
     files["guided_entry.tests.json"] = (await import("../../../examples/guided_entry.tests.json?raw")).default;
@@ -207,6 +210,16 @@ export const EXAMPLES: readonly StudioExample[] = texts(["title", "blurb"], [
       source: (await import("../../../examples/log_files.gembarq?raw")).default,
       mocks: (await import("../../../examples/log_files.mocks.json?raw")).default,
       tests: (await import("../../../examples/log_files.tests.json?raw")).default,
+    }),
+  },
+  {
+    id: "shared_results",
+    title: "Shared results",
+    blurb: "Save to a folder on the network. When it is down, results wait on the PC",
+    load: async () => ({
+      source: (await import("../../../examples/shared_results.gembarq?raw")).default,
+      mocks: (await import("../../../examples/shared_results.mocks.json?raw")).default,
+      tests: (await import("../../../examples/shared_results.tests.json?raw")).default,
     }),
   },
   {

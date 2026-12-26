@@ -29,6 +29,8 @@ const COMMANDS: &[&str] = &[
     "folder_choose",
     "folder_default",
     "folder_save",
+    "folder_make",
+    "folder_check",
     "records_append",
     "records_read_all",
     "file_create_text",

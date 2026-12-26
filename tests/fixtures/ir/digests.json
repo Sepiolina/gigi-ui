@@ -9,5 +9,6 @@
   "examples/part_picker/part_picker.gembarq": "blake3:941c5db793cedd9b70968d420180736b2e2bdbf578f99074d4f119b860c4cdb3",
   "examples/rest_orders.gembarq": "blake3:0394098427d3bc7e7644b7c3f5cac7e564b5e80f3e0d1b0f360b48fa3e314fb3",
   "examples/log_files.gembarq": "blake3:1ccdab8b166783225ccdf3ca2426f7a75e99b78bc9f35bc47262b488b92e6c00",
+  "examples/shared_results.gembarq": "blake3:b6f369ada251d5a1459cd841ba48e6e91fab80a7290cf99b3205368c6ed80ffb",
   "examples/report_reader.gembarq": "blake3:e449aa1b31d7e96ea850fefc96dc64d49d009d2fce279cdf2a03a369122bc164"
 }

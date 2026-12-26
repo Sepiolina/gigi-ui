@@ -9,10 +9,15 @@
     "pattern": { "ty": "String", "required": false, "doc": "Only files whose names match, such as \"*.csv\". Put ; between several: \"*.csv;*.txt\"." },
     "subfolders": { "ty": "Bool", "required": false, "default": false, "doc": "Looks in the folders inside it too." },
     "show": { "ty": "Int", "required": false, "default": 200, "min": 1, "max": 5000, "doc": "How many of the newest files to list." },
-    "every": { "ty": "Duration", "required": false, "min": 1000, "doc": "Looks for new files again and again, such as 10s. Without it the list is read when the screen opens and when you refresh it." }
+    "every": { "ty": "Duration", "required": false, "min": 1000, "doc": "Looks for new files again and again, such as 10s. Without it the list is read when the screen opens and when you refresh it." },
+    "when_away": { "ty": "String", "required": false, "default": "fail", "values": ["fail", "keep"], "needs": "away", "doc": "What a save does while the folder cannot be reached, such as when the network is down. \"fail\" tells the app at once. \"keep\" keeps the file on this PC and sends it as soon as the folder is back." },
+    "prefix": { "ty": "String", "required": false, "needs": "away", "doc": "Goes in front of the name of every file saved here, such as \"LINE1_\"." },
+    "new_folder": { "ty": "String", "required": false, "default": "none", "values": ["none", "day", "month", "year"], "needs": "away", "doc": "Saves into a folder for each day, month or year, such as 2026-12-26. It is made when it is needed." }
   },
   "triggers": {
-    "error": { "binders": [{ "name": "err", "ty": "FileError" }] }
+    "error": { "binders": [{ "name": "err", "ty": "FileError" }] },
+    "away": { "binders": [], "needs": "away" },
+    "back": { "binders": [], "needs": "away" }
   },
   "actions": {
     "refresh": { "args": [], "return_ty": "Result<Unit, FileError>", "async": true, "idempotent": true },
@@ -24,10 +29,30 @@
       "async": true,
       "idempotent": true
     },
+    "check": { "args": [], "return_ty": "Bool", "async": true, "idempotent": true, "needs": "away" },
+    "make_folder": {
+      "args": [{ "name": "name", "ty": "String" }],
+      "return_ty": "Result<String, FileError>",
+      "async": true,
+      "idempotent": true,
+      "needs": "away"
+    },
+    "add_line": {
+      "args": [
+        { "name": "line", "ty": "String" },
+        { "name": "name", "ty": "String" },
+        { "name": "into", "ty": "String", "optional": true }
+      ],
+      "return_ty": "Result<String, FileError>",
+      "async": true,
+      "idempotent": false,
+      "needs": "away"
+    },
     "save": {
       "args": [
         { "name": "file", "ty": "File" },
-        { "name": "name", "ty": "String" }
+        { "name": "name", "ty": "String" },
+        { "name": "into", "ty": "String", "optional": true, "needs": "away" }
       ],
       "return_ty": "Result<String, FileError>",
       "async": true,
@@ -36,7 +61,8 @@
     "save_text": {
       "args": [
         { "name": "text", "ty": "String" },
-        { "name": "name", "ty": "String" }
+        { "name": "name", "ty": "String" },
+        { "name": "into", "ty": "String", "optional": true, "needs": "away" }
       ],
       "return_ty": "Result<String, FileError>",
       "async": true,
@@ -49,7 +75,9 @@
     "path": { "ty": "String" },
     "chosen": { "ty": "Bool" },
     "busy": { "ty": "Bool" },
-    "problem": { "ty": "String" }
+    "problem": { "ty": "String" },
+    "reachable": { "ty": "Bool", "needs": "away" },
+    "waiting": { "ty": "Int", "needs": "away" }
   },
   "host_capabilities": ["files", "dialog"]
 }

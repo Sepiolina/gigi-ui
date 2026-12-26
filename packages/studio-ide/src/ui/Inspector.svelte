@@ -34,7 +34,7 @@
   import PropEditor from "./PropEditor.svelte";
   import type { PropChange } from "../model/set-props.js";
   import { VIEWER_SETUP_PROPS } from "../model/viewer-setup.js";
-  import { behaviorType, behaviorsOf, folderName, folderSetup, savesIn } from "../model/folders.js";
+  import { behaviorType, behaviorsOf, exampleName, folderName, folderSetup, keepsFiles, savesIn } from "../model/folders.js";
   import { HEIGHT_PROPS, TALL_PIECES } from "../model/size-setup.js";
   import { languageName } from "@gembarq/runtime-core";
   import { mainLanguage } from "../model/languages.js";
@@ -337,9 +337,11 @@
       {/each}
     </section>
     {#if b.kind === "Folder" && folderName(b)}
+      {#if exampleName(b)}<p class="hint folder-example">{tr("Files get names such as")} <code>{exampleName(b)}</code></p>{/if}
       <h4>{tr("On each PC")}</h4>
       <p class="hint"><Words text="Say where this folder is in `instancer.toml`. Add `choose = false` where operators must not point at another one." /></p>
       <Snippet text={folderSetup(folderName(b), savesIn(text, b))} />
+      {#if keepsFiles(b)}<p class="hint"><Words text="While the folder is away, files wait in `%ProgramData%\Gembarq\outbox` on the PC, also after a restart. There is room for 1 GB; `max_mb` under `[outbox]` changes that." /></p>{/if}
     {/if}
   {:else if selection.kind === "field"}
     {@const f = selection.field}

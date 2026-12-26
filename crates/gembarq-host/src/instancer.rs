@@ -22,6 +22,7 @@ use crate::folders::FolderService;
 use crate::http::{HttpEngine, HttpLimits};
 use crate::logging::LogPlace;
 use crate::net::NetworkPolicy;
+use crate::outbox::{Outbox, OutboxOptions};
 use crate::package::{
     LoadOrigin, PackageCache, PackageSource, SharedVerifier, source_from_config,
     verifier_from_config,
@@ -53,8 +54,9 @@ pub const SUPPORTED_BEHAVIORS: [&str; 14] = [
 ];
 
 /// Host capabilities this Instancer provides.
-pub const SUPPORTED_CAPABILITIES: [&str; 10] = [
+pub const SUPPORTED_CAPABILITIES: [&str; 11] = [
     "audio",
+    "away",
     "dialog",
     "files",
     "http",
@@ -406,7 +408,14 @@ impl Instancer {
             .and_then(Value::as_str)
             .unwrap_or(&pkg.manifest.name)
             .to_string();
-        let folders = FolderService::new(Arc::clone(&scopes), config.folders.clone());
+        let folders = FolderService::new(
+            Arc::clone(&scopes),
+            config.folders.clone(),
+            Outbox::shared(OutboxOptions::new(
+                config.outbox_dir.clone(),
+                config.outbox_max_mb * 1024 * 1024,
+            )),
+        );
         let records = RecordFiles::new(&config.records_dir, &app_name);
         let (origin, cache_reason) = match loaded.origin {
             LoadOrigin::Source(o) => (o, None),

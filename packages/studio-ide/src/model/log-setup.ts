@@ -7,6 +7,7 @@ import { texts, tr } from "../i18n/index.js";
 export type LogPlace = "usual" | "pc" | "shared";
 export type LogAmount = "problems" | "normal" | "everything";
 export type LogSpace = "small" | "normal" | "large";
+export type LogDates = "none" | "day" | "month" | "year";
 
 export interface LogSetup {
   readonly place: LogPlace;
@@ -14,6 +15,10 @@ export interface LogSetup {
   readonly pcFolder: string;
   /** `\\server\gembarq\logs`, for `shared`; each PC gets a folder of its own in it. */
   readonly sharedFolder: string;
+  /** In front of the name of every file in the shared folder (A-76). */
+  readonly prefix: string;
+  /** A new folder for each day, month or year in the shared folder (A-76). */
+  readonly newFolder: LogDates;
   readonly amount: LogAmount;
   readonly space: LogSpace;
   /** One JSON object per line, for programs that collect logs. */
@@ -24,6 +29,8 @@ export const USUAL_LOGS: LogSetup = {
   place: "usual",
   pcFolder: "D:\\Gembarq\\logs",
   sharedFolder: "\\\\server\\gembarq\\logs",
+  prefix: "",
+  newFolder: "none",
   amount: "normal",
   space: "normal",
   json: false,
@@ -34,6 +41,11 @@ export const PLACE_WORDS: Readonly<Record<LogPlace, { label: string; help: strin
   pc: { label: "A folder on the PC", help: "Such as on drive D" },
   shared: { label: "A shared folder", help: "All PCs in one place" },
 });
+
+export const DATE_WORDS: Readonly<Record<LogDates, string>> = texts("all", { none: "Never", day: "Every day", month: "Every month", year: "Every year" });
+/** The day in the example. */
+const EXAMPLE_DAY = "2026-12-25";
+const DATE_LENGTH: Readonly<Record<LogDates, number>> = { none: 0, year: 4, month: 7, day: 10 };
 
 export const AMOUNT_WORDS: Readonly<Record<LogAmount, { label: string; help: string }>> = texts(["label", "help"], {
   problems: { label: "Problems only", help: "What went wrong or looks odd. The files stay small." },
@@ -60,20 +72,25 @@ export function spaceMb(space: LogSpace): number {
   return SPACES[space].mb * (SPACES[space].keep + 1);
 }
 
-/** The folder for `[log] folder`, or `null` for the usual one. */
+/** The folder for `[log] folder` or, when it is shared, for `[log.send] to`; `null` for the usual one. */
 export function logFolder(s: LogSetup): string | null {
   if (s.place === "usual") return null;
   const typed = (s.place === "pc" ? s.pcFolder : s.sharedFolder).trim();
-  if (s.place === "pc" || typed.includes(PC_PLACEHOLDER)) return typed;
+  // PCs that put their id in the file name can share one folder.
+  if (s.place === "pc" || typed.includes(PC_PLACEHOLDER) || s.prefix.includes(PC_PLACEHOLDER)) return typed;
   const slash = typed.includes("\\") || !typed.includes("/") ? "\\" : "/";
   return `${typed.replace(/[\\/]+$/, "")}${slash}${PC_PLACEHOLDER}`;
 }
 
-/** The whole path of the log on the example PC. */
+/** The whole path of the log for the example PC: the one in the shared folder, if there is one. */
 export function exampleFile(s: LogSetup): string {
   const folder = (logFolder(s) ?? USUAL_FOLDER).replaceAll(PC_PLACEHOLDER, EXAMPLE_PC);
   const slash = folder.includes("\\") || !folder.includes("/") ? "\\" : "/";
-  return `${folder.replace(/[\\/]+$/, "")}${slash}instancer.log`;
+  const base = folder.replace(/[\\/]+$/, "");
+  if (s.place !== "shared") return `${base}${slash}instancer.log`;
+  const dated = EXAMPLE_DAY.slice(0, DATE_LENGTH[s.newFolder]);
+  const prefix = s.prefix.trim().replaceAll(PC_PLACEHOLDER, EXAMPLE_PC);
+  return `${base}${slash}${dated ? `${dated}${slash}` : ""}${prefix}instancer_${EXAMPLE_DAY}.log`;
 }
 
 /** What is wrong with the typed folder. With `stop`, a PC could not use it at all. */
@@ -96,6 +113,12 @@ export function folderTrouble(s: LogSetup): { readonly text: string; readonly st
   return null;
 }
 
+/** What is wrong with the start of the file names, or `null`. */
+export function prefixTrouble(s: LogSetup): string | null {
+  const bad = /[<>:"/\\|?*{}]/.exec(s.prefix.replaceAll(PC_PLACEHOLDER, ""))?.[0];
+  return s.place === "shared" && bad ? tr("A file name cannot contain {1}", bad) : null;
+}
+
 /** A TOML string; single quotes keep the backslashes of a Windows path as they are. */
 function tomlText(s: string): string {
   return s.includes("'") ? JSON.stringify(s) : `'${s}'`;
@@ -105,11 +128,18 @@ function tomlText(s: string): string {
 export function logSetupLines(s: LogSetup): string | null {
   const lines: string[] = [];
   const folder = logFolder(s);
-  if (folder !== null) lines.push(`folder = ${tomlText(folder)}`);
+  if (folder !== null && s.place === "pc") lines.push(`folder = ${tomlText(folder)}`);
   if (s.amount !== "normal") lines.push(`level = "${LEVELS[s.amount]}"`);
   if (s.space !== "normal") lines.push(`max_file_mb = ${SPACES[s.space].mb}`, `keep_files = ${SPACES[s.space].keep}`);
   if (s.json) lines.push('format = "json"');
-  return lines.length ? ["[log]", ...lines].join("\n") : null;
+  const parts = lines.length ? [["[log]", ...lines].join("\n")] : [];
+  if (folder !== null && s.place === "shared") {
+    const send = ["[log.send]", `to = ${tomlText(folder)}`];
+    if (s.prefix.trim() !== "") send.push(`prefix = ${tomlText(s.prefix.trim())}`);
+    if (s.newFolder !== "none") send.push(`new_folder = "${s.newFolder}"`);
+    parts.push(send.join("\n"));
+  }
+  return parts.length ? parts.join("\n\n") : null;
 }
 
 type Fields = Readonly<Record<string, string | number>>;
@@ -148,6 +178,8 @@ export function readLogSetup(v: unknown): LogSetup {
     place: one(o["place"], PLACE_WORDS, USUAL_LOGS.place),
     pcFolder: text(o["pcFolder"], USUAL_LOGS.pcFolder),
     sharedFolder: text(o["sharedFolder"], USUAL_LOGS.sharedFolder),
+    prefix: text(o["prefix"], USUAL_LOGS.prefix),
+    newFolder: one(o["newFolder"], DATE_LENGTH, USUAL_LOGS.newFolder),
     amount: one(o["amount"], AMOUNT_WORDS, USUAL_LOGS.amount),
     space: one(o["space"], SPACES, USUAL_LOGS.space),
     json: o["json"] === true,

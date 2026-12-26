@@ -71,6 +71,12 @@ const VALUE_WORDS: Readonly<Record<string, string>> = texts("all", {
   "frame.line": "Line",
   "frame.raised": "Shadow",
   "frame.none": "Nothing",
+  "when_away.fail": "Tell the app",
+  "when_away.keep": "Keep it and send it later",
+  "new_folder.none": "Never",
+  "new_folder.day": "Every day",
+  "new_folder.month": "Every month",
+  "new_folder.year": "Every year",
 });
 
 function wordFor(value: string): string {

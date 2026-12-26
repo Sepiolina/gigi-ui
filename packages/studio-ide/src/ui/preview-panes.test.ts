@@ -23,7 +23,7 @@ const base: PreviewStatus = {
   dropZones: ["drop"],
   files: ["batch_ok.csv"],
   streams: [],
-  watches: [],
+  watches: [], folders: [],
   audio: [],
   live: null,
 };

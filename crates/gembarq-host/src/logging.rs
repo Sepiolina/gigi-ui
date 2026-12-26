@@ -104,6 +104,92 @@ pub struct LogConfig {
     pub format: LogFormat,
     /// Levels per category (`[log.categories]`), overriding `level`.
     pub categories: BTreeMap<String, LogLevel>,
+    /// Folder that gets every line as well (`[log.send]`, A-76).
+    pub send: Option<LogSend>,
+}
+
+/// A folder for each day, month or year.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum NewFolder {
+    /// No folders by date.
+    #[default]
+    None,
+    /// `2026-12-26`
+    Day,
+    /// `2026-12`
+    Month,
+    /// `2026`
+    Year,
+}
+
+impl NewFolder {
+    /// The folder for `day`, such as `2026-12-26`.
+    #[must_use]
+    pub fn name_for(self, day: &str) -> Option<&str> {
+        match self {
+            Self::None => None,
+            Self::Day => Some(day),
+            Self::Month => day.get(..7),
+            Self::Year => day.get(..4),
+        }
+    }
+}
+
+/// `[log.send]`: a folder, usually on the network, that gets a copy of the log lines. They wait on
+/// this PC while it is away.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LogSend {
+    /// The part of `to` that must be there already. It is never made: a share that is not connected
+    /// must not become a folder of this PC.
+    pub root: PathBuf,
+    /// Folders inside `root` that are made when they are needed.
+    pub into: Vec<String>,
+    /// Goes in front of every file name.
+    pub prefix: String,
+    /// A folder for each day, month or year.
+    pub new_folder: NewFolder,
+}
+
+/// The raw `[log.send]` table.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawSend {
+    to: String,
+    #[serde(default)]
+    prefix: String,
+    #[serde(default)]
+    new_folder: NewFolder,
+}
+
+impl LogSend {
+    fn from_raw(
+        raw: &RawSend,
+        instancer_id: &str,
+        resolve: impl Fn(&str) -> PathBuf,
+    ) -> Result<Self, ConfigError> {
+        let to = raw.to.trim();
+        // What comes before a folder with `{instancer_id}` in it has to be there.
+        let split = to.find('{').and_then(|i| to[..i].rfind(['/', '\\']));
+        let (root, rest) = split.map_or((to, ""), |i| to.split_at(i + 1));
+        if root.is_empty() || root.contains(['{', '}']) {
+            return Err(ConfigError(format!(
+                "[log.send] to = `{to}`: write the folder on the network, such as `\\\\server\\logs\\{{instancer_id}}`"
+            )));
+        }
+        let rest = fill_in("[log.send] to", rest, instancer_id)?;
+        let prefix = fill_in("[log.send] prefix", &raw.prefix, instancer_id)?;
+        Ok(Self {
+            root: resolve(root),
+            into: crate::folders::inside(&rest),
+            prefix: if prefix.trim().is_empty() {
+                String::new()
+            } else {
+                crate::folders::safe_part(&prefix)
+            },
+            new_folder: raw.new_folder,
+        })
+    }
 }
 
 impl Default for LogConfig {
@@ -115,6 +201,7 @@ impl Default for LogConfig {
             keep_files: 10,
             format: LogFormat::Text,
             categories: BTreeMap::new(),
+            send: None,
         }
     }
 }
@@ -130,6 +217,7 @@ pub(crate) struct RawLog {
     format: Option<LogFormat>,
     #[serde(default)]
     categories: BTreeMap<String, String>,
+    send: Option<RawSend>,
 }
 
 fn level_of(where_: &str, s: &str) -> Result<LogLevel, ConfigError> {
@@ -180,7 +268,11 @@ impl LogConfig {
         let folder = raw
             .folder
             .filter(|s| !s.trim().is_empty())
-            .map(|s| fill_folder(&s, instancer_id))
+            .map(|s| fill_in("[log] folder", &s, instancer_id))
+            .transpose()?;
+        let send = raw
+            .send
+            .map(|s| LogSend::from_raw(&s, instancer_id, &resolve))
             .transpose()?;
         Ok(Self {
             level,
@@ -189,6 +281,7 @@ impl LogConfig {
             keep_files,
             format: raw.format.unwrap_or_default(),
             categories,
+            send,
         })
     }
 
@@ -210,9 +303,9 @@ impl LogConfig {
     }
 }
 
-/// Puts the PC's id where `folder` says `{instancer_id}`, so PCs that share a folder on the network
+/// Puts the PC's id where `text` says `{instancer_id}`, so PCs that share a folder on the network
 /// each write in their own. What a folder name cannot hold becomes `_`.
-fn fill_folder(folder: &str, instancer_id: &str) -> Result<String, ConfigError> {
+fn fill_in(setting: &str, text: &str, instancer_id: &str) -> Result<String, ConfigError> {
     let id: String = instancer_id
         .trim()
         .chars()
@@ -227,10 +320,10 @@ fn fill_folder(folder: &str, instancer_id: &str) -> Result<String, ConfigError> 
     // Windows drops dots at the end, and `..` would lead out of the folder.
     let id = id.trim_matches(['.', ' ']);
     let id = if id.is_empty() { "_" } else { id };
-    let filled = folder.replace("{instancer_id}", id);
+    let filled = text.replace("{instancer_id}", id);
     if filled.contains(['{', '}']) {
         return Err(ConfigError(format!(
-            "[log] folder `{folder}`: only {{instancer_id}} can stand in braces"
+            "{setting} `{text}`: only {{instancer_id}} can stand in braces"
         )));
     }
     Ok(filled)
@@ -499,9 +592,41 @@ mod tests {
             c.folder,
             Some(PathBuf::from("/etc/gembarq/logs/LINE01_ST_07"))
         );
-        assert_eq!(fill_folder("x/{instancer_id}", "..").unwrap(), "x/_");
+        assert_eq!(
+            fill_in("[log] folder", "x/{instancer_id}", "..").unwrap(),
+            "x/_"
+        );
         let e = parse("folder = 'logs/{pc}'").unwrap_err().0;
         assert!(e.contains("{instancer_id}") && e.contains("{pc}"), "{e}");
+    }
+
+    #[test]
+    fn lines_can_be_sent_to_a_folder_as_well() {
+        let send = |to: &str| parse(&format!("[send]\nto = '{to}'\n")).map(|c| c.send.unwrap());
+        let s = send("nas/logs/{instancer_id}/x").unwrap();
+        assert_eq!(s.root, PathBuf::from("/etc/gembarq/nas/logs/"));
+        assert_eq!(s.into, ["LINE01_ST_07", "x"]);
+        assert_eq!((s.prefix.as_str(), s.new_folder), ("", NewFolder::None));
+        // A share as Windows writes it, and a name that is made of the id only in part.
+        let s = send(r"\\nas01\logs\pc-{instancer_id}").unwrap();
+        assert!(s.root.to_string_lossy().ends_with(r"\\nas01\logs\"));
+        assert_eq!(s.into, ["pc-LINE01_ST_07"]);
+        let s = send("nas/logs").unwrap();
+        assert_eq!((s.root.ends_with("nas/logs"), s.into.len()), (true, 0));
+
+        let all = "[send]\nto = 'nas'\nprefix = '{instancer_id}: '\nnew_folder = 'month'\n";
+        let s = parse(all).unwrap().send.unwrap();
+        assert_eq!(s.prefix, "LINE01_ST_07_ ");
+        assert_eq!(s.new_folder.name_for("2026-12-26"), Some("2026-12"));
+        for (bad, says) in [
+            ("[send]\nto = ''", "server"),
+            ("[send]\nto = '{instancer_id}'", "server"),
+            ("[send]\nto = 'a/{pc}'", "{instancer_id}"),
+            ("[send]\nto = 'a'\nnew_folder = 'week'", "month"),
+        ] {
+            let e = parse(bad).unwrap_err().0;
+            assert!(e.contains(says), "{bad}: {e}");
+        }
     }
 
     #[test]

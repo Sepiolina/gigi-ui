@@ -3792,6 +3792,20 @@
           ]
         },
         {
+          "description": "`{ \"folder_away\": \"logs\" }`: a folder cannot be reached any more (A-76).",
+          "type": "string",
+          "enum": [
+            "folder_away"
+          ]
+        },
+        {
+          "description": "`{ \"folder_back\": \"logs\" }`: it can be reached again.",
+          "type": "string",
+          "enum": [
+            "folder_back"
+          ]
+        },
+        {
           "description": "`{ \"screen\": \"Orders\" }`",
           "type": "string",
           "enum": [

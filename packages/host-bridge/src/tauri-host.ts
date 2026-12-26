@@ -8,6 +8,9 @@ import type {
   FileHandle,
   FolderListSpec,
   FolderPage,
+  FolderSaved,
+  FolderSaveSpec,
+  FolderState,
   HostBridge,
   HttpErrorValue,
   HttpRequestSpec,
@@ -369,7 +372,15 @@ export class TauriHost implements HostBridge {
     return this.records<void>("folder_default", { folder }, signal);
   }
 
-  folderSave(folder: string, fileId: string, name: string, signal: AbortSignal): Promise<string> {
-    return this.records<string>("folder_save", { folder, fileId, name }, signal);
+  folderSave(spec: FolderSaveSpec, signal: AbortSignal): Promise<FolderSaved> {
+    return this.records<FolderSaved>("folder_save", { spec }, signal);
+  }
+
+  folderMake(folder: string, name: string, signal: AbortSignal): Promise<string> {
+    return this.records<string>("folder_make", { folder, name }, signal);
+  }
+
+  folderCheck(folder: string, signal: AbortSignal): Promise<FolderState> {
+    return this.records<FolderState>("folder_check", { folder }, signal);
   }
 }

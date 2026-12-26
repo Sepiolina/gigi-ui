@@ -20,9 +20,17 @@ test("a shared log folder is set up without writing TOML", async ({ page }) => {
   await expect(dialog.getByRole("alert")).toContainText("starts with the name of the server");
   await folder.fill("\\\\nas01\\gembarq\\logs");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
-  await expect(dialog.getByTestId("log-path")).toHaveText("\\\\nas01\\gembarq\\logs\\LINE01-ST07\\instancer.log");
+  await expect(dialog.getByTestId("log-path")).toHaveText("\\\\nas01\\gembarq\\logs\\LINE01-ST07\\instancer_2026-12-25.log");
   await dialog.getByRole("radio", { name: "Problems only" }).click();
-  await expect(dialog.locator(".pc-setup")).toHaveText("[log]\nfolder = '\\\\nas01\\gembarq\\logs\\{instancer_id}'\nlevel = \"warn\"");
+  await expect(dialog.locator(".pc-setup")).toHaveText("[log]\nlevel = \"warn\"\n\n[log.send]\nto = '\\\\nas01\\gembarq\\logs\\{instancer_id}'");
+
+  // All PCs in one folder, with the PC in the name and a folder for each day (A-76).
+  await dialog.getByLabel("In front of the file name").fill("a/b");
+  await expect(dialog.getByRole("alert")).toContainText("A file name cannot contain /");
+  await dialog.getByLabel("In front of the file name").fill("{instancer_id}_");
+  await dialog.getByLabel("New folder").selectOption("day");
+  await expect(dialog.getByTestId("log-path")).toHaveText("\\\\nas01\\gembarq\\logs\\2026-12-25\\LINE01-ST07_instancer_2026-12-25.log");
+  await expect(dialog.locator(".pc-setup")).toContainText('new_folder = "day"');
   await expect(dialog.getByRole("list", { name: "Lines in the file" }).locator("li.away")).toHaveCount(2);
   await expect.poll(() => faults(page)).toEqual([]);
   // What is to be copied is in view next to the choices.

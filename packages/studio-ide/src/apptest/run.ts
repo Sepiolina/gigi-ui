@@ -414,6 +414,10 @@ class TestRun {
         return this.command({ kind: "sse", event: "message", data: s.data });
       case "new_file":
         return this.command({ kind: "watch", name: text });
+      case "folder_away":
+        return this.command({ kind: "folder", name: target, away: true });
+      case "folder_back":
+        return this.command({ kind: "folder", name: target, away: false });
       default:
         return this.check(s, target, text);
     }

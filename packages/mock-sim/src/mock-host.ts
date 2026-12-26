@@ -7,6 +7,9 @@ import type {
   FileHandle,
   FolderListSpec,
   FolderPage,
+  FolderSaved,
+  FolderSaveSpec,
+  FolderState,
   HostBridge,
   HttpRequestSpec,
   HttpResponse,
@@ -770,12 +773,35 @@ export class MockHost implements HostBridge {
     return Promise.resolve();
   }
 
-  folderSave(folder: string, fileId: string, name: string, _signal: AbortSignal): Promise<string> {
-    const text = this.contentOf(fileId);
+  folderSave(spec: FolderSaveSpec, _signal: AbortSignal): Promise<FolderSaved> {
+    const text = spec.fileId === undefined ? spec.line : this.contentOf(spec.fileId);
     if (text === undefined) return Promise.reject(new Error("the file is not there any more"));
-    const got = this.folders.save(folder, name, text, this.now());
-    this.emit({ kind: "folder", detail: `${folder}: saved ${got}` });
-    return Promise.resolve(got);
+    return Promise.resolve().then(() => {
+      const got = this.folders.put(spec, text, this.now());
+      const done = got.waiting > 0 ? "kept on this PC until the folder is back:" : spec.fileId === undefined ? "added a line to" : "saved";
+      this.emit({ kind: "folder", detail: `${spec.folder}: ${done} ${got.name}` });
+      return got;
+    });
+  }
+
+  folderMake(folder: string, name: string, _signal: AbortSignal): Promise<string> {
+    return Promise.resolve().then(() => {
+      const got = this.folders.make(folder, name);
+      this.emit({ kind: "folder", detail: `${folder}: made the folder ${got}` });
+      return got;
+    });
+  }
+
+  folderCheck(folder: string, _signal: AbortSignal): Promise<FolderState> {
+    return Promise.resolve(this.folders.check(folder));
+  }
+
+  /** Takes a folder off the made-up network, or brings it back with what was kept for it (A-76). */
+  setFolderAway(folder: string, away: boolean): void {
+    if (this.folders.isAway(folder) === away) return;
+    const arrived = this.folders.setAway(folder, away, this.now());
+    const files = arrived.length > 0 ? `, and got ${arrived.join(", ")}` : "";
+    this.emit({ kind: "folder", detail: away ? `${folder}: cannot be reached` : `${folder}: can be reached again${files}` });
   }
 
   fileKeep(name: string, bytes: Uint8Array, mime?: string): FileHandle {

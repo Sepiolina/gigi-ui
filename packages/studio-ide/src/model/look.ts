@@ -53,8 +53,8 @@ export function actionLook(src: string): Look {
   if (popup) return popup === "show" || popup === "ask" ? look("popup", "message") : look("lock", "message");
   if (/^let\b/.test(s)) return look("type", "value");
   // Servers start with a capital: `Mes.add(…)` is not a record saved on the PC.
-  if (/^(?:match\s+await\s+)?[a-z_]\w*\.(add|export|save|save_text)\(/.test(s)) return look("disk", "device");
-  if (/^(?:match\s+await\s+)?[a-z_]\w*\.(refresh|choose|use_default|read|read_text)\(/.test(s)) return look("folder", "device");
+  if (/^(?:match\s+await\s+)?[a-z_]\w*\.(add|export|save|save_text|add_line)\(/.test(s)) return look("disk", "device");
+  if (/^(?:match\s+await\s+)?[a-z_]\w*\.(?:refresh|choose|use_default|read|read_text|check|make_folder)\(/.test(s)) return look("folder", "device");
   if (/^match\s+await\s+[a-z_]\w*\./.test(s)) return look("behavior", "device");
   if (/^match\s+await/.test(s)) return look("server", "server");
   return look("behavior", "device");

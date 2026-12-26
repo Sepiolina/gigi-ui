@@ -1,4 +1,5 @@
 /** Folders on the client PC (A-60): which ones a piece can show, and how each PC sets them up. */
+import { tr } from "../i18n/index.js";
 import type { BehaviorView, StationView, ViewModel } from "@gembarq/ir-types/edit";
 
 /** `Folder` of `Behavior<Folder>`, or `null` for other types. */
@@ -20,7 +21,20 @@ export function folderName(b: BehaviorView): string {
 
 /** Whether the app saves files in the folder that `b` names. */
 export function savesIn(source: string, b: BehaviorView): boolean {
-  return new RegExp(`\\b${b.name}\\s*\\.\\s*save(?:_text)?\\s*\\(`).test(source);
+  return new RegExp(`\\b${b.name}\\s*\\.\\s*(?:save|save_text|add_line|make_folder)\\s*\\(`).test(source);
+}
+
+/** Whether what `b` saves waits on the PC while the folder is away (A-76). */
+export function keepsFiles(b: BehaviorView): boolean {
+  return textOf(b.props.find((p) => p.name === "when_away")?.exprSrc) === "keep";
+}
+
+/** Where the files of `b` end up, as an example: `2026-12-26\\LINE1_result.csv`; `null` without a prefix or dates. */
+export function exampleName(b: BehaviorView): string | null {
+  const text = (name: string): string => textOf(b.props.find((p) => p.name === name)?.exprSrc);
+  const dated = { day: "2026-12-26", month: "2026-12", year: "2026" }[text("new_folder")];
+  const prefix = text("prefix");
+  return dated || prefix ? `${folderName(b)}\\${dated ? `${dated}\\` : ""}${prefix}${tr("result")}.csv` : null;
 }
 
 /** Lines for `instancer.toml` on each client PC. */

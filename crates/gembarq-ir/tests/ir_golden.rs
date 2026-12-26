@@ -269,6 +269,48 @@ fn folders_ask_for_the_files_capability() {
     });
 }
 
+/// A-76: only an app that depends on a folder that can be away asks for an Instancer that knows it.
+#[test]
+fn only_apps_that_use_a_folder_that_can_be_away_ask_for_it() {
+    let asks = |ir: &IrApp| ir.requires.host_capabilities.iter().any(|c| c == "away");
+    let (ir, _canonical, digest) = compile_example("examples/shared_results.gembarq");
+    assert!(asks(&ir));
+    // It saves files as well, the way every Instancer with folders does.
+    let (old, _, _) = compile_example("examples/log_files.gembarq");
+    assert!(!asks(&old));
+
+    let app = |props: &str, action: &str| {
+        let src = format!(
+            "app \"A\" version \"0.1.0\" start S {{ lang = 1 }}\nstation S {{\n  behaviors {{ Folder f {{ folder: \"x\"{props} }} }}\n  layout {{ Button#go(text: \"Go\") }}\n  events {{ on go.click {{ {action} }} }}\n}}\n"
+        );
+        let res = compile(&src, "a.gembarq");
+        assert!(res.syntax_errors.is_empty(), "{props} {action}");
+        asks(
+            &res.ir
+                .unwrap_or_else(|| panic!("{action}: {:?}", res.diagnostics)),
+        )
+    };
+    assert!(!app("", "let _r = await f.save_text(\"a\", \"b.txt\")"));
+    for (props, action) in [
+        (", when_away: \"keep\"", "let _r = await f.refresh()"),
+        (", prefix: \"L1_\"", "let _r = await f.refresh()"),
+        ("", "let _r = await f.save_text(\"a\", \"b.txt\", \"new\")"),
+        ("", "let _r = await f.add_line(\"a\", \"b.txt\")"),
+        ("", "let _r = await f.check()"),
+        ("", "when f.reachable { stop }"),
+    ] {
+        assert!(app(props, action), "{props} {action}");
+    }
+
+    let doc = format!(
+        "digest: {digest}\n\n{}\n",
+        serde_json::to_string_pretty(&ir).unwrap()
+    );
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("shared_results", doc);
+    });
+}
+
 /// A-62: an Instancer that does not know the text functions refuses the app.
 #[test]
 fn text_functions_ask_for_the_text_capability() {

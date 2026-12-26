@@ -1,0 +1,33 @@
+{
+  "tests": [
+    {
+      "name": "A result goes to the shared folder",
+      "steps": [
+        { "see": "Results go to the shared folder" },
+        { "type": "SN-1", "into": "Serial" },
+        { "type": "50", "into": "Weight (g)" },
+        { "press": "Save result" },
+        { "see": "Saved SN-1: PASS" },
+        { "press": "Send the shift report" },
+        { "see": "Sent as" }
+      ]
+    },
+    {
+      "name": "Results wait on the PC while the network is down",
+      "steps": [
+        { "folder_away": "line_results" },
+        { "wait": "5s" },
+        { "see": "The shared folder is away" },
+        { "type": "SN-2", "into": "Serial" },
+        { "press": "Save result" },
+        { "see": "Saved SN-2: FAIL" },
+        { "see": "Files that wait on this PC: 1" },
+        { "cannot_press": "Send the shift report" },
+        { "folder_back": "line_results" },
+        { "wait": "5s" },
+        { "see": "What waited is sent now" },
+        { "see": "Results go to the shared folder" }
+      ]
+    }
+  ]
+}

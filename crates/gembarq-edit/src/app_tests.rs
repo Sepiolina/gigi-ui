@@ -59,6 +59,10 @@ pub enum TestStepKind {
     Message,
     /// `{ "new_file": "log.csv" }`: a file appears in a watched folder.
     NewFile,
+    /// `{ "folder_away": "logs" }`: a folder cannot be reached any more (A-76).
+    FolderAway,
+    /// `{ "folder_back": "logs" }`: it can be reached again.
+    FolderBack,
     /// `{ "screen": "Orders" }`
     Screen,
     /// `{ "see": "Order saved" }`
@@ -163,6 +167,8 @@ const RULES: &[Rule] = &[
     act("next_save", TestStepKind::NextSave),
     act("message", TestStepKind::Message),
     act("new_file", TestStepKind::NewFile),
+    act("folder_away", TestStepKind::FolderAway),
+    act("folder_back", TestStepKind::FolderBack),
     check("screen", TestStepKind::Screen),
     check("see", TestStepKind::See),
     check("not_see", TestStepKind::NotSee),
@@ -439,6 +445,8 @@ fn read_step(v: &Value) -> Result<TestStep, String> {
         | TestStepKind::OpenTab
         | TestStepKind::Screen
         | TestStepKind::NotSent
+        | TestStepKind::FolderAway
+        | TestStepKind::FolderBack
         | TestStepKind::Scenario => step.target = Some(own_text()?),
         // An empty text empties the field.
         TestStepKind::Type => {
@@ -646,6 +654,8 @@ fn step_words(s: &TestStep) -> String {
         TestStepKind::NextSave => say!("Cancel the next Save As dialog"),
         TestStepKind::Message => say!("The server sends a live message"),
         TestStepKind::NewFile => say!("The file \"{1}\" appears in the folder", text),
+        TestStepKind::FolderAway => say!("The folder \"{1}\" cannot be reached any more", name),
+        TestStepKind::FolderBack => say!("The folder \"{1}\" can be reached again", name),
         TestStepKind::Screen => say!("The screen is {1}", name),
         TestStepKind::See => say!("The screen shows \"{1}\"", text),
         TestStepKind::NotSee => say!("The screen does not show \"{1}\"", text),

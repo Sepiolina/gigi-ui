@@ -23,6 +23,7 @@ pub mod http;
 pub mod instancer;
 pub mod logging;
 pub mod net;
+pub mod outbox;
 pub mod package;
 pub mod records;
 pub mod scope;
@@ -33,10 +34,14 @@ pub mod watch;
 
 pub use crate::audio::{AudioService, AudioSink, NullSink};
 pub use crate::config::InstancerConfig;
-pub use crate::folders::{FolderConfig, FolderListSpec, FolderPage, FolderService};
+pub use crate::folders::{
+    FolderConfig, FolderListSpec, FolderPage, FolderSaveSpec, FolderSaved, FolderService,
+    FolderState,
+};
 pub use crate::http::{HttpEngine, HttpError, HttpLimits, HttpOk, HttpRequestSpec, HttpResult};
 pub use crate::instancer::{BootError, BootInfo, BootOptions, Instancer, InstancerHost};
 pub use crate::net::NetworkPolicy;
+pub use crate::outbox::{LogSender, Outbox, OutboxEvent, OutboxOptions};
 pub use crate::package::{
     LanFolder, LoadOrigin, LoadedPackage, LocalFile, PackageCache, PackageSource, StaticHttp,
 };

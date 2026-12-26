@@ -1,0 +1,104 @@
+/// Reference App 12 — results in a folder on the network, also while the network is down (A-76).
+/// Validates: a folder that can be away, files that wait on the PC and are sent later, a prefix and
+/// a folder for each day, lines added to one file, and events that depend on the network.
+app "Shared Results" version "0.1.0" start Weigh {
+  lang = 1
+  theme = "industrial-light"
+}
+
+/// Weigh a part and write the result to the shared folder.
+station Weigh {
+  title = "Weigh parts"
+
+  local {
+    serial: String = ""
+    weight: Float = 0.0
+    low: Float = 48.0
+    high: Float = 52.0
+    saved: Int = 0
+    away_since: String? = none
+  }
+
+  behaviors {
+    // Files end up as `2026-12-26\scale1_results.csv`. While the network is down they wait on this PC.
+    Folder results {
+      folder: "line_results",
+      when_away: "keep",
+      new_folder: "day",
+      prefix: "scale1_",
+    }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 16) {
+      StatusBanner(
+        span: 12,
+        text: if results.reachable then "Results go to the shared folder" else "The shared folder is away. Files that wait on this PC: {results.waiting}",
+        tone: if results.reachable then Tone.Success else Tone.Warn,
+        size: Size.Small,
+      )
+      Panel(span: { sm: 12, md: 7 }, title: "Part") {
+        TextInput#serial_in(label: "Serial", bind: local.serial)
+        NumberInput#weight_in(label: "Weight (g)", bind: local.weight, step: 0.1)
+        Button#save(
+          text: "Save result",
+          variant: Variant.Primary,
+          enabled: trim(local.serial) != "",
+          busy: record.busy,
+        )
+      }
+      Panel(span: { sm: 12, md: 5 }, title: "This shift") {
+        Text(text: "{local.saved} results saved")
+        Text(
+          text: "Away since {local.away_since ?? ""}",
+          visible: local.away_since != none,
+          muted: true,
+        )
+        Button#report(
+          text: "Send the shift report",
+          enabled: local.saved > 0 and results.reachable,
+        )
+      }
+    }
+  }
+
+  events {
+    on save.click as record drop_if_busy {
+      let verdict = if local.weight >= local.low and local.weight <= local.high then "PASS" else "FAIL"
+      let serial = trim(local.serial)
+      let line = "{format_time(now(), "HH:mm:ss")},{serial},{local.weight},{verdict}"
+      match await results.add_line(line, "results.csv") {
+        Ok(name) => {
+          log.info("Saved {serial} in {name}")
+          set local.saved += 1
+          set local.serial = ""
+          toast.success("Saved {serial}: {verdict}")
+        }
+        Err(e) => toast.error("The result was not saved: {e.message}")
+      }
+    }
+
+    // The report is only useful right away, so it is not kept for later.
+    on report.click drop_if_busy {
+      let folder_there = await results.check()
+      when not folder_there {
+        toast.error("The shared folder cannot be reached. Try again later.")
+        stop
+      }
+      match await results.save_text("Parts weighed: {local.saved}", "shift.txt", "reports") {
+        Ok(name) => toast.success("Sent as {name}")
+        Err(e) => toast.error("The report was not sent: {e.message}")
+      }
+    }
+
+    on results.away {
+      set local.away_since = format_time(now(), "HH:mm")
+      log.warn("The shared folder is away")
+    }
+
+    on results.back {
+      reset local.away_since
+      toast.success("The shared folder is back. What waited is sent now.")
+    }
+  }
+}

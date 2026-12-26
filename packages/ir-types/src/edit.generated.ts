@@ -31,6 +31,8 @@ export type TestStepKind =
   | "next_save"
   | "message"
   | "new_file"
+  | "folder_away"
+  | "folder_back"
   | "screen"
   | "see"
   | "not_see"

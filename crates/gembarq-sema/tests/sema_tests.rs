@@ -71,6 +71,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
         ("examples/packing_alerts.gembarq", 1),
         ("examples/log_files.gembarq", 1),
         ("examples/report_reader.gembarq", 1),
+        ("examples/shared_results.gembarq", 1),
         ("examples/rest_orders.gembarq", 3),
         ("examples/count_boxes.gembarq", 1),
         ("examples/work_instructions/work_instructions.gembarq", 1),

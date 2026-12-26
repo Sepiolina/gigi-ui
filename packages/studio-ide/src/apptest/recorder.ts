@@ -363,6 +363,8 @@ function commandStep(cmd: PreviewCommand): RawStep | null | "nothing" {
       return { next_save: cmd.outcome };
     case "watch":
       return { new_file: cmd.name };
+    case "folder":
+      return cmd.away ? { folder_away: cmd.name } : { folder_back: cmd.name };
     case "sse":
       return cmd.event === "message" ? { message: cmd.data } : null;
     case "force": {

@@ -136,7 +136,8 @@ const behaviorsOf = (ir: IrApp): readonly { readonly b: IrBehavior; readonly lis
   return [...ir.app_scope.behaviors.map((b) => ({ b, listTy: rows(b, []) })), ...ir.stations.flatMap((s) => s.behaviors.map((b) => ({ b, listTy: rows(b, s.locals) })))];
 };
 
-const textProp = (b: IrBehavior, name: string): string | null => {
+/** The text of a prop that is written out, or `null`. */
+export const textProp = (b: IrBehavior, name: string): string | null => {
   const e = b.props[name];
   return e?.op === "string" && e.value !== "" ? e.value : null;
 };

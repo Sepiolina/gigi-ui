@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { USUAL_LOGS, exampleFile, folderTrouble, logSetupLines, readLogSetup, sampleLines, spaceMb, type LogSetup } from "./log-setup.js";
+import { USUAL_LOGS, exampleFile, folderTrouble, logFolder, logSetupLines, prefixTrouble, readLogSetup, sampleLines, spaceMb, type LogSetup } from "./log-setup.js";
 
 const at = (part: Partial<LogSetup>): LogSetup => ({ ...USUAL_LOGS, ...part });
 
@@ -13,11 +13,24 @@ describe("log files on the client PC (A-75)", () => {
   });
 
   it("gives every PC its own folder on a share, once", () => {
-    const own = "[log]\nfolder = '\\\\nas\\logs\\{instancer_id}'";
+    const own = "[log.send]\nto = '\\\\nas\\logs\\{instancer_id}'";
     expect(logSetupLines(at({ place: "shared", sharedFolder: "\\\\nas\\logs\\" }))).toBe(own);
+    // Its id in the name of every file will do as well.
+    expect(logFolder(at({ place: "shared", sharedFolder: "\\\\nas\\logs", prefix: "{instancer_id}_" }))).toBe("\\\\nas\\logs");
     expect(logSetupLines(at({ place: "shared", sharedFolder: "\\\\nas\\logs\\{instancer_id}" }))).toBe(own);
-    expect(exampleFile(at({ place: "shared", sharedFolder: "\\\\nas\\logs" }))).toBe("\\\\nas\\logs\\LINE01-ST07\\instancer.log");
-    expect(exampleFile(at({ place: "shared", sharedFolder: "/mnt/logs/" }))).toBe("/mnt/logs/LINE01-ST07/instancer.log");
+    expect(exampleFile(at({ place: "shared", sharedFolder: "\\\\nas\\logs" }))).toBe("\\\\nas\\logs\\LINE01-ST07\\instancer_2026-12-25.log");
+    expect(exampleFile(at({ place: "shared", sharedFolder: "/mnt/logs/" }))).toBe("/mnt/logs/LINE01-ST07/instancer_2026-12-25.log");
+  });
+
+  it("names the files and folders on the share (A-76)", () => {
+    const s = at({ place: "shared", sharedFolder: "\\\\nas\\logs", prefix: " {instancer_id}_ ", newFolder: "month", amount: "problems" });
+    expect(logSetupLines(s)).toBe("[log]\nlevel = \"warn\"\n\n[log.send]\nto = '\\\\nas\\logs'\nprefix = '{instancer_id}_'\nnew_folder = \"month\"");
+    expect(exampleFile(s)).toBe("\\\\nas\\logs\\2026-12\\LINE01-ST07_instancer_2026-12-25.log");
+    expect(prefixTrouble(s)).toBeNull();
+    expect(prefixTrouble({ ...s, prefix: "a/b" })).toContain("/");
+    expect(prefixTrouble({ ...s, prefix: "{pc}" })).toContain("{");
+    // It is not used for a folder on the PC, so it cannot be wrong there.
+    expect(prefixTrouble({ ...s, place: "pc", prefix: "a/b" })).toBeNull();
   });
 
   it("says what is wrong with a folder before it reaches a PC", () => {
@@ -50,9 +63,9 @@ describe("log files on the client PC (A-75)", () => {
   });
 
   it("keeps what was chosen and survives junk", () => {
-    const mine = at({ place: "shared", sharedFolder: "\\\\nas\\x", amount: "everything", json: true });
+    const mine = at({ place: "shared", sharedFolder: "\\\\nas\\x", amount: "everything", json: true, prefix: "L1_", newFolder: "day" });
     expect(readLogSetup(JSON.parse(JSON.stringify(mine)))).toEqual(mine);
-    expect(readLogSetup({ place: "moon", amount: 3, pcFolder: null, space: "toString" })).toEqual(USUAL_LOGS);
+    expect(readLogSetup({ place: "moon", amount: 3, pcFolder: null, space: "toString", newFolder: "week" })).toEqual(USUAL_LOGS);
     expect(readLogSetup(null)).toEqual(USUAL_LOGS);
   });
 });
