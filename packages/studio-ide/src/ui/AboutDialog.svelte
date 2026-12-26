@@ -13,10 +13,12 @@
     /** Whether the AI helper is offered (A-51); off unless the author turned it on. */
     helperOn?: boolean | undefined;
     onHelperOn?: ((on: boolean) => void) | undefined;
+    /** Updates of Studio (A-77); absent where it cannot update itself. */
+    onUpdates?: (() => void) | undefined;
     onClose: () => void;
   }
 
-  let { host, version, helperOn = false, onHelperOn, onClose }: Props = $props();
+  let { host, version, helperOn = false, onHelperOn, onUpdates, onClose }: Props = $props();
   const uid = $props.id();
   let closeBtn = $state<HTMLButtonElement | undefined>(undefined);
   let keyFolder = $state<string | null>(null);
@@ -61,6 +63,7 @@
       </label>
     {/if}
     <div class="actions">
+      {#if onUpdates}<button onclick={onUpdates}>{tr("Look for updates…")}</button>{/if}
       <button class="primary" bind:this={closeBtn} onclick={onClose}>{tr("Close")}</button>
     </div>
   </div>

@@ -12,6 +12,7 @@ pub mod play;
 pub mod publish;
 pub mod signing;
 pub mod testserver;
+pub mod update;
 
 use std::path::PathBuf;
 
@@ -20,6 +21,7 @@ use tauri::{Manager as _, Runtime};
 
 use crate::commands::StudioState;
 use crate::testserver::TestServers;
+use crate::update::{Installed, Source, UpdateState};
 
 /// Name of the internal plugin; commands are `plugin:gembarq-studio|<name>`.
 pub const PLUGIN_NAME: &str = "gembarq-studio";
@@ -57,6 +59,11 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             commands::remove_test_server,
             commands::live_request,
             commands::live_cancel,
+            commands::update_check,
+            commands::update_fetch,
+            commands::update_stop,
+            commands::update_install,
+            commands::update_page,
             play::play_open,
             play::play_focus,
             play::play_resize,
@@ -66,9 +73,28 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             app.manage(StudioState::new(initial));
             app.manage(TestServers::new(TestServers::default_file()));
             app.manage(play::PlayState::default());
+            app.manage(updates(app));
             Ok(())
         })
         .build()
+}
+
+/// Updates from Gembarq's releases on GitHub (A-77).
+fn updates<R: Runtime>(app: &tauri::AppHandle<R>) -> UpdateState {
+    // Installers wait in this user's own folder, never in one that others can write to.
+    let dir = app
+        .path()
+        .app_local_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("com.gembarq.studio"))
+        .join("updates");
+    update::clean(&dir);
+    // A build for development can be pointed at a pretend GitHub; a release never looks.
+    let source = match std::env::var("GEMBARQ_PRETEND_GITHUB") {
+        Ok(base) if cfg!(debug_assertions) => Source::pretend(&base),
+        _ => Source::github(),
+    };
+    let installed = Installed::now(app.env().appimage);
+    UpdateState::new(source, update::this_version(), installed, dir)
 }
 
 /// The first command-line argument that is not a flag (`gembarq-studio app.gembarq`).

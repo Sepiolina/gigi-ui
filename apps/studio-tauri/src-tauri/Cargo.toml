@@ -28,11 +28,16 @@ gembarq-sema.workspace = true
 gembarq-pkg.workspace = true
 reqwest.workspace = true
 url.workspace = true
+semver.workspace = true
+sha2.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+# Opens a release's page in the author's browser (A-77).
+open = "5"
 
 [dev-dependencies]
 tauri = { version = "2.13", features = ["test"] }
 tempfile.workspace = true
-tokio.workspace = true
 gembarq-mock-server.workspace = true
 
 [build-dependencies]

@@ -849,6 +849,7 @@ flowchart LR
   - **What ran** is marked while Preview runs the text on screen; see §8.5.
 - **DocumentStore** (A-17) holds one document. Text-view edits are applied locally at once and sent to the worker in order against the engine's version, so typing never waits for WASM. Command and format edits are computed on the engine's text and rebased over edits typed meanwhile, so both sides always hold the same text. The single undo stack lives in the store (CodeMirror's own history is off); an undo step is one minimal edit back to the earlier text, whatever pane made the change. The snapshot (view, diagnostics, tokens) is published when the worker has caught up.
 - **Files** (A-18) go through a `StudioHost`: the desktop shell's `gembarq-studio` plugin (native dialogs, save with a BLAKE3 expected-hash check and atomic rename, a watcher on the open file with a polling fallback), the File System Access API in browser dev mode, or memory in tests. A save over a disk version Studio has not loaded is refused as a conflict. The WASM engine is built for the web by `scripts/build-wasm.mjs` and loaded in the worker; the Studio CSP adds `'wasm-unsafe-eval'` (A-19).
+- **Updates** (A-77): the desktop app asks GitHub's REST API for the latest release three seconds after it starts, and once a day while it stays open. The author can turn that off. Pre-releases are never offered. A newer version is told once, in a message, and stays marked on Help. The window shows what is new as plain text, fetches the installer that fits how Studio was installed (`-setup.exe`, `.msi`, `.AppImage`, `.deb`) and compares it with `SHA256SUMS.txt` of that release, again right before it runs. Only then **Restart and update** appears; it asks about unsaved changes, and the new Studio opens the same app. `-setup.exe` and AppImage need no administrator; `.msi` and `.deb` ask for one. All of it is in the Rust shell: the page has no network, and it never passes an address, a file name or a version. Requests carry nothing about the author, the PC or the app. **Only Studio does this.** Gembarq Instancer and the apps on client PCs never ask GitHub: apps are updated through their package source (§11.6), and each site decides about the Instancer.
 
 ### 8.2 Sync strategy options
 
@@ -1530,7 +1531,7 @@ max_mb = 1024
   },
   "compiler": { "name": "gembarq-c", "version": "0.1.0", "ir_version": 1 },
   "requires": {
-    "runtime": ">=0.1.0, <0.2.0",
+    "runtime": ">=1.0.0, <2.0.0",
     "behaviors": ["HttpClient@1", "HttpStream@1", "Timer@1", "KeyInput@1", "AudioCue@1", "Toast@1"],
     "host_capabilities": ["http", "audio"],
     "config_keys": ["mes_base_url", "refresh_every"],
@@ -1542,6 +1543,8 @@ max_mb = 1024
 ```
 
 **Canonicalization rules:** RFC 8785 (JCS). **No floating-point numbers** in the manifest (integers and strings only), which avoids JCS number-serialization edge cases. Timestamps are RFC 3339 UTC strings. Unknown fields: the verifier ignores fields it does not understand, but they stay covered by the signature.
+
+**`requires.runtime`** (A-77) is `>=X.Y.0, <(X+1).0.0` for a package made by version X.Y.Z (`<0.(Y+1).0` for 0.x): a small fix of Studio does not ask for new Instancers. Instancer 1.x also runs packages made for 0.1, which 1.0 continues unchanged.
 
 **Payload** is a deterministic tar: entries sorted by path, `mtime = 0`, `uid = gid = 0`, mode `0644`, no extended headers. It contains:
 

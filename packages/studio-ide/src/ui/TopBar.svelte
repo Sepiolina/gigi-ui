@@ -70,6 +70,10 @@
     onShortcuts: () => void;
     onPattern: () => void;
     onLogFiles: () => void;
+    /** Updates of Studio (A-77). */
+    onUpdates?: (() => void) | undefined;
+    /** A newer version of Studio, if one is out. */
+    newer?: string | undefined;
     onExample: (ex: StudioExample) => void;
     onAbout: () => void;
     onPublish: () => void;
@@ -126,7 +130,7 @@
     onSigning,
     onShortcuts,
     onPattern,
-    onLogFiles,
+    onLogFiles, onUpdates, newer,
     onExample,
     onAbout,
     onPublish,
@@ -192,7 +196,7 @@
         onclick={() => onViewMode(viewMode === "split" ? "design" : "split")}><Icon name="code" size={15} /><span class="btn-label">{tr("Code below")}</span></button
       >
     {/if}
-    <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onPattern} {onLogFiles} {onExample} {onAbout} />
+    <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onPattern} {onLogFiles} {onUpdates} {newer} {onExample} {onAbout} />
     <AppearanceMenu {themePref} {theme} {accent} {onTheme} {onAccent} />
     {#if hasDoc}
       <button class="btn primary publish-btn" aria-label={tr("Publish…")} onclick={onPublish} title={tr("Build, sign and publish a package")}><Icon name="publish" size={15} /><span class="btn-label">{tr("Publish…")}</span></button>

@@ -50,6 +50,8 @@
   import type { PlayChoices } from "./PlayControls.svelte";
   import Problems from "./Problems.svelte";
   import PublishDialog from "./PublishDialog.svelte";
+  import UpdateDialog from "./UpdateDialog.svelte";
+  import { Updates } from "./updates.svelte.js";
   import UnsavedDialog, { type UnsavedChoice } from "./UnsavedDialog.svelte";
   import ProjectTree from "./ProjectTree.svelte";
   import WidgetPalette, { type PaletteHandlers } from "./WidgetPalette.svelte";
@@ -1572,9 +1574,29 @@
     confirmClose: () => confirmLeave(tr("close Studio")),
   };
 
+  // Updates of Studio itself (A-77).
+  const updates = untrack(() => (host.updates ? new Updates(host.updates) : null));
+  $effect(() => updates?.watch());
+
+  /** Unsaved changes first; then Studio closes and the new one opens with the same app. */
+  async function installUpdate(): Promise<void> {
+    if (!updates || !(await confirmLeave(tr("update Studio")))) return;
+    await updates.install(version ?? "", file?.path ?? "");
+  }
+
+  /** After an update: says how it went and gives the app back that was open. */
+  async function afterUpdate(): Promise<StudioFile | null> {
+    const last = updates?.prefs.pending;
+    if (!updates || !last) return null;
+    updates.set({ pending: null });
+    const same = last.from === version;
+    notice = same ? { kind: "error", text: tr("Studio was not updated. It is still version {1}.", last.from) } : { kind: "info", text: tr("Studio is updated to version {1}.", version ?? last.to) };
+    return last.file !== "" && host.openPath ? host.openPath(last.file).catch(() => null) : null;
+  }
+
   async function start(): Promise<void> {
     try {
-      const f = await host.initialFile();
+      const f = (await afterUpdate()) ?? (await host.initialFile());
       if (f) await open(f);
     } catch (e) {
       notice = { kind: "error", text: tr("Could not open file: {1}", errorText(e)) };
@@ -1651,6 +1673,8 @@
     onShortcuts={() => (shortcutsOpen = true)}
     onPattern={() => (patternOpen = true)}
     onLogFiles={() => (logFilesOpen = true)}
+    onUpdates={updates ? () => updates.show() : undefined}
+    newer={updates?.offer?.version}
     onExample={(ex) => void openExample(ex)}
     onAbout={() => (aboutOpen = true)}
     onPublish={() => (publishing = true)}
@@ -1664,6 +1688,20 @@
     onGoToError={() => firstError && reveal(firstError)}
     onDismiss={() => (notice = null)}
   >
+    {#if updates?.news}
+      <div class="message info" role="status" transition:rise>
+        <Icon name="update" />
+        <span class="message-text">{tr("Gembarq Studio {1} is here.", updates.news.version)}</span>
+        <button class="btn small primary" onclick={() => updates.show()}>{tr("What is new")}</button>
+        <button class="icon-btn small" aria-label={tr("Dismiss")} title={tr("Dismiss")} onclick={() => updates.close()}><Icon name="close" size={14} /></button>
+      </div>
+    {:else if updates && !updates.open && (updates.step === "ready" || updates.failure)}
+      <div class="message {updates.failure ? 'danger' : 'info'}" role="status" transition:rise>
+        <Icon name={updates.failure ? "error" : "update"} />
+        <span class="message-text">{updates.failure ? tr("The update did not arrive.") : tr("Gembarq Studio {1} is ready to install.", updates.offer?.version ?? "")}</span>
+        <button class="btn small" onclick={() => (updates.open = true)}>{updates.failure ? tr("Look at it") : tr("Continue…")}</button>
+      </div>
+    {/if}
     {#if conflict}
       <div class="message warn" role="alert" transition:rise>
         <Icon name="warning" />
@@ -2167,8 +2205,17 @@
         helperOn = on;
         saveHelperOn(on);
       }}
+      onUpdates={updates
+        ? () => {
+            aboutOpen = false;
+            updates.show();
+          }
+        : undefined}
       onClose={() => (aboutOpen = false)}
     />
+  {/if}
+  {#if updates?.open}
+    <UpdateDialog {updates} version={version ?? ""} onInstall={() => void installUpdate()} />
   {/if}
   {#if templatesOpen}
     <ScreenTemplatesDialog onPick={(t) => void addScreen(t)} onClose={() => (templatesOpen = false)} />

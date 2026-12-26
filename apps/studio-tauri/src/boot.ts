@@ -1,6 +1,7 @@
 import {
   BrowserStudioHost,
   MemoryStudioHost,
+  pretendUpdates,
   texts,
   WorkerEngineClient,
   type Endpoint,
@@ -86,6 +87,9 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["part_picker.tests.json"] = (await import("../../../examples/part_picker/part_picker.tests.json?raw")).default;
     const name = `${example}.gembarq`;
     const host = new MemoryStudioHost(files, name in files ? name : null);
+    // `?update=1.1.0`: that version is out (A-77), so its window can be looked at and tested.
+    const update = new URLSearchParams(search).get("update");
+    if (update) host.updates = pretendUpdates(update, "## What's new\n- Pages open twice as fast\n- The **Table** can be sorted by its headings\n- Thai texts read better\n\n## Files\n| File | |", 20, 60);
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
     if (example === "part_picker") for (const [k, v] of Object.entries(await partPictures())) host.assets.set(`assets/${k}`, v);
     return host;

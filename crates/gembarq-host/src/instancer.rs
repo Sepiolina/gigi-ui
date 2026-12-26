@@ -106,6 +106,20 @@ pub struct DocumentInfo {
 /// Runtime version checked against the manifest's `requires.runtime` range.
 pub const RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
+/// Older versions whose packages run here unchanged. 1.0 is what 0.1 became (A-77), so packages
+/// from the previews (`>=0.1.0, <0.2.0`) need no new build.
+const ALSO_RUNS: [&str; 1] = ["0.1.0"];
+
+/// Whether this Instancer runs packages for `range`.
+fn runs(range: &str) -> Result<bool, String> {
+    for version in std::iter::once(RUNTIME_VERSION).chain(ALSO_RUNS) {
+        if version_in_range(version, range)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Boot stage that failed, shown on the Instancer error screen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -822,10 +836,10 @@ pub fn check_requires(
             manifest.compiler.ir_version
         ));
     }
-    match version_in_range(RUNTIME_VERSION, &manifest.requires.runtime) {
+    match runs(&manifest.requires.runtime) {
         Ok(true) => {}
         Ok(false) => problems.push(format!(
-            "package needs runtime `{}`, this Instancer is {RUNTIME_VERSION}",
+            "the package needs Gembarq Instancer `{}`, and this one is {RUNTIME_VERSION}: install the Gembarq Instancer that fits, or publish the app again with Studio {RUNTIME_VERSION}",
             manifest.requires.runtime
         )),
         Err(e) => problems.push(format!("requires.runtime: {e}")),
@@ -958,6 +972,15 @@ mod tests {
         assert_eq!(version_in_range("0.1.5", ">0.1.0"), Ok(true));
         assert_eq!(version_in_range("1.0.0", "=1.0"), Ok(true));
         assert!(version_in_range("0.1.0", ">=x").is_err());
+    }
+
+    #[test]
+    fn runs_packages_from_the_previews() {
+        assert_eq!(runs(">=0.1.0, <0.2.0"), Ok(true));
+        assert_eq!(runs(&format!(">={RUNTIME_VERSION}")), Ok(true));
+        assert_eq!(runs(">=0.2.0, <0.3.0"), Ok(false));
+        assert_eq!(runs(">=99.0.0"), Ok(false));
+        assert!(runs(">=x").is_err());
     }
 
     #[test]

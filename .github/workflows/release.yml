@@ -7,6 +7,11 @@ name: Release
 # - Or run it by hand (Actions → Release → Run workflow) with a tag name: the tag is created on
 #   the commit the run is for.
 # A tag with a `-` (v0.1.0-preview.1, v0.2.0-rc.1) makes a pre-release.
+#
+# Studio updates itself from the latest release that is not a pre-release (A-77,
+# apps/studio-tauri/src-tauri/src/update.rs). It needs the names of Studio's files, the lines of
+# SHA256SUMS.txt, and docs/releases/<tag>.md, which it shows as what is new. Before a release:
+# `node scripts/version.mjs 1.1.0`, write that file, and merge.
 
 on:
   push:
@@ -26,9 +31,38 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # A preview knows which one it is, so that its release is newer (A-77).
+  GEMBARQ_RELEASE: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
 
 jobs:
+  check:
+    name: Check the version
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout (SHA-256 repository)
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "${{ github.server_url }}/${{ github.repository }}.git"
+          git fetch --quiet --depth=1 --no-tags origin "${{ github.sha }}"
+          git checkout --quiet --detach FETCH_HEAD
+      - name: The tag fits the version in the files
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: node scripts/version.mjs --tag "$TAG"
+      - name: Keep what is new for the release
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          mkdir news
+          if [ -f "docs/releases/$TAG.md" ]; then cp "docs/releases/$TAG.md" news/news.md; else : > news/news.md; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: news
+          path: news/news.md
+          retention-days: 7
+
   build:
+    needs: check
     name: Build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
@@ -142,7 +176,13 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: files
+          pattern: release-*
           merge-multiple: true
+
+      - name: Download what is new
+        uses: actions/download-artifact@v4
+        with:
+          name: news
 
       - name: Write checksums and notes
         shell: bash
@@ -153,7 +193,11 @@ jobs:
           sha256sum * > SHA256SUMS.txt
           cat SHA256SUMS.txt
           cd ..
-          cat > notes.md <<EOF
+          # Studio shows what is above "Files" (packages/studio-ide/src/model/updates.ts).
+          cat news.md - > notes.md <<EOF
+
+          ## Files
+
           Gembarq ${TAG}, built from \`${GITHUB_SHA}\`.
 
           | File | What it is |

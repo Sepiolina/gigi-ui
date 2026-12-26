@@ -44,6 +44,23 @@ describe("TauriStudioHost", () => {
     ]);
   });
 
+  it("only asks for updates; what and from where is decided outside the page (A-77)", async () => {
+    const calls: Array<[string, unknown]> = [];
+    mockIPC((cmd, args) => {
+      calls.push([cmd.replace("plugin:gembarq-studio|", ""), args]);
+      if (cmd.endsWith("update_install")) return Promise.reject({ kind: "damaged" });
+      return cmd.endsWith("update_check") ? { version: "1.1.0", notes: "", published: null, size: 5 } : null;
+    });
+    const { updates } = new TauriStudioHost();
+    expect(await updates.check()).toMatchObject({ version: "1.1.0" });
+    await updates.fetch(() => undefined);
+    updates.stop();
+    await updates.openPage();
+    await expect(updates.install()).rejects.toEqual({ kind: "damaged" });
+    expect(calls.map(([c]) => c)).toEqual(["update_check", "update_fetch", "update_stop", "update_page", "update_install"]);
+    expect(calls.flatMap(([, a]) => Object.keys(a as object))).toEqual(["onProgress"]);
+  });
+
   it("creates signing keys and trust files (A-34)", async () => {
     const calls: Array<[string, unknown]> = [];
     mockIPC((cmd, args) => {

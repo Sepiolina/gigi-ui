@@ -5,7 +5,9 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import { defineConfig } from "vite";
 
 const repoRoot = fileURLToPath(new URL("../..", import.meta.url));
-const { version } = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8")) as { version: string };
+const file = JSON.parse(readFileSync(new URL("package.json", import.meta.url), "utf8")) as { version: string };
+// A release build is named after its tag, so a preview says which one it is (A-77).
+const version = /^v(\d+\.\d+\.\d+.*)$/.exec(process.env["GEMBARQ_RELEASE"] ?? "")?.[1] ?? file.version;
 
 // Tauri loads `dist/` (tauri.conf.json `frontendDist`); `pnpm tauri dev` and browser dev mode
 // (D-01) use the dev server. The engine worker imports the `wasm-bindgen --target web` build of

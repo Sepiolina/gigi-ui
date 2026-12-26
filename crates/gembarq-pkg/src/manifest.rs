@@ -299,13 +299,16 @@ pub fn sign_package(pkg: &mut PackageFile, key: &DevKeyPair) -> Result<(), PackE
     Ok(())
 }
 
-/// `>=X.Y.Z, <X.(Y+1).0` for 0.x, `>=X.Y.Z, <(X+1).0.0` otherwise.
+/// The Instancers that can run a package made by compiler `version`: `>=X.Y.0, <(X+1).0.0`, and
+/// `>=0.Y.0, <0.(Y+1).0` for 0.x. The last number is left out on purpose (A-77): Studio updates
+/// itself, and a small fix of Studio must not ask for new Instancers on every client PC. What a
+/// package really needs is listed next to it, as behaviors and host capabilities.
 fn runtime_range(version: &str) -> String {
     let parts: Vec<u64> = version.split('.').filter_map(|p| p.parse().ok()).collect();
     match parts.as_slice() {
-        [0, minor, ..] => format!(">={version}, <0.{}.0", minor + 1),
-        [major, ..] => format!(">={version}, <{}.0.0", major + 1),
-        [] => format!(">={version}"),
+        [0, minor, ..] => format!(">=0.{minor}.0, <0.{}.0", minor + 1),
+        [major, minor, ..] => format!(">={major}.{minor}.0, <{}.0.0", major + 1),
+        _ => format!(">={version}"),
     }
 }
 
@@ -316,7 +319,8 @@ mod tests {
     #[test]
     fn runtime_range_follows_semver_zero_rules() {
         assert_eq!(runtime_range("0.1.0"), ">=0.1.0, <0.2.0");
-        assert_eq!(runtime_range("1.4.2"), ">=1.4.2, <2.0.0");
+        assert_eq!(runtime_range("0.1.3"), ">=0.1.0, <0.2.0");
+        assert_eq!(runtime_range("1.4.2"), ">=1.4.0, <2.0.0");
     }
 
     #[test]
