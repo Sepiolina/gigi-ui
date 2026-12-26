@@ -217,6 +217,7 @@ const ACTION_WORDS: Readonly<Record<string, string>> = texts("all", {
   refresh: "Look for new files in {1}",
   choose: "Let the operator pick another place for {1}",
   use_default: "Go back to the usual place of {1}",
+  check: "Look whether {1} can be reached",
 });
 
 /** Actions a new row can do, in the app scope or a station. Calls that wait for an answer are in `forms.ts::askChoices`. */
@@ -244,7 +245,7 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
   for (const b of behaviors) {
     for (const [a, d] of Object.entries(catalog.behaviors[b.kind]?.actions ?? {})) {
       if (d.async && d.return_ty.startsWith("Result")) continue;
-      const args = d.args.map(() => "…").join(", ");
+      const args = d.args.filter((x) => !x.optional).map(() => "…").join(", ");
       const verb = a.replace(/_/g, " ");
       const noun = nounWords(b.name, b.kind, catalog);
       const words = ACTION_WORDS[a] ?? `${verb[0]!.toUpperCase()}${verb.slice(1)} {1}`;
@@ -505,11 +506,13 @@ export function wordParts(words: string): WordPart[] {
 }
 
 /** Waiting for a `Folder` or a `CsvReader` (A-60), read before its name. */
-const FILE_WORDS: Readonly<Record<string, string>> = texts("all", {
+export const FILE_WORDS: Readonly<Record<string, string>> = texts("all", {
   read: "Read a file with {1}",
   read_text: "Read the text of a file in {1}",
   save: "Save a copy of a file in {1}",
   save_text: "Save text as a file in {1}",
+  add_line: "Add a line to a file in {1}",
+  make_folder: "Make a new folder in {1}",
   refresh: "Look for new files in {1}",
 });
 

@@ -8,6 +8,7 @@ import {
   runBehaviorConformance,
   type RuntimeValue,
 } from "./index.js";
+import { LOOK_EVERY_MS, datedFolder } from "./behaviors/folder.js";
 
 const HOUR = 3_600_000;
 
@@ -76,6 +77,69 @@ describe("Folder (A-60)", () => {
       expect(h.instance.readExpr!("count")).toBe(4);
       expect(await h.instance.callAction!("read_text", [null])).toMatchObject({ ctor: "Err" });
     });
+  });
+});
+
+describe("a Folder that can be away (A-76)", () => {
+  const settle = () => new Promise((r) => setTimeout(r));
+  const looks = (h: FakeHost) => h.logEntries.filter((e) => e.op === "folder_check").length;
+
+  it("tells when the folder goes away and comes back, and sends what was kept", async () => {
+    await withFolder({ when_away: "keep", prefix: "L1_", new_folder: "day", subfolders: true }, async (h) => {
+      const events = () => h.emittedBeforeAbort.map((e) => e.event).filter((e) => e !== "error");
+      const later = async () => { h.clock.advanceBy(LOOK_EVERY_MS); await settle(); };
+      expect([h.instance.readExpr!("reachable"), h.instance.readExpr!("waiting")]).toEqual([true, 0]);
+      const day = datedFolder("day", h.clock.now());
+      expect(await h.instance.callAction!("save_text", ["a", "r.txt"])).toMatchObject({ ctor: "Ok", args: [`${day}/L1_r.txt`] });
+
+      h.host.folders.setAway("logs", true, 0);
+      expect(await h.instance.callAction!("save_text", ["b", "r.txt", "OK"])).toMatchObject({ ctor: "Ok", args: [`${day}/OK/L1_r.txt`] });
+      await h.instance.callAction!("add_line", ["one", "all.log"]);
+      await h.instance.callAction!("add_line", ["two", "all.log"]);
+      await settle();
+      expect([h.instance.readExpr!("reachable"), h.instance.readExpr!("waiting")]).toEqual([false, 2]);
+      await later();
+      expect(events()).toEqual(["away"]);
+
+      h.host.folders.setAway("logs", false, 0);
+      await later();
+      expect(events()).toEqual(["away", "back"]);
+      expect([h.instance.readExpr!("reachable"), h.instance.readExpr!("waiting")]).toEqual([true, 0]);
+      const files = (h.instance.readExpr!("files") as RuntimeValue[]).map((f) => (isFileValue(f) ? `${f.handle.folder ?? ""}/${f.handle.name}` : ""));
+      expect(files).toEqual(expect.arrayContaining([`${day}/L1_r.txt`, `${day}/OK/L1_r.txt`, `${day}/L1_all.log`]));
+      const log = h.host.folders.named("L1_all.log")!;
+      expect(h.host.folders.file(log.id)!.text).toBe("one\ntwo\n");
+    });
+  });
+
+  it("tells the app at once when it does not keep files", async () => {
+    await withFolder({}, async (h) => {
+      h.host.folders.setAway("logs", true, 0);
+      expect(await h.instance.callAction!("save_text", ["a", "r.txt"])).toMatchObject({ ctor: "Err", args: [{ ctor: "Io", args: [expect.stringContaining("network")] }] });
+      expect(await h.instance.callAction!("make_folder", ["new"])).toMatchObject({ ctor: "Err" });
+      expect(await h.instance.callAction!("check", [])).toBe(false);
+      h.host.folders.setAway("logs", false, 0);
+      expect(await h.instance.callAction!("check", [])).toBe(true);
+      expect(await h.instance.callAction!("make_folder", ["2026/OK"])).toMatchObject({ ctor: "Ok", args: ["2026/OK"] });
+    });
+  });
+
+  it("asks the network only for apps that want to know", async () => {
+    await withFolder({}, async (h) => {
+      h.clock.advanceBy(HOUR);
+      expect(looks(h.host)).toBe(0);
+      h.instance.readExpr!("reachable");
+      h.instance.readExpr!("reachable");
+      expect(looks(h.host)).toBe(1);
+      await settle();
+      h.clock.advanceBy(LOOK_EVERY_MS);
+      expect(looks(h.host)).toBe(2);
+    });
+  });
+
+  it("names folders by the date on this PC", () => {
+    const at = new Date(2026, 0, 5, 0, 30).getTime();
+    expect(["day", "month", "year", "none"].map((e) => datedFolder(e, at))).toEqual(["2026-01-05", "2026-01", "2026", ""]);
   });
 });
 

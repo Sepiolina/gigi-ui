@@ -1,0 +1,1204 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:b6f369ada251d5a1459cd841ba48e6e91fab80a7290cf99b3205368c6ed80ffb
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Shared Results",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": "industrial-light",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "Folder@1",
+      "Log@1",
+      "Toast@1"
+    ],
+    "host_capabilities": [
+      "away",
+      "dialog",
+      "files"
+    ]
+  },
+  "config": [],
+  "types": [],
+  "enums": [],
+  "globals": [],
+  "apis": [],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Weigh",
+      "title": {
+        "op": "string",
+        "value": "Weigh parts"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "serial",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 1,
+          "name": "weight",
+          "ty": {
+            "k": "float"
+          },
+          "init": {
+            "op": "float",
+            "value": 0.0
+          }
+        },
+        {
+          "slot": 2,
+          "name": "low",
+          "ty": {
+            "k": "float"
+          },
+          "init": {
+            "op": "float",
+            "value": 48.0
+          }
+        },
+        {
+          "slot": 3,
+          "name": "high",
+          "ty": {
+            "k": "float"
+          },
+          "init": {
+            "op": "float",
+            "value": 52.0
+          }
+        },
+        {
+          "slot": 4,
+          "name": "saved",
+          "ty": {
+            "k": "int"
+          },
+          "init": {
+            "op": "int",
+            "value": 0
+          }
+        },
+        {
+          "slot": 5,
+          "name": "away_since",
+          "ty": {
+            "k": "opt",
+            "of": {
+              "k": "string"
+            }
+          },
+          "init": {
+            "op": "null"
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "Folder",
+          "name": "results",
+          "props": {
+            "folder": {
+              "op": "string",
+              "value": "line_results"
+            },
+            "new_folder": {
+              "op": "string",
+              "value": "day"
+            },
+            "prefix": {
+              "op": "string",
+              "value": "scale1_"
+            },
+            "when_away": {
+              "op": "string",
+              "value": "keep"
+            }
+          },
+          "src": [
+            767,
+            894
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 12
+            },
+            "padding": {
+              "op": "int",
+              "value": 16
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "StatusBanner",
+              "name": null,
+              "props": {
+                "size": {
+                  "op": "builtin_variant",
+                  "enum_name": "Size",
+                  "variant": "Small"
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "if",
+                  "cond": {
+                    "op": "behavior_expr",
+                    "scope": "station",
+                    "behavior": 0,
+                    "prop": "reachable"
+                  },
+                  "then_expr": {
+                    "op": "string",
+                    "value": "Results go to the shared folder"
+                  },
+                  "else_expr": {
+                    "op": "interp",
+                    "parts": [
+                      {
+                        "part": "lit",
+                        "text": "The shared folder is away. Files that wait on this PC: "
+                      },
+                      {
+                        "part": "expr",
+                        "expr": {
+                          "op": "behavior_expr",
+                          "scope": "station",
+                          "behavior": 0,
+                          "prop": "waiting"
+                        }
+                      }
+                    ]
+                  }
+                },
+                "tone": {
+                  "op": "if",
+                  "cond": {
+                    "op": "behavior_expr",
+                    "scope": "station",
+                    "behavior": 0,
+                    "prop": "reachable"
+                  },
+                  "then_expr": {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Success"
+                  },
+                  "else_expr": {
+                    "op": "builtin_variant",
+                    "enum_name": "Tone",
+                    "variant": "Warn"
+                  }
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                960,
+                1249
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "md": {
+                      "op": "int",
+                      "value": 7
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "Part"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 3,
+                  "kind": "TextInput",
+                  "name": "serial_in",
+                  "props": {
+                    "label": {
+                      "op": "string",
+                      "value": "Serial"
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 0,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1312,
+                    1368
+                  ]
+                },
+                {
+                  "id": 4,
+                  "kind": "NumberInput",
+                  "name": "weight_in",
+                  "props": {
+                    "label": {
+                      "op": "string",
+                      "value": "Weight (g)"
+                    },
+                    "step": {
+                      "op": "float",
+                      "value": 0.1
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 1,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1377,
+                    1450
+                  ]
+                },
+                {
+                  "id": 5,
+                  "kind": "Button",
+                  "name": "save",
+                  "props": {
+                    "busy": {
+                      "op": "label_busy",
+                      "scope": {
+                        "scope": "station",
+                        "station": 0
+                      },
+                      "handler": 0
+                    },
+                    "enabled": {
+                      "op": "bin_op",
+                      "operator": "!=",
+                      "lhs": {
+                        "op": "call_builtin",
+                        "name": "trim",
+                        "args": [
+                          {
+                            "op": "local",
+                            "slot": 0
+                          }
+                        ]
+                      },
+                      "rhs": {
+                        "op": "string",
+                        "value": ""
+                      },
+                      "numeric": null
+                    },
+                    "text": {
+                      "op": "string",
+                      "value": "Save result"
+                    },
+                    "variant": {
+                      "op": "builtin_variant",
+                      "enum_name": "Variant",
+                      "variant": "Primary"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1459,
+                    1622
+                  ]
+                }
+              ],
+              "src": [
+                1256,
+                1630
+              ]
+            },
+            {
+              "id": 6,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "md": {
+                      "op": "int",
+                      "value": 5
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "This shift"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 7,
+                  "kind": "Text",
+                  "name": null,
+                  "props": {
+                    "text": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "local",
+                            "slot": 4
+                          }
+                        },
+                        {
+                          "part": "lit",
+                          "text": " results saved"
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1699,
+                    1740
+                  ]
+                },
+                {
+                  "id": 8,
+                  "kind": "Text",
+                  "name": null,
+                  "props": {
+                    "muted": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "text": {
+                      "op": "interp",
+                      "parts": [
+                        {
+                          "part": "lit",
+                          "text": "Away since "
+                        },
+                        {
+                          "part": "expr",
+                          "expr": {
+                            "op": "coalesce",
+                            "lhs": {
+                              "op": "local",
+                              "slot": 5
+                            },
+                            "rhs": {
+                              "op": "string",
+                              "value": ""
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    "visible": {
+                      "op": "bin_op",
+                      "operator": "!=",
+                      "lhs": {
+                        "op": "local",
+                        "slot": 5
+                      },
+                      "rhs": {
+                        "op": "null"
+                      },
+                      "numeric": null
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1749,
+                    1887
+                  ]
+                },
+                {
+                  "id": 9,
+                  "kind": "Button",
+                  "name": "report",
+                  "props": {
+                    "enabled": {
+                      "op": "bin_op",
+                      "operator": "and",
+                      "lhs": {
+                        "op": "bin_op",
+                        "operator": ">",
+                        "lhs": {
+                          "op": "local",
+                          "slot": 4
+                        },
+                        "rhs": {
+                          "op": "int",
+                          "value": 0
+                        },
+                        "numeric": null
+                      },
+                      "rhs": {
+                        "op": "behavior_expr",
+                        "scope": "station",
+                        "behavior": 0,
+                        "prop": "reachable"
+                      },
+                      "numeric": null
+                    },
+                    "text": {
+                      "op": "string",
+                      "value": "Send the shift report"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    1896,
+                    2019
+                  ]
+                }
+              ],
+              "src": [
+                1637,
+                2027
+              ]
+            }
+          ],
+          "src": [
+            915,
+            2033
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": "record",
+          "trigger": {
+            "kind": "widget",
+            "widget": 5,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "let",
+              "name": "verdict",
+              "value": {
+                "op": "if",
+                "cond": {
+                  "op": "bin_op",
+                  "operator": "and",
+                  "lhs": {
+                    "op": "bin_op",
+                    "operator": ">=",
+                    "lhs": {
+                      "op": "local",
+                      "slot": 1
+                    },
+                    "rhs": {
+                      "op": "local",
+                      "slot": 2
+                    },
+                    "numeric": null
+                  },
+                  "rhs": {
+                    "op": "bin_op",
+                    "operator": "<=",
+                    "lhs": {
+                      "op": "local",
+                      "slot": 1
+                    },
+                    "rhs": {
+                      "op": "local",
+                      "slot": 3
+                    },
+                    "numeric": null
+                  },
+                  "numeric": null
+                },
+                "then_expr": {
+                  "op": "string",
+                  "value": "PASS"
+                },
+                "else_expr": {
+                  "op": "string",
+                  "value": "FAIL"
+                }
+              },
+              "src": [
+                2099,
+                2196
+              ]
+            },
+            {
+              "act": "let",
+              "name": "serial",
+              "value": {
+                "op": "call_builtin",
+                "name": "trim",
+                "args": [
+                  {
+                    "op": "local",
+                    "slot": 0
+                  }
+                ]
+              },
+              "src": [
+                2203,
+                2234
+              ]
+            },
+            {
+              "act": "let",
+              "name": "line",
+              "value": {
+                "op": "interp",
+                "parts": [
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "call_builtin",
+                      "name": "format_time",
+                      "args": [
+                        {
+                          "op": "call_builtin",
+                          "name": "now",
+                          "args": []
+                        },
+                        {
+                          "op": "string",
+                          "value": "HH:mm:ss"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "part": "lit",
+                    "text": ","
+                  },
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "binder",
+                      "name": "serial"
+                    }
+                  },
+                  {
+                    "part": "lit",
+                    "text": ","
+                  },
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "local",
+                      "slot": 1
+                    }
+                  },
+                  {
+                    "part": "lit",
+                    "text": ","
+                  },
+                  {
+                    "part": "expr",
+                    "expr": {
+                      "op": "binder",
+                      "name": "verdict"
+                    }
+                  }
+                ]
+              },
+              "src": [
+                2241,
+                2320
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "add_line",
+                "args": [
+                  {
+                    "op": "binder",
+                    "name": "line"
+                  },
+                  {
+                    "op": "string",
+                    "value": "results.csv"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "name"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "log",
+                      "action": "info",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Saved "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "serial"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " in "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "name"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        2411,
+                        2447
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 4,
+                        "fields": []
+                      },
+                      "op": "+=",
+                      "value": {
+                        "op": "int",
+                        "value": 1
+                      },
+                      "src": [
+                        2458,
+                        2478
+                      ]
+                    },
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 0,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "string",
+                        "value": ""
+                      },
+                      "src": [
+                        2489,
+                        2510
+                      ]
+                    },
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "success",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Saved "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "serial"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": ": "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "verdict"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        2521,
+                        2563
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "error",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "The result was not saved: "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "e"
+                                },
+                                "field": "message"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        2592,
+                        2644
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2327,
+                2652
+              ]
+            }
+          ],
+          "src": [
+            2054,
+            2658
+          ]
+        },
+        {
+          "id": 1,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 9,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "let",
+              "name": "folder_there",
+              "value": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "check",
+                "args": []
+              },
+              "src": [
+                2775,
+                2815
+              ]
+            },
+            {
+              "act": "when",
+              "branches": [
+                {
+                  "conditions": [
+                    {
+                      "expr": {
+                        "op": "un_op",
+                        "operator": "not",
+                        "expr": {
+                          "op": "binder",
+                          "name": "folder_there"
+                        }
+                      },
+                      "pattern": null
+                    }
+                  ],
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "error",
+                      "args": [
+                        {
+                          "op": "string",
+                          "value": "The shared folder cannot be reached. Try again later."
+                        }
+                      ],
+                      "src": [
+                        2854,
+                        2922
+                      ]
+                    },
+                    {
+                      "act": "stop",
+                      "src": [
+                        2931,
+                        2935
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2822,
+                2943
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "save_text",
+                "args": [
+                  {
+                    "op": "interp",
+                    "parts": [
+                      {
+                        "part": "lit",
+                        "text": "Parts weighed: "
+                      },
+                      {
+                        "part": "expr",
+                        "expr": {
+                          "op": "local",
+                          "slot": 4
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "op": "string",
+                    "value": "shift.txt"
+                  },
+                  {
+                    "op": "string",
+                    "value": "reports"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "name"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "success",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Sent as "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "name"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3058,
+                        3089
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_singleton",
+                      "singleton": "toast",
+                      "action": "error",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "The report was not sent: "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "e"
+                                },
+                                "field": "message"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        3108,
+                        3159
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                2950,
+                3167
+              ]
+            }
+          ],
+          "src": [
+            2738,
+            3173
+          ]
+        },
+        {
+          "id": 2,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "away"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "set",
+              "place": {
+                "scope": "local",
+                "slot": 5,
+                "fields": []
+              },
+              "op": "=",
+              "value": {
+                "op": "call_builtin",
+                "name": "format_time",
+                "args": [
+                  {
+                    "op": "call_builtin",
+                    "name": "now",
+                    "args": []
+                  },
+                  {
+                    "op": "string",
+                    "value": "HH:mm"
+                  }
+                ]
+              },
+              "src": [
+                3203,
+                3253
+              ]
+            },
+            {
+              "act": "call_singleton",
+              "singleton": "log",
+              "action": "warn",
+              "args": [
+                {
+                  "op": "string",
+                  "value": "The shared folder is away"
+                }
+              ],
+              "src": [
+                3260,
+                3297
+              ]
+            }
+          ],
+          "src": [
+            3179,
+            3303
+          ]
+        },
+        {
+          "id": 3,
+          "label": null,
+          "trigger": {
+            "kind": "station_behavior",
+            "behavior": 0,
+            "event": "back"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "reset",
+              "place": {
+                "scope": "local",
+                "slot": 5,
+                "fields": []
+              },
+              "src": [
+                3333,
+                3355
+              ]
+            },
+            {
+              "act": "call_singleton",
+              "singleton": "toast",
+              "action": "success",
+              "args": [
+                {
+                  "op": "string",
+                  "value": "The shared folder is back. What waited is sent now."
+                }
+              ],
+              "src": [
+                3362,
+                3430
+              ]
+            }
+          ],
+          "src": [
+            3309,
+            3436
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/shared_results.gembarq"
+  }
+}

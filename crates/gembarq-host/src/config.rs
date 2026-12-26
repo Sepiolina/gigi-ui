@@ -52,9 +52,16 @@ pub struct InstancerConfig {
     pub log: LogConfig,
     /// Where `RecordStore` keeps its files (`[records] dir`, A-44).
     pub records_dir: PathBuf,
+    /// Where files wait until their folder can be reached (`[outbox] dir`, A-76).
+    pub outbox_dir: PathBuf,
+    /// Most megabytes that wait there (`[outbox] max_mb`).
+    pub outbox_max_mb: u64,
     /// Directory that relative paths in this file are resolved against.
     pub base_dir: PathBuf,
 }
+
+/// `[outbox] max_mb` when it is not set.
+const DEFAULT_OUTBOX_MB: u64 = 1024;
 
 /// Package source kind (§11.6).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -251,12 +258,21 @@ struct RawConfig {
     log: RawLog,
     #[serde(default)]
     records: RawRecords,
+    #[serde(default)]
+    outbox: RawOutbox,
 }
 
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct RawRecords {
     dir: Option<String>,
+}
+
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct RawOutbox {
+    dir: Option<String>,
+    max_mb: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -382,6 +398,13 @@ impl InstancerConfig {
         } else {
             PathBuf::from("/var/lib/gembarq/records")
         }
+    }
+
+    /// Default folder for files that wait to be sent (A-76), used when `[outbox] dir` is not set:
+    /// `%ProgramData%\Gembarq\outbox` on Windows, `/var/lib/gembarq/outbox` elsewhere.
+    #[must_use]
+    pub fn default_outbox_dir() -> PathBuf {
+        Self::default_records_dir().with_file_name("outbox")
     }
 
     /// Reads and validates the file at `path`.
@@ -540,6 +563,13 @@ impl InstancerConfig {
             );
         }
 
+        let outbox_max_mb = raw.outbox.max_mb.unwrap_or(DEFAULT_OUTBOX_MB);
+        if !(1..=1_000_000).contains(&outbox_max_mb) {
+            return Err(ConfigError(format!(
+                "[outbox] max_mb must be between 1 and 1000000, not {outbox_max_mb}"
+            )));
+        }
+
         Ok(Self {
             instancer_id: raw.instancer_id,
             kiosk: raw.kiosk,
@@ -555,6 +585,10 @@ impl InstancerConfig {
             records_dir: non_empty(raw.records.dir)
                 .map(|p| resolve(&p))
                 .unwrap_or_else(Self::default_records_dir),
+            outbox_dir: non_empty(raw.outbox.dir)
+                .map(|p| resolve(&p))
+                .unwrap_or_else(Self::default_outbox_dir),
+            outbox_max_mb,
             base_dir: base_dir.to_path_buf(),
         })
     }
@@ -722,6 +756,20 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
         assert_eq!(with("[window]\nzoom = 125").unwrap().window.zoom, 125);
         let err = with("[window]\nzoom = 1").unwrap_err().to_string();
         assert!(err.contains("a percentage from 50 to 300"), "{err}");
+    }
+
+    #[test]
+    fn outbox_has_a_usual_place_and_size() {
+        let base = Path::new("/etc/gembarq");
+        let with = |more: &str| InstancerConfig::parse(&format!("{RFC_EXAMPLE}\n{more}"), base);
+        let c = with("").unwrap();
+        assert_eq!(c.outbox_dir, InstancerConfig::default_outbox_dir());
+        assert_eq!(c.outbox_max_mb, DEFAULT_OUTBOX_MB);
+
+        let c = with("[outbox]\ndir = \"waiting\"\nmax_mb = 50").unwrap();
+        assert_eq!((c.outbox_dir, c.outbox_max_mb), (base.join("waiting"), 50));
+        assert!(with("[outbox]\nmax_mb = 0").is_err());
+        assert!(with("[outbox]\nfolder = \"x\"").is_err());
     }
 
     #[test]

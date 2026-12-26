@@ -130,6 +130,7 @@
     { id: "scan", draw: scanner, on: !!status?.scanTargets.length },
     { id: "keys", draw: keys, on: !!status?.hotkeys.length },
     { id: "files", draw: filesGroup, on: !!(status?.dropZones.length || status?.watches.length || files.length) },
+    { id: "folders", draw: folders, on: !!status?.folders.length },
     { id: "scenario", draw: scenario, on: targets.length > 0 || scenarios.length > 1 },
     { id: "force", draw: nextAnswer, on: targets.length > 0 },
     { id: "stream", draw: stream, on: !!status?.streams.length },
@@ -243,6 +244,21 @@
       <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "saved" }, tr("Next Save As → saved"))}>{tr("saves")}</button>
       <button {disabled} onclick={() => void send({ kind: "next_save", outcome: "cancelled" }, tr("Next Save As → cancelled"))}>{tr("is cancelled")}</button>
     </div>
+  </div>
+{/snippet}
+
+{#snippet folders()}
+  <div class="sim-group">
+    <h4>{tr("Folders")}</h4>
+    {#each status?.folders ?? [] as f (f.name)}
+      <div class="sim-row">
+        <label class="sim-folder"><input type="checkbox" checked={!f.away} {disabled} onchange={(e) => { const away = !e.currentTarget.checked; void send({ kind: "folder", name: f.name, away }, away ? tr("“{1}” cannot be reached", f.name) : tr("“{1}” can be reached again", f.name)); }} />
+          {tr("“{1}” can be reached", f.name)}</label>
+        {#if f.waiting > 0}<span class="hint">{f.waiting === 1 ? tr("1 file waits") : tr("{1} files wait", f.waiting)}</span>{/if}
+      </div>
+    {:else}
+      <p class="hint">{tr("This screen uses no folder.")}</p>
+    {/each}
   </div>
 {/snippet}
 

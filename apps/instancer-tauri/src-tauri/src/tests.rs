@@ -82,11 +82,19 @@ fn log_files_go_to_the_chosen_folder_and_the_webview_knows_it() {
     let temp = tempfile::tempdir().unwrap();
     let logs = temp.path().join("share").join("LINE01");
     let (app, window) = app(temp.path().join("missing.toml"), temp.path());
+    let nas = temp.path().join("nas");
+    std::fs::create_dir(&nas).unwrap();
     let config = gembarq_host::logging::LogConfig {
         folder: Some(logs.clone()),
+        send: Some(gembarq_host::logging::LogSend {
+            root: nas.clone(),
+            into: vec!["LINE01".into()],
+            prefix: String::new(),
+            new_folder: Default::default(),
+        }),
         ..Default::default()
     };
-    let place = crate::start_logging(app.handle(), &config);
+    let place = crate::start_logging(app.handle(), &config, &temp.path().join("outbox"));
     assert_eq!(place.folder.as_deref(), Some(logs.as_path()));
     assert_eq!(place.problem, None);
     app.state::<Arc<InstancerHost>>().set_log_place(place);
@@ -97,6 +105,19 @@ fn log_files_go_to_the_chosen_folder_and_the_webview_knows_it() {
     log::logger().flush();
     let text = std::fs::read_to_string(logs.join("instancer.log")).unwrap();
     assert!(text.contains("boot failed"), "{text}");
+    // Another folder gets the same lines a little later (A-76).
+    let sent = || {
+        let file = std::fs::read_dir(nas.join("LINE01"))
+            .ok()?
+            .flatten()
+            .next()?;
+        std::fs::read_to_string(file.path()).ok()
+    };
+    let start = std::time::Instant::now();
+    while !sent().is_some_and(|t| t.contains("boot failed")) {
+        assert!(start.elapsed() < std::time::Duration::from_secs(30));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
 }
 
 #[test]
@@ -191,6 +212,9 @@ allowed_dirs = {{ drop_dir = "inbox" }}
 
 [records]
 dir = "records"
+
+[outbox]
+dir = "outbox"
 
 [folders]
 logs = {{ path = "logs", choose = false }}
@@ -381,12 +405,40 @@ api = "debug"
     .unwrap();
     assert_eq!(text, "12 °C");
     let save = |folder: &str| {
-        let body = json!({ "folder": folder, "fileId": log["id"], "name": "run.csv" });
-        call(&window, "folder_save", body)
+        let spec = json!({ "folder": folder, "fileId": log["id"], "name": "run.csv" });
+        call(&window, "folder_save", json!({ "spec": spec }))
     };
-    assert_eq!(save("archive").unwrap(), "run.csv");
-    assert_eq!(save("archive").unwrap(), "run (2).csv");
+    assert_eq!(
+        save("archive").unwrap(),
+        json!({ "name": "run.csv", "waiting": 0 })
+    );
+    assert_eq!(save("archive").unwrap()["name"], "run (2).csv");
     assert!(save("logs").is_err(), "no write = true");
+    // A folder that is away (A-76): the app is told, and what it keeps arrives later.
+    let archive = json!({ "folder": "archive" });
+    let state = call(&window, "folder_check", archive.clone()).unwrap();
+    assert_eq!(state, json!({ "reachable": true, "waiting": 0 }));
+    let made = call(
+        &window,
+        "folder_make",
+        json!({ "folder": "archive", "name": "2026/OK" }),
+    );
+    assert_eq!(made.unwrap(), "2026/OK");
+    let (there, gone) = (temp.path().join("archive"), temp.path().join("unplugged"));
+    std::fs::rename(&there, &gone).unwrap();
+    let state = call(&window, "folder_check", archive.clone()).unwrap();
+    assert_eq!(state["reachable"], false);
+    let spec = json!({ "folder": "archive", "line": "SN-1,OK", "name": "day.csv", "into": "2026", "keep": true });
+    let kept = call(&window, "folder_save", json!({ "spec": spec })).unwrap();
+    assert_eq!(kept, json!({ "name": "2026/day.csv", "waiting": 1 }));
+    std::fs::rename(&gone, &there).unwrap();
+    let start = std::time::Instant::now();
+    while call(&window, "folder_check", archive.clone()).unwrap()["waiting"] != 0 {
+        assert!(start.elapsed() < std::time::Duration::from_secs(30));
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+    let text = std::fs::read_to_string(there.join("2026/day.csv")).unwrap();
+    assert_eq!(text, "SN-1,OK\n");
     // The PC forbids another folder, so no dialog opens.
     assert!(call(&window, "folder_choose", json!({ "folder": "logs" })).is_err());
     call(&window, "folder_default", json!({ "folder": "logs" })).unwrap();

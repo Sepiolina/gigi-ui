@@ -4,12 +4,13 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use gembarq_host::folders::{FolderListSpec, FolderPage};
+use gembarq_host::folders::{FolderListSpec, FolderPage, FolderSaveSpec, FolderSaved, FolderState};
 use gembarq_host::http::result_to_wire;
 use gembarq_host::instancer::{
     DocumentInfo, DocumentSource, DropEvent, Instancer, PackageInfo, PkgUpdate, SaveOutcome,
 };
 use gembarq_host::logging::{AppEntry, LogLevel};
+use gembarq_host::outbox::OutboxEvent;
 use gembarq_host::records::{RecordsLoadSpec, RecordsPage};
 use gembarq_host::scope::FileHandle;
 use gembarq_host::{BootError, BootInfo, InstancerHost, SseEvent, SseOptions, SseSpec};
@@ -44,6 +45,21 @@ pub fn assets_base(digest: &str) -> String {
     }
 }
 
+/// Writes in the log that a folder went away or is back (A-76).
+fn tell_outbox(event: &OutboxEvent) {
+    match event {
+        OutboxEvent::Away { folder, problem } => log::warn!(
+            "files for the folder \"{folder}\" wait on this PC until it can be used: {problem}"
+        ),
+        OutboxEvent::Sent { folder } => {
+            log::info!("the files that waited for the folder \"{folder}\" are sent");
+        }
+        OutboxEvent::Dropped { folder } => {
+            log::warn!("the oldest files for the folder \"{folder}\" were given up");
+        }
+    }
+}
+
 /// Boots on first call (§10.2) and returns `BootInfo`, or a `BootError` for the error screen.
 #[tauri::command]
 pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
@@ -65,6 +81,7 @@ pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
             if let Some(reason) = &info.package.cache_reason {
                 log::warn!("package source failed, running last-known-good cache: {reason}");
             }
+            st.folders.outbox().listen(|e| tell_outbox(&e));
             Ok(info)
         }
         Err(e) => {
@@ -435,18 +452,33 @@ pub fn folder_default(host: Host<'_>, folder: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Copies a file handle into a folder and returns the name it got. Never replaces a file.
+/// Copies a file into a folder or adds a line to a file in it, and returns the name it got. Never
+/// replaces a file. With `keep` it waits on this PC while the folder is away (A-76).
 #[tauri::command]
-pub async fn folder_save(
-    host: Host<'_>,
-    folder: String,
-    file_id: String,
-    name: String,
-) -> Result<String, String> {
+pub async fn folder_save(host: Host<'_>, spec: FolderSaveSpec) -> Result<FolderSaved, String> {
     let st = instancer(&host)?;
-    tokio::task::spawn_blocking(move || st.folders.save(&folder, &file_id, &name))
+    tokio::task::spawn_blocking(move || st.folders.save(&spec))
         .await
         .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Makes a folder inside a folder and returns its name (A-76).
+#[tauri::command]
+pub async fn folder_make(host: Host<'_>, folder: String, name: String) -> Result<String, String> {
+    let st = instancer(&host)?;
+    tokio::task::spawn_blocking(move || st.folders.make(&folder, &name))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(|e| e.to_string())
+}
+
+/// Whether a folder can be reached now, and how many files wait for it (A-76).
+#[tauri::command]
+pub async fn folder_check(host: Host<'_>, folder: String) -> Result<FolderState, String> {
+    let st = instancer(&host)?;
+    tokio::task::spawn_blocking(move || st.folders.check(&folder))
+        .await
         .map_err(|e| e.to_string())
 }
 

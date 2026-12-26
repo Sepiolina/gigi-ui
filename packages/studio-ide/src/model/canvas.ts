@@ -56,6 +56,8 @@ function idleLayout(layout: readonly IrWidget[], app: readonly IrBehavior[], own
   return JSON.parse(JSON.stringify(layout), (_, v: unknown) => {
     const e = v as Extract<IrExpr, { op: "behavior_expr" }> | null;
     if (typeof e !== "object" || e?.op !== "behavior_expr") return v;
+    // Nothing is wrong while an app is drawn: its folders can be reached (A-76).
+    if (e.prop === "reachable") return { op: "bool", value: true };
     const kind = (e.scope === "app" ? app : own).find((b) => b.id === e.behavior)?.kind;
     return idleValue(kind ? BUILTIN_DESCRIPTORS.behaviors[kind]?.expressions[e.prop]?.ty : undefined);
   }) as IrWidget[];

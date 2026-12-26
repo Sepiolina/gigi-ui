@@ -180,6 +180,12 @@ describe.runIf(wasmAvailable)("canvas model with the engine", () => {
     const still = JSON.stringify(designIr(torque, torque.stations[0]!.name)!.stations[0]!.layout);
     expect(still).not.toContain("behavior_expr");
     expect(still).toContain('{"op":"int","value":0}');
+    // A folder on the network is there while its app is drawn (A-76).
+    await client.open("file:///shared.gembarq", readRepoFile("examples/shared_results.gembarq"));
+    const shared = (JSON.parse((await client.build("file:///shared.gembarq", "shared.gembarq"))!) as { ir: IrApp }).ir;
+    const banner = JSON.stringify(designIr(shared, "Weigh")!.stations[0]!.layout);
+    expect(banner).toContain('{"op":"bool","value":true}');
+    expect(banner).not.toContain('{"op":"bool","value":false}');
   });
 
   it("decodes state-preview values against the field types", async () => {

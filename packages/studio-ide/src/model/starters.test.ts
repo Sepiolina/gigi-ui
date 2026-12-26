@@ -3,7 +3,7 @@ import { DocumentStore } from "../document/store.js";
 import { LocalEngineClient } from "../engine/client.js";
 import { loadWasm, readRepoFile, wasmAvailable } from "../test-utils.js";
 import { barSpot } from "./canvas.js";
-import { behaviorsOf, behaviorType, folderName, folderSetup, savesIn } from "./folders.js";
+import { behaviorsOf, behaviorType, exampleName, folderName, folderSetup, keepsFiles, savesIn } from "./folders.js";
 import { addableToApp } from "./outline.js";
 import { eventOf, fillScreen, firstGrid, isBlank, plainWords, readyPiece, starterAppSource, withSpan, wordsSrc } from "./starters.js";
 import { SCREEN_TEMPLATES } from "./templates.js";
@@ -129,6 +129,19 @@ describe.runIf(wasmAvailable)("ready-made screens and pieces compile (A-53)", ()
     expect(folderSetup("tester_logs", false)).toBe("[folders]\ntester_logs = 'D:\\tester_logs'");
     expect(folderSetup("log_archive", true)).toBe("[folders]\nlog_archive = { path = 'D:\\log_archive', write = true }");
     expect([behaviorType("Behavior<Folder>"), behaviorType("String")]).toEqual(["Folder", null]);
+  });
+
+  it("know where files end up and whether they wait (A-76)", async () => {
+    const read = async (name: string) => {
+      const source = readRepoFile(`examples/${name}.gembarq`);
+      const { view } = await engine().open(`file:///${name}.gembarq`, source);
+      return { source, folders: behaviorsOf(view, view.stations[0]!, "Folder") };
+    };
+    const { source, folders } = await read("shared_results");
+    const [results] = folders;
+    expect([savesIn(source, results!), keepsFiles(results!), exampleName(results!)]).toEqual([true, true, "line_results\\2026-12-26\\scale1_result.csv"]);
+    const { folders: old } = await read("log_files");
+    expect(old.map((b) => [keepsFiles(b), exampleName(b)])).toEqual([[false, null], [false, null]]);
   });
 
   it("finds the event of a button, and what an app does not have yet", async () => {

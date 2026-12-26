@@ -15,7 +15,7 @@ use gembarq_host::logging::{
     CATEGORIES, LOG_FILE, LogConfig, LogFormat, LogLevel, LogPlace, format_line, target_of,
     utc_timestamp,
 };
-use gembarq_host::{AudioSink, InstancerHost, NullSink};
+use gembarq_host::{AudioSink, InstancerHost, LogSender, NullSink, OutboxEvent};
 use tauri::http::{Response, StatusCode, header};
 use tauri::plugin::TauriPlugin;
 use tauri::{DragDropEvent, Manager, RunEvent, Runtime, WindowEvent};
@@ -55,6 +55,8 @@ pub fn plugin<R: Runtime>(host: Arc<InstancerHost>) -> TauriPlugin<R> {
             commands::folder_choose,
             commands::folder_default,
             commands::folder_save,
+            commands::folder_make,
+            commands::folder_check,
             commands::records_append,
             commands::records_read_all,
             commands::file_create_text,
@@ -164,7 +166,11 @@ fn level_filter(l: LogLevel) -> log::LevelFilter {
 
 /// The log plugin as `[log]` describes it (A-38): rotating files in `folder` (none when no folder
 /// can be written), stdout, a level per category, and text or JSON lines.
-fn log_plugin<R: Runtime>(c: &LogConfig, folder: Option<&Path>) -> TauriPlugin<R> {
+fn log_plugin<R: Runtime>(
+    c: &LogConfig,
+    folder: Option<&Path>,
+    outbox_dir: &Path,
+) -> TauriPlugin<R> {
     use tauri_plugin_log::{Builder, RotationStrategy, Target, TargetKind};
     let file = folder.map(|path| {
         Target::new(TargetKind::Folder {
@@ -172,10 +178,27 @@ fn log_plugin<R: Runtime>(c: &LogConfig, folder: Option<&Path>) -> TauriPlugin<R
             file_name: Some(LOG_FILE.into()),
         })
     });
+    let send = c.send.as_ref().map(|s| {
+        let to = s.root.display().to_string();
+        let room = c.max_file_mb * (c.keep_files as u64 + 1) * 1024 * 1024;
+        let sender = LogSender::new(s, outbox_dir.join("log"), room, move |e| {
+            let to = to.clone();
+            // The logger may be writing the very line that led here, so it is told from outside.
+            std::thread::spawn(move || tell_log_sender(&e, &to));
+        });
+        let sender: Box<dyn std::io::Write + Send> = Box::new(sender);
+        Target::new(TargetKind::Dispatch(
+            tauri_plugin_log::fern::Dispatch::new().chain(sender),
+        ))
+    });
     let format = c.format;
     let mut b = Builder::new()
         .clear_targets()
-        .targets(std::iter::once(Target::new(TargetKind::Stdout)).chain(file))
+        .targets(
+            std::iter::once(Target::new(TargetKind::Stdout))
+                .chain(file)
+                .chain(send),
+        )
         .rotation_strategy(RotationStrategy::KeepSome(c.keep_files))
         .max_file_size(u128::from(c.max_file_mb) * 1024 * 1024)
         .level(level_filter(c.level_for("host")))
@@ -210,12 +233,29 @@ fn log_plugin<R: Runtime>(c: &LogConfig, folder: Option<&Path>) -> TauriPlugin<R
     b.build()
 }
 
+/// Writes in the log whether its lines get to the folder of `[log.send]` (A-76).
+fn tell_log_sender(event: &OutboxEvent, to: &str) {
+    match event {
+        OutboxEvent::Away { problem, .. } => {
+            log::warn!("log lines for `{to}` wait on this PC until it can be used: {problem}");
+        }
+        OutboxEvent::Sent { .. } => log::info!("the log lines that waited are in `{to}` now"),
+        OutboxEvent::Dropped { .. } => log::warn!(
+            "`{to}` has been away for long: the oldest log lines for it are given up, and only this PC's log files may still have them"
+        ),
+    }
+}
+
 /// Starts logging in the folder that `instancer.toml` names, or in the usual one when that cannot be
 /// written (A-75). An app runs without its log rather than not at all.
-pub(crate) fn start_logging<R: Runtime>(app: &tauri::AppHandle<R>, c: &LogConfig) -> LogPlace {
+pub(crate) fn start_logging<R: Runtime>(
+    app: &tauri::AppHandle<R>,
+    c: &LogConfig,
+    outbox_dir: &Path,
+) -> LogPlace {
     let usual = app.path().app_log_dir().ok();
     let mut place = LogPlace::choose(c.folder.as_deref(), usual.as_deref());
-    if let Err(e) = app.plugin(log_plugin(c, place.folder.as_deref())) {
+    if let Err(e) = app.plugin(log_plugin(c, place.folder.as_deref(), outbox_dir)) {
         place = LogPlace {
             folder: None,
             problem: Some(e.to_string()),
@@ -241,16 +281,20 @@ pub fn run() {
     let (audio, audio_error) = audio_sink();
     let options = BootOptions::from_env(audio);
     // Logging starts before boot, so a broken instancer.toml is logged too (with the defaults).
-    let (log_config, log_error) = match InstancerConfig::load(&options.config_path) {
-        Ok(c) => (c.log, None),
-        Err(e) => (LogConfig::default(), Some(e.to_string())),
+    let (log_config, outbox_dir, log_error) = match InstancerConfig::load(&options.config_path) {
+        Ok(c) => (c.log, c.outbox_dir, None),
+        Err(e) => (
+            LogConfig::default(),
+            InstancerConfig::default_outbox_dir(),
+            Some(e.to_string()),
+        ),
     };
     let _ = LOG_FORMAT.set(log_config.format);
     let host = Arc::new(InstancerHost::new(options));
     let app = tauri::Builder::default()
         .setup(move |app| {
             app.state::<Arc<InstancerHost>>()
-                .set_log_place(start_logging(app.handle(), &log_config));
+                .set_log_place(start_logging(app.handle(), &log_config, &outbox_dir));
             if let Some(e) = audio_error {
                 log::warn!("no audio output ({e}); audio cues are muted");
             }

@@ -19,7 +19,7 @@ import {
 } from "@gembarq/runtime-core";
 import { callDetail, type CallDetail } from "./call-detail.js";
 import { PausableClock, pausableKeys } from "./pause.js";
-import { isNumbered } from "../model/server-data.js";
+import { isNumbered, textProp } from "../model/server-data.js";
 import { sampleFile, sampleAnswer } from "./sample-mocks.js";
 
 /**
@@ -87,6 +87,8 @@ export type PreviewCommand =
   | { readonly kind: "next_save"; readonly outcome: "saved" | "cancelled" }
   /** A file appears in every active folder watch. */
   | { readonly kind: "watch"; readonly name: string }
+  /** Takes a folder off the network, or brings it back (A-76). */
+  | { readonly kind: "folder"; readonly name: string; readonly away: boolean }
   /** An SSE event on the newest open stream. */
   | { readonly kind: "sse"; readonly event: "message"; readonly data: unknown }
   | { readonly kind: "sse"; readonly event: "error"; readonly message: string }
@@ -160,6 +162,8 @@ export interface PreviewStatus {
   readonly files: readonly string[];
   readonly streams: readonly string[];
   readonly watches: readonly string[];
+  /** Folders of the screen and the app, and what waits on the PC for them (A-76). */
+  readonly folders: readonly { readonly name: string; readonly away: boolean; readonly waiting: number }[];
   readonly audio: readonly string[];
   /** Live mode, or `null` while everything is simulated (A-52). */
   readonly live: LiveMode | null;
@@ -591,9 +595,16 @@ export class PreviewSession {
       files: this.host.listFiles().map((f) => f.name),
       streams: this.host.openStreams().map((s) => s.label),
       watches: this.host.openWatches().map((w) => w.label),
+      folders: this.folderNames().map((name) => ({ name, away: this.host.folders.isAway(name), waiting: this.host.folders.check(name).waiting })),
       audio: [...this.host.audioCues],
       live: this.live,
     };
+  }
+
+  /** The folders that the screen and the app use, by the names that PCs know. */
+  private folderNames(): string[] {
+    const names = this.behaviors("Folder").map(({ b }) => textProp(b, "folder"));
+    return [...new Set(names)].filter((n) => n !== null);
   }
 
   /** Typed text → the value a trigger's binder gets. */
@@ -684,6 +695,10 @@ export class PreviewSession {
           cmd.outcome === "saved" ? { tag: "Saved", name: "" } : { tag: "Cancelled" },
         );
         note(`next Save As → ${cmd.outcome}`);
+        return null;
+      case "folder":
+        if (!this.folderNames().includes(cmd.name)) return said("This screen does not use a folder “{1}”.", cmd.name);
+        this.host.setFolderAway(cmd.name, cmd.away);
         return null;
       case "watch": {
         const n = this.host.emitWatch({ kind: "file_ready", file: this.file(cmd.name) });

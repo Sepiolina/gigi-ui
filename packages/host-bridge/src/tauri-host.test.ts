@@ -209,17 +209,23 @@ describe("TauriHost", () => {
     const page = { path: "D:\\Logs", chosen: false, canChoose: true, total: 1, files: [file] };
     handlers.folder_list = () => page;
     handlers.folder_choose = () => true;
-    handlers.folder_save = () => "report (2).csv";
+    handlers.folder_save = () => ({ name: "2026/report.csv", waiting: 1 });
+    handlers.folder_make = () => "2026/OK";
+    handlers.folder_check = () => ({ reachable: false, waiting: 1, problem: "the folder does not answer" });
     const list = { scopeId: "app", epoch: 0, folder: "logs", subfolders: false, limit: 200 };
     expect(await host.folderList(list, signal)).toEqual(page);
     expect(calls.at(-1)?.args).toEqual({ spec: list });
     expect(await host.folderChoose("logs", signal)).toBe(true);
     await host.folderDefault("logs", signal);
     expect(calls.at(-1)).toEqual({ cmd: "plugin:gembarq-host|folder_default", args: { folder: "logs" } });
-    expect(await host.folderSave("archive", "f-9", "report.csv", signal)).toBe("report (2).csv");
-    expect(calls.at(-1)?.args).toEqual({ folder: "archive", fileId: "f-9", name: "report.csv" });
+    const save = { folder: "archive", fileId: "f-9", name: "report.csv", into: "2026", keep: true };
+    expect(await host.folderSave(save, signal)).toEqual({ name: "2026/report.csv", waiting: 1 });
+    expect(calls.at(-1)?.args).toEqual({ spec: save });
+    expect(await host.folderMake("archive", "2026/OK", signal)).toBe("2026/OK");
+    expect(calls.at(-1)?.args).toEqual({ folder: "archive", name: "2026/OK" });
+    expect(await host.folderCheck("archive", signal)).toMatchObject({ reachable: false, waiting: 1 });
     handlers.folder_save = () => Promise.reject("the folder is read-only");
-    await expect(host.folderSave("archive", "f-9", "report.csv", signal)).rejects.toThrow("the folder is read-only");
+    await expect(host.folderSave(save, signal)).rejects.toThrow("the folder is read-only");
 
     // Documents (A-56).
     handlers.document_open = () => ({ id: "asset:wi/a.pdf", name: "a.pdf", size: 3 });

@@ -63,11 +63,29 @@ format      = "text"         # text | json (one object per line, for log collect
 [log.categories]             # per category, overriding `level`
 api   = "debug"
 event = "warn"
+
+[log.send]                   # also send the lines to a shared folder
+to         = '\\nas01\gembarq\logs'
+prefix     = "{instancer_id}_" # in front of every file name
+new_folder = "month"         # none | day | month | year (default none)
+
+[outbox]                     # where files and log lines wait while their folder is away
+dir    = 'D:\Gembarq\outbox' # default: %ProgramData%\Gembarq\outbox, /var/lib/gembarq/outbox
+max_mb = 1024
 ```
 
 A text line reads `2026-12-20T14:55:01.123Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes app="MES Station (REST)" endpoint=login event=login method=POST ms=42 screen=Login status=200`. The levels are sent to the app at boot, so lines a level would drop never cross the IPC boundary. A broken `[log]` section stops the boot like any other config error; logging itself falls back to the defaults so the error is logged. Studio's Preview shows the same lines in its **Timeline**.
 
-**One folder for every PC.** Write `folder = '\\nas01\gembarq\logs\{instancer_id}'`: each PC then has its own folder on the share, and the same lines suit every PC. Two PCs must never write the same file. A character of the ID that a folder name cannot have becomes `_`.
+**Sending the log to a share.** With `[log.send]` the PC keeps its own `instancer.log` and also adds the lines to `<to>\2026-12\LINE01-ST07_instancer_2026-12-26.log`, a file per day. Folders and files go by the time in the lines, which is UTC. `{instancer_id}` must be in `to` or `prefix` when PCs share a folder, because two PCs must never write the same file. While the share is away the lines wait in the outbox, also after a restart; when it is full, the oldest log lines go first. This is the better choice for a network: `folder` below is chosen once, at the start.
+
+**Files that wait.** An app's `Folder` with `when_away: "keep"` uses the same outbox. The Instancer tries again every 10 seconds, oldest first, and says in the log when files start to wait and when they were sent.
+
+- The folder itself must exist: a PC never makes it, because a missing one means that the share is away. On Linux an unmounted share still leaves an empty folder, so point at a folder *inside* the share (`/mnt/nas/gembarq`).
+- If the PC loses power while it sends, a line or file can arrive twice. It is never lost.
+- When the outbox is full, an app's save fails and the app is told. Nothing that waits is thrown away for it.
+- Two Instancers on one PC need an `[outbox] dir` each if their folders differ.
+
+**A log folder on the network.** Write `folder = '\\nas01\gembarq\logs\{instancer_id}'`: each PC then has its own folder on the share, and the same lines suit every PC. Two PCs must never write the same file. A character of the ID that a folder name cannot have becomes `_`.
 
 **When the folder cannot be used** (the network is down, the drive is missing, no right to write), the Instancer still starts. It logs to the usual folder and the first line says why; if that one fails too, it runs without log files. The folder in use shows when you point at the PC's ID in the window's bar, and on the error screen. The folder is chosen when the Instancer starts, so restart it once the share is back.
 

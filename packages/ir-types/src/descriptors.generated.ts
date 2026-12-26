@@ -19,6 +19,8 @@ export interface PropDescriptor {
   readonly max?: number;
   /** Operators read it, so it can be translated (A-68). */
   readonly shown?: boolean;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
   /** One-line help Studio shows next to the setting (A-33). */
   readonly doc?: string;
 }
@@ -30,10 +32,14 @@ export interface ParamDescriptor {
   readonly optional?: boolean;
   /** Operators read it, so it can be translated (A-68). */
   readonly shown?: boolean;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 export interface TriggerDescriptor {
   readonly binders: readonly ParamDescriptor[];
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 export interface ActionDescriptor {
@@ -42,10 +48,14 @@ export interface ActionDescriptor {
   readonly return_ty: string;
   readonly async: boolean;
   readonly idempotent: boolean;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 export interface ExprDescriptor {
   readonly ty: string;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 /** How authors name things of a kind in plain words: `Select` → "list" (A-42). */
@@ -573,12 +583,34 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "writes": false,
           "doc": "Name of the folder, such as \"tester_logs\". Each client PC says where it is, under [folders] in instancer.toml. Letters, digits, - and _ only."
         },
+        "new_folder": {
+          "ty": "String",
+          "required": false,
+          "default": "none",
+          "writes": false,
+          "values": [
+            "none",
+            "day",
+            "month",
+            "year"
+          ],
+          "needs": "away",
+          "doc": "Saves into a folder for each day, month or year, such as 2026-12-26. It is made when it is needed."
+        },
         "pattern": {
           "ty": "String",
           "required": false,
           "default": null,
           "writes": false,
           "doc": "Only files whose names match, such as \"*.csv\". Put ; between several: \"*.csv;*.txt\"."
+        },
+        "prefix": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "needs": "away",
+          "doc": "Goes in front of the name of every file saved here, such as \"LINE1_\"."
         },
         "show": {
           "ty": "Int",
@@ -595,9 +627,29 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "default": false,
           "writes": false,
           "doc": "Looks in the folders inside it too."
+        },
+        "when_away": {
+          "ty": "String",
+          "required": false,
+          "default": "fail",
+          "writes": false,
+          "values": [
+            "fail",
+            "keep"
+          ],
+          "needs": "away",
+          "doc": "What a save does while the folder cannot be reached, such as when the network is down. \"fail\" tells the app at once. \"keep\" keeps the file on this PC and sends it as soon as the folder is back."
         }
       },
       "triggers": {
+        "away": {
+          "binders": [],
+          "needs": "away"
+        },
+        "back": {
+          "binders": [],
+          "needs": "away"
+        },
         "error": {
           "binders": [
             {
@@ -608,12 +660,55 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         }
       },
       "actions": {
+        "add_line": {
+          "args": [
+            {
+              "name": "line",
+              "ty": "String"
+            },
+            {
+              "name": "name",
+              "ty": "String"
+            },
+            {
+              "name": "into",
+              "ty": "String",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<String, FileError>",
+          "async": true,
+          "idempotent": false,
+          "needs": "away"
+        },
+        "check": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Bool",
+          "async": true,
+          "idempotent": true,
+          "needs": "away"
+        },
         "choose": {
           "args": [],
           "variadic": false,
           "return_ty": "Bool",
           "async": true,
           "idempotent": true
+        },
+        "make_folder": {
+          "args": [
+            {
+              "name": "name",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Result<String, FileError>",
+          "async": true,
+          "idempotent": true,
+          "needs": "away"
         },
         "read_text": {
           "args": [
@@ -643,6 +738,12 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             {
               "name": "name",
               "ty": "String"
+            },
+            {
+              "name": "into",
+              "ty": "String",
+              "optional": true,
+              "needs": "away"
             }
           ],
           "variadic": false,
@@ -659,6 +760,12 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
             {
               "name": "name",
               "ty": "String"
+            },
+            {
+              "name": "into",
+              "ty": "String",
+              "optional": true,
+              "needs": "away"
             }
           ],
           "variadic": false,
@@ -692,6 +799,14 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         },
         "problem": {
           "ty": "String"
+        },
+        "reachable": {
+          "ty": "Bool",
+          "needs": "away"
+        },
+        "waiting": {
+          "ty": "Int",
+          "needs": "away"
         }
       },
       "host_capabilities": [
@@ -2883,6 +2998,8 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     }
   },
   "trigger_words": {
+    "away": "When {name} cannot be reached",
+    "back": "When {name} can be reached again",
     "changed": "When {name} changes",
     "click": "When {name} is pressed",
     "closed": "When {name} closes",

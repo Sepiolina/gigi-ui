@@ -119,6 +119,8 @@ export interface PropDescriptor {
   readonly max?: number;
   /** Operators read it, so it can be translated (A-68). */
   readonly shown?: boolean;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
   /** One-line help Studio shows next to the setting (A-33). */
   readonly doc?: string;
 }
@@ -130,10 +132,14 @@ export interface ParamDescriptor {
   readonly optional?: boolean;
   /** Operators read it, so it can be translated (A-68). */
   readonly shown?: boolean;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 export interface TriggerDescriptor {
   readonly binders: readonly ParamDescriptor[];
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 export interface ActionDescriptor {
@@ -142,10 +148,14 @@ export interface ActionDescriptor {
   readonly return_ty: string;
   readonly async: boolean;
   readonly idempotent: boolean;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 export interface ExprDescriptor {
   readonly ty: string;
+  /** Host capability that only an app which uses this asks for (A-76). */
+  readonly needs?: string;
 }
 
 /** How authors name things of a kind in plain words: \`Select\` → "list" (A-42). */

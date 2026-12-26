@@ -198,6 +198,46 @@ impl<'a> LowerCtx<'a> {
         }
     }
 
+    /// Capabilities that only some parts of a behavior ask for (A-76).
+    fn record_part(&mut self, needs: Option<&String>) {
+        if let Some(cap) = needs {
+            self.req_caps.insert(cap.clone());
+        }
+    }
+
+    fn record_action(&mut self, kind: &str, action: &str, args: usize) {
+        if let Some(a) = self
+            .registry
+            .behavior(kind)
+            .and_then(|d| d.actions.get(action))
+        {
+            self.record_part(a.needs.as_ref());
+            for arg in a.args.iter().take(args) {
+                self.record_part(arg.needs.as_ref());
+            }
+        }
+    }
+
+    fn record_expression(&mut self, kind: &str, prop: &str) {
+        if let Some(e) = self
+            .registry
+            .behavior(kind)
+            .and_then(|d| d.expressions.get(prop))
+        {
+            self.record_part(e.needs.as_ref());
+        }
+    }
+
+    fn record_event(&mut self, kind: &str, event: &str) {
+        if let Some(t) = self
+            .registry
+            .behavior(kind)
+            .and_then(|d| d.triggers.get(event))
+        {
+            self.record_part(t.needs.as_ref());
+        }
+    }
+
     fn record_singleton_requirement(&mut self, singleton: &str) {
         if let Some(desc) = self.registry.singleton(singleton) {
             self.req_behaviors
@@ -638,11 +678,12 @@ impl<'a> LowerCtx<'a> {
         let mut props = BTreeMap::new();
         let mut binds = BTreeMap::new();
         for (k, eid, _) in &bdef.props {
-            let writes = self
+            let prop = self
                 .registry
                 .behavior(&bdef.kind)
-                .and_then(|d| d.props.get(k))
-                .is_some_and(|p| p.writes);
+                .and_then(|d| d.props.get(k));
+            self.record_part(prop.and_then(|p| p.needs.as_ref()));
+            let writes = prop.is_some_and(|p| p.writes);
             if writes && let Some(place) = self.expr_to_place(*eid) {
                 binds.insert(k.clone(), place);
             } else {
@@ -731,14 +772,20 @@ impl<'a> LowerCtx<'a> {
             TriggerTarget::Change(place) => IrTrigger::Change {
                 place: self.lower_place(place),
             },
-            TriggerTarget::AppBehavior { behavior, event } => IrTrigger::AppBehavior {
-                behavior: self.app_behavior_idx[behavior],
-                event: event.clone(),
-            },
-            TriggerTarget::StationBehavior { behavior, event } => IrTrigger::StationBehavior {
-                behavior: self.station_behavior_idx[behavior],
-                event: event.clone(),
-            },
+            TriggerTarget::AppBehavior { behavior, event } => {
+                self.record_event(&self.hir.app_behaviors[*behavior].kind, event);
+                IrTrigger::AppBehavior {
+                    behavior: self.app_behavior_idx[behavior],
+                    event: event.clone(),
+                }
+            }
+            TriggerTarget::StationBehavior { behavior, event } => {
+                self.record_event(&self.hir.station_behaviors[*behavior].kind, event);
+                IrTrigger::StationBehavior {
+                    behavior: self.station_behavior_idx[behavior],
+                    event: event.clone(),
+                }
+            }
             TriggerTarget::Widget { widget, event } => IrTrigger::Widget {
                 widget: self.station_widget_idx[widget],
                 event: event.clone(),
@@ -950,6 +997,11 @@ impl<'a> LowerCtx<'a> {
                         args.iter().map(|&a| self.lower_expr(a)).collect();
                     match &self.hir.exprs[*base].kind {
                         ExprKind::Symbol(ResolvedSymbol::AppBehavior(bid)) => {
+                            self.record_action(
+                                &self.hir.app_behaviors[*bid].kind,
+                                field,
+                                lowered_args.len(),
+                            );
                             return IrAction::CallBehavior {
                                 scope: IrBehaviorScope::App,
                                 behavior: self.app_behavior_idx[bid],
@@ -959,6 +1011,11 @@ impl<'a> LowerCtx<'a> {
                             };
                         }
                         ExprKind::Symbol(ResolvedSymbol::StationBehavior(bid)) => {
+                            self.record_action(
+                                &self.hir.station_behaviors[*bid].kind,
+                                field,
+                                lowered_args.len(),
+                            );
                             return IrAction::CallBehavior {
                                 scope: IrBehaviorScope::Station,
                                 behavior: self.station_behavior_idx[bid],
@@ -1020,6 +1077,11 @@ impl<'a> LowerCtx<'a> {
                     }
                 }
                 ExprKind::Symbol(ResolvedSymbol::AppBehavior(bid)) => {
+                    self.record_action(
+                        &self.hir.app_behaviors[*bid].kind,
+                        field,
+                        lowered_args.len(),
+                    );
                     return IrExpr::AwaitBehavior {
                         scope: IrBehaviorScope::App,
                         behavior: self.app_behavior_idx[bid],
@@ -1028,6 +1090,11 @@ impl<'a> LowerCtx<'a> {
                     };
                 }
                 ExprKind::Symbol(ResolvedSymbol::StationBehavior(bid)) => {
+                    self.record_action(
+                        &self.hir.station_behaviors[*bid].kind,
+                        field,
+                        lowered_args.len(),
+                    );
                     return IrExpr::AwaitBehavior {
                         scope: IrBehaviorScope::Station,
                         behavior: self.station_behavior_idx[bid],
@@ -1135,16 +1202,22 @@ impl<'a> LowerCtx<'a> {
                     }
                     IrExpr::Null
                 }
-                ExprKind::Symbol(ResolvedSymbol::AppBehavior(bid)) => IrExpr::BehaviorExpr {
-                    scope: IrBehaviorScope::App,
-                    behavior: self.app_behavior_idx[bid],
-                    prop: field.clone(),
-                },
-                ExprKind::Symbol(ResolvedSymbol::StationBehavior(bid)) => IrExpr::BehaviorExpr {
-                    scope: IrBehaviorScope::Station,
-                    behavior: self.station_behavior_idx[bid],
-                    prop: field.clone(),
-                },
+                ExprKind::Symbol(ResolvedSymbol::AppBehavior(bid)) => {
+                    self.record_expression(&self.hir.app_behaviors[*bid].kind, field);
+                    IrExpr::BehaviorExpr {
+                        scope: IrBehaviorScope::App,
+                        behavior: self.app_behavior_idx[bid],
+                        prop: field.clone(),
+                    }
+                }
+                ExprKind::Symbol(ResolvedSymbol::StationBehavior(bid)) => {
+                    self.record_expression(&self.hir.station_behaviors[*bid].kind, field);
+                    IrExpr::BehaviorExpr {
+                        scope: IrBehaviorScope::Station,
+                        behavior: self.station_behavior_idx[bid],
+                        prop: field.clone(),
+                    }
+                }
                 ExprKind::Symbol(ResolvedSymbol::EventLabel(scope, hid)) => {
                     let handler = match scope {
                         WriterScope::App => self.app_handler_idx[hid],

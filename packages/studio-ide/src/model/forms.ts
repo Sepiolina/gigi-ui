@@ -8,7 +8,7 @@ import { texts, tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { ViewModel } from "@gembarq/ir-types/edit";
 import { alertForm } from "./alerts.js";
-import { BUILTIN_ENUMS, condSubjects, enumVariants, nameWords, nounWords, type CondSubject, type PickItem } from "./catalog.js";
+import { BUILTIN_ENUMS, FILE_WORDS, condSubjects, enumVariants, nameWords, nounWords, type CondSubject, type PickItem } from "./catalog.js";
 import type { PlaceScope } from "./complete.js";
 import { patternFromSource } from "./patterns.js";
 
@@ -373,7 +373,8 @@ export function askChoices(view: ViewModel, scope: PlaceScope, catalog: Descript
     for (const [a, d] of Object.entries(catalog.behaviors[b.kind]?.actions ?? {})) {
       if (!d.async || !d.return_ty.startsWith("Result")) continue;
       const noun = nounWords(b.name, b.kind, catalog);
-      add(a === "add" ? tr("Save a record in {1}", noun) : a === "export" ? tr("Export {1} to a file", noun) : tr("{1} with {2}", tr(nameWords(a)), noun), `${b.name}.${a}`, d.args, tr("Devices and timers"));
+      const file = FILE_WORDS[a];
+      add(file ? file.replace("{1}", noun) : a === "add" ? tr("Save a record in {1}", noun) : a === "export" ? tr("Export {1} to a file", noun) : tr("{1} with {2}", tr(nameWords(a)), noun), `${b.name}.${a}`, d.args.filter((x) => !x.optional), tr("Devices and timers"));
     }
   }
   return out;

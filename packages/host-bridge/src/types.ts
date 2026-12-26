@@ -236,6 +236,37 @@ export interface FolderPage {
   readonly problem?: string;
 }
 
+/** Something to save in a folder: a copy of a file, or a line for the end of one (A-76). */
+export interface FolderSaveSpec {
+  readonly folder: string;
+  /** The file to copy. Without it `line` is added. */
+  readonly fileId?: string;
+  readonly line?: string;
+  /** Name of the file in the folder. */
+  readonly name: string;
+  /** Folders inside the folder, with `/` between them. They are made when they are needed. */
+  readonly into?: string;
+  /** Keeps it on the PC while the folder is away, and sends it later. */
+  readonly keep?: boolean;
+}
+
+/** What became of something that was saved (A-76). */
+export interface FolderSaved {
+  /** Where it is in the folder, such as `2026-12-26/result.csv`. */
+  readonly name: string;
+  /** How many files wait on the PC until the folder is back. */
+  readonly waiting: number;
+}
+
+/** Whether a folder can be reached now (A-76). */
+export interface FolderState {
+  readonly reachable: boolean;
+  /** How many files wait on the PC until the folder is back. */
+  readonly waiting: number;
+  /** Why it cannot be reached. */
+  readonly problem?: string;
+}
+
 /** Host capability seam implemented by `TauriHost`, `MockHost`, and `FakeHost`. */
 export interface HostBridge {
   readonly kind: "tauri" | "mock" | "fake";
@@ -273,8 +304,12 @@ export interface HostBridge {
   folderChoose(folder: string, signal: AbortSignal): Promise<boolean>;
   /** Goes back to the usual folder (A-60). */
   folderDefault(folder: string, signal: AbortSignal): Promise<void>;
-  /** Copies a file into a folder, under another name if that one is taken; returns the name (A-60). */
-  folderSave(folder: string, fileId: string, name: string, signal: AbortSignal): Promise<string>;
+  /** Copies a file into a folder, under another name if that one is taken (A-60), or adds a line (A-76). */
+  folderSave(spec: FolderSaveSpec, signal: AbortSignal): Promise<FolderSaved>;
+  /** Makes a folder inside a folder; returns its name (A-76). */
+  folderMake(folder: string, name: string, signal: AbortSignal): Promise<string>;
+  /** Whether a folder can be reached now. Answers within seconds, also when a server hangs (A-76). */
+  folderCheck(folder: string, signal: AbortSignal): Promise<FolderState>;
   /** Hosts without file drops of their own keep the content of a file dropped in the page (A-60). */
   fileKeep?(name: string, bytes: Uint8Array, mime?: string): FileHandle;
 }
