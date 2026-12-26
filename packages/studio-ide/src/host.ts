@@ -149,9 +149,42 @@ export interface TestServerInput {
   readonly isTest: boolean;
 }
 
+/** A newer Studio (A-77). */
+export interface UpdateOffer {
+  /** `1.1.0`. */
+  readonly version: string;
+  /** What is new, as written on GitHub (Markdown). It is shown as plain text. */
+  readonly notes: string;
+  /** When it came out (RFC 3339). */
+  readonly published: string | null;
+  /** Bytes to fetch; `null` when Studio cannot install it by itself. */
+  readonly size: number | null;
+}
+
+/** Why an update did not work, as the host rejects with it (A-77). */
+export type UpdateFailure =
+  | { readonly kind: "offline" | "busy" | "damaged" | "stopped" | "nothing" }
+  | { readonly kind: "answer" | "disk" | "install"; readonly detail: string };
+
+/** Updates of Studio itself (A-77). All of them reject with an {@link UpdateFailure}. */
+export interface StudioUpdates {
+  /** The latest release if it is newer than this Studio. */
+  check(): Promise<UpdateOffer | null>;
+  /** Fetches and checks the installer of the release that was found; `onProgress` gets the bytes so far. */
+  fetch(onProgress: (bytes: number) => void): Promise<void>;
+  /** Stops {@link fetch}, which then rejects with `stopped`. */
+  stop(): void;
+  /** Installs it and starts Studio again. Ask about unsaved changes first. */
+  install(): Promise<void>;
+  /** Shows the release in the browser. */
+  openPage(): Promise<void>;
+}
+
 /** Host services used by the Studio shell. */
 export interface StudioHost {
   readonly kind: "tauri" | "browser" | "memory";
+  /** Updates of Studio itself (A-77); only the desktop app has them. */
+  readonly updates?: StudioUpdates | undefined;
   /** A file to open at start (command line argument, `?file=` in dev mode), if any. */
   initialFile(): Promise<StudioFile | null>;
   /** Shows an Open dialog. `null` if cancelled. */
@@ -311,6 +344,8 @@ export class MemoryStudioHost implements StudioHost {
   readonly chatReplies: string[] = [];
   /** Every helper request made, for tests. */
   readonly chatRequests: ChatRequest[] = [];
+  /** Pretend updates (A-77), for tests and demos. */
+  updates?: StudioUpdates;
 
   constructor(
     files: Readonly<Record<string, string>> = {},

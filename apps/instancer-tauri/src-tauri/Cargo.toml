@@ -18,7 +18,7 @@ default = ["dev-unsigned"]
 dev-unsigned = ["gembarq-host/dev-unsigned"]
 
 [dependencies]
-gembarq-host = { path = "../../../crates/gembarq-host", version = "0.1.0", default-features = false, features = ["audio-rodio"] }
+gembarq-host = { path = "../../../crates/gembarq-host", version = "1.0.0", default-features = false, features = ["audio-rodio"] }
 tauri = { version = "2.13", features = [] }
 tauri-plugin-dialog = "2.9"
 tauri-plugin-log = "2.10"

@@ -179,6 +179,10 @@ translate the values. Add the language to `STUDIO_LANGUAGES` (`i18n/index.ts`) a
 2. Run `pnpm wasm`.
 3. Update `studio-ide` where it reads the field.
 
+**Make a release.** `node scripts/version.mjs 1.1.0`, write `docs/releases/v1.1.0.md`, merge, then run
+**Actions → Release** with the tag ([docs/releases](docs/releases/README.md)). Studio updates itself from
+it (A-77), so keep the names of its files and the format of `SHA256SUMS.txt`.
+
 **Add a Studio guide.** Add an entry to `packages/studio-ide/src/model/guides.ts`. It shows up in
 the Help menu and on the welcome screen.
 

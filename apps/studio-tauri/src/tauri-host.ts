@@ -18,7 +18,9 @@ import type {
   StudioHost,
   TestServer,
   TestServerInput,
+  StudioUpdates,
   TrustFileWrite,
+  UpdateOffer,
 } from "@gembarq/studio-ide";
 
 const cmd = (name: string) => `plugin:gembarq-studio|${name}`;
@@ -29,6 +31,19 @@ const cmd = (name: string) => `plugin:gembarq-studio|${name}`;
  */
 export class TauriStudioHost implements StudioHost {
   readonly kind = "tauri" as const;
+
+  /** Through the `update_…` commands, which decide what is fetched and from where (A-77). */
+  readonly updates: StudioUpdates = {
+    check: () => invoke<UpdateOffer | null>(cmd("update_check")),
+    fetch: (onProgress) => {
+      const channel = new Channel<number>();
+      channel.onmessage = onProgress;
+      return invoke<void>(cmd("update_fetch"), { onProgress: channel });
+    },
+    stop: () => void invoke(cmd("update_stop")),
+    install: () => invoke<void>(cmd("update_install")),
+    openPage: () => invoke<void>(cmd("update_page")),
+  };
 
   /** Through the `helper_chat` command, which only reaches servers on this computer (A-36). */
   async chat(req: ChatRequest): Promise<string> {

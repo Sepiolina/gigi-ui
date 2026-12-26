@@ -85,6 +85,9 @@ export {
   type AssetFile,
   type StudioFile,
   type StudioHost,
+  type StudioUpdates,
+  type UpdateFailure,
+  type UpdateOffer,
   type TestServer,
   type TestServerInput,
   type TestSignIn,
@@ -102,6 +105,7 @@ export {
   type HelperResult,
   type HelperSettings,
 } from "./model/helper.js";
+export { pretendUpdates } from "./model/updates.js";
 export type { StudioApi, StudioExample } from "./ui/api.js";
 export {
   cleanAppName,

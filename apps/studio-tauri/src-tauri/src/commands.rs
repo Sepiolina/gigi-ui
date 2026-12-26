@@ -6,7 +6,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use tauri::ipc::Channel;
-use tauri::{AppHandle, Runtime, State};
+use tauri::{AppHandle, Manager as _, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
 use crate::assets::{self, AssetFile};
@@ -14,6 +14,7 @@ use crate::files::{
     self, ExternalChange, FileWatch, KnownHash, OpenedFile, ProjectFile, SaveOutcome,
 };
 use crate::testserver::{TestServer, TestServerInput, TestServers};
+use crate::update::{Offer, Then, UpdateError, UpdateState};
 use crate::{publish, signing};
 
 /// Studio state managed by the plugin.
@@ -345,6 +346,70 @@ pub async fn live_request(
 #[tauri::command]
 pub fn live_cancel(state: State<'_, TestServers>, req_id: u64) {
     state.cancel(req_id);
+}
+
+/// The newer Studio on GitHub, if there is one (A-77).
+#[tauri::command]
+pub async fn update_check(state: State<'_, UpdateState>) -> Result<Option<Offer>, UpdateError> {
+    state.check().await
+}
+
+/// Fetches and checks its installer; `on_progress` gets the bytes so far (A-77).
+#[tauri::command]
+pub async fn update_fetch(
+    state: State<'_, UpdateState>,
+    on_progress: Channel<u64>,
+) -> Result<(), UpdateError> {
+    let mut told = 0;
+    let done = state
+        .fetch(|bytes| {
+            // A message for each piece of a few kilobytes would keep the page busy.
+            if bytes - told >= 256 * 1024 {
+                told = bytes;
+                let _ = on_progress.send(bytes);
+            }
+        })
+        .await;
+    if let Err(e) = &done {
+        log::warn!("the update was not fetched: {e:?}");
+    }
+    done
+}
+
+/// Stops fetching the installer (A-77).
+#[tauri::command]
+pub fn update_stop(state: State<'_, UpdateState>) {
+    state.stop();
+}
+
+/// Installs the update and starts Studio again. The page has asked about unsaved changes (A-77).
+#[tauri::command]
+pub async fn update_install<R: Runtime>(app: AppHandle<R>) -> Result<(), UpdateError> {
+    let worker = app.clone();
+    let then =
+        tauri::async_runtime::spawn_blocking(move || worker.state::<UpdateState>().install())
+            .await
+            .map_err(|e| UpdateError::Install {
+                detail: e.to_string(),
+            })?;
+    match then {
+        Ok(Then::Close) => app.exit(0),
+        Ok(Then::Restart) => app.request_restart(),
+        Err(e) => {
+            log::warn!("the update was not installed: {e:?}");
+            return Err(e);
+        }
+    }
+    Ok(())
+}
+
+/// Shows the release in the author's browser (A-77).
+#[tauri::command]
+pub fn update_page(state: State<'_, UpdateState>) -> Result<(), UpdateError> {
+    let page = state.page().ok_or(UpdateError::Nothing)?;
+    open::that_detached(page).map_err(|e| UpdateError::Install {
+        detail: e.to_string(),
+    })
 }
 
 /// Native folder picker for Publish.

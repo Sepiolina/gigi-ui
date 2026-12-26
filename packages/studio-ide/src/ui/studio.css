@@ -1617,6 +1617,24 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 .sign-hint .link-btn { padding: 0 2px; font-size: inherit; }
 
 .modal.about { width: min(560px, 92vw); }
+/* Updates of Studio (A-77) */
+.modal.connect.update { width: min(560px, 94vw); }
+.update .update-facts { margin: 0; }
+.update-news { max-height: min(300px, 40vh); overflow: auto; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--st-hover); font-size: 12.5px; line-height: 1.5; }
+.update-news h4 { margin: 12px 0 6px; font-size: 13px; }
+.update-news p { margin: 6px 0; }
+.update-news > :first-child { margin-top: 0; }
+.update-news > :last-child { margin-bottom: 0; }
+.update-item { display: flex; gap: 8px; }
+.update-item .icon-svg { flex: none; margin-top: 2px; color: var(--st-ok); }
+.update-progress { display: flex; flex-direction: column; gap: 6px; margin-top: 14px; }
+.update-bar { height: 6px; border-radius: 999px; background: var(--st-hover); overflow: hidden; }
+.update-bar span { display: block; height: 100%; border-radius: inherit; background: var(--st-accent); transition: width var(--st-move) var(--st-ease); }
+.update-ready { display: flex; align-items: center; gap: 8px; margin: 14px 0 0; }
+.update-ready .icon-svg { flex: none; color: var(--st-ok); }
+.help-menu > .icon-btn { position: relative; }
+.update-dot { position: absolute; top: 1px; right: 1px; width: 8px; height: 8px; border-radius: 50%; background: var(--st-accent); box-shadow: 0 0 0 2px var(--st-panel); }
+
 .modal.explain { width: min(640px, 94vw); max-height: 88vh; display: flex; flex-direction: column; }
 .explain-body { overflow: auto; padding-right: 4px; }
 .explain-body h4 { margin: 14px 0 6px; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--st-muted); }

@@ -1030,8 +1030,9 @@ mod tests {
         let bad = o.put("logs", &day(), "a.csv", Content::File(&src)).unwrap();
         assert!(!bad.sent);
         o.put("logs", &[], "b.csv", Content::File(&src)).unwrap();
-        until("the other", || s.nas().join("b.csv").exists());
-        assert_eq!(o.waiting("logs"), 1);
+        // A file is in the folder a moment before it is off the list, so the list is what to wait for.
+        until("the other", || o.waiting("logs") == 1);
+        assert!(s.nas().join("b.csv").exists());
         std::fs::remove_file(s.nas().join("2026-12-26")).unwrap();
         until("sent", || o.waiting("logs") == 0);
     }

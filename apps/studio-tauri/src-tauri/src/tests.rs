@@ -250,3 +250,15 @@ fn plays_an_app_in_a_window_without_permissions() {
             .is_err()
     );
 }
+
+/// A-77: the page can only ask; without a release that was found there is nothing to do.
+#[test]
+fn updates_start_with_a_release_that_was_found() {
+    let (_app, w) = app(None);
+    let none = json!({ "kind": "nothing" });
+    let fetch = json!({ "onProgress": "__CHANNEL__:9" });
+    assert_eq!(call(&w, "update_fetch", fetch), Err(none.clone()));
+    assert_eq!(call(&w, "update_install", json!({})), Err(none.clone()));
+    assert_eq!(call(&w, "update_page", json!({})), Err(none));
+    call(&w, "update_stop", json!({})).unwrap();
+}

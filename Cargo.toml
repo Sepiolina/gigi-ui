@@ -16,20 +16,20 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2024"
 rust-version = "1.97"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/Sepiolina/gigi-ui"
 
 [workspace.dependencies]
-gembarq-syntax = { path = "crates/gembarq-syntax", version = "0.1.0" }
-gembarq-behaviors = { path = "crates/gembarq-behaviors", version = "0.1.0" }
-gembarq-sema = { path = "crates/gembarq-sema", version = "0.1.0" }
-gembarq-ir = { path = "crates/gembarq-ir", version = "0.1.0" }
-gembarq-edit = { path = "crates/gembarq-edit", version = "0.1.0" }
-gembarq-pkg = { path = "crates/gembarq-pkg", version = "0.1.0", default-features = false }
-gembarq-host = { path = "crates/gembarq-host", version = "0.1.0" }
+gembarq-syntax = { path = "crates/gembarq-syntax", version = "1.0.0" }
+gembarq-behaviors = { path = "crates/gembarq-behaviors", version = "1.0.0" }
+gembarq-sema = { path = "crates/gembarq-sema", version = "1.0.0" }
+gembarq-ir = { path = "crates/gembarq-ir", version = "1.0.0" }
+gembarq-edit = { path = "crates/gembarq-edit", version = "1.0.0" }
+gembarq-pkg = { path = "crates/gembarq-pkg", version = "1.0.0", default-features = false }
+gembarq-host = { path = "crates/gembarq-host", version = "1.0.0" }
 rowan = "0.16"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
@@ -39,6 +39,8 @@ wasm-bindgen = "0.2"
 insta = "1.43"
 proptest = "1.6"
 ed25519-dalek = "3"
+sha2 = "0.11"
+semver = "1"
 base64 = "0.23"
 toml = "1"
 getrandom = "0.4"
@@ -49,12 +51,12 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 bytes = "1"
 encoding_rs = "0.8"
 url = "2.5"
-reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "multipart", "http2"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls", "stream", "multipart", "http2", "system-proxy"] }
 notify = { version = "9", default-features = false }
 rodio = { version = "0.23", default-features = false }
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query", "multipart"] }
 tempfile = "3"
-gembarq-mock-server = { path = "examples/mock-server", version = "0.1.0" }
+gembarq-mock-server = { path = "examples/mock-server", version = "1.0.0" }
 
 [workspace.lints.rust]
 unsafe_code = "deny"

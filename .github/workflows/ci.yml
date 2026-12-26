@@ -94,6 +94,9 @@ jobs:
       - name: Typecheck
         run: pnpm -r typecheck
 
+      - name: The files agree on the version
+        run: node scripts/version.mjs
+
       - name: Lint
         run: pnpm -r lint
 

@@ -170,6 +170,34 @@ export function saveLogSetup(setup: LogSetup, storage: Write = store()): void {
   writeJson(LOG_SETUP_KEY, setup, storage);
 }
 
+// --- Updates of Studio (A-77) ---------------------------------------------------------------
+
+export const UPDATES_KEY = "gembarq.studio.updates";
+
+export interface UpdatePrefs {
+  /** Look for a newer Studio by itself. On until the author turns it off. */
+  readonly auto: boolean;
+  /** The version whose message was put away. */
+  readonly seen: string;
+  /** Set just before an update: the version that was running, the one to come, and the open app. */
+  readonly pending: { readonly from: string; readonly to: string; readonly file: string } | null;
+}
+
+export function loadUpdatePrefs(storage: Read = store()): UpdatePrefs {
+  const v = (readJson(UPDATES_KEY, storage) ?? {}) as { auto?: unknown; seen?: unknown; pending?: Record<string, unknown> | null };
+  const text = (x: unknown): string => (typeof x === "string" ? x : "");
+  const p = v.pending;
+  return {
+    auto: v.auto !== false,
+    seen: text(v.seen),
+    pending: p && text(p["to"]) ? { from: text(p["from"]), to: text(p["to"]), file: text(p["file"]) } : null,
+  };
+}
+
+export function saveUpdatePrefs(part: Partial<UpdatePrefs>, storage: (Read & Write) | undefined = store()): void {
+  writeJson(UPDATES_KEY, { ...loadUpdatePrefs(storage), ...part }, storage);
+}
+
 // --- Density --------------------------------------------------------------------------------
 
 export type Density = "comfortable" | "compact";

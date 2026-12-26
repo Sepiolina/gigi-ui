@@ -18,11 +18,15 @@
     onPattern: () => void;
     /** Log files on the client PC (A-75). */
     onLogFiles: () => void;
+    /** Updates of Studio (A-77); absent where it cannot update itself. */
+    onUpdates?: (() => void) | undefined;
+    /** A newer version, marked on the button until it is installed. */
+    newer?: string | undefined;
     onExample: (ex: StudioExample) => void;
     onAbout: () => void;
   }
 
-  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onPattern, onLogFiles, onExample, onAbout }: Props = $props();
+  let { guides, examples, open = $bindable(false), onGuide, onSigning, onShortcuts, onPattern, onLogFiles, onUpdates, newer, onExample, onAbout }: Props = $props();
   const uid = $props.id();
   let root = $state<HTMLElement | undefined>(undefined);
   let button = $state<HTMLButtonElement | undefined>(undefined);
@@ -49,14 +53,18 @@
     class="icon-btn"
     class:on={open}
     bind:this={button}
-    aria-label={tr("Help")}
+    aria-label={newer ? tr("Help: Gembarq Studio {1} is here", newer) : tr("Help")}
     aria-haspopup="menu"
     aria-expanded={open}
     aria-controls="{uid}-menu"
     title={tr("Help, guides and shortcuts (F1)")}
-    onclick={() => (open = !open)}><span class="help-glyph" aria-hidden="true">?</span></button>
+    onclick={() => (open = !open)}><span class="help-glyph" aria-hidden="true">?</span>{#if newer}<span class="update-dot" aria-hidden="true"></span>{/if}</button>
   {#if open}
     <div class="menu help-dropdown" id="{uid}-menu" role="menu" aria-label={tr("Help")} tabindex="-1" use:menu={{ onClose: close }} out:leave>
+      {#if newer && onUpdates}
+        <button class="newer" role="menuitem" tabindex="-1" onclick={() => choose(onUpdates)}><Icon name="update" size={14} /><span><b>{tr("Update to {1}…", newer)}</b><small>{tr("A newer Gembarq Studio is here")}</small></span></button>
+        <hr />
+      {/if}
       <p class="menu-label" id="{uid}-guides">{tr("Step-by-step guides")}</p>
       {#each guides as g (g.id)}
         <button role="menuitem" tabindex="-1" onclick={() => choose(() => onGuide(g.id))}>
@@ -76,6 +84,7 @@
         {/each}
       {/if}
       <hr />
+      {#if onUpdates && !newer}<button role="menuitem" tabindex="-1" onclick={() => choose(onUpdates)}><Icon name="update" size={14} /><span><b>{tr("Look for updates…")}</b></span></button>{/if}
       <button role="menuitem" tabindex="-1" onclick={() => choose(onAbout)}><Icon name="info" size={14} /><span><b>{tr("About Gembarq Studio")}</b></span></button>
     </div>
   {/if}

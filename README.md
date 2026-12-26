@@ -6,7 +6,7 @@ A Construct-3-inspired visual IDE (**Gembarq Studio**), typed `.gembarq` DSL com
 
 See **[RFC-001](docs/rfc/RFC-001-GEMBARQ.md)** for the full architecture and **[PROGRESS.md](docs/rfc/PROGRESS.md)** for the milestone & PR tracker.
 
-**Download:** installers for Gembarq Studio and Gembarq Instancer (Windows `.exe`/`.msi`, Linux `.deb`/AppImage) and the `gembarq-c` compiler are on the [Releases](https://github.com/Sepiolina/gigi-ui/releases) page. To make a release, push a tag such as `v0.1.0-preview.2`, or run **Actions → Release** with a tag name; `.github/workflows/release.yml` builds everything on Windows and Linux and publishes it. A tag with a `-` makes a pre-release. The installers are not code-signed yet.
+**Download:** installers for Gembarq Studio and Gembarq Instancer (Windows `.exe`/`.msi`, Linux `.deb`/AppImage) and the `gembarq-c` compiler are on the [Releases](https://github.com/Sepiolina/gigi-ui/releases) page. Studio updates itself from the latest release (**Help → Look for updates…**); pre-releases are only on that page. [docs/releases](docs/releases/README.md) says how to make a release. The installers are not code-signed yet.
 
 **Working with AI coding assistants** (Codex, Antigravity, Claude Code, Cursor, Copilot, Gemini CLI, …):
 
