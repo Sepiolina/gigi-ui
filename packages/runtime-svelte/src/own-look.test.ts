@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import type { IrApp } from "@gembarq/ir-types";
 import { BUILTIN_DESCRIPTORS } from "@gembarq/ir-types";
 import { FakeHost } from "@gembarq/host-bridge";
@@ -41,6 +44,35 @@ async function show(widgets: unknown[], app: Record<string, unknown> = {}, urls:
 }
 
 afterEach(cleanup);
+
+describe("a field that is locked (A-78)", () => {
+  const css = fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "themes.css"), "utf8");
+  const rule = css.slice(css.indexOf(":is(:disabled, [readonly])"));
+  const share = (prop: string): number => Number(new RegExp(`\\n  ${prop}: color-mix\\(in srgb, var\\([a-z-]+\\) (\\d+)%, var\\(--gembarq-surface\\)\\)`).exec(rule)![1]) / 100;
+  const mix = (a: string, b: string, part: number): string =>
+    `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * part + parseInt(b.slice(i, i + 2), 16) * (1 - part)).toString(16).padStart(2, "0")).join("")}`;
+
+  it("is grey and can still be read in every look", () => {
+    for (const { id: theme, colors } of BUILTIN_DESCRIPTORS.themes) {
+      const grey = mix(colors["text-muted"]!, colors["surface"]!, share("background"));
+      const words = mix(colors["text"]!, colors["surface"]!, share("color"));
+      expect(colorContrast(words, grey), `words in ${theme}`).toBeGreaterThanOrEqual(4.5);
+      expect(colorContrast(grey, colors["surface"]!), `grey in ${theme}`).toBeGreaterThanOrEqual(1.25);
+    }
+  });
+});
+
+describe("a screen that is one column (A-78)", () => {
+  const column = (props: Record<string, string>, more: unknown[] = []) => [{ ...button("", props), kind: "Flex", children: [button("Middle", {})] }, ...more];
+  const tall = async (layout: unknown[]): Promise<boolean> => (await show(layout)).querySelector(".gembarq-root")!.hasAttribute("data-tall");
+
+  it("is as tall as the window only when justify needs it", async () => {
+    expect(await tall(column({ direction: "column", justify: "center" }))).toBe(true);
+    expect(await tall(column({ direction: "column" }))).toBe(false);
+    expect(await tall(column({ direction: "row", justify: "center" }))).toBe(false);
+    expect(await tall(column({ direction: "column", justify: "center" }, [button("Below", {})]))).toBe(false);
+  });
+});
 
 describe("colours of the author's own", () => {
   it("stay readable in every look", () => {

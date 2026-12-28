@@ -29,4 +29,12 @@ describe("one layout on every screen (A-58)", () => {
     expect(heightFor(null, 1000, 900, 2)).toBe(250);
     expect(heightFor(0.5, 1000, 200, 2)).toBe(500);
   });
+
+  it("gives a table what is really left, down to a few lines (A-78)", () => {
+    expect(heightFor(null, 768, 500, 1, true)).toBe(268);
+    expect(heightFor(null, 768, 700, 1, true)).toBe(200);
+    expect(heightFor(null, 1000, 500, 2, true)).toBe(250);
+    // A document or a picture that small is of no use, so that one still gets half the window.
+    expect(heightFor(null, 768, 500)).toBe(384);
+  });
 });

@@ -26,6 +26,23 @@
   --gembarq-scale: 1;
 }
 
+/* A screen that is one column with `justify` (A-78): from the window down to that column. */
+.gembarq-root[data-tall] {
+  display: flex;
+  flex-direction: column;
+}
+
+.gembarq-root[data-tall] > main,
+.gembarq-root[data-tall] > main > [data-widget-id] {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.gembarq-root[data-tall] > main > [data-widget-id] > .gembarq-flex {
+  flex: 1 0 auto;
+}
+
 .gembarq-root *,
 .gembarq-root *::before,
 .gembarq-root *::after {
@@ -541,6 +558,15 @@ h3.gembarq-heading {
   color: var(--gembarq-text);
   font-size: calc(16px * var(--gembarq-scale));
   font-family: inherit;
+}
+
+/* Grey while nobody can change it (A-78), in every look, with words that can still be read. The
+   steps of an InputFlow show in their own way which one is next. */
+.gembarq-root .gembarq-field:not([data-flow]) > .gembarq-input:is(:disabled, [readonly]) {
+  background: color-mix(in srgb, var(--gembarq-text-muted) 24%, var(--gembarq-surface));
+  color: color-mix(in srgb, var(--gembarq-text) 80%, var(--gembarq-surface));
+  opacity: 1;
+  cursor: not-allowed;
 }
 
 .gembarq-input:focus {

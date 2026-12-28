@@ -4,7 +4,7 @@
   import { FileDropZoneRegistry } from "../drop-hit-test.js";
   import { provideScale, watchScale } from "../scale.js";
   import { appLookStyle } from "../own-look.js";
-  import { speaker } from "../widget-utils.js";
+  import { asText, speaker } from "../widget-utils.js";
   import AlertDialog from "./AlertDialog.svelte";
   import ToastStack from "./ToastStack.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
@@ -70,6 +70,18 @@
     return runtime.getCurrentStationDef();
   });
 
+  /**
+   * A screen that is one column with `justify` is as tall as the window, so that "center" is the
+   * middle of the screen on every one (A-78). Other screens are as tall as what is on them.
+   */
+  let tall = $derived.by(() => {
+    void rev;
+    const [root, more] = stationDef?.layout ?? [];
+    if (!root || more || root.kind !== "Flex") return false;
+    const text = (prop: string): string => (root.props[prop] ? asText(runtime.evalPureExpr(root.props[prop])) : "");
+    return text("direction").startsWith("column") && text("justify") !== "";
+  });
+
   /** For screen readers, and for the shapes of letters that languages share. */
   let language = $derived.by(() => {
     void rev;
@@ -88,7 +100,7 @@
   }
 </script>
 
-<div class="gembarq-root" lang={language} bind:this={rootEl} style={own || undefined} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""}>
+<div class="gembarq-root" lang={language} bind:this={rootEl} style={own || undefined} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""} data-tall={tall || undefined}>
   {#if trustLevel === "dev_unsigned"}
     <div class="gembarq-trust-pill" role="status" data-testid="trust-pill">
       <span aria-hidden="true">⚠</span>

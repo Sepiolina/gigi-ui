@@ -93,7 +93,7 @@
   let heightRule = $derived.by<HeightRule | null>(() => {
     if (fixedHeight > 0) return null;
     const share = windowShare(evalProp("size"));
-    return share !== null || asBool(evalProp("fill"), false) ? { share } : null;
+    return share !== null || asBool(evalProp("fill"), false) ? { share, lines: widget.kind !== "Image" } : null;
   });
 
   /** The tab the operator picked, by its widget id: a title such as "Open (5)" may change. */

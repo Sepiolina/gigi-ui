@@ -6,22 +6,29 @@ import { enumVariantLower } from "./widget-utils.js";
  * Heights that follow the window (A-56), so one layout suits a small panel PC and a large screen:
  * the rest of the window, a share of it, or a fixed number of pixels.
  */
-export type HeightRule = { readonly px: number } | { readonly share: number | null };
+export type HeightRule =
+  | { readonly px: number }
+  /** `lines`: a table, a log or a list, which is still useful when only a few lines are in view (A-78). */
+  | { readonly share: number | null; readonly lines?: boolean };
 
 /** Share of the window's height for a `Size` value; `null` when there is none. */
 export function windowShare(size: RuntimeValue | undefined): number | null {
   return { small: 1 / 3, medium: 1 / 2, large: 3 / 4, giant: 1 }[enumVariantLower(size, "")] ?? null;
 }
 
+/** In pixels: the titles of a table and four lines. */
 const SMALLEST = 200;
 
 /**
  * Height in pixels in a window `windowHeight` tall, `rest` of which other things take. `stacked`
- * filling widgets above each other share what is left. Where little is left, they get half the
- * window between them and the page scrolls.
+ * filling widgets above each other share what is left. Where little is left, a document or a
+ * picture gets half the window, shared too, and the page scrolls. `lines` do with what there is
+ * down to {@link SMALLEST}, because they scroll inside themselves: before that, a screen with a
+ * form above a table was taller than every window (A-78).
  */
-export function heightFor(share: number | null, windowHeight: number, rest: number, stacked = 1): number {
-  const wanted = share === null ? Math.max(windowHeight - rest, windowHeight / 2) / stacked : windowHeight * share;
+export function heightFor(share: number | null, windowHeight: number, rest: number, stacked = 1, lines = false): number {
+  const least = lines ? 0 : windowHeight / 2;
+  const wanted = share === null ? Math.max(windowHeight - rest, least) / stacked : windowHeight * share;
   return Math.max(SMALLEST, Math.floor(wanted));
 }
 
@@ -75,7 +82,7 @@ class FillGroup {
     const filling = this.root ? shown.filter(([, f]) => "share" in f.rule && f.rule.share === null).map(([node]) => node) : [];
     const rests = this.measure(filling, windowHeight * 20);
     for (const [node, f] of shown) {
-      const px = "px" in f.rule ? f.rule.px : heightFor(f.rule.share, windowHeight, rests.get(node) ?? 0, rests.stacked);
+      const px = "px" in f.rule ? f.rule.px : heightFor(f.rule.share, windowHeight, rests.get(node) ?? 0, rests.stacked, f.rule.lines);
       if (px === f.now) continue;
       f.now = px;
       node.style.setProperty("--gembarq-fill", `${px}px`);
