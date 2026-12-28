@@ -20,13 +20,14 @@ const line = (f: Form | null): string =>
   f ? f.parts.map((p) => (p.kind === "text" ? p.text : p.kind === "choice" ? `[${p.options.find((o) => o.src === p.src)?.label}]` : `<${p.src}>`)).join(" ") : "code";
 
 describe.runIf(wasmAvailable)("a record station in the Event Sheet", () => {
-  const client = new LocalEngineClient(loadWasm());
+  let client: LocalEngineClient;
   let view: ViewModel;
   let station: StationView;
   let scope: PlaceScope;
   const kindOf = (n: string): string | undefined => partKind(view, station, n);
   const words = (s: string): string | null => describeAction(s, kindOf);
   beforeAll(async () => {
+    client = new LocalEngineClient(loadWasm());
     view = (await client.open("mem://batch", src)).view;
     station = view.stations[0]!;
     scope = scopeAt(view, insideBlock(src, station.events.find((e) => e.triggerSrc.startsWith("save.click"))!.span));
