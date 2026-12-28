@@ -412,13 +412,13 @@ impl Ctx<'_> {
                 }
             }
             SyntaxKind::APP_HEADER
-                if matches!(prop, "theme" | "color" | "corners" | "language") =>
+                if matches!(prop, "theme" | "color" | "corners" | "window" | "language") =>
             {
                 self.set_meta(&n, prop, snip.as_ref().map(|s| &s.node))?
             }
             _ => {
                 return invalid(
-                    "props can be set on widgets, behaviors, a station's title, and the app's theme, color, corners and language",
+                    "props can be set on widgets, behaviors, a station's title, and the app's theme, color, corners, window and language",
                 );
             }
         };

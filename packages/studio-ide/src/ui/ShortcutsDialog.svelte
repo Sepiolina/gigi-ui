@@ -10,6 +10,7 @@
         ["F6", "Play the screen you are working on"],
         ["F7", "Pause the app, or let it go on"],
         ["F8", "Stop the app"],
+        ["F11", "The whole screen without borders, for Studio or for the app that plays; again for the window"],
       ],
     },
     {

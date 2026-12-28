@@ -21,6 +21,8 @@ function serve(root: HTMLElement): void {
     });
   }
   let name = "";
+  /** The app has F11 as a hotkey of its own. */
+  let takesF11 = false;
   const size = {
     now: () => ({ width: window.innerWidth, height: window.innerHeight }),
     onChange: (fn: () => void) => {
@@ -43,10 +45,25 @@ function serve(root: HTMLElement): void {
     self: link.self,
     parent: link.target,
     ...(id !== null ? { size } : {}),
+    // A browser fills the screen by itself; the desktop's window needs Studio for it (A-80).
+    ...(id !== null && "__TAURI_INTERNALS__" in window
+      ? {
+          onFullscreenKey: (fn: () => void) => {
+            const onKey = (e: KeyboardEvent): void => {
+              if (e.key !== "F11" || takesF11) return;
+              e.preventDefault();
+              if (!e.repeat) fn();
+            };
+            window.addEventListener("keydown", onKey);
+            return () => window.removeEventListener("keydown", onKey);
+          },
+        }
+      : {}),
     keySource: () => new DomKeyEventSource(document, window),
     mount: (session) => {
       const app = mount(PreviewApp, { target: root, props: { session } });
       name = session.load.ir.app.name;
+      takesF11 = JSON.stringify([session.load.ir.app_scope, session.load.ir.stations]).includes('"variant":"F11"');
       if (id !== null) title();
       return () => void unmount(app);
     },

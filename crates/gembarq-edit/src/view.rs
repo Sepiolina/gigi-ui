@@ -71,6 +71,9 @@ pub struct AppView {
     /// How round corners are (`corners = "…"`), without quotes (A-70).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub corners: Option<String>,
+    /// How the app's window opens (`window = "…"`), without quotes (A-80).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<String>,
     /// Language the app is written in (`language = "…"`), without quotes (A-68).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,
@@ -506,6 +509,7 @@ impl ViewBuilder<'_> {
             theme: self.meta(h, "theme"),
             color: self.meta(h, "color"),
             corners: self.meta(h, "corners"),
+            window: self.meta(h, "window"),
             language: self.meta(h, "language"),
         }
     }

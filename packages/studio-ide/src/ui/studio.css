@@ -2115,6 +2115,16 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .studio button.corner-choice[aria-checked="true"]:not(:where(.gembarq-root *)) { border-color: var(--st-accent); box-shadow: 0 0 0 2px var(--st-accent-soft); color: var(--st-fg-strong); }
 .corner-choice i { width: 26px; height: 20px; border: 2px solid currentColor; border-right: none; border-bottom: none; }
 .corner-choice i.as-look { border-style: dashed; border-top-left-radius: 6px; opacity: 0.6; }
+.window-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.studio button.window-choice:not(:where(.gembarq-root *)) { flex-direction: column; gap: 6px; height: auto; padding: 9px 4px 7px; border-radius: 9px; font-size: 11.5px; line-height: 1.2; white-space: normal; }
+.studio button.window-choice[aria-checked="true"]:not(:where(.gembarq-root *)) { border-color: var(--st-accent); box-shadow: 0 0 0 2px var(--st-accent-soft); color: var(--st-fg-strong); }
+/* A screen, and how much of it the app takes. */
+.window-choice i { position: relative; width: 34px; height: 22px; border: 1.75px solid currentColor; border-radius: 4px; }
+.window-choice i::after { content: ""; position: absolute; inset: 4px 7px 5px; border-radius: 2px; background: currentColor; opacity: 0.45; }
+.window-choice i[data-window="maximized"]::after { inset: 1px 1px 4px; }
+.window-choice i[data-window="fullscreen"]::after { inset: 0; border-radius: 1px; opacity: 0.8; }
+.size-steps { display: flex; align-items: center; gap: 6px; }
+.size-steps .btn { min-width: 72px; justify-content: center; font-variant-numeric: tabular-nums; }
 
 /* ---------------------------------------------------------------- log files on the client PC (A-75) */
 .trace-viewer header button.with-icon { display: inline-flex; align-items: center; gap: 5px; }

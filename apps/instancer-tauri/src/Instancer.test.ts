@@ -80,6 +80,7 @@ function fakeFrame(edge: "system" | "page" = "page") {
     edge,
     minimize: () => void calls.push("minimize"),
     toggleMaximize: () => void calls.push("toggleMaximize"),
+    setFullscreen: (on) => void calls.push(`setFullscreen ${on}`),
     close: () => void calls.push("close"),
     startDrag: () => void calls.push("startDrag"),
     watch: (cb) => {
@@ -127,6 +128,25 @@ describe("Instancer window frame (A-55)", () => {
     host.boots = [{ ok: true, info: { ...info("dev_signed"), kiosk: true } }];
     const { container } = render(Instancer, { props: { host, frame: fakeFrame().frame } });
     await screen.findByText("Operator sign-in");
+    expect(container.querySelector(".title-bar")).toBeNull();
+  });
+
+  it("fills the screen without borders, and the top edge or F11 brings the window back (A-80)", async () => {
+    const host = new InstancerFakeHost();
+    host.boots = [{ ok: true, info: info("dev_signed") }];
+    const { frame, calls, set } = fakeFrame();
+    const { container } = render(Instancer, { props: { host, frame } });
+    await screen.findByText("Operator sign-in");
+    await fireEvent.keyDown(window, { key: "F11" });
+    expect(calls).toEqual(["setFullscreen true"]);
+    set({ maximized: false, fullscreen: true, focused: true });
+    await waitFor(() => expect(container.querySelector(".title-bar")).toBeNull());
+    await fireEvent.pointerMove(window, { clientY: 300 });
+    expect(container.querySelector(".title-bar")).toBeNull();
+    await fireEvent.pointerMove(window, { clientY: 0 });
+    await fireEvent.click(screen.getByRole("button", { name: "Leave full screen" }));
+    expect(calls).toEqual(["setFullscreen true", "setFullscreen false"]);
+    await fireEvent.pointerMove(window, { clientY: 200 });
     expect(container.querySelector(".title-bar")).toBeNull();
   });
 

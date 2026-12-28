@@ -167,14 +167,43 @@ pub struct WindowConfig {
     pub width: u32,
     /// Height in pixels, before the system's scaling.
     pub height: u32,
-    /// Opens filling the screen, with the title bar and the taskbar in reach.
-    pub maximized: bool,
+    /// Opens filling the screen, with the title bar and the taskbar in reach. Without it the app
+    /// decides (`window = "…"` in its header, A-80).
+    pub maximized: Option<bool>,
+    /// Opens on the whole screen, without a title bar or the taskbar. F11 leaves it, unlike `kiosk`.
+    /// Without it the app decides.
+    pub fullscreen: Option<bool>,
     /// How large the app is drawn, in percent (A-58): 125 for operators who stand further away. It
     /// comes on top of what the app does for the size of the screen itself.
     pub zoom: u32,
 }
 
+/// How the window of an app opens (A-80).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WindowShape {
+    /// A window of the size in `[window]`.
+    Window,
+    /// Fills the screen; the title bar and the taskbar stay.
+    Maximized,
+    /// The whole screen and nothing else.
+    Fullscreen,
+}
+
 impl WindowConfig {
+    /// How the window opens on this PC for an app that asks for `app` in its header
+    /// (`"fullscreen"`, `"maximized"` or `"window"`). What `instancer.toml` says counts more.
+    #[must_use]
+    pub fn shape(self, app: Option<&str>) -> WindowShape {
+        match (self.fullscreen, self.maximized, app) {
+            (Some(true), _, _) => WindowShape::Fullscreen,
+            (_, Some(true), _) => WindowShape::Maximized,
+            (None, None, Some("fullscreen")) => WindowShape::Fullscreen,
+            // An app that wants the whole screen gets the most this PC allows.
+            (_, None, Some("fullscreen" | "maximized")) => WindowShape::Maximized,
+            _ => WindowShape::Window,
+        }
+    }
+
     /// Smallest width and height a window can be asked to open with.
     pub const SMALLEST: (u32, u32) = (480, 360);
     /// Smallest and largest `zoom`, in percent.
@@ -220,7 +249,8 @@ impl Default for WindowConfig {
         Self {
             width: 1280,
             height: 800,
-            maximized: false,
+            maximized: None,
+            fullscreen: None,
             zoom: 100,
         }
     }
@@ -733,6 +763,33 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
     }
 
     #[test]
+    fn the_pc_counts_more_than_the_app_for_how_the_window_opens() {
+        use WindowShape::{Fullscreen, Maximized, Window};
+        let of = |section: &str| {
+            InstancerConfig::parse(&format!("{RFC_EXAMPLE}\n{section}"), Path::new("/etc"))
+                .unwrap()
+                .window
+        };
+        for (toml, app, shape) in [
+            ("", None, Window),
+            ("", Some("window"), Window),
+            ("", Some("maximized"), Maximized),
+            ("", Some("fullscreen"), Fullscreen),
+            ("[window]\nmaximized = true", Some("fullscreen"), Maximized),
+            ("[window]\nmaximized = false", Some("fullscreen"), Window),
+            ("[window]\nfullscreen = true", None, Fullscreen),
+            (
+                "[window]\nfullscreen = false",
+                Some("fullscreen"),
+                Maximized,
+            ),
+            ("[window]\nfullscreen = false", Some("maximized"), Maximized),
+        ] {
+            assert_eq!(of(toml).shape(app), shape, "{toml:?} {app:?}");
+        }
+    }
+
+    #[test]
     fn window_size_is_optional_checked_and_fits_the_screen() {
         let base = Path::new("/etc/gembarq");
         let with =
@@ -743,7 +800,7 @@ allowed_dirs = { drop_dir = 'D:\Gembarq\inbox' }
         let c = with("[window]\nwidth = 1920\nmaximized = true")
             .unwrap()
             .window;
-        assert_eq!((c.width, c.height, c.maximized), (1920, 800, true));
+        assert_eq!((c.width, c.height, c.maximized), (1920, 800, Some(true)));
         assert_eq!(c.fitted(Some((1024.0, 740.0))), (1024.0, 740.0));
         assert_eq!(c.fitted(Some((2560.0, 1400.0))), (1920.0, 800.0));
         assert_eq!(c.fitted(None), (1920.0, 800.0));

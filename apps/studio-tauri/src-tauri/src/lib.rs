@@ -13,6 +13,7 @@ pub mod publish;
 pub mod signing;
 pub mod testserver;
 pub mod update;
+pub mod window;
 
 use std::path::PathBuf;
 
@@ -68,15 +69,26 @@ pub fn plugin<R: Runtime>(initial: Option<PathBuf>) -> TauriPlugin<R> {
             play::play_focus,
             play::play_resize,
             play::play_close,
+            play::play_fullscreen,
+            window::studio_size,
         ])
         .setup(move |app, _api| {
             app.manage(StudioState::new(initial));
             app.manage(TestServers::new(TestServers::default_file()));
             app.manage(play::PlayState::default());
+            app.manage(window::WindowState::new(window_file(app)));
             app.manage(updates(app));
             Ok(())
         })
         .build()
+}
+
+/// Where Studio keeps the place and size of its window (A-79), in this user's own folder.
+fn window_file<R: Runtime>(app: &tauri::AppHandle<R>) -> PathBuf {
+    app.path()
+        .app_local_data_dir()
+        .unwrap_or_else(|_| std::env::temp_dir().join("com.gembarq.studio"))
+        .join("window.json")
 }
 
 /// Updates from Gembarq's releases on GitHub (A-77).
@@ -129,7 +141,14 @@ pub fn run() {
         )
         .plugin(tauri_plugin_dialog::init())
         .plugin(plugin(initial))
-        .on_window_event(|w, e| play::close_with_studio(w.app_handle(), w.label(), e))
+        .setup(|app| {
+            window::open(app.handle());
+            Ok(())
+        })
+        .on_window_event(|w, e| {
+            window::follow(w.app_handle(), w.label(), e);
+            play::follow(w.app_handle(), w.label(), e);
+        })
         .build(tauri::generate_context!());
     match app {
         Ok(app) => app.run(|_, _| {}),

@@ -120,6 +120,7 @@ type Part =
   | "Minimize"
   | "Maximize"
   | "Restore"
+  | "Leave full screen"
   | "This PC"
   | "Log files: {1}"
   | "UNSIGNED DEV PACKAGE"
@@ -234,6 +235,7 @@ const TH: Readonly<Record<BuiltinText, string>> = {
   Minimize: "ย่อหน้าต่าง",
   Maximize: "ขยายหน้าต่าง",
   Restore: "คืนขนาดเดิม",
+  "Leave full screen": "ออกจากเต็มจอ",
   "This PC": "เครื่องนี้",
   "Log files: {1}": "ไฟล์บันทึก: {1}",
   "UNSIGNED DEV PACKAGE": "แพ็กเกจทดสอบ ไม่มีลายเซ็น",

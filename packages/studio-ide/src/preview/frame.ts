@@ -50,6 +50,8 @@ export type FromFrame =
   | { readonly gembarqPreview: 1; readonly type: "asset"; readonly id: number; readonly path: string }
   /** The app's window has this size now, in the app's own pixels (A-71). */
   | { readonly gembarqPreview: 1; readonly type: "size"; readonly width: number; readonly height: number }
+  /** F11 in the app's window: it may not change itself, so Studio does (A-80). */
+  | { readonly gembarqPreview: 1; readonly type: "fullscreen" }
   | { readonly gembarqPreview: 1; readonly type: "fault"; readonly message: string };
 
 /** The page of the preview does not know the language of Studio, so the words of its badge go along. */
@@ -85,6 +87,8 @@ export function servePreview(opts: {
   readonly keySource?: () => KeyEventSource;
   /** Size of the page and its changes, when it is a window of its own (A-71). */
   readonly size?: { readonly now: () => { readonly width: number; readonly height: number }; readonly onChange: (fn: () => void) => () => void };
+  /** Calls back when somebody asks for the whole screen, or for the window again (A-80). */
+  readonly onFullscreenKey?: (fn: () => void) => () => void;
 }): () => void {
   const { self, parent, mount } = opts;
   let session: PreviewSession | null = null;
@@ -238,7 +242,9 @@ export function servePreview(opts: {
   };
   sendSize();
   const unsize = opts.size?.onChange(sendSize);
+  const unkey = opts.onFullscreenKey?.(() => post({ type: "fullscreen" }));
   return () => {
+    unkey?.();
     unsize?.();
     self.removeEventListener("message", onMessage);
     stop();
@@ -276,6 +282,7 @@ export class PreviewClient {
       /** Reads a file from the app's `assets` folder (A-56). */
       readonly onAsset?: (path: string) => Promise<Uint8Array | null>;
       readonly onSize?: (size: { readonly width: number; readonly height: number }) => void;
+      readonly onFullscreen?: () => void;
       readonly onFault?: (message: string) => void;
     },
   ) {
@@ -334,6 +341,9 @@ export class PreviewClient {
           break;
         case "size":
           this.handlers.onSize?.({ width: m.width, height: m.height });
+          break;
+        case "fullscreen":
+          this.handlers.onFullscreen?.();
           break;
         case "fault":
           this.handlers.onFault?.(m.message);

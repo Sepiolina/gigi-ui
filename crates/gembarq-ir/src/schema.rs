@@ -61,6 +61,9 @@ pub struct IrAppMeta {
     /// How round corners are, in place of the theme's (`corners = "…"`, A-70).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub corners: Option<String>,
+    /// How the app's window opens (`window = "fullscreen"`, A-80); the settings of a PC count more.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window: Option<String>,
     /// Language the app is written in (`language = "th"`, A-68); English when it is not given.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub language: Option<String>,

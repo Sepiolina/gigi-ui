@@ -62,7 +62,7 @@ fn tell_outbox(event: &OutboxEvent) {
 
 /// Boots on first call (§10.2) and returns `BootInfo`, or a `BootError` for the error screen.
 #[tauri::command]
-pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
+pub async fn boot<R: Runtime>(app: AppHandle<R>, host: Host<'_>) -> Result<BootInfo, BootError> {
     let logs = host.log_place();
     let log_folder = logs.folder.map(|f| f.display().to_string());
     match host.boot().await {
@@ -82,6 +82,8 @@ pub async fn boot(host: Host<'_>) -> Result<BootInfo, BootError> {
                 log::warn!("package source failed, running last-known-good cache: {reason}");
             }
             st.folders.outbox().listen(|e| tell_outbox(&e));
+            let wish = info.ir["app"]["window"].as_str();
+            crate::window::app_is(&app, st.config.window, info.kiosk, wish);
             Ok(info)
         }
         Err(e) => {

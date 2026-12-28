@@ -34,6 +34,7 @@ export const ICONS = {
   "chevron-up": "m6 15 6-6 6 6",
   search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14ZM21 21l-4.3-4.3",
   plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
   layout: "M3 4h18v16H3zM3 10h18M10 10v10",
   events: "M13 2 4 14h7l-1 8 9-12h-7l1-8Z",
   preview: "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12ZM12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z",

@@ -90,11 +90,21 @@ export async function pickHost(search: string): Promise<StudioHost> {
     // `?update=1.1.0`: that version is out (A-77), so its window can be looked at and tested.
     const update = new URLSearchParams(search).get("update");
     if (update) host.updates = pretendUpdates(update, "## What's new\n- Pages open twice as fast\n- The **Table** can be sorted by its headings\n- Thai texts read better\n\n## Files\n| File | |", 20, 60);
+    if (new URLSearchParams(search).has("window")) host.studioSize = pretendSize();
     if (example === "work_instructions") for (const [k, v] of Object.entries(await instructionPdfs())) host.assets.set(`assets/${k}`, v);
     if (example === "part_picker") for (const [k, v] of Object.entries(await partPictures())) host.assets.set(`assets/${k}`, v);
     return host;
   }
   return new BrowserStudioHost();
+}
+
+/** Studio's size (A-79) for the pretend window: a page as large as the browser's. */
+function pretendSize(): (percent?: number) => Promise<{ wanted: number; drawn: number }> {
+  let wanted = 100;
+  return (percent) => {
+    wanted = percent ?? wanted;
+    return Promise.resolve({ wanted, drawn: Math.min(wanted, Math.round((100 * window.innerWidth) / 1024)) });
+  };
 }
 
 /**
@@ -116,6 +126,10 @@ export function demoFrame(search: string): WindowFrame | undefined {
     toggleMaximize: () => {
       calls.push("toggleMaximize");
       set({ maximized: !state.maximized });
+    },
+    setFullscreen: (on) => {
+      calls.push(`setFullscreen ${on}`);
+      set({ fullscreen: on });
     },
     close: () => void calls.push("close"),
     startDrag: () => void calls.push("startDrag"),

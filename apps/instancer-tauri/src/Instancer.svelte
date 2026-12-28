@@ -23,6 +23,7 @@
     describeBootError,
     installInstancerKeyGuards,
     routeOsDrop,
+    usesKey,
   } from "./shell.js";
 
   /** The Instancer-specific calls on top of `HostBridge` (implemented by `TauriHost`). */
@@ -64,7 +65,25 @@
   let win = $state.raw<WindowState>(UNKNOWN_WINDOW);
   $effect(() => frame?.watch((s) => (win = s)));
   /** Kiosk mode fills the screen: there is no window to move or close. */
-  const framed = $derived(frame !== undefined && !win.fullscreen && !(view.kind === "running" && view.info.kiosk));
+  const kiosk = $derived(view.kind === "running" && view.info.kiosk);
+  /** The whole screen without borders (A-80): the title bar comes when the pointer touches the top edge. */
+  const borderless = $derived(frame !== undefined && win.fullscreen && view.kind === "running" && !kiosk);
+  let atTop = $state(false);
+  const framed = $derived(frame !== undefined && !kiosk && (!win.fullscreen || (borderless && atTop)));
+
+  function onPointerMove(e: PointerEvent): void {
+    if (e.clientY <= 1) atTop = true;
+    else if (e.clientY > 44) atTop = false;
+  }
+
+  function onKeyDown(e: KeyboardEvent): void {
+    if (e.key !== "F11" || view.kind !== "running" || kiosk) return;
+    // An app that uses the key itself keeps it.
+    if (usesKey(view.info.ir as IrApp, "F11")) return;
+    e.preventDefault();
+    atTop = false;
+    if (!e.repeat) frame?.setFullscreen(!win.fullscreen);
+  }
   const look = $derived(view.kind === "running" ? barColors((view.info.ir as IrApp).app.theme) : barColors(null));
   const dropRegistry = new FileDropZoneRegistry();
   const gate = new SafePointGate(untrack(() => reloadIdleMs));
@@ -161,9 +180,11 @@
   });
 </script>
 
-<div class="instancer-window" class:edged={framed && frame?.edge === "page" && !win.maximized} style={look}>
+<svelte:window onkeydown={onKeyDown} onpointermove={borderless ? onPointerMove : undefined} />
+
+<div class="instancer-window" class:edged={framed && frame?.edge === "page" && !win.maximized && !win.fullscreen} style={look}>
   {#if framed && frame}
-    <header class="title-bar" class:away={!win.focused} use:windowDrag={{ frame }}>
+    <header class="title-bar" class:over={borderless} class:away={!win.focused} use:windowDrag={{ frame }}>
       <span class="mark" aria-hidden="true">G</span>
       {#if view.kind === "running"}
         <span class="app-name">{(view.info.ir as IrApp).app.name}</span>
@@ -250,6 +271,24 @@
     font-size: 13px;
     user-select: none;
     -webkit-user-select: none;
+  }
+  /* Over the app, so that nothing moves when it comes and goes. */
+  .title-bar.over {
+    position: fixed;
+    inset: 0 0 auto;
+    z-index: 2001;
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
+    animation: come-down 160ms ease-out;
+  }
+  @keyframes come-down {
+    from {
+      transform: translateY(-100%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .title-bar.over {
+      animation: none;
+    }
   }
   .title-bar > span {
     transition: opacity 160ms ease-out;

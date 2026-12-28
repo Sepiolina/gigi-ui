@@ -12,6 +12,7 @@
 //! - [`watch`]: `FileWatcher` (`auto`/`native`/`poll` + stability; D-20).
 //! - [`folders`]: `Folder`: the files of `[folders]` and of folders the operator points at (A-60).
 //! - [`audio`]: `AudioCue` (`rodio` behind the `audio-rodio` feature, null sink otherwise; D-11).
+//! - [`screen`]: sizes and places of windows on one or more screens (A-79).
 //! - [`package`]: `PackageSource` impls, trust policy from config, last-known-good cache (§11.6).
 //! - [`instancer`]: boot sequence, `BootInfo`, OS drops, Save As, package updates (§10.2, §9.9).
 
@@ -27,6 +28,7 @@ pub mod outbox;
 pub mod package;
 pub mod records;
 pub mod scope;
+pub mod screen;
 pub mod sse;
 pub mod text;
 pub mod transport;

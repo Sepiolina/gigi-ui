@@ -830,6 +830,13 @@
         "version": {
           "description": "Application semantic version string.",
           "type": "string"
+        },
+        "window": {
+          "description": "How the app's window opens (`window = \"fullscreen\"`, A-80); the settings of a PC count more.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

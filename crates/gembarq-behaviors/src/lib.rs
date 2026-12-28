@@ -113,6 +113,17 @@ pub struct CornerDescriptor {
     pub radius: u32,
 }
 
+/// One answer for `window = "…"` in the app header: how the app's window opens (A-80).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct WindowDescriptor {
+    /// Name written in the app file.
+    pub id: String,
+    /// Name Studio shows.
+    pub label: String,
+    /// One line on what it does.
+    pub doc: String,
+}
+
 /// Whether `text` is a colour as authors write it: `#rrggbb` (A-70).
 #[must_use]
 pub fn is_color(text: &str) -> bool {
@@ -339,6 +350,7 @@ struct ThemeCatalogFile {
     version: u32,
     tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
     corners: Vec<CornerDescriptor>,
+    windows: Vec<WindowDescriptor>,
     themes: Vec<ThemeDescriptor>,
 }
 
@@ -415,6 +427,8 @@ pub struct DescriptorCatalog {
     pub tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
     /// How round corners can be (A-70).
     pub corners: Vec<CornerDescriptor>,
+    /// How the window of an app can open (A-80).
+    pub windows: Vec<WindowDescriptor>,
     /// Built-in drawings, in the order Studio shows them (A-70).
     pub icons: Vec<IconDescriptor>,
 }
@@ -431,6 +445,7 @@ pub struct DescriptorRegistry {
     themes: Vec<ThemeDescriptor>,
     tones: BTreeMap<ThemeScheme, BTreeMap<String, ToneColors>>,
     corners: Vec<CornerDescriptor>,
+    windows: Vec<WindowDescriptor>,
     icons: Vec<IconDescriptor>,
 }
 
@@ -479,6 +494,7 @@ impl DescriptorRegistry {
             themes: looks.themes,
             tones: looks.tones,
             corners: looks.corners,
+            windows: looks.windows,
             icons: serde_json::from_str::<IconCatalogFile>(RAW_ICONS)
                 .expect("valid embedded icons.json")
                 .icons,
@@ -545,6 +561,7 @@ impl DescriptorRegistry {
             themes: self.themes.clone(),
             tones: self.tones.clone(),
             corners: self.corners.clone(),
+            windows: self.windows.clone(),
             icons: self.icons.clone(),
         }
     }
@@ -565,6 +582,12 @@ impl DescriptorRegistry {
     #[must_use]
     pub fn icons(&self) -> &[IconDescriptor] {
         &self.icons
+    }
+
+    /// How the window of an app can open (A-80).
+    #[must_use]
+    pub fn windows(&self) -> &[WindowDescriptor] {
+        &self.windows
     }
 
     /// How round corners can be (A-70).

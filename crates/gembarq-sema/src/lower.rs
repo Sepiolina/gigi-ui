@@ -136,21 +136,17 @@ impl Lowerer {
                             }
                         }
                         "corners" => {
-                            if let Expr::String(s) = val {
-                                let id = unquote_plain(&s);
-                                let known = self.registry.corners();
-                                if known.iter().any(|c| c.id == id) {
-                                    self.hir.corners = Some(id);
-                                } else {
-                                    let known: Vec<String> =
-                                        known.iter().map(|c| format!("\"{}\"", c.id)).collect();
-                                    self.wrong_look(
-                                        "corners",
-                                        &id,
-                                        s.syntax().text_range(),
-                                        format!("Use one of {}.", known.join(", ")),
-                                    );
-                                }
+                            let known = self.registry.corners().iter().map(|c| c.id.clone());
+                            let known: Vec<String> = known.collect();
+                            if let Some(id) = self.known_look("corners", val, &known) {
+                                self.hir.corners = Some(id);
+                            }
+                        }
+                        "window" => {
+                            let known = self.registry.windows().iter().map(|w| w.id.clone());
+                            let known: Vec<String> = known.collect();
+                            if let Some(id) = self.known_look("window", val, &known) {
+                                self.hir.window = Some(id);
                             }
                         }
                         "language" => {
@@ -329,6 +325,19 @@ impl Lowerer {
 
         // 3. "Did you mean …?" on unknown names (A-36).
         self.suggest_names(&file.syntax().to_string());
+    }
+
+    /// A header setting that takes one of a few words, such as `corners = "soft"`.
+    fn known_look(&mut self, name: &str, value: Expr, known: &[String]) -> Option<String> {
+        let Expr::String(s) = value else { return None };
+        let id = unquote_plain(&s);
+        if known.contains(&id) {
+            return Some(id);
+        }
+        let known: Vec<String> = known.iter().map(|k| format!("\"{k}\"")).collect();
+        let help = format!("Use one of {}.", known.join(", "));
+        self.wrong_look(name, &id, s.syntax().text_range(), help);
+        None
     }
 
     /// Warns about a main colour or corners that the app cannot use (`W2054`, A-70); it keeps

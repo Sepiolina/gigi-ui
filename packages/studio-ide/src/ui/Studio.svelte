@@ -299,6 +299,8 @@
   });
   let win = $state.raw<WindowState>(UNKNOWN_WINDOW);
   $effect(() => frame?.watch((s) => (win = s)));
+  /** Also on the whole screen: the button there leads out of it (A-80). */
+  const hasFrame = $derived(frame !== undefined && win !== UNKNOWN_WINDOW);
   function overTopBar(e: MouseEvent): boolean {
     const t = e.target as Element;
     return t.closest(".topbar") !== null || (t.classList.contains("modal-backdrop") && e.clientY < 48);
@@ -1518,6 +1520,12 @@
       helpOpen = !helpOpen;
       return;
     }
+    // The whole screen without borders (A-80); a browser does this by itself.
+    if (e.key === "F11" && frame && !mod && !e.altKey && !e.shiftKey) {
+      e.preventDefault();
+      if (!e.repeat) frame.setFullscreen(!win.fullscreen);
+      return;
+    }
     if (store && !mod && !e.altKey && !e.shiftKey && ["F5", "F6", "F7", "F8"].includes(e.key)) {
       // Also keeps the browser from loading Studio again (F5).
       e.preventDefault();
@@ -1614,7 +1622,7 @@
 <div
   class="studio"
   class:has-doc={store !== null}
-  class:framed={frame && !win.fullscreen}
+  class:framed={hasFrame}
   class:away={frame && !win.focused}
   class:edged={frame?.edge === "page" && !win.maximized && !win.fullscreen}
   use:tips
@@ -1668,6 +1676,7 @@
     onViewMode={setViewMode}
     onTheme={setTheme}
     onAccent={setAccent}
+    onStudioSize={host.studioSize?.bind(host)}
     onGuide={startGuide}
     onSigning={() => openSigning()}
     onShortcuts={() => (shortcutsOpen = true)}
@@ -2231,7 +2240,7 @@
   {#if menuOpen}
     <ContextMenu menu={menuOpen} onClose={() => (menuOpen = null)} />
   {/if}
-  {#if frame && !win.fullscreen}
+  {#if frame && hasFrame}
     <div class="frame-buttons"><WindowButtons {frame} state={win} /></div>
   {/if}
 </div>

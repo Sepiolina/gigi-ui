@@ -17,6 +17,8 @@ export interface WindowFrame {
   readonly edge: "system" | "page";
   minimize(): void;
   toggleMaximize(): void;
+  /** Fills the whole screen without borders, or goes back to the window (A-80). */
+  setFullscreen(on: boolean): void;
   /** Asks the window to close; the shell may still ask about unsaved changes. */
   close(): void;
   /** Moves the window with the pointer until the button is released. */
@@ -29,6 +31,7 @@ export interface WindowFrame {
 export interface TauriWindowLike {
   minimize(): Promise<void>;
   toggleMaximize(): Promise<void>;
+  setFullscreen(on: boolean): Promise<void>;
   close(): Promise<void>;
   startDragging(): Promise<void>;
   isMaximized(): Promise<boolean>;
@@ -59,6 +62,10 @@ export class TauriWindowFrame implements WindowFrame {
 
   toggleMaximize(): void {
     this.win.toggleMaximize().catch(() => undefined);
+  }
+
+  setFullscreen(on: boolean): void {
+    this.win.setFullscreen(on).catch(() => undefined);
   }
 
   close(): void {

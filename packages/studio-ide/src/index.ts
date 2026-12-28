@@ -85,6 +85,7 @@ export {
   type AssetFile,
   type StudioFile,
   type StudioHost,
+  type StudioSize,
   type StudioUpdates,
   type UpdateFailure,
   type UpdateOffer,

@@ -8,6 +8,7 @@ function fakeWindow() {
   const win: TauriWindowLike = {
     minimize: vi.fn(async () => undefined),
     toggleMaximize: vi.fn(async () => void (state.maximized = !state.maximized)),
+    setFullscreen: vi.fn(async (on: boolean) => void (state.fullscreen = on)),
     close: vi.fn(async () => Promise.reject(new Error("gone"))),
     startDragging: vi.fn(async () => undefined),
     isMaximized: async () => state.maximized,
@@ -48,8 +49,10 @@ describe("TauriWindowFrame (A-55)", () => {
     frame.minimize();
     frame.toggleMaximize();
     frame.startDrag();
+    frame.setFullscreen(true);
     frame.close();
     await settle();
     for (const f of [win.minimize, win.toggleMaximize, win.startDragging, win.close]) expect(f).toHaveBeenCalledTimes(1);
+    expect(win.setFullscreen).toHaveBeenCalledWith(true);
   });
 });

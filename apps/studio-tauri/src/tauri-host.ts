@@ -16,6 +16,7 @@ import type {
   SigningKey,
   StudioFile,
   StudioHost,
+  StudioSize,
   TestServer,
   TestServerInput,
   StudioUpdates,
@@ -44,6 +45,10 @@ export class TauriStudioHost implements StudioHost {
     install: () => invoke<void>(cmd("update_install")),
     openPage: () => invoke<void>(cmd("update_page")),
   };
+
+  studioSize(percent?: number): Promise<StudioSize> {
+    return invoke<StudioSize>(cmd("studio_size"), { percent: percent ?? null });
+  }
 
   /** Through the `helper_chat` command, which only reaches servers on this computer (A-36). */
   async chat(req: ChatRequest): Promise<string> {
@@ -86,11 +91,12 @@ export class TauriStudioHost implements StudioHost {
       if (open) req.onClosed();
       open = false;
     };
-    const { id, title, width, height, onTop } = req;
-    await invoke<void>(cmd("play_open"), { req: { id, title, width, height, onTop }, onClosed });
+    const { id, title, width, height, onTop, fullscreen = false } = req;
+    await invoke<void>(cmd("play_open"), { req: { id, title, width, height, onTop, fullscreen }, onClosed });
     return {
       focus: () => void invoke(cmd("play_focus"), { id }),
       resize: (w, h) => void invoke(cmd("play_resize"), { id, width: w, height: h }),
+      fullscreen: () => void invoke(cmd("play_fullscreen"), { id, on: null }),
       close: () => {
         open = false;
         void invoke(cmd("play_close"), { id, width, height });

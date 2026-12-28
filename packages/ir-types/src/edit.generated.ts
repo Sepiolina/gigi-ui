@@ -1230,6 +1230,10 @@ export interface AppView {
    * Version source (quoted).
    */
   versionSrc: string;
+  /**
+   * How the app's window opens (`window = "…"`), without quotes (A-80).
+   */
+  window?: string | null;
 }
 /**
  * Behavior instance.

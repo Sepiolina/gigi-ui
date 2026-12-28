@@ -313,6 +313,13 @@
         "versionSrc": {
           "description": "Version source (quoted).",
           "type": "string"
+        },
+        "window": {
+          "description": "How the app's window opens (`window = \"…\"`), without quotes (A-80).",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },

@@ -180,11 +180,23 @@ export interface StudioUpdates {
   openPage(): Promise<void>;
 }
 
+/** See {@link StudioHost.studioSize}. */
+export interface StudioSize {
+  readonly wanted: number;
+  readonly drawn: number;
+}
+
 /** Host services used by the Studio shell. */
 export interface StudioHost {
   readonly kind: "tauri" | "browser" | "memory";
   /** Updates of Studio itself (A-77); only the desktop app has them. */
   readonly updates?: StudioUpdates | undefined;
+  /**
+   * How large Studio itself is drawn, in percent (A-79): sets it to `percent` when one is given.
+   * `drawn` is less than `wanted` while the window is too small for it. Only the desktop app has
+   * this; a browser has its own zoom.
+   */
+  studioSize?(percent?: number): Promise<StudioSize>;
   /** A file to open at start (command line argument, `?file=` in dev mode), if any. */
   initialFile(): Promise<StudioFile | null>;
   /** Shows an Open dialog. `null` if cancelled. */
@@ -346,6 +358,8 @@ export class MemoryStudioHost implements StudioHost {
   readonly chatRequests: ChatRequest[] = [];
   /** Pretend updates (A-77), for tests and demos. */
   updates?: StudioUpdates;
+  /** A pretend size of Studio (A-79), for tests and demos. */
+  studioSize?: (percent?: number) => Promise<StudioSize>;
 
   constructor(
     files: Readonly<Record<string, string>> = {},

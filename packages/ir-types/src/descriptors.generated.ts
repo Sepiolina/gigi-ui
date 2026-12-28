@@ -134,6 +134,15 @@ export interface IconDescriptor {
   readonly words: string;
 }
 
+/** One answer for `window = "…"` in the app header (A-80). */
+export interface WindowDescriptor {
+  readonly id: string;
+  /** Name Studio shows. */
+  readonly label: string;
+  /** One line on what it does. */
+  readonly doc: string;
+}
+
 /** One argument of a function (A-62). */
 export interface FunctionParam {
   readonly name: string;
@@ -170,6 +179,8 @@ export interface DescriptorCatalog {
   readonly tones: Readonly<Record<ThemeScheme, Readonly<Record<string, ToneColors>>>>;
   /** How round corners can be (A-70). */
   readonly corners: readonly CornerDescriptor[];
+  /** How the window of an app can open (A-80). */
+  readonly windows: readonly WindowDescriptor[];
   /** Built-in drawings, in the order Studio shows them (A-70). */
   readonly icons: readonly IconDescriptor[];
 }
@@ -4078,6 +4089,23 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     {
       "id": "round",
       "radius": 18
+    }
+  ],
+  "windows": [
+    {
+      "id": "window",
+      "label": "A window",
+      "doc": "Opens in a window with a title bar, at the size of the PC's settings."
+    },
+    {
+      "id": "maximized",
+      "label": "Fills the screen",
+      "doc": "The title bar and the taskbar stay in reach."
+    },
+    {
+      "id": "fullscreen",
+      "label": "Full screen",
+      "doc": "The whole screen, without a title bar, borders or the taskbar. F11 leaves it."
     }
   ],
   "icons": [

@@ -1397,6 +1397,10 @@ export interface IrAppMeta {
    * Application semantic version string.
    */
   version: string;
+  /**
+   * How the app's window opens (`window = "fullscreen"`, A-80); the settings of a PC count more.
+   */
+  window?: string | null;
 }
 /**
  * Application-scoped behaviors and event handlers.

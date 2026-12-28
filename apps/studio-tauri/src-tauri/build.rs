@@ -41,6 +41,8 @@ const COMMANDS: &[&str] = &[
     "play_focus",
     "play_resize",
     "play_close",
+    "play_fullscreen",
+    "studio_size",
 ];
 
 fn main() {

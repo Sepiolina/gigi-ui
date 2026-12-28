@@ -132,6 +132,11 @@ export function installInstancerKeyGuards(target: Pick<Document, "addEventListen
   return () => target.removeEventListener("keydown", handler as EventListener, { capture: true });
 }
 
+/** Whether an app has this key as a hotkey, so that it is the app's and not the window's. */
+export function usesKey(ir: IrApp, key: string): boolean {
+  return JSON.stringify([ir.app_scope, ir.stations]).includes(`"variant":"${key}"`);
+}
+
 /** Routes an OS drop (physical pixels) to the `FileDropZone` under the cursor. */
 export function routeOsDrop(
   registry: Pick<FileDropZoneRegistry, "dispatchOsDrop">,

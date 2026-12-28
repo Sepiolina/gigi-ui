@@ -60,6 +60,8 @@ pub struct HirApp {
     pub color: Option<String>,
     /// How round corners are, in place of the theme's (A-70).
     pub corners: Option<String>,
+    /// How the app's window opens: `window`, `maximized` or `fullscreen` (A-80).
+    pub window: Option<String>,
     /// Language the texts of the app are written in (`language = "th"`, A-68).
     pub language: Option<String>,
     /// Translations (`language th { … }`, A-68).
@@ -123,6 +125,7 @@ impl HirApp {
             theme: None,
             color: None,
             corners: None,
+            window: None,
             language: None,
             languages: Vec::new(),
             start_station: None,

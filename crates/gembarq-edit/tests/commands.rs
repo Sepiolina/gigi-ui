@@ -1403,6 +1403,10 @@ fn set_prop_writes_the_apps_own_color_and_corners() {
     let app = set("corners", Some("\"round\""));
     assert_eq!(app.color.as_deref(), Some("#e4002b"));
     assert_eq!(app.corners.as_deref(), Some("round"));
+    // And how its window opens (A-80).
+    let app = set("window", Some("\"fullscreen\""));
+    assert_eq!(app.window.as_deref(), Some("fullscreen"));
+    set("window", None);
     set("color", None);
     set("corners", None);
     assert_eq!(e.text(URI).unwrap(), start);

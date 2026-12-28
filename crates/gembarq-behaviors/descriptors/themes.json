@@ -29,6 +29,11 @@
     { "id": "soft", "radius": 8 },
     { "id": "round", "radius": 18 }
   ],
+  "windows": [
+    { "id": "window", "label": "A window", "doc": "Opens in a window with a title bar, at the size of the PC's settings." },
+    { "id": "maximized", "label": "Fills the screen", "doc": "The title bar and the taskbar stay in reach." },
+    { "id": "fullscreen", "label": "Full screen", "doc": "The whole screen, without a title bar, borders or the taskbar. F11 leaves it." }
+  ],
   "themes": [
     {
       "id": "industrial-dark", "label": "Steel dark", "scheme": "dark", "style": "standard", "radius": 6,

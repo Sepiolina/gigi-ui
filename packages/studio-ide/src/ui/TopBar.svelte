@@ -11,6 +11,7 @@
   import type { RecentFile } from "./prefs.js";
   import PlayControls, { type PlayChoices } from "./PlayControls.svelte";
   import type { PlayState } from "./PreviewPane.svelte";
+  import type { StudioSize } from "../host.js";
   import AppearanceMenu from "./AppearanceMenu.svelte";
   import type { Accent, Theme, ThemePref } from "./theme.js";
 
@@ -65,6 +66,8 @@
     onViewMode: (mode: ViewMode) => void;
     onTheme: (t: ThemePref) => void;
     onAccent: (a: Accent) => void;
+    /** How large Studio is drawn (A-79). */
+    onStudioSize?: ((percent?: number) => Promise<StudioSize>) | undefined;
     onGuide: (id: string) => void;
     onSigning: () => void;
     onShortcuts: () => void;
@@ -126,6 +129,7 @@
     onViewMode,
     onTheme,
     onAccent,
+    onStudioSize,
     onGuide,
     onSigning,
     onShortcuts,
@@ -197,7 +201,7 @@
       >
     {/if}
     <HelpMenu {guides} {examples} bind:open={helpOpen} {onGuide} {onSigning} {onShortcuts} {onPattern} {onLogFiles} {onUpdates} {newer} {onExample} {onAbout} />
-    <AppearanceMenu {themePref} {theme} {accent} {onTheme} {onAccent} />
+    <AppearanceMenu {themePref} {theme} {accent} {onTheme} {onAccent} onSize={onStudioSize} />
     {#if hasDoc}
       <button class="btn primary publish-btn" aria-label={tr("Publish…")} onclick={onPublish} title={tr("Build, sign and publish a package")}><Icon name="publish" size={15} /><span class="btn-label">{tr("Publish…")}</span></button>
     {/if}

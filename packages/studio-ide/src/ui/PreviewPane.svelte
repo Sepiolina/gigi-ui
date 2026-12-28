@@ -488,7 +488,7 @@
         simOpen = true;
         return;
       }
-      if (ownWindow && !(await showWindow(next.app.name))) return;
+      if (ownWindow && !(await showWindow(next.app.name, next.app.window === "fullscreen"))) return;
       built = made.from;
       boot(next, parsed.file, version);
     } finally {
@@ -497,7 +497,7 @@
   }
 
   /** Opens the window, or brings the one that is there to the front. */
-  async function showWindow(title: string): Promise<boolean> {
+  async function showWindow(title: string, fullscreen: boolean): Promise<boolean> {
     if (win) {
       win.focus();
       return true;
@@ -516,6 +516,7 @@
         width: playSize.width,
         height: playSize.height,
         onTop: playOnTop,
+        fullscreen,
         // Closing the window stops the app, as closing a game does.
         onClosed: () => {
           if (link !== channel) return;
@@ -734,6 +735,7 @@
       },
       onAsset: async (path) => (await host.readAsset?.(filePath, path)) ?? null,
       onSize: (size) => (winSize = size),
+      onFullscreen: () => win?.fullscreen?.(),
       onFault: (m) => {
         problem = tr("Preview stopped: {1}", m);
         recording = null;

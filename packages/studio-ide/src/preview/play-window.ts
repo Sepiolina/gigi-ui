@@ -10,6 +10,8 @@ export interface PlayWindow {
   /** Brings it to the front. */
   focus(): void;
   resize(width: number, height: number): void;
+  /** Fills the screen with the app, or gives it its window back (desktop only, A-80). */
+  fullscreen?(): void;
   close(): void;
 }
 
@@ -22,6 +24,8 @@ export interface PlayWindowRequest {
   readonly title: string;
   readonly width: number;
   readonly height: number;
+  /** The app fills the screen of its PC, so it does here too (A-80). */
+  readonly fullscreen?: boolean;
   /** Stays in front of Studio (desktop only). */
   readonly onTop: boolean;
   /** The author closed it, or the computer did. Not called after {@link PlayWindow.close}. */
@@ -73,10 +77,11 @@ let last: { readonly asked: string; readonly x: number; readonly y: number; read
 /** Opens the window with the browser's own means. `null` when the browser does not allow it. */
 export const openBrowserPlayWindow: OpenPlayWindow = async (req) => {
   const asked = `${req.width}x${req.height}`;
-  const at = last?.asked === asked ? last : null;
+  // A page may not fill the screen by itself; the largest window there is comes close.
+  const at = !req.fullscreen && last?.asked === asked ? last : null;
   const room = window.screen;
-  const width = Math.min(at?.width ?? req.width, room.availWidth);
-  const height = Math.min(at?.height ?? req.height, room.availHeight);
+  const width = Math.min(at?.width ?? (req.fullscreen ? Infinity : req.width), room.availWidth);
+  const height = Math.min(at?.height ?? (req.fullscreen ? Infinity : req.height), room.availHeight);
   const left = at?.x ?? Math.max(0, Math.round((room.availWidth - width) / 2));
   const top = at?.y ?? Math.max(0, Math.round((room.availHeight - height) / 2));
   const w = window.open(req.url, `gembarq-play-${req.id}`, `popup,width=${width},height=${height},left=${left},top=${top}`);

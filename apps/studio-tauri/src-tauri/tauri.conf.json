@@ -18,8 +18,8 @@
         "title": "Gembarq Studio",
         "width": 1440,
         "height": 900,
-        "minWidth": 1024,
-        "minHeight": 640,
+        "minWidth": 640,
+        "minHeight": 400,
         "decorations": false,
         "dragDropEnabled": false
       }

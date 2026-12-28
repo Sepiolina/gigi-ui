@@ -36,6 +36,18 @@ export const CORNERS: readonly { readonly id: string; readonly label: string; re
   },
 }));
 
+/** How the window of an app opens on the client PC (A-80). */
+export const WINDOWS: readonly { readonly id: string; readonly label: string; readonly doc: string }[] = BUILTIN_DESCRIPTORS.windows.map((w) => ({
+  id: w.id,
+  get label() {
+    return tr(w.label);
+  },
+  get doc() {
+    return tr(w.doc);
+  },
+}));
+listTexts(BUILTIN_DESCRIPTORS.windows.flatMap((w) => [w.label, w.doc]));
+
 const icons = BUILTIN_DESCRIPTORS.icons;
 const capital = (name: string): string => name.charAt(0).toUpperCase() + name.slice(1);
 listTexts(icons.map((i) => capital(i.name)));
