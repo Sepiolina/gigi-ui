@@ -1,0 +1,195 @@
+/// Batch record: the operator locks the batch once, then scans and saves one unit after the other.
+/// The server says whether a unit may be saved, and this PC keeps a report of it too.
+app "Batch record" version "0.1.0" start Record {
+  window = "fullscreen"
+}
+
+config {
+  mes_url: String = "http://mes.local"
+}
+
+/// Everything about one unit. `error_message` is empty when the unit may be saved here.
+type Serial = { job: String, model: String, error_message: String? }
+type Answer = { message: String? }
+type Entry = { serial: String, job: String, glue_batch: String, opened: String, note: String }
+
+/// One line of the report on this PC.
+type Row = {
+  serial as "Serial No.": String,
+  job as "Job": String,
+  glue_batch as "Glue batch": String,
+  opened as "Opened on": String,
+  note as "Note": String,
+  at as "Saved at": Timestamp,
+}
+
+global {
+  line: String = "Line 1"
+}
+
+api Mes {
+  base_url = config.mes_url
+  timeout = 5s
+
+  GET unit(serial: String, line: String) "/units" -> Serial {
+    ok_when = { field: "error_message", text: "" }
+  }
+  POST save(entry: Entry) "/records" -> Answer { ok_when = { field: "message", text: "saved" } }
+}
+
+station Record {
+  title = "Batch record"
+
+  local {
+    glue_batch: String = ""
+    opened: String = ""
+    serial: String = ""
+    note: String = ""
+    unit: Serial? = none
+    rows: List<Row> = []
+  }
+
+  behaviors {
+    RecordStore store { file: "batch_record", rows: local.rows, show: 50 }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 16) {
+      Heading(text: "Batch record, {global.line}", span: { sm: 9, lg: 10 })
+      Button#choose_line(text: "Line", icon: "settings", wide: true, span: { sm: 3, lg: 2 })
+      StatusBanner#info(text: "Scan a serial number", size: Size.Large, span: 12)
+      LockPanel#batch(title: "Batch", icon: "box", span: { sm: 12, lg: 4 }) {
+        TextInput#glue_in(
+          label: "Glue batch",
+          bind: local.glue_batch,
+          capitals: true,
+          autofocus: true,
+        )
+        TextInput#opened_in(label: "Opened on", bind: local.opened, placeholder: "31/12")
+      }
+      Panel(title: "Unit", icon: "scan", span: { sm: 12, lg: 8 }) {
+        TextInput#serial_in(
+          label: "Serial No.",
+          bind: local.serial,
+          capitals: true,
+          autofocus: true,
+        )
+        Text(
+          text: match local.unit {
+            Some(u) => "Job {u.job}, model {u.model}",
+            None => "No unit yet",
+          },
+        )
+        Flex(gap: 8) {
+          Button#add_note(text: "Note", icon: "edit")
+          Button#save(
+            text: "SAVE",
+            variant: Variant.Primary,
+            icon: "save",
+            size: Size.Large,
+            enabled: local.unit != none,
+            busy: saving.busy,
+          )
+        }
+      }
+      DataTable#report(rows: local.rows, row_key: "serial", fill: true, span: 12) {
+        Column(title: "Serial No.", value: row.serial)
+        Column(title: "Job", value: row.job)
+        Column(title: "Glue batch", value: row.glue_batch)
+        Column(title: "Saved at", value: format_time(row.at, "HH:mm"))
+      }
+      Button#export(text: "Export report…", icon: "download", enabled: store.count > 0, span: 12)
+    }
+    Popup#note_popup(title: "Note for this unit", icon: "edit", size: Size.Small) {
+      TextInput#note_in(label: "Note", bind: local.note)
+      Button#note_done(text: "Done", variant: Variant.Primary, wide: true)
+    }
+  }
+
+  events {
+    on choose_line.click {
+      match await alert.choose(
+        "Line",
+        "Which line is this PC at?",
+        ["Line 1", "Line 2", "Line 3"],
+        global.line
+      ) {
+        Some(line) => set global.line = line
+        None => stop
+      }
+    }
+
+    on add_note.click {
+      note_popup.open()
+    }
+
+    on note_done.click {
+      note_popup.close()
+    }
+
+    // Another serial: what the server said about the last one no longer counts.
+    on change local.serial {
+      reset local.unit
+    }
+
+    on serial_in.submit(serial) as checking cancel_previous when serial != "" {
+      info.info("Checking {serial}…")
+      match await Mes.unit(serial, global.line) {
+        Ok(unit) => {
+          set local.unit = unit
+          info.ok("{serial} is good. Press SAVE")
+          save.focus()
+        }
+        Err(e) => info.fail("{serial} cannot be saved: {e.message}")
+      }
+    }
+
+    on save.click as saving drop_if_busy when local.unit is Some(unit) {
+      batch.lock()
+      when batch.missing is Some(name) {
+        info.warn("Fill in {name} first")
+        stop
+      }
+      let before = await store.find("serial", local.serial)
+      when before is Some(old) {
+        match await alert.ask(
+          "Save it again?",
+          "{old.serial} is in the report already.",
+          ["Save again", "Cancel"]
+        ) {
+          "Save again" => log.info("Saved again")
+          "Cancel" => stop
+        }
+      }
+      let entry = {
+        serial: local.serial,
+        job: unit.job,
+        glue_batch: local.glue_batch,
+        opened: local.opened,
+        note: local.note,
+      }
+      match await Mes.save(entry) {
+        Ok(_) => info.ok("{local.serial} is saved. Scan the next one")
+        Err(e) => {
+          info.fail("{local.serial} is not saved: {e.message}")
+          stop
+        }
+      }
+      await store.add({
+        serial: entry.serial,
+        job: entry.job,
+        glue_batch: entry.glue_batch,
+        opened: entry.opened,
+        note: entry.note,
+        at: now(),
+      })
+      reset local.serial
+      reset local.note
+      serial_in.focus()
+    }
+
+    on export.click drop_if_busy {
+      await store.export("Batch record.csv")
+    }
+  }
+}

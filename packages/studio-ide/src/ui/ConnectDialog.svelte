@@ -154,6 +154,8 @@
     const src = request.answer.src;
     return { typeSrc: src, decls: [], notes: [], fields: knownTypes(view).get(/^(?:List<)?(\w+)/.exec(src)?.[1] ?? "") ?? [] };
   });
+  /** The texts of the answer, one of which can say whether it worked. */
+  const textFields = $derived((answer && !answer.typeSrc.startsWith("List<") ? answer.fields : []).filter((f) => /^String\??$/.test(f.ty)).map((f) => f.name));
   const thens = $derived(thenChoices(answer, !!sheet?.locals));
   let thenId = $state<string | null>(null);
   const then = $derived((thens.find((t) => t.id === thenId) ?? thens[0]!).then);
@@ -580,6 +582,24 @@
                 <label><input type="checkbox" checked={request.leaveOut} onchange={(e) => { request.leaveOut = e.currentTarget.checked; chosen = true; }} /> {tr("Leave out empty fields")}</label>
                 <HelpTip topic={tr("leaving out empty fields")} text={tr("A field without a value is not sent at all. Most servers then keep what they have. Without this, the app sends null, which many servers read as “clear it”.")} />
               </div>
+            {/if}
+            {#if textFields.length > 0 || request.okWhen}
+              <div class="with-help">
+                <label><input type="checkbox" checked={request.okWhen !== null} onchange={(e) => (request.okWhen = e.currentTarget.checked ? { field: textFields.at(-1)!, text: "" } : null)} /> {tr("The answer says in words whether it worked")}</label>
+                <HelpTip topic={tr("answers in words")} text={tr("Some servers answer even when they refuse, and write the reason in a text of the answer. Name that text and what it says when all went well: any other words then count as a problem, and the operator can read them.")} />
+              </div>
+              {#if request.okWhen}
+                <label>
+                  {tr("Which text")}
+                  <select value={request.okWhen.field} onchange={(e) => (request.okWhen!.field = e.currentTarget.value)}>
+                    {#each new Set([...textFields, request.okWhen.field]) as f (f)}<option value={f}>{f}</option>{/each}
+                  </select>
+                </label>
+                <label>
+                  {tr("What it says when it worked (can stay empty)")}
+                  <input bind:value={request.okWhen.text} spellcheck="false" />
+                </label>
+              {/if}
             {/if}
             {#if request.method === "POST" || request.method === "PATCH"}
               <div class="with-help">

@@ -33,6 +33,8 @@ export interface EvalEnv {
   readBinder(name: string): RuntimeValue;
   readRow(): RuntimeValue;
   readBehaviorExpr(scope: IrBehaviorScope, behavior: number, prop: string): RuntimeValue;
+  /** `lot.locked`: something a widget of the open screen tells (A-82). */
+  readWidgetExpr(widget: number, prop: string): RuntimeValue;
   readLabelBusy(scope: IrScopeRef, handler: number): boolean;
   /**
    * Set for what is shown on the screen: a part of a text that cannot be worked out, such as a
@@ -107,6 +109,8 @@ export function evalExpr(expr: IrExpr, env: EvalEnv): RuntimeValue {
       return expr.widget;
     case "behavior_expr":
       return env.readBehaviorExpr(expr.scope, expr.behavior, expr.prop);
+    case "widget_expr":
+      return env.readWidgetExpr(expr.widget, expr.prop);
     case "label_busy":
       return env.readLabelBusy(expr.scope, expr.handler);
     case "field": {
@@ -228,6 +232,7 @@ export function extendEvalEnv(
     readRow: () => parent.readRow(),
     ...(parent.onDisplayFault ? { onDisplayFault: (f: unknown) => parent.onDisplayFault?.(f) } : {}),
     readBehaviorExpr: (scope, behavior, prop) => parent.readBehaviorExpr(scope, behavior, prop),
+    readWidgetExpr: (widget, prop) => parent.readWidgetExpr(widget, prop),
     readLabelBusy: (scope, handler) => parent.readLabelBusy(scope, handler),
   };
 }

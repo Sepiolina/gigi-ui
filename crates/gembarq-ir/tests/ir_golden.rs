@@ -386,3 +386,34 @@ fn translations_ask_for_the_languages_capability() {
         insta::assert_snapshot!("count_boxes", doc);
     });
 }
+
+/// A-81, A-82: popups and the parts of a record station. An Instancer that does not know them
+/// refuses the app.
+#[test]
+fn a_record_station_asks_for_popups_and_blocks() {
+    let (ir, _canonical, digest) = compile_example("examples/batch_record.gembarq");
+    for cap in ["blocks", "popup"] {
+        assert!(
+            ir.requires.host_capabilities.iter().any(|c| c == cap),
+            "{cap}"
+        );
+    }
+    let ok_when = ir.apis[0].endpoints[1].ok_when.as_ref().unwrap();
+    assert_eq!(
+        (ok_when.field.as_str(), ok_when.text.as_str()),
+        ("message", "saved")
+    );
+    let (old, _, _) = compile_example("examples/torque_log.gembarq");
+    assert!(
+        !old.requires
+            .host_capabilities
+            .iter()
+            .any(|c| c == "blocks" || c == "popup")
+    );
+    let pretty = serde_json::to_string_pretty(&ir).unwrap();
+    // Golden IR consumed by the TypeScript runtime tests (`screen-parts.test.ts`).
+    let doc = format!("digest: {digest}\n\n{pretty}\n");
+    snapshot_settings().bind(|| {
+        insta::assert_snapshot!("batch_record", doc);
+    });
+}

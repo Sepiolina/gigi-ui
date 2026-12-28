@@ -187,6 +187,10 @@ export interface WidgetDescriptor {
   readonly noun?: NounDescriptor;
   /** What the Instancer must be able to do for this widget (A-56). */
   readonly host_capabilities?: readonly string[];
+  /** What events can do with it (\`info.fail("…")\`, A-82). */
+  readonly actions?: Readonly<Record<string, ActionDescriptor>>;
+  /** What events and settings can read of it (\`lot.locked\`, A-82). */
+  readonly expressions?: Readonly<Record<string, ExprDescriptor>>;
 }
 
 export type ThemeScheme = "dark" | "light";

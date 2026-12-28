@@ -1,0 +1,169 @@
+/**
+ * Popups, locked values, banners and lists to choose from, drawn (A-81, A-82). Their rules are
+ * tested in `runtime-core`.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/svelte";
+import "@testing-library/jest-dom/vitest";
+import { FakeHost } from "@gembarq/host-bridge";
+import type { IrApp } from "@gembarq/ir-types";
+import { GembarqRuntime } from "@gembarq/runtime-core";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import GembarqApp from "./components/GembarqApp.svelte";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
+const golden = fs.readFileSync(path.join(root, "tests/fixtures/ir/batch_record.snap"), "utf8");
+const example = (): IrApp => JSON.parse(golden.slice(golden.indexOf("\n{") + 1)) as IrApp;
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function start(designMode = false, change: (ir: IrApp) => void = () => undefined) {
+  const ir = example();
+  change(ir);
+  const host = new FakeHost();
+  const runtime = new GembarqRuntime({ ir, host });
+  runtime.start();
+  const { container } = render(GembarqApp, { runtime, designMode });
+  return { host, runtime, container, main: container.querySelector("main")! };
+}
+
+const field = (label: string) => screen.getByLabelText<HTMLInputElement>(label);
+const type = (label: string, value: string) => fireEvent.input(field(label), { target: { value } });
+const enter = (el: Element) => fireEvent.keyDown(el, { key: "Enter" });
+
+it("lets the next scan take the place of the text that is there", async () => {
+  start();
+  await type("Serial No.", "sn-1");
+  await enter(field("Serial No."));
+  const el = field("Serial No.");
+  expect([el.selectionStart, el.selectionEnd]).toEqual([0, 4]);
+});
+
+describe("a LockPanel", () => {
+  it("moves the cursor on at once, greys the fields, and says what is missing", async () => {
+    start();
+    await waitFor(() => expect(field("Glue batch")).toHaveFocus());
+    await fireEvent.click(screen.getByRole("button", { name: "Lock values" }));
+    expect(screen.getByRole("alert")).toHaveTextContent("Fill in “Glue batch” first.");
+
+    await type("Glue batch", "gl-7 ");
+    // What is typed stays as it is while it means the same.
+    expect(field("Glue batch").value).toBe("gl-7 ");
+    await fireEvent.blur(field("Glue batch"));
+    expect(field("Glue batch").value).toBe("GL-7");
+    expect(screen.queryByRole("alert")).toBeNull();
+    await enter(field("Glue batch"));
+    expect(field("Opened on")).toHaveFocus();
+    await type("Opened on", "31/12");
+    await enter(field("Opened on"));
+    const button = screen.getByRole("button", { name: "Lock values" });
+    expect(button).toHaveFocus();
+
+    await fireEvent.click(button);
+    expect(field("Glue batch")).toBeDisabled();
+    expect(field("Serial No.")).toHaveFocus();
+    const change = screen.getByRole("button", { name: "Change" });
+    expect(change).toBeEnabled();
+    await fireEvent.click(change);
+    expect(field("Glue batch")).toBeEnabled();
+    expect(field("Glue batch")).toHaveFocus();
+  });
+});
+
+describe("a banner", () => {
+  it("shows what an event says, with its colour, instead of its own words", async () => {
+    const { host, container } = start();
+    const banner = container.querySelector<HTMLElement>(".gembarq-banner")!;
+    expect(banner).toHaveTextContent("Scan a serial number");
+    await type("Serial No.", "sn-1");
+    await enter(field("Serial No."));
+    expect(banner).toHaveTextContent("Checking SN-1…");
+    host.resolveHttp(host.getPendingHttp()[0]!.spec.reqId, 200, { job: "", model: "", error_message: "Wrong station" });
+    await waitFor(() => expect(banner).toHaveTextContent("SN-1 cannot be saved: Wrong station"));
+    expect(banner).toHaveAttribute("data-tone", "danger");
+    expect(banner.querySelector("[data-icon=cross]")).not.toBeNull();
+  });
+});
+
+describe("a Popup", () => {
+  it("stands in front of the screen, takes the cursor, and closes with × or Escape", async () => {
+    const { runtime, main } = start();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    const open = screen.getByRole("button", { name: "Note" });
+    open.focus();
+    await fireEvent.click(open);
+    const popup = screen.getByRole("dialog", { name: "Note for this unit" });
+    expect(main).toHaveAttribute("inert");
+    expect(within(popup).getByLabelText("Note")).toHaveFocus();
+    await fireEvent.click(within(popup).getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(main).not.toHaveAttribute("inert");
+    await waitFor(() => expect(open).toHaveFocus());
+
+    await fireEvent.click(open);
+    await fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    expect(runtime.popups).toEqual([]);
+  });
+
+  it("has no × when the app closes it", async () => {
+    const { runtime } = start(false, (ir) => {
+      ir.stations[0]!.layout[1]!.props["closable"] = { op: "bool", value: false };
+    });
+    await fireEvent.click(screen.getByRole("button", { name: "Note" }));
+    const popup = screen.getByRole("dialog");
+    expect(within(popup).queryByRole("button", { name: "Close" })).toBeNull();
+    await fireEvent.keyDown(popup, { key: "Escape" });
+    expect(runtime.popups).toHaveLength(1);
+    await fireEvent.click(within(popup).getByRole("button", { name: "Done" }));
+    expect(runtime.popups).toEqual([]);
+  });
+
+  it("is a box below the screen while it is designed", () => {
+    const { container } = start(true);
+    expect(container.querySelector("main [data-widget-name=note_popup] [data-inline]")).toHaveTextContent("Note for this unit");
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("a list to choose from", () => {
+  const many = (ir: IrApp): void => {
+    const text = JSON.stringify(ir).replace(/\{"op":"string","value":"Line 2"\}/, Array.from({ length: 9 }, (_, i) => `{"op":"string","value":"Cell ${i}"}`).join(","));
+    Object.assign(ir, JSON.parse(text));
+  };
+
+  it("marks what is chosen now, and gives the pick to the app", async () => {
+    const { runtime } = start();
+    await fireEvent.click(screen.getByRole("button", { name: "Line" }));
+    const popup = screen.getByRole("alertdialog");
+    expect(within(popup).getByRole("button", { name: "Line 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(within(popup).queryByRole("textbox")).toBeNull();
+    const pick = within(popup).getByRole("button", { name: "Line 3" });
+    await waitFor(() => expect(pick).toBeEnabled());
+    await fireEvent.click(pick);
+    await waitFor(() => expect(runtime.getGlobal("line")).toBe("Line 3"));
+
+    await fireEvent.click(screen.getByRole("button", { name: "Line" }));
+    await fireEvent.keyDown(screen.getByRole("alertdialog"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(runtime.getGlobal("line")).toBe("Line 3");
+  });
+
+  it("looks for one in a long list, and Enter takes what is left", async () => {
+    const { runtime } = start(false, many);
+    await fireEvent.click(screen.getByRole("button", { name: "Line" }));
+    const popup = screen.getByRole("alertdialog");
+    await waitFor(() => expect(within(popup).getByRole("button", { name: "Cell 7" })).toBeEnabled());
+    const find = within(popup).getByLabelText("Search");
+    await fireEvent.input(find, { target: { value: "nothing" } });
+    expect(popup).toHaveTextContent("No choice fits.");
+    await fireEvent.input(find, { target: { value: "cell 7" } });
+    expect(within(popup).queryByRole("button", { name: "Cell 6" })).toBeNull();
+    await enter(find);
+    await waitFor(() => expect(runtime.getGlobal("line")).toBe("Cell 7"));
+  });
+});

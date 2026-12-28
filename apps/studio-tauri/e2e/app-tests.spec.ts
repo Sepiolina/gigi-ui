@@ -93,7 +93,7 @@ test("records a test: steps, a check, a name, and it passes", async ({ page }) =
 });
 
 test("the tests of every example app pass in Studio", async ({ page }) => {
-  for (const name of ["mes_station_rest", "guided_entry", "packing_alerts", "tool_batch_processor", "log_files", "report_reader", "torque_log"]) {
+  for (const name of ["mes_station_rest", "guided_entry", "packing_alerts", "tool_batch_processor", "log_files", "report_reader", "torque_log", "batch_record"]) {
     await openTests(page, name);
     await panel(page).getByRole("button", { name: "Run all tests" }).click();
     await expect(panel(page).getByText(/^(All \d+|It) passed$/), name).toBeVisible();

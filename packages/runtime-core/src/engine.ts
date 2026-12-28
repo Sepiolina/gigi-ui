@@ -49,6 +49,7 @@ import { AppLanguages } from "./languages.js";
 import { RuntimeLogger, type LogLevels } from "./logger.js";
 import type { OutsideInput } from "./operator.js";
 import { patternOf } from "./pattern.js";
+import { ScreenParts, type BannerMessage, type LockPanelView } from "./screen-parts.js";
 import { linkSignal } from "./signal.js";
 import { formatTraceValue, TraceLog } from "./trace.js";
 import {
@@ -62,7 +63,9 @@ import {
   isRecordValue,
   makeErr,
   makeOk,
+  isTaggedValue,
   makeTagged,
+  readTaggedField,
   RuntimeFault,
   sameShape,
   type RuntimeValue,
@@ -110,6 +113,9 @@ export interface RuntimeOptions {
   readonly resume?: RuntimeResume;
 }
 
+/** Triggers of a widget that tell what happened to it, not what the operator did. */
+const PART_EVENTS: ReadonlySet<string> = new Set(["shown", "closed", "locked", "unlocked"]);
+
 /** What {@link GembarqRuntime.snapshotState} keeps across an edit (A-41). */
 export interface RuntimeResume {
   /** The screen that was open, by name. */
@@ -118,7 +124,13 @@ export interface RuntimeResume {
   readonly language?: string;
   readonly globals: Readonly<Record<string, RuntimeValue>>;
   readonly locals: Readonly<Record<string, RuntimeValue>>;
+  /** Locked values of every screen, and the popups that were open (A-81, A-82). */
+  readonly locked?: KeptLocks;
+  readonly popups?: readonly string[];
 }
+
+/** By screen and `LockPanel`, the `local` fields it holds while it is locked. */
+type KeptLocks = Readonly<Record<string, Readonly<Record<string, RuntimeValue>>>>;
 
 /** What {@link GembarqRuntime.runHandler} did (A-41). */
 export type RunHandlerResult = "started" | "conditions" | "not_here";
@@ -162,6 +174,14 @@ export class GembarqRuntime {
 
   /** Pending request to move keyboard focus to a widget of the active station (A-31). */
   private focusRequest: { readonly widget: number; readonly epoch: number } | null = null;
+
+  /** How often a focus was asked for, so that Enter does not take it from the app again. */
+  private focusAsks = 0;
+  /**
+   * Values in a locked `LockPanel` stay when the operator leaves the screen, until they press
+   * Change (A-82). By `Screen/panel`.
+   */
+  private locked: Record<string, Readonly<Record<string, RuntimeValue>>> = {};
 
   private readonly triggerFifo: TriggerEvent[] = [];
   private drainingFifo = false;
@@ -229,6 +249,7 @@ export class GembarqRuntime {
       locals: [],
       behaviors: new Map(),
       handlerStates: new Map(),
+      parts: null,
     };
     this.appScope = appScope;
 
@@ -245,11 +266,14 @@ export class GembarqRuntime {
     this.instantiateBehaviors(appScope, this.ir.app_scope.behaviors);
     if (resume) {
       // An edit was applied: no start events, and the same screen stays open.
+      this.locked = { ...resume.locked };
       const at = this.ir.stations.findIndex((st) => st.name === resume.station);
       this.trace.record(this.clock.now(), "app:resume", at >= 0 ? (resume.station ?? "") : "start station");
       this.logger.log("screen", "info", "Edits applied", { screen: at >= 0 ? resume.station : null });
-      if (at >= 0) this.enterStation(at, resume.locals);
-      else this.enterStation(this.ir.app.start_station);
+      if (at >= 0) {
+        this.enterStation(at, resume.locals);
+        for (const p of resume.popups ?? []) this.stationScope?.parts?.restorePopup(p);
+      } else this.enterStation(this.ir.app.start_station);
       this.flushUi();
       return;
     }
@@ -330,6 +354,7 @@ export class GembarqRuntime {
   /** Tells {@link onInput} about a trigger that came from outside the app. */
   private noteInput(ev: TriggerEvent): void {
     if (this.inputListeners.size === 0) return;
+    if (ev.kind === "widget" && PART_EVENTS.has(ev.event)) return;
     if (ev.kind === "widget") return this.input({ kind: "widget", widget: ev.widget, event: ev.event, binders: ev.binders });
     const defs = ev.kind === "station_behavior" ? this.ir.stations[ev.stationId]?.behaviors : ev.kind === "app_behavior" ? this.ir.app_scope.behaviors : undefined;
     if (!defs || (ev.kind !== "station_behavior" && ev.kind !== "app_behavior")) return;
@@ -416,12 +441,72 @@ export class GembarqRuntime {
     else this.alerts.holdStop(id);
   }
 
+  /** Reports that the operator closed the list of popup `id` (`choose`) without a pick. */
+  dismissAlert(id: number): void {
+    if (this.alert?.id === id && this.alert.kind === "choose") this.input({ kind: "popup_dismissed" });
+    this.alerts.dismiss(id);
+  }
+
   /** Reports a code typed into popup `id`. `true` when it opened it. */
   tryAlertCode(id: number, code: string): boolean {
     if (this.alert?.id === id && code.trim() !== "") this.input({ kind: "popup_code", code });
     const ok = this.alerts.tryCode(id, code);
     if (!ok && code.trim() !== "") this.logger.log("event", "warn", "A wrong code was typed into an alert", {});
     return ok;
+  }
+
+  // ---- Popups of the screen, locked values, banners (A-81, A-82) ----
+
+  /** The open `Popup` widgets, the one in front last. */
+  get popups(): readonly IrWidget[] {
+    return this.stationScope?.parts?.popups ?? [];
+  }
+
+  /** The operator closed `Popup` `id`. */
+  dismissPopup(id: number): void {
+    if (this.alert || !this.popups.some((w) => w.id === id)) return;
+    this.input({ kind: "widget", widget: id, event: "dismiss", binders: [] });
+    this.stationScope?.parts?.dismiss(id);
+  }
+
+  /** What an event says in banner `id`, or `null` while it shows its own text. */
+  bannerMessage(id: number): BannerMessage | null {
+    return this.stationScope?.parts?.banner(id) ?? null;
+  }
+
+  /** How `LockPanel` `id` stands. */
+  lockPanel(id: number): LockPanelView | null {
+    return this.stationScope?.parts?.panel(id) ?? null;
+  }
+
+  /** Whether widget `id` is a field in a locked `LockPanel`, so its value can only be read. */
+  isLocked(id: number): boolean {
+    return this.stationScope?.parts?.isLocked(id) ?? false;
+  }
+
+  /** Whether the operator can get at widget `id`: not in a closed popup and not locked. */
+  isReachable(id: number): boolean {
+    return this.stationScope?.parts?.reachable(id) ?? true;
+  }
+
+  /** The operator pressed the button of `LockPanel` `id`. */
+  pressLock(id: number): void {
+    if (this.alert) return;
+    this.input({ kind: "widget", widget: id, event: "press_lock", binders: [] });
+    this.stationScope?.parts?.press(id);
+  }
+
+  /**
+   * Enter in a field: in a `LockPanel` the cursor goes on. Give `asked` from {@link focusCount}
+   * before the app heard of the Enter, so that a focus it asked for stays.
+   */
+  enterField(id: number, asked: number): FlowConfirmResult {
+    return asked === this.focusAsks ? (this.stationScope?.parts?.enter(id) ?? "ignored") : "ignored";
+  }
+
+  /** How many times a widget was asked to take the focus. */
+  get focusCount(): number {
+    return this.focusAsks;
   }
 
   /** Current active station ID, or `null` if not started / disposed. */
@@ -499,7 +584,9 @@ export class GembarqRuntime {
     const locals: Record<string, RuntimeValue> = {};
     const st = this.stationScope;
     for (const l of st?.stationDef?.locals ?? []) locals[l.name] = deepClone(st!.locals[l.slot] ?? null);
-    return { station: this.currentStationName, language: this.language, globals, locals };
+    if (st) this.keepLocked(st);
+    const popups = this.popups.map((w) => w.name).filter((n) => n != null);
+    return { station: this.currentStationName, language: this.language, globals, locals, locked: deepClone(this.locked) as KeptLocks, popups };
   }
 
   /**
@@ -709,8 +796,13 @@ export class GembarqRuntime {
   requestFocus(widgetId: number): void {
     const st = this.stationScope;
     if (!st || st.state !== "active") return;
-    this.focusRequest = { widget: widgetId, epoch: st.epoch };
+    this.askFocus(widgetId, st);
     this.flushUi();
+  }
+
+  private askFocus(widget: number, st: ScopeRuntime): void {
+    this.focusRequest = { widget, epoch: st.epoch };
+    this.focusAsks++;
   }
 
   /** Renderers call this for their widget; `true` (once) when the widget should take focus. */
@@ -756,6 +848,7 @@ export class GembarqRuntime {
         const path = find(id);
         if (!path) return false;
         if (path.some((w) => prop(w, "visible") === false)) return false;
+        if (st.parts?.reachable(id) === false) return false;
         return prop(path.at(-1)!, "enabled") !== false;
       },
       isComplete: (id, mode) => {
@@ -792,7 +885,7 @@ export class GembarqRuntime {
         return typeof v === "boolean" ? v : null;
       },
       requestFocus: (id) => {
-        if (st.state === "active") this.focusRequest = { widget: id, epoch: st.epoch };
+        if (st.state === "active") this.askFocus(id, st);
       },
       changed: () => this.flushUi(),
     };
@@ -830,11 +923,63 @@ export class GembarqRuntime {
       }
       case "Select":
         return typeof value === "string" && value.length > 0;
+      case "FileField":
+        return value !== null;
       case "Toggle":
       case "Button":
         return true;
       default:
         return false;
+    }
+  }
+
+  private makeParts(st: ScopeRuntime): ScreenParts {
+    const def = st.stationDef!;
+    // As a value of the app: a setting that cannot be worked out counts as not set.
+    const prop = (w: IrWidget, name: string): RuntimeValue | undefined => {
+      const expr = w.props[name];
+      return expr ? this.evalShown(expr, this.makePureEnv(st, new Map())) : undefined;
+    };
+    const value = (w: IrWidget): RuntimeValue => {
+      const place = w.binds["bind"];
+      return place ? this.readPlace(place, st) : (prop(w, "bind") ?? null);
+    };
+    return new ScreenParts({
+      layout: def.layout,
+      prop,
+      value,
+      complete: (w) => this.isWidgetValueComplete(w, value(w), prop, "enter"),
+      emit: (widget, event, depth) => {
+        if (st.state !== "active") return;
+        if (depth > MAX_CHANGE_CASCADE_DEPTH) throw new RuntimeFault("change_cascade_limit", `events set each other off more than ${MAX_CHANGE_CASCADE_DEPTH} times`);
+        this.enqueueTrigger({ kind: "widget", stationId: st.stationId!, epoch: st.epoch, widget, event, binders: [], cascadeDepth: depth });
+      },
+      focus: (widget) => {
+        if (st.state !== "active") return;
+        this.askFocus(widget, st);
+        // At once: the next key of a scanner comes a few milliseconds later.
+        this.flushUi();
+      },
+      sound: (cue) => this.playCue(cue),
+      trace: (kind, detail) => this.trace.record(this.clock.now(), kind, detail),
+      changed: () => this.flushUi(),
+    });
+  }
+
+  /** Remembers what the locked panels of `st` hold, for when its screen opens again. */
+  private keepLocked(st: ScopeRuntime): void {
+    const def = st.stationDef;
+    if (!def || !st.parts) return;
+    const prefix = `${def.name}/`;
+    for (const key of Object.keys(this.locked)) if (key.startsWith(prefix)) delete this.locked[key];
+    for (const { name, fields } of st.parts.locked()) {
+      const held: Record<string, RuntimeValue> = {};
+      for (const f of fields) {
+        const place = f.binds["bind"];
+        const local = place?.scope === "local" ? def.locals[place.slot] : undefined;
+        if (local) held[local.name] = deepClone(st.locals[local.slot] ?? null);
+      }
+      this.locked[prefix + name] = held;
     }
   }
 
@@ -930,6 +1075,8 @@ export class GembarqRuntime {
       }
     }
 
+    this.keepLocked(st);
+
     // Step 3: abort station controller — stops runs, clears queues, cancels timers, unbinds listeners.
     this.trace.record(this.clock.now(), "scope:abort", `${st.stationDef.name} epoch=${st.epoch}`);
     st.controller.abort(reason);
@@ -980,7 +1127,9 @@ export class GembarqRuntime {
       locals: new Array<RuntimeValue>(def.locals.length).fill(null),
       behaviors: new Map(),
       handlerStates: new Map(),
+      parts: null,
     };
+    st.parts = this.makeParts(st);
     this.stationScope = st;
 
     const initEnv = this.makePureEnv(st, new Map());
@@ -989,6 +1138,17 @@ export class GembarqRuntime {
       if (keep && local.name in keep && sameShape(keep[local.name]!, st.locals[local.slot]!)) {
         st.locals[local.slot] = deepClone(keep[local.name]!);
       }
+    }
+
+    // Locked values stay until the operator presses Change, whatever screen they go to (A-82).
+    for (const [key, held] of Object.entries(this.locked)) {
+      if (!key.startsWith(`${def.name}/`)) continue;
+      for (const local of def.locals) {
+        if (local.name in held && sameShape(held[local.name]!, st.locals[local.slot]!)) st.locals[local.slot] = deepClone(held[local.name]!);
+      }
+    }
+    for (const key of Object.keys(this.locked)) {
+      if (key.startsWith(`${def.name}/`)) st.parts.restoreLock(key.slice(def.name.length + 1));
     }
 
     for (const handler of def.handlers) {
@@ -1004,12 +1164,13 @@ export class GembarqRuntime {
     // Step 8: instantiate station behaviors bound to st.controller.signal.
     this.instantiateBehaviors(st, def.behaviors);
 
-    // Initial focus: the first `autofocus: true` widget, else the first input flow's first step.
+    // Initial focus: the first `autofocus: true` widget that can be reached, else the first input
+    // flow's first step.
     {
       const env = this.makePureEnv(st, new Map());
       const target = findWidget(def.layout, (w) => {
         const expr = w.props["autofocus"];
-        return expr !== undefined && evalExpr(expr, env) === true;
+        return expr !== undefined && evalExpr(expr, env) === true && st.parts!.reachable(w.id);
       });
       const flowFirst = this.stationInteractions()
         .map((f) => f.activeWidget())
@@ -1206,7 +1367,8 @@ export class GembarqRuntime {
     this.logger.log("event", "info", "Alert opened", { ...fields, alert: kind });
     const openedAt = this.clock.now();
     return this.alerts.open(kind, args, signal, seen, this.say("OK")).then((answer) => {
-      const how = signal.aborted ? "its event stopped" : kind === "ask" ? `“${formatValue(answer)}” was pressed` : kind === "unlock" ? "a code opened it" : "the operator closed it";
+      const picked = kind === "ask" || (kind === "choose" && answer !== null);
+      const how = signal.aborted ? "its event stopped" : picked ? `“${formatValue(answer)}” was pressed` : kind === "unlock" ? "a code opened it" : "the operator closed it";
       this.trace.record(this.clock.now(), "alert:closed", how);
       this.logger.log("event", "info", `Alert closed: ${how}`, { ...fields, alert: kind, ms: this.clock.now() - openedAt });
       return answer;
@@ -1215,7 +1377,7 @@ export class GembarqRuntime {
 
   /** Whether a person or a scanner caused this trigger. */
   private isOperatorInput(ev: TriggerEvent): boolean {
-    if (ev.kind === "widget") return true;
+    if (ev.kind === "widget") return !PART_EVENTS.has(ev.event);
     const kind =
       ev.kind === "station_behavior"
         ? this.ir.stations[ev.stationId]?.behaviors[ev.behavior]?.kind
@@ -1318,6 +1480,25 @@ export class GembarqRuntime {
         hs.activeRun = null;
         this.startRun(scope, hs, binders, guardBindings, cascadeDepth, inAppError);
       }
+    }
+  }
+
+  /**
+   * The operator is changing what stands in field `widget`. A `submit` with `cancel_previous` that
+   * still works on the old text is out of date now, so its answer must not count for the new one
+   * (A-82). Called before the new text is written.
+   */
+  outdateEntry(widget: number): void {
+    const st = this.stationScope;
+    for (const hs of st?.handlerStates.values() ?? []) {
+      const { trigger, policy } = hs.handler;
+      const run = hs.activeRun;
+      if (!run || policy.kind !== "cancel_previous" || trigger.kind !== "widget" || trigger.widget !== widget || trigger.event !== "submit") continue;
+      this.logger.log("event", "debug", `Stopped, another entry was started: ${hs.eventName}`, { event: hs.eventName, ...this.screenField(st!) });
+      this.trace.record(this.clock.now(), "policy:cancel_previous", `handler#${hs.handler.id} abort_run#${run.runId}`);
+      run.controller.abort("cancel_previous");
+      run.unlinkScope();
+      hs.activeRun = null;
     }
   }
 
@@ -1692,9 +1873,12 @@ export class GembarqRuntime {
         return { kind: "continue" };
       }
 
-      case "call_widget":
-        // Widget imperative actions are handled by renderers (PR-09).
+      case "call_widget": {
+        // The words are kept as the operator reads them now.
+        const text = action.args[0] ? formatValue(this.speech.eval(action.args[0], env)) : "";
+        stationForEnv?.parts?.call(action.widget, action.action, text, run.cascadeDepth + 1);
         return { kind: "continue" };
+      }
 
       case "await_endpoint": {
         const args = action.args.map((a) => evalExpr(a, env));
@@ -1719,7 +1903,7 @@ export class GembarqRuntime {
           args,
           run,
           allowExiting,
-        ).then((res) => (res === null ? { kind: "aborted" } : { kind: "continue" }));
+        ).then((res) => (res === null ? { kind: "aborted" } : { kind: this.wentWell(res, action.action) ? "continue" : "stop" }));
       }
 
       case "when": {
@@ -1946,8 +2130,33 @@ export class GembarqRuntime {
       if (refused) return makeErr(makeTagged("Status", [refused.code, refused.body]));
       if (!resp.ok) return makeErr(httpErrorToValue(resp.error));
       if (!decoded!.ok) return makeErr(makeTagged("Decode", [decoded!.message]));
+      if (ep.ok_when) {
+        // A server that always answers 200 says in a field whether it worked (A-82).
+        const said = isRecordValue(decoded!.value) ? (decoded!.value[ep.ok_when.field] ?? null) : null;
+        if (formatValue(said ?? "").trim() !== ep.ok_when.text) {
+          this.logger.log("api", "warn", `${callName} answered ${resp.status}, but its "${ep.ok_when.field}" says that it did not work`, apiFields({ status: resp.status, error: "Refused" }), reqId);
+          return makeErr(said === null || said === "" ? makeTagged("Decode", [`"${ep.ok_when.field}" is empty`]) : makeTagged("Status", [resp.status, formatValue(said)]));
+        }
+      }
       return makeOk(decoded!.value);
     });
+  }
+
+  /**
+   * `await store.export("…")` on its own: an error is shown to the operator, and the event goes on
+   * only when it worked (A-82). Apps built before that were left alone, and still are.
+   */
+  private wentWell(res: RuntimeValue, action: string): boolean {
+    if (!this.ir.requires.host_capabilities.includes("blocks") || !isTaggedValue(res)) return true;
+    if (res.ctor === "Err") {
+      const why = res.args[0] ?? null;
+      const reason = this.translate(isTaggedValue(why) ? formatValue(readTaggedField(why, "message")) : formatValue(why));
+      const writes = ["export", "save", "save_as", "save_text"].includes(action);
+      this.pushToast("error", action === "add" ? this.say("Not kept on this PC: {1}", reason) : writes ? this.say("The file was not saved: {1}", reason) : reason);
+      return false;
+    }
+    const got = res.ctor === "Ok" ? (res.args[0] ?? null) : null;
+    return !(isTaggedValue(got) && got.ctor === "Cancelled");
   }
 
   private suspendBehaviorCall(
@@ -1999,8 +2208,7 @@ export class GembarqRuntime {
       const cue = isBuiltinEnumValue(cueVal)
         ? cueVal.variant.toLowerCase()
         : formatValue(cueVal).toLowerCase();
-      this.host.audioPlay(cue);
-      this.trace.record(this.clock.now(), "audio:play", cue);
+      this.playCue(cue);
       return;
     }
     if (singleton === "toast") {
@@ -2008,6 +2216,11 @@ export class GembarqRuntime {
         action === "success" || action === "warn" || action === "error" ? action : "info";
       this.pushToast(sev, toast);
     }
+  }
+
+  private playCue(cue: string): void {
+    this.host.audioPlay(cue.toLowerCase());
+    this.trace.record(this.clock.now(), "audio:play", cue.toLowerCase());
   }
 
   /** `screen` and `event` fields of a run, for log entries. */
@@ -2187,6 +2400,7 @@ export class GembarqRuntime {
         const inst = target?.behaviors.get(behaviorId);
         return inst?.readExpr ? inst.readExpr(prop) : null;
       },
+      readWidgetExpr: (widget, prop) => station?.parts?.read(widget, prop) ?? null,
       readLabelBusy: (scope, handlerId) => this.isLabelBusy(scope, handlerId),
     };
     return bindings.size > 0 ? extendEvalEnv(base, bindings) : base;

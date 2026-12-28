@@ -19,5 +19,8 @@
   "step_changed": "When {name} moves to another step",
   "opened": "When {name} has opened a document",
   "page_changed": "When {name} shows another page",
-  "failed": "When {name} cannot open the document"
+  "failed": "When {name} cannot open the document",
+  "shown": "When {name} is shown",
+  "locked": "When {name} is locked",
+  "unlocked": "When {name} is unlocked"
 }

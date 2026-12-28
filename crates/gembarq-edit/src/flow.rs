@@ -461,6 +461,20 @@ fn action_verb(action: &str) -> Option<&'static str> {
         "close" => text!("Close {1}"),
         "next" => text!("Confirm the current step of {1}"),
         "back" => text!("Go back one step in {1}"),
+        "lock" => text!("Lock {1}"),
+        "unlock" => text!("Unlock {1}"),
+        "focus" => text!("Put the cursor in {1}"),
+        _ => return None,
+    })
+}
+
+/// `info.ok("…")` and its like, with the message and the banner (A-82).
+fn banner_words(action: &str) -> Option<&'static str> {
+    Some(match action {
+        "info" => text!("Show {1} in {2}"),
+        "ok" => text!("Show {1} as good news in {2}"),
+        "warn" => text!("Show {1} as a warning in {2}"),
+        "fail" => text!("Show {1} as a problem in {2}"),
         _ => return None,
     })
 }
@@ -476,6 +490,7 @@ pub fn alert_words(call: &str) -> Option<String> {
     Some(match action {
         "show" => say!("Show the popup {1}", title),
         "ask" => say!("Ask {1}", title),
+        "choose" => say!("Let the operator choose: {1}", title),
         "hold" => say!("Alert {1} (hold to close)", title),
         "unlock" => say!("Alert {1} (needs a code)", title),
         _ => return None,
@@ -567,6 +582,14 @@ pub fn action_words(src: &str) -> Option<String> {
             say::phrase(b),
             cond
         ));
+    }
+    // `info.fail("…")`: a message in a banner (A-82).
+    if let Some((obj, rest)) = s.split_once('.')
+        && let Some((how, text)) = rest.strip_suffix(')').and_then(|r| r.split_once('('))
+        && let Some(words) = banner_words(how)
+        && obj.chars().all(|c| c.is_alphanumeric() || c == '_')
+    {
+        return Some(say::fill(words, &[text.trim(), obj]));
     }
     if let Some((obj, rest)) = s.split_once('.')
         && let Some(action) = rest.strip_suffix("()")
@@ -1053,6 +1076,8 @@ impl<'a, 'b> FlowBuilder<'a, 'b> {
                 "behavior"
             } else if matches!(root, "audio" | "toast" | "alert") {
                 "service"
+            } else if scope.widgets.iter().any(|(id, _)| id == root) {
+                "widget"
             } else {
                 continue;
             };

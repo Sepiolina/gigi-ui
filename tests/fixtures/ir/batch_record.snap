@@ -1,0 +1,2117 @@
+---
+source: crates/gembarq-ir/tests/ir_golden.rs
+expression: doc
+---
+digest: blake3:ee29697f8735b73bfaa7eac920b0392dc491ea0b67ee181a6033b05b2350cc0f
+
+{
+  "ir_version": 1,
+  "app": {
+    "name": "Batch record",
+    "version": "0.1.0",
+    "lang": 1,
+    "theme": null,
+    "window": "fullscreen",
+    "start_station": 0
+  },
+  "requires": {
+    "behaviors": [
+      "Alert@1",
+      "HttpClient@1",
+      "Log@1",
+      "RecordStore@1"
+    ],
+    "host_capabilities": [
+      "blocks",
+      "dialog",
+      "http",
+      "popup",
+      "records"
+    ]
+  },
+  "config": [
+    {
+      "slot": 0,
+      "key": "mes_url",
+      "ty": {
+        "k": "string"
+      },
+      "default": {
+        "op": "string",
+        "value": "http://mes.local"
+      }
+    }
+  ],
+  "types": [
+    {
+      "id": 0,
+      "name": "Serial",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "job",
+            "wire": "job",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "model",
+            "wire": "model",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "error_message",
+            "wire": "error_message",
+            "ty": {
+              "k": "opt",
+              "of": {
+                "k": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "name": "Answer",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "message",
+            "wire": "message",
+            "ty": {
+              "k": "opt",
+              "of": {
+                "k": "string"
+              }
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "name": "Entry",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "serial",
+            "wire": "serial",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "job",
+            "wire": "job",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "glue_batch",
+            "wire": "glue_batch",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "opened",
+            "wire": "opened",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "note",
+            "wire": "note",
+            "ty": {
+              "k": "string"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "name": "Row",
+      "ty": {
+        "k": "record",
+        "fields": [
+          {
+            "name": "serial",
+            "wire": "Serial No.",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "job",
+            "wire": "Job",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "glue_batch",
+            "wire": "Glue batch",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "opened",
+            "wire": "Opened on",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "note",
+            "wire": "Note",
+            "ty": {
+              "k": "string"
+            }
+          },
+          {
+            "name": "at",
+            "wire": "Saved at",
+            "ty": {
+              "k": "timestamp"
+            }
+          }
+        ]
+      }
+    }
+  ],
+  "enums": [],
+  "globals": [
+    {
+      "slot": 0,
+      "name": "line",
+      "ty": {
+        "k": "string"
+      },
+      "init": {
+        "op": "string",
+        "value": "Line 1"
+      },
+      "writable_by": null
+    }
+  ],
+  "apis": [
+    {
+      "id": 0,
+      "name": "Mes",
+      "base_url": {
+        "kind": "config",
+        "slot": 0,
+        "key": "mes_url"
+      },
+      "auth": {
+        "kind": "none"
+      },
+      "timeout_ms": 5000,
+      "retry": null,
+      "headers": {},
+      "max_response_bytes": null,
+      "json_case": null,
+      "endpoints": [
+        {
+          "id": 0,
+          "name": "unit",
+          "method": "GET",
+          "path": [
+            {
+              "seg": "lit",
+              "text": "/units"
+            }
+          ],
+          "body_mode": null,
+          "idempotent": true,
+          "timeout_ms": null,
+          "retry": null,
+          "ok_when": {
+            "field": "error_message",
+            "text": ""
+          },
+          "params": [
+            {
+              "name": "serial",
+              "kind": "query",
+              "ty": {
+                "k": "string"
+              }
+            },
+            {
+              "name": "line",
+              "kind": "query",
+              "ty": {
+                "k": "string"
+              }
+            }
+          ],
+          "response": {
+            "k": "type_ref",
+            "id": 0
+          }
+        },
+        {
+          "id": 1,
+          "name": "save",
+          "method": "POST",
+          "path": [
+            {
+              "seg": "lit",
+              "text": "/records"
+            }
+          ],
+          "body_mode": "json",
+          "idempotent": false,
+          "timeout_ms": null,
+          "retry": null,
+          "ok_when": {
+            "field": "message",
+            "text": "saved"
+          },
+          "params": [
+            {
+              "name": "entry",
+              "kind": "body",
+              "ty": {
+                "k": "type_ref",
+                "id": 2
+              }
+            }
+          ],
+          "response": {
+            "k": "type_ref",
+            "id": 1
+          }
+        }
+      ]
+    }
+  ],
+  "app_scope": {
+    "behaviors": [],
+    "handlers": []
+  },
+  "stations": [
+    {
+      "id": 0,
+      "name": "Record",
+      "title": {
+        "op": "string",
+        "value": "Batch record"
+      },
+      "locals": [
+        {
+          "slot": 0,
+          "name": "glue_batch",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 1,
+          "name": "opened",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 2,
+          "name": "serial",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 3,
+          "name": "note",
+          "ty": {
+            "k": "string"
+          },
+          "init": {
+            "op": "string",
+            "value": ""
+          }
+        },
+        {
+          "slot": 4,
+          "name": "unit",
+          "ty": {
+            "k": "opt",
+            "of": {
+              "k": "type_ref",
+              "id": 0
+            }
+          },
+          "init": {
+            "op": "null"
+          }
+        },
+        {
+          "slot": 5,
+          "name": "rows",
+          "ty": {
+            "k": "list",
+            "of": {
+              "k": "type_ref",
+              "id": 3
+            }
+          },
+          "init": {
+            "op": "list",
+            "items": []
+          }
+        }
+      ],
+      "behaviors": [
+        {
+          "id": 0,
+          "kind": "RecordStore",
+          "name": "store",
+          "props": {
+            "file": {
+              "op": "string",
+              "value": "batch_record"
+            },
+            "show": {
+              "op": "int",
+              "value": 50
+            }
+          },
+          "binds": {
+            "rows": {
+              "scope": "local",
+              "slot": 5,
+              "fields": []
+            }
+          },
+          "src": [
+            1378,
+            1448
+          ]
+        }
+      ],
+      "layout": [
+        {
+          "id": 0,
+          "kind": "Grid",
+          "name": null,
+          "props": {
+            "cols": {
+              "op": "int",
+              "value": 12
+            },
+            "gap": {
+              "op": "int",
+              "value": 12
+            },
+            "padding": {
+              "op": "int",
+              "value": 16
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 1,
+              "kind": "Heading",
+              "name": null,
+              "props": {
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 10
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 9
+                    }
+                  }
+                },
+                "text": {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Batch record, "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "global",
+                        "slot": 0
+                      }
+                    }
+                  ]
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1514,
+                1583
+              ]
+            },
+            {
+              "id": 2,
+              "kind": "Button",
+              "name": "choose_line",
+              "props": {
+                "icon": {
+                  "op": "string",
+                  "value": "settings"
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 2
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 3
+                    }
+                  }
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Line"
+                },
+                "wide": {
+                  "op": "bool",
+                  "value": true
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1590,
+                1676
+              ]
+            },
+            {
+              "id": 3,
+              "kind": "StatusBanner",
+              "name": "info",
+              "props": {
+                "size": {
+                  "op": "builtin_variant",
+                  "enum_name": "Size",
+                  "variant": "Large"
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Scan a serial number"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                1683,
+                1758
+              ]
+            },
+            {
+              "id": 4,
+              "kind": "LockPanel",
+              "name": "batch",
+              "props": {
+                "icon": {
+                  "op": "string",
+                  "value": "box"
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 4
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "Batch"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 5,
+                  "kind": "TextInput",
+                  "name": "glue_in",
+                  "props": {
+                    "autofocus": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "capitals": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "label": {
+                      "op": "string",
+                      "value": "Glue batch"
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 0,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    1845,
+                    1991
+                  ]
+                },
+                {
+                  "id": 6,
+                  "kind": "TextInput",
+                  "name": "opened_in",
+                  "props": {
+                    "label": {
+                      "op": "string",
+                      "value": "Opened on"
+                    },
+                    "placeholder": {
+                      "op": "string",
+                      "value": "31/12"
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 1,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    2000,
+                    2081
+                  ]
+                }
+              ],
+              "src": [
+                1765,
+                2089
+              ]
+            },
+            {
+              "id": 7,
+              "kind": "Panel",
+              "name": null,
+              "props": {
+                "icon": {
+                  "op": "string",
+                  "value": "scan"
+                },
+                "span": {
+                  "op": "record",
+                  "fields": {
+                    "lg": {
+                      "op": "int",
+                      "value": 8
+                    },
+                    "sm": {
+                      "op": "int",
+                      "value": 12
+                    }
+                  }
+                },
+                "title": {
+                  "op": "string",
+                  "value": "Unit"
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 8,
+                  "kind": "TextInput",
+                  "name": "serial_in",
+                  "props": {
+                    "autofocus": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "capitals": {
+                      "op": "bool",
+                      "value": true
+                    },
+                    "label": {
+                      "op": "string",
+                      "value": "Serial No."
+                    }
+                  },
+                  "binds": {
+                    "bind": {
+                      "scope": "local",
+                      "slot": 2,
+                      "fields": []
+                    }
+                  },
+                  "children": [],
+                  "src": [
+                    2166,
+                    2310
+                  ]
+                },
+                {
+                  "id": 9,
+                  "kind": "Text",
+                  "name": null,
+                  "props": {
+                    "text": {
+                      "op": "match",
+                      "scrutinee": {
+                        "op": "local",
+                        "slot": 4
+                      },
+                      "arms": [
+                        {
+                          "pat": {
+                            "pat": "construct",
+                            "ctor": "Some",
+                            "args": [
+                              {
+                                "pat": "bind",
+                                "name": "u"
+                              }
+                            ]
+                          },
+                          "value": {
+                            "op": "interp",
+                            "parts": [
+                              {
+                                "part": "lit",
+                                "text": "Job "
+                              },
+                              {
+                                "part": "expr",
+                                "expr": {
+                                  "op": "field",
+                                  "base": {
+                                    "op": "binder",
+                                    "name": "u"
+                                  },
+                                  "field": "job"
+                                }
+                              },
+                              {
+                                "part": "lit",
+                                "text": ", model "
+                              },
+                              {
+                                "part": "expr",
+                                "expr": {
+                                  "op": "field",
+                                  "base": {
+                                    "op": "binder",
+                                    "name": "u"
+                                  },
+                                  "field": "model"
+                                }
+                              }
+                            ]
+                          }
+                        },
+                        {
+                          "pat": {
+                            "pat": "construct",
+                            "ctor": "None",
+                            "args": []
+                          },
+                          "value": {
+                            "op": "string",
+                            "value": "No unit yet"
+                          }
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2319,
+                    2472
+                  ]
+                },
+                {
+                  "id": 10,
+                  "kind": "Flex",
+                  "name": null,
+                  "props": {
+                    "gap": {
+                      "op": "int",
+                      "value": 8
+                    }
+                  },
+                  "binds": {},
+                  "children": [
+                    {
+                      "id": 11,
+                      "kind": "Button",
+                      "name": "add_note",
+                      "props": {
+                        "icon": {
+                          "op": "string",
+                          "value": "edit"
+                        },
+                        "text": {
+                          "op": "string",
+                          "value": "Note"
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2506,
+                        2549
+                      ]
+                    },
+                    {
+                      "id": 12,
+                      "kind": "Button",
+                      "name": "save",
+                      "props": {
+                        "busy": {
+                          "op": "label_busy",
+                          "scope": {
+                            "scope": "station",
+                            "station": 0
+                          },
+                          "handler": 5
+                        },
+                        "enabled": {
+                          "op": "bin_op",
+                          "operator": "!=",
+                          "lhs": {
+                            "op": "local",
+                            "slot": 4
+                          },
+                          "rhs": {
+                            "op": "null"
+                          },
+                          "numeric": null
+                        },
+                        "icon": {
+                          "op": "string",
+                          "value": "save"
+                        },
+                        "size": {
+                          "op": "builtin_variant",
+                          "enum_name": "Size",
+                          "variant": "Large"
+                        },
+                        "text": {
+                          "op": "string",
+                          "value": "SAVE"
+                        },
+                        "variant": {
+                          "op": "builtin_variant",
+                          "enum_name": "Variant",
+                          "variant": "Primary"
+                        }
+                      },
+                      "binds": {},
+                      "children": [],
+                      "src": [
+                        2560,
+                        2776
+                      ]
+                    }
+                  ],
+                  "src": [
+                    2481,
+                    2786
+                  ]
+                }
+              ],
+              "src": [
+                2096,
+                2794
+              ]
+            },
+            {
+              "id": 13,
+              "kind": "DataTable",
+              "name": "report",
+              "props": {
+                "fill": {
+                  "op": "bool",
+                  "value": true
+                },
+                "row_key": {
+                  "op": "string",
+                  "value": "serial"
+                },
+                "rows": {
+                  "op": "local",
+                  "slot": 5
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                }
+              },
+              "binds": {},
+              "children": [
+                {
+                  "id": 14,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Serial No."
+                    },
+                    "value": {
+                      "op": "field",
+                      "base": {
+                        "op": "row"
+                      },
+                      "field": "serial"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2887,
+                    2933
+                  ]
+                },
+                {
+                  "id": 15,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Job"
+                    },
+                    "value": {
+                      "op": "field",
+                      "base": {
+                        "op": "row"
+                      },
+                      "field": "job"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2942,
+                    2978
+                  ]
+                },
+                {
+                  "id": 16,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Glue batch"
+                    },
+                    "value": {
+                      "op": "field",
+                      "base": {
+                        "op": "row"
+                      },
+                      "field": "glue_batch"
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    2987,
+                    3037
+                  ]
+                },
+                {
+                  "id": 17,
+                  "kind": "Column",
+                  "name": null,
+                  "props": {
+                    "title": {
+                      "op": "string",
+                      "value": "Saved at"
+                    },
+                    "value": {
+                      "op": "call_builtin",
+                      "name": "format_time",
+                      "args": [
+                        {
+                          "op": "field",
+                          "base": {
+                            "op": "row"
+                          },
+                          "field": "at"
+                        },
+                        {
+                          "op": "string",
+                          "value": "HH:mm"
+                        }
+                      ]
+                    }
+                  },
+                  "binds": {},
+                  "children": [],
+                  "src": [
+                    3046,
+                    3108
+                  ]
+                }
+              ],
+              "src": [
+                2801,
+                3116
+              ]
+            },
+            {
+              "id": 18,
+              "kind": "Button",
+              "name": "export",
+              "props": {
+                "enabled": {
+                  "op": "bin_op",
+                  "operator": ">",
+                  "lhs": {
+                    "op": "behavior_expr",
+                    "scope": "station",
+                    "behavior": 0,
+                    "prop": "count"
+                  },
+                  "rhs": {
+                    "op": "int",
+                    "value": 0
+                  },
+                  "numeric": null
+                },
+                "icon": {
+                  "op": "string",
+                  "value": "download"
+                },
+                "span": {
+                  "op": "int",
+                  "value": 12
+                },
+                "text": {
+                  "op": "string",
+                  "value": "Export report…"
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                3123,
+                3216
+              ]
+            }
+          ],
+          "src": [
+            1469,
+            3222
+          ]
+        },
+        {
+          "id": 19,
+          "kind": "Popup",
+          "name": "note_popup",
+          "props": {
+            "icon": {
+              "op": "string",
+              "value": "edit"
+            },
+            "size": {
+              "op": "builtin_variant",
+              "enum_name": "Size",
+              "variant": "Small"
+            },
+            "title": {
+              "op": "string",
+              "value": "Note for this unit"
+            }
+          },
+          "binds": {},
+          "children": [
+            {
+              "id": 20,
+              "kind": "TextInput",
+              "name": "note_in",
+              "props": {
+                "label": {
+                  "op": "string",
+                  "value": "Note"
+                }
+              },
+              "binds": {
+                "bind": {
+                  "scope": "local",
+                  "slot": 3,
+                  "fields": []
+                }
+              },
+              "children": [],
+              "src": [
+                3313,
+                3363
+              ]
+            },
+            {
+              "id": 21,
+              "kind": "Button",
+              "name": "note_done",
+              "props": {
+                "text": {
+                  "op": "string",
+                  "value": "Done"
+                },
+                "variant": {
+                  "op": "builtin_variant",
+                  "enum_name": "Variant",
+                  "variant": "Primary"
+                },
+                "wide": {
+                  "op": "bool",
+                  "value": true
+                }
+              },
+              "binds": {},
+              "children": [],
+              "src": [
+                3370,
+                3438
+              ]
+            }
+          ],
+          "src": [
+            3227,
+            3444
+          ]
+        }
+      ],
+      "handlers": [
+        {
+          "id": 0,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 2,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_singleton",
+                "singleton": "alert",
+                "action": "choose",
+                "args": [
+                  {
+                    "op": "string",
+                    "value": "Line"
+                  },
+                  {
+                    "op": "string",
+                    "value": "Which line is this PC at?"
+                  },
+                  {
+                    "op": "list",
+                    "items": [
+                      {
+                        "op": "string",
+                        "value": "Line 1"
+                      },
+                      {
+                        "op": "string",
+                        "value": "Line 2"
+                      },
+                      {
+                        "op": "string",
+                        "value": "Line 3"
+                      }
+                    ]
+                  },
+                  {
+                    "op": "global",
+                    "slot": 0
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Some",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "line"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "global",
+                        "slot": 0,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "binder",
+                        "name": "line"
+                      },
+                      "src": [
+                        3665,
+                        3687
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "None",
+                    "args": []
+                  },
+                  "body": [
+                    {
+                      "act": "stop",
+                      "src": [
+                        3704,
+                        3708
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                3494,
+                3716
+              ]
+            }
+          ],
+          "src": [
+            3465,
+            3722
+          ]
+        },
+        {
+          "id": 1,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 11,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "call_widget",
+              "widget": 19,
+              "action": "open",
+              "args": [],
+              "src": [
+                3754,
+                3771
+              ]
+            }
+          ],
+          "src": [
+            3728,
+            3777
+          ]
+        },
+        {
+          "id": 2,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 21,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "call_widget",
+              "widget": 19,
+              "action": "close",
+              "args": [],
+              "src": [
+                3810,
+                3828
+              ]
+            }
+          ],
+          "src": [
+            3783,
+            3834
+          ]
+        },
+        {
+          "id": 3,
+          "label": null,
+          "trigger": {
+            "kind": "change",
+            "place": {
+              "scope": "local",
+              "slot": 2,
+              "fields": []
+            }
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "reset",
+              "place": {
+                "scope": "local",
+                "slot": 4,
+                "fields": []
+              },
+              "src": [
+                3952,
+                3968
+              ]
+            }
+          ],
+          "src": [
+            3921,
+            3974
+          ]
+        },
+        {
+          "id": 4,
+          "label": "checking",
+          "trigger": {
+            "kind": "widget",
+            "widget": 8,
+            "event": "submit"
+          },
+          "binders": [
+            "serial"
+          ],
+          "policy": {
+            "kind": "cancel_previous"
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "bin_op",
+                "operator": "!=",
+                "lhs": {
+                  "op": "binder",
+                  "name": "serial"
+                },
+                "rhs": {
+                  "op": "string",
+                  "value": ""
+                },
+                "numeric": null
+              },
+              "pattern": null
+            }
+          ],
+          "body": [
+            {
+              "act": "call_widget",
+              "widget": 3,
+              "action": "info",
+              "args": [
+                {
+                  "op": "interp",
+                  "parts": [
+                    {
+                      "part": "lit",
+                      "text": "Checking "
+                    },
+                    {
+                      "part": "expr",
+                      "expr": {
+                        "op": "binder",
+                        "name": "serial"
+                      }
+                    },
+                    {
+                      "part": "lit",
+                      "text": "…"
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                4062,
+                4095
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_endpoint",
+                "api": 0,
+                "endpoint": 0,
+                "args": [
+                  {
+                    "op": "binder",
+                    "name": "serial"
+                  },
+                  {
+                    "op": "global",
+                    "slot": 0
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "unit"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "set",
+                      "place": {
+                        "scope": "local",
+                        "slot": 4,
+                        "fields": []
+                      },
+                      "op": "=",
+                      "value": {
+                        "op": "binder",
+                        "name": "unit"
+                      },
+                      "src": [
+                        4178,
+                        4199
+                      ]
+                    },
+                    {
+                      "act": "call_widget",
+                      "widget": 3,
+                      "action": "ok",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "serial"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " is good. Press SAVE"
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        4210,
+                        4249
+                      ]
+                    },
+                    {
+                      "act": "call_widget",
+                      "widget": 12,
+                      "action": "focus",
+                      "args": [],
+                      "src": [
+                        4260,
+                        4272
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_widget",
+                      "widget": 3,
+                      "action": "fail",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "serial"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " cannot be saved: "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "e"
+                                },
+                                "field": "message"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        4301,
+                        4351
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                4102,
+                4359
+              ]
+            }
+          ],
+          "src": [
+            3980,
+            4365
+          ]
+        },
+        {
+          "id": 5,
+          "label": "saving",
+          "trigger": {
+            "kind": "widget",
+            "widget": 12,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [
+            {
+              "expr": {
+                "op": "local",
+                "slot": 4
+              },
+              "pattern": {
+                "pat": "construct",
+                "ctor": "Some",
+                "args": [
+                  {
+                    "pat": "bind",
+                    "name": "unit"
+                  }
+                ]
+              }
+            }
+          ],
+          "body": [
+            {
+              "act": "call_widget",
+              "widget": 4,
+              "action": "lock",
+              "args": [],
+              "src": [
+                4446,
+                4458
+              ]
+            },
+            {
+              "act": "when",
+              "branches": [
+                {
+                  "conditions": [
+                    {
+                      "expr": {
+                        "op": "widget_expr",
+                        "widget": 4,
+                        "prop": "missing"
+                      },
+                      "pattern": {
+                        "pat": "construct",
+                        "ctor": "Some",
+                        "args": [
+                          {
+                            "pat": "bind",
+                            "name": "name"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "body": [
+                    {
+                      "act": "call_widget",
+                      "widget": 3,
+                      "action": "warn",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "lit",
+                              "text": "Fill in "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "binder",
+                                "name": "name"
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " first"
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        4508,
+                        4541
+                      ]
+                    },
+                    {
+                      "act": "stop",
+                      "src": [
+                        4550,
+                        4554
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                4465,
+                4562
+              ]
+            },
+            {
+              "act": "let",
+              "name": "before",
+              "value": {
+                "op": "await_behavior",
+                "scope": "station",
+                "behavior": 0,
+                "action": "find",
+                "args": [
+                  {
+                    "op": "string",
+                    "value": "serial"
+                  },
+                  {
+                    "op": "local",
+                    "slot": 2
+                  }
+                ]
+              },
+              "src": [
+                4569,
+                4622
+              ]
+            },
+            {
+              "act": "when",
+              "branches": [
+                {
+                  "conditions": [
+                    {
+                      "expr": {
+                        "op": "binder",
+                        "name": "before"
+                      },
+                      "pattern": {
+                        "pat": "construct",
+                        "ctor": "Some",
+                        "args": [
+                          {
+                            "pat": "bind",
+                            "name": "old"
+                          }
+                        ]
+                      }
+                    }
+                  ],
+                  "body": [
+                    {
+                      "act": "match",
+                      "scrutinee": {
+                        "op": "await_singleton",
+                        "singleton": "alert",
+                        "action": "ask",
+                        "args": [
+                          {
+                            "op": "string",
+                            "value": "Save it again?"
+                          },
+                          {
+                            "op": "interp",
+                            "parts": [
+                              {
+                                "part": "expr",
+                                "expr": {
+                                  "op": "field",
+                                  "base": {
+                                    "op": "binder",
+                                    "name": "old"
+                                  },
+                                  "field": "serial"
+                                }
+                              },
+                              {
+                                "part": "lit",
+                                "text": " is in the report already."
+                              }
+                            ]
+                          },
+                          {
+                            "op": "list",
+                            "items": [
+                              {
+                                "op": "string",
+                                "value": "Save again"
+                              },
+                              {
+                                "op": "string",
+                                "value": "Cancel"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      "arms": [
+                        {
+                          "pat": {
+                            "pat": "string",
+                            "value": "Save again"
+                          },
+                          "body": [
+                            {
+                              "act": "call_singleton",
+                              "singleton": "log",
+                              "action": "info",
+                              "args": [
+                                {
+                                  "op": "string",
+                                  "value": "Saved again"
+                                }
+                              ],
+                              "src": [
+                                4840,
+                                4863
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "pat": {
+                            "pat": "string",
+                            "value": "Cancel"
+                          },
+                          "body": [
+                            {
+                              "act": "stop",
+                              "src": [
+                                4886,
+                                4890
+                              ]
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        4664,
+                        4900
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                4629,
+                4908
+              ]
+            },
+            {
+              "act": "let",
+              "name": "entry",
+              "value": {
+                "op": "record",
+                "fields": {
+                  "glue_batch": {
+                    "op": "local",
+                    "slot": 0
+                  },
+                  "job": {
+                    "op": "field",
+                    "base": {
+                      "op": "binder",
+                      "name": "unit"
+                    },
+                    "field": "job"
+                  },
+                  "note": {
+                    "op": "local",
+                    "slot": 3
+                  },
+                  "opened": {
+                    "op": "local",
+                    "slot": 1
+                  },
+                  "serial": {
+                    "op": "local",
+                    "slot": 2
+                  }
+                }
+              },
+              "src": [
+                4915,
+                5083
+              ]
+            },
+            {
+              "act": "match",
+              "scrutinee": {
+                "op": "await_endpoint",
+                "api": 0,
+                "endpoint": 1,
+                "args": [
+                  {
+                    "op": "binder",
+                    "name": "entry"
+                  }
+                ]
+              },
+              "arms": [
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Ok",
+                    "args": [
+                      {
+                        "pat": "wildcard"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_widget",
+                      "widget": 3,
+                      "action": "ok",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 2
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " is saved. Scan the next one"
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        5137,
+                        5190
+                      ]
+                    }
+                  ]
+                },
+                {
+                  "pat": {
+                    "pat": "construct",
+                    "ctor": "Err",
+                    "args": [
+                      {
+                        "pat": "bind",
+                        "name": "e"
+                      }
+                    ]
+                  },
+                  "body": [
+                    {
+                      "act": "call_widget",
+                      "widget": 3,
+                      "action": "fail",
+                      "args": [
+                        {
+                          "op": "interp",
+                          "parts": [
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "local",
+                                "slot": 2
+                              }
+                            },
+                            {
+                              "part": "lit",
+                              "text": " is not saved: "
+                            },
+                            {
+                              "part": "expr",
+                              "expr": {
+                                "op": "field",
+                                "base": {
+                                  "op": "binder",
+                                  "name": "e"
+                                },
+                                "field": "message"
+                              }
+                            }
+                          ]
+                        }
+                      ],
+                      "src": [
+                        5221,
+                        5274
+                      ]
+                    },
+                    {
+                      "act": "stop",
+                      "src": [
+                        5285,
+                        5289
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "src": [
+                5090,
+                5307
+              ]
+            },
+            {
+              "act": "await_behavior",
+              "scope": "station",
+              "behavior": 0,
+              "action": "add",
+              "args": [
+                {
+                  "op": "record",
+                  "fields": {
+                    "at": {
+                      "op": "call_builtin",
+                      "name": "now",
+                      "args": []
+                    },
+                    "glue_batch": {
+                      "op": "field",
+                      "base": {
+                        "op": "binder",
+                        "name": "entry"
+                      },
+                      "field": "glue_batch"
+                    },
+                    "job": {
+                      "op": "field",
+                      "base": {
+                        "op": "binder",
+                        "name": "entry"
+                      },
+                      "field": "job"
+                    },
+                    "note": {
+                      "op": "field",
+                      "base": {
+                        "op": "binder",
+                        "name": "entry"
+                      },
+                      "field": "note"
+                    },
+                    "opened": {
+                      "op": "field",
+                      "base": {
+                        "op": "binder",
+                        "name": "entry"
+                      },
+                      "field": "opened"
+                    },
+                    "serial": {
+                      "op": "field",
+                      "base": {
+                        "op": "binder",
+                        "name": "entry"
+                      },
+                      "field": "serial"
+                    }
+                  }
+                }
+              ],
+              "src": [
+                5314,
+                5507
+              ]
+            },
+            {
+              "act": "reset",
+              "place": {
+                "scope": "local",
+                "slot": 2,
+                "fields": []
+              },
+              "src": [
+                5514,
+                5532
+              ]
+            },
+            {
+              "act": "reset",
+              "place": {
+                "scope": "local",
+                "slot": 3,
+                "fields": []
+              },
+              "src": [
+                5539,
+                5555
+              ]
+            },
+            {
+              "act": "call_widget",
+              "widget": 8,
+              "action": "focus",
+              "args": [],
+              "src": [
+                5562,
+                5579
+              ]
+            }
+          ],
+          "src": [
+            4371,
+            5585
+          ]
+        },
+        {
+          "id": 6,
+          "label": null,
+          "trigger": {
+            "kind": "widget",
+            "widget": 18,
+            "event": "click"
+          },
+          "binders": [],
+          "policy": {
+            "kind": "drop_if_busy",
+            "feedback": null
+          },
+          "guard": [],
+          "body": [
+            {
+              "act": "await_behavior",
+              "scope": "station",
+              "behavior": 0,
+              "action": "export",
+              "args": [
+                {
+                  "op": "string",
+                  "value": "Batch record.csv"
+                }
+              ],
+              "src": [
+                5628,
+                5666
+              ]
+            }
+          ],
+          "src": [
+            5591,
+            5672
+          ]
+        }
+      ]
+    }
+  ],
+  "source_map": {
+    "file": "examples/batch_record.gembarq"
+  }
+}

@@ -54,14 +54,16 @@ pub const SUPPORTED_BEHAVIORS: [&str; 14] = [
 ];
 
 /// Host capabilities this Instancer provides.
-pub const SUPPORTED_CAPABILITIES: [&str; 11] = [
+pub const SUPPORTED_CAPABILITIES: [&str; 13] = [
     "audio",
     "away",
+    "blocks",
     "dialog",
     "files",
     "http",
     "languages",
     "pdf",
+    "popup",
     "records",
     "rest",
     "text",

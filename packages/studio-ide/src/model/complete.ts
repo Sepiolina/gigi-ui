@@ -258,6 +258,12 @@ class Scope {
     return [...(this.station?.behaviors ?? []), ...this.view.behaviors].find((b) => b.name === name)?.kind ?? this.catalog.singletons[name];
   }
 
+  /** The record type that the `RecordStore` called `name` keeps. */
+  private rowOf(name: string): string {
+    const rows = [...(this.station?.behaviors ?? []), ...this.view.behaviors].find((b) => b.name === name)?.props.find((p) => p.name === "rows")?.exprSrc;
+    return rows ? elementOf(this.typeOf(rows)) : "";
+  }
+
   widget(id: string): string | undefined {
     return this.station ? eachWidget(this.station.widgets).find((w) => w.id === id)?.kind : undefined;
   }
@@ -286,7 +292,9 @@ class Scope {
     if (call && call[2]) {
       const ep = this.endpoint(call[1]!, call[2]);
       if (ep) return `Result<${ep.ret}, HttpError>`;
-      return this.catalog.behaviors[this.behavior(call[1]!) ?? ""]?.actions[call[2]]?.return_ty ?? "";
+      const ret = this.catalog.behaviors[this.behavior(call[1]!) ?? ""]?.actions[call[2]]?.return_ty ?? "";
+      // `RecordStore.find` gives one of its own records.
+      return ret === "Row?" ? `${this.rowOf(call[1]!)}?` : ret;
     }
     if (call) return FUNCTIONS.find((f) => f.name === call[1])?.ret ?? "";
     const indexed = /\[[^\]]*\]$/.test(e);
@@ -303,6 +311,8 @@ class Scope {
       if (!v) {
         const b = this.behavior(parts[0]!);
         if (b && parts.length === 2) return this.catalog.behaviors[b]?.expressions[parts[1]!]?.ty ?? "";
+        const w = this.widget(parts[0]!);
+        if (w && parts.length === 2) return this.catalog.widgets[w]?.expressions?.[parts[1]!]?.ty ?? "";
         return parts.length === 2 && (enumVariants(this.view, parts[0]!) || parts[0] === "Key") ? parts[0]! : "";
       }
       ty = v.ty;
@@ -373,6 +383,11 @@ function members(s: Scope, base: string, trigger: boolean): Suggestion[] {
     for (const [e, x] of Object.entries(d?.expressions ?? {})) put(e, "field", typeWords(x.ty));
     return out;
   }
+  if (wkind) {
+    const d = catalog.widgets[wkind];
+    for (const [a, x] of Object.entries(d?.actions ?? {})) put(a, "action", x.args.map((y) => y.name).join(", ") || undefined, x.args.length ? `${a}("…")` : `${a}()`);
+    for (const [e, x] of Object.entries(d?.expressions ?? {})) put(e, "field", typeWords(x.ty));
+  }
   if (labels(s).includes(base)) put("busy", "field", tr("yes or no"), "busy", tr("True while that event is still running."));
   for (const f of s.record(s.typeOf(base))) put(f.name, "field", typeWords(f.ty));
   return out;
@@ -428,6 +443,9 @@ function values(s: Scope, want: string, waits: boolean): Suggestion[] {
   }
   for (const b of [...(s.station?.behaviors ?? []), ...s.view.behaviors]) {
     for (const [e, d] of Object.entries(s.catalog.behaviors[b.kind]?.expressions ?? {})) add(`${b.name}.${e}`, "device", fits(d.ty), typeWords(d.ty));
+  }
+  for (const x of eachWidget(s.station?.widgets ?? [])) {
+    if (x.id) for (const [e, d] of Object.entries(s.catalog.widgets[x.kind]?.expressions ?? {})) add(`${x.id}.${e}`, "widget", fits(d.ty), typeWords(d.ty));
   }
   for (const l of labels(s)) add(`${l}.busy`, "event", fits("Bool"), tr("yes or no"), undefined, tr("True while that event is still running."));
   for (const f of FUNCTIONS) {
@@ -500,6 +518,9 @@ function statements(s: Scope): Suggestion[] {
       out.push(b(`${x.name}.${a}`, d.async && d.return_ty.startsWith("Result") ? `match await ${call} {\n  Ok(r) => …\n  Err(e) => toast.error(e.message)\n}` : `${d.async ? "await " : ""}${call}`, nameWords(x.kind), 11, "device"));
     }
   }
+  for (const x of eachWidget(s.station?.widgets ?? [])) {
+    if (x.id) for (const [a, d] of Object.entries(s.catalog.widgets[x.kind]?.actions ?? {})) out.push(b(`${x.id}.${a}`, `${x.id}.${a}(${d.args.length ? '"…"' : ""})`, widgetInfo(x.kind).label, 11, "widget"));
+  }
   for (const a of s.view.apis) for (const e of a.endpoints) {
     out.push({ ...b(`match await ${a.name}.${e.name}`, `match await ${a.name}.${requestCall(s, a.name, e.name)} {\n  Ok(r) => …\n  Err(e) => toast.error(e.message)\n}`, tr("ask the server"), 17, "api"), ...(e.doc ? { info: e.doc } : {}) });
   }
@@ -510,6 +531,7 @@ function patterns(s: Scope, subject: string): Suggestion[] {
   const p = (label: string, detail: string, boost: number): Suggestion => ({ label, insert: `${label} => …`, kind: "choice", detail, boost });
   const ask = alertCall(subject);
   if (ask?.action === "ask") return [...(alertButtons(ask) ?? []).map((x, i) => p(x, tr("this button is pressed"), 30 - i)), p("_", tr("any other button"), 5)];
+  if (ask?.action === "choose") return [p("Some(choice)", tr("one is chosen"), 30), p("None", tr("it is closed without a choice"), 25)];
   const ty = s.typeOf(subject);
   const out: Suggestion[] = [];
   if (ty.startsWith("Result<")) {
@@ -664,6 +686,13 @@ export function suggestAt(
         ["base_url", "base_url = config.…", tr("where the server is")], ["timeout", "timeout = 5s", tr("how long to wait")], ["auth", 'auth = profile("…")', tr("how to sign in")],
       ]));
       return /(->|[:<])\s*$/.test(lead) ? result(typeNames(s)) : /=\s*$/.test(lead) ? result(values(s, "", false)) : null;
+    }
+    if (/^(GET|POST|PUT|PATCH|DELETE)\s/.test(h)) {
+      return start ? result(blocks([
+        ["timeout", "timeout = 5s", tr("how long to wait")],
+        ["ok_when", 'ok_when = { field: "…", text: "…" }', tr("the text of the answer that says it worked")],
+        ["omit_none", "omit_none = true", tr("leave out empty fields")],
+      ])) : null;
     }
     if (h === "behaviors") {
       if (!start) return null;

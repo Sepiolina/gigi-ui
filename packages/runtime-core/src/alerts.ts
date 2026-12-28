@@ -1,5 +1,5 @@
 /**
- * Popups of a running app (`alert.show/ask/hold/unlock`, A-54): which one is on the screen, what
+ * Popups of a running app (`alert.show/ask/hold/unlock`, A-54, and `alert.choose`, A-81): which one is on the screen, what
  * closes it, and what waits behind it. Renderers draw {@link AlertQueue.current} and report what
  * the operator does; the rules live here, so they run under the virtual clock. No DOM.
  */
@@ -11,9 +11,9 @@ export const ALERT_HOLD_MS = 3000;
 
 /**
  * What closes a popup: one press (`show`), a press on one of its buttons (`ask`), holding its
- * button (`hold`), or a code that is scanned or typed (`unlock`).
+ * button (`hold`), a code that is scanned or typed (`unlock`), or a pick from a list (`choose`).
  */
-export type AlertKind = "show" | "ask" | "hold" | "unlock";
+export type AlertKind = "show" | "ask" | "hold" | "unlock" | "choose";
 
 /** What went wrong last on a popup, for a line under its controls. */
 export type AlertNote = "wrong_code" | "let_go" | "ignored_scan";
@@ -26,8 +26,10 @@ export interface AlertView {
   readonly message: string;
   /** Lower-case `Tone` variant (`info`, `warn`, `danger`, …). */
   readonly tone: string;
-  /** Its buttons as the app names them, which is what `ask` answers; empty for `unlock`. */
+  /** Its buttons as the app names them, which is what `ask` and `choose` answer; empty for `unlock`. */
   readonly buttons: readonly string[];
+  /** The option of a `choose` that is picked now (else `null`). */
+  readonly current: string | null;
   /** The buttons as the operator reads them, in the language of the screen (A-68). */
   readonly labels: readonly string[];
   /** How long the button must be held (`hold` only, else 0). */
@@ -45,7 +47,7 @@ interface Entry {
   readonly close: (answer: RuntimeValue | null) => void;
 }
 
-const DEFAULT_TONE: Readonly<Record<AlertKind, string>> = { show: "info", ask: "info", hold: "danger", unlock: "danger" };
+const DEFAULT_TONE: Readonly<Record<AlertKind, string>> = { show: "info", ask: "info", choose: "info", hold: "danger", unlock: "danger" };
 
 /** Popups that must not be closed by accident; they stand in front of the others. */
 export function isHardAlert(kind: AlertKind): boolean {
@@ -86,8 +88,8 @@ export class AlertQueue {
   }
 
   /**
-   * Shows a popup. Resolves with the pressed button's text (`ask`), the code (`unlock`) or `null`
-   * when it closes, and with `null` when `signal` aborts: its event stopped, so it goes away.
+   * Shows a popup. Resolves with the pressed button's text (`ask`, `choose`), the code (`unlock`) or
+   * `null` when it closes, and with `null` when `signal` aborts: its event stopped, so it goes away.
    * `seen` has the arguments in the language of the screen, and `ok` its word for OK.
    */
   open(kind: AlertKind, args: readonly RuntimeValue[], signal: AbortSignal, seen: readonly RuntimeValue[] = args, ok = "OK"): Promise<RuntimeValue> {
@@ -99,11 +101,13 @@ export class AlertQueue {
       shown = "hold";
       this.onNoCode();
     }
-    const last = args[kind === "show" ? 2 : 3];
-    const names = (from: readonly RuntimeValue[]): string[] => (kind === "ask" ? texts(from[2]) : kind === "hold" ? texts([from[2] ?? ""]) : []);
+    const last = args[kind === "show" ? 2 : kind === "choose" ? 4 : 3];
+    const names = (from: readonly RuntimeValue[]): string[] => (kind === "ask" || kind === "choose" ? texts(from[2]) : kind === "hold" ? texts([from[2] ?? ""]) : []);
     const named = names(args);
-    const buttons = shown === "unlock" ? [] : named.length ? named : ["OK"];
-    const labels = shown === "unlock" ? [] : named.length ? names(seen) : [ok];
+    const bare = shown === "unlock" || shown === "choose";
+    const buttons = named.length ? named : bare ? [] : ["OK"];
+    const labels = named.length ? names(seen) : bare ? [] : [ok];
+    const now = kind === "choose" ? args[3] : null;
     return new Promise((resolve) => {
       const onAbort = (): void => entry.close(null);
       const entry: Entry = {
@@ -116,6 +120,7 @@ export class AlertQueue {
           tone: last !== undefined && isBuiltinEnumValue(last) ? last.variant.toLowerCase() : DEFAULT_TONE[kind],
           buttons,
           labels: labels.length === buttons.length ? labels : buttons,
+          current: typeof now === "string" ? now : null,
           holdMs: shown === "hold" ? ALERT_HOLD_MS : 0,
           holding: false,
           note: null,
@@ -139,12 +144,18 @@ export class AlertQueue {
     });
   }
 
-  /** The operator pressed button `index` of popup `id`. Closes `show` and `ask` only. */
+  /** The operator pressed button `index` of popup `id`. Closes `show`, `ask` and `choose` only. */
   press(id: number, index: number): void {
     const e = this.at(id);
     const text = e?.view.buttons[index];
-    if (!e || text === undefined || (e.view.kind !== "show" && e.view.kind !== "ask")) return;
-    e.close(e.view.kind === "ask" ? text : null);
+    if (!e || text === undefined || e.view.kind === "hold" || e.view.kind === "unlock") return;
+    e.close(e.view.kind === "show" ? null : text);
+  }
+
+  /** The operator closed a `choose` without picking anything. */
+  dismiss(id: number): void {
+    const e = this.at(id);
+    if (e?.view.kind === "choose") e.close(null);
   }
 
   /** The operator starts holding the button of popup `id` (`hold`). */
@@ -175,11 +186,18 @@ export class AlertQueue {
     return true;
   }
 
-  /** A scan while a popup is open: a code for `unlock`, otherwise ignored with a shake. */
+  /**
+   * A scan while a popup is open: a code for `unlock`, a pick for `choose`, otherwise ignored with
+   * a shake.
+   */
   scan(code: string): "opened" | "wrong_code" | "ignored" {
     const e = this.top();
     if (!e) return "ignored";
     if (e.view.kind === "unlock") return this.tryCode(e.view.id, code) ? "opened" : "wrong_code";
+    if (e.view.kind === "choose" && e.view.buttons.includes(code.trim())) {
+      e.close(code.trim());
+      return "opened";
+    }
     this.nudge(e, "ignored_scan");
     return "ignored";
   }

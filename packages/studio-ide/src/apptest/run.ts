@@ -247,6 +247,9 @@ class TestRun {
       const names = all.map((s) => s.label || (s.widget.name ? `#${s.widget.name}` : ""));
       throw new StepError(tr("There is no {1} “{2}” on the screen {3}. {4}: {5}.", one, target, where, here, list(names)));
     }
+    // What the operator can get at is meant, when a popup stands in front of another one.
+    const near = hits.filter((h) => !h.behind);
+    if (nth == null && hits.length > 1 && near.length === 1) return near[0]!;
     if (nth == null && hits.length > 1) throw new StepError(tr("There are {1} {2} “{3}” on the screen {4}. Say which one with \"nth\": 1.", hits.length, many, target, where));
     const hit = hits[(nth ?? 1) - 1];
     if (!hit) throw new StepError(tr("There are only {1} {2} “{3}” on the screen {4}.", hits.length, many, target, where));
@@ -303,9 +306,13 @@ class TestRun {
           const popup = rt.alert;
           const i = popup ? popup.buttons.findIndex((b) => sameText(b) === sameText(target)) : -1;
           if (popup && i >= 0) return { popup, i };
-          return { widget: this.usable(target, s.nth, ["Button"], "button") };
+          if (popup?.kind === "choose" && sameText(target) === sameText(rt.say("Close"))) return { popup, i };
+          return { widget: this.usable(target, s.nth, ["Button", "LockPanel", "Popup"], "button") };
         });
+        if (how.widget?.kind === "LockPanel") return rt.pressLock(how.widget.id);
+        if (how.widget?.kind === "Popup") return rt.dismissPopup(how.widget.id);
         if (how.widget) return pressButton(rt, how.widget);
+        if (how.i < 0) return rt.dismissAlert(how.popup.id);
         if (how.popup.kind !== "hold") return rt.pressAlert(how.popup.id, how.i);
         rt.holdAlert(how.popup.id, true);
         return this.advance(how.popup.holdMs);
@@ -446,7 +453,7 @@ class TestRun {
       case "cannot_press": {
         const can = s.kind === "can_press";
         return this.wait(() => {
-          const hit = this.find(target, s.nth, ["Button"], "button");
+          const hit = this.find(target, s.nth, ["Button", "LockPanel", "Popup"], "button");
           if (can && hit.off) throw new StepError(tr("“{1}” cannot be pressed: {2}.", target, hit.off));
           if (!can && !hit.off) throw new StepError(tr("“{1}” can be pressed.", target));
         });

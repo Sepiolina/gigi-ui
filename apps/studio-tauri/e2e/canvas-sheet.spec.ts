@@ -87,10 +87,11 @@ test("build a minimal scan station visually: the text equals the golden file", a
   ]);
 
   // Props through the Inspector (the new widget is selected after each insert).
-  await pick(page, banner, "Status banner");
+  // It has a name, so that events can say something in it (A-82).
+  await pick(page, banner, "Status banner #banner");
   await inspector.getByRole("textbox", { name: "text", exact: true }).fill("local.message");
   await inspector.getByRole("textbox", { name: "text", exact: true }).press("Enter");
-  await expect.poll(() => docText(page)).toContain("StatusBanner(text: local.message");
+  await expect.poll(() => docText(page)).toContain("StatusBanner#banner(text: local.message");
   await inspector.getByRole("textbox", { name: "size", exact: true }).fill("Size.Giant");
   await inspector.getByRole("textbox", { name: "size", exact: true }).press("Enter");
   await expect.poll(() => docText(page)).toContain("size: Size.Giant");

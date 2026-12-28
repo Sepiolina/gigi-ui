@@ -8,7 +8,7 @@ import { texts } from "../i18n/index.js";
 import type { ViewModel } from "@gembarq/ir-types/edit";
 
 export interface ScreenTemplate {
-  readonly id: "counter" | "sign_in" | "scan_confirm" | "list_detail" | "log_files";
+  readonly id: "counter" | "save_units" | "sign_in" | "scan_confirm" | "list_detail" | "log_files";
   readonly title: string;
   readonly blurb: string;
   /** What a new app that starts with this screen is called, the same in every language of Studio. */
@@ -51,6 +51,87 @@ export const SCREEN_TEMPLATES: readonly ScreenTemplate[] = texts(["title", "blur
 
     on start_over.click {
       reset local.count
+    }
+  }
+}
+`,
+  },
+  {
+    id: "save_units",
+    title: "Save units",
+    blurb: "Fill in the batch once, then scan one serial number after the other",
+    app: "Save units",
+    station: "SaveUnits",
+    type: "SavedUnit",
+    source: `type $T = {
+  serial as "Serial No.": String,
+  batch as "Batch": String,
+  operator as "Operator": String,
+  at as "Saved at": Timestamp,
+}
+
+station $S {
+  title = "Save units"
+
+  local {
+    operator: String = ""
+    batch: String = ""
+    serial: String = ""
+    units: List<$T> = []
+  }
+
+  behaviors {
+    // Kept in a file on the PC, with or without a server.
+    RecordStore store { file: "$S", rows: local.units, show: 100 }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 24) {
+      StatusBanner#info(text: "Scan a serial number", size: Size.Large, span: 12)
+      LockPanel#batch_box(title: "The same for every unit", icon: "box", span: { sm: 12, lg: 5 }) {
+        TextInput(label: "Operator", bind: local.operator, autofocus: true)
+        TextInput(label: "Batch", bind: local.batch, capitals: true)
+      }
+      Panel(title: "Unit", icon: "scan", span: { sm: 12, lg: 7 }) {
+        TextInput#serial_in(
+          label: "Serial No.",
+          bind: local.serial,
+          capitals: true,
+          autofocus: true,
+          hint: "Scan, or type and press Enter",
+        )
+      }
+      DataTable#report(rows: local.units, row_key: "serial", fill: true, span: 12) {
+        Column(title: "Serial No.", value: row.serial)
+        Column(title: "Batch", value: row.batch)
+        Column(title: "Operator", value: row.operator)
+        Column(title: "Saved at", value: format_time(row.at, "HH:mm"))
+      }
+      Button#export(text: "Export report…", icon: "download", enabled: store.count > 0, span: 12)
+    }
+  }
+
+  events {
+    on serial_in.submit(serial) drop_if_busy when serial != "" {
+      batch_box.lock()
+      when batch_box.missing is Some(name) {
+        info.warn("Fill in {name} first")
+        stop
+      }
+      let before = await store.find("serial", serial)
+      when before != none {
+        info.fail("{serial} is saved already")
+        stop
+      }
+      await store.add(
+        { serial: serial, batch: local.batch, operator: local.operator, at: now() }
+      )
+      info.ok("{serial} is saved. Scan the next one")
+      reset local.serial
+    }
+
+    on export.click drop_if_busy {
+      await store.export("Units.csv")
     }
   }
 }

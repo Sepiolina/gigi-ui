@@ -161,6 +161,54 @@ fn messy_fixture_formats_to_golden_snapshot() {
 }
 
 #[test]
+fn one_long_record_shares_the_line_of_its_call() {
+    let field = |n: u8| format!("a_field_with_a_long_name_{n}: local.some_other_long_name_{n}");
+    let src = format!(
+        "app \"A\" version \"0.1.0\" start M\n\nstation M {{\n  events {{\n    on ok.click {{\n      await store.add({{ {}, {} }})\n    }}\n  }}\n}}\n",
+        field(1),
+        field(2)
+    );
+    let formatted = assert_fmt_properties("record", &src);
+    assert!(formatted.contains("      await store.add({\n        a_field_with"));
+    assert!(formatted.contains("_2,\n      })\n"), "{formatted}");
+}
+
+#[test]
+fn long_lists_of_short_values_fill_their_lines() {
+    let days = (1..=31)
+        .map(|d| format!("\"{d}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let app = |list: &str| {
+        format!(
+            "app \"A\" version \"0.1.0\" start M\n\nstation M {{\n  local {{\n    days: List<String> = [{list}]\n  }}\n}}\n"
+        )
+    };
+    let formatted = assert_fmt_properties("days", &app(&days));
+    let lines: Vec<&str> = formatted.lines().skip(4).take(4).collect();
+    assert_eq!(lines[0], "    days: List<String> = [");
+    assert!(lines[1].starts_with("      \"1\", \"2\", ") && lines[1].ends_with("\","));
+    assert!(lines[1..].iter().all(|l| l.chars().count() <= 100));
+    assert_eq!(lines[3], "    ]");
+
+    // One value on each line stays for long texts, notes between them, and a short list whose
+    // author put a comma at its end.
+    let long = (1..=9)
+        .map(|n| format!("\"Station number {n}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    for list in [
+        long,
+        format!("{days}, // the longest month\n"),
+        "\"a\", \"b\",".to_owned(),
+    ] {
+        let formatted = assert_fmt_properties("one for each line", &app(&list));
+        let values = formatted.matches("\",").count();
+        assert!(formatted.lines().count() > values + 5, "{formatted}");
+    }
+}
+
+#[test]
 fn format_source_refuses_invalid_syntax() {
     let raw =
         fs::read_to_string(repo_root().join("tests/fixtures/parse/05_error_recovery.gembarq"))

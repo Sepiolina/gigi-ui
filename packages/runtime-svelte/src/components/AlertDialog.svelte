@@ -2,11 +2,12 @@
   import { isHardAlert, type AlertView } from "@gembarq/runtime-core";
   import { onMount } from "svelte";
   import type { Say } from "../widget-utils.js";
+  import WidgetIcon from "./WidgetIcon.svelte";
 
   /**
    * One popup over the whole screen (A-54). What closes it is decided in `runtime-core`
    * (`alerts.ts`); this draws it and reports presses. A press beside it does nothing, and only a
-   * plain popup closes with Escape.
+   * plain popup and a list to choose from (A-81) close with Escape.
    */
   interface Props {
     alert: AlertView;
@@ -14,11 +15,12 @@
     waiting: number;
     say: Say;
     onPress: (id: number, index: number) => void;
+    onDismiss: (id: number) => void;
     onHold: (id: number, down: boolean) => void;
     onCode: (id: number, code: string) => boolean;
   }
 
-  let { alert, waiting, say, onPress, onHold, onCode }: Props = $props();
+  let { alert, waiting, say, onPress, onDismiss, onHold, onCode }: Props = $props();
 
   /** A double tap on the button that opened the popup must not press a button in it. */
   const REST_MS = 350;
@@ -26,6 +28,12 @@
   let box = $state<HTMLElement | undefined>(undefined);
   let codeEl = $state<HTMLInputElement | undefined>(undefined);
   let code = $state("");
+  /** From this many options on there is a field to look for one. */
+  const MANY = 9;
+  let wanted = $state("");
+  const options = $derived(
+    alert.labels.map((text, i) => ({ text, i, now: alert.buttons[i] === alert.current })).filter((o) => o.text.toLowerCase().includes(wanted.trim().toLowerCase())),
+  );
   const hard = $derived(isHardAlert(alert.kind));
   const icon = $derived(({ success: "✓", warn: "!", danger: "!", info: "i" } as Record<string, string>)[alert.tone] ?? "i");
   const seconds = $derived(Math.round(alert.holdMs / 1000));
@@ -63,7 +71,8 @@
   function onKeydown(e: KeyboardEvent): void {
     if (e.key === "Escape") {
       e.preventDefault();
-      if (alert.kind === "show" && ready) onPress(alert.id, 0);
+      if (alert.kind === "choose") onDismiss(alert.id);
+      else if (alert.kind === "show" && ready) onPress(alert.id, 0);
       return;
     }
     if (e.key !== "Tab" || !box) return;
@@ -83,6 +92,15 @@
     if (e.key !== "Enter" && e.key !== " ") return;
     e.preventDefault();
     if (!e.repeat) hold(down);
+  }
+
+  /** Enter in the search field picks what is left, or the one that is written out. */
+  function pickFound(e: KeyboardEvent): void {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    const same = options.filter((o) => o.text.toLowerCase() === wanted.trim().toLowerCase());
+    const hit = same.length === 1 ? same[0] : options.length === 1 ? options[0] : undefined;
+    if (hit && ready && !e.repeat) onPress(alert.id, hit.i);
   }
 
   function submit(e: SubmitEvent): void {
@@ -112,6 +130,9 @@
     <div class="gembarq-alert-head">
       <span class="gembarq-alert-icon" aria-hidden="true">{icon}</span>
       <h2 id="gembarq-alert-title">{alert.title}</h2>
+      {#if alert.kind === "choose"}
+        <button type="button" class="gembarq-btn gembarq-popup-close" data-variant="ghost" aria-label={say("Close")} title={say("Close")} onclick={() => onDismiss(alert.id)}><WidgetIcon name="cross" /></button>
+      {/if}
     </div>
     <p id="gembarq-alert-message" class="gembarq-alert-message">{alert.message}</p>
 
@@ -144,6 +165,19 @@
         <span class="gembarq-alert-hold-text">{alert.labels[0]}</span>
         <span class="gembarq-alert-hold-hint">{say("Hold for {1} seconds", seconds)}</span>
       </button>
+    {:else if alert.kind === "choose"}
+      {#if alert.labels.length >= MANY}
+        <input class="gembarq-input gembarq-choose-find" type="text" placeholder={say("Search")} aria-label={say("Search")} bind:value={wanted} onkeydown={pickFound} />
+      {/if}
+      <div class="gembarq-choose" data-many={alert.labels.length > 5 || undefined}>
+        {#each options as o (o.i)}
+          <button type="button" class="gembarq-btn" data-variant={o.now ? "primary" : "secondary"} aria-pressed={o.now} disabled={!ready} onclick={() => onPress(alert.id, o.i)}>
+            {#if o.now}<WidgetIcon name="check" before />{/if}{o.text}
+          </button>
+        {:else}
+          <p class="gembarq-alert-message">{say("No choice fits.")}</p>
+        {/each}
+      </div>
     {:else}
       <div class="gembarq-alert-buttons">
         {#each alert.labels as text, i (i)}

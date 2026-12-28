@@ -268,6 +268,12 @@ pub struct WidgetDescriptor {
     /// Emitted widget triggers (`click`, `submit`, `changed`, `row_selected`, `dropped`).
     #[serde(default)]
     pub triggers: BTreeMap<String, TriggerDescriptor>,
+    /// What an event can tell this widget to do (A-81), such as `open()` of a `Popup`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub actions: BTreeMap<String, ActionDescriptor>,
+    /// What can be read of it (A-82), such as `locked` of a `LockPanel`.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub expressions: BTreeMap<String, ExprDescriptor>,
     /// Plain-word noun for widgets of this kind (A-42).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub noun: Option<NounDescriptor>,

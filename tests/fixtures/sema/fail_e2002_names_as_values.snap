@@ -69,7 +69,7 @@ error[E2002]: a TextInput has no 'clear' to use here
    |
 31 |       note_box.clear()
    |       ^^^^^^^^^^^^^^^^
-   = help: Widgets show values and start events. Change the value the widget shows, such as `local.name`.
+   = help: What it can do: `note_box.focus()`.
 
 error[E2002]: 'toast.success' is something to do, not a value
   --> 32:7

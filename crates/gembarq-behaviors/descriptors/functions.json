@@ -26,6 +26,14 @@
       "words": { "says": "{0} ends with {1}", "asks": "does {0} end with {1}" }
     },
     {
+      "name": "has",
+      "args": [{ "name": "list", "ty": "List" }, { "name": "item", "ty": "Item" }],
+      "return_ty": "Bool",
+      "doc": "Whether a list has this item in it.",
+      "words": { "says": "{0} has {1} in it", "asks": "does {0} have {1} in it" },
+      "host_capabilities": ["blocks"]
+    },
+    {
       "name": "contains_any",
       "args": [{ "name": "text", "ty": "String" }, { "name": "words", "ty": "List<String>", "sample": "[\"FAIL\", \"ERROR\"]" }],
       "return_ty": "Bool",

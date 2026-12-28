@@ -88,7 +88,7 @@ passed, 1 when one failed, and 2 when nothing could be run.
 
 | Step | Meaning |
 | --- | --- |
-| `{ "press": "Save" }` | A button, also on a popup. One that must be held is held long enough. |
+| `{ "press": "Save" }` | A button, also on a popup. One that must be held is held long enough. Also **Lock values** and **Change** of locked values, a choice of a list in a popup, and **Close**. |
 | `{ "type": "12", "into": "Quantity" }` | Fills a field in, in place of what is there |
 | `{ "enter": "Search" }` | The Enter key in a field |
 | `{ "choose": "Line 2", "in": "Line" }` | A choice of a list |

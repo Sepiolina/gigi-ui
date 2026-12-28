@@ -21,10 +21,18 @@ export type OutsideInput =
   /** The operator answered the popup: button `index`, a code, or let go of its button too early. */
   | { readonly kind: "popup"; readonly button: string }
   | { readonly kind: "popup_code"; readonly code: string }
-  | { readonly kind: "popup_let_go" };
+  | { readonly kind: "popup_let_go" }
+  /** The operator closed a list to choose from without a pick. */
+  | { readonly kind: "popup_dismissed" };
 
 function write(rt: GembarqRuntime, place: IrPlace | undefined, value: RuntimeValue): void {
   if (place) rt.writeTwoWayBind(place, value);
+}
+
+/** What a field gives the app for what stands in it (`capitals`, A-82). */
+function cleaned<T extends string | number | boolean>(rt: GembarqRuntime, widget: IrWidget, value: T): T | string {
+  const e = widget.kind === "TextInput" && typeof value === "string" ? widget.props["capitals"] : undefined;
+  return e && rt.evalPureExpr(e) === true ? String(value).trim().toUpperCase() : value;
 }
 
 /** Presses a `Button`. */
@@ -39,19 +47,27 @@ export function pressButton(rt: GembarqRuntime, widget: IrWidget): void {
  * Gives a `TextInput`, `NumberInput`, `Select` or `Toggle` a new value. `partial` is a text that
  * is still being composed (an input method), which must not finish a step.
  */
-export function fillIn(rt: GembarqRuntime, widget: IrWidget, value: string | number | boolean, partial = false): void {
+export function fillIn(rt: GembarqRuntime, widget: IrWidget, raw: string | number | boolean, partial = false): void {
   const epoch = rt.currentEpoch;
-  write(rt, widget.binds["bind"], value);
+  const value = cleaned(rt, widget, raw);
+  const place = widget.binds["bind"];
+  if (!place || rt.readPlaceValue(place) !== value) rt.outdateEntry(widget.id);
+  write(rt, place, value);
   if (rt.currentEpoch !== epoch) return;
   rt.emitWidgetEvent(widget.id, "changed", [value]);
   if (!partial && rt.currentEpoch === epoch) rt.inputFlowInput(widget.id);
 }
 
-/** Presses Enter in an input. A text or number field says so with `submit`; an input flow moves on. */
-export function pressEnter(rt: GembarqRuntime, widget: IrWidget, value: string | number | boolean): FlowConfirmResult {
+/**
+ * Presses Enter in an input. A text or number field says so with `submit`; an input flow and a
+ * `LockPanel` move on to the next field.
+ */
+export function pressEnter(rt: GembarqRuntime, widget: IrWidget, raw: string | number | boolean): FlowConfirmResult {
   const epoch = rt.currentEpoch;
-  if (widget.kind === "TextInput" || widget.kind === "NumberInput") rt.emitWidgetEvent(widget.id, "submit", [value]);
-  return rt.currentEpoch === epoch && rt.inputFlowStep(widget.id) ? rt.inputFlowConfirm(widget.id) : "ignored";
+  const asked = rt.focusCount;
+  if (widget.kind === "TextInput" || widget.kind === "NumberInput") rt.emitWidgetEvent(widget.id, "submit", [cleaned(rt, widget, raw)]);
+  if (rt.currentEpoch !== epoch) return "ignored";
+  return rt.inputFlowStep(widget.id) ? rt.inputFlowConfirm(widget.id) : rt.enterField(widget.id, asked);
 }
 
 /** Opens the tab `key` of a `Tabs`. */

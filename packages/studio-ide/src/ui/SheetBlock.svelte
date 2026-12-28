@@ -3,7 +3,7 @@
   import type { Snippet } from "svelte";
   import type { BranchView, NodeRef, StmtView } from "@gembarq/ir-types/edit";
   import { armBody, copyable, isProblem, openAnswers, sentValues, withAnswer, withSteps } from "../model/answers.js";
-  import { actionParts, describeAction, describeHead, describePattern, withoutIf } from "../model/catalog.js";
+  import { actionParts, describeAction, describeHead, describePattern, partKind, withoutIf } from "../model/catalog.js";
   import { insideBlock, suggestIn, type FieldPlace } from "../model/complete.js";
   import { actionLook, countActions } from "../model/look.js";
   import { condWords, joinConditions, segments, splitConditions, type StmtSlot } from "../model/sheet.js";
@@ -145,7 +145,7 @@
     return /^match\s+await\s+\w+\.\w+\(/.test(m.head ?? "") ? ctx.text.slice(m.span.from, m.span.to) : null;
   }
 
-  const kindOf = (name: string): string | undefined => [...(ctx.station?.behaviors ?? []), ...ctx.view.behaviors].find((b) => b.name === name)?.kind;
+  const kindOf = (name: string): string | undefined => partKind(ctx.view, ctx.station, name);
   // --- Answers of a question (A-50) ---------------------------------------------------------------
   const problems = getProblemsCtx();
   const ran = (path: string): boolean => ctx.ran?.nodes.has(path) ?? false;

@@ -73,6 +73,54 @@ describe.runIf(wasmAvailable)("recording a test", () => {
     return { h, again };
   }
 
+  it("writes locked values, popups and a choice from a list (A-81, A-82)", async () => {
+    const { h, again } = await hands("batch_record");
+    await h.wait();
+    const rt = h.session.runtime;
+    h.type("glue_in", "gl-8");
+    rt.pressLock(h.widget("batch").id);
+    h.type("opened_in", "28/12");
+    rt.pressLock(h.widget("batch").id);
+    h.press("choose_line");
+    await h.wait(100);
+    rt.dismissAlert(rt.alert!.id);
+    await h.wait(100);
+    h.press("choose_line");
+    await h.wait(1_000);
+    rt.pressAlert(rt.alert!.id, 1);
+    await h.wait(100);
+    h.press("add_note");
+    h.type("note_in", "New label");
+    rt.dismissPopup(h.widget("note_popup").id);
+    h.type("serial_in", "sn-5");
+    h.enter("serial_in", "sn-5");
+    await h.wait(1_000);
+    h.recorder.add({ see: "SN-5 is good. Press SAVE" });
+    h.press("save");
+    await h.wait(1_500);
+    const { steps, note } = h.recorder.state();
+    expect(note).toBeNull();
+    expect(steps).toEqual([
+      { type: "GL-8", into: "Glue batch" },
+      { press: "Lock values" },
+      { type: "28/12", into: "Opened on" },
+      { press: "Lock values" },
+      { press: "Line" },
+      { press: "Close" },
+      { press: "Line" },
+      { press: "Line 2" },
+      { press: "Note" },
+      { type: "New label", into: "Note" },
+      { press: "Close" },
+      { type: "SN-5", into: "Serial No." },
+      { enter: "Serial No." },
+      { see: "SN-5 is good. Press SAVE" },
+      { press: "SAVE" },
+      { sent: "Mes.save", with: { "body.serial": "SN-5", "body.glue_batch": "GL-8", "body.opened": "28/12", "body.note": "New label" } },
+    ]);
+    expect(await again()).toEqual([[], []]);
+  });
+
   it("writes what is typed and pressed, the screen that opens and the data that is sent", async () => {
     const { h, again } = await hands("rest_orders");
     await h.wait();

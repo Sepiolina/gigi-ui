@@ -131,6 +131,8 @@ pub enum DiagnosticCode {
     W2059,
     /// A translation of a text with values that the app does not show (A-68).
     W2060,
+    /// `ok_when` of a request does not name a text of the answer (A-82).
+    E2061,
 
     // ---- Match exhaustiveness & reachability (E30xx / W30xx) ----
     /// Non-exhaustive `match` expression or statement.
@@ -232,6 +234,7 @@ impl DiagnosticCode {
             Self::E2058 => "E2058",
             Self::W2059 => "W2059",
             Self::W2060 => "W2060",
+            Self::E2061 => "E2061",
             Self::E3001 => "E3001",
             Self::W3002 => "W3002",
             Self::E4001 => "E4001",
@@ -308,6 +311,7 @@ impl DiagnosticCode {
         Self::E2058,
         Self::W2059,
         Self::W2060,
+        Self::E2061,
         Self::E3001,
         Self::W3002,
         Self::E4001,

@@ -52,6 +52,7 @@ export async function pickHost(search: string): Promise<StudioHost> {
       mes_station_rest: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
       tool_batch_processor: (await import("../../../examples/tool_batch_processor.gembarq?raw")).default,
       guided_entry: (await import("../../../examples/guided_entry.gembarq?raw")).default,
+      batch_record: (await import("../../../examples/batch_record.gembarq?raw")).default,
       torque_log: (await import("../../../examples/torque_log.gembarq?raw")).default,
       packing_alerts: (await import("../../../examples/packing_alerts.gembarq?raw")).default,
       log_files: (await import("../../../examples/log_files.gembarq?raw")).default,
@@ -71,6 +72,8 @@ export async function pickHost(search: string): Promise<StudioHost> {
     files["mes_station_rest.tests.json"] = (await import("../../../examples/mes_station_rest.tests.json?raw")).default;
     files["tool_batch_processor.mocks.json"] = (await import("../../../examples/tool_batch_processor.mocks.json?raw")).default;
     files["tool_batch_processor.tests.json"] = (await import("../../../examples/tool_batch_processor.tests.json?raw")).default;
+    files["batch_record.mocks.json"] = (await import("../../../examples/batch_record.mocks.json?raw")).default;
+    files["batch_record.tests.json"] = (await import("../../../examples/batch_record.tests.json?raw")).default;
     files["torque_log.mocks.json"] = (await import("../../../examples/torque_log.mocks.json?raw")).default;
     files["torque_log.tests.json"] = (await import("../../../examples/torque_log.tests.json?raw")).default;
     files["log_files.mocks.json"] = (await import("../../../examples/log_files.mocks.json?raw")).default;
@@ -151,6 +154,16 @@ export const EXAMPLES: readonly StudioExample[] = texts(["title", "blurb"], [
       source: (await import("../../../examples/mes_station_rest.gembarq?raw")).default,
       mocks: (await import("../../../examples/mes_station_rest.mocks.json?raw")).default,
       tests: (await import("../../../examples/mes_station_rest.tests.json?raw")).default,
+    }),
+  },
+  {
+    id: "batch_record",
+    title: "Batch record",
+    blurb: "Lock the batch, check and save one unit after the other, and export a report",
+    load: async () => ({
+      source: (await import("../../../examples/batch_record.gembarq?raw")).default,
+      mocks: (await import("../../../examples/batch_record.mocks.json?raw")).default,
+      tests: (await import("../../../examples/batch_record.tests.json?raw")).default,
     }),
   },
   {

@@ -653,6 +653,11 @@
   async function insert(spec: WidgetSpec, parent: NodeRef, index: number): Promise<void> {
     const s = stationView;
     if (!s) return;
+    if (spec.kind === "Popup") {
+      // It stands in front of the screen, so no box of the screen holds it.
+      parent = s.layout ?? s.node;
+      index = s.widgets.length;
+    }
     const ready = readyPiece(spec, view, s);
     const field = ready.field;
     const widget = eachWidget(s.widgets).find((x) => x.node.path === parent.path)?.kind === "Grid" ? withSpan(ready.widget) : ready.widget;

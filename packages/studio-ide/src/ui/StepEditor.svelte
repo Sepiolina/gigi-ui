@@ -2,7 +2,7 @@
   import { tr } from "../i18n/index.js";
   import { onMount, tick, untrack } from "svelte";
   import type { StateFieldSpec } from "@gembarq/ir-types/edit";
-  import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, triggerChoices, type PickItem } from "../model/catalog.js";
+  import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, partKind, triggerChoices, type PickItem } from "../model/catalog.js";
   import { blocksAt, scopeAt, suggestIn, usedBefore, type FieldPlace } from "../model/complete.js";
   import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt } from "../model/forms.js";
   import { actionLook, triggerLook, type Look } from "../model/look.js";
@@ -63,7 +63,7 @@
   // svelte-ignore state_referenced_locally
   const isNew = src === "";
 
-  const kindOf = (name: string): string | undefined => [...(station?.behaviors ?? []), ...view.behaviors].find((b) => b.name === name)?.kind;
+  const kindOf = (name: string): string | undefined => partKind(view, station, name);
 
   function choices(): PickItem[] {
     if (kind === "trigger") return triggerChoices(view, station);

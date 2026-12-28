@@ -38,7 +38,9 @@ export const SUPPORTED_WIDGETS = [
   "LanguagePicker",
   "LogView",
   "NumberInput",
+  "LockPanel",
   "Panel",
+  "Popup",
   "PdfView",
   "ProgressBar",
   "Select",
@@ -113,3 +115,6 @@ export function inputModeForPattern(pattern: string): "numeric" | undefined {
     .replace(/\{\d+(,\d*)?\}|[+*?]/g, "");
   return /^(?:\[0-9\]|\\d)+$/.test(stripped) ? "numeric" : undefined;
 }
+
+/** Set as a Svelte context for the widgets in a `Popup`, which has no "rest of the window". */
+export const IN_POPUP = Symbol("gembarq-in-popup");

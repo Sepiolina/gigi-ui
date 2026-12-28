@@ -1,0 +1,131 @@
+---
+source: crates/gembarq-sema/tests/sema_tests.rs
+expression: rendered
+---
+error[E1002]: 'Unit' is a type that comes with Gembarq
+  --> 6:6
+   |
+ 6 | type Unit = { serial: String }
+   |      ^^^^
+   = help: Choose another name, such as `UnitInfo`.
+
+error[E1002]: 'Size' is a type that comes with Gembarq
+  --> 7:6
+   |
+ 7 | enum Size { Small, Huge }
+   |      ^^^^
+   = help: Choose another name, such as `SizeInfo`.
+
+error[E2061]: the answer has no text field 'message'
+  --> 11:47
+   |
+11 |   GET a() "/a" -> Answer { ok_when = { field: "message", text: "" } }
+   |                                               ^^^^^^^^^
+   = help: Its text fields are: job.
+
+error[E2061]: 'ok_when' needs the name of a field and the text it has when all went well
+  --> 12:38
+   |
+12 |   GET b() "/b" -> Answer { ok_when = { field: "job" } }
+   |                                      ^^^^^^^^^^^^^^^^
+   = help: Write `ok_when = { field: "return_message", text: "save success" }`.
+
+error[E2061]: the answer has no text field 'job'
+  --> 13:53
+   |
+13 |   GET c() "/c" -> List<Answer> { ok_when = { field: "job", text: "" } }
+   |                                                     ^^^^^
+   = help: `ok_when` is for an answer that is a record with a text in it.
+
+error[E2061]: 'ok_when' needs the name of a field and the text it has when all went well
+  --> 14:38
+   |
+14 |   GET d() "/d" -> Answer { ok_when = "ok" }
+   |                                      ^^^^
+   = help: Write `ok_when = { field: "return_message", text: "save success" }`.
+
+error[E2002]: a LockPanel has no 'lock' to use here
+  --> 36:42
+   |
+36 |       Button#save(text: "Save", enabled: lot.lock)
+   |                                          ^^^^^^^^
+   = help: This is something to do: write `lot.lock()` in an event.
+
+error[E2002]: a Popup has no 'show' to use here
+  --> 41:7
+   |
+41 |       note.show()
+   |       ^^^^^^^^^^^
+   = help: What it can do: `note.close()`, `note.open()`.
+
+error[E2005]: action 'Popup.open' is synchronous and cannot be awaited
+  --> 42:7
+   |
+42 |       await note.open()
+   |       ^^^^^^^^^^^^^^^^^
+
+error[E2003]: action 'StatusBanner.ok' expects 1 argument(s), got 0
+  --> 43:7
+   |
+43 |       info.ok()
+   |       ^^^^^^^^^
+
+error[E2001]: type mismatch: expected 'String' (text), found 'Int' (a whole number)
+  --> 44:17
+   |
+44 |       info.fail(5)
+   |                 ^
+   = help: Turn the value into text with interpolation, for example `"{local.count}"`.
+
+error[E2002]: a TextInput has no 'clear' to use here
+  --> 45:7
+   |
+45 |       batch_in.clear()
+   |       ^^^^^^^^^^^^^^^^
+   = help: What it can do: `batch_in.focus()`.
+
+error[E2002]: a LockPanel has no 'name' to use here
+  --> 46:25
+   |
+46 |       set local.batch = lot.name
+   |                         ^^^^^^^^
+   = help: What can be read of it: `lot.locked`, `lot.missing`.
+
+error[E2050]: the records have no field 'batch'
+  --> 47:32
+   |
+47 |       let a = await store.find("batch", "x")
+   |                                ^^^^^^^
+   = help: Its fields are: serial.
+
+error[E2050]: write the name of a field of the records in quotes, such as "serial"
+  --> 48:32
+   |
+48 |       let b = await store.find(local.field, "x")
+   |                                ^^^^^^^^^^^
+   = help: Its fields are: serial.
+
+error[E2051]: there is nothing to choose; write the options as a list, such as ["Line 1", "Line 2"]
+  --> 49:46
+   |
+49 |       let c = await alert.choose("Line", "", [])
+   |                                              ^^
+
+error[E2001]: type mismatch: expected '{ serial: String }', found 'String' (text)
+  --> 50:31
+   |
+50 |       when has(local.records, "x") or has(local.batch, "x") {
+   |                               ^^^
+
+error[E2003]: 'has' looks in a list, found 'String' (text)
+  --> 50:43
+   |
+50 |       when has(local.records, "x") or has(local.batch, "x") {
+   |                                           ^^^^^^^^^^^
+   = help: To look for words in a text, write `contains(text, part)`.
+
+error[E4008]: widget 'Popup' has no trigger 'opened'
+  --> 55:8
+   |
+55 |     on note.opened {
+   |        ^^^^^^^^^^^

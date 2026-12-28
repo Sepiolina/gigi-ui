@@ -333,6 +333,10 @@ pub(crate) fn string_lit(p: &mut Parser<'_>) {
                     p.bump_raw();
                 } else {
                     p.error("expected '}' to close string interpolation");
+                    p.skip_interpolation();
+                    if p.raw_current() == SyntaxKind::INTERP_END {
+                        p.bump_raw();
+                    }
                 }
                 p.finish_node();
             }

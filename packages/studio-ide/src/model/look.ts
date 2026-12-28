@@ -32,6 +32,8 @@ export function triggerLook(src: string, view: ViewModel, station: StationView |
   if (kind === "HttpStream") return look("server", "server");
   if (kind === "Folder" || kind === "FileWatcher") return look("folder", "device");
   if (kind) return look("behavior", "device");
+  if (trig === "locked" || trig === "unlocked") return look("lock", "press");
+  if (trig === "shown" || trig === "closed") return look("popup", "press");
   const widget = station ? eachWidget(station.widgets).find((w) => w.id === target)?.kind : undefined;
   if (widget === "FileDropZone") return look("download", "device");
   if (widget === "FileList" || widget === "FileField") return look("folder", "press");
@@ -47,10 +49,15 @@ export function actionLook(src: string): Look {
   if (/^toast\./.test(s)) return look("message", "message");
   if (/^audio\./.test(s)) return look("sound", "sound");
   if (/^log\./.test(s)) return look("log", "log");
+  if (/^\w+\.(info|ok|warn|fail)\(/.test(s)) return look("message", "message");
+  if (/^\w+\.(lock|unlock)\(\)$/.test(s)) return look("lock", "value");
+  if (/^\w+\.focus\(\)$/.test(s)) return look("field", "press");
+  if (/^\w+\.(open|close)\(\)$/.test(s) && !/\bawait\b/.test(src)) return look("popup", "message");
   if (/^wait\b/.test(s)) return look("clock", "time");
   if (s === "stop") return look("stop", "flow");
   const popup = alertCall(src)?.action;
-  if (popup) return popup === "show" || popup === "ask" ? look("popup", "message") : look("lock", "message");
+  if (popup) return popup === "hold" || popup === "unlock" ? look("lock", "message") : look("popup", "message");
+  if (/\bawait\s+[a-z_]\w*\.find\(/.test(src)) return look("disk", "device");
   if (/^let\b/.test(s)) return look("type", "value");
   // Servers start with a capital: `Mes.add(…)` is not a record saved on the PC.
   if (/^(?:match\s+await\s+)?[a-z_]\w*\.(add|export|save|save_text|add_line)\(/.test(s)) return look("disk", "device");

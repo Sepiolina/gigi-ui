@@ -120,6 +120,35 @@ mod tests {
     }
 
     #[test]
+    fn a_keyword_as_the_name_of_a_value_is_named_once() {
+        let kept = |event: &str| {
+            let src = format!(
+                "app \"X\" version \"0.1.0\" start Main\nstation Main {{\n  events {{\n    on station.enter {{\n      {event}\n    }}\n  }}\n}}\n"
+            );
+            let parsed = crate::parse(&src);
+            primary_errors(&src, parsed.errors())
+                .iter()
+                .map(|e| e.message.clone())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            kept("match local.x {\n Some(station) => stop\n None => stop\n }"),
+            ["expected pattern, found the keyword 'station'"]
+        );
+        // The text around it is closed, so nothing is said about that.
+        assert_eq!(
+            kept("toast.info(\"This is {station}, {\"{type}\"} and {1 2}.\")")[0],
+            "expected expression, found the keyword 'station'"
+        );
+        assert!(
+            !kept("toast.info(\"This is {station}.\")\ntoast.info(\"{1 2} x\")")
+                .iter()
+                .any(|m| m.contains("unterminated"))
+        );
+        assert_eq!(kept("set local.x = \n else"), ["expected expression"]);
+    }
+
+    #[test]
     fn keywords_used_as_names_are_named() {
         let src = "app \"X\" version \"0.1.0\" start Main\nstation Main {\n  layout {\n    Button#start(text: \"Go\")\n  }\n  events {\n    on start.click {\n      goto Main\n    }\n  }\n}\n";
         let parsed = crate::parse(src);

@@ -1,5 +1,5 @@
 /**
- * Popups in the Event Sheet (A-54): reads `await alert.show/ask/hold/unlock(…)` from its source,
+ * Popups in the Event Sheet (A-54, A-81): reads `await alert.show/ask/choose/hold/unlock(…)` from its source,
  * puts it in words, and gives it a fill-in form. The form keeps an `ask`'s buttons and the rows
  * under it together: renaming a button renames its row. Pure: no DOM.
  */
@@ -8,7 +8,7 @@ import type { BranchView } from "@gembarq/ir-types/edit";
 import { nameWords, valueWords, type PickItem, type WordPart } from "./catalog.js";
 import { BLANK, splitArgs, textOf, type Form, type FormOption, type FormPart } from "./forms.js";
 
-export type AlertAction = "show" | "ask" | "hold" | "unlock";
+export type AlertAction = "show" | "ask" | "choose" | "hold" | "unlock";
 
 /** One popup call, cut into its pieces as written. */
 export interface AlertCall {
@@ -35,7 +35,7 @@ function closing(src: string, from: number): number {
 /** The popup call that `src` (a whole statement, or the head of a `match`) makes. */
 export function alertCall(src: string): AlertCall | null {
   const s = src.trim();
-  const m = /^(match\s+|let\s+\w+\s*=\s*)?await\s+alert\.(show|ask|hold|unlock)\(/.exec(s);
+  const m = /^(match\s+|let\s+\w+\s*=\s*)?await\s+alert\.(show|ask|choose|hold|unlock)\(/.exec(s);
   if (!m) return null;
   const end = closing(s, m[0].length);
   if (end < 0) return null;
@@ -66,6 +66,7 @@ export function alertMessage(call: AlertCall): string {
 const ALERT_WORDS: Readonly<Record<AlertAction, string>> = {
   show: "Show the popup {1}",
   ask: "Ask {1}",
+  choose: "Let the operator choose: {1}",
   hold: "Alert {1} and wait until the button is held",
   unlock: "Alert {1} and wait for a code",
 };
@@ -80,9 +81,15 @@ export function alertParts(src: string): WordPart[] | null {
   return name ? trParts(`${ALERT_WORDS[call.action]}, kept as “{2}”`, [title], [nameWords(name)]) : trParts(ALERT_WORDS[call.action], [title]);
 }
 
-/** A row under an `ask` in words, or `null` when `head` asks nothing with buttons. */
+/** A row under an `ask` or a `choose` in words, or `null` when `head` is no such popup. */
 export function buttonWords(head: string, pattern: string): string | null {
-  if (alertCall(head)?.action !== "ask") return null;
+  const action = alertCall(head)?.action;
+  if (action === "choose") {
+    const name = /^Some\(\s*(\w+)\s*\)$/.exec(pattern.trim())?.[1];
+    if (name) return name.startsWith("_") ? tr("If one is chosen") : tr("If one is chosen (called “{1}”)", name);
+    return pattern.trim() === "None" ? tr("If it is closed without a choice") : null;
+  }
+  if (action !== "ask") return null;
   const text = textOf(pattern.trim());
   return text !== null ? tr("If “{1}” is pressed", text) : pattern.trim() === "_" ? tr("If any other button is pressed") : null;
 }
@@ -100,6 +107,7 @@ export function alertChoices(): PickItem[] {
   return [
     { label: tr("Show a popup with an OK button"), src: 'await alert.show("…", "")', group: tr("Messages and sounds"), needsInput: true },
     { label: tr("Ask with a popup and buttons"), src: 'match await alert.ask("…", "", ["Yes", "No"]) {\n  "Yes" => {}\n  "No" => {}\n}', group: tr("Messages and sounds"), needsInput: true },
+    { label: tr("Let the operator choose from a list"), src: 'match await alert.choose("…", "", ["…"]) {\n  Some(choice) => {}\n  None => stop\n}', group: tr("Messages and sounds"), needsInput: true },
     { label: tr("Show an alert that is hard to close"), src: 'await alert.hold("…", "", "I have seen this")', group: tr("Messages and sounds"), needsInput: true },
     { label: tr("Show an alert that needs a code"), src: 'await alert.unlock("…", "", ["…"])', group: tr("Messages and sounds"), needsInput: true },
   ];
@@ -128,8 +136,8 @@ const TONES: readonly FormOption[] = texts(["label"], [
   { src: "Tone.Pink", label: "pink" },
   { src: "Tone.Orange", label: "orange" },
 ]);
-const DEFAULT_TONE: Readonly<Record<AlertAction, string>> = { show: "Tone.Info", ask: "Tone.Info", hold: "Tone.Danger", unlock: "Tone.Danger" };
-const TONE_AT: Readonly<Record<AlertAction, number>> = { show: 2, ask: 3, hold: 3, unlock: 3 };
+const DEFAULT_TONE: Readonly<Record<AlertAction, string>> = { show: "Tone.Info", ask: "Tone.Info", choose: "Tone.Info", hold: "Tone.Danger", unlock: "Tone.Danger" };
+const TONE_AT: Readonly<Record<AlertAction, number>> = { show: 2, ask: 3, choose: 4, hold: 3, unlock: 3 };
 
 const text = (t: string): FormPart => ({ kind: "text", text: t });
 const choice = (id: string, label: string, options: readonly FormOption[], src: string): FormPart => ({ kind: "choice", id, label, options, src });
@@ -250,11 +258,36 @@ function askForm(call: AlertCall): Form | null {
   };
 }
 
+/** A list to choose from (A-81). The rows under it stay as they are. */
+function chooseForm(call: AlertCall): Form | null {
+  const { args } = call;
+  const tone = args[4] ?? DEFAULT_TONE.choose;
+  if (!TONES.some((t) => t.src === tone)) return null;
+  const now = { title: blankOf(args[0]), message: args[1] ?? '""', options: args[2] === `["${BLANK}"]` ? BLANK : (args[2] ?? BLANK), current: args[3] ?? "none", tone };
+  return {
+    parts: [
+      text(tr("Let the operator choose from a list in")),
+      choice("tone", tr("Colour"), TONES, tone),
+      value("title", tr("Title"), "String", now.title),
+      value("message", tr("Message (can stay empty)"), "String", now.message),
+      value("options", tr("What to choose from"), "List<String>", now.options),
+      value("current", tr("Chosen now (can stay empty)"), "String?", now.current === "none" ? '""' : now.current),
+    ],
+    with: (id, x) => {
+      const n = { ...now, [id]: id === "message" && x === BLANK ? '""' : id === "current" && (x === BLANK || x === '""') ? "none" : id === "title" ? blankOf(x) : x };
+      const last = n.tone === DEFAULT_TONE.choose ? [] : [n.tone];
+      const current = last.length > 0 || n.current !== "none" ? [n.current] : [];
+      return `${call.lead}await alert.choose(${[n.title, n.message, n.options, ...current, ...last].join(", ")})${call.rest ? ` ${call.rest}` : ""}`;
+    },
+  };
+}
+
 /** The form of a popup, or `null` when it is best edited as code. */
 export function alertForm(src: string): Form | null {
   const call = alertCall(src);
   if (!call) return null;
   if (call.action === "ask") return askForm(call);
+  if (call.action === "choose") return chooseForm(call);
   if (call.rest || call.lead.startsWith("match")) return null;
   const { action, args } = call;
   const title = blankOf(args[0]);

@@ -494,10 +494,26 @@ impl Lowerer {
 
     // ---- Pass 1 helpers ----
 
+    /// A type of the app must not hide one of Gembarq's: the built-in one would win, and the fields
+    /// of the app's own would seem to be missing.
+    fn built_in_name(&mut self, name: &str, range: TextRange) {
+        if builtins::is_builtin_type(name) {
+            self.diagnostics.push(
+                Diagnostic::error(
+                    DiagnosticCode::E1002,
+                    range,
+                    format!("'{name}' is a type that comes with Gembarq"),
+                )
+                .with_help(format!("Choose another name, such as `{name}Info`.")),
+            );
+        }
+    }
+
     fn collect_enum(&mut self, e: &ast::EnumDecl) {
         let Some(name_tok) = e.name() else { return };
         let name = name_tok.text().to_string();
         let range = e.syntax().text_range();
+        self.built_in_name(&name, name_tok.text_range());
         if self.enums.contains_key(&name) || self.types.contains_key(&name) {
             self.diagnostics.push(Diagnostic::error(
                 DiagnosticCode::E1002,
@@ -568,6 +584,7 @@ impl Lowerer {
         let name_tok = t.name()?;
         let name = name_tok.text().to_string();
         let range = t.syntax().text_range();
+        self.built_in_name(&name, name_tok.text_range());
         if self.types.contains_key(&name) || self.enums.contains_key(&name) {
             self.diagnostics.push(Diagnostic::error(
                 DiagnosticCode::E1002,

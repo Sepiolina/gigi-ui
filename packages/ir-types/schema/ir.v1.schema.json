@@ -1154,6 +1154,17 @@
           "description": "Endpoint name.",
           "type": "string"
         },
+        "ok_when": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/IrOkWhen"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "What the answer says when all went well (A-82); any other text is an error."
+        },
         "omit_none": {
           "description": "Leaves out empty (`none`) fields of what is sent instead of sending `null` (A-64).",
           "type": "boolean"
@@ -1729,6 +1740,33 @@
             "op",
             "prop",
             "scope"
+          ],
+          "type": "object"
+        },
+        {
+          "description": "What can be read of a widget (`lot.locked` of a `LockPanel`, A-82).",
+          "properties": {
+            "op": {
+              "enum": [
+                "widget_expr"
+              ],
+              "type": "string"
+            },
+            "prop": {
+              "description": "Property name.",
+              "type": "string"
+            },
+            "widget": {
+              "description": "Station-local widget ID.",
+              "format": "uint32",
+              "minimum": 0.0,
+              "type": "integer"
+            }
+          },
+          "required": [
+            "op",
+            "prop",
+            "widget"
           ],
           "type": "object"
         },
@@ -2534,6 +2572,24 @@
           "type": "string"
         }
       ]
+    },
+    "IrOkWhen": {
+      "description": "The text of an answer that tells whether the server did what was asked (A-82).",
+      "properties": {
+        "field": {
+          "description": "Field of the answer, as the app names it.",
+          "type": "string"
+        },
+        "text": {
+          "description": "What it says when all went well.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "field",
+        "text"
+      ],
+      "type": "object"
     },
     "IrParamKind": {
       "description": "Wire placement of an [`IrEndpointParam`].",

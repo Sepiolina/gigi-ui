@@ -55,6 +55,16 @@ A small example of **RecordStore** (Amendment A-44): records kept on the client 
 
 `torque_log.mocks.json` starts the record file with two checks in Preview.
 
+## `batch_record.gembarq`
+
+A **record station** (Amendments A-80 to A-82) with few steps: one unit after the other is checked by a server, saved there and on the PC, and exported as a report. It opens in **full screen**.
+
+- **Batch** is a `LockPanel`: the operator fills in the fields once and presses **Lock values**, which greys them. `batch.lock()` in the save event does it too, and `batch.missing` names a field that is still empty.
+- **The banner** is told what to say: `info.ok("…")`, `info.warn("…")` and `info.fail("…")` give the colour and the sound.
+- **`ok_when`** in the API is for a server that answers 200 even when it refuses. `Err(e)` then has its reason.
+- **Line** opens a list to choose from (`alert.choose`), and **Note** a `Popup` with a field of its own.
+- `store.find("serial", …)` finds a unit that is in the report already, and `await store.add(…)` says by itself when it cannot save.
+
 ## `packing_alerts.gembarq`
 
 A small example of **popups** (Amendment A-54): the event waits until the operator has closed one.

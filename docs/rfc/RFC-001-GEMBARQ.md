@@ -448,7 +448,7 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 
 **Triggers** (all scopes): `app.start`, `app.error(err)`, `station.enter`, `station.exit`, `change <place>(old, new)`, plus behavior triggers (below) and widget triggers (`<widget>.click`, `.submit(value)`, `.changed(value)`, `.row_selected(row)`, `.dropped(files)`).
 
-**Widgets:** `Grid`, `Flex`, `Panel`, `Tabs/Tab`, `Heading`, `Text`, `StatusBanner`, `Badge`, `Button`, `TextInput`, `NumberInput`, `Select`, `Toggle`, `DataTable` (+ `Column`, with an implicit typed `row` binding), `LogView`, `FileDropZone`, `ProgressBar`, `KeyValue`, `Image`, `PdfView` (A-56, §10.5b), `Spacer`. Every widget has the common props `span` (number or `{ sm, md, lg }`), `visible`, `enabled` and `tone`.
+**Widgets:** `Grid`, `Flex`, `Panel`, `Tabs/Tab`, `Heading`, `Text`, `StatusBanner`, `Badge`, `Button`, `TextInput`, `NumberInput`, `Select`, `Toggle`, `DataTable` (+ `Column`, with an implicit typed `row` binding), `LogView`, `FileDropZone`, `ProgressBar`, `KeyValue`, `Image`, `PdfView` (A-56, §10.5b), `Popup` (A-81, §9.12), `LockPanel` (A-82, §9.13), `Spacer`. Every widget has the common props `span` (number or `{ sm, md, lg }`), `visible`, `enabled` and `tone`.
 
 **Behaviors:**
 
@@ -462,10 +462,10 @@ Terminator      = ";" | (* line break before next token *) | (* lookahead "}" *)
 | `KeyInput` | app / station | `hotkeys: [Key…]`, `wedge: { prefix?, suffix, min_length, max_gap }` | `hotkey(key)`, `scan(code)` | `clear()` | — |
 | `audio` (singleton `AudioCue`) | app | `volume` | — | `play(Cue)` | — |
 | `toast` (singleton `Toast`) | app | `position`, `duration` | — | `info/success/warn/error(msg)` | — |
-| `alert` (singleton `Alert`, A-54) | app | — | — | *`show(title, message, tone?)`*, *`ask(title, message, [buttons], tone?)` → `String`*, *`hold(title, message, button, tone?)`*, *`unlock(title, message, codes, tone?)` → `String`* (§9.12) | — |
+| `alert` (singleton `Alert`, A-54) | app | — | — | *`show(title, message, tone?)`*, *`ask(title, message, [buttons], tone?)` → `String`*, *`hold(title, message, button, tone?)`*, *`unlock(title, message, codes, tone?)` → `String`*, *`choose(title, message, options, current?, tone?)` → `String?`* (A-81) (§9.12) | — |
 | `log` (singleton `Log`, A-38) | app | — | — | `info/warn/error/debug(msg)`, written to the instancer log (§10.11) | — |
 | `InputFlow` (A-31) | station | `steps: [widget…]`, `auto_advance`, `back_on_empty`, `reopen_done` | `completed`, `step_changed(step)` | `next()`, `back()`, `restart()` | `step: Int`, `done: Bool` |
-| `RecordStore` (A-44) | app / station | `file: "plain_name"`, `rows: local.records` (a `List` of a record type), `show` | — | *`add(row)` → `Result<Unit, FileError>`*, *`export(name)` → `Result<SaveOutcome, FileError>`* | `count: Int` |
+| `RecordStore` (A-44) | app / station | `file: "plain_name"`, `rows: local.records` (a `List` of a record type), `show` | — | *`add(row)` → `Result<Unit, FileError>`*, *`export(name)` → `Result<SaveOutcome, FileError>`*, *`find("field", value)` → `Row?`* (A-82) | `count: Int` |
 
 **Guided-input widget props (A-31):** `TextInput` adds `pattern` (a regex the whole value must match), `max_length`, `hint` (help text under the field), `auto_advance` and `keep_value`; `NumberInput` adds `hint` and `keep_value`; `Select` and `Toggle` add `auto_advance` and `keep_value`. `pattern` and `max_length` also apply outside a flow (the browser limits the length and the field is marked invalid). `auto_advance` and `keep_value` only matter on a widget listed in an `InputFlow`'s `steps` (§9.11).
 
@@ -545,9 +545,12 @@ Lookup order for a bare identifier: handler scope, then row scope, then **own** 
 | E2027 | `SSE` endpoints can be used only through `HttpStream.source`, never `await`ed directly. |
 | E2028 | Response type `File` = streamed download to a scope-owned temp file. `Bytes` = in-memory, capped by `max_response`. `Unit` = empty body. |
 | E2029 | The server name of a parameter (`as "…"`, A-64) cannot be used: on a `path` or JSON `body` parameter, which has no name on the wire; empty; not a header name. Headers that belong to the host are refused under any name: `Authorization`, `Cookie`, `Content-Type`, `Host`, …. |
+| E2061 | `ok_when = { field: "return_message", text: "save success" }` (A-82) names a `String` or `String?` field of the answer, which is a record, and both values are written in quotes. |
 | W2057 | A record, map, `File`, `Bytes` or a list of lists is sent in the path, the query or a header, where a server expects plain values (A-64). |
 
 **Values on the wire (A-64).** An enum is sent as its server word (`OnHold = "on-hold"`). After `?` and in a form a list repeats its name (`status=open&status=hold`) and an empty list or `none` sends nothing; in the path and in headers a list is joined with commas. The one record of a `form` body gives its fields. In `multipart`, plain values are text parts, records are JSON parts. In a JSON body `none` is `null`, unless `omit_none = true` on the endpoint or the `api` leaves the field out. An app that uses `as "…"` on a parameter, a list after `?` or `omit_none` requires the host capability `rest`; the IR of other apps is unchanged.
+
+**A server that says no with a 200 (A-82).** Some servers answer 200 to everything and put the refusal into a text. With `ok_when` on an endpoint, an answer whose field has another text arrives as `Err(Status(200, that text))`, so `Ok` means that it went well and `e.message` is what the server said. Where another text is expected and the field is empty or missing, it arrives as `Err(Decode(…))`: the server did not say either way. It is a setting of the request and not a check in each event, because a forgotten check looks like a success.
 
 ### 6.6 Lifecycle & concurrency checks
 
@@ -1179,18 +1182,20 @@ The renderer shows the step number in a chip before the label (a lock when locke
 
 ### 9.12 Popups (`alert`, A-54)
 
-An `alert` call stops its event until the operator has closed the popup. There are four, by what closes them:
+An `alert` call stops its event until the operator has closed the popup. There are five, by what closes them:
 
 | Call | Closes with | Gives back |
 |---|---|---|
 | `await alert.show("Title", "Message")` | one press on **OK** (or Escape) | — |
 | `await alert.ask("Title", "Message", ["Scrap it", "Keep it"])` | a press on one of its buttons | the text of that button |
+| `await alert.choose("Title", "Message", options, current)` (A-81) | a press on one of the options, or the cross or Escape | `Some(text)`, or `None` when nothing was chosen |
 | `await alert.hold("Title", "Message", "Button")` | holding the button for 3 seconds without a break | — |
 | `await alert.unlock("Title", "Message", [config.leader_code])` | a code from the list, scanned or typed | the code |
 
 `hold` and `unlock` are the **hard** ones: no single press, key, scan or press beside the popup closes them. A last argument `Tone.…` sets the colour (`Info` for `show` and `ask`, `Danger` for the hard ones). The rules, implemented by `AlertQueue` in `runtime-core`:
 
 - **Buttons.** `ask` has one to three buttons with different, fixed texts, because the event's rows name them (E2051).
+- **A list to choose from (A-81).** `options` is any `List<String>`, written in place or from a value, so its length is not limited; a long one scrolls. `current` marks what is set now and is where the arrow keys start. A list written in place must not be empty (E2051); one from a value that is empty shows that there is nothing to choose. The answer is an `Option`, so the compiler asks for the row for "closed without a choice".
 - **The app waits, the machine does not.** While a popup is open, widget events, hotkeys and scans do not reach the app. Timers, answers from servers, file events and `change` triggers still run.
 - **Scans.** A scan goes to `unlock` as a code. On any other popup it is not used, and the popup says so and shakes. A focused popup has no button selected, so the Enter a scanner types presses nothing; its buttons rest for 350 ms, so a double tap on the button that opened it presses nothing either.
 - **One at a time.** Popups from several events queue; a hard one stands in front of the others.
@@ -1198,7 +1203,22 @@ An `alert` call stops its event until the operator has closed the popup. There a
 - **No code set up.** `unlock` with an empty list, or only empty codes, would lock the PC for good. It then closes like `hold` and writes an error to the log.
 - **Log.** Opening and closing are logged with the kind and the time it took. Titles and codes are not: a title can hold a value from the app.
 
+**A popup with the app's own fields (A-81)** is a widget, `Popup#note(title: "Note") { … }`, because its content belongs in the layout, where Studio draws it. Events call `note.open()` and `note.close()`, and `on note.shown` / `on note.closed` tell when that happened. It does not hold up an event: it is a part of the screen that lies above the rest. While it is open the pieces below it cannot be reached with the mouse or the keyboard; scans of a `KeyInput`, hotkeys, timers and answers go on. The cross and Escape close it unless `closable: false`. Leaving the screen closes it. In Studio's Layout it is drawn below the line where the screen ends.
+
 `unlock` keeps people from closing an alert out of habit. It is not a login: the codes are in the app's config on the PC, and anyone who has a code can use it. An Instancer from before A-54 refuses a package that uses `alert` (`Alert@1` in `requires`), so update the client PCs first.
+
+### 9.13 Parts of a record station (A-82)
+
+Most station apps do the same thing: lock the lot, scan a unit, ask the server, save, next unit. These parts take over what every one of them had to write by hand, so that such a station is a few events that read like the work instruction.
+
+- **`LockPanel#lot { … }`** holds fields that stay for many units. Its button locks them (**Lock values**) and opens them again (**Change**). Locked fields are grey and cannot be changed, also not by a scan; events may still set their values. It does not lock while a field of it is empty or not right: the field is marked and named. `lot.lock()`, `lot.unlock()`, `lot.locked` and `lot.missing` (the label of the first empty field, or `none`) are for events. The values are ordinary `local` fields. Those of a locked panel are kept while the app runs and are there, locked, when the screen opens again; a restart forgets them.
+- **Messages in a `StatusBanner`.** `info.info("…")`, `ok`, `warn` and `fail` show a message with its colour, icon and sound (`sound: false` for none), in the language of the screen; `clear()` and leaving the screen bring back the banner's own `text`.
+- **`field.focus()`** puts the cursor in an input or on a button. The text of the field is selected, so the next scan replaces it. After Enter in a field that is not part of an `InputFlow` its text is selected too.
+- **`capitals: true`** on a `TextInput` turns what is typed into capital letters and leaves out spaces at the ends. The app has the clean text at once; the field shows the space that is being typed.
+- **An answer for another text.** A `submit` event of a field with `cancel_previous` stops as soon as the operator changes that field, so an answer that arrives late never counts for the unit that was scanned next.
+- **`await store.add(…)`, `export`, `save` … as a line of its own.** Before A-82 a `Result` had to be matched (E2005). Now one of a file or a record may stand alone: on `Err` the operator sees the reason and the event stops there; a Save dialog that was closed stops it without a message. A server's answer must still be matched, because what to do then is the app's to say.
+- **`has(list, item)`** tells whether a list has an item.
+- **Compatibility.** An app that uses one of these asks for the host capability `blocks`, or `popup` for `Popup` and `alert.choose`; older Instancers refuse it. Other apps keep their digest.
 
 ---
 
@@ -1291,6 +1311,8 @@ HttpRequestSpec { req_id, scope_id, api: "Mes", endpoint: "scan", method, path: 
 - `add(row)` appends one line and syncs it to disk before it returns `Ok(())`, then puts the row at the top of the list. A half-written last line (power loss) is skipped and closed off by the next append. `export(name)` reads every row, builds a CSV in the runtime (UTF-8 with BOM, CRLF, timestamps as local `YYYY-MM-DD HH:mm:ss`, values that start with `=`, `+`, `-` or `@` prefixed with `'`), keeps it as a scope file (`file_create_text`) and opens the Save dialog.
 - Rows saved before a field was added decode with that field's starting value (`""`, `0`, `false`, first enum variant). In Studio's Preview, `MockHost` keeps record files in memory for the session; `"records"` in the mocks file starts them.
 
+- `await store.find("serial", value)` (A-82) reads the file and gives the newest record whose field has that value, or `none`. It looks in all records, also the ones that `show` leaves out. The field is written in quotes and must exist (E2050).
+
 ### 10.5b PdfView: documents on the screen (A-56)
 
 `PdfView` shows a PDF, such as a work instruction. It is drawn by Mozilla's pdf.js, the viewer of Firefox, which is part of the Instancer and needs no network.
@@ -1330,6 +1352,7 @@ An app is written once and runs on an 800 × 600 panel PC as well as on a 2560 �
 - **Heights.** `DataTable`, `LogView` and `Image` have what `PdfView` has: `fill: true` takes what is left of the window, `size: Size.…` a share of it, `height` pixels. Pieces that fill below each other share what is left. Without any of them they are as tall as before. A table, a log or a list of files scrolls inside itself, so with `fill` it makes do with what is really left, down to 200 pixels (its titles and four lines); a `PdfView` or an `Image` that small is of no use and gets half of the window, as in §10.5b (A-78).
 - **In the middle of the screen (A-78).** A screen that is one `Flex(direction: "column")` with `justify` is at least as tall as the window, so `justify: "center"` is the middle on every screen, and `"space-between"` puts the last piece at the bottom. Other screens are as tall as what is on them.
 - **Locked fields (A-78).** A field with `enabled: false` or `readonly: true` has a grey background and quieter words, in every theme. The steps of an `InputFlow` keep their own marks.
+- **Full screen (A-80).** `window = "window" | "maximized" | "fullscreen"` in the app header says how the app opens on a PC. `"fullscreen"` has no border, no title bar and no taskbar. F11 leaves it and comes back, unless the app uses F11 as a hotkey; the pointer at the top edge brings the bar with the window's buttons. `[window]` of the PC counts more (§10.11). Play in Studio opens the app the same way.
 - **Words** break onto another line instead of running out of their button, badge or box, tabs wrap, and popups and messages stay inside the window.
 - **Studio's check** (`checkFit`) looks at the real layout for pieces that run off the window, stick out over their neighbour, have words cut off, are too narrow to type in, or are tables that must be moved sideways. It sees the texts on the canvas, not the ones a server will send.
 
@@ -1425,6 +1448,8 @@ language   = "th"                           # A-68; optional, the language opera
 width     = 1280                            # the size the program opens with, at least 480 x 360
 height    = 800                             # never larger than the screen; centred
 maximized = false                           # true: fills the screen, the taskbar stays
+fullscreen = false                          # A-80; true: covers the taskbar too, without a border
+                                            # Without these two, the app's own `window` counts.
 zoom      = 100                             # percent, 50 to 300; also in kiosk mode (A-58)
 
 [package]
@@ -1476,6 +1501,8 @@ new_folder = "month"                        # none | day | month | year
 dir    = 'D:\Gembarq\outbox'                # default: %ProgramData%\Gembarq\outbox, /var/lib/gembarq/outbox
 max_mb = 1024
 ```
+
+**Windows and monitors (A-79).** Studio, its Play window and the Instancer place their windows with the same rules (`gembarq-host/src/screen.rs`, no Tauri): a window opens on the monitor it was left on, or on the main one when that monitor is gone; it is never larger than the room of its monitor (without the taskbar), and its title bar is always within reach. When a window is carried to a monitor with another density, its size in points is kept as long as the monitor has the room, made smaller when not, and it comes back on a larger one. What Studio cannot make fit by itself (a very small or very dense monitor) it draws smaller; **Appearance → Studio's size** sets 70 to 175 % by hand. Sizes are compared in the pixels of each monitor and converted with that monitor's own factor, because Windows reports positions of all monitors in one plane.
 
 **Logging (A-38).** The log has five categories: **app** (the app's own `log.info/warn/error/debug("…")` calls), **screen** (app start, screen changes, boot and package problems), **event** (each event's start and end with its outcome and time, failures, events ignored while busy, dropped from a full queue or restarted, and events skipped because a condition was not met, with the event's `row` in the sheet and the number of the `condition` (A-48): info when a press or scan made nothing run or a queued event was skipped, else debug), **api** (each call's API, endpoint, method, status and time, or why it failed, with a warning that names the field when an answer does not fit its type (A-48); request and response bodies are never logged; Studio's Preview shows those of its made-up calls on screen only, A-50) and **host** (the Instancer's own Rust side). `boot` sends `logLevels` (every category but `host`), so the runtime does not even build a line the Instancer would drop. Unknown keys, levels and categories are config errors that list the valid choices. Fields whose names look like secrets (password, secret, token, api key, authorization, cookie, credential, private key; case, `-` and `_` ignored) are written as `[redacted]` at any depth. A text line reads `2026-12-20T08:30:00.042Z INFO  [api] Mes.login answered 200 in 42 ms api=Mes endpoint=login event=login method=POST ms=42 screen=Login status=200`. The app's `log.*` calls also go to the trace as `log` events; the automatic lines do not, so golden traces are unchanged.
 

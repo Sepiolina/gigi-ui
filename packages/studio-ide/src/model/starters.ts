@@ -23,6 +23,9 @@ const PIECE_NAMES: Readonly<Record<string, string>> = {
   DataTable: "table",
   FileDropZone: "drop_zone",
   Tabs: "tabs",
+  StatusBanner: "banner",
+  LockPanel: "values_panel",
+  Popup: "popup",
   PdfView: "pdf_viewer",
   FileList: "files",
   FileField: "file_box",
@@ -37,6 +40,9 @@ const INPUT_VALUES: Readonly<Record<string, { readonly typeSrc: string; readonly
   Toggle: { typeSrc: "Bool", initSrc: "false", label: "Switch" },
   FileField: { typeSrc: "File?", initSrc: "none", label: "File" },
 };
+
+/** What new boxes are called until the author names them. */
+const STARTING_TITLES: Readonly<Record<string, string>> = { LockPanel: "Values", Popup: "Popup" };
 
 /** Source of a new app whose only screen is `t`. */
 export function starterAppSource(t: ScreenTemplate, name: string = t.app): string {
@@ -114,6 +120,8 @@ export function readyPiece(spec: WidgetSpec, view: ViewModel, s: StationView): R
   if (!name) return { widget: spec, field: null };
   if (spec.kind === "FileList" || spec.kind === "FolderField" || spec.kind === "FileView") return filePiece(spec, name, view, s);
   const value = INPUT_VALUES[spec.kind];
+  const title = STARTING_TITLES[spec.kind];
+  if (title) return { widget: { ...spec, id: name, props: [{ name: "title", exprSrc: wordsSrc(title) }, ...(spec.props ?? [])] }, field: null };
   if (!value) return { widget: { ...spec, id: name }, field: null };
   const own = (spec.props ?? []).filter((p) => p.name !== "label" && p.name !== "bind");
   return {
@@ -161,6 +169,8 @@ export function wordsProp(kind: string): "text" | "label" | "title" | null {
     case "FolderField":
       return "label";
     case "Panel":
+    case "LockPanel":
+    case "Popup":
       return "title";
     default:
       return null;
@@ -175,6 +185,8 @@ export const MAIN_TRIGGER: Readonly<Record<string, { readonly trigger: string; r
   Select: { trigger: "changed", binders: "(value)", label: "When it changes…" },
   Toggle: { trigger: "changed", binders: "(value)", label: "When it changes…" },
   DataTable: { trigger: "row_selected", binders: "(row)", label: "When a row is picked…" },
+  LockPanel: { trigger: "locked", binders: "", label: "When locked…" },
+  Popup: { trigger: "shown", binders: "", label: "When it opens…" },
   FileList: { trigger: "picked", binders: "(file)", label: "When a file is picked…" },
   FileField: { trigger: "picked", binders: "(file)", label: "When a file is picked…" },
   FileDropZone: { trigger: "dropped", binders: "(files)", label: "When files are dropped…" },

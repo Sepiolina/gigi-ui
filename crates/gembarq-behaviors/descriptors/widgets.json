@@ -47,6 +47,56 @@
       "triggers": {}
     },
     {
+      "kind": "LockPanel",
+      "noun": { "word": "panel", "also": ["panel"] },
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "title": { "ty": "String", "required": false, "shown": true, "doc": "Heading shown at the top of the panel." },
+        "padding": { "ty": "Int", "required": false, "default": 16, "min": 0, "doc": "Space inside the edge, in pixels." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
+        "frame": { "ty": "String", "required": false, "default": "line", "values": ["line", "raised", "none"], "doc": "\"line\" draws an edge, \"raised\" a soft shadow, and \"none\" leaves only the content." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." },
+        "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
+      },
+      "triggers": {
+        "locked": {},
+        "unlocked": {}
+      },
+      "actions": {
+        "lock": { "args": [], "return_ty": "Unit" },
+        "unlock": { "args": [], "return_ty": "Unit" }
+      },
+      "expressions": {
+        "locked": { "ty": "Bool" },
+        "missing": { "ty": "String?" }
+      },
+      "host_capabilities": ["blocks"]
+    },
+    {
+      "kind": "Popup",
+      "noun": { "word": "popup", "also": ["window", "dialog"] },
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "title": { "ty": "String", "required": false, "shown": true, "doc": "Heading at the top of the popup." },
+        "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
+        "size": { "ty": "Size", "required": false, "default": "Medium", "doc": "How wide it is: Size.Small, Size.Medium, Size.Large or Size.Giant (nearly the whole window)." },
+        "closable": { "ty": "Bool", "required": false, "default": true, "doc": "Whether the operator can close it with the cross or Esc. Without it, only close() in an event does." },
+        "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." },
+        "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
+      },
+      "triggers": {
+        "shown": {},
+        "closed": {}
+      },
+      "actions": {
+        "open": { "args": [], "return_ty": "Unit" },
+        "close": { "args": [], "return_ty": "Unit" }
+      },
+      "host_capabilities": ["popup"]
+    },
+    {
       "kind": "Tabs",
       "container": true,
       "provides_row": false,
@@ -98,16 +148,25 @@
     },
     {
       "kind": "StatusBanner",
+      "noun": { "word": "banner", "also": ["banner", "message", "status"] },
       "container": false,
       "provides_row": false,
       "props": {
-        "text": { "ty": "String", "required": true, "shown": true, "doc": "The message. Pair it with tone for colour." },
+        "text": { "ty": "String", "required": true, "shown": true, "doc": "The message at the start. In events, info(), ok(), warn() and fail() show another one with its colour and sound." },
+        "sound": { "ty": "Bool", "required": false, "default": true, "doc": "Whether ok(), warn() and fail() also play their sound." },
         "size": { "ty": "Size", "required": false, "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)." },
         "icon": { "ty": "String", "required": false, "format": "icon", "doc": "A small drawing before the words, such as \"check\"." },
         "color": { "ty": "String", "required": false, "format": "color", "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable." },
         "corners": { "ty": "String", "required": false, "values": ["square", "soft", "round"], "doc": "How round the corners are. Without it they follow the look of the app." }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "info": { "args": [{ "name": "text", "ty": "String", "shown": true }], "return_ty": "Unit", "needs": "blocks" },
+        "ok": { "args": [{ "name": "text", "ty": "String", "shown": true }], "return_ty": "Unit", "needs": "blocks" },
+        "warn": { "args": [{ "name": "text", "ty": "String", "shown": true }], "return_ty": "Unit", "needs": "blocks" },
+        "fail": { "args": [{ "name": "text", "ty": "String", "shown": true }], "return_ty": "Unit", "needs": "blocks" },
+        "clear": { "args": [], "return_ty": "Unit", "needs": "blocks" }
+      }
     },
     {
       "kind": "Badge",
@@ -141,6 +200,9 @@
       },
       "triggers": {
         "click": { "binders": [] }
+      },
+      "actions": {
+        "focus": { "args": [], "return_ty": "Unit", "needs": "blocks" }
       }
     },
     {
@@ -157,12 +219,16 @@
         "pattern": { "ty": "String", "required": false, "doc": "Format the value must match (a regular expression). Write literal braces as {{ }}." },
         "max_length": { "ty": "Int", "required": false, "min": 1, "doc": "Most characters the operator can type." },
         "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on as soon as the value matches the pattern." },
+        "capitals": { "ty": "Bool", "required": false, "default": false, "needs": "blocks", "doc": "Turns what is typed into capital letters and leaves out spaces at the ends, as serial numbers need it." },
         "hint": { "ty": "String", "required": false, "shown": true, "doc": "Help text under the field." },
         "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the value when an earlier step changes." }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] },
         "submit": { "binders": [{ "name": "value", "ty": "String" }] }
+      },
+      "actions": {
+        "focus": { "args": [], "return_ty": "Unit", "needs": "blocks" }
       }
     },
     {
@@ -182,6 +248,9 @@
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "Float" }] },
         "submit": { "binders": [{ "name": "value", "ty": "Float" }] }
+      },
+      "actions": {
+        "focus": { "args": [], "return_ty": "Unit", "needs": "blocks" }
       }
     },
     {
@@ -198,6 +267,9 @@
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] }
+      },
+      "actions": {
+        "focus": { "args": [], "return_ty": "Unit", "needs": "blocks" }
       }
     },
     {
@@ -213,6 +285,9 @@
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "Bool" }] }
+      },
+      "actions": {
+        "focus": { "args": [], "return_ty": "Unit", "needs": "blocks" }
       }
     },
     {

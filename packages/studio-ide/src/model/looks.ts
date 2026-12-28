@@ -66,4 +66,4 @@ export function toneSwatches(scheme: ThemeScheme): readonly Swatch[] {
 }
 
 /** Widgets that show their `tone` (the renderer's `data-tone`). */
-export const TONED_WIDGETS: ReadonlySet<string> = new Set(["StatusBanner", "Badge", "Button", "Panel", "Heading", "Text", "KeyValue", "ProgressBar"]);
+export const TONED_WIDGETS: ReadonlySet<string> = new Set(["StatusBanner", "Badge", "Button", "Panel", "LockPanel", "Popup", "Heading", "Text", "KeyValue", "ProgressBar"]);

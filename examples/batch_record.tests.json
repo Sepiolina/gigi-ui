@@ -1,0 +1,85 @@
+{
+  "tests": [
+    {
+      "name": "A unit is checked, saved and in the report",
+      "steps": [
+        { "type": "gl-8", "into": "Glue batch" },
+        { "type": "28/12", "into": "Opened on" },
+        { "press": "Lock values" },
+        { "cannot_press": "SAVE" },
+        { "type": "sn-1001", "into": "Serial No." },
+        { "enter": "Serial No." },
+        { "see": "SN-1001 is good. Press SAVE" },
+        { "see": "Job J-2041, model PX-7" },
+        { "press": "Note" },
+        { "see": "Note for this unit" },
+        { "type": "New label", "into": "#note_in" },
+        { "press": "Done" },
+        { "press": "SAVE" },
+        { "sent": "Mes.save", "with": { "body": { "serial": "SN-1001", "job": "J-2041", "glue_batch": "GL-8", "opened": "28/12", "note": "New label" } }, "times": 1 },
+        { "see": "SN-1001 is saved. Scan the next one" },
+        { "value": "local.serial", "is": "" },
+        { "value": "local.glue_batch", "is": "GL-8" },
+        { "press": "Change" },
+        { "can_press": "Lock values" }
+      ]
+    },
+    {
+      "name": "Nothing is saved while the batch is missing",
+      "steps": [
+        { "type": "SN-1002", "into": "Serial No." },
+        { "enter": "Serial No." },
+        { "press": "SAVE" },
+        { "see": "Fill in Glue batch first" },
+        { "not_sent": "Mes.save" }
+      ]
+    },
+    {
+      "name": "It says why the server refuses a unit",
+      "steps": [
+        { "type": "BAD-1", "into": "Serial No." },
+        { "enter": "Serial No." },
+        { "see": "BAD-1 cannot be saved: This unit belongs to another line" },
+        { "cannot_press": "SAVE" }
+      ]
+    },
+    {
+      "name": "A unit that the server does not save is not in the report",
+      "steps": [
+        { "scenario": "server_says_no" },
+        { "type": "GL-8", "into": "Glue batch" },
+        { "type": "28/12", "into": "Opened on" },
+        { "type": "SN-1003", "into": "Serial No." },
+        { "enter": "Serial No." },
+        { "press": "SAVE" },
+        { "see": "SN-1003 is not saved: The job is closed" },
+        { "value": "local.serial", "is": "SN-1003" }
+      ]
+    },
+    {
+      "name": "A unit that is in the report already is asked about",
+      "steps": [
+        { "type": "GL-8", "into": "Glue batch" },
+        { "type": "28/12", "into": "Opened on" },
+        { "type": "SN-0999", "into": "Serial No." },
+        { "enter": "Serial No." },
+        { "press": "SAVE" },
+        { "see": "SN-0999 is in the report already." },
+        { "press": "Cancel" },
+        { "not_sent": "Mes.save" }
+      ]
+    },
+    {
+      "name": "The line is chosen in a popup",
+      "steps": [
+        { "press": "Line" },
+        { "see": "Which line is this PC at?" },
+        { "press": "Close" },
+        { "see": "Batch record, Line 1" },
+        { "press": "Line" },
+        { "press": "Line 3" },
+        { "see": "Batch record, Line 3" }
+      ]
+    }
+  ]
+}

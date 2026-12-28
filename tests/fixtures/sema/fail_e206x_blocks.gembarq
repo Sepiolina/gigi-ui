@@ -1,0 +1,59 @@
+// A-81 and A-82, written wrong.
+app "Blocks" version "0.1.0" start Main
+
+type Answer = { job: String?, count: Int }
+type Check = { serial: String }
+type Unit = { serial: String }
+enum Size { Small, Huge }
+
+api Mes {
+  base_url = "http://mes.local"
+  GET a() "/a" -> Answer { ok_when = { field: "message", text: "" } }
+  GET b() "/b" -> Answer { ok_when = { field: "job" } }
+  GET c() "/c" -> List<Answer> { ok_when = { field: "job", text: "" } }
+  GET d() "/d" -> Answer { ok_when = "ok" }
+}
+
+station Main {
+  title = "Main"
+  local {
+    batch: String = ""
+    field: String = "serial"
+    records: List<Check> = []
+  }
+  behaviors {
+    RecordStore store { file: "checks", rows: local.records }
+  }
+  layout {
+    Flex(direction: "column") {
+      StatusBanner#info(text: "Scan")
+      LockPanel#lot(title: "Batch") {
+        TextInput#batch_in(label: "Batch", bind: local.batch)
+      }
+      Popup#note(title: "Note") {
+        Text(text: "Hello")
+      }
+      Button#save(text: "Save", enabled: lot.lock)
+    }
+  }
+  events {
+    on save.click drop_if_busy {
+      note.show()
+      await note.open()
+      info.ok()
+      info.fail(5)
+      batch_in.clear()
+      set local.batch = lot.name
+      let a = await store.find("batch", "x")
+      let b = await store.find(local.field, "x")
+      let c = await alert.choose("Line", "", [])
+      when has(local.records, "x") or has(local.batch, "x") {
+        stop
+      }
+      note.close()
+    }
+    on note.opened {
+      stop
+    }
+  }
+}

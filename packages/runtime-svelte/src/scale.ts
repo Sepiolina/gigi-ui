@@ -25,11 +25,11 @@ export function appArea(node: Element): HTMLElement | null {
   return node.closest<HTMLElement>("[data-gembarq-window]");
 }
 
-/** Calls `onScale` with the scale for the window around `node`, now and whenever its size changes. */
-export function watchScale(node: Element, onScale: (scale: number) => void): () => void {
+/** Calls `onScale` with the scale for the window around `node` and its height, now and whenever its size changes. */
+export function watchScale(node: Element, onScale: (scale: number, height: number) => void): () => void {
   const area = appArea(node);
   // The outside size: a scroll bar coming and going must not change the scale.
-  const read = (): void => onScale(area ? screenScale(area.offsetWidth, area.offsetHeight) : screenScale(innerWidth, innerHeight));
+  const read = (): void => onScale(area ? screenScale(area.offsetWidth, area.offsetHeight) : screenScale(innerWidth, innerHeight), area ? area.offsetHeight : innerHeight);
   read();
   if (!area) {
     addEventListener("resize", read);

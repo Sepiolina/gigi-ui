@@ -87,6 +87,10 @@ export interface WidgetDescriptor {
   readonly noun?: NounDescriptor;
   /** What the Instancer must be able to do for this widget (A-56). */
   readonly host_capabilities?: readonly string[];
+  /** What events can do with it (`info.fail("…")`, A-82). */
+  readonly actions?: Readonly<Record<string, ActionDescriptor>>;
+  /** What events and settings can read of it (`lot.locked`, A-82). */
+  readonly expressions?: Readonly<Record<string, ExprDescriptor>>;
 }
 
 export type ThemeScheme = "dark" | "light";
@@ -224,6 +228,40 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "return_ty": "String",
           "async": true,
           "idempotent": true
+        },
+        "choose": {
+          "args": [
+            {
+              "name": "title",
+              "ty": "String",
+              "shown": true
+            },
+            {
+              "name": "message",
+              "ty": "String",
+              "shown": true
+            },
+            {
+              "name": "options",
+              "ty": "List<String>",
+              "shown": true
+            },
+            {
+              "name": "current",
+              "ty": "String?",
+              "optional": true
+            },
+            {
+              "name": "tone",
+              "ty": "Tone",
+              "optional": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "String?",
+          "async": true,
+          "idempotent": true,
+          "needs": "popup"
         },
         "hold": {
           "args": [
@@ -1226,6 +1264,23 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "return_ty": "Result<SaveOutcome, FileError>",
           "async": true,
           "idempotent": true
+        },
+        "find": {
+          "args": [
+            {
+              "name": "field",
+              "ty": "String"
+            },
+            {
+              "name": "value",
+              "ty": "String"
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Row?",
+          "async": true,
+          "idempotent": true,
+          "needs": "blocks"
         }
       },
       "expressions": {
@@ -1590,6 +1645,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
       "triggers": {
         "click": {
           "binders": []
+        }
+      },
+      "actions": {
+        "focus": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
         }
       },
       "noun": {
@@ -2254,6 +2319,110 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "word": "language picker"
       }
     },
+    "LockPanel": {
+      "kind": "LockPanel",
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "color": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "format": "color",
+          "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable."
+        },
+        "corners": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "values": [
+            "square",
+            "soft",
+            "round"
+          ],
+          "doc": "How round the corners are. Without it they follow the look of the app."
+        },
+        "frame": {
+          "ty": "String",
+          "required": false,
+          "default": "line",
+          "writes": false,
+          "values": [
+            "line",
+            "raised",
+            "none"
+          ],
+          "doc": "\"line\" draws an edge, \"raised\" a soft shadow, and \"none\" leaves only the content."
+        },
+        "icon": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "format": "icon",
+          "doc": "A small drawing before the words, such as \"check\"."
+        },
+        "padding": {
+          "ty": "Int",
+          "required": false,
+          "default": 16,
+          "writes": false,
+          "min": 0,
+          "doc": "Space inside the edge, in pixels."
+        },
+        "title": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "shown": true,
+          "doc": "Heading shown at the top of the panel."
+        }
+      },
+      "triggers": {
+        "locked": {
+          "binders": []
+        },
+        "unlocked": {
+          "binders": []
+        }
+      },
+      "actions": {
+        "lock": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "unlock": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        }
+      },
+      "expressions": {
+        "locked": {
+          "ty": "Bool"
+        },
+        "missing": {
+          "ty": "String?"
+        }
+      },
+      "noun": {
+        "word": "panel",
+        "also": [
+          "panel"
+        ]
+      },
+      "host_capabilities": [
+        "blocks"
+      ]
+    },
     "LogView": {
       "kind": "LogView",
       "container": false,
@@ -2392,6 +2561,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
               "ty": "Float"
             }
           ]
+        }
+      },
+      "actions": {
+        "focus": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
         }
       },
       "noun": {
@@ -2566,6 +2745,97 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "pdf"
       ]
     },
+    "Popup": {
+      "kind": "Popup",
+      "container": true,
+      "provides_row": false,
+      "props": {
+        "closable": {
+          "ty": "Bool",
+          "required": false,
+          "default": true,
+          "writes": false,
+          "doc": "Whether the operator can close it with the cross or Esc. Without it, only close() in an event does."
+        },
+        "color": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "format": "color",
+          "doc": "A colour of your own, such as \"#e4002b\". It is used instead of tone, and words stay readable."
+        },
+        "corners": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "values": [
+            "square",
+            "soft",
+            "round"
+          ],
+          "doc": "How round the corners are. Without it they follow the look of the app."
+        },
+        "icon": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "format": "icon",
+          "doc": "A small drawing before the words, such as \"check\"."
+        },
+        "size": {
+          "ty": "Size",
+          "required": false,
+          "default": "Medium",
+          "writes": false,
+          "doc": "How wide it is: Size.Small, Size.Medium, Size.Large or Size.Giant (nearly the whole window)."
+        },
+        "title": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "shown": true,
+          "doc": "Heading at the top of the popup."
+        }
+      },
+      "triggers": {
+        "closed": {
+          "binders": []
+        },
+        "shown": {
+          "binders": []
+        }
+      },
+      "actions": {
+        "close": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        },
+        "open": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true
+        }
+      },
+      "noun": {
+        "word": "popup",
+        "also": [
+          "window",
+          "dialog"
+        ]
+      },
+      "host_capabilities": [
+        "popup"
+      ]
+    },
     "ProgressBar": {
       "kind": "ProgressBar",
       "container": false,
@@ -2657,6 +2927,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           ]
         }
       },
+      "actions": {
+        "focus": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        }
+      },
       "noun": {
         "word": "list",
         "also": [
@@ -2721,16 +3001,97 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "writes": false,
           "doc": "Size.Small, Size.Medium, Size.Large or Size.Giant (readable from a distance)."
         },
+        "sound": {
+          "ty": "Bool",
+          "required": false,
+          "default": true,
+          "writes": false,
+          "doc": "Whether ok(), warn() and fail() also play their sound."
+        },
         "text": {
           "ty": "String",
           "required": true,
           "default": null,
           "writes": false,
           "shown": true,
-          "doc": "The message. Pair it with tone for colour."
+          "doc": "The message at the start. In events, info(), ok(), warn() and fail() show another one with its colour and sound."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "clear": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        },
+        "fail": {
+          "args": [
+            {
+              "name": "text",
+              "ty": "String",
+              "shown": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        },
+        "info": {
+          "args": [
+            {
+              "name": "text",
+              "ty": "String",
+              "shown": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        },
+        "ok": {
+          "args": [
+            {
+              "name": "text",
+              "ty": "String",
+              "shown": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        },
+        "warn": {
+          "args": [
+            {
+              "name": "text",
+              "ty": "String",
+              "shown": true
+            }
+          ],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        }
+      },
+      "noun": {
+        "word": "banner",
+        "also": [
+          "banner",
+          "message",
+          "status"
+        ]
+      }
     },
     "Tab": {
       "kind": "Tab",
@@ -2878,6 +3239,14 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "writes": true,
           "doc": "The state field the input reads and writes, such as local.badge."
         },
+        "capitals": {
+          "ty": "Bool",
+          "required": false,
+          "default": false,
+          "writes": false,
+          "needs": "blocks",
+          "doc": "Turns what is typed into capital letters and leaves out spaces at the ends, as serial numbers need it."
+        },
         "hint": {
           "ty": "String",
           "required": false,
@@ -2950,6 +3319,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           ]
         }
       },
+      "actions": {
+        "focus": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        }
+      },
       "noun": {
         "word": "field",
         "also": [
@@ -3003,6 +3382,16 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           ]
         }
       },
+      "actions": {
+        "focus": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "blocks"
+        }
+      },
       "noun": {
         "word": "switch"
       }
@@ -3021,15 +3410,18 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
     "file_opened": "When a file in {name} is double-clicked",
     "file_ready": "When {name} sees a new file",
     "hotkey": "When a key is pressed",
+    "locked": "When {name} is locked",
     "message": "When {name} gets a message",
     "opened": "When {name} has opened a document",
     "page_changed": "When {name} shows another page",
     "picked": "When a file is picked in {name}",
     "row_selected": "When a row of {name} is picked",
     "scan": "When {name} reads a code",
+    "shown": "When {name} is shown",
     "step_changed": "When {name} moves to another step",
     "submit": "When Enter is pressed in {name}",
-    "tick": "Every time {name} ticks"
+    "tick": "Every time {name} ticks",
+    "unlocked": "When {name} is unlocked"
   },
   "functions": [
     {
@@ -3141,6 +3533,28 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         "says": "{0} ends with {1}",
         "asks": "does {0} end with {1}"
       }
+    },
+    {
+      "name": "has",
+      "args": [
+        {
+          "name": "list",
+          "ty": "List"
+        },
+        {
+          "name": "item",
+          "ty": "Item"
+        }
+      ],
+      "return_ty": "Bool",
+      "doc": "Whether a list has this item in it.",
+      "words": {
+        "says": "{0} has {1} in it",
+        "asks": "does {0} have {1} in it"
+      },
+      "host_capabilities": [
+        "blocks"
+      ]
     },
     {
       "name": "contains_any",

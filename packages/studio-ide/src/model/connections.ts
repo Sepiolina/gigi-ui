@@ -306,6 +306,16 @@ export interface RequestForm {
   leaveOut: boolean;
   /** Sending it twice does no harm, so it may be tried again. */
   twice: boolean;
+  /** The text of the answer that says whether it went well, and what it is then (A-82). */
+  okWhen: { field: string; text: string } | null;
+}
+
+const OK_WHEN = /^\{\s*field:\s*("(?:[^"\\]|\\.)*")\s*,\s*text:\s*("(?:[^"\\]|\\.)*")\s*,?\s*\}$/;
+
+function okWhenOf(ep: EndpointView): RequestForm["okWhen"] {
+  const m = OK_WHEN.exec(settingOf(ep.settings, "ok_when")?.trim() ?? "");
+  const [field, text] = [textOf(m?.[1] ?? ""), textOf(m?.[2] ?? "")];
+  return field === null || text === null ? null : { field, text };
 }
 
 export const VALUE_TYPES = texts(["label"], [
@@ -330,7 +340,7 @@ export function pathNames(path: string): string[] {
 }
 
 export function newRequest(): RequestForm {
-  return { name: "", method: "GET", path: "/", pathTypes: {}, query: [], headers: [], body: { kind: "sample", text: "" }, answer: { kind: "sample", text: "" }, leaveOut: false, twice: false };
+  return { name: "", method: "GET", path: "/", pathTypes: {}, query: [], headers: [], body: { kind: "sample", text: "" }, answer: { kind: "sample", text: "" }, leaveOut: false, twice: false, okWhen: null };
 }
 
 /** An example nobody pasted stands for "nothing". */
@@ -360,6 +370,7 @@ export function requestForm(ep: EndpointView): RequestForm | null {
     answer: contentOf(ep.responseSrc),
     leaveOut: settingOf(ep.settings, "omit_none") === "true",
     twice: triesAgain(ep),
+    okWhen: okWhenOf(ep),
   };
 }
 
@@ -500,6 +511,10 @@ export function planRequest(f: RequestForm, view: ViewModel, api: ApiView, was?:
   if (body && !isNothing(f.body)) params.push({ name: oldBody?.name ?? ownName("data", names), typeSrc: src(f.body, sent), ...(oldBody?.kind ? { kind: oldBody.kind } : {}) });
   const settings = (was?.settings ?? []).filter((s) => s.name !== "idempotent" && (s.name !== "omit_none" || (!leaveOut && s.exprSrc.trim() !== "true"))).map((s) => ({ name: s.name, exprSrc: s.exprSrc }));
   if (leaveOut) settings.push({ name: "omit_none", exprSrc: "true" });
+  const says = settings.findIndex((s) => s.name === "ok_when");
+  // One that the form cannot read is kept as it is.
+  if (says >= 0 && was && okWhenOf(was)) settings.splice(says, 1);
+  if (f.okWhen) settings.push({ name: "ok_when", exprSrc: `{ field: ${textSource(f.okWhen.field)}, text: ${textSource(f.okWhen.text)} }` });
   const old = was && settingOf(was.settings, "idempotent");
   if (SAFE_TWICE.has(f.method)) {
     if (old !== undefined && was?.method === f.method) settings.push({ name: "idempotent", exprSrc: old });

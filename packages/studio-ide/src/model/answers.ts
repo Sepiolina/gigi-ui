@@ -7,7 +7,7 @@ import { tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { BranchView, StationView, StmtView, ViewModel } from "@gembarq/ir-types/edit";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
-import { openButtons } from "./alerts.js";
+import { alertCall, openButtons } from "./alerts.js";
 import { describePattern, nameWords, valueWords } from "./catalog.js";
 import { splitArgs } from "./forms.js";
 
@@ -86,6 +86,10 @@ export function openAnswers(head: string, arms: readonly BranchView[], view: Vie
   if (buttons.length) return buttons.map((b) => ({ ...b, group: tr("Buttons") }));
   const have = new Set(arms.map((a) => shape(a.condSrc ?? "")));
   if (have.has("_")) return [];
+  const choose = alertCall(head)?.action === "choose";
+  if (choose || behaviorAction(view, station, ask[0], ask[1], catalog)?.return_ty.endsWith("?")) {
+    return [choose ? "Some(choice)" : "Some(found)", "None"].filter((p) => !have.has(shape(p))).map((p) => ({ pattern: p, label: describePattern(p, false, head) ?? p }));
+  }
   const isApi = view.apis.some((a) => a.name === ask[0]);
   const ret = isApi ? "HttpError" : (behaviorAction(view, station, ask[0], ask[1], catalog)?.return_ty ?? "");
   if (!isApi && !ret.startsWith("Result")) return [];

@@ -56,6 +56,7 @@ const PAGES: &[(&str, &str)] = &[
     ("E2058", include_str!("../explain/E2058.md")),
     ("W2059", include_str!("../explain/W2059.md")),
     ("W2060", include_str!("../explain/W2060.md")),
+    ("E2061", include_str!("../explain/E2061.md")),
     ("E3001", include_str!("../explain/E3001.md")),
     ("W3002", include_str!("../explain/W3002.md")),
     ("E4001", include_str!("../explain/E4001.md")),

@@ -106,7 +106,7 @@ export function zipWidgets(
 }
 
 /** Widget kinds the canvas accepts drops into (`Tabs` holds only `Tab`, `DataTable` only `Column`). */
-export const DROP_CONTAINERS: ReadonlySet<string> = new Set(["Grid", "Flex", "Panel", "Tab"]);
+export const DROP_CONTAINERS: ReadonlySet<string> = new Set(["Grid", "Flex", "Panel", "LockPanel", "Popup", "Tab"]);
 
 /** Parent of `path` in a station's widget tree: the container widget, or `null` for a root widget. */
 export function widgetParent(station: StationView, path: string): { parent: WidgetView | null; index: number } | null {

@@ -1072,6 +1072,121 @@ h3.gembarq-heading {
   color: var(--gembarq-text-muted);
 }
 
+/* ---- Popups with widgets of the app, and lists to choose from (A-81) ---- */
+.gembarq-popup {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+  width: min(calc(640px * var(--gembarq-scale)), 100%);
+  padding: 0;
+}
+
+.gembarq-popup[data-size="small"] {
+  width: min(calc(440px * var(--gembarq-scale)), 100%);
+}
+
+.gembarq-popup[data-size="large"] {
+  width: min(calc(960px * var(--gembarq-scale)), 100%);
+}
+
+.gembarq-popup[data-size="giant"] {
+  width: 100%;
+  height: 100%;
+}
+
+.gembarq-popup[data-tone] {
+  border-color: var(--tone-border);
+}
+
+.gembarq-popup-head {
+  display: flex;
+  align-items: center;
+  gap: calc(12px * var(--gembarq-scale));
+  padding: calc(14px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale)) 0 calc(24px * var(--gembarq-scale));
+}
+
+.gembarq-popup-head h2 {
+  flex: 1;
+  margin: 0;
+  font-size: calc(22px * var(--gembarq-scale));
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.gembarq-popup[data-tone] .gembarq-popup-head h2 {
+  color: var(--tone-text);
+}
+
+.gembarq-alert .gembarq-popup-close.gembarq-btn {
+  flex: none;
+  min-height: 0;
+  width: calc(48px * var(--gembarq-scale));
+  height: calc(48px * var(--gembarq-scale));
+  margin-left: auto;
+  padding: 0;
+  font-size: calc(22px * var(--gembarq-scale));
+}
+
+/* What does not fit scrolls, and the title and × stay. */
+.gembarq-popup-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: calc(16px * var(--gembarq-scale)) calc(24px * var(--gembarq-scale)) calc(24px * var(--gembarq-scale));
+}
+
+.gembarq-popup-body > [data-widget-id] + [data-widget-id] {
+  margin-top: calc(14px * var(--gembarq-scale));
+}
+
+/* In Studio's canvas it stands below the screen, where it can be worked on. */
+.gembarq-popup[data-inline] {
+  max-width: 100%;
+  margin: calc(28px * var(--gembarq-scale)) auto;
+  border-style: dashed;
+  box-shadow: none;
+  animation: none;
+}
+
+.gembarq-popup[data-inline][data-size="giant"] {
+  height: auto;
+}
+
+.gembarq-choose {
+  display: grid;
+  gap: calc(10px * var(--gembarq-scale));
+  max-height: 56vh;
+  overflow: auto;
+}
+
+.gembarq-choose[data-many] {
+  grid-template-columns: repeat(auto-fit, minmax(min(calc(200px * var(--gembarq-scale)), 100%), 1fr));
+}
+
+.gembarq-choose .gembarq-btn:disabled {
+  opacity: 1;
+}
+
+.gembarq-choose-find.gembarq-input {
+  width: 100%;
+  margin-bottom: calc(12px * var(--gembarq-scale));
+}
+
+/* ---- Values that are locked (A-82) ---- */
+.gembarq-lock-btn.gembarq-btn {
+  margin-top: calc(12px * var(--gembarq-scale));
+}
+
+.gembarq-lock-note {
+  margin: calc(8px * var(--gembarq-scale)) 0 0;
+  color: var(--gembarq-tone-danger-border);
+  font-weight: 700;
+}
+
+.gembarq-input[data-capitals]:not(:placeholder-shown) {
+  text-transform: uppercase;
+}
+
 @keyframes gembarq-alert-fade {
   from {
     opacity: 0;

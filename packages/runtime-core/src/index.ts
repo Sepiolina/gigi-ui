@@ -18,6 +18,7 @@ export * from "./logger.js";
 export * from "./operator.js";
 export { patternOf, patternProblem, Pattern, type Hit } from "./pattern.js";
 export * from "./sample.js";
+export type { BannerMessage, LockField, LockPanelView } from "./screen-parts.js";
 export * from "./signal.js";
 export * from "./text-tools.js";
 export * from "./trace.js";

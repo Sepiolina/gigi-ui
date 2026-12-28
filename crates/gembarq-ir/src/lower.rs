@@ -17,6 +17,8 @@ const REST_CAPABILITY: &str = "rest";
 
 /// Host capability for apps in several languages: an older Instancer would show only the first (A-68).
 const LANGUAGES_CAPABILITY: &str = "languages";
+/// Widget actions, locked values and answers that say no (A-82).
+const BLOCKS_CAPABILITY: &str = "blocks";
 
 /// Error returned when HIR cannot be lowered to IR.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -527,13 +529,18 @@ impl<'a> LowerCtx<'a> {
         let mut timeout_ms = None;
         let mut retry = None;
         let mut omit_none = api_omits_none;
+        let mut ok_when = None;
         for (k, v, _) in &ep.settings {
             match k.as_str() {
                 "timeout" => timeout_ms = self.eval_duration_ms(*v),
                 "retry" => retry = self.lower_retry_expr(*v),
                 "omit_none" => omit_none = self.is_true(*v),
+                "ok_when" => ok_when = self.lower_ok_when(*v),
                 _ => {}
             }
+        }
+        if ok_when.is_some() {
+            self.req_caps.insert(BLOCKS_CAPABILITY.to_string());
         }
 
         let mut params = Vec::with_capacity(ep.params.len());
@@ -595,9 +602,27 @@ impl<'a> LowerCtx<'a> {
             timeout_ms,
             retry,
             omit_none,
+            ok_when,
             params,
             response: self.lower_type_ref(&ep.response_ty),
         }
+    }
+
+    fn lower_ok_when(&self, e: ExprId) -> Option<IrOkWhen> {
+        let ExprKind::Record(fields) = &self.hir.exprs[e].kind else {
+            return None;
+        };
+        let text = |name: &str| {
+            let (_, v) = fields.iter().find(|(n, _)| n == name)?;
+            match &self.hir.exprs[*v].kind {
+                ExprKind::StringLit { raw, .. } => Some(raw.clone()),
+                _ => None,
+            }
+        };
+        Some(IrOkWhen {
+            field: text("field")?,
+            text: text("text")?,
+        })
     }
 
     fn lower_app_scope(&mut self) -> IrAppScope {
@@ -710,10 +735,9 @@ impl<'a> LowerCtx<'a> {
         let mut props = BTreeMap::new();
         let mut binds = BTreeMap::new();
         for (k, eid, _) in &wdef.args {
-            let is_write_bind = self
-                .registry
-                .widget_prop(&wdef.kind, k)
-                .is_some_and(|p| p.writes);
+            let prop = self.registry.widget_prop(&wdef.kind, k);
+            self.record_part(prop.and_then(|p| p.needs.as_ref()));
+            let is_write_bind = prop.is_some_and(|p| p.writes);
             if is_write_bind && let Some(place) = self.expr_to_place(*eid) {
                 binds.insert(k.clone(), place);
             } else {
@@ -973,13 +997,19 @@ impl<'a> LowerCtx<'a> {
                     behavior,
                     action,
                     args,
-                } => IrAction::AwaitBehavior {
-                    scope,
-                    behavior,
-                    action,
-                    args,
-                    src,
-                },
+                } => {
+                    // It tells the operator by itself when it fails (A-82).
+                    if matches!(self.types.expr_tys.get(&eid), Some(Ty::Result { .. })) {
+                        self.req_caps.insert(BLOCKS_CAPABILITY.to_string());
+                    }
+                    IrAction::AwaitBehavior {
+                        scope,
+                        behavior,
+                        action,
+                        args,
+                        src,
+                    }
+                }
                 IrExpr::AwaitSingleton {
                     singleton,
                     action,
@@ -1035,6 +1065,11 @@ impl<'a> LowerCtx<'a> {
                             };
                         }
                         ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => {
+                            let act = self
+                                .registry
+                                .widget(&self.hir.widgets[*wid].kind)
+                                .and_then(|d| d.actions.get(field));
+                            self.record_part(act.and_then(|a| a.needs.as_ref()));
                             return IrAction::CallWidget {
                                 widget: self.station_widget_idx[wid],
                                 action: field.clone(),
@@ -1105,6 +1140,9 @@ impl<'a> LowerCtx<'a> {
                 }
                 ExprKind::Symbol(ResolvedSymbol::Singleton(name)) => {
                     self.record_singleton_requirement(name);
+                    if let Some(kind) = self.registry.singleton(name).map(|d| d.kind.clone()) {
+                        self.record_action(&kind, field, lowered_args.len());
+                    }
                     return IrExpr::AwaitSingleton {
                         singleton: name.clone(),
                         action: field.clone(),
@@ -1219,6 +1257,10 @@ impl<'a> LowerCtx<'a> {
                         prop: field.clone(),
                     }
                 }
+                ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => IrExpr::WidgetExpr {
+                    widget: self.station_widget_idx[wid],
+                    prop: field.clone(),
+                },
                 ExprKind::Symbol(ResolvedSymbol::EventLabel(scope, hid)) => {
                     let handler = match scope {
                         WriterScope::App => self.app_handler_idx[hid],

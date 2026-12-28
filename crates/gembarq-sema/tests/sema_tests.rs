@@ -68,6 +68,7 @@ fn reference_apps_resolve_with_zero_diagnostics() {
         ("examples/tool_batch_processor.gembarq", 2),
         ("examples/guided_entry.gembarq", 2),
         ("examples/torque_log.gembarq", 1),
+        ("examples/batch_record.gembarq", 1),
         ("examples/packing_alerts.gembarq", 1),
         ("examples/log_files.gembarq", 1),
         ("examples/report_reader.gembarq", 1),
@@ -484,5 +485,27 @@ fn fixture_warn_w2059_w2060_languages() {
     run_sema_fixture(
         "warn_w205x_languages",
         &[DiagnosticCode::W2059, DiagnosticCode::W2060],
+    );
+}
+
+#[test]
+fn fixture_pass_blocks() {
+    run_sema_fixture("pass_blocks", &[]);
+}
+
+#[test]
+fn fixture_fail_e206x_blocks() {
+    run_sema_fixture(
+        "fail_e206x_blocks",
+        &[
+            DiagnosticCode::E1002,
+            DiagnosticCode::E2001,
+            DiagnosticCode::E2002,
+            DiagnosticCode::E2003,
+            DiagnosticCode::E2005,
+            DiagnosticCode::E2050,
+            DiagnosticCode::E2051,
+            DiagnosticCode::E2061,
+        ],
     );
 }

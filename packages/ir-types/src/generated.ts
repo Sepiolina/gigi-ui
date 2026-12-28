@@ -189,6 +189,17 @@ export type IrExpr =
       scope: IrBehaviorScope;
     }
   | {
+      op: "widget_expr";
+      /**
+       * Property name.
+       */
+      prop: string;
+      /**
+       * Station-local widget ID.
+       */
+      widget: number;
+    }
+  | {
       op: "widget_ref";
       /**
        * Station-local widget ID.
@@ -1274,6 +1285,10 @@ export interface IrEndpoint {
    */
   name: string;
   /**
+   * What the answer says when all went well (A-82); any other text is an error.
+   */
+  ok_when?: IrOkWhen | null;
+  /**
    * Leaves out empty (`none`) fields of what is sent instead of sending `null` (A-64).
    */
   omit_none?: boolean;
@@ -1297,6 +1312,22 @@ export interface IrEndpoint {
    * Optional per-endpoint timeout override in milliseconds.
    */
   timeout_ms?: number | null;
+}
+/**
+ * The text of an answer that tells whether the server did what was asked (A-82).
+ *
+ * This interface was referenced by `IrApp`'s JSON-Schema
+ * via the `definition` "IrOkWhen".
+ */
+export interface IrOkWhen {
+  /**
+   * Field of the answer, as the app names it.
+   */
+  field: string;
+  /**
+   * What it says when all went well.
+   */
+  text: string;
 }
 /**
  * Single parameter of an [`IrEndpoint`].

@@ -439,6 +439,55 @@ export const GUIDES: readonly Guide[] = texts(["title", "blurb", "body", "label"
     ],
   },
   {
+    id: "save_units",
+    title: "Save one unit after the other",
+    blurb: "Lock the batch, scan serial numbers, ask with popups and export a report",
+    steps: [
+      {
+        id: "example",
+        title: "See it working",
+        body: ["The batch record example asks a server about each unit, saves it there and on the PC, and exports a report. Open Preview and scan a few serial numbers."],
+        action: { label: "Open the example", run: "example:batch_record" },
+      },
+      {
+        id: "template",
+        title: "Start from a template",
+        body: ["“Save units” adds a whole screen that works at once, without a server: the batch, the serial number, a list and an export."],
+        action: { label: "Add a screen…", run: "add-screen" },
+        done: (c) => hasBehavior(c.view, "RecordStore"),
+      },
+      {
+        id: "lock",
+        title: "Values that stay the same",
+        body: [
+          "Put them in “Locked values” from the Widgets. It has its own button, Lock values, which greys the fields and then says Change. If a field is still empty, the operator sees which one.",
+          "In an event, “Lock the … panel” does the same, so nobody has to remember the button.",
+        ],
+        action: { label: "Open Layout", run: "show-layout" },
+      },
+      {
+        id: "say",
+        title: "Say what happened",
+        body: ["Give the status banner a name. Events can then show a message, good news, a warning or a problem in it, with the right colour and sound."],
+        action: { label: "Open Events", run: "show-events" },
+      },
+      {
+        id: "popup",
+        title: "Ask in a popup",
+        body: [
+          "“Let the operator choose from a list” opens a popup with one button for each choice, such as the station of this PC.",
+          "For your own fields in a popup, add “Popup” from the Widgets and open it in an event. It closes with the cross, with Esc or in an event.",
+        ],
+      },
+      {
+        id: "full",
+        title: "Fill the whole screen",
+        body: ["Press Look in Layout and pick how the app opens on the PC: in a window, large, or in full screen without a border. F11 changes it at any time."],
+        action: { label: "Open Layout", run: "show-layout" },
+      },
+    ],
+  },
+  {
     id: "log_files",
     title: "Read logs from a folder",
     blurb: "List a tester's files, look inside them and keep copies",

@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
-use gembarq_behaviors::DescriptorRegistry;
+use gembarq_behaviors::{ActionDescriptor, DescriptorRegistry};
 use gembarq_syntax::TextRange;
 
 use crate::diag::{Diagnostic, DiagnosticCode};
@@ -425,6 +425,59 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
+    /// E2061: `ok_when = { field: "return_message", text: "save success" }` (A-82) names a text
+    /// field of the answer and what it says when all went well.
+    fn check_ok_when(&mut self, ep_id: EndpointId, value: ExprId) {
+        let hir = self.hir;
+        let expr = &hir.exprs[value];
+        let mut wrong = |range: TextRange, message: String, help: String| {
+            self.diagnostics
+                .push(Diagnostic::error(DiagnosticCode::E2061, range, message).with_help(help));
+        };
+        let written = |name: &str| match &expr.kind {
+            ExprKind::Record(fields) => {
+                fields.iter().find(|(n, _)| n == name).and_then(|(_, e)| {
+                    match &hir.exprs[*e].kind {
+                        ExprKind::StringLit { raw, interps, .. } if interps.is_empty() => {
+                            Some((raw.as_str(), hir.exprs[*e].range))
+                        }
+                        _ => None,
+                    }
+                })
+            }
+            _ => None,
+        };
+        let (Some((field, at)), Some(_)) = (written("field"), written("text")) else {
+            return wrong(
+                expr.range,
+                "'ok_when' needs the name of a field and the text it has when all went well"
+                    .to_string(),
+                "Write `ok_when = { field: \"return_message\", text: \"save success\" }`."
+                    .to_string(),
+            );
+        };
+        let answer = &self.table.endpoint_response_tys[ep_id.as_usize()];
+        let texts: Vec<&str> = match answer {
+            Ty::Record(fields) => fields
+                .iter()
+                .filter(|(_, t)| matches!(unwrap_opt(Some(t)), Some(Ty::String)))
+                .map(|(n, _)| n.as_str())
+                .collect(),
+            _ => Vec::new(),
+        };
+        if !texts.contains(&field) && !matches!(answer, Ty::Error) {
+            wrong(
+                at,
+                format!("the answer has no text field '{field}'"),
+                if texts.is_empty() {
+                    "`ok_when` is for an answer that is a record with a text in it.".to_string()
+                } else {
+                    format!("Its text fields are: {}.", texts.join(", "))
+                },
+            );
+        }
+    }
+
     /// E2029: `as "…"` where the server sees no name, or a header the app cannot send.
     fn check_wire_name(
         &mut self,
@@ -516,6 +569,12 @@ impl<'a> TypeChecker<'a> {
         let ep = &self.hir.endpoints[ep_id];
         let placeholders = extract_path_placeholders(&ep.path);
         let param_tys = self.table.endpoint_param_tys[ep_id.as_usize()].clone();
+
+        for (key, value, _) in &ep.settings {
+            if key == "ok_when" {
+                self.check_ok_when(ep_id, *value);
+            }
+        }
 
         // E2020: every {placeholder} has a parameter
         for ph in &placeholders {
@@ -1421,7 +1480,10 @@ impl<'a> TypeChecker<'a> {
             }
             StmtKind::Expr(eid) => {
                 let ty = self.check_expr(*eid, None, ctx);
-                if matches!(ty, Ty::Result { .. }) {
+                // A file or a record that cannot be saved says so by itself, and the event stops
+                // there (A-82). What a server says is the app's to handle.
+                if matches!(&ty, Ty::Result { err, .. } if **err != Ty::BuiltinEnum(BuiltinEnumKind::FileError))
+                {
                     self.diagnostics.push(Diagnostic::warning(
                         DiagnosticCode::W4006,
                         stmt.range,
@@ -1871,7 +1933,11 @@ impl<'a> TypeChecker<'a> {
                 return self.behavior_expr_ty(kind, field, range);
             }
             ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => {
-                self.widget_has_no(*wid, field, range);
+                let desc = self.registry.widget(&self.hir.widgets[*wid].kind);
+                if let Some(e) = desc.and_then(|d| d.expressions.get(field)) {
+                    return parse_descriptor_ty(&e.ty);
+                }
+                self.widget_has_no(*wid, field, false, range);
                 return Ty::Error;
             }
             ExprKind::Symbol(ResolvedSymbol::Singleton(name)) => {
@@ -2006,18 +2072,41 @@ impl<'a> TypeChecker<'a> {
         )
     }
 
-    fn widget_has_no(&mut self, wid: WidgetId, field: &str, range: TextRange) {
+    fn widget_has_no(&mut self, wid: WidgetId, field: &str, called: bool, range: TextRange) {
         let w = &self.hir.widgets[wid];
         let kind = &w.kind;
+        let desc = self.registry.widget(kind);
+        let name = w.id.as_deref().unwrap_or("name");
+        let can_do = desc.is_some_and(|d| d.actions.contains_key(field));
+        let listed: Vec<String> = match desc {
+            Some(d) if called => {
+                let call = |(a, d): (&String, &ActionDescriptor)| {
+                    let inside = if d.args.is_empty() { "" } else { "…" };
+                    format!("`{name}.{a}({inside})`")
+                };
+                d.actions.iter().map(call).collect()
+            }
+            Some(d) => {
+                let read = |e: &String| format!("`{name}.{e}`");
+                d.expressions.keys().map(read).collect()
+            }
+            None => Vec::new(),
+        };
+        let help = match listed.as_slice() {
+            _ if !called && can_do => {
+                format!("This is something to do: write `{name}.{field}()` in an event.")
+            }
+            all if called && !all.is_empty() => format!("What it can do: {}.", all.join(", ")),
+            all if !all.is_empty() => format!("What can be read of it: {}.", all.join(", ")),
+            _ => "Widgets show values and start events. Change the value the widget shows, such as `local.name`.".to_string(),
+        };
         self.diagnostics.push(
             Diagnostic::error(
                 DiagnosticCode::E2002,
                 range,
                 format!("a {kind} has no '{field}' to use here"),
             )
-            .with_help(
-                "Widgets show values and start events. Change the value the widget shows, such as `local.name`.",
-            ),
+            .with_help(help),
         );
     }
 
@@ -2215,7 +2304,14 @@ impl<'a> TypeChecker<'a> {
                         )
                     }
                     ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => {
-                        self.widget_has_no(*wid, &method_name, range);
+                        let kind = &self.hir.widgets[*wid].kind;
+                        let desc = self.registry.widget(kind);
+                        if let Some(act) = desc.and_then(|d| d.actions.get(&method_name)) {
+                            let name = format!("{kind}.{method_name}");
+                            return self
+                                .check_action(&name, act, None, args, range, is_awaited, ctx);
+                        }
+                        self.widget_has_no(*wid, &method_name, true, range);
                         for &a in args {
                             self.check_expr(a, None, ctx);
                         }
@@ -2282,18 +2378,41 @@ impl<'a> TypeChecker<'a> {
             }
             return Ty::Error;
         };
+        let name = format!("{kind}.{action_name}");
+        let ty = self.check_action(&name, act, row_ty, args, range, is_awaited, ctx);
+        match (name.as_str(), args) {
+            ("Alert.ask", [_, _, list, ..]) => self.check_alert_buttons(*list),
+            ("Alert.choose", [_, _, list, ..]) => self.check_alert_options(*list),
+            ("Alert.unlock", [_, _, list, ..]) => self.check_alert_codes(*list),
+            ("RecordStore.find", [field, ..]) => self.check_find_field(*field, row_ty),
+            _ => {}
+        }
+        ty
+    }
 
+    /// One call of an action of a behavior or of a widget (A-81). `name` is `Kind.action`.
+    #[allow(clippy::too_many_arguments)]
+    fn check_action(
+        &mut self,
+        name: &str,
+        act: &ActionDescriptor,
+        row_ty: Option<&Ty>,
+        args: &[ExprId],
+        range: TextRange,
+        is_awaited: bool,
+        ctx: &CheckCtx,
+    ) -> Ty {
         if act.is_async && !is_awaited {
             self.diagnostics.push(Diagnostic::error(
                 DiagnosticCode::E2005,
                 range,
-                format!("action '{kind}.{action_name}' is async and must be called with 'await'"),
+                format!("action '{name}' is async and must be called with 'await'"),
             ));
         } else if !act.is_async && is_awaited {
             self.diagnostics.push(Diagnostic::error(
                 DiagnosticCode::E2005,
                 range,
-                format!("action '{kind}.{action_name}' is synchronous and cannot be awaited"),
+                format!("action '{name}' is synchronous and cannot be awaited"),
             ));
         }
 
@@ -2301,9 +2420,7 @@ impl<'a> TypeChecker<'a> {
             self.diagnostics.push(Diagnostic::warning(
                 DiagnosticCode::W4005,
                 range,
-                format!(
-                    "'cancel_previous' handler calls non-idempotent action '{kind}.{action_name}'"
-                ),
+                format!("'cancel_previous' handler calls non-idempotent action '{name}'"),
             ));
         }
 
@@ -2319,7 +2436,7 @@ impl<'a> TypeChecker<'a> {
                 DiagnosticCode::E2003,
                 range,
                 format!(
-                    "action '{kind}.{action_name}' expects {expected} argument(s), got {}",
+                    "action '{name}' expects {expected} argument(s), got {}",
                     args.len()
                 ),
             ));
@@ -2328,6 +2445,7 @@ impl<'a> TypeChecker<'a> {
         // `Row` in a descriptor is the record type of this instance's `rows` (A-44).
         let resolve = |raw: &str| match (raw.trim(), row_ty) {
             ("Row", Some(row)) => row.clone(),
+            ("Row?", Some(row)) => Ty::Opt(Box::new(row.clone())),
             _ => parse_descriptor_ty(raw),
         };
         for (i, &a) in args.iter().enumerate() {
@@ -2338,17 +2456,43 @@ impl<'a> TypeChecker<'a> {
             }
         }
 
-        if kind == "Alert"
-            && let Some(&list) = args.get(2)
-        {
-            match action_name {
-                "ask" => self.check_alert_buttons(list),
-                "unlock" => self.check_alert_codes(list),
-                _ => {}
-            }
-        }
-
         resolve(&act.return_ty)
+    }
+
+    /// `alert.choose` (A-81): a list written in place must hold something to choose.
+    fn check_alert_options(&mut self, list: ExprId) {
+        let expr = &self.hir.exprs[list];
+        if matches!(&expr.kind, ExprKind::List(items) if items.is_empty()) {
+            self.diagnostics.push(Diagnostic::error(
+                DiagnosticCode::E2051,
+                expr.range,
+                "there is nothing to choose; write the options as a list, such as [\"Line 1\", \"Line 2\"]",
+            ));
+        }
+    }
+
+    /// `store.find("serial", …)` (A-82): the first text is the name of a field of the records.
+    fn check_find_field(&mut self, field: ExprId, row_ty: Option<&Ty>) {
+        let Some(Ty::Record(fields)) = row_ty else {
+            return;
+        };
+        let expr = &self.hir.exprs[field];
+        let problem = match &expr.kind {
+            ExprKind::StringLit { raw, interps, .. } if interps.is_empty() => {
+                if fields.contains_key(raw) {
+                    return;
+                }
+                format!("the records have no field '{raw}'")
+            }
+            _ => {
+                "write the name of a field of the records in quotes, such as \"serial\"".to_string()
+            }
+        };
+        let names: Vec<&str> = fields.keys().map(String::as_str).collect();
+        self.diagnostics.push(
+            Diagnostic::error(DiagnosticCode::E2050, expr.range, problem)
+                .with_help(format!("Its fields are: {}.", names.join(", "))),
+        );
     }
 
     /// `alert.ask` (A-54): one to three different buttons with fixed text, so the compiler can
@@ -2609,12 +2753,39 @@ impl<'a> TypeChecker<'a> {
             self.diagnostics
                 .push(Diagnostic::error(DiagnosticCode::E2003, range, message));
         }
+        // What the items of the list in front are, for `has(list, item)` (A-82).
+        let mut item = None;
         for (i, &a) in args.iter().enumerate() {
             let want = f.args.get(i).map(|p| match p.ty.as_str() {
                 "Pattern" => Ty::String,
+                "List" => Ty::List(Box::new(Ty::Error)),
+                "Item" => item.take().unwrap_or(Ty::Error),
                 ty => parse_descriptor_ty(ty),
             });
             let aty = self.check_expr(a, want.as_ref(), ctx);
+            if f.args.get(i).is_some_and(|p| p.ty == "List") {
+                match &aty {
+                    Ty::List(of) => item = Some((**of).clone()),
+                    Ty::Error => {}
+                    other => {
+                        let mut d = Diagnostic::error(
+                            DiagnosticCode::E2003,
+                            self.hir.exprs[a].range,
+                            format!(
+                                "'{fname}' looks in a list, found {}",
+                                plain_ty(other, self.hir)
+                            ),
+                        );
+                        if matches!(other, Ty::String) {
+                            d = d.with_help(
+                                "To look for words in a text, write `contains(text, part)`.",
+                            );
+                        }
+                        self.diagnostics.push(d);
+                    }
+                }
+                continue;
+            }
             if let Some(want) = want {
                 self.expect_assignable(&aty, &want, self.hir.exprs[a].range);
             }

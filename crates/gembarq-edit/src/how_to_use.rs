@@ -78,14 +78,25 @@ fn collect(steps: &[FlowStep], failed: bool, out: &mut Outcome) {
         let src = src.strip_prefix("await ").unwrap_or(src);
         // `match await alert.ask(…)` asks before it goes on.
         let src = src.strip_prefix("match await ").unwrap_or(src);
+        // `let line = await alert.choose(…)` keeps what was chosen.
+        let src = match src.split_once("= await alert.") {
+            Some((lead, _)) if lead.starts_with("let ") => &src[lead.len() + "= await ".len()..],
+            _ => src,
+        };
+        // `info.fail("…")` says it in a banner of the screen (A-82).
+        let banner = src
+            .split_once('.')
+            .filter(|_| s.calls.iter().any(|c| c.kind == "widget"))
+            .map(|(_, call)| call);
         let said = src
             .strip_prefix("toast.")
             .or_else(|| src.strip_prefix("alert."))
+            .or(banner)
             .and_then(|call| Some((call.split_once('(')?.0, first_argument(call)?)));
         if let Some((how, text)) = said {
-            let bad = failed || matches!(how, "error" | "warn" | "hold" | "unlock");
+            let bad = failed || matches!(how, "error" | "warn" | "fail" | "hold" | "unlock");
             let list = match how {
-                "ask" => &mut out.asks,
+                "ask" | "choose" => &mut out.asks,
                 _ if bad => &mut out.problems,
                 _ => &mut out.messages,
             };
@@ -278,6 +289,9 @@ pub(crate) fn page(m: &FlowModel, file: &str) -> String {
         if !inputs.is_empty() {
             let _ = writeln!(out, "Fields: {}.\n", inputs.join(", "));
         }
+        if s.widgets.iter().any(|w| w.kind == "LockPanel") {
+            out.push_str("Values that stay the same are entered once: \"Lock values\" keeps them and turns them grey, and \"Change\" opens them for new ones.\n\n");
+        }
         if !s.input_flows.is_empty() {
             out.push_str("The fields open one after the other. Enter goes to the next one; Backspace in an empty field goes back.\n\n");
         }
@@ -325,5 +339,19 @@ mod tests {
             assert!(p.contains(want), "{want}\n{p}");
         }
         assert!(!p.contains("local.") && !p.contains("OrderServer"), "{p}");
+    }
+
+    #[test]
+    fn a_record_station_reads_like_its_screen() {
+        let src = include_str!("../../../examples/batch_record.gembarq");
+        let p = page(&crate::flow::flow_model(src), "batch_record.gembarq");
+        for want in [
+            "\"Lock values\" keeps them and turns them grey",
+            // A banner that says what is wrong is in the table of problems.
+            "| Fill in … first | Press \"SAVE\" |",
+        ] {
+            assert!(p.contains(want), "{want}\n{p}");
+        }
+        assert!(!p.contains("info."), "{p}");
     }
 }

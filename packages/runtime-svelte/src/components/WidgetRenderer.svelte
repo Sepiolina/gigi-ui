@@ -21,6 +21,7 @@
     asNumber,
     asText,
     enumVariantLower,
+    IN_POPUP,
     inputModeForPattern,
     speaker,
     spanStyleVars,
@@ -37,6 +38,7 @@
   import LogViewWidget from "./LogViewWidget.svelte";
   import LanguagePickerWidget from "./LanguagePickerWidget.svelte";
   import PdfViewWidget from "./PdfViewWidget.svelte";
+  import { getContext } from "svelte";
   import ButtonFace from "./ButtonFace.svelte";
   import PictureWidget from "./PictureWidget.svelte";
   import WidgetIcon from "./WidgetIcon.svelte";
@@ -68,7 +70,9 @@
   const say = speaker(() => runtime, () => rev);
 
   let visible = $derived(asBool(evalProp("visible"), true));
-  let enabled = $derived(asBool(evalProp("enabled"), true));
+  /** Its value is locked by the `LockPanel` around it, so it can only be read (A-82). */
+  let locked = $derived((void rev, !designMode && runtime.isLocked(widget.id)));
+  let enabled = $derived(asBool(evalProp("enabled"), true) && !locked);
   /** The author's own colour, as the four colours of a tone; it wins over `tone` (A-70). */
   let ownColor = $derived(ownToneStyle(asText(evalProp("color"), ""), themeNamed(runtime.ir.app.theme)));
   let tone = $derived(ownColor ? "own" : enumVariantLower(evalProp("tone"), "neutral"));
@@ -79,20 +83,20 @@
   /** A button as wide as its place. */
   let wide = $derived(asBool(evalProp("wide"), false));
   /** Own colour and corners, for `style`. Small pieces with round corners are round all the way. */
-  let ownStyle = $derived(
-    `${ownColor}${radius === null ? "" : `border-radius:${radius >= 18 && (widget.kind === "Button" || widget.kind === "Badge") ? 999 : radius}px;`}`,
-  );
+  let cornerStyle = $derived(radius === null ? "" : `border-radius:${radius >= 18 && (widget.kind === "Button" || widget.kind === "Badge") ? 999 : radius}px;`);
+  let ownStyle = $derived(`${ownColor}${cornerStyle}`);
   let spanStyle = $derived(spanStyleVars(evalProp("span")));
   let hasSpan = $derived(spanStyle.length > 0);
   /** One width for every screen: a narrow window may widen it (A-58). */
   let sameSpan = $derived(typeof evalProp("span") === "number");
 
   const scale = useScale();
+  const inPopup = getContext<boolean | undefined>(IN_POPUP) ?? false;
   let fixedHeight = $derived(Math.max(0, asNumber(evalProp("height"), 0)));
   /** A height that follows the window; a fixed one wins (A-58). */
   let heightRule = $derived.by<HeightRule | null>(() => {
     if (fixedHeight > 0) return null;
-    const share = windowShare(evalProp("size"));
+    const share = windowShare(evalProp("size")) ?? (inPopup && asBool(evalProp("fill"), false) ? 1 / 2 : null);
     return share !== null || asBool(evalProp("fill"), false) ? { share, lines: widget.kind !== "Image" } : null;
   });
 
@@ -181,19 +185,28 @@
       el.focus();
       if (el instanceof HTMLInputElement && el.type === "text") {
         const end = el.value.length;
-        el.setSelectionRange(end, end);
+        // What is scanned or typed next takes the place of the old text (A-82).
+        el.setSelectionRange(flow ? end : 0, end);
       }
     }
   });
 
   function enter(ev: KeyboardEvent, value: string | number | boolean) {
-    // The confirming Enter must not travel on to the next step: when focus moves to a
-    // Button, the same key press would otherwise click it straight away.
-    if (flow) ev.preventDefault();
+    // The confirming Enter must not travel on: when the focus moves to a Button, the same key
+    // press would otherwise click it straight away.
+    ev.preventDefault();
     if (pressEnter(runtime, widget, value) === "invalid") {
       invalid = true;
       shaking = true;
+    } else if (!flow && ev.currentTarget instanceof HTMLInputElement && ev.currentTarget.type === "text") {
+      // The cursor stays here, so the next scan takes the place of this one.
+      ev.currentTarget.select();
     }
+  }
+
+  /** A held-down Enter must not press a button that has just got the focus, nor press one twice. */
+  function noRepeat(ev: KeyboardEvent) {
+    if (ev.key === "Enter" && ev.repeat) ev.preventDefault();
   }
 
   function flowBack(ev: KeyboardEvent) {
@@ -205,6 +218,10 @@
     invalid = false;
     fillIn(runtime, widget, value, partial);
   }
+
+  /** What the operator typed where `capitals` cleans it, shown for as long as it means the same. */
+  let typed = $state("");
+  const sameCapitals = (raw: string, value: string): boolean => raw !== value && raw.trim().toUpperCase() === value;
 
   function flowReopen() {
     if (flow?.reopenable) runtime.inputFlowReopen(widget.id);
@@ -278,7 +295,7 @@
   {/if}
 {/snippet}
 
-{#if visible || designMode}
+{#if (visible && widget.kind !== "Popup") || designMode}
   <div
     class={hasSpan ? "gembarq-span" : undefined}
     data-design-hidden={designMode && !visible ? "true" : undefined}
@@ -330,6 +347,57 @@
         {#each widget.children as child (child.id)}
           <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
         {/each}
+      </section>
+
+    {:else if widget.kind === "LockPanel"}
+      {@const title = asText(evalText("title"), "")}
+      {@const padding = asNumber(evalProp("padding"), 16)}
+      {@const frame = asText(evalProp("frame"), "line")}
+      {@const lock = (void rev, runtime.lockPanel(widget.id))}
+      {@const isLocked = lock?.locked === true}
+      {@const label = lock?.missing?.widget.props["label"] ?? lock?.missing?.widget.props["placeholder"]}
+      <section class="gembarq-panel" data-tone={toneSet} data-frame={frame === "line" ? undefined : frame} data-locked={isLocked || undefined} style={`--gembarq-padding:${padding}px;${ownStyle}`}>
+        {#if title}
+          <h2 class="gembarq-panel-title" style={radius === null ? undefined : `border-radius:${Math.max(0, radius - 3)}px ${Math.max(0, radius - 3)}px 0 0;`}><WidgetIcon name={icon} before />{title}</h2>
+        {/if}
+        {#each widget.children as child (child.id)}
+          <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
+        {/each}
+        <button
+          bind:this={focusEl}
+          type="button"
+          class="gembarq-btn gembarq-lock-btn"
+          data-variant="secondary"
+          data-size="medium"
+          data-at="left"
+          data-wide="true"
+          disabled={!enabled}
+          aria-describedby={lock?.refused ? hintId : undefined}
+          onclick={(ev) => {
+            if (designMode) return;
+            runtime.pressLock(widget.id);
+            // With no field to go on to, an Enter from the scanner must not open the values again.
+            if (runtime.lockPanel(widget.id)?.locked) (ev.currentTarget as HTMLElement).blur();
+          }}
+          onkeydown={noRepeat}
+        ><WidgetIcon name={isLocked ? "edit" : "lock"} />{isLocked ? say("Change") : say("Lock values")}</button>
+        {#if lock?.refused && lock.missing}
+          <p id={hintId} class="gembarq-lock-note" role="alert">{say(lock.missing.empty ? "Fill in “{1}” first." : "“{1}” is not right yet.", (label ? asText(runtime.evalText(label), "") : "") || (lock.missing.widget.name ?? ""))}</p>
+        {/if}
+      </section>
+
+    {:else if widget.kind === "Popup"}
+      <!-- Only while it is designed: a running app shows it in front of the screen (PopupDialog). -->
+      <section class="gembarq-alert gembarq-popup" data-inline data-size={enumVariantLower(evalProp("size"), "medium")} data-tone={toneSet} style={ownStyle || undefined}>
+        <div class="gembarq-popup-head">
+          <h2><WidgetIcon name={icon} before />{asText(evalText("title"), "")}</h2>
+          {#if asBool(evalProp("closable"), true)}<span class="gembarq-btn gembarq-popup-close" data-variant="ghost"><WidgetIcon name="cross" /></span>{/if}
+        </div>
+        <div class="gembarq-popup-body">
+          {#each widget.children as child (child.id)}
+            <WidgetRenderer widget={child} {runtime} {rev} {designMode} {dropRegistry} />
+          {/each}
+        </div>
       </section>
 
     {:else if widget.kind === "Tabs"}
@@ -386,10 +454,12 @@
       <p class="gembarq-text" data-tone={toneSet} data-align={asText(evalProp("align"), "") || undefined} data-muted={muted} data-size={size} data-bold={asBool(evalProp("bold"), false) || undefined} style={ownColor || undefined}><WidgetIcon name={icon} before />{text}</p>
 
     {:else if widget.kind === "StatusBanner"}
-      {@const text = asText(evalText("text"), "")}
+      <!-- What an event says stands instead of its own words and colour (A-82). -->
+      {@const now = (void rev, designMode ? null : runtime.bannerMessage(widget.id))}
+      {@const text = now ? now.text : asText(evalText("text"), "")}
       {@const size = enumVariantLower(evalProp("size"), "md")}
-      <div class="gembarq-banner" data-tone={tone} data-size={size} role="status" style={ownStyle || undefined}>
-        <WidgetIcon name={icon} before />{text}
+      <div class="gembarq-banner" data-tone={now ? now.tone : tone} data-size={size} role="status" style={(now ? cornerStyle : ownStyle) || undefined}>
+        <WidgetIcon name={now ? now.icon : icon} before />{text}
       </div>
 
     {:else if widget.kind === "Badge"}
@@ -422,10 +492,8 @@
           if (!designMode && enabled && !busy) pressButton(runtime, widget);
         }}
         onkeydown={(ev) => {
-          if (designMode || !flow) return;
-          // A held-down Enter must not run through the last step by key repeat.
-          if (ev.key === "Enter" && ev.repeat) ev.preventDefault();
-          else if (ev.key === "Backspace") flowBack(ev);
+          noRepeat(ev);
+          if (!designMode && flow && ev.key === "Backspace") flowBack(ev);
         }}
       >
         {#if busy}<span aria-hidden="true">⏳</span>{/if}
@@ -440,13 +508,16 @@
       {@const pattern = asText(evalProp("pattern"), "")}
       {@const maxLen = evalProp("max_length")}
       {@const hint = asText(evalText("hint"), "")}
+      {@const capitals = asBool(evalProp("capitals"), false)}
       <label class="gembarq-field" data-flow={flowState ?? undefined} data-invalid={invalid ? "true" : undefined}>
         {@render fieldLabel(label)}
         <input
           bind:this={focusEl}
           type="text"
           class="gembarq-input"
-          value={val}
+          value={capitals && sameCapitals(typed, val) ? typed : val}
+          data-capitals={capitals || undefined}
+          onblur={() => (typed = "")}
           {placeholder}
           readonly={readonly || flowState === "done"}
           disabled={!enabled || flowState === "locked"}
@@ -459,7 +530,8 @@
           onanimationend={() => (shaking = false)}
           onfocus={flowReopen}
           oninput={(ev) => {
-            fill((ev.currentTarget as HTMLInputElement).value, ev instanceof InputEvent && ev.isComposing);
+            typed = (ev.currentTarget as HTMLInputElement).value;
+            fill(typed, ev instanceof InputEvent && ev.isComposing);
           }}
           oncompositionend={() => {
             if (designMode) return;

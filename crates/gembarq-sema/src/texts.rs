@@ -232,10 +232,19 @@ impl Collector<'_> {
             ExprKind::Await(inner) => inner,
             _ => e,
         };
+        let action = |on: &ResolvedSymbol, name: &str| match on {
+            ResolvedSymbol::Singleton(s) => registry.singleton(s)?.actions.get(name),
+            // A message in a banner (A-82).
+            ResolvedSymbol::Widget(w) => {
+                let kind = &hir.widgets[*w].kind;
+                registry.widget(kind)?.actions.get(name)
+            }
+            _ => None,
+        };
         if let ExprKind::Call { callee, args } = &hir.exprs[e].kind
             && let ExprKind::Field { base, field } = &hir.exprs[*callee].kind
-            && let ExprKind::Symbol(ResolvedSymbol::Singleton(name)) = &hir.exprs[*base].kind
-            && let Some(action) = registry.singleton(name).and_then(|s| s.actions.get(field))
+            && let ExprKind::Symbol(on) = &hir.exprs[*base].kind
+            && let Some(action) = action(on, field)
         {
             let is_shown = |p: &ParamDescriptor| p.shown;
             for (arg, _) in args.iter().zip(&action.args).filter(|(_, p)| is_shown(p)) {

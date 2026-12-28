@@ -4,6 +4,7 @@ import {
   decodeWireValue,
   encodeWireValue,
   formatValue,
+  isRecordValue,
   makeErr,
   makeOk,
   makeTagged,
@@ -147,20 +148,22 @@ function showLimit(raw: RuntimeValue | undefined): number {
 /**
  * Built-in `RecordStore@1` behavior (A-44): keeps records in a file on the client PC. When its
  * scope opens it reads the newest `show` rows into the bound `rows` list (newest first); `add`
- * saves a row and puts it at the top of the list; `export` writes every saved row to a CSV file
- * through the Save-As dialog.
+ * saves a row and puts it at the top of the list; `find` looks through every saved row; `export`
+ * writes them all to a CSV file through the Save-As dialog.
  */
 export const recordStoreBehavior: BehaviorDefinition = {
   kind: "RecordStore",
   version: 1,
   triggers: [],
-  actions: ["add", "export"],
+  actions: ["add", "export", "find"],
   expressions: ["count"],
   create(ctx: BehaviorContext) {
     const file = formatValue(ctx.props["file"] ?? "");
     const show = showLimit(ctx.props["show"]);
     const rowTy = recordRowType(ctx.bindType("rows"), ctx.ir);
     let count = 0;
+    /** Every saved row, oldest first, once `find` has read them; `add` keeps it up to date. */
+    let all: RuntimeValue[] | null = null;
 
     const decodeRows = (raws: readonly unknown[]): RuntimeValue[] => {
       if (!rowTy) return [];
@@ -212,12 +215,28 @@ export const recordStoreBehavior: BehaviorDefinition = {
             const total = await ctx.host.recordsAppend(file, wire, ctx.signal);
             if (ctx.signal.aborted) return null;
             count = total;
+            all?.push(row);
             const shown = ctx.readBind("rows");
             const list = Array.isArray(shown) ? shown : [];
             ctx.writeBind("rows", [row, ...list].slice(0, show));
             return makeOk(null);
           } catch (err) {
             return fileError(err);
+          }
+        }
+
+        if (action === "find") {
+          // The newest record whose field has this text, whether the list shows it or not.
+          const [field, wanted] = [formatValue(args[0] ?? ""), formatValue(args[1] ?? "").trim()];
+          try {
+            all ??= decodeRows(await ctx.host.recordsReadAll(file, ctx.signal));
+            if (ctx.signal.aborted) return null;
+            return all.filter((r) => isRecordValue(r) && formatValue(r[field] ?? "") === wanted).at(-1) ?? null;
+          } catch (err) {
+            if (ctx.signal.aborted) return null;
+            const message = err instanceof Error ? err.message : String(err);
+            ctx.emitToast("error", `Could not read the saved records "${file}": ${message}`);
+            return null;
           }
         }
 

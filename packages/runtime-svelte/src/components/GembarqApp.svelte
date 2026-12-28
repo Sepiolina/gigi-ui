@@ -6,6 +6,7 @@
   import { appLookStyle } from "../own-look.js";
   import { asText, speaker } from "../widget-utils.js";
   import AlertDialog from "./AlertDialog.svelte";
+  import PopupDialog from "./PopupDialog.svelte";
   import ToastStack from "./ToastStack.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
   import "../themes.css";
@@ -32,9 +33,10 @@
 
   let rootEl = $state<HTMLElement | undefined>(undefined);
   let screen = $state(1);
+  let windowHeight = $state(0);
   const scale = $derived(Math.round(screen * zoom * 100) / 100);
   provideScale(() => scale);
-  $effect.pre(() => (rootEl ? watchScale(rootEl, (s) => (screen = s)) : undefined));
+  $effect.pre(() => (rootEl ? watchScale(rootEl, (s, height) => ([screen, windowHeight] = [s, height])) : undefined));
 
   let rev = $state(0);
   const say = speaker(() => runtime, () => rev);
@@ -76,11 +78,17 @@
    */
   let tall = $derived.by(() => {
     void rev;
-    const [root, more] = stationDef?.layout ?? [];
+    const [root, more] = (stationDef?.layout ?? []).filter((w) => w.kind !== "Popup");
     if (!root || more || root.kind !== "Flex") return false;
     const text = (prop: string): string => (root.props[prop] ? asText(runtime.evalPureExpr(root.props[prop])) : "");
     return text("direction").startsWith("column") && text("justify") !== "";
   });
+
+  /** While it is designed, popups stand below the screen: what is above them is the screen itself. */
+  let designed = $derived(designMode ? (stationDef?.layout ?? []).filter((w) => w.kind === "Popup") : []);
+
+  /** The app's own popups that are open, the one in front last (A-81). */
+  let popups = $derived((void rev, designMode ? [] : runtime.popups));
 
   /** For screen readers, and for the shapes of letters that languages share. */
   let language = $derived.by(() => {
@@ -109,12 +117,27 @@
   {/if}
 
   {#if stationDef}
-    <main inert={alert !== null}>
-      {#each stationDef.layout as rootWidget (rootWidget.id)}
-        <WidgetRenderer widget={rootWidget} {runtime} {rev} {designMode} {dropRegistry} />
-      {/each}
+    <main inert={alert !== null || popups.length > 0}>
+      {#if designed.length > 0}
+        <div class="gembarq-designed" style:min-height="{windowHeight}px">
+          {#each stationDef.layout.filter((w) => w.kind !== "Popup") as rootWidget (rootWidget.id)}
+            <WidgetRenderer widget={rootWidget} {runtime} {rev} {designMode} {dropRegistry} />
+          {/each}
+        </div>
+        {#each designed as popup (popup.id)}
+          <WidgetRenderer widget={popup} {runtime} {rev} {designMode} {dropRegistry} />
+        {/each}
+      {:else}
+        {#each stationDef.layout as rootWidget (rootWidget.id)}
+          <WidgetRenderer widget={rootWidget} {runtime} {rev} {designMode} {dropRegistry} />
+        {/each}
+      {/if}
     </main>
   {/if}
+
+  {#each popups as popup, i (`${runtime.currentEpoch}:${popup.id}`)}
+    <PopupDialog widget={popup} {runtime} {rev} {say} {dropRegistry} covered={alert !== null || i < popups.length - 1} />
+  {/each}
 
   {#if alert}
     {#key alert.id}
@@ -123,6 +146,7 @@
         {waiting}
         {say}
         onPress={(id, i) => runtime.pressAlert(id, i)}
+        onDismiss={(id) => runtime.dismissAlert(id)}
         onHold={(id, down) => runtime.holdAlert(id, down)}
         onCode={(id, code) => runtime.tryAlertCode(id, code)}
       />

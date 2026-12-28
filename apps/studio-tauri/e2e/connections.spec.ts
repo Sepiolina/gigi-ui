@@ -115,6 +115,8 @@ test("a second address becomes a second server, and the step leads back to its r
   const text = () => page.evaluate(() => window.__gembarqStudio!.store!.text);
   const request = page.getByRole("dialog", { name: "Send a request" });
   const add = async (): Promise<void> => {
+    // The last window glides away; two at once would be mistaken for each other.
+    await expect(request).toHaveCount(0);
     await page.getByRole("button", { name: "+ Action" }).last().click();
     await page.getByRole("option", { name: "Send a request to a server…" }).click();
   };

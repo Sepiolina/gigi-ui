@@ -865,6 +865,12 @@ fn arm_question(subject: &str, call: Option<&str>, pattern: &str) -> String {
             either(split_all(p, &[" | "]).iter().map(ToString::to_string))
         );
     }
+    if call == Some("alert.choose") && matches!(p, "None") {
+        return say!("Was it closed without a choice?");
+    }
+    if call == Some("alert.choose") && p.starts_with("Some") {
+        return say!("Was something chosen?");
+    }
     if let Some(t) = call {
         let inner = p.strip_prefix("Err(").and_then(|r| r.strip_suffix(')'));
         if p.starts_with("Ok") {
@@ -932,6 +938,7 @@ fn call_lane(scope: Option<&FlowStation>, c: &crate::flow::FlowCall) -> String {
         "api" => format!("api:{root}"),
         "service" if root == "alert" => "operator".into(),
         "service" if root == "toast" || root == "log" => "screen".into(),
+        "widget" => "screen".into(),
         "behavior" => {
             let kind = scope
                 .and_then(|s| s.behaviors.iter().find(|b| b.name == root))

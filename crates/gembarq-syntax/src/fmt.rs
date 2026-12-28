@@ -13,6 +13,9 @@ use crate::{Parse, SyntaxError, SyntaxKind, SyntaxNode, SyntaxToken, parse};
 
 /// Maximum preferred line width in Unicode scalar columns.
 pub const MAX_LINE_WIDTH: usize = 100;
+
+/// Longest value, with its quotes, that shares a line with others in a long list.
+const SHORT_VALUE_WIDTH: usize = 16;
 /// Number of spaces per indentation level.
 pub const INDENT_WIDTH: usize = 2;
 
@@ -250,7 +253,7 @@ impl Formatter {
             SyntaxKind::AWAIT_EXPR => self.fmt_await_expr(node),
             SyntaxKind::FIELD_EXPR => self.fmt_field_expr(node),
             SyntaxKind::CALL_EXPR => self.fmt_call_expr(node),
-            SyntaxKind::CALL_ARG_LIST => self.fmt_delim_list(node, "(", ")", false, false),
+            SyntaxKind::CALL_ARG_LIST => self.fmt_call_args(node),
             SyntaxKind::INDEX_EXPR => self.fmt_index_expr(node),
             SyntaxKind::PAREN_EXPR => self.fmt_paren_expr(node),
             SyntaxKind::LITERAL_EXPR | SyntaxKind::IDENT_EXPR | SyntaxKind::SCOPE_EXPR => {
@@ -1173,6 +1176,26 @@ impl Formatter {
         }
     }
 
+    /// One record that is too long for the line shares it with its call: `store.add({` … `})`.
+    fn fmt_call_args(&mut self, node: &SyntaxNode) {
+        let items = delim_body_nodes(node, "(");
+        if let [record] = items.as_slice()
+            && record.kind() == SyntaxKind::RECORD_LIT
+            && !has_any_comment_in_body(node)
+            && (has_trailing_comma(record)
+                || has_line_comment_in_body(record)
+                || self
+                    .try_flat(record)
+                    .is_none_or(|f| self.current_col() + f.chars().count() + 2 > MAX_LINE_WIDTH))
+        {
+            self.push_char('(');
+            self.fmt_delim_list_multiline(record, "{", "}", true);
+            self.push_char(')');
+            return;
+        }
+        self.fmt_delim_list(node, "(", ")", false, false);
+    }
+
     fn fmt_index_expr(&mut self, node: &SyntaxNode) {
         let mut children = node.children();
         if let Some(base) = children.next() {
@@ -1240,7 +1263,55 @@ impl Formatter {
             return;
         }
 
+        if open == "[" && self.fmt_short_values(node, &items) {
+            return;
+        }
         self.fmt_delim_list_multiline(node, open, close, trailing_comma_when_multiline);
+    }
+
+    /// A list of short values that is too long for one line, such as the days of a month, fills its
+    /// lines instead of taking one for each value (A-82). Returns `false` for any other list.
+    fn fmt_short_values(&mut self, node: &SyntaxNode, items: &[SyntaxNode]) -> bool {
+        let short: Option<Vec<String>> = items
+            .iter()
+            .map(|item| {
+                matches!(
+                    item.kind(),
+                    SyntaxKind::LITERAL_EXPR | SyntaxKind::STRING_LIT
+                )
+                .then(|| self.try_flat(item))
+                .flatten()
+                .filter(|s| s.chars().count() <= SHORT_VALUE_WIDTH)
+            })
+            .collect();
+        let Some(short) = short.filter(|_| !has_any_comment_in_body(node)) else {
+            return false;
+        };
+        let flat = short.iter().map(|s| s.chars().count() + 2).sum::<usize>();
+        // One that would fit on a line is spread out because its author put a comma at the end.
+        if self.current_col() + flat <= MAX_LINE_WIDTH {
+            return false;
+        }
+        self.push_char('[');
+        self.indent += 1;
+        let mut col = usize::MAX;
+        for value in &short {
+            let width = value.chars().count() + 1;
+            if col.saturating_add(width + 1) > MAX_LINE_WIDTH {
+                self.push_newline();
+                self.push_indent();
+            } else {
+                self.push_char(' ');
+            }
+            self.push_str(value);
+            self.push_char(',');
+            col = self.current_col();
+        }
+        self.indent -= 1;
+        self.push_newline();
+        self.push_indent();
+        self.push_char(']');
+        true
     }
 
     fn try_flat_delim_items(

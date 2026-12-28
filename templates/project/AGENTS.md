@@ -115,7 +115,8 @@ on <trigger> [as label] [drop_if_busy | cancel_previous | queue] [when <conditio
 - **Policies** decide what happens when the event fires again while still running:
   - `drop_if_busy` ignores the new trigger. Use it for buttons and polling, and add
     `drop_if_busy(feedback: Cue.Warn)` to beep.
-  - `cancel_previous` restarts the event.
+  - `cancel_previous` restarts the event. Use it on a field's `submit`: when the operator types or scans
+    something else, the event stops, so an old answer never counts for the new text.
   - `queue` runs the triggers one after another.
 - **`as label`** names the event so a widget can show it is running: `busy: submit.busy` on a
   Button.
@@ -126,8 +127,14 @@ on <trigger> [as label] [drop_if_busy | cancel_previous | queue] [when <conditio
   - calls: `toast.info("…")` (also `success`, `warn`, `error`), `audio.play(Cue.Pass)`,
     `log.info("…")` (also `warn`, `error`, `debug`; it writes to the log on the PC), and behavior
     actions like `refresh.restart()`;
+  - on the screen: `info.ok("Saved")` shows a message in `StatusBanner#info` (also `info`, `warn`,
+    `fail`, `clear()`), `serial_in.focus()` puts the cursor in a field or on a button, `lot.lock()`,
+    `note.open()`;
   - popups that wait for the operator: `await alert.show("Title", "Message")` and the others
     under [Popups](#popups).
+- **Saving that says itself what went wrong:** `await store.add({ … })` or `await store.export("a.csv")`
+  as a line of its own shows the operator why it failed and stops the event there. Put it last. Write
+  `match await …` only when something else should happen. Answers of a server always need the `match`.
 
 ## Layout
 
@@ -138,6 +145,17 @@ refer to it. Arguments are `name: value`.
   `Panel(title)`, `Tabs { Tab(title, key) }`.
 - **Show:** `Heading`, `Text`, `StatusBanner(text, tone, size)`, `Badge`, `KeyValue(items: [{ label,
   value }])`, `ProgressBar`, `Image`, `Spacer`, `LogView`.
+- **Messages for the operator:** give the banner a name, `StatusBanner#info(text: "Scan a unit")`, and
+  say what happened in events: `info.info("…")`, `info.ok("…")`, `info.warn("…")`, `info.fail("…")`.
+  Colour and sound come with it, so there is no need for fields such as `message` and `failed`.
+- **Values that stay for many units** (batch, date, line): put the fields in
+  `LockPanel#lot(title: "Batch") { … }`. It has its own button, **Lock values** and then **Change**; locked
+  fields are grey, and it does not lock while a field is empty. In events: `lot.lock()`,
+  `lot.locked`, and `lot.missing`, the label of the first empty field
+  (`when lot.missing is Some(name) { info.warn("Fill in {name} first") stop }`, on separate lines). Keep the
+  values in `local`: locked ones are there again when the screen opens again.
+- **A popup with your own fields:** `Popup#note(title: "Note") { … }` in the layout, `note.open()` and
+  `note.close()` in events, `on note.closed`. For a question or a choice use [Popups](#popups).
 - **PDFs:** `PdfView#wi(src: "wi/{local.part}.pdf", page: local.page, size: Size.Medium)`
   shows a PDF that operators zoom, drag and search. Leave `size` out and it fills the rest of the
   window on every screen; `height` sets pixels. `fit: "width" | "page"` overrides how it opens. `src` names a file in the `assets` folder next
@@ -151,6 +169,7 @@ refer to it. Arguments are `name: value`.
 - **Input:** `TextInput`, `NumberInput`, `Select(options: [...])` and `Toggle`, each with
   `bind: local.x` for two-way binding. `Button(text, variant: Variant.Primary, busy)`,
   `FileDropZone`.
+  `capitals: true` on a `TextInput` makes `sn-1 ` into `SN-1`, for serial and batch numbers.
 - **Pictures and icons on buttons:** `Button#bolt(text: "Bolt M8", picture: "parts/bolt.png",
   picture_at: "fill", picture_size: Size.Large, wide: true)`. The picture is a file in the `assets`
   folder and `{braces}` pick it by a value. `picture_at` is `"top"`, `"left"`, `"right"`, `"fill"` (covers
@@ -166,7 +185,7 @@ refer to it. Arguments are `name: value`.
   table or log of a screen. Operators should not have to scroll: put the table beside a long form
   (`span: { sm: 12, md: 4 }`), not below it.
 - **Middle of the screen:** make the screen one `Flex(direction: "column", justify: "center", align: "center")`.
-- **Locked values:** `enabled: false` turns a field grey, so operators see that it cannot be changed.
+- **Fields that cannot be changed:** `enabled: false` turns a field grey.
 - **Every widget** has `span` (1–12, or `{ sm: 12, lg: 6 }`), `visible`, `enabled` and `tone`.
 - **Screen sizes:** `sm` is used on narrow screens, `md` from 1024 and `lg` from 1280 pixels wide.
   Give input fields and panels `sm: 12` so they stack. Text, buttons, gaps and heights in pixels are
@@ -182,6 +201,9 @@ refer to it. Arguments are `name: value`.
   `sign-black`, `sign-blue`, `sign-yellow`; retro `retro-grey`, `retro-green`, `retro-amber`.
   Add `color = "#0f4c81"` for your own main colour (buttons, bars) and
   `corners = "square" | "soft" | "round"`.
+- **How the app opens** is `window` in the app header: `window = "window"` (standard), `"maximized"` or
+  `"fullscreen"`, which covers the whole screen without a border. F11 changes it. `[window]` in
+  `instancer.toml` of a PC counts more.
 - **Your own colour on one widget:** `color: "#e4002b"` on what takes a `tone`, instead of the tone.
   Give one colour; Gembarq works out the words, edge and background so that they stay readable. Keep
   `tone` for what means good or bad. `corners` works on `Panel`, `Button`, `Image`, `Badge` and
@@ -226,7 +248,7 @@ Declare behaviors in `behaviors { Kind name { settings } }`, at app level or in 
 | `FileWatcher` | new files in a folder (`dir: config.x`, `pattern`) | `file_ready(file)`, `error(e)` | `start()`, `stop()` |
 | `Folder` | the files of a folder on the client PC (`folder: "tester_logs"`, `pattern: "*.csv;*.txt"`, `subfolders`, `every: 10s`); on a network also `when_away: "keep"`, `new_folder: "day"`, `prefix: "L1_"` | `error(e)`, `away`, `back` | `refresh()`, `choose()`, `use_default()`, `read_text(file)`, `save(file, name)`, `save_text(text, name)`, `add_line(line, name)`, `make_folder(name)`, `check()`; `files`, `count`, `path`, `reachable`, `waiting` |
 | `CsvReader` | a CSV or text table into a list (`rows: local.readings`) | | `read(file)`, `clear()`; `count` |
-| `RecordStore` | records kept on the client PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `export(name)`; `count` |
+| `RecordStore` | records kept on the client PC, no server needed (`file: "checks"`, `rows: local.records`, `show: 100`) | | `add(row)`, `find("field", value)`, `export(name)`; `count` |
 
 `toast`, `audio`, `alert` and `log` are always available; don't declare them.
 
@@ -238,6 +260,7 @@ A popup stops its event until the operator closes it. Pick the call by what shou
 | --- | --- | --- |
 | `await alert.show("Title", "Message")` | OK | |
 | `await alert.ask("Title", "Message", ["A", "B"])` | one of 1–3 buttons | the button's text |
+| `await alert.choose("Title", "Message", options, current)` | one of a list of any length, or the cross | `Some(text)` or `None` |
 | `await alert.hold("Title", "Message", "Button")` | holding the button for 3 seconds | |
 | `await alert.unlock("Title", "Message", [config.leader_code])` | a code, scanned or typed | the code |
 
@@ -252,6 +275,9 @@ on scrap.click drop_if_busy {
 
 - `match` on an `ask` has one row per button and needs no `_`. The buttons are fixed, different
   texts (E2051); put changing values in the title or the message.
+- `choose` is for picking a station, a line or a product: `options` is a list of texts, also
+  `local.names`, and `current` (may be left out) marks the one that is set now. Handle it with
+  `match await alert.choose(…) { Some(line) => set global.line = line  None => stop }`, one row a line.
 - A last argument `Tone.…` sets the colour. `hold` and `unlock` are red unless you say otherwise.
 - Use `hold` for what must be seen (a wrong part, a stopped machine) and `unlock` when somebody
   else has to come. Use `toast` when nobody has to react.
@@ -305,6 +331,8 @@ station Check {
 ```
 
 - `add` saves first, then puts the record at the top of `rows`. Don't also `set local.records`.
+- `await checks.find("serial", local.serial)` gives the newest record with that value (`Check?`), out of
+  all records and not only the shown ones. Use it to ask before a unit is saved twice.
 - `checks.count` is how many records the file holds (all of them, not only the shown ones).
 - The text in `as "…"` becomes the CSV column title. Timestamps are written as local time
   (`2026-12-01 15:15:00`), and the CSV opens in Excel with Thai and other scripts intact.
@@ -447,6 +475,9 @@ api Orders {
   error on a path or JSON body parameter (E2029), and so are the headers `Authorization` and `Cookie`.
 - For fixed words, use an enum with the server's spelling: `enum Status { Open = "open" }`.
 - A record or map cannot go in the path, the query or a header (W2057): send its fields one by one.
+- **A server that answers 200 and says no in a text:** `ok_when = { field: "message", text: "saved" }` in the
+  braces after the request. Any other text arrives as `Err(e)` with the server's text in `e.message`
+  (`Err(Status(200, reason))`), so `Ok` really means that it went well (E2061).
 - An app cannot read the headers of an answer.
 
 For each endpoint, add answers to `{{mocks}}`. The first rule whose `match` fits is used:
@@ -546,6 +577,7 @@ below:
   `next_file`, `next_save`.
 - **Checks:** `screen`, `see`, `not_see`, `can_press`, `cannot_press`, `value` + `is`, `sent` + `with`,
   `times`, `not_sent`.
+- `press` also works on **Lock values**, **Change**, the buttons and choices of a popup and its **Close**.
 - One thing per step. `"nth": 2` means the second one with the same text.
 - Checks wait for answers by themselves. Use `wait` only for timers.
 - Cover the normal way, what the server refuses, and the server not answering.
@@ -698,6 +730,144 @@ station Rework {
           audio.play(Cue.Fail)
         }
       }
+    }
+  }
+}
+```
+
+## A record station
+
+The most common app on a line: lock the batch, scan a unit, ask the server, save. This one compiles with
+`--strict` too. Start from it for such a station, and keep the order of `save.click`: check, ask, send,
+clear the field, then `store.add` last.
+
+```gembarq
+/// Batch record: the operator locks the batch once, then scans and saves one unit after the other.
+app "Batch Record" version "0.1.0" start Record {
+  window = "fullscreen"
+}
+
+config {
+  mes_url: String
+}
+
+/// `error_message` is empty when the unit may be saved.
+type UnitInfo = { job: String, error_message: String }
+type Entry = { serial: String, job: String, batch: String }
+type Answer = { message: String? }
+
+/// One line of the report on this PC.
+type Line = {
+  serial as "Serial No.": String,
+  job as "Job": String,
+  batch as "Batch": String,
+  at as "Saved at": Timestamp,
+}
+
+api Mes {
+  base_url = config.mes_url
+  timeout = 5s
+
+  GET unit(serial: String) "/units/{serial}" -> UnitInfo {
+    ok_when = { field: "error_message", text: "" }
+  }
+  POST save(entry: Entry) "/records" -> Answer { ok_when = { field: "message", text: "saved" } }
+}
+
+station Record {
+  title = "Batch record"
+
+  local {
+    batch: String = ""
+    serial: String = ""
+    unit: UnitInfo? = none
+    lines: List<Line> = []
+  }
+
+  behaviors {
+    RecordStore store { file: "batch_record", rows: local.lines }
+  }
+
+  layout {
+    Grid(cols: 12, gap: 12, padding: 16) {
+      StatusBanner#info(text: "Scan a serial number", size: Size.Large, span: 12)
+      LockPanel#lot(title: "Batch", span: { sm: 12, md: 4 }) {
+        TextInput#batch_in(label: "Batch", bind: local.batch, capitals: true)
+      }
+      Panel(title: "Unit", span: { sm: 12, md: 8 }) {
+        TextInput#serial_in(
+          label: "Serial No.",
+          bind: local.serial,
+          capitals: true,
+          autofocus: true,
+        )
+        Button#save(
+          text: "SAVE",
+          variant: Variant.Primary,
+          enabled: local.unit != none,
+          busy: saving.busy,
+          wide: true,
+        )
+      }
+      DataTable(rows: local.lines, row_key: "serial", fill: true, span: 12) {
+        Column(title: "Serial No.", value: row.serial)
+        Column(title: "Job", value: row.job)
+        Column(title: "Saved at", value: format_time(row.at, "HH:mm"))
+      }
+      Button#export(text: "Export report…", icon: "download", span: 12)
+    }
+  }
+
+  events {
+    // What the server said about the last serial does not count for another one.
+    on change local.serial {
+      reset local.unit
+    }
+
+    on serial_in.submit(serial) cancel_previous when serial != "" {
+      info.info("Checking {serial}…")
+      match await Mes.unit(serial) {
+        Ok(unit) => {
+          set local.unit = unit
+          info.info("{serial} is good. Press SAVE")
+          save.focus()
+        }
+        Err(e) => info.fail("{serial} cannot be saved: {e.message}")
+      }
+    }
+
+    on save.click as saving drop_if_busy when local.unit is Some(unit) {
+      lot.lock()
+      when lot.missing is Some(name) {
+        info.warn("Fill in {name} first")
+        stop
+      }
+      let serial = local.serial
+      let old_record = await store.find("serial", serial)
+      when old_record != none {
+        match await alert.ask(
+          "Save {serial} again?",
+          "It is saved already.",
+          ["Save again", "Cancel"]
+        ) {
+          "Save again" => log.info("{serial} is saved again")
+          "Cancel" => stop
+        }
+      }
+      match await Mes.save({ serial: serial, job: unit.job, batch: local.batch }) {
+        Ok(_) => info.ok("{serial} is saved. Scan the next one")
+        Err(e) => {
+          info.fail("{serial} is not saved: {e.message}")
+          stop
+        }
+      }
+      reset local.serial
+      serial_in.focus()
+      await store.add({ serial: serial, job: unit.job, batch: local.batch, at: now() })
+    }
+
+    on export.click drop_if_busy {
+      await store.export("Batch record.csv")
     }
   }
 }

@@ -330,13 +330,31 @@ impl<'a> Parser<'a> {
         let range = self.current_range();
         let mut message = message.into();
         // A keyword where a name is expected (`on start.click`): say so (A-36).
-        let wants_name = ["identifier", "name", "target", "binder"]
+        let wants_name = ["identifier", "name", "target", "binder", "pattern"]
             .iter()
-            .any(|w| message.contains(w));
+            .any(|w| message.contains(w))
+            // As a value only the ones that make good names: `{station}`, but not a stray `else`.
+            || (message.starts_with("expected expression") && is_noun(self.current()));
         if wants_name && message.starts_with("expected") && self.current().is_keyword() {
             message = format!("{message}, found the keyword '{}'", self.current_text());
         }
         self.error_at(message, range);
+    }
+
+    /// Leaves out what is wrong in a `{…}` of a text, up to its `}`, so that the rest of the text
+    /// is read as text.
+    pub(crate) fn skip_interpolation(&mut self) {
+        let mut depth = 0usize;
+        loop {
+            match self.raw_current() {
+                SyntaxKind::EOF | SyntaxKind::NEWLINE => return,
+                SyntaxKind::INTERP_END if depth == 0 => return,
+                SyntaxKind::INTERP_START => depth += 1,
+                SyntaxKind::INTERP_END => depth -= 1,
+                _ => {}
+            }
+            self.bump_raw();
+        }
     }
 
     pub(crate) fn error_at(&mut self, message: impl Into<String>, range: TextRange) {
@@ -417,4 +435,22 @@ fn describe_kind(kind: SyntaxKind) -> &'static str {
         SyntaxKind::INTERP_END => "'}'",
         _ => "token",
     }
+}
+
+/// A keyword that people like to use as the name of a value.
+fn is_noun(kind: SyntaxKind) -> bool {
+    matches!(
+        kind,
+        SyntaxKind::APP_KW
+            | SyntaxKind::VERSION_KW
+            | SyntaxKind::START_KW
+            | SyntaxKind::TYPE_KW
+            | SyntaxKind::STATION_KW
+            | SyntaxKind::LAYOUT_KW
+            | SyntaxKind::TITLE_KW
+            | SyntaxKind::EVENTS_KW
+            | SyntaxKind::STOP_KW
+            | SyntaxKind::CHANGE_KW
+            | SyntaxKind::QUEUE_KW
+    )
 }

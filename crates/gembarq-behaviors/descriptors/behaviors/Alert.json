@@ -27,6 +27,19 @@
       "async": true,
       "idempotent": true
     },
+    "choose": {
+      "args": [
+        { "name": "title", "ty": "String", "shown": true },
+        { "name": "message", "ty": "String", "shown": true },
+        { "name": "options", "ty": "List<String>", "shown": true },
+        { "name": "current", "ty": "String?", "optional": true },
+        { "name": "tone", "ty": "Tone", "optional": true }
+      ],
+      "return_ty": "String?",
+      "async": true,
+      "idempotent": true,
+      "needs": "popup"
+    },
     "hold": {
       "args": [
         { "name": "title", "ty": "String", "shown": true },

@@ -197,6 +197,16 @@ const NOTHING_WAITS: Forms = (
     text!("do no files wait for {1}"),
     text!("no files wait for {1}"),
 );
+const MISSES: Forms = (
+    text!("is something missing in {1}"),
+    text!("something is missing in {1}"),
+);
+const MISSES_NOTHING: Forms = (
+    text!("is nothing missing in {1}"),
+    text!("nothing is missing in {1}"),
+);
+const LOCKED: Forms = (text!("is {1} locked"), text!("{1} is locked"));
+const NOT_LOCKED: Forms = (text!("is {1} not locked"), text!("{1} is not locked"));
 const EQUAL: Forms = (text!("is {1} equal to {2}"), text!("{1} is equal to {2}"));
 const NOT_EQUAL: Forms = (
     text!("is {1} not equal to {2}"),
@@ -236,10 +246,19 @@ impl Clause {
 
 /// `logs.reachable` → `the logs folder`: these two belong to a `Folder` (A-76).
 fn folder_of(e: &str, prop: &str) -> Option<String> {
+    owner(e, prop, "Folder")
+}
+
+/// `lot.missing` → `the lot panel`: these two belong to a `LockPanel` (A-82).
+fn panel_of(e: &str, prop: &str) -> Option<String> {
+    owner(e, prop, "LockPanel")
+}
+
+fn owner(e: &str, prop: &str, kind: &str) -> Option<String> {
     let (name, field) = e.trim().split_once('.')?;
     let plain = !["local", "global", "config"].contains(&name)
         && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
-    (plain && field == prop).then(|| noun(name, Some("Folder")))
+    (plain && field == prop).then(|| noun(name, Some(kind)))
 }
 
 fn clause(c: &str) -> Clause {
@@ -256,6 +275,9 @@ fn clause(c: &str) -> Clause {
         if let Some(folder) = folder_of(r, "reachable") {
             return Clause::new(NOT_REACHED, &folder, "");
         }
+        if let Some(panel) = panel_of(r, "locked") {
+            return Clause::new(NOT_LOCKED, &panel, "");
+        }
         if simple(r) {
             return Clause::new(FALSE, &subject_words(r), "");
         }
@@ -270,6 +292,11 @@ fn clause(c: &str) -> Clause {
     if let Some((lhs, pat)) = split_top(c, " is ") {
         let s = subject_words(lhs);
         let p = pat.trim();
+        if let Some(panel) = panel_of(lhs, "missing") {
+            let some = p.starts_with("Some");
+            let forms = if some { MISSES } else { MISSES_NOTHING };
+            return Clause::new(forms, &panel, "");
+        }
         return if p.starts_with("Some") {
             let found = found_words(lhs).is_some();
             Clause::new(if found { THERE } else { SET }, &s, "")
@@ -293,6 +320,12 @@ fn clause(c: &str) -> Clause {
             let r = rhs.trim();
             let neg = op == "!=";
             let number = r.parse::<f64>().is_ok();
+            if r == "none"
+                && let Some(panel) = panel_of(lhs, "missing")
+            {
+                let forms = if neg { MISSES } else { MISSES_NOTHING };
+                return Clause::new(forms, &panel, "");
+            }
             let waits = folder_of(lhs, "waiting");
             if let Some(folder) = &waits
                 && r == "0"
@@ -320,6 +353,9 @@ fn clause(c: &str) -> Clause {
     }
     if let Some(folder) = folder_of(c, "reachable") {
         return Clause::new(REACHED, &folder, "");
+    }
+    if let Some(panel) = panel_of(c, "locked") {
+        return Clause::new(LOCKED, &panel, "");
     }
     if simple(c) {
         return Clause::new(TRUE, &subject_words(c), "");
@@ -646,6 +682,29 @@ mod tests {
             assert_eq!(statement(src), says);
         }
         assert_eq!(question("logs.reachable"), "Can the logs be reached?");
+    }
+
+    #[test]
+    fn locked_values_read_as_sentences() {
+        for (src, says) in [
+            (
+                "lot.missing is Some(name)",
+                "something is missing in the lot panel",
+            ),
+            (
+                "lot.missing != none",
+                "something is missing in the lot panel",
+            ),
+            ("lot.missing == none", "nothing is missing in the lot panel"),
+            ("lot.missing is None", "nothing is missing in the lot panel"),
+            ("lot.locked", "the lot panel is locked"),
+            ("not lot.locked", "the lot panel is not locked"),
+            // A field of the app with that name is not one of a panel.
+            ("local.missing != none", "the missing is set"),
+        ] {
+            assert_eq!(statement(src), says);
+        }
+        assert_eq!(question("lot.locked"), "Is the lot panel locked?");
     }
 
     #[test]

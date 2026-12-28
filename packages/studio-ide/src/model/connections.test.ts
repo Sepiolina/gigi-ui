@@ -220,6 +220,19 @@ describe("request form", () => {
     expect(await d.run(planRequest({ ...requestForm(ch)!, body: { kind: "none" }, leaveOut: false }, d.view, d.api, ch).command)).not.toContain("omit_none");
   });
 
+  it.runIf(wasmAvailable)("reads and writes the text of an answer that says whether it worked (A-82)", async () => {
+    const d = await open(`${EMPTY}\ntype Saved = { id: Int?, return_message: String? }\n`);
+    await d.run(serverCommand({ ...newServer(d.view), name: "Erp", address: "http://erp.local" }, d.view));
+    const save = form({ name: "save", method: "POST", path: "/save", body: { kind: "none" }, answer: { kind: "type", src: "Saved" }, okWhen: { field: "return_message", text: 'save "success"' } });
+    expect((await d.run(planRequest(save, d.view, d.api).command)).replace(/\s+/g, " ")).toContain('ok_when = { field: "return_message", text: "save \\"success\\"" }');
+    expect(d.problems.filter((p) => p.startsWith("E"))).toEqual([]);
+    const ep = d.api.endpoints[0]!;
+    const f = requestForm(ep)!;
+    expect(f.okWhen).toEqual({ field: "return_message", text: 'save "success"' });
+    expect((await d.run(planRequest({ ...f, okWhen: { field: "return_message", text: "" } }, d.view, d.api, ep).command)).match(/ok_when/g)).toHaveLength(1);
+    expect(await d.run(planRequest({ ...f, okWhen: null }, d.view, d.api, d.api.endpoints[0]!).command)).not.toContain("ok_when");
+  });
+
   it("suggests a name from the path", () => {
     expect([nameFromPath("/items/{serial}", "GET"), nameFromPath("/work-orders", "GET"), nameFromPath("/labels", "POST"), nameFromPath("/", "GET"), nameFromPath("/events", "GET")]).toEqual(["item", "work_orders", "send_label", "", "get_events"]);
   });

@@ -5,6 +5,7 @@
 
 import type { IrHandler, IrPlace, IrStation } from "@gembarq/ir-types";
 import type { BehaviorInstance } from "./behavior.js";
+import type { ScreenParts } from "./screen-parts.js";
 import type { RuntimeValue } from "./value.js";
 
 export type ScopeState = "active" | "exiting" | "disposed";
@@ -36,6 +37,8 @@ export interface ScopeRuntime {
   locals: RuntimeValue[];
   readonly behaviors: Map<number, BehaviorInstance>;
   readonly handlerStates: Map<number, HandlerRuntimeState>;
+  /** Popups, locked values and banners of the screen (A-81, A-82); `null` for the app. */
+  parts: ScreenParts | null;
 }
 
 export interface RunContext {

@@ -1,0 +1,106 @@
+// A-81 and A-82: popups, a list to choose from, locked values, messages in a banner, and answers
+// that say no.
+app "Blocks" version "0.1.0" start Main
+
+type Answer = { job: String?, error_message: String? }
+type Check = { serial as "Serial": String, batch as "Batch": String }
+
+api Mes {
+  base_url = "http://mes.local"
+  json_case = "camel"
+  GET route(serial: String) "/route/{serial}" -> Answer {
+    ok_when = { field: "error_message", text: "" }
+  }
+}
+
+global {
+  waiting: List<String> = []
+}
+
+station Main {
+  title = "Main"
+  local {
+    serial: String = ""
+    batch: String = ""
+    line: String = "Line 1"
+    note: String = ""
+    unit: Answer? = none
+    records: List<Check> = []
+  }
+  behaviors {
+    RecordStore store { file: "checks", rows: local.records }
+  }
+  layout {
+    Flex(direction: "column") {
+      StatusBanner#info(text: "Scan a serial number")
+      TextInput#serial_in(label: "Serial", bind: local.serial, capitals: true)
+      LockPanel#lot(title: "Batch") {
+        TextInput#batch_in(label: "Batch", bind: local.batch)
+      }
+      Text(text: "Enter the {lot.missing ?? ""}", visible: not lot.locked)
+      Button#save(text: "Save", enabled: local.unit != none)
+      Button#export(text: "Export")
+      Button#gear(text: "Line {local.line}")
+      Button#more(text: "Note")
+      Popup#note_popup(title: "Note", size: Size.Small, closable: false) {
+        TextInput(label: "Note", bind: local.note)
+        Button#done(text: "Done")
+      }
+    }
+  }
+  events {
+    on lot.locked {
+      serial_in.focus()
+    }
+    on lot.unlocked {
+      info.clear()
+    }
+    on serial_in.submit(serial) when serial != "" {
+      info.info("Checking {serial}…")
+      match await Mes.route(serial) {
+        Ok(unit) => {
+          set local.unit = unit
+          info.ok("{serial} is fine")
+          save.focus()
+        }
+        Err(e) => info.fail("{serial}: {e.message}")
+      }
+    }
+    on save.click drop_if_busy {
+      lot.lock()
+      when lot.missing is Some(name) {
+        info.warn("Enter the {name}")
+        stop
+      }
+      let before = await store.find("serial", local.serial)
+      when before is Some(r) {
+        info.warn("Saved before with {r.batch}")
+      }
+      when has(global.waiting, local.serial) or has([1, 2], 3) {
+        info.warn("Not confirmed yet")
+      }
+      await store.add({ serial: local.serial, batch: local.batch })
+    }
+    on export.click drop_if_busy {
+      await store.export("checks.csv")
+    }
+    on gear.click drop_if_busy {
+      match await alert.choose("Line", "Which line is it?", ["Line 1", "Line 2"], local.line, Tone.Info) {
+        Some(line) => set local.line = line
+        None => stop
+      }
+    }
+    on more.click {
+      note_popup.open()
+    }
+    on done.click {
+      note_popup.close()
+    }
+    on note_popup.shown {
+      set local.note = ""
+    }
+    on note_popup.closed {
+      lot.unlock()
+    }
+  }
+}

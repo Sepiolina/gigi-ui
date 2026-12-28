@@ -32,6 +32,7 @@
 
   const ICONS: Record<ScreenTemplate["id"], IconName> = {
     counter: "press",
+    save_units: "disk",
     sign_in: "keyboard",
     scan_confirm: "scan",
     list_detail: "layout",

@@ -159,9 +159,10 @@ test("the top bar is the window's title bar", async ({ page }) => {
   expect((await calls(page)).slice(6)).toEqual(["minimize", "startDrag"]);
   await page.keyboard.press("Escape");
 
-  // Full screen has no frame; a browser tab never has one.
+  // Full screen can be left with a button too (A-80); a browser tab never has the buttons.
   await setWindow(page, { fullscreen: true });
-  await expect(buttons).toBeHidden();
+  await buttons.getByRole("button", { name: "Leave full screen" }).click();
+  expect((await calls(page)).slice(8)).toEqual(["setFullscreen false"]);
   await open(page, "example=guided_entry");
   await expect(page.getByRole("group", { name: "Window" })).toHaveCount(0);
 });

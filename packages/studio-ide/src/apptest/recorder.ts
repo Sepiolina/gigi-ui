@@ -84,7 +84,7 @@ export class TestRecorder {
     const names = new Map<string, number>();
     const buttons = this.screen
       .widgets()
-      .filter((s) => s.widget.kind === "Button")
+      .filter((s) => s.widget.kind === "Button" || s.widget.kind === "LockPanel")
       .map((s) => ({ ...this.nameOf(s.widget), can: s.off === null }));
     for (const b of buttons) names.set(b.target, (names.get(b.target) ?? 0) + 1);
     return { steps: this.steps, texts: this.texts(), buttons, note: this.note };
@@ -186,6 +186,11 @@ export class TestRecorder {
     const all = this.screen.widgets().filter((s) => s.widget.kind === w.kind || (isField(s.widget) && isField(w)));
     const me = all.find((s) => s.widget.id === w.id);
     const label = me?.label ?? "";
+    // The words on a button of Gembarq's own say what the press does.
+    if (label !== "" && (w.kind === "LockPanel" || w.kind === "Popup")) {
+      const same = all.filter((s) => sameText(s.label) === sameText(label) && !s.behind);
+      return same.length > 1 ? { target: label, nth: same.findIndex((s) => s.widget.id === w.id) + 1 } : { target: label };
+    }
     if (label !== "" && !label.startsWith("#")) {
       const same = all.filter((s) => sameText(s.label) === sameText(label));
       // A text with a value in it is another one tomorrow, but the name stays.
@@ -221,6 +226,8 @@ export class TestRecorder {
         // The button of a popup that must be held was let go too early: nothing happened.
         if (this.steps.at(-1)?.["press"] !== undefined) this.remove(this.steps.length - 1);
         return;
+      case "popup_dismissed":
+        return this.act({ press: this.session.runtime.say("Close") });
       case "popup_code":
         return this.act({ unlock: i.code });
       case "scan":
@@ -256,6 +263,9 @@ export class TestRecorder {
     const { target, nth } = this.nameOf(w);
     const which = nth ? { nth } : {};
     switch (event) {
+      case "press_lock":
+      case "dismiss":
+        return this.act({ press: target, ...which });
       case "click":
         return this.act({ press: target, ...which }, target.startsWith("#") ? undefined : target);
       case "submit":

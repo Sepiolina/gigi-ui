@@ -18,6 +18,16 @@
       <rect class="p-main" x="16" y="69" width="82" height="15" rx="4" />
       <rect class="p-soft" x="104" y="69" width="40" height="15" rx="4" />
       <path class="p-on" d="M57 72.5v8M53 76.5h8" />
+    {:else if name === "save_units"}
+      <rect class="p-ok" x="16" y="12" width="128" height="14" rx="4" />
+      <path class="p-check" d="m76 18.500 3 3 6-6" />
+      <rect class="p-box" x="16" y="32" width="50" height="27" rx="4" />
+      <g class="p-line"><rect x="23" y="38" width="26" height="4" rx="2" /><rect x="23" y="48" width="18" height="4" rx="2" /></g>
+      <path class="p-on" d="M54.500 47v-3a3 3 0 0 1 6 0v3M53 47h9v6h-9z" />
+      <rect class="p-box" x="74" y="32" width="70" height="27" rx="4" />
+      <g class="p-fill"><rect x="81" y="39" width="2" height="13" /><rect x="86" y="39" width="4" height="13" /><rect x="93" y="39" width="2" height="13" /><rect x="98" y="39" width="5" height="13" /><rect x="106" y="39" width="2" height="13" /><rect x="111" y="39" width="3" height="13" /><rect x="117" y="39" width="5" height="13" /><rect x="125" y="39" width="2" height="13" /></g>
+      <rect class="p-box" x="16" y="65" width="128" height="21" rx="4" />
+      <g class="p-line"><rect x="23" y="70" width="34" height="3" rx="1.5" /><rect x="66" y="70" width="22" height="3" rx="1.5" /><rect x="100" y="70" width="18" height="3" rx="1.5" /><rect x="23" y="78" width="30" height="3" rx="1.5" /><rect x="66" y="78" width="22" height="3" rx="1.5" /><rect x="100" y="78" width="18" height="3" rx="1.5" /></g>
     {:else if name === "sign_in"}
       <rect class="p-title" x="16" y="14" width="66" height="7" rx="3.5" />
       <rect class="p-box" x="16" y="32" width="60" height="17" rx="4" />

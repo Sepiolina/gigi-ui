@@ -416,6 +416,15 @@ pub struct IrEndpointParam {
     pub ty: IrTy,
 }
 
+/// The text of an answer that tells whether the server did what was asked (A-82).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub struct IrOkWhen {
+    /// Field of the answer, as the app names it.
+    pub field: String,
+    /// What it says when all went well.
+    pub text: String,
+}
+
 /// Single HTTP or SSE endpoint inside an [`IrApi`].
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 pub struct IrEndpoint {
@@ -438,6 +447,9 @@ pub struct IrEndpoint {
     /// Leaves out empty (`none`) fields of what is sent instead of sending `null` (A-64).
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub omit_none: bool,
+    /// What the answer says when all went well (A-82); any other text is an error.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ok_when: Option<IrOkWhen>,
     /// Ordered parameters matching call-site argument order.
     pub params: Vec<IrEndpointParam>,
     /// Decoded response payload type (`T` in `Result<T, HttpError>`, or SSE item type).
@@ -924,6 +936,13 @@ pub enum IrExpr {
         scope: IrBehaviorScope,
         /// Behavior ID within `scope`.
         behavior: u32,
+        /// Property name.
+        prop: String,
+    },
+    /// What can be read of a widget (`lot.locked` of a `LockPanel`, A-82).
+    WidgetExpr {
+        /// Station-local widget ID.
+        widget: u32,
         /// Property name.
         prop: String,
     },

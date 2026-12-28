@@ -1,0 +1,22 @@
+{
+  "scenarios": {
+    "normal": {
+      "Mes.unit": [
+        { "name": "A unit from another line", "match": { "query.serial": "BAD*" }, "status": 200, "body": { "job": "", "model": "", "error_message": "This unit belongs to another line" } },
+        { "status": 200, "latency_ms": 300, "body": { "job": "J-2041", "model": "PX-7", "error_message": "" } }
+      ],
+      "Mes.save": [{ "status": 200, "latency_ms": 300, "body": { "message": "saved" } }]
+    },
+    "server_says_no": {
+      "Mes.unit": [{ "status": 200, "body": { "job": "J-2041", "model": "PX-7", "error_message": "" } }],
+      "Mes.save": [{ "status": 200, "body": { "message": "The job is closed" } }]
+    },
+    "server_is_down": { "Mes.*": [{ "fault": "timeout" }] }
+  },
+  "records": {
+    "batch_record": [
+      { "Serial No.": "SN-0998", "Job": "J-2041", "Glue batch": "GL-7", "Opened on": "01/12", "Note": "", "Saved at": "2026-12-01T08:15:00Z" },
+      { "Serial No.": "SN-0999", "Job": "J-2041", "Glue batch": "GL-7", "Opened on": "01/12", "Note": "Label printed again", "Saved at": "2026-12-01T08:21:00Z" }
+    ]
+  }
+}

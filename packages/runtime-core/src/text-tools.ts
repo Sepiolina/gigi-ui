@@ -1,8 +1,11 @@
-/** The text functions of the language (A-62): finding, checking and pulling values out of text. */
+/**
+ * The text functions of the language (A-62): finding, checking and pulling values out of text, and
+ * `has` for lists (A-82).
+ */
 
 import { readNumber, readTime } from "./csv.js";
 import { patternOf, type Hit, type Pattern } from "./pattern.js";
-import { formatValue, type RuntimeValue } from "./value.js";
+import { deepEqual, formatValue, type RuntimeValue } from "./value.js";
 import { wordFinder } from "./word-finder.js";
 
 const EMPTY = "";
@@ -92,6 +95,8 @@ function run(name: string, args: readonly RuntimeValue[]): RuntimeValue | undefi
     return Array.isArray(v) ? v.map((x: RuntimeValue) => formatValue(x)) : [];
   };
   switch (name) {
+    case "has":
+      return Array.isArray(args[0]) && args[0].some((x: RuntimeValue) => deepEqual(x, args[1] ?? null));
     case "contains_any":
       return wordFinder(list(1)).any(str(0));
     case "find_words": {

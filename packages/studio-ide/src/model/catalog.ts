@@ -8,6 +8,7 @@ import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
 import type { StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import { HTTP_STATUS_WORDS } from "@gembarq/runtime-core";
 import { alertChoices, alertParts, buttonWords } from "./alerts.js";
+import { splitArgs } from "./forms.js";
 import { PATTERN_PRESETS } from "./patterns.js";
 
 export type WidgetGroup = "show" | "ask" | "arrange";
@@ -54,6 +55,8 @@ export const WIDGET_INFO: Readonly<Record<string, WidgetInfo>> = texts(["label",
   Grid: { icon: "⊞", label: "Grid", blurb: "Places items in rows of 12 columns", group: "arrange", common: true, mainProps: ["cols", "gap", "padding"] },
   Flex: { icon: "⇆", label: "Row or column", blurb: "Lines items up side by side (a row) or stacked (a column)", group: "arrange", mainProps: ["direction", "gap", "align"] },
   Panel: { icon: "▢", label: "Box", blurb: "A framed box with an optional title", group: "arrange", mainProps: ["title", "tone", "padding"] },
+  LockPanel: { icon: "⚿", label: "Locked values", blurb: "Fields that stay the same for many units. The operator fills them in once and presses Lock values", group: "arrange", common: true, mainProps: ["title", "icon", "tone"] },
+  Popup: { icon: "❐", label: "Popup", blurb: "A window in front of the screen, with its own fields and buttons. An event opens it", group: "arrange", common: true, mainProps: ["title", "size", "closable"] },
   Tabs: { icon: "⊟", label: "Tabs", blurb: "Pages the operator switches between", group: "arrange", mainProps: ["active"] },
   Spacer: { icon: "↕", label: "Space", blurb: "Empty space between items", group: "arrange", mainProps: ["size"] },
   Column: { icon: "▥", label: "Table column", blurb: "One column of a table", group: "show", mainProps: ["title", "value", "width"] },
@@ -218,7 +221,24 @@ const ACTION_WORDS: Readonly<Record<string, string>> = texts("all", {
   choose: "Let the operator pick another place for {1}",
   use_default: "Go back to the usual place of {1}",
   check: "Look whether {1} can be reached",
+  lock: "Lock {1}",
+  unlock: "Unlock {1}",
+  focus: "Put the cursor in {1}",
 });
+
+/** `info.ok("…")` and its like: a message in a banner of the screen (A-82). */
+const BANNER_WORDS: Readonly<Record<string, readonly [says: string, pick: string]>> = {
+  info: ["Show {1} in {2}", "Show a message in {1}"],
+  ok: ["Show {1} as good news in {2}", "Show good news in {1}"],
+  warn: ["Show {1} as a warning in {2}", "Show a warning in {1}"],
+  fail: ["Show {1} as a problem in {2}", "Show a problem in {1}"],
+};
+listTexts(Object.values(BANNER_WORDS).flat());
+
+/** The kind of the device or widget called `name`, as seen from a screen. */
+export function partKind(view: ViewModel, station: StationView | null, name: string): string | undefined {
+  return [...(station?.behaviors ?? []), ...view.behaviors].find((b) => b.name === name)?.kind ?? eachWidget(station?.widgets ?? []).find((w) => w.id === name)?.kind;
+}
 
 /** Actions a new row can do, in the app scope or a station. Calls that wait for an answer are in `forms.ts::askChoices`. */
 export function actionChoices(view: ViewModel, station: StationView | null, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PickItem[] {
@@ -235,6 +255,15 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
   add(tr("Show good news"), 'toast.success("…")', tr("Messages and sounds"));
   add(tr("Show a problem"), 'toast.error("…")', tr("Messages and sounds"));
   out.push(...alertChoices());
+  for (const w of eachWidget(station?.widgets ?? [])) {
+    if (!w.id) continue;
+    for (const a of Object.keys(catalog.widgets[w.kind]?.actions ?? {})) {
+      const noun = nounWords(w.id, w.kind, catalog);
+      const says = w.kind === "StatusBanner" ? BANNER_WORDS[a] : undefined;
+      if (says) add(tr(says[1], noun), `${w.id}.${a}("…")`, tr("Messages and sounds"));
+      else add(ACTION_WORDS[a]!.replace("{1}", noun), `${w.id}.${a}()`, tr("On screen"));
+    }
+  }
   for (const cue of BUILTIN_ENUMS["Cue"]!) add(tr("Play the {1} sound", tr(cue)), `audio.play(Cue.${cue})`, tr("Messages and sounds"));
   for (const p of places) {
     add(tr("Set {1} to…", placeNoun(p.src)), `set ${p.src} = …`, p.group);
@@ -244,7 +273,9 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
   const behaviors = [...(station?.behaviors ?? []), ...view.behaviors];
   for (const b of behaviors) {
     for (const [a, d] of Object.entries(catalog.behaviors[b.kind]?.actions ?? {})) {
-      if (d.async && d.return_ty.startsWith("Result")) continue;
+      // Saving a record says by itself what went wrong (A-82); other answers need their own steps.
+      const alone = a === "add" || a === "export";
+      if (d.async && /^Result|\?$/.test(d.return_ty) && !alone) continue;
       const args = d.args.filter((x) => !x.optional).map(() => "…").join(", ");
       const verb = a.replace(/_/g, " ");
       const noun = nounWords(b.name, b.kind, catalog);
@@ -269,6 +300,8 @@ export interface CondSubject {
   readonly group: string;
   /** For a device's yes/no reading: the state it names (`running`), read as "is running". */
   readonly state?: string;
+  /** For `missing` of a `LockPanel`: the panel (`the lot panel`). */
+  readonly panel?: string;
 }
 
 /** The binders of a trigger source (`scanner.scan(code)`), with their types where known. */
@@ -303,6 +336,11 @@ function subjectTests(view: ViewModel, s: CondSubject): { label: string; src: st
   const ty = s.ty.trim();
   const x = s.src;
   const w = s.words;
+  // `name` is the label of the first empty field, for a message such as "Fill in {name} first".
+  if (s.panel) return [
+    { label: tr("something is missing in {1}", s.panel), src: `${x} is Some(name)` },
+    { label: tr("nothing is missing in {1}", s.panel), src: `${x} == none` },
+  ];
   if (ty.endsWith("?")) return [
     { label: tr("{1} has a value", w), src: `${x} != none` },
     { label: tr("{1} has no value", w), src: `${x} == none` },
@@ -388,6 +426,19 @@ export function condSubjects(
       );
     }
   }
+  for (const w of eachWidget(station?.widgets ?? [])) {
+    if (!w.id) continue;
+    for (const [e, d] of Object.entries(catalog.widgets[w.kind]?.expressions ?? {})) {
+      const noun = nounWords(w.id, w.kind, catalog);
+      subjects.push(
+        d.ty === "Bool"
+          ? { src: `${w.id}.${e}`, words: noun, ty: d.ty, group: tr("On screen"), state: tr(nameWords(e)) }
+          : w.kind === "LockPanel" && e === "missing"
+            ? { src: `${w.id}.${e}`, words: tr("what is missing in {1}", noun), ty: d.ty, group: tr("On screen"), panel: noun }
+            : { src: `${w.id}.${e}`, words: tr("{1}'s {2}", noun, tr(nameWords(e))), ty: d.ty, group: tr("On screen") },
+      );
+    }
+  }
   return subjects;
 }
 
@@ -444,6 +495,18 @@ export function actionParts(src: string, kindOf: (name: string) => string | unde
   if ((m = /^toast\.(info|success|warn|error)\(([\s\S]*)\)$/.exec(s))) return trParts(TOAST_WORDS[m[1]!]!, [m[2]!.trim()]);
   if ((m = /^audio\.play\(Cue\.(\w+)\)$/.exec(s))) return trParts("Play the {1} sound", [tr(m[1]!)]);
   if ((m = /^log\.(info|warn|error|debug)\(([\s\S]*)\)$/.exec(s))) return trParts(LOG_WORDS[m[1]!]!, [m[2]!.trim()]);
+  if ((m = /^(\w+)\.(info|ok|warn|fail)\(([\s\S]*)\)$/.exec(s))) return trParts(BANNER_WORDS[m[2]!]![0], [m[3]!.trim()], [nounWords(m[1]!, kindOf(m[1]!))]);
+  if ((m = /^await\s+(\w+)\.(add|export)\(/.exec(s)) && kindOf(m[1]!) === "RecordStore") {
+    return plain(m[2] === "add" ? tr("Save a record in {1}", nameWords(m[1]!)) : tr("Export {1} to a file", nameWords(m[1]!)));
+  }
+  if ((m = /^let\s+(\w+)\s*=\s*await\s+(\w+)\.find\(([\s\S]*)\)$/.exec(s))) {
+    return trParts("Look for {1} in {2}, kept as “{3}”", [valueWords(m[3]!.split(/,\s*/).slice(1).join(", "))], [nameWords(m[2]!), nameWords(m[1]!)]);
+  }
+  if ((m = LET_RECORD.exec(s))) {
+    const fields = recordNames(m[2]!);
+    if (fields.length > 0) return trParts("Keep {1} together as “{2}”", [fields.map(nameWords).join(", ")], [nameWords(m[1]!)]);
+  }
+  if ((m = LET.exec(s))) return trParts("Keep {1} as “{2}”", [valueWords(m[2]!)], [nameWords(m[1]!)]);
   if ((m = /^audio\.play\(if ([\s\S]+) then Cue\.(\w+) else Cue\.(\w+)\)$/.exec(s))) {
     const cond = m[1]!
       .trim()
@@ -458,6 +521,15 @@ export function actionParts(src: string, kindOf: (name: string) => string | unde
   }
   return null;
 }
+
+/** `{ serial: local.serial, … }` → its field names. */
+const recordNames = (src: string): string[] =>
+  splitArgs(src.slice(1, -1)).flatMap((f) => /^(\w+)\s*(?::|$)/.exec(f)?.[1] ?? []);
+/** `let entry = { … }` */
+const LET_RECORD = /^let\s+(\w+)\s*=\s*(\{[\s\S]*\})$/;
+
+/** `let name = value` on one line, that waits for nothing. */
+export const LET = /^let\s+(\w+)\s*=(?!\s*await\b)\s*([^\n]+)$/;
 
 /** {@link actionParts} as one text. */
 export function describeAction(src: string, kindOf?: (name: string) => string | undefined): string | null {
@@ -530,6 +602,7 @@ export function describeHead(head: string, view: ViewModel): string {
     if (view.apis.some((a) => a.name === obj)) return tr("Ask {1} for “{2}”", obj, nameWords(name));
     if (name === "add") return tr("Save a record in {1}", nameWords(obj));
     if (name === "export") return tr("Export {1} to a file", nameWords(obj));
+    if (name === "find") return tr("Look for a record in {1}", nameWords(obj));
     const file = FILE_WORDS[name];
     if (file) return file.replace("{1}", nounWords(obj, kindOfName(view, obj)));
     return `${nameWords(obj)}: “${nameWords(name)}”`;

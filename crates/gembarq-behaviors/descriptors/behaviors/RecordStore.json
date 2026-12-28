@@ -17,6 +17,13 @@
       "async": true,
       "idempotent": false
     },
+    "find": {
+      "args": [{ "name": "field", "ty": "String" }, { "name": "value", "ty": "String" }],
+      "return_ty": "Row?",
+      "async": true,
+      "idempotent": true,
+      "needs": "blocks"
+    },
     "export": {
       "args": [{ "name": "suggested_name", "ty": "String" }],
       "return_ty": "Result<SaveOutcome, FileError>",

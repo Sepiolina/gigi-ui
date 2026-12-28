@@ -41,7 +41,10 @@ describe.runIf(wasmAvailable)("forms", () => {
     expect(line(formFor("action", view, scan, "goto Login"))).toBe("Go to the screen [Login]");
     expect(line(formFor("action", view, scan, 'toast.info("…")'))).toBe("Show [a message] that says <…>");
     expect(line(formFor("action", view, scan, "wait 2s"))).toBe("Wait <2s>");
-    expect(line(formFor("action", view, scan, "let x = 1"))).toBe("code");
+    expect(line(formFor("action", view, scan, "let last_code = code"))).toBe("Keep <code> as “last code”");
+    expect(formFor("action", view, scan, "let last_code = code")!.with("value", '"A"')).toBe('let last_code = "A"');
+    expect(line(formFor("action", view, scan, "let x = await Mes.other()"))).toBe("code");
+    expect(line(formFor("action", view, scan, "let x = (1 + 2) * 3"))).toBe("code");
     // Login's own field cannot be changed from here.
     expect(line(formFor("action", view, scan, "set global.line_id = none"))).toBe("code");
   });

@@ -26,7 +26,7 @@ async function pickScreen(page: Page, root: Locator, size: string): Promise<void
   await expect.poll(() => root.evaluate(() => `${innerWidth} × ${innerHeight}`)).toBe(size);
 }
 
-for (const example of ["torque_log", "guided_entry", "packing_alerts", "log_files", "report_reader", "shared_results", "rest_orders", "work_instructions", "part_picker", "mes_station_rest", "tool_batch_processor"]) {
+for (const example of ["torque_log", "batch_record", "guided_entry", "packing_alerts", "log_files", "report_reader", "shared_results", "rest_orders", "work_instructions", "part_picker", "mes_station_rest", "tool_batch_processor"]) {
   test(`${example} fits on every screen`, async ({ page }) => {
     await page.goto(`/?example=${example}`);
     await page.getByRole("button", { name: "All screens" }).click();

@@ -115,6 +115,16 @@ type Part =
   | "Close"
   | "Opening the document…"
   | "No document to show."
+  // A list to choose from
+  | "No choice fits."
+  // A step on its own that failed, with the reason
+  | "Not kept on this PC: {1}"
+  | "The file was not saved: {1}"
+  // Locked values
+  | "Lock values"
+  | "Change"
+  | "Fill in “{1}” first."
+  | "“{1}” is not right yet."
   // The window of the Instancer
   | "Window"
   | "Minimize"
@@ -231,6 +241,13 @@ const TH: Readonly<Record<BuiltinText, string>> = {
   Close: "ปิด",
   "Opening the document…": "กำลังเปิดเอกสาร…",
   "No document to show.": "ไม่มีเอกสารให้แสดง",
+  "No choice fits.": "ไม่มีตัวเลือกที่ตรงกัน",
+  "Not kept on this PC: {1}": "ไม่ได้เก็บไว้ในเครื่องนี้: {1}",
+  "The file was not saved: {1}": "ไม่ได้บันทึกไฟล์: {1}",
+  "Lock values": "ล็อกค่า",
+  Change: "แก้ไข",
+  "Fill in “{1}” first.": "ใส่ “{1}” ก่อน",
+  "“{1}” is not right yet.": "“{1}” ยังไม่ถูกต้อง",
   Window: "หน้าต่าง",
   Minimize: "ย่อหน้าต่าง",
   Maximize: "ขยายหน้าต่าง",
