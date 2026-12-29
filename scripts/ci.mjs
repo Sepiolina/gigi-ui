@@ -21,7 +21,7 @@
  * its job started, not with the last commit, so uncommitted work passes when it is up to date.
  */
 
-import { execSync } from "node:child_process";
+import { execFileSync, execSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
@@ -35,6 +35,36 @@ const workflow = yaml.load(fs.readFileSync(path.join(repoRoot, ".github", "workf
 const SETUP = /^(checkout|install|setup|rust cache|upload)/i;
 const OPTIONAL = new Set(["bundle"]);
 const runnerOs = process.platform === "win32" ? "Windows" : process.platform === "darwin" ? "macOS" : "Linux";
+
+/** Find Git Bash on Windows even when bash.exe is not on PATH. */
+function findWindowsBash() {
+  const candidates = [];
+  try {
+    const gitOut = execFileSync("where.exe", ["git"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const gitPath = gitOut.split(/\r?\n/).map((line) => line.trim()).find(Boolean);
+    if (gitPath) candidates.push(path.resolve(path.dirname(gitPath), "..", "bin", "bash.exe"));
+  } catch {
+    // Ignore when git is not found on PATH.
+  }
+  candidates.push("C:\\Program Files\\Git\\bin\\bash.exe");
+  if (process.env.LOCALAPPDATA) {
+    candidates.push(path.join(process.env.LOCALAPPDATA, "Programs", "Git", "bin", "bash.exe"));
+  }
+  const found = candidates.find((candidate) => fs.existsSync(candidate));
+  if (found) return found;
+  try {
+    const bashOut = execFileSync("where.exe", ["bash"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    const bashPaths = bashOut.split(/\r?\n/).map((line) => line.trim()).filter((line) => line && fs.existsSync(line));
+    const nonSystem = bashPaths.find((line) => !/\\System32\\bash\.exe$/i.test(line));
+    if (nonSystem) return nonSystem;
+    if (bashPaths[0]) return bashPaths[0];
+  } catch {
+    // Fall through to plain "bash".
+  }
+  return "bash";
+}
+
+const bashShell = process.platform === "win32" ? findWindowsBash() : "/bin/bash";
 
 /** A job's steps this script runs. */
 export function localSteps(job) {
@@ -121,10 +151,13 @@ for (const [id, job] of chosen) {
         cwd: repoRoot,
         stdio: "inherit",
         env: { ...env, ...job.env, ...step.env },
-        ...(step.shell === "bash" || process.platform !== "win32" ? { shell: process.platform === "win32" ? "bash" : "/bin/bash" } : {}),
+        ...(step.shell === "bash" || process.platform !== "win32" ? { shell: bashShell } : {}),
       });
       done.push(`✓ ${label} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-    } catch {
+    } catch (err) {
+      if (err && typeof err === "object" && "code" in err && err.code) {
+        console.error(err.message);
+      }
       console.error(`\n\x1b[31m✗ ${label} failed.\x1b[0m Fix it and run \`pnpm run ci -- ${id}\` again.`);
       fs.rmSync(tmp, { recursive: true, force: true });
       process.exit(1);
