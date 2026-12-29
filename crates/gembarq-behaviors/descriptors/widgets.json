@@ -263,7 +263,8 @@
         "bind": { "ty": "String", "required": false, "writes": true, "doc": "The state field that holds the chosen option." },
         "options": { "ty": "List<String>", "required": true, "shown": true, "doc": "The choices, such as [\"L01\", \"L02\"]." },
         "auto_advance": { "ty": "Bool", "required": false, "doc": "In an InputFlow, moves on as soon as an option is picked." },
-        "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the choice when an earlier step changes." }
+        "keep_value": { "ty": "Bool", "required": false, "doc": "In an InputFlow, keeps the choice when an earlier step changes." },
+        "motion": { "ty": "String", "required": false, "values": ["none", "fast", "normal", "slow"], "doc": "How smoothly the list opens and closes: \"none\", \"fast\", \"normal\" or \"slow\"." }
       },
       "triggers": {
         "changed": { "binders": [{ "name": "value", "ty": "String" }] }

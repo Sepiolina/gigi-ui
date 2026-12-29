@@ -29,6 +29,7 @@ describe("Inspector style controls (A-45)", () => {
     expect(labels("separator", "CsvReader")).toEqual(["Auto", "Comma", "Semicolon", "Tab", "Bar"]);
     expect(labels("fit", "PdfView")).toEqual(["Auto", "Width", "Page"]);
     expect(labels("align", "Column")).toEqual(["Left", "Center", "Right"]);
+    expect(labels("motion", "Select")).toEqual(["Instant", "Fast", "Normal", "Slow"]);
     expect(labels("title", "Panel")).toBeUndefined();
   });
 });

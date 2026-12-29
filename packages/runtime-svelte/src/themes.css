@@ -606,6 +606,27 @@ h3.gembarq-heading {
 /* Custom accessible Select Listbox (forms-advanced.md). */
 .gembarq-select {
   position: relative;
+  --gembarq-select-open-ms: 160ms;
+  --gembarq-select-close-ms: 160ms;
+  --gembarq-select-chevron-ms: 180ms;
+}
+
+.gembarq-select[data-motion="none"] {
+  --gembarq-select-open-ms: 0ms;
+  --gembarq-select-close-ms: 0ms;
+  --gembarq-select-chevron-ms: 0ms;
+}
+
+.gembarq-select[data-motion="fast"] {
+  --gembarq-select-open-ms: 90ms;
+  --gembarq-select-close-ms: 90ms;
+  --gembarq-select-chevron-ms: 100ms;
+}
+
+.gembarq-select[data-motion="slow"] {
+  --gembarq-select-open-ms: 280ms;
+  --gembarq-select-close-ms: 280ms;
+  --gembarq-select-chevron-ms: 300ms;
 }
 
 .gembarq-select-trigger {
@@ -633,7 +654,7 @@ h3.gembarq-heading {
   align-items: center;
   justify-content: center;
   color: var(--gembarq-text-muted);
-  transition: transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms ease-out;
+  transition: transform var(--gembarq-select-chevron-ms) cubic-bezier(0.2, 0.8, 0.2, 1), color 140ms ease-out;
 }
 
 .gembarq-select-trigger:hover:not(:disabled) .gembarq-select-chevron,
@@ -670,7 +691,7 @@ h3.gembarq-heading {
   visibility: hidden;
   pointer-events: none;
   transform: translateY(-4px);
-  transition: opacity 160ms ease-out, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 180ms;
+  transition: opacity var(--gembarq-select-close-ms) ease-out, transform var(--gembarq-select-close-ms) cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear var(--gembarq-select-close-ms);
 }
 
 .gembarq-select-list[data-open] {
@@ -678,7 +699,7 @@ h3.gembarq-heading {
   visibility: visible;
   pointer-events: auto;
   transform: translateY(0);
-  transition: opacity 160ms ease-out, transform 180ms cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0s;
+  transition: opacity var(--gembarq-select-open-ms) ease-out, transform var(--gembarq-select-open-ms) cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0s;
 }
 
 .gembarq-select-option {

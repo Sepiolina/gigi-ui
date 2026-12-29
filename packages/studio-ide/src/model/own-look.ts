@@ -90,7 +90,7 @@ export function usedColors(view: ViewModel): string[] {
 }
 
 /** Settings that change how a piece looks, which the Inspector shows under "Style". */
-const STYLE_PROPS: ReadonlySet<string> = new Set(["align", "bold", "color", "corners", "fit", "frame", "icon", "muted", "picture_at", "picture_size", "tone", "variant", "wide"]);
+const STYLE_PROPS: ReadonlySet<string> = new Set(["align", "bold", "color", "corners", "fit", "frame", "icon", "motion", "muted", "picture_at", "picture_size", "tone", "variant", "wide"]);
 
 export function isStyleProp(name: string): boolean {
   return STYLE_PROPS.has(name);

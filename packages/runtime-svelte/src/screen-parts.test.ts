@@ -285,4 +285,25 @@ describe("accessibility and icon semantics", () => {
     await fireEvent.keyDown(trigger, { key: "g" });
     expect(chosen).toBe("c");
   });
+
+  it("sets data-motion on SelectWidget only when motion is configured to a non-default speed", () => {
+    const base = {
+      options: [{ value: "a", label: "Alpha" }],
+      value: "a",
+      disabled: false,
+      flow: null,
+      hasHint: false,
+      onSelect: () => undefined,
+      onConfirm: () => undefined,
+      onBack: () => undefined,
+    };
+    const rDefault = render(SelectWidget, { id: 101, ...base });
+    expect(rDefault.container.querySelector(".gembarq-select")).not.toHaveAttribute("data-motion");
+    const rNormal = render(SelectWidget, { id: 102, motion: "normal", ...base });
+    expect(rNormal.container.querySelector(".gembarq-select")).not.toHaveAttribute("data-motion");
+    const rSlow = render(SelectWidget, { id: 103, motion: "slow", ...base });
+    expect(rSlow.container.querySelector(".gembarq-select")).toHaveAttribute("data-motion", "slow");
+    const rNone = render(SelectWidget, { id: 104, motion: "none", ...base });
+    expect(rNone.container.querySelector(".gembarq-select")).toHaveAttribute("data-motion", "none");
+  });
 });

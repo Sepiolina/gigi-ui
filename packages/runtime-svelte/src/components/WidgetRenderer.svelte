@@ -620,6 +620,7 @@
           {options}
           value={val}
           disabled={!enabled || flowState === "locked" || (flowState === "done" && !flow?.reopenable)}
+          motion={asText(evalProp("motion"), "") || undefined}
           {flow}
           {hintId}
           hasHint={Boolean(hintText(""))}

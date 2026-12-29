@@ -4045,5 +4045,10 @@
   "Restart and update": "เริ่มใหม่และอัปเดต",
   "Try again": "ลองอีกครั้ง",
   "Get the update ({1})": "ดาวน์โหลดอัปเดต ({1})",
-  "Look again": "ค้นหาอีกครั้ง"
+  "Look again": "ค้นหาอีกครั้ง",
+  "motion": "การเคลื่อนไหว",
+  "How smoothly the list opens and closes: \"none\", \"fast\", \"normal\" or \"slow\".": "ความนุ่มนวลตอนเปิดและปิดรายการ: \"none\" \"fast\" \"normal\" หรือ \"slow\"",
+  "Instant": "ทันที",
+  "Fast": "เร็ว",
+  "Slow": "ช้า"
 }

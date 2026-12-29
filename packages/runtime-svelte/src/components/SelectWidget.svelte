@@ -16,6 +16,7 @@
     options: readonly SelectOption[];
     value: string;
     disabled: boolean;
+    motion?: string | undefined;
     flow: FlowStepInfo | null;
     hintId?: string | undefined;
     hasHint: boolean;
@@ -33,6 +34,7 @@
     options,
     value,
     disabled,
+    motion,
     flow,
     hintId,
     hasHint,
@@ -158,7 +160,7 @@
   });
 </script>
 
-<div class="gembarq-select" bind:this={wrapEl}>
+<div class="gembarq-select" bind:this={wrapEl} data-motion={motion && motion !== "normal" ? motion : undefined}>
   <button
     bind:this={focusEl}
     type="button"

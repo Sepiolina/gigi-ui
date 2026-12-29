@@ -77,6 +77,10 @@ const VALUE_WORDS: Readonly<Record<string, string>> = texts("all", {
   "new_folder.day": "Every day",
   "new_folder.month": "Every month",
   "new_folder.year": "Every year",
+  "motion.none": "Instant",
+  "motion.fast": "Fast",
+  "motion.normal": "Normal",
+  "motion.slow": "Slow",
 });
 
 function wordFor(value: string): string {

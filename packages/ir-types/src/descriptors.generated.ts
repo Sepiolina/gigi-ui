@@ -2908,6 +2908,19 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "shown": true,
           "doc": "Label above the list."
         },
+        "motion": {
+          "ty": "String",
+          "required": false,
+          "default": null,
+          "writes": false,
+          "values": [
+            "none",
+            "fast",
+            "normal",
+            "slow"
+          ],
+          "doc": "How smoothly the list opens and closes: \"none\", \"fast\", \"normal\" or \"slow\"."
+        },
         "options": {
           "ty": "List<String>",
           "required": true,
