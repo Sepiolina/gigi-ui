@@ -41,6 +41,7 @@
   import { getContext } from "svelte";
   import ButtonFace from "./ButtonFace.svelte";
   import PictureWidget from "./PictureWidget.svelte";
+  import SelectWidget from "./SelectWidget.svelte";
   import WidgetIcon from "./WidgetIcon.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
 
@@ -595,38 +596,41 @@
 
     {:else if widget.kind === "Select"}
       {@const label = asText(evalText("label"), "")}
+      {@const labelId = `gembarq-select-label-${widget.id}`}
       {@const rawOpts = evalProp("options")}
-      {@const options = Array.isArray(rawOpts) ? rawOpts.map((o) => asText(o)) : []}
-      {@const val = asText(readBound("bind"), options[0] ?? "")}
-      <label class="gembarq-field" data-flow={flowState ?? undefined}>
-        {@render fieldLabel(label)}
-        <select
-          bind:this={focusEl}
-          class="gembarq-input"
+      {@const options = Array.isArray(rawOpts) ? rawOpts.map((o) => {
+        const opt = asText(o);
+        return { value: opt, label: (void rev, runtime.translate(opt)) };
+      }) : []}
+      {@const val = asText(readBound("bind"), options[0]?.value ?? "")}
+      <div class="gembarq-field" data-flow={flowState ?? undefined}>
+        {#if flow || label}
+          <span
+            id={labelId}
+            role="presentation"
+            onclick={() => {
+              if (enabled && flowState !== "locked") focusEl?.focus();
+            }}
+          >{@render fieldLabel(label)}</span>
+        {/if}
+        <SelectWidget
+          id={widget.id}
+          labelId={flow || label ? labelId : undefined}
+          ariaLabel={flow || label ? undefined : (widget.name ?? undefined)}
+          {options}
           value={val}
           disabled={!enabled || flowState === "locked" || (flowState === "done" && !flow?.reopenable)}
-          enterkeyhint={enterKeyHint()}
-          aria-describedby={hintText("") ? hintId : undefined}
-          onfocus={flowReopen}
-          onchange={(ev) => {
-            fill((ev.currentTarget as HTMLSelectElement).value);
-          }}
-          onkeydown={(ev) => {
-            if (designMode) return;
-            if (ev.key === "Enter") {
-              ev.preventDefault();
-              enter(ev, val);
-            } else if (ev.key === "Backspace") {
-              flowBack(ev);
-            }
-          }}
-        >
-          {#each options as opt (opt)}
-            <option value={opt}>{(void rev, runtime.translate(opt))}</option>
-          {/each}
-        </select>
+          {flow}
+          {hintId}
+          hasHint={Boolean(hintText(""))}
+          bind:focusEl
+          onFocus={flowReopen}
+          onSelect={(next) => fill(next)}
+          onConfirm={(ev, current) => enter(ev, current)}
+          onBack={flowBack}
+        />
         {@render fieldHint("")}
-      </label>
+      </div>
 
     {:else if widget.kind === "Toggle"}
       {@const label = asText(evalText("label"), "")}

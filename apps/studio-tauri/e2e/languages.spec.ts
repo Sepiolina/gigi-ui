@@ -82,8 +82,11 @@ test("shows the app in the language the operator picks", async ({ page }) => {
   await expect(app.getByText("นับกล่องแล้ว")).toBeVisible();
   await expect(app.getByText("1 จาก 40 กล่อง")).toBeVisible();
   // The option is read in Thai and kept in English.
-  await app.getByRole("combobox").selectOption({ label: "ฉลากผิด" });
-  await expect(app.getByRole("combobox")).toHaveValue("Wrong label");
+  const pick = app.getByRole("combobox");
+  await pick.click();
+  await app.getByRole("option", { name: "ฉลากผิด" }).click();
+  await expect(pick).toHaveText("ฉลากผิด");
+  await expect(pick).toHaveAttribute("data-value", "Wrong label");
   await shot(page, "preview-thai");
   await app.getByRole("button", { name: "กักกล่องนี้" }).click();
   await expect(app.getByRole("alertdialog")).toContainText("ฉลากผิด วางกล่องบนพาเลทสีแดง");

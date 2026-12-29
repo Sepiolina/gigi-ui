@@ -144,7 +144,7 @@ station M {
     const after = api.store!.text.split("\n");
     expect(after).toHaveLength(before.length);
     expect(after.filter((l, i) => l !== before[i])).toHaveLength(1);
-    await waitFor(() => expect(titles.at(-1)).toBe("● mes.gembarq — Gembarq Studio"));
+    await waitFor(() => expect(titles.at(-1)).toBe("● mes.gembarq - Gembarq Studio"));
 
     // Invalid expressions are refused by the engine and shown inline.
     await fireEvent.input(input, { target: { value: '"unterminated' } });
@@ -154,7 +154,7 @@ station M {
     // Save writes the file; the title loses its dirty marker.
     expect(await api.save()).toBe(true);
     expect(host.files.get("mes.gembarq")).toBe(api.store!.text);
-    await waitFor(() => expect(titles.at(-1)).toBe("mes.gembarq — Gembarq Studio"));
+    await waitFor(() => expect(titles.at(-1)).toBe("mes.gembarq - Gembarq Studio"));
   });
 
   it("adds a global field with writable_by", async () => {
@@ -227,7 +227,7 @@ station M {
 
     // Save writes the file, then opens the next one.
     await fileOpen();
-    await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save" }));
+    await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(api.file?.name).toBe("other.gembarq"));
     expect(host.files.get("mes.gembarq")).toBe("// mine\n" + src);
 
@@ -263,7 +263,7 @@ station M {
       await waitFor(() => expect(titles.at(-1)).toMatch(/^● /));
       expect(api.store!.dirty).toBe(false);
       await fileOpen();
-      await fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Save changes to mes.gembarq?" })).getByRole("button", { name: "Save" }));
+      await fireEvent.click(within(await screen.findByRole("alertdialog", { name: "Save changes to mes.gembarq?" })).getByRole("button", { name: "Save changes" }));
       await waitFor(() => expect(api.file?.name).toBe("other.gembarq"));
       expect(Object.keys(onDisk(host).scenarios)).toContain("good day");
       expect(JSON.parse(host.files.get("mes.tests.json")!)).toMatchObject({ tests: [{ scenario: "good day", steps: [{ scenario: "good day" }] }] });
@@ -295,7 +295,7 @@ station M {
       await fireEvent.click(panel.getByRole("button", { name: "As text" }));
       await fireEvent.input(panel.getByLabelText("Scenario file"), { target: { value: "{ half" } });
       const closing = api.confirmClose();
-      await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save" }));
+      await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save changes" }));
       expect(await closing).toBe(false);
       expect(host.files.get("mes.mocks.json")).toBe(mocks);
       expect(screen.getByText("mes.mocks.json was not saved: it has errors.")).toBeTruthy();

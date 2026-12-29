@@ -4,6 +4,13 @@
 
 const FOCUSABLE = 'a[href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 
+/** Whether an element can receive Tab focus (works in both Chromium and happy-dom). */
+function isVisibleFocusable(el: HTMLElement): boolean {
+  if (el.hasAttribute("hidden") || el.closest("[hidden], [inert]") !== null) return false;
+  const style = getComputedStyle(el);
+  return style.display !== "none" && style.visibility !== "hidden";
+}
+
 /** Whether the pointer really moved: a list that opens or scrolls under it sends a move of zero. */
 export function pointerMoved(e: PointerEvent): boolean {
   return e.movementX !== 0 || e.movementY !== 0;
@@ -70,7 +77,7 @@ export function dialog(node: HTMLElement, options: { onClose: () => void }): { u
       e.preventDefault();
       opts.onClose();
     } else if (e.key === "Tab") {
-      const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((x) => x.getClientRects().length > 0);
+      const items = [...node.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(isVisibleFocusable);
       const i = items.indexOf(document.activeElement as HTMLElement);
       if (items.length > 0 && (e.shiftKey ? i <= 0 : i < 0 || i === items.length - 1)) {
         e.preventDefault();

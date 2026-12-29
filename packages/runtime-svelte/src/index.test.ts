@@ -427,7 +427,7 @@ describe("@gembarq/runtime-svelte component & playground smoke tests (happy-dom)
     expect(document.activeElement).toBe(input);
     await fireEvent.input(input, { target: { value: "nope" } });
     await fireEvent.submit(input.form!);
-    await waitFor(() => expect(popup()!.textContent).toContain("That code does not open this alert."));
+    await waitFor(() => expect(popup()!.textContent).toContain("That code does not open this alert. Scan or type a valid code."));
     expect(input.value).toBe("");
     await fireEvent.input(input, { target: { value: "LEAD-7" } });
     await fireEvent.submit(input.form!);

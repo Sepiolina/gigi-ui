@@ -149,3 +149,51 @@ it("a width left out does not come from the box around the widget", () => {
   expect(spanStyleVars({})).toBe("");
   expect(spanStyleVars(4)).toContain("--gembarq-span-lg:4;");
 });
+
+describe("button contrast across all themes and tones", () => {
+  const lum = (hex: string): number => {
+    const h = hex.replace("#", "");
+    const c = [0, 2, 4].map((i) => {
+      const v = parseInt(h.slice(i, i + 2), 16) / 255;
+      return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * c[0]! + 0.7152 * c[1]! + 0.0722 * c[2]!;
+  };
+  const ratio = (a: string, b: string): number => {
+    const l1 = lum(a);
+    const l2 = lum(b);
+    return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+  };
+  const scaleBrightness = (hex: string, factor: number): string => {
+    const h = hex.replace("#", "");
+    return `#${[0, 2, 4]
+      .map((i) => Math.min(255, Math.round(parseInt(h.slice(i, i + 2), 16) * factor)).toString(16).padStart(2, "0"))
+      .join("")}`;
+  };
+
+  it("keeps WCAG AA 4.5:1 for primary and secondary buttons at rest and brightness(1.08) hover across all 20 themes", () => {
+    expect(BUILTIN_DESCRIPTORS.themes).toHaveLength(20);
+    for (const t of BUILTIN_DESCRIPTORS.themes) {
+      const c = t.colors;
+      const pri = c["primary"]!;
+      const priText = c["primary-text"]!;
+      const sec = c["secondary"]!;
+      const secText = c["secondary-text"]!;
+      expect(ratio(priText, pri), `${t.id} primary rest`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(priText, scaleBrightness(pri, 1.08)), `${t.id} primary hover`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(secText, sec), `${t.id} secondary rest`).toBeGreaterThanOrEqual(4.5);
+      expect(ratio(secText, scaleBrightness(sec, 1.08)), `${t.id} secondary hover`).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  it("keeps WCAG AA 4.5:1 for all 9 solid tones at rest and brightness(0.88) hover in dark and light schemes", () => {
+    for (const scheme of ["dark", "light"] as const) {
+      const entries = Object.entries(BUILTIN_DESCRIPTORS.tones[scheme]);
+      expect(entries).toHaveLength(9);
+      for (const [name, tone] of entries) {
+        expect(ratio("#ffffff", tone.solid), `${scheme}.${name} rest`).toBeGreaterThanOrEqual(4.5);
+        expect(ratio("#ffffff", scaleBrightness(tone.solid, 0.88)), `${scheme}.${name} hover`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+});

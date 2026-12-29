@@ -108,6 +108,22 @@ describe("dialog", () => {
     expect(outside).toHaveBeenCalledOnce();
     d.destroy();
   });
+
+  it("traps Tab and Shift+Tab inside the dialog in happy-dom", () => {
+    const back = html('<div><div tabindex="-1"><button id="first">one</button><button hidden id="skip">hidden</button><button id="last">two</button></div></div>');
+    const box = back.firstElementChild as HTMLElement;
+    const first = back.querySelector<HTMLElement>("#first")!;
+    const last = back.querySelector<HTMLElement>("#last")!;
+    const d = dialog(box, { onClose: () => {} });
+    last.focus();
+    const fwd = key(last, "Tab");
+    expect(fwd.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(first);
+    const rev = key(first, "Tab", true);
+    expect(rev.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(last);
+    d.destroy();
+  });
 });
 
 describe("tooltips", () => {

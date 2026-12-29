@@ -54,24 +54,16 @@
       e.stopPropagation();
       return;
     }
-    e.stopPropagation();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      onClose();
-    } else if (e.key === "Tab" && box) {
-      const items = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const i = items.indexOf(document.activeElement as HTMLElement);
-      if (e.shiftKey ? i <= 0 : i === items.length - 1) {
-        e.preventDefault();
-        items[e.shiftKey ? items.length - 1 : 0]?.focus();
-      }
+    // Let Escape and Tab bubble to window so `use:dialog` handles them once.
+    if (e.key !== "Escape" && e.key !== "Tab") {
+      e.stopPropagation();
     }
   }
 </script>
 
 <div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => backdropClose && e.target === e.currentTarget && onClose()}>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal connect {kind}" {role} tabindex="-1" aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy} use:dialog={{ onClose: onClose }} bind:this={box} onkeydown={onKeydown}>
+  <div class="modal {kind}" {role} tabindex="-1" aria-modal="true" aria-labelledby={titleId} aria-describedby={describedBy} use:dialog={{ onClose: onClose }} bind:this={box} onkeydown={onKeydown}>
     <div class="modal-head">
       {#if header}
         {@render header(titleId)}

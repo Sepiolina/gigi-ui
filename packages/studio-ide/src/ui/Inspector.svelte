@@ -267,7 +267,7 @@
   {:else if selection === null || selection.kind === "app"}
     <div class="insp-head">
       <span class="insp-icon" aria-hidden="true"><Icon name="app" /></span>
-      <div class="insp-title"><h3>{tr("App")}</h3><p class="where">{selection ? tr("The whole app") : tr("Nothing selected — showing the app")}</p></div>
+      <div class="insp-title"><h3>{tr("App")}</h3><p class="where">{selection ? tr("The whole app") : tr("Nothing selected: showing the app")}</p></div>
     </div>
     {#if !selection}<p class="hint empty-hint">{tr("Pick a widget on the canvas or a row in the outline to edit it here.")}</p>{/if}
     {#if view.app}
@@ -350,7 +350,7 @@
       <span class="insp-icon" aria-hidden="true"><Icon name={scope === "config" ? "sliders" : "field"} /></span>
       <div class="insp-title">
         <h3>{scope === "config" ? "config" : scope === "global" ? "global" : "local"}.{f.name}</h3>
-        <p class="where">{scope === "config" ? tr("Config value") : scope === "global" ? tr("Global state — shared by all stations") : tr("Local state of {1}", scope)}</p>
+        <p class="where">{scope === "config" ? tr("Config value") : scope === "global" ? tr("Global state: shared by all stations") : tr("Local state of {1}", scope)}</p>
       </div>
     </div>
     {#if scope === "config"}

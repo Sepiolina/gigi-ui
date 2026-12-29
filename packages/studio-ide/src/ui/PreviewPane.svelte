@@ -800,7 +800,7 @@
     {#if status}
       <span class="tb-divider" aria-hidden="true"></span>
       <span class="chip-label">{tr("Screen")}</span>
-      <span class="station-chip" data-testid="preview-station">{status.station ?? "—"}</span>
+      <span class="station-chip" data-testid="preview-station">{status.station ?? "-"}</span>
       {#if status.busy}<span class="busy-chip">{tr("busy")}</span>{/if}
       {#if !simOpen}<span class="chip-label">{tr("Scenario")}</span><span class="station-chip">{status.scenario}</span>{/if}
     {/if}

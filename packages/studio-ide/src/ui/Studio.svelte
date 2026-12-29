@@ -747,7 +747,7 @@
       if (at) openHelper(at.event.span, at.station, `on ${at.event.triggerSrc}`, tr("Fix this problem: {1}", d.message));
     },
   });
-  const title = $derived(`${unsaved ? "● " : ""}${file?.name ?? tr("Untitled")} — Gembarq Studio`);
+  const title = $derived(`${unsaved ? "● " : ""}${file?.name ?? tr("Untitled")} - Gembarq Studio`);
 
   $effect(() => {
     onTitle?.(title);

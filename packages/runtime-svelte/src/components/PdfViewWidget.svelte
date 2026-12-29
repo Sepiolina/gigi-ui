@@ -266,13 +266,13 @@
           onkeydown={(ev) => ev.key === "Enter" && ev.currentTarget.blur()}
           onfocus={(ev) => ev.currentTarget.select()}
         />
-        <span class="gembarq-pdf-of">{phase === "open" ? say("of {1}", pages) : say("of {1}", "–")}</span>
+        <span class="gembarq-pdf-of">{phase === "open" ? say("of {1}", pages) : say("of {1}", "-")}</span>
         {@render button(say("Next page"), "M9 6l6 6-6 6", () => view?.goTo(page + 1), !ready || page >= pages)}
       </div>
       <div class="gembarq-pdf-group">
         {@render button(say("Zoom out"), "M5 12h14", () => view?.zoomStep(-1), !ready)}
         <button type="button" class="gembarq-pdf-button gembarq-pdf-percent" title={say("Show at real size")} aria-label={say("Zoom {1}%. Show at real size", Math.round(scale * 100))} disabled={!ready} onclick={() => view?.realSize()}
-          >{phase === "open" ? `${Math.round(scale * 100)}%` : "–"}</button
+          >{phase === "open" ? `${Math.round(scale * 100)}%` : "-"}</button
         >
         {@render button(say("Zoom in"), "M12 5v14M5 12h14", () => view?.zoomStep(1), !ready)}
         {@render button(say("Fill the width"), "M4 5v14M20 5v14M8 12h8M10 9l-3 3 3 3M14 9l3 3-3 3", () => view?.setFit("width"), !ready, "", shownFit === "width")}

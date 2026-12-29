@@ -30,6 +30,9 @@
   --st-danger-bg: #c82333;
   --st-danger-hover: #a71d2a;
   --st-danger-fg: #ffffff;
+  --st-danger-text: #ff8b92;
+  --st-danger-soft: #2c1a1f;
+  --st-danger-soft-hover: #3d2128;
   --st-error: #f2666e;
   --st-error-soft: rgb(242 102 110 / 0.12);
   --st-warn: #e9b44c;
@@ -69,6 +72,9 @@
   --st-danger-bg: #c82333;
   --st-danger-hover: #a71d2a;
   --st-danger-fg: #ffffff;
+  --st-danger-text: #a71d2a;
+  --st-danger-soft: #fdf2f3;
+  --st-danger-soft-hover: #f8dee0;
   --st-error: #d23a44;
   --st-error-soft: rgb(210 58 68 / 0.09);
   --st-warn: #a86a00;
@@ -161,8 +167,8 @@ button.primary:hover:not(:disabled) { background: var(--st-accent-hover); border
 button.primary:active:not(:disabled), button.btn.primary:active:not(:disabled) { filter: brightness(0.92); }
 button.danger:not([role="menuitem"]), button.btn.danger:not([role="menuitem"]) { background: var(--st-danger-bg); border-color: var(--st-danger-bg); color: var(--st-danger-fg); font-weight: 600; box-shadow: var(--st-shadow-sm); }
 button.danger:not([role="menuitem"]):hover:not(:disabled), button.btn.danger:not([role="menuitem"]):hover:not(:disabled) { background: var(--st-danger-hover); border-color: var(--st-danger-hover); }
-button.danger-subtle:not([role="menuitem"]), button.btn.danger-subtle:not([role="menuitem"]) { color: var(--st-error); border-color: color-mix(in srgb, var(--st-error) 45%, var(--st-border-strong)); background: var(--st-error-soft); }
-button.danger-subtle:not([role="menuitem"]):hover:not(:disabled), button.btn.danger-subtle:not([role="menuitem"]):hover:not(:disabled) { background: color-mix(in srgb, var(--st-error) 20%, transparent); border-color: var(--st-error); }
+button.danger-subtle:not([role="menuitem"]), button.btn.danger-subtle:not([role="menuitem"]) { color: var(--st-danger-text); border-color: color-mix(in srgb, var(--st-danger-text) 55%, var(--st-border-strong)); background: var(--st-danger-soft); }
+button.danger-subtle:not([role="menuitem"]):hover:not(:disabled), button.btn.danger-subtle:not([role="menuitem"]):hover:not(:disabled) { background: var(--st-danger-soft-hover); border-color: var(--st-danger-text); }
 button[aria-busy="true"]:not(:where(.gembarq-root, .gembarq-root *)) { cursor: progress; }
 button.link { background: none; border: none; color: var(--st-accent); padding: 0 4px; min-height: 0; text-decoration: none; display: inline; }
 button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
@@ -1635,7 +1641,7 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 
 .modal.about { width: min(560px, 92vw); }
 /* Updates of Studio (A-77) */
-.modal.connect.update { width: min(560px, 94vw); }
+.modal.update { width: min(560px, 94vw); }
 .update .update-facts { margin: 0; }
 .update-news { max-height: min(300px, 40vh); overflow: auto; margin-top: 12px; padding: 12px 14px; border-radius: 12px; background: var(--st-hover); font-size: 12.5px; line-height: 1.5; }
 .update-news h4 { margin: 12px 0 6px; font-size: 13px; }
@@ -1814,13 +1820,13 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 html[data-density="compact"] .preview-strip { height: 30px; }
 
 /* --- Server connections (A-49) ------------------------------------------------------------- */
+.modal form { display: flex; flex-direction: column; gap: 10px; }
+.modal p { margin: 0; line-height: 1.45; }
+.modal code { font-family: var(--st-mono); font-size: 11.5px; overflow-wrap: anywhere; }
+.modal [aria-invalid="true"] { border-color: var(--st-error); }
 :where(.modal.connect) { width: min(560px, 94vw); }
 .modal.connect header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.modal.connect form { display: flex; flex-direction: column; gap: 10px; }
-.modal.connect p { margin: 0; line-height: 1.45; }
-.modal.connect code { font-family: var(--st-mono); font-size: 11.5px; overflow-wrap: anywhere; }
 .modal.connect textarea.sample { width: 100%; min-height: 96px; resize: vertical; margin: 0; font-size: 12px; line-height: 1.45; color: var(--st-fg); word-break: normal; }
-.modal.connect [aria-invalid="true"] { border-color: var(--st-error); }
 .modal.connect .wait-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .modal.connect .longest-wait { color: var(--st-fg); font-size: 12.5px; }
 .modal.connect .path-type { flex-direction: row; align-items: center; gap: 8px; color: var(--st-fg); }
@@ -2081,7 +2087,7 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 .value-field .mono-input, .fill-form .pattern-dialog .mono-input { font-family: var(--st-mono); }
 
 /* --- Languages (A-68) --- */
-.modal.connect.languages { width: min(860px, 94vw); height: min(760px, 90vh); }
+.modal.languages { width: min(860px, 94vw); height: min(760px, 90vh); }
 .languages > p { margin: 0; }
 .lang-bar { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .lang-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -2145,7 +2151,7 @@ html[data-density="compact"] .preview-strip { height: 30px; }
 
 /* ---------------------------------------------------------------- log files on the client PC (A-75) */
 .trace-viewer header button.with-icon { display: inline-flex; align-items: center; gap: 5px; }
-.modal.connect.log-files { width: min(880px, 94vw); }
+.modal.log-files { width: min(880px, 94vw); }
 .log-sides { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 28px; }
 .log-files h4 { margin: 0 0 8px; }
 .log-files * + h4 { margin-top: 18px; }

@@ -86,16 +86,16 @@
                 {@const name = tr("{1}, row {2}", c, i + 1)}
                 <td class:bad={m !== undefined} title={m?.text}>
                   {#if fixed}
-                    <span class="rows-fixed" class:number={typeof v === "number"}>{typeof v === "boolean" ? (v ? "✓" : "–") : cellText(v) || "–"}</span>
+                    <span class="rows-fixed" class:number={typeof v === "number"}>{#if typeof v === "boolean"}{#if v}<Icon name="check" size={12} />{:else}-{/if}{:else}{cellText(v) || "-"}{/if}</span>
                   {:else if typeof v === "boolean" && !m}
                     <input data-cell="{i}/{n}" type="checkbox" checked={v} aria-label={name} onkeydown={(e) => walk(e, i, n)} onchange={(e) => set(i, c, e.currentTarget.checked)} />
                   {:else if t?.choices && (v == null || t.choices.includes(String(v)))}
                     <select data-cell="{i}/{n}" aria-label={name} aria-invalid={m !== undefined} value={cellText(v)} onkeydown={(e) => walk(e, i, n)} onchange={(e) => set(i, c, e.currentTarget.value === "" ? null : e.currentTarget.value)}>
-                      {#if t.optional || v == null}<option value="">–</option>{/if}
+                      {#if t.optional || v == null}<option value="">-</option>{/if}
                       {#each t.choices as x (x)}<option value={x}>{x}</option>{/each}
                     </select>
                   {:else}
-                    <input data-cell="{i}/{n}" class:number={typeof v === "number"} value={cellText(v)} placeholder={v === null || v === undefined ? "–" : ""} size={Math.min(28, Math.max(5, c.length, cellText(v).length))} aria-label={name} aria-invalid={m !== undefined} spellcheck="false" onpaste={(e) => paste(e, i, n)} onkeydown={(e) => walk(e, i, n)} onchange={(e) => setCell(i, c, e.currentTarget.value)} />
+                    <input data-cell="{i}/{n}" class:number={typeof v === "number"} value={cellText(v)} placeholder={v === null || v === undefined ? "-" : ""} size={Math.min(28, Math.max(5, c.length, cellText(v).length))} aria-label={name} aria-invalid={m !== undefined} spellcheck="false" onpaste={(e) => paste(e, i, n)} onkeydown={(e) => walk(e, i, n)} onchange={(e) => setCell(i, c, e.currentTarget.value)} />
                   {/if}
                 </td>
               {/each}

@@ -60,7 +60,7 @@ describe("updates of Studio (A-77)", () => {
     expect(updates.installs).toBe(0);
     expect(loadUpdatePrefs().pending).toBeNull();
     await press("Restart and update");
-    await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save" }));
+    await fireEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Save changes" }));
     await waitFor(() => expect(updates.installs).toBe(1));
     expect(host.files.get("a.gembarq")).toBe("hello!");
     expect(loadUpdatePrefs().pending).toEqual({ from: "1.0.0", to: "1.1.0", file: "a.gembarq" });

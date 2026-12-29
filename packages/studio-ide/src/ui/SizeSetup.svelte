@@ -107,7 +107,7 @@
     </div>
     <label class="vs-exact" class:on={height.kind === "px"}>
       <span>{tr("Or exactly")}</span>
-      <input type="number" min={limits.min} max={limits.max} step="10" placeholder="–" value={px} {disabled} onchange={typed} onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
+      <input type="number" min={limits.min} max={limits.max} step="10" placeholder="-" value={px} {disabled} onchange={typed} onkeydown={(e) => e.key === "Enter" && e.currentTarget.blur()} />
       <span>{tr("pixels")}</span>
     </label>
     <p class="vs-hint">{hint}</p>

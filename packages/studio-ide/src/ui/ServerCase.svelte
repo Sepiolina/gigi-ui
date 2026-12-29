@@ -171,7 +171,7 @@
           <label class="field-row"
             >{tr("Status")}
             <select value={String(rule.status ?? 200)} onchange={(e) => change({ status: Number(e.currentTarget.value) })}>
-              {#each [...new Set([...COMMON_STATUSES, rule.status ?? 200])].sort((a, b) => a - b) as s (s)}<option value={String(s)}>{s} – {statusWords(s)}</option>{/each}
+              {#each [...new Set([...COMMON_STATUSES, rule.status ?? 200])].sort((a, b) => a - b) as s (s)}<option value={String(s)}>{s}: {statusWords(s)}</option>{/each}
             </select></label
           >
           {#if noBody}

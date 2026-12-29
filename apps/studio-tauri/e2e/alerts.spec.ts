@@ -148,9 +148,9 @@ test("popups in Preview: buttons answer, hard ones need a hold or a code", async
   await expect(code).toBeFocused();
   await code.fill("1234");
   // Like every popup it rests for a moment first, and Enter waits for its button.
-  await expect(popup.getByRole("button", { name: "Open", exact: true })).toBeEnabled();
+  await expect(popup.getByRole("button", { name: "Unlock", exact: true })).toBeEnabled();
   await page.keyboard.press("Enter");
-  await expect(popup).toContainText("That code does not open this alert.");
+  await expect(popup).toContainText("That code does not open this alert. Scan or type a valid code.");
   await shot(page, "6-needs-a-code");
   await scan("LEAD-7");
   await expect(popup).toBeHidden();

@@ -39,8 +39,8 @@ describe("Modal and UnsavedDialog UX semantics", () => {
     expect(dialog.getAttribute("aria-describedby")).toBe("unsaved-text");
     expect(screen.getByRole("button", { name: "Dismiss dialog" })).toBeTruthy();
 
-    const discard = screen.getByRole("button", { name: "Don't save" });
-    const save = screen.getByRole("button", { name: "Save" });
+    const discard = screen.getByRole("button", { name: "Discard changes" });
+    const save = screen.getByRole("button", { name: "Save changes" });
     expect(discard.classList.contains("danger-subtle")).toBe(true);
     expect(document.activeElement).toBe(save);
   });

@@ -109,7 +109,7 @@
   }
 </script>
 
-<Modal title={endpoint && !asking ? tr("Try “{1}”", nameWords(endpoint.name)) : tr("Test server for {1}", api.name)} kind="live-dialog" {onClose}>
+<Modal title={endpoint && !asking ? tr("Try “{1}”", nameWords(endpoint.name)) : tr("Test server for {1}", api.name)} kind="connect live-dialog" {onClose}>
   {#if server === undefined}
     <p class="muted">{tr("Loading…")}</p>
   {:else if asking}

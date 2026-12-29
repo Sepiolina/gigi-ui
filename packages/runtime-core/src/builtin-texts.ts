@@ -35,10 +35,12 @@ const MESSAGES = [
 type Part =
   // Popups
   | "OK"
-  | "Open"
+  | "Unlock"
   | "Scan or type the code"
-  | "That code does not open this alert."
+  | "That code does not open this alert. Scan or type a valid code."
+  | "Hold for 1 second"
   | "Hold for {1} seconds"
+  | "Keep holding for 1 second."
   | "Keep holding for {1} seconds."
   | "Close this first. The scan was not used."
   | "{1} more after this"
@@ -164,10 +166,12 @@ const TH: Readonly<Record<BuiltinText, string>> = {
   "server not available": "เซิร์ฟเวอร์ไม่พร้อมใช้งาน",
   "server busy": "เซิร์ฟเวอร์ไม่ว่าง",
   OK: "ตกลง",
-  Open: "เปิด",
+  Unlock: "ปลดล็อก",
   "Scan or type the code": "สแกนหรือพิมพ์รหัส",
-  "That code does not open this alert.": "รหัสนี้ปิดการแจ้งเตือนไม่ได้",
+  "That code does not open this alert. Scan or type a valid code.": "รหัสนี้ปิดการแจ้งเตือนไม่ได้ ลองสแกนหรือพิมพ์รหัสที่ถูกต้อง",
+  "Hold for 1 second": "กดค้างไว้ 1 วินาที",
   "Hold for {1} seconds": "กดค้างไว้ {1} วินาที",
+  "Keep holding for 1 second.": "กดค้างไว้ให้ครบ 1 วินาที",
   "Keep holding for {1} seconds.": "กดค้างไว้ให้ครบ {1} วินาที",
   "Close this first. The scan was not used.": "ปิดหน้าต่างนี้ก่อน ยังไม่ได้ใช้ค่าที่สแกน",
   "{1} more after this": "มีต่อจากนี้อีก {1} รายการ",

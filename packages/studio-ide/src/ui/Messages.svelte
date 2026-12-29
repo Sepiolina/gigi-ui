@@ -50,7 +50,7 @@
   {#if lockShown}
     <div class="message danger" role="status" transition:rise>
       <Icon name="error" />
-      <span class="message-text">{tr("Text has errors — fix to resume visual editing.")}</span>
+      <span class="message-text">{tr("Text has errors: fix to resume visual editing.")}</span>
       {#if errorLine !== null}<button class="btn small" onclick={onGoToError}>{tr("Go to line {1}", errorLine)}</button>{/if}
     </div>
   {/if}

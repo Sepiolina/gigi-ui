@@ -36,13 +36,13 @@ test("editing a prop in the Inspector changes exactly one line of text", async (
   expect(after[changed[0]!]).toContain('Button#sign_in(text: "เริ่มกะ"');
   // The text view shows the edit, and the title marks the file dirty.
   await expect(page.locator(".cm-content")).toContainText('"เริ่มกะ"');
-  await expect(page).toHaveTitle("● mes_station_rest.gembarq — Gembarq Studio");
+  await expect(page).toHaveTitle("● mes_station_rest.gembarq - Gembarq Studio");
 
   // One undo stack: Ctrl+Z in the text view reverts the Inspector edit.
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+z");
   await expect.poll(() => docText(page)).toBe(before.join("\n"));
-  await expect(page).toHaveTitle("mes_station_rest.gembarq — Gembarq Studio");
+  await expect(page).toHaveTitle("mes_station_rest.gembarq - Gembarq Studio");
 });
 
 test("syntax errors make the visual panes read-only until fixed", async ({ page }) => {
@@ -50,7 +50,7 @@ test("syntax errors make the visual panes read-only until fixed", async ({ page 
   await page.locator(".cm-content").click();
   await page.keyboard.press("ControlOrMeta+End");
   await page.keyboard.insertText("\nstation {{");
-  await expect(page.getByText("Text has errors — fix to resume visual editing.")).toBeVisible();
+  await expect(page.getByText("Text has errors: fix to resume visual editing.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "text", exact: true })).toBeDisabled();
   // The status bar opens the Problems tab of the bottom panel.
   await page.getByRole("button", { name: /^Problems: [1-9]\d* errors?,/ }).click();

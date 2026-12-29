@@ -56,7 +56,7 @@
   }
 </script>
 
-<Modal title={tr("Keep as mock answer")} kind="live-dialog" {onClose}>
+<Modal title={tr("Keep as mock answer")} kind="connect live-dialog" {onClose}>
   <form onsubmit={submit} novalidate>
     <p>{tr("Preview then answers “{1}” with this, without the server.", nameWords(call.key.split(".")[1] ?? call.key))}</p>
     <label>

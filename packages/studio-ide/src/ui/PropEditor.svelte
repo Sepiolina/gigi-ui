@@ -13,6 +13,7 @@
   import ColorPicker from "./ColorPicker.svelte";
   import IconPicker from "./IconPicker.svelte";
   import AssetButton from "./AssetButton.svelte";
+  import Icon from "./Icon.svelte";
   import HelpTip from "./HelpTip.svelte";
   import PatternDialog from "./PatternDialog.svelte";
   import SuggestInput from "./SuggestInput.svelte";
@@ -165,8 +166,8 @@
     <label class="try">
       <span>{tr("Try a value")}</span>
       <input type="text" spellcheck="false" aria-label={tr("Try a value for pattern")} bind:value={sample} />
-      {#if sampleResult === true}<span class="try-ok" role="status">{tr("✓ matches")}</span>
-      {:else if sampleResult === false}<span class="try-bad" role="status">{tr("✗ does not match")}</span>{/if}
+      {#if sampleResult === true}<span class="try-ok" role="status"><Icon name="check" size={12} /> {tr("matches")}</span>
+      {:else if sampleResult === false}<span class="try-bad" role="status"><Icon name="close" size={12} /> {tr("does not match")}</span>{/if}
     </label>
   {/if}
 </div>

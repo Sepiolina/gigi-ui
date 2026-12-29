@@ -117,7 +117,7 @@ test("leaving unsaved changes asks Save / Don't save / Cancel", async ({ page })
   await page.getByRole("menuitem", { name: /^Open…/ }).click();
   const ask = page.getByRole("alertdialog", { name: "Save changes to mes_station_rest.gembarq?" });
   await expect(ask).toBeVisible();
-  await expect(ask.getByRole("button", { name: "Save", exact: true })).toBeFocused();
+  await expect(ask.getByRole("button", { name: "Save changes", exact: true })).toBeFocused();
   if (shots) await page.screenshot({ path: `${shots}/unsaved.png` });
   await page.keyboard.press("Escape");
   await expect(ask).toBeHidden();

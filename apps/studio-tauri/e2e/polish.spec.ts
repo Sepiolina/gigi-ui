@@ -150,7 +150,7 @@ test("a message floats: the work under it does not move", async ({ page }) => {
     await page.locator(".cm-line").first().click();
     await page.keyboard.press("ControlOrMeta+End");
     await page.keyboard.insertText("\nzzz (");
-    await expect(page.getByText("Text has errors — fix to resume visual editing.")).toBeVisible();
+    await expect(page.getByText("Text has errors: fix to resume visual editing.")).toBeVisible();
   });
   for (const k of ["panes", "canvas"]) expect(values(frames, k, 1).size, k).toBe(1);
   // Not over the code that has to be mended.

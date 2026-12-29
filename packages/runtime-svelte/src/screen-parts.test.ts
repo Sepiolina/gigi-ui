@@ -13,6 +13,7 @@ import { GembarqRuntime } from "@gembarq/runtime-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GembarqApp from "./components/GembarqApp.svelte";
 import AlertDialog from "./components/AlertDialog.svelte";
+import SelectWidget from "./components/SelectWidget.svelte";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const golden = fs.readFileSync(path.join(root, "tests/fixtures/ir/batch_record.snap"), "utf8");
@@ -207,8 +208,8 @@ describe("accessibility and icon semantics", () => {
         tone: "danger",
         title: "Station locked",
         message: "Ask a line lead to unlock this station.",
-        labels: ["Open"],
-        buttons: ["Open"],
+        labels: ["Unlock"],
+        buttons: ["Unlock"],
         holdMs: 0,
         holding: false,
         note: "wrong_code",
@@ -226,6 +227,50 @@ describe("accessibility and icon semantics", () => {
     const input = container.querySelector<HTMLInputElement>("#gembarq-alert-code")!;
     expect(input).toHaveAttribute("aria-invalid", "true");
     expect(input).toHaveAttribute("aria-describedby", "gembarq-alert-note");
-    expect(container.querySelector("#gembarq-alert-note")).toHaveTextContent("That code does not open this alert.");
+    expect(container.querySelector("#gembarq-alert-note")).toHaveTextContent("That code does not open this alert. Scan or type a valid code.");
+  });
+
+  it("renders SelectWidget as an accessible listbox with full keyboard parity and no native select", async () => {
+    let chosen = "a";
+    const { container } = render(SelectWidget, {
+      id: 42,
+      ariaLabel: "Line",
+      options: [
+        { value: "a", label: "Alpha" },
+        { value: "b", label: "Beta" },
+        { value: "c", label: "Gamma" },
+      ],
+      value: chosen,
+      disabled: false,
+      flow: null,
+      hasHint: false,
+      onSelect: (next: string) => (chosen = next),
+      onConfirm: () => undefined,
+      onBack: () => undefined,
+    });
+    expect(container.querySelector("select")).toBeNull();
+    const trigger = screen.getByRole("combobox", { name: "Line" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(trigger).toHaveTextContent("Alpha");
+
+    // ArrowDown opens, End jumps to Gamma, Enter selects Gamma.
+    await fireEvent.keyDown(trigger, { key: "ArrowDown" });
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getAllByRole("option")).toHaveLength(3);
+    await fireEvent.keyDown(trigger, { key: "End" });
+    await fireEvent.keyDown(trigger, { key: "Enter" });
+    expect(chosen).toBe("c");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
+    // Escape closes without changing selection.
+    await fireEvent.click(trigger);
+    await fireEvent.keyDown(trigger, { key: "ArrowUp" });
+    await fireEvent.keyDown(trigger, { key: "Escape" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(chosen).toBe("c");
+
+    // Typeahead while closed picks Beta.
+    await fireEvent.keyDown(trigger, { key: "b" });
+    expect(chosen).toBe("b");
   });
 });

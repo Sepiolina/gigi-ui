@@ -39,9 +39,11 @@
   const seconds = $derived(Math.round(alert.holdMs / 1000));
   const note = $derived(
     alert.note === "wrong_code"
-      ? say("That code does not open this alert.")
+      ? say("That code does not open this alert. Scan or type a valid code.")
       : alert.note === "let_go"
-        ? say("Keep holding for {1} seconds.", seconds)
+        ? seconds === 1
+          ? say("Keep holding for 1 second.")
+          : say("Keep holding for {1} seconds.", seconds)
         : alert.note === "ignored_scan"
           ? say("Close this first. The scan was not used.")
           : "",
@@ -157,7 +159,7 @@
             bind:this={codeEl}
             bind:value={code}
           />
-          <button type="submit" class="gembarq-btn" data-variant="primary" disabled={!ready || code.trim() === ""}>{say("Open")}</button>
+          <button type="submit" class="gembarq-btn" data-variant="primary" disabled={!ready || code.trim() === ""}>{say("Unlock")}</button>
         </div>
       </form>
     {:else if alert.kind === "hold"}
@@ -178,7 +180,7 @@
       >
         <span class="gembarq-alert-fill" aria-hidden="true"></span>
         <span class="gembarq-alert-hold-text">{alert.labels[0]}</span>
-        <span class="gembarq-alert-hold-hint">{say("Hold for {1} seconds", seconds)}</span>
+        <span class="gembarq-alert-hold-hint">{seconds === 1 ? say("Hold for 1 second") : say("Hold for {1} seconds", seconds)}</span>
       </button>
     {:else if alert.kind === "choose"}
       {#if alert.labels.length >= MANY}

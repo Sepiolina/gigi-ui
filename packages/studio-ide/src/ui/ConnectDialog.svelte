@@ -400,7 +400,7 @@
   </fieldset>
 {/snippet}
 
-<Modal {title} backdropClose={false} bind:box={dialog} onClose={cancel}>
+<Modal {title} kind="connect" backdropClose={false} bind:box={dialog} onClose={cancel}>
   {#snippet headerNote()}
     {#if opened.kind === "server"}<span class="muted small">{tr("Step {1} of {2}", step === "server" ? 1 : 2, 2)}</span>{/if}
   {/snippet}

@@ -78,7 +78,7 @@
   }
 </script>
 
-<Modal title={tr("Add requests from an OpenAPI file")} kind="live-dialog" onClose={() => onDone(added)}>
+<Modal title={tr("Add requests from an OpenAPI file")} kind="connect live-dialog" onClose={() => onDone(added)}>
   <p class="muted"><Words text="Many servers describe their requests in a file called `openapi.json` or `swagger.json`. Save it on this computer, then pick it here." /></p>
   <label>
     {tr("OpenAPI file (JSON)")}
