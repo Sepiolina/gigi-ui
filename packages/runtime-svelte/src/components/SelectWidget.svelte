@@ -179,32 +179,47 @@
   >
     <span class="gembarq-select-value">{selectedLabel}</span>
     <span class="gembarq-select-chevron" data-open={open || undefined} aria-hidden="true">
-      <WidgetIcon name="down" />
+      <svg
+        class="gembarq-select-chevron-svg"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.85"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+        focusable="false"
+      ><path d="m6 9 6 6 6-6" /></svg>
     </span>
   </button>
 
-  {#if open}
-    <ul id={listId} role="listbox" class="gembarq-select-list" aria-labelledby={labelId}>
-      {#each options as opt, i (opt.value)}
-        {@const selected = opt.value === value}
-        <li
-          id={optionId(i)}
-          role="option"
-          class="gembarq-select-option"
-          aria-selected={selected}
-          data-active={i === activeIndex || undefined}
-          onpointerenter={() => (activeIndex = i)}
-          onpointerdown={(e) => {
-            e.preventDefault();
-            choose(opt.value);
-          }}
-        >
-          <span class="gembarq-select-check" aria-hidden="true">
-            {#if selected}<WidgetIcon name="check" />{/if}
-          </span>
-          <span class="gembarq-select-opt-label">{opt.label}</span>
-        </li>
-      {/each}
-    </ul>
-  {/if}
+  <ul
+    id={listId}
+    role="listbox"
+    class="gembarq-select-list"
+    data-open={open || undefined}
+    aria-labelledby={labelId}
+    aria-hidden={!open || undefined}
+    inert={!open}
+  >
+    {#each options as opt, i (opt.value)}
+      {@const selected = opt.value === value}
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <li
+        id={optionId(i)}
+        role="option"
+        class="gembarq-select-option"
+        aria-selected={selected}
+        data-active={i === activeIndex || undefined}
+        onpointerenter={() => (activeIndex = i)}
+        onmousedown={(e) => e.preventDefault()}
+        onclick={() => choose(opt.value)}
+      >
+        <span class="gembarq-select-check" aria-hidden="true">
+          {#if selected}<WidgetIcon name="check" />{/if}
+        </span>
+        <span class="gembarq-select-opt-label">{opt.label}</span>
+      </li>
+    {/each}
+  </ul>
 </div>

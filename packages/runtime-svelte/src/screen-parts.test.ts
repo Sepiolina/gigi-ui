@@ -249,6 +249,8 @@ describe("accessibility and icon semantics", () => {
       onBack: () => undefined,
     });
     expect(container.querySelector("select")).toBeNull();
+    expect(container.querySelector(".gembarq-select-chevron-svg")).not.toBeNull();
+    expect(container.querySelector("svg[data-icon='down']")).toBeNull();
     const trigger = screen.getByRole("combobox", { name: "Line" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     expect(trigger).toHaveTextContent("Alpha");
@@ -262,15 +264,25 @@ describe("accessibility and icon semantics", () => {
     expect(chosen).toBe("c");
     expect(trigger).toHaveAttribute("aria-expanded", "false");
 
+    // Selecting with a mouse happens on click (release), not on mousedown.
+    await fireEvent.click(trigger);
+    const beta = screen.getByRole("option", { name: "Beta" });
+    await fireEvent.mouseDown(beta);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(chosen).toBe("c");
+    await fireEvent.click(beta);
+    expect(chosen).toBe("b");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+
     // Escape closes without changing selection.
     await fireEvent.click(trigger);
     await fireEvent.keyDown(trigger, { key: "ArrowUp" });
     await fireEvent.keyDown(trigger, { key: "Escape" });
     expect(trigger).toHaveAttribute("aria-expanded", "false");
-    expect(chosen).toBe("c");
-
-    // Typeahead while closed picks Beta.
-    await fireEvent.keyDown(trigger, { key: "b" });
     expect(chosen).toBe("b");
+
+    // Typeahead while closed picks Gamma.
+    await fireEvent.keyDown(trigger, { key: "g" });
+    expect(chosen).toBe("c");
   });
 });
