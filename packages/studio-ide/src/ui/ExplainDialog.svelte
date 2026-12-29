@@ -1,8 +1,7 @@
 <script lang="ts">
   import { tr } from "../i18n/index.js";
   import Words from "./Words.svelte";
-  import { leave } from "./motion.js";
-  import { dialog } from "./overlays.js";
+  import Modal from "./Modal.svelte";
   import { onMount } from "svelte";
   import { parseExplain } from "../model/explain.js";
   import HelpLine from "./HelpLine.svelte";
@@ -15,7 +14,6 @@
   }
 
   let { code, load, onClose }: Props = $props();
-  const uid = $props.id();
   let closeBtn = $state<HTMLButtonElement | undefined>(undefined);
   let page = $state<string | null | undefined>(undefined);
   const blocks = $derived(page ? parseExplain(page) : []);
@@ -25,20 +23,9 @@
     closeBtn?.focus();
     page = (await load(code).catch(() => undefined)) ?? null;
   });
-
-  function onKeydown(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-    }
-  }
 </script>
 
-<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal explain" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">{title}</h3>
+<Modal {title} kind="explain" {onClose}>
     <div class="explain-body">
       {#if page === undefined}
         <p class="muted">{tr("Loading…")}</p>
@@ -58,7 +45,6 @@
     </div>
     <div class="actions">
       <span class="muted"><Words text={"Also in a terminal: `gembarq-c explain {1}`"} values={[code]} /></span>
-      <button class="primary" bind:this={closeBtn} onclick={onClose}>{tr("Close")}</button>
+      <button type="button" class="primary" bind:this={closeBtn} onclick={onClose}>{tr("Close")}</button>
     </div>
-  </div>
-</div>
+</Modal>

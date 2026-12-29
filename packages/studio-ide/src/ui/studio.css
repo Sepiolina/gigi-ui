@@ -22,7 +22,7 @@
   --st-fg: #e4e7ec;
   --st-fg-strong: #f6f7f9;
   --st-muted: #949dab;
-  --st-subtle: #69717f;
+  --st-subtle: #838c9c;
   --st-accent: #5b93ff;
   --st-accent-hover: #2457c5;
   --st-accent-fg: #ffffff;
@@ -61,7 +61,7 @@
   --st-fg: #1d2330;
   --st-fg-strong: #0b0f17;
   --st-muted: #5a6475;
-  --st-subtle: #8a93a2;
+  --st-subtle: #646d7d;
   --st-accent: #2f6be6;
   --st-accent-hover: #1f5bd6;
   --st-accent-fg: #ffffff;
@@ -981,7 +981,7 @@ button.add.big:hover:not(:disabled) { background: var(--st-accent-soft); }
 :is(.sg-variable, .cm-completionIcon-variable) { --tone: 158 122 240; }
 :is(.sg-variable, .cm-completionIcon-variable)::after { content: "x" !important; }
 :is(.sg-device, .cm-completionIcon-device) { --tone: 38 170 164; }
-:is(.sg-device, .cm-completionIcon-device)::after { content: "⚙" !important; }
+:is(.sg-device, .cm-completionIcon-device)::after { content: "D" !important; }
 :is(.sg-widget, .cm-completionIcon-widget) { --tone: 91 147 255; }
 :is(.sg-widget, .cm-completionIcon-widget)::after { content: "▢" !important; }
 :is(.sg-screen, .cm-completionIcon-screen) { --tone: 91 147 255; }
@@ -1441,6 +1441,8 @@ li > .step-why { grid-column: 2 / -1; }
 .modal h3 { margin: 0 0 2px; font-size: 16px; font-weight: 650; color: var(--st-fg-strong); }
 .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .modal-head h3 { flex: 1; min-width: 0; }
+.modal-head > .about-head { flex: 1; min-width: 0; }
+.modal-head-note { flex: none; }
 .modal-close { flex: none; margin: -4px -6px -4px 0; }
 .modal label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--st-muted); }
 .modal label > input, .modal label > select { color: var(--st-fg); }
@@ -1812,7 +1814,7 @@ html[data-density="compact"] .modal { padding: 14px 16px; gap: 9px; }
 html[data-density="compact"] .preview-strip { height: 30px; }
 
 /* --- Server connections (A-49) ------------------------------------------------------------- */
-.modal.connect { width: min(560px, 94vw); }
+:where(.modal.connect) { width: min(560px, 94vw); }
 .modal.connect header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .modal.connect form { display: flex; flex-direction: column; gap: 10px; }
 .modal.connect p { margin: 0; line-height: 1.45; }

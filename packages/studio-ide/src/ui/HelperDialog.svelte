@@ -1,8 +1,7 @@
 <script lang="ts">
   import { errorText, tr } from "../i18n/index.js";
   import Words from "./Words.svelte";
-  import { leave } from "./motion.js";
-  import { dialog } from "./overlays.js";
+  import Modal from "./Modal.svelte";
   import { onMount, untrack } from "svelte";
   import type { DiagnosticView, Span, ViewModel } from "@gembarq/ir-types/edit";
   import { isLoopbackUrl } from "../host.js";
@@ -35,7 +34,6 @@
   }
 
   let { text, view, span, station, label, initialRequest = "", settings, onSettings, chat, check, onApply, onClose }: Props = $props();
-  const uid = $props.id();
 
   // The dialog starts from these values and keeps its own edits.
   let request = $state(untrack(() => initialRequest));
@@ -98,11 +96,7 @@
   }
 
   function onKeydown(e: KeyboardEvent): void {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      e.stopPropagation();
-      onClose();
-    } else if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && phase !== "working") {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey) && phase !== "working") {
       e.preventDefault();
       if (result?.ok) void apply();
       else void ask();
@@ -110,10 +104,7 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && phase !== "working" && onClose()}>
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal helper" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">{tr("Helper: {1}", label)}</h3>
+<Modal title={tr("Helper: {1}", label)} kind="helper" backdropClose={phase !== "working"} {onClose} {onKeydown}>
     <p class="muted helper-scope">
       {tr("It changes this event only. A model on this computer writes it, the compiler checks it, and nothing changes until you press Apply.")}
     </p>
@@ -180,26 +171,25 @@
           <Words text="Any OpenAI-compatible server works: Ollama (`ollama serve`) or llama.cpp (`llama-server`)." />
         </p>
         <div class="row-actions">
-          <button class="btn small" onclick={() => ((url = settings.url), (model = settings.model), closeSettings())}>{tr("Cancel")}</button>
-          <button class="btn small primary" disabled={!urlOk || !model.trim()} onclick={saveSettings}>{tr("Save")}</button>
+          <button type="button" class="btn small" onclick={() => ((url = settings.url), (model = settings.model), closeSettings())}>{tr("Cancel")}</button>
+          <button type="button" class="btn small primary" disabled={!urlOk || !model.trim()} onclick={saveSettings}>{tr("Save")}</button>
         </div>
       </fieldset>
     {/if}
 
     <div class="actions">
       {#if !showSettings}
-        <button class="link-btn helper-model" onclick={() => (showSettings = true)}>{tr("Model: {1} at {2}", settings.model, settings.url)}</button>
+        <button type="button" class="link-btn helper-model" onclick={() => (showSettings = true)}>{tr("Model: {1} at {2}", settings.model, settings.url)}</button>
       {/if}
       <span class="spacer"></span>
-      <button onclick={onClose}>{result?.ok ? tr("Discard") : tr("Close")}</button>
+      <button type="button" onclick={onClose}>{result?.ok ? tr("Discard") : tr("Close")}</button>
       {#if result?.ok}
-        <button onclick={() => void ask()}>{tr("Ask again")}</button>
-        <button class="primary" onclick={() => void apply()}>{tr("Apply")}</button>
+        <button type="button" onclick={() => void ask()}>{tr("Ask again")}</button>
+        <button type="button" class="primary" onclick={() => void apply()}>{tr("Apply")}</button>
       {:else}
-        <button class="primary" disabled={!request.trim() || phase === "working"} onclick={() => void ask()}>
+        <button type="button" class="primary" disabled={!request.trim() || phase === "working"} aria-busy={phase === "working" || undefined} onclick={() => void ask()}>
           {phase === "working" ? tr("Working…") : attempts.length ? tr("Ask again") : tr("Ask")}
         </button>
       {/if}
     </div>
-  </div>
-</div>
+</Modal>

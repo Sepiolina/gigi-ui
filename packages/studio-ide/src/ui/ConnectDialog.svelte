@@ -14,8 +14,8 @@
 
 <script lang="ts">
   import type { ConnectTarget } from "./connect-target.js";
-  import { fold, leave } from "./motion.js";
-  import { dialog as dialogBox } from "./overlays.js";
+  import { fold } from "./motion.js";
+  import Modal from "./Modal.svelte";
   import { onMount, tick, untrack } from "svelte";
   import type { ApiView, EditCommand, EndpointView, ViewModel } from "@gembarq/ir-types/edit";
   import { typeWords } from "../model/complete.js";
@@ -320,26 +320,10 @@
     } else onDone(added ? { api: added } : null);
   }
 
-  const FOCUSABLE = "input:not([disabled]), select:not([disabled]), textarea:not([disabled]), button:not([disabled])";
   function focusFirst(): void {
     dialog?.querySelector<HTMLElement>(step === "request" ? ".address-row input" : "form input, form select, form textarea")?.focus();
   }
   onMount(focusFirst);
-
-  function onKeydown(e: KeyboardEvent): void {
-    // The Event Sheet and its step panel have keys of their own.
-    e.stopPropagation();
-    if (e.key === "Escape") {
-      e.preventDefault();
-      cancel();
-    } else if (e.key === "Tab" && dialog) {
-      const items = [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)];
-      const i = items.indexOf(document.activeElement as HTMLElement);
-      const next = e.shiftKey ? (i <= 0 ? items.length - 1 : i - 1) : (i + 1) % items.length;
-      e.preventDefault();
-      items[next]?.focus();
-    }
-  }
 </script>
 
 {#snippet problem(k: string, text: string | undefined)}
@@ -416,14 +400,11 @@
   </fieldset>
 {/snippet}
 
-<div class="modal-backdrop" role="presentation" out:leave|global>
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal connect" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialogBox={{ onClose: cancel }} bind:this={dialog} onkeydown={onKeydown}>
-    <header>
-      <h3 id="{uid}-title">{title}</h3>
-      {#if opened.kind === "server"}<span class="muted small">{tr("Step {1} of {2}", step === "server" ? 1 : 2, 2)}</span>{/if}
-    </header>
-    <form onsubmit={submit} novalidate>
+<Modal {title} backdropClose={false} bind:box={dialog} onClose={cancel}>
+  {#snippet headerNote()}
+    {#if opened.kind === "server"}<span class="muted small">{tr("Step {1} of {2}", step === "server" ? 1 : 2, 2)}</span>{/if}
+  {/snippet}
+  <form onsubmit={submit} novalidate>
       {#if step === "server"}
         {#if !settingsOf}
           <label>
@@ -614,10 +595,9 @@
       {#if error}<p class="field-error" role="alert">{error}</p>{/if}
       <div class="actions">
         <button type="button" onclick={cancel}>{step === "server" && settingsOf && opened.kind !== "settings" ? tr("Back") : added ? tr("Later") : tr("Cancel")}</button>
-        <button type="submit" class="primary" disabled={busy}>
+        <button type="submit" class="primary" disabled={busy} aria-busy={busy || undefined}>
           {step === "server" ? (settingsOf ? tr("Save") : tr("Next: a request")) : editing ? tr("Save") : sheet ? tr("Add to the event") : tr("Add request")}
         </button>
       </div>
     </form>
-  </div>
-</div>
+</Modal>

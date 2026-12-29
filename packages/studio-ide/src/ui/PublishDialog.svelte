@@ -1,8 +1,7 @@
 <script lang="ts">
   import { errorText, message, tr } from "../i18n/index.js";
   import Words from "./Words.svelte";
-  import { leave } from "./motion.js";
-  import { dialog } from "./overlays.js";
+  import Modal from "./Modal.svelte";
   import { onMount, untrack } from "svelte";
   import type { ViewModel } from "@gembarq/ir-types/edit";
   import { packageNameFor, type AssetFile, type PublishResult, type SigningKey, type StudioHost } from "../host.js";
@@ -143,9 +142,7 @@
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
-  <div class="modal publish-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="publish-title" use:dialog={{ onClose: onClose }}>
-    <h3 id="publish-title">{tr("Publish {1}", sourceName)}</h3>
+<Modal title={tr("Publish {1}", sourceName)} kind="publish-dialog" {onClose}>
     {#if !supported}
       <p><Words text="Publishing signs the package with your dev key, so it needs the desktop app. In browser dev mode, use `gembarq-c pack`." /></p>
     {:else}
@@ -231,5 +228,4 @@
       <button type="button" onclick={onClose}>{tr("Close")}</button>
       {#if supported}<button type="button" class="primary" disabled={!canPublish} aria-busy={busy || undefined} onclick={publish}>{busy ? tr("Publishing…") : tr("Publish")}</button>{/if}
     </div>
-  </div>
-</div>
+</Modal>

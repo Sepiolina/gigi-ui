@@ -35,6 +35,10 @@ describe("Modal and UnsavedDialog UX semantics", () => {
     const onChoose = vi.fn();
     render(UnsavedDialog, { fileName: "station.gembarq", action: "close Studio", onChoose });
 
+    const dialog = screen.getByRole("alertdialog", { name: "Save changes to station.gembarq?" });
+    expect(dialog.getAttribute("aria-describedby")).toBe("unsaved-text");
+    expect(screen.getByRole("button", { name: "Dismiss dialog" })).toBeTruthy();
+
     const discard = screen.getByRole("button", { name: "Don't save" });
     const save = screen.getByRole("button", { name: "Save" });
     expect(discard.classList.contains("danger-subtle")).toBe(true);

@@ -92,8 +92,7 @@
 </script>
 
 <script lang="ts">
-  import { leave } from "./motion.js";
-  import { dialog } from "./overlays.js";
+  import Modal from "./Modal.svelte";
   import { onMount } from "svelte";
 
   interface Props {
@@ -101,7 +100,6 @@
   }
 
   let { onClose }: Props = $props();
-  const uid = $props.id();
   let closeBtn = $state<HTMLButtonElement | undefined>(undefined);
   const mac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform ?? "");
 
@@ -116,36 +114,28 @@
   }
 
   function onKeydown(e: KeyboardEvent): void {
-    if (e.key === "Escape" || ((e.ctrlKey || e.metaKey) && e.key === "/")) {
+    if ((e.ctrlKey || e.metaKey) && e.key === "/") {
       e.preventDefault();
-      e.stopPropagation();
       onClose();
-    } else if (e.key === "Tab") {
-      e.preventDefault();
-      closeBtn?.focus();
     }
   }
 </script>
 
-<div class="modal-backdrop" role="presentation" out:leave|global onclick={(e) => e.target === e.currentTarget && onClose()}>
-  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="modal shortcuts" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="{uid}-title" use:dialog={{ onClose: onClose }} onkeydown={onKeydown}>
-    <h3 id="{uid}-title">{tr("Keyboard shortcuts")}</h3>
-    <div class="shortcut-groups">
-      {#each SHORTCUTS as g (g.group)}
-        <section aria-label={tr(g.group)}>
-          <h4>{tr(g.group)}</h4>
-          <dl>
-            {#each g.items as [combo, what] (combo)}
-              <dt>{#each keys(combo) as k, i (i)}{#if k === null}<span> / </span>{:else}<kbd>{WORDS.includes(k) ? tr(k) : k}</kbd>{/if}{/each}</dt>
-              <dd>{tr(what).replaceAll("Mod", modKey)}</dd>
-            {/each}
-          </dl>
-        </section>
-      {/each}
-    </div>
-    <div class="actions">
-      <button class="primary" bind:this={closeBtn} onclick={onClose}>{tr("Close")}</button>
-    </div>
+<Modal title={tr("Keyboard shortcuts")} kind="shortcuts" {onClose} {onKeydown}>
+  <div class="shortcut-groups">
+    {#each SHORTCUTS as g (g.group)}
+      <section aria-label={tr(g.group)}>
+        <h4>{tr(g.group)}</h4>
+        <dl>
+          {#each g.items as [combo, what] (combo)}
+            <dt>{#each keys(combo) as k, i (i)}{#if k === null}<span> / </span>{:else}<kbd>{WORDS.includes(k) ? tr(k) : k}</kbd>{/if}{/each}</dt>
+            <dd>{tr(what).replaceAll("Mod", modKey)}</dd>
+          {/each}
+        </dl>
+      </section>
+    {/each}
   </div>
-</div>
+  <div class="actions">
+    <button type="button" class="primary" bind:this={closeBtn} onclick={onClose}>{tr("Close")}</button>
+  </div>
+</Modal>

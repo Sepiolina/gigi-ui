@@ -278,7 +278,7 @@
   {#if flow}
     <span class="gembarq-field-label">
       <span class="gembarq-flow-chip" data-state={flow.state} aria-hidden="true">
-        {#if flow.state === "done"}✓{:else}{#if flow.state === "locked"}<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>{/if}{flow.index + 1}{/if}
+        {#if flow.state === "done"}<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8.5 6.5 11.5 12.5 4.5" /></svg>{:else}{#if flow.state === "locked"}<svg viewBox="0 0 16 16" width="10" height="10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="10" height="7" rx="1.5" /><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" /></svg>{/if}{flow.index + 1}{/if}
       </span>
       {label}
       <span class="gembarq-sr-only">, {say("step {1} of {2}", flow.index + 1, flow.count)}{flow.state === "locked" ? `, ${say("locked")}` : flow.state === "done" ? `, ${say("done")}` : ""}</span>
