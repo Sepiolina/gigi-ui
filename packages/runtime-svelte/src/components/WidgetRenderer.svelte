@@ -482,6 +482,7 @@
         data-tone={toneSet}
         data-size={enumVariantLower(evalProp("size"), "medium")}
         data-busy={busy}
+        aria-busy={busy || undefined}
         data-at={at}
         data-wide={wide || undefined}
         style={ownStyle || undefined}
@@ -496,7 +497,7 @@
           if (!designMode && flow && ev.key === "Backspace") flowBack(ev);
         }}
       >
-        {#if busy}<span aria-hidden="true">⏳</span>{/if}
+        {#if busy}<span class="gembarq-btn-spinner" aria-hidden="true"></span>{/if}
         <ButtonFace {text} {picture} {icon} {at} {wanted} size={evalProp("picture_size") == null ? undefined : enumVariantLower(evalProp("picture_size"), "medium")} {runtime} />
       </button>
 

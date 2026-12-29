@@ -12,6 +12,7 @@ import type { IrApp } from "@gembarq/ir-types";
 import { GembarqRuntime } from "@gembarq/runtime-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GembarqApp from "./components/GembarqApp.svelte";
+import AlertDialog from "./components/AlertDialog.svelte";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const golden = fs.readFileSync(path.join(root, "tests/fixtures/ir/batch_record.snap"), "utf8");
@@ -165,5 +166,66 @@ describe("a list to choose from", () => {
     expect(within(popup).queryByRole("button", { name: "Cell 6" })).toBeNull();
     await enter(find);
     await waitFor(() => expect(runtime.getGlobal("line")).toBe("Cell 7"));
+  });
+});
+
+describe("accessibility and icon semantics", () => {
+  it("labels a Popup by its heading element", async () => {
+    start();
+    await fireEvent.click(screen.getByRole("button", { name: "Note" }));
+    const popup = screen.getByRole("dialog", { name: "Note for this unit" });
+    const labelledBy = popup.getAttribute("aria-labelledby");
+    expect(labelledBy).toBeTruthy();
+    expect(document.getElementById(labelledBy!)?.tagName).toBe("H2");
+    expect(document.getElementById(labelledBy!)).toHaveTextContent("Note for this unit");
+  });
+
+  it("renders a spinner and aria-busy on a busy Button without emoji", () => {
+    const { container } = start(false, (ir) => {
+      const findButton = (widgets: IrApp["stations"][number]["layout"]): IrApp["stations"][number]["layout"][number] | undefined => {
+        for (const w of widgets) {
+          if (w.kind === "Button") return w;
+          const nested = findButton(w.children);
+          if (nested) return nested;
+        }
+        return undefined;
+      };
+      const btn = findButton(ir.stations[0]!.layout);
+      if (btn) btn.props["busy"] = { op: "bool", value: true };
+    });
+    const busyBtn = container.querySelector<HTMLButtonElement>("button.gembarq-btn[aria-busy='true']")!;
+    expect(busyBtn).not.toBeNull();
+    expect(busyBtn.querySelector(".gembarq-btn-spinner")).not.toBeNull();
+    expect(busyBtn.textContent).not.toContain("⏳");
+  });
+
+  it("renders an SVG icon in AlertDialog and links wrong-code feedback to the input", () => {
+    const { container } = render(AlertDialog, {
+      alert: {
+        id: 1,
+        kind: "unlock",
+        tone: "danger",
+        title: "Station locked",
+        message: "Ask a line lead to unlock this station.",
+        labels: ["Open"],
+        buttons: ["Open"],
+        holdMs: 0,
+        holding: false,
+        note: "wrong_code",
+        nudges: 0,
+        current: null,
+      },
+      waiting: 0,
+      say: (text: string) => text,
+      onPress: () => undefined,
+      onDismiss: () => undefined,
+      onHold: () => undefined,
+      onCode: () => false,
+    });
+    expect(container.querySelector(".gembarq-alert-icon svg[data-icon='alert']")).not.toBeNull();
+    const input = container.querySelector<HTMLInputElement>("#gembarq-alert-code")!;
+    expect(input).toHaveAttribute("aria-invalid", "true");
+    expect(input).toHaveAttribute("aria-describedby", "gembarq-alert-note");
+    expect(container.querySelector("#gembarq-alert-note")).toHaveTextContent("That code does not open this alert.");
   });
 });

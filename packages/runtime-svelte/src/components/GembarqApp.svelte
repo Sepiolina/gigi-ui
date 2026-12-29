@@ -8,6 +8,7 @@
   import AlertDialog from "./AlertDialog.svelte";
   import PopupDialog from "./PopupDialog.svelte";
   import ToastStack from "./ToastStack.svelte";
+  import WidgetIcon from "./WidgetIcon.svelte";
   import WidgetRenderer from "./WidgetRenderer.svelte";
   import "../themes.css";
 
@@ -111,7 +112,7 @@
 <div class="gembarq-root" lang={language} bind:this={rootEl} style={own || undefined} style:--gembarq-scale={scale} data-gembarq-theme={theme} data-gembarq-style={look} data-station={stationDef?.name ?? ""} data-tall={tall || undefined}>
   {#if trustLevel === "dev_unsigned"}
     <div class="gembarq-trust-pill" role="status" data-testid="trust-pill">
-      <span aria-hidden="true">⚠</span>
+      <WidgetIcon name="alert" />
       <span>{say("UNSIGNED DEV PACKAGE")}</span>
     </div>
   {/if}

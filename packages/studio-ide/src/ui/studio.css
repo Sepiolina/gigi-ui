@@ -24,9 +24,12 @@
   --st-muted: #949dab;
   --st-subtle: #69717f;
   --st-accent: #5b93ff;
-  --st-accent-hover: #74a4ff;
+  --st-accent-hover: #2457c5;
   --st-accent-fg: #ffffff;
-  --st-accent-bg: #3b74e6;
+  --st-accent-bg: #2f6be6;
+  --st-danger-bg: #c82333;
+  --st-danger-hover: #a71d2a;
+  --st-danger-fg: #ffffff;
   --st-error: #f2666e;
   --st-error-soft: rgb(242 102 110 / 0.12);
   --st-warn: #e9b44c;
@@ -63,6 +66,9 @@
   --st-accent-hover: #1f5bd6;
   --st-accent-fg: #ffffff;
   --st-accent-bg: #2f6be6;
+  --st-danger-bg: #c82333;
+  --st-danger-hover: #a71d2a;
+  --st-danger-fg: #ffffff;
   --st-error: #d23a44;
   --st-error-soft: rgb(210 58 68 / 0.09);
   --st-warn: #a86a00;
@@ -82,12 +88,12 @@
 }
 
 /* Studio's own colour (A-55). Blue is the one above; white text stays readable on each --st-accent-bg. */
-:root[data-accent="violet"] { --st-accent: #a78bfa; --st-accent-hover: #bda6ff; --st-accent-bg: #6d4ae0; }
-:root[data-accent="teal"] { --st-accent: #2dd4bf; --st-accent-hover: #5eead4; --st-accent-bg: #0f766e; }
-:root[data-accent="green"] { --st-accent: #4ade80; --st-accent-hover: #86efac; --st-accent-bg: #15803d; }
-:root[data-accent="orange"] { --st-accent: #fb923c; --st-accent-hover: #fdba74; --st-accent-bg: #c2410c; }
-:root[data-accent="pink"] { --st-accent: #f472b6; --st-accent-hover: #f9a8d4; --st-accent-bg: #be185d; }
-:root[data-accent="graphite"] { --st-accent: #cbd5e1; --st-accent-hover: #e2e8f0; --st-accent-bg: #475569; }
+:root[data-accent="violet"] { --st-accent: #a78bfa; --st-accent-hover: #5938c7; --st-accent-bg: #6d4ae0; }
+:root[data-accent="teal"] { --st-accent: #2dd4bf; --st-accent-hover: #0c6059; --st-accent-bg: #0f766e; }
+:root[data-accent="green"] { --st-accent: #4ade80; --st-accent-hover: #116931; --st-accent-bg: #15803d; }
+:root[data-accent="orange"] { --st-accent: #fb923c; --st-accent-hover: #9a3412; --st-accent-bg: #c2410c; }
+:root[data-accent="pink"] { --st-accent: #f472b6; --st-accent-hover: #9d174d; --st-accent-bg: #be185d; }
+:root[data-accent="graphite"] { --st-accent: #cbd5e1; --st-accent-hover: #334155; --st-accent-bg: #475569; }
 :root[data-theme="light"][data-accent="violet"] { --st-accent: #6d3fd6; --st-accent-hover: #5b2fc0; --st-accent-bg: #6d3fd6; }
 :root[data-theme="light"][data-accent="teal"] { --st-accent: #0f766e; --st-accent-hover: #0b5f58; --st-accent-bg: #0f766e; }
 :root[data-theme="light"][data-accent="green"] { --st-accent: #15803d; --st-accent-hover: #116632; --st-accent-bg: #15803d; }
@@ -152,6 +158,12 @@ button.btn { min-height: var(--st-ctl); padding: 0 12px; font-weight: 500; white
 button.btn.large { min-height: 36px; padding: 0 18px; font-size: 14px; }
 button.primary, button.btn.primary { background: var(--st-accent-bg); border-color: var(--st-accent-bg); color: var(--st-accent-fg); font-weight: 600; box-shadow: var(--st-shadow-sm); }
 button.primary:hover:not(:disabled) { background: var(--st-accent-hover); border-color: var(--st-accent-hover); }
+button.primary:active:not(:disabled), button.btn.primary:active:not(:disabled) { filter: brightness(0.92); }
+button.danger:not([role="menuitem"]), button.btn.danger:not([role="menuitem"]) { background: var(--st-danger-bg); border-color: var(--st-danger-bg); color: var(--st-danger-fg); font-weight: 600; box-shadow: var(--st-shadow-sm); }
+button.danger:not([role="menuitem"]):hover:not(:disabled), button.btn.danger:not([role="menuitem"]):hover:not(:disabled) { background: var(--st-danger-hover); border-color: var(--st-danger-hover); }
+button.danger-subtle:not([role="menuitem"]), button.btn.danger-subtle:not([role="menuitem"]) { color: var(--st-error); border-color: color-mix(in srgb, var(--st-error) 45%, var(--st-border-strong)); background: var(--st-error-soft); }
+button.danger-subtle:not([role="menuitem"]):hover:not(:disabled), button.btn.danger-subtle:not([role="menuitem"]):hover:not(:disabled) { background: color-mix(in srgb, var(--st-error) 20%, transparent); border-color: var(--st-error); }
+button[aria-busy="true"]:not(:where(.gembarq-root, .gembarq-root *)) { cursor: progress; }
 button.link { background: none; border: none; color: var(--st-accent); padding: 0 4px; min-height: 0; text-decoration: none; display: inline; }
 button.link:hover:not(:disabled) { background: none; text-decoration: underline; }
 button.icon-btn, button.icon { width: var(--st-ctl); height: var(--st-ctl); min-height: 0; padding: 0; border-color: transparent; background: transparent; color: var(--st-muted); }
@@ -1427,6 +1439,9 @@ li > .step-why { grid-column: 2 / -1; }
 .modal-backdrop { position: fixed; inset: 0; background: rgb(8 10 14 / 0.55); backdrop-filter: blur(2px); display: grid; place-items: center; z-index: 50; }
 .modal { background: var(--st-panel); border: none; border-radius: 14px; padding: 20px 22px; width: min(540px, 92vw); max-height: 90vh; overflow: auto; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--st-shadow-lg); }
 .modal h3 { margin: 0 0 2px; font-size: 16px; font-weight: 650; color: var(--st-fg-strong); }
+.modal-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.modal-head h3 { flex: 1; min-width: 0; }
+.modal-close { flex: none; margin: -4px -6px -4px 0; }
 .modal label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--st-muted); }
 .modal label > input, .modal label > select { color: var(--st-fg); }
 .modal label:has(> input[type="checkbox"]), .modal label:has(> input[type="radio"]) { flex-direction: row; align-items: center; gap: 8px; color: var(--st-fg); }

@@ -92,7 +92,7 @@
           <span class="grow"></span>
         {/if}
         <button type="button" onclick={onClose}>{tr("Cancel")}</button>
-        <button type="submit" class="primary" disabled={problem !== null || busy}>{canCreateFolder ? tr("Create folder…") : tr("Create app")}</button>
+        <button type="submit" class="primary" disabled={problem !== null || busy} aria-busy={busy || undefined}>{busy ? tr("Creating…") : canCreateFolder ? tr("Create folder…") : tr("Create app")}</button>
       </div>
     </form>
   </div>

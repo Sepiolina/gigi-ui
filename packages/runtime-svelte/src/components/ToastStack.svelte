@@ -2,6 +2,7 @@
   import type { ToastMessage } from "@gembarq/runtime-core";
 
   import type { Say } from "../widget-utils.js";
+  import WidgetIcon from "./WidgetIcon.svelte";
 
   interface Props {
     toasts: readonly ToastMessage[];
@@ -17,13 +18,13 @@
   function iconFor(severity: ToastMessage["severity"]): string {
     switch (severity) {
       case "success":
-        return "✓";
+        return "check";
       case "warn":
-        return "⚠";
+        return "alert";
       case "error":
-        return "✕";
+        return "cross";
       default:
-        return "ℹ";
+        return "info";
     }
   }
 </script>
@@ -36,7 +37,7 @@
         data-severity={toast.severity}
         role={toast.severity === "error" ? "alert" : "status"}
       >
-        <span aria-hidden="true">{iconFor(toast.severity)}</span>
+        <WidgetIcon name={iconFor(toast.severity)} />
         <span>{toast.text}</span>
         <button
           type="button"
@@ -44,7 +45,7 @@
           aria-label={say("Dismiss notification")}
           onclick={() => onDismiss(toast.id)}
         >
-          ×
+          <WidgetIcon name="cross" />
         </button>
       </div>
     {/each}

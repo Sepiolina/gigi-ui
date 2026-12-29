@@ -159,7 +159,7 @@
                   <b>{c.label}</b>{#if c.detail}<small>{c.detail}</small>{/if}
                 </span>
                 {#if c.id === "version" && bumpTo && onBump}
-                  <button class="btn small" onclick={() => onBump(bumpTo)}>{tr("Bump to {1}", bumpTo)}</button>
+                  <button type="button" class="btn small" onclick={() => onBump(bumpTo)}>{tr("Bump to {1}", bumpTo)}</button>
                 {/if}
               </li>
             {/each}
@@ -191,7 +191,7 @@
         <label><input type="radio" name="target" value="folder" bind:group={targetKind} /> {tr("Folder")}</label>
         <div class="row">
           <input class="grow" aria-label={tr("Target folder")} placeholder={targetKind === "lan" ? "\\\\server\\gembarq\\line7" : "C:\\packages"} bind:value={dir} />
-          {#if host.pickFolder}<button onclick={browse}>{tr("Browse…")}</button>{/if}
+          {#if host.pickFolder}<button type="button" onclick={browse}>{tr("Browse…")}</button>{/if}
         </div>
       </fieldset>
       <label><input type="checkbox" bind:checked={autoSequence} /> {tr("Next sequence number automatically")}</label>
@@ -206,12 +206,12 @@
       </label>
       {#if keys.length === 0}
         <p class="hint sign-hint">{tr("No signing key yet, so PCs that check signatures will refuse this package.")}
-          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>{tr("Set up signing…")}</button>{:else}<Words text="Create one with `gembarq-c keygen`." />{/if}</p>
+          {#if onSetupSigning}<button type="button" class="link-btn" onclick={onSetupSigning}>{tr("Set up signing…")}</button>{:else}<Words text="Create one with `gembarq-c keygen`." />{/if}</p>
       {:else if key === ""}
         <p class="hint sign-hint"><Words text="Unsigned packages run only on PCs set to `dev_unsigned`, never in production." />
-          {#if onSetupSigning}<button class="link-btn" onclick={onSetupSigning}>{tr("How PCs trust a key")}</button>{/if}</p>
+          {#if onSetupSigning}<button type="button" class="link-btn" onclick={onSetupSigning}>{tr("How PCs trust a key")}</button>{/if}</p>
       {:else if onSetupSigning}
-        <p class="hint sign-hint">{tr("PCs need this key in their trusted_keys.toml.")} <button class="link-btn" onclick={onSetupSigning}>{tr("Set up PCs…")}</button></p>
+        <p class="hint sign-hint">{tr("PCs need this key in their trusted_keys.toml.")} <button type="button" class="link-btn" onclick={onSetupSigning}>{tr("Set up PCs…")}</button></p>
       {/if}
       <label><input type="checkbox" bind:checked={includeSource} /> {tr("Include the source in the package")}</label>
       {#if result}
@@ -228,8 +228,8 @@
       {/if}
     {/if}
     <div class="actions">
-      <button onclick={onClose}>{tr("Close")}</button>
-      {#if supported}<button class="primary" disabled={!canPublish} onclick={publish}>{busy ? tr("Publishing…") : tr("Publish")}</button>{/if}
+      <button type="button" onclick={onClose}>{tr("Close")}</button>
+      {#if supported}<button type="button" class="primary" disabled={!canPublish} aria-busy={busy || undefined} onclick={publish}>{busy ? tr("Publishing…") : tr("Publish")}</button>{/if}
     </div>
   </div>
 </div>

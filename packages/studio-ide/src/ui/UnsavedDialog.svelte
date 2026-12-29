@@ -52,9 +52,9 @@
     <h3 id="unsaved-title">{tr("Save changes to {1}?", fileName)}</h3>
     <p id="unsaved-text" class="muted">{tr("You have unsaved changes. If you {1} without saving, they are lost.", action)}</p>
     <div class="actions">
-      <button onclick={() => onChoose("cancel")}>{tr("Cancel")}</button>
-      <button onclick={() => onChoose("discard")}>{tr("Don't save")}</button>
-      <button class="primary" bind:this={saveBtn} onclick={() => onChoose("save")}>{tr("Save")}</button>
+      <button type="button" onclick={() => onChoose("cancel")}>{tr("Cancel")}</button>
+      <button type="button" class="danger-subtle" onclick={() => onChoose("discard")}>{tr("Don't save")}</button>
+      <button type="button" class="primary" bind:this={saveBtn} onclick={() => onChoose("save")}>{tr("Save")}</button>
     </div>
   </div>
 </div>

@@ -301,6 +301,28 @@ h3.gembarq-heading {
   font-size: calc(15px * var(--gembarq-scale));
   font-weight: 700;
   cursor: pointer;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, filter 120ms ease-out, transform 80ms ease-out;
+}
+
+.gembarq-btn:focus-visible {
+  outline: 3px solid var(--gembarq-primary-line, var(--gembarq-primary));
+  outline-offset: 2px;
+}
+
+.gembarq-btn[data-variant="primary"]:focus-visible,
+.gembarq-btn[data-variant="danger"]:focus-visible,
+.gembarq-btn[data-tone]:not([data-variant="ghost"]):focus-visible {
+  outline-color: var(--gembarq-text);
+}
+
+.gembarq-btn-spinner {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  border: 2px solid color-mix(in srgb, currentColor 30%, transparent);
+  border-top-color: currentColor;
+  border-radius: 50%;
+  animation: gembarq-turn 0.8s linear infinite;
 }
 
 .gembarq-btn[data-variant="primary"] {
@@ -527,6 +549,7 @@ h3.gembarq-heading {
 
 .gembarq-btn:active:not(:disabled) {
   filter: brightness(0.94);
+  transform: translateY(1px);
 }
 
 .gembarq-btn:disabled {
@@ -761,14 +784,24 @@ h3.gembarq-heading {
 }
 
 .gembarq-toast-dismiss {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   margin-left: auto;
+  min-width: calc(28px * var(--gembarq-scale));
+  min-height: calc(28px * var(--gembarq-scale));
   background: transparent;
   border: 1px solid currentColor;
   color: inherit;
   border-radius: 4px;
-  padding: 2px calc(8px * var(--gembarq-scale));
+  padding: 0;
   cursor: pointer;
   font-weight: 700;
+}
+
+.gembarq-toast-dismiss:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
 }
 
 /* Studio design mode: widgets hidden by `visible: false` stay on the canvas, dimmed. */
@@ -869,6 +902,15 @@ h3.gembarq-heading {
   .gembarq-input[data-shake="true"] {
     animation: none;
   }
+  .gembarq-btn {
+    transition: none;
+  }
+  .gembarq-btn:active:not(:disabled) {
+    transform: none;
+  }
+  .gembarq-btn-spinner {
+    animation-duration: 3s;
+  }
 }
 
 .gembarq-sr-only {
@@ -947,6 +989,11 @@ h3.gembarq-heading {
   color: var(--alert-text);
   font-size: calc(26px * var(--gembarq-scale));
   font-weight: 800;
+}
+
+.gembarq-alert-icon > .gembarq-icon {
+  width: calc(26px * var(--gembarq-scale));
+  height: calc(26px * var(--gembarq-scale));
 }
 
 .gembarq-alert-message {
@@ -1102,7 +1149,8 @@ h3.gembarq-heading {
   display: flex;
   align-items: center;
   gap: calc(12px * var(--gembarq-scale));
-  padding: calc(14px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale)) 0 calc(24px * var(--gembarq-scale));
+  padding: calc(14px * var(--gembarq-scale)) calc(14px * var(--gembarq-scale)) calc(12px * var(--gembarq-scale)) calc(24px * var(--gembarq-scale));
+  border-bottom: 1px solid var(--gembarq-border);
 }
 
 .gembarq-popup-head h2 {

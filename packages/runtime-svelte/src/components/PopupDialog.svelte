@@ -38,6 +38,7 @@
   const color = $derived(ownToneStyle(asText(prop("color"), ""), themeNamed(runtime.ir.app.theme)));
   const tone = $derived(color ? "own" : prop("tone") != null ? enumVariantLower(prop("tone"), "neutral") : undefined);
   const radius = $derived(cornerRadius(asText(prop("corners"), "")));
+  const titleId = $derived(`gembarq-popup-title-${widget.id}`);
 
   // Before the fields in it take the cursor.
   const before = document.activeElement as HTMLElement | null;
@@ -62,7 +63,11 @@
     }
     if (e.key !== "Tab" || !box) return;
     // Tab stays inside the popup.
-    const stops = [...box.querySelectorAll<HTMLElement>("button:not(:disabled), input:not(:disabled), select:not(:disabled), [tabindex='0']")];
+    const stops = [
+      ...box.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => !el.hasAttribute("hidden") && el.closest("[hidden], [inert]") === null);
     if (stops.length === 0) return e.preventDefault();
     const at = stops.indexOf(document.activeElement as HTMLElement);
     if (at >= 0 && (e.shiftKey ? at > 0 : at < stops.length - 1)) return;
@@ -83,14 +88,15 @@
     style={`${color}${radius === null ? "" : `border-radius:${radius}px;`}` || undefined}
     role="dialog"
     aria-modal="true"
-    aria-label={title || undefined}
+    aria-labelledby={title ? titleId : undefined}
+    aria-label={title ? undefined : (widget.name || say("Window"))}
     tabindex="-1"
     bind:this={box}
     onkeydown={onKeydown}
   >
     {#if title || closable}
       <div class="gembarq-popup-head">
-        <h2><WidgetIcon name={asText(prop("icon"), "")} before />{title}</h2>
+        <h2 id={title ? titleId : undefined}><WidgetIcon name={asText(prop("icon"), "")} before />{title}</h2>
         {#if closable}
           <button type="button" class="gembarq-btn gembarq-popup-close" data-variant="ghost" aria-label={say("Close")} title={say("Close")} onclick={() => runtime.dismissPopup(widget.id)}><WidgetIcon name="cross" /></button>
         {/if}

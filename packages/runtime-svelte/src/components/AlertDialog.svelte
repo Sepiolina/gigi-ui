@@ -35,7 +35,7 @@
     alert.labels.map((text, i) => ({ text, i, now: alert.buttons[i] === alert.current })).filter((o) => o.text.toLowerCase().includes(wanted.trim().toLowerCase())),
   );
   const hard = $derived(isHardAlert(alert.kind));
-  const icon = $derived(({ success: "✓", warn: "!", danger: "!", info: "i" } as Record<string, string>)[alert.tone] ?? "i");
+  const iconName = $derived(({ success: "check", warn: "alert", danger: "alert", info: "info" } as Record<string, string>)[alert.tone] ?? "info");
   const seconds = $derived(Math.round(alert.holdMs / 1000));
   const note = $derived(
     alert.note === "wrong_code"
@@ -77,7 +77,11 @@
     }
     if (e.key !== "Tab" || !box) return;
     // Tab stays inside the popup.
-    const stops = [...box.querySelectorAll<HTMLElement>("button:not(:disabled), input")];
+    const stops = [
+      ...box.querySelectorAll<HTMLElement>(
+        'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])',
+      ),
+    ].filter((el) => !el.hasAttribute("hidden") && el.closest("[hidden], [inert]") === null);
     if (stops.length === 0) return e.preventDefault();
     const at = stops.indexOf(document.activeElement as HTMLElement);
     e.preventDefault();
@@ -122,13 +126,13 @@
     role="alertdialog"
     aria-modal="true"
     aria-labelledby="gembarq-alert-title"
-    aria-describedby="gembarq-alert-message"
+    aria-describedby={alert.message ? "gembarq-alert-message" : undefined}
     tabindex="-1"
     bind:this={box}
     onkeydown={onKeydown}
   >
     <div class="gembarq-alert-head">
-      <span class="gembarq-alert-icon" aria-hidden="true">{icon}</span>
+      <span class="gembarq-alert-icon" aria-hidden="true"><WidgetIcon name={iconName} /></span>
       <h2 id="gembarq-alert-title">{alert.title}</h2>
       {#if alert.kind === "choose"}
         <button type="button" class="gembarq-btn gembarq-popup-close" data-variant="ghost" aria-label={say("Close")} title={say("Close")} onclick={() => onDismiss(alert.id)}><WidgetIcon name="cross" /></button>
@@ -141,7 +145,18 @@
         <label for="gembarq-alert-code">{say("Scan or type the code")}</label>
         <div>
           <!-- Dots, but not a password field: the PC must not offer to remember it. -->
-          <input id="gembarq-alert-code" class="gembarq-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" bind:this={codeEl} bind:value={code} />
+          <input
+            id="gembarq-alert-code"
+            class="gembarq-input"
+            type="text"
+            autocomplete="off"
+            autocapitalize="off"
+            spellcheck="false"
+            aria-invalid={alert.note === "wrong_code" ? "true" : undefined}
+            aria-describedby={alert.note === "wrong_code" ? "gembarq-alert-note" : undefined}
+            bind:this={codeEl}
+            bind:value={code}
+          />
           <button type="submit" class="gembarq-btn" data-variant="primary" disabled={!ready || code.trim() === ""}>{say("Open")}</button>
         </div>
       </form>
@@ -186,7 +201,7 @@
       </div>
     {/if}
 
-    <p class="gembarq-alert-note" role="status" aria-live="polite">{note}</p>
+    <p id="gembarq-alert-note" class="gembarq-alert-note" role="status" aria-live="polite">{note}</p>
     {#if waiting > 0}<p class="gembarq-alert-more">{say("{1} more after this", waiting)}</p>{/if}
   </div>
 </div>
