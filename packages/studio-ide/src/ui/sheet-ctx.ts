@@ -1,4 +1,4 @@
-import type { EditCommand, NodeRef, Span, StationView, ViewModel } from "@gembarq/ir-types/edit";
+import type { EditCommand, NodeRef, Span, StationView, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
 import type { RanSteps } from "../model/ran.js";
 import type { SendStep } from "../model/send.js";
 import type { StmtSlot } from "../model/sheet.js";
@@ -27,6 +27,8 @@ export interface SheetCtx {
   menu(e: MouseEvent, title: string, entries: readonly MenuEntry[]): void;
   /** Shows a place in the code; missing where there is no code view. */
   readonly reveal: ((span: Span) => void) | undefined;
+  /** Auto-names an unnamed widget so an event action can target it; resolves to its new id. */
+  readonly nameWidget?: ((w: WidgetView) => Promise<string | null>) | undefined;
   /**
    * Opens the window that describes a request (A-49, A-65), and resolves to the request to ask, or
    * `null`. `change`: the request of a step that is there already. Missing where no window can be shown.

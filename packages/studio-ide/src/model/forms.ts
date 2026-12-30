@@ -6,11 +6,12 @@
  */
 import { texts, tr } from "../i18n/index.js";
 import { BUILTIN_DESCRIPTORS, type DescriptorCatalog } from "@gembarq/ir-types";
-import type { ViewModel } from "@gembarq/ir-types/edit";
+import type { StationView, ViewModel } from "@gembarq/ir-types/edit";
 import { alertForm } from "./alerts.js";
-import { BUILTIN_ENUMS, FILE_WORDS, LET, condSubjects, enumVariants, nameWords, nounWords, partKind, type CondSubject, type PickItem } from "./catalog.js";
+import { BUILTIN_ENUMS, FILE_WORDS, LET, condSubjects, enumVariants, hideableWidgets, nameWords, nounWords, partKind, widgetInfo, type CondSubject, type PickItem } from "./catalog.js";
 import type { PlaceScope } from "./complete.js";
 import { patternFromSource } from "./patterns.js";
+import { plainWords, wordsProp } from "./starters.js";
 
 /** An empty blank in a source. */
 export const BLANK = "…";
@@ -82,11 +83,51 @@ const BANNER: readonly FormOption[] = texts(["label"], [
   { src: "info", label: "a message" }, { src: "ok", label: "good news" }, { src: "warn", label: "a warning" }, { src: "fail", label: "a problem" },
 ]);
 const SET_OPS: readonly FormOption[] = texts(["label"], [{ src: "=", label: "to" }, { src: "+=", label: "up by" }, { src: "-=", label: "down by" }]);
+const VISIBILITY_OPS: readonly FormOption[] = texts(["label"], [
+  { src: "hide", label: "Hide" },
+  { src: "show", label: "Show" },
+  { src: "toggle", label: "Show or hide" },
+]);
 
-function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog): Form | null {
+/** Options for the Show / Hide / Toggle widget picker, grouped into Buttons then Other widgets. */
+export function widgetVisibilityOptions(station: StationView | null, allowUnnamed: boolean, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): FormOption[] {
+  const widgets = hideableWidgets(station, catalog);
+  const buttons: FormOption[] = [];
+  const others: FormOption[] = [];
+  for (const w of widgets) {
+    if (!w.id && !allowUnnamed) continue;
+    const src = w.id ?? `@pick:${w.node.path}`;
+    const base = w.id ? nounWords(w.id, w.kind, catalog) : tr(widgetInfo(w.kind).label);
+    const wp = wordsProp(w.kind);
+    const textSrc = wp ? w.props.find((p) => p.name === wp)?.exprSrc : undefined;
+    const words = textSrc ? plainWords(textSrc) : null;
+    const showWords = words && (!w.id || words.toLowerCase() !== nameWords(w.id).toLowerCase());
+    const startsHidden = w.props.find((p) => p.name === "visible")?.exprSrc?.trim() === "false";
+    const label = `${base}${showWords ? ` (${words})` : ""}${startsHidden ? ` (${tr("starts hidden")})` : ""}`;
+    const entry: FormOption = { src, label, group: w.kind === "Button" ? tr("Buttons") : tr("Other widgets") };
+    if (w.kind === "Button") buttons.push(entry);
+    else others.push(entry);
+  }
+  return [...buttons, ...others];
+}
+
+function actionForm(view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog, allowUnnamed: boolean): Form | null {
   const s = src.trim();
   let m: RegExpExecArray | null;
   if (/\bawait\s+alert\./.test(s.split("\n")[0]!)) return alertForm(s);
+  if ((m = /^([\w…]+|@pick:[^\s.]+)\.(show|hide|toggle)\(\s*\)$/.exec(s))) {
+    const [, target, verb] = m as unknown as [string, string, string];
+    const opts = widgetVisibilityOptions(scope.station, allowUnnamed, catalog);
+    if (opts.length === 0 || (target !== BLANK && !opts.some((o) => o.src === target))) return null;
+    const chosen = target === BLANK ? opts[0]!.src : target;
+    return {
+      parts: [
+        choice("verb", tr("What to do"), VISIBILITY_OPS, verb),
+        choice("target", tr("Which widget"), opts, chosen),
+      ],
+      with: (id, x) => (id === "verb" ? `${chosen}.${x}()` : `${x}.${verb}()`),
+    };
+  }
   if ((m = /^set\s+([\w.]+)\s*(=|\+=|-=)\s*([\s\S]+)$/.exec(s))) {
     const [, place, op, v] = m as unknown as [string, string, string, string];
     const all = scope.places();
@@ -255,7 +296,7 @@ function ops(view: ViewModel, s: CondSubject): Op[] {
   ];
   if (ty === "Bool") return [
     { id: "on", label: s.state ? tr("is {1}", s.state) : tr("is on"), arg: null, write: (x) => x },
-    { id: "off", label: s.state ? tr("is not {1}", s.state) : tr("is off"), arg: null, write: (x) => `not ${x}` },
+    { id: "off", label: s.state === tr("shown") ? tr("is hidden") : s.state ? tr("is not {1}", s.state) : tr("is off"), arg: null, write: (x) => `not ${x}` },
   ];
   if (ty === "String") return [
     { id: "empty", label: tr("is empty"), arg: null, write: (x) => `${x} == ""` },
@@ -334,8 +375,8 @@ function conditionForm(view: ViewModel, scope: PlaceScope, src: string, catalog:
 }
 
 /** The form for `src`, or `null` when it is best edited as code. */
-export function formFor(what: "action" | "condition", view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): Form | null {
-  return what === "action" ? actionForm(view, scope, src, catalog) : conditionForm(view, scope, src, catalog);
+export function formFor(what: "action" | "condition", view: ViewModel, scope: PlaceScope, src: string, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS, allowUnnamed = false): Form | null {
+  return what === "action" ? actionForm(view, scope, src, catalog, allowUnnamed) : conditionForm(view, scope, src, catalog);
 }
 
 /** `true` when nothing is left to fill in. A `…` inside a longer text is just part of the text. */

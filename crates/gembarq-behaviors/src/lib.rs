@@ -288,6 +288,10 @@ struct WidgetCatalogFile {
     #[allow(dead_code)]
     version: u32,
     common_props: BTreeMap<String, PropDescriptor>,
+    #[serde(default)]
+    common_actions: BTreeMap<String, ActionDescriptor>,
+    #[serde(default)]
+    common_expressions: BTreeMap<String, ExprDescriptor>,
     widgets: Vec<WidgetDescriptor>,
 }
 
@@ -479,7 +483,20 @@ impl DescriptorRegistry {
         let catalog: WidgetCatalogFile =
             serde_json::from_str(RAW_WIDGETS).expect("valid embedded widgets.json");
         let mut widgets = BTreeMap::new();
-        for w in catalog.widgets {
+        for mut w in catalog.widgets {
+            // Popups open/close via their own actions; structural children cannot be toggled directly.
+            if !matches!(w.kind.as_str(), "Popup" | "Column" | "Tab" | "Spacer") {
+                for (name, action) in &catalog.common_actions {
+                    w.actions
+                        .entry(name.clone())
+                        .or_insert_with(|| action.clone());
+                }
+                for (name, expr) in &catalog.common_expressions {
+                    w.expressions
+                        .entry(name.clone())
+                        .or_insert_with(|| expr.clone());
+                }
+            }
             let prev = widgets.insert(w.kind.clone(), w);
             assert!(prev.is_none(), "duplicate embedded widget descriptor");
         }
@@ -705,6 +722,32 @@ mod tests {
         assert!(!reg.widget("Grid").unwrap().provides_row);
         assert!(reg.widget_prop("Button", "span").is_some());
         assert!(reg.widget_prop("Button", "visible").is_some());
+        for kind in ["Button", "Panel"] {
+            let w = reg.widget(kind).unwrap();
+            for action in ["show", "hide", "toggle"] {
+                assert!(
+                    w.actions.contains_key(action),
+                    "{kind} must support {action}()"
+                );
+            }
+            assert!(
+                w.expressions.contains_key("shown"),
+                "{kind} must expose .shown"
+            );
+        }
+        for kind in ["Popup", "Column", "Tab", "Spacer"] {
+            let w = reg.widget(kind).unwrap();
+            for action in ["show", "hide", "toggle"] {
+                assert!(
+                    !w.actions.contains_key(action),
+                    "{kind} must not expose {action}()"
+                );
+            }
+            assert!(
+                !w.expressions.contains_key("shown"),
+                "{kind} must not expose .shown"
+            );
+        }
     }
 
     /// WCAG contrast ratio of two `#rrggbb` colours.

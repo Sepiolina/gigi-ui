@@ -82,14 +82,14 @@ error[E2002]: a TextInput has no 'clear' to use here
    |
 45 |       batch_in.clear()
    |       ^^^^^^^^^^^^^^^^
-   = help: What it can do: `batch_in.focus()`.
+   = help: What it can do: `batch_in.focus()`, `batch_in.hide()`, `batch_in.show()`, `batch_in.toggle()`.
 
 error[E2002]: a LockPanel has no 'name' to use here
   --> 46:25
    |
 46 |       set local.batch = lot.name
    |                         ^^^^^^^^
-   = help: What can be read of it: `lot.locked`, `lot.missing`.
+   = help: What can be read of it: `lot.locked`, `lot.missing`, `lot.shown`.
 
 error[E2050]: the records have no field 'batch'
   --> 47:32

@@ -75,8 +75,15 @@
     const change = row.querySelector<HTMLElement>('.chip[aria-haspopup="dialog"]');
     const off = ctx.readOnly;
     const src = ctx.text.slice(step.span.from, step.span.to);
+    const vis = /^(\w+)\.(show|hide)\(\s*\)$/.exec(src.trim());
     const to = (i: number) => () => void ctx.run({ kind: "move_node", node: step.node, newParent: holder, index: i });
     ctx.menu(e, title, [
+      vis && {
+        label: vis[2] === "show" ? tr("Switch to Hide") : tr("Switch to Show"),
+        icon: vis[2] === "show" ? "eye-off" : "eye",
+        disabled: off,
+        run: () => void ctx.run({ kind: "replace_stmt", node: step.node, stmtSrc: `${vis[1]!}.${vis[2] === "show" ? "hide" : "show"}()` }),
+      },
       change && { label: tr("Change…"), icon: "pencil", disabled: off, run: () => change.click() },
       // A name can be given once, so a step that gives one cannot stand there twice.
       { label: tr("Make a copy"), icon: "copy", disabled: off || /^let\s/.test(src), run: () => void insert(index + 1, src) },

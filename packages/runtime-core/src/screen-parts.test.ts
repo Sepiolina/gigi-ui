@@ -276,3 +276,58 @@ describe("popups with widgets of their own (A-81)", () => {
     expect(app.trace("alert:closed")).toEqual(["“Line 2” was pressed", "the operator closed it"]);
   });
 });
+
+describe("widget visibility (show/hide/toggle/shown)", () => {
+  it("toggles widget visibility directly, reads .shown, and preserves overrides across resume", () => {
+    const ir = example();
+    const saveBtn = findWidget(ir.stations[0]!.layout, (w) => w.name === "save")!;
+    saveBtn.props["visible"] = { op: "bool", value: false };
+    const rt = new GembarqRuntime({ ir, host: new FakeHost(), clock: new VirtualClock(0) });
+    rt.start();
+    const parts = (rt as unknown as { stationScope: { parts: { call: (id: number, action: string, text: string, depth: number) => void; read: (id: number, prop: string) => unknown } } }).stationScope.parts;
+
+    expect(rt.isVisible(saveBtn.id)).toBe(false);
+    expect(parts.read(saveBtn.id, "shown")).toBe(false);
+
+    parts.call(saveBtn.id, "show", "", 0);
+    expect(rt.isVisible(saveBtn.id)).toBe(true);
+    expect(parts.read(saveBtn.id, "shown")).toBe(true);
+
+    parts.call(saveBtn.id, "toggle", "", 0);
+    expect(rt.isVisible(saveBtn.id)).toBe(false);
+
+    parts.call(saveBtn.id, "toggle", "", 0);
+    expect(rt.isVisible(saveBtn.id)).toBe(true);
+
+    const snap = rt.snapshotState();
+    expect(snap.visibility).toContainEqual({ name: "save", shown: true });
+
+    const rt2 = new GembarqRuntime({ ir, host: new FakeHost(), clock: new VirtualClock(0), resume: snap });
+    rt2.start();
+    expect(rt2.isVisible(saveBtn.id)).toBe(true);
+
+    parts.call(saveBtn.id, "hide", "", 0);
+    expect(rt.isVisible(saveBtn.id)).toBe(false);
+    expect(rt.trace.events.filter((e) => e.kind === "widget:show" || e.kind === "widget:hide").map((e) => `${e.kind}:${e.detail}`)).toEqual([
+      "widget:show:save",
+      "widget:hide:save",
+      "widget:show:save",
+      "widget:hide:save",
+    ]);
+  });
+
+  it("ignores hidden widgets inside a LockPanel when checking missing fields", () => {
+    const ir = example();
+    const glue = findWidget(ir.stations[0]!.layout, (w) => w.name === "glue_in")!;
+    const opened = findWidget(ir.stations[0]!.layout, (w) => w.name === "opened_in")!;
+    const rt = new GembarqRuntime({ ir, host: new FakeHost(), clock: new VirtualClock(0) });
+    rt.start();
+    const parts = (rt as unknown as { stationScope: { parts: { call: (id: number, action: string, text: string, depth: number) => void } } }).stationScope.parts;
+    const panel = findWidget(ir.stations[0]!.layout, (w) => w.name === "batch")!;
+    expect(rt.lockPanel(panel.id)?.missing?.widget.name).toBe("glue_in");
+    parts.call(glue.id, "hide", "", 0);
+    expect(rt.lockPanel(panel.id)?.missing?.widget.name).toBe("opened_in");
+    parts.call(opened.id, "hide", "", 0);
+    expect(rt.lockPanel(panel.id)?.missing).toBeNull();
+  });
+});

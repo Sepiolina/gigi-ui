@@ -224,7 +224,20 @@ const ACTION_WORDS: Readonly<Record<string, string>> = texts("all", {
   lock: "Lock {1}",
   unlock: "Unlock {1}",
   focus: "Put the cursor in {1}",
+  show: "Show {1}",
+  hide: "Hide {1}",
+  toggle: "Show or hide {1}",
 });
+
+/** Whether a widget kind supports `show()`, `hide()`, `toggle()`, and `.shown`. */
+export function canHideWidget(kind: string, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): boolean {
+  return Boolean(catalog.widgets[kind]?.actions?.["hide"]);
+}
+
+/** All widgets on `station` that can be shown or hidden from events. */
+export function hideableWidgets(station: StationView | null, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): WidgetView[] {
+  return eachWidget(station?.widgets ?? []).filter((w) => canHideWidget(w.kind, catalog));
+}
 
 /** `info.ok("…")` and its like: a message in a banner of the screen (A-82). */
 const BANNER_WORDS: Readonly<Record<string, readonly [says: string, pick: string]>> = {
@@ -243,8 +256,8 @@ export function partKind(view: ViewModel, station: StationView | null, name: str
 /** Actions a new row can do, in the app scope or a station. Calls that wait for an answer are in `forms.ts::askChoices`. */
 export function actionChoices(view: ViewModel, station: StationView | null, catalog: DescriptorCatalog = BUILTIN_DESCRIPTORS): PickItem[] {
   const out: PickItem[] = [];
-  const add = (label: string, src: string, group: string, needsInput = src.includes("…")): void => {
-    out.push({ label, src, group, needsInput });
+  const add = (label: string, src: string, group: string, needsInput = src.includes("…"), also?: string): void => {
+    out.push({ label, src, group, needsInput, ...(also ? { also } : {}) });
   };
   const places = [
     ...(station?.locals.map((f) => ({ src: `local.${f.name}`, ty: f.typeSrc, group: tr("This screen's values") })) ?? []),
@@ -255,9 +268,33 @@ export function actionChoices(view: ViewModel, station: StationView | null, cata
   add(tr("Show good news"), 'toast.success("…")', tr("Messages and sounds"));
   add(tr("Show a problem"), 'toast.error("…")', tr("Messages and sounds"));
   out.push(...alertChoices());
+  const hideable = hideableWidgets(station, catalog);
+  if (hideable.length > 0) {
+    const words = [
+      "show",
+      "hide",
+      "toggle",
+      "visible",
+      "visibility",
+      "button",
+      "widget",
+      "panel",
+      ...hideable.flatMap((w) => {
+        const text = w.props.find((p) => p.name === "text" || p.name === "label" || p.name === "title")?.exprSrc;
+        return [w.id ?? "", text ? text.replace(/^"|"$/g, "") : ""];
+      }),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+    add(tr("Hide a button or widget…"), "….hide()", tr("On screen"), true, words);
+    add(tr("Show a button or widget…"), "….show()", tr("On screen"), true, words);
+    add(tr("Show or hide a button or widget…"), "….toggle()", tr("On screen"), true, words);
+  }
   for (const w of eachWidget(station?.widgets ?? [])) {
     if (!w.id) continue;
     for (const a of Object.keys(catalog.widgets[w.kind]?.actions ?? {})) {
+      if (a === "show" || a === "hide" || a === "toggle") continue;
       const noun = nounWords(w.id, w.kind, catalog);
       const says = w.kind === "StatusBanner" ? BANNER_WORDS[a] : undefined;
       if (says) add(tr(says[1], noun), `${w.id}.${a}("…")`, tr("Messages and sounds"));
@@ -347,7 +384,7 @@ function subjectTests(view: ViewModel, s: CondSubject): { label: string; src: st
   ];
   if (ty === "Bool" && s.state) return [
     { label: tr("{1} is {2}", w, s.state), src: x },
-    { label: tr("{1} is not {2}", w, s.state), src: `not ${x}` },
+    { label: s.state === tr("shown") ? tr("{1} is hidden", w) : tr("{1} is not {2}", w, s.state), src: `not ${x}` },
   ];
   if (ty === "Bool") return [
     { label: tr("{1} is on (true)", w), src: x },

@@ -207,6 +207,8 @@ const MISSES_NOTHING: Forms = (
 );
 const LOCKED: Forms = (text!("is {1} locked"), text!("{1} is locked"));
 const NOT_LOCKED: Forms = (text!("is {1} not locked"), text!("{1} is not locked"));
+const SHOWN: Forms = (text!("is {1} shown"), text!("{1} is shown"));
+const HIDDEN: Forms = (text!("is {1} hidden"), text!("{1} is hidden"));
 const EQUAL: Forms = (text!("is {1} equal to {2}"), text!("{1} is equal to {2}"));
 const NOT_EQUAL: Forms = (
     text!("is {1} not equal to {2}"),
@@ -254,6 +256,14 @@ fn panel_of(e: &str, prop: &str) -> Option<String> {
     owner(e, prop, "LockPanel")
 }
 
+/// `save.shown` → `the save`: visibility belongs to widgets except popups and structural parts.
+fn shown_of(e: &str) -> Option<String> {
+    let (name, field) = e.trim().split_once('.')?;
+    let plain = !["local", "global", "config"].contains(&name)
+        && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');
+    (plain && field == "shown").then(|| noun(name, None))
+}
+
 fn owner(e: &str, prop: &str, kind: &str) -> Option<String> {
     let (name, field) = e.trim().split_once('.')?;
     let plain = !["local", "global", "config"].contains(&name)
@@ -277,6 +287,9 @@ fn clause(c: &str) -> Clause {
         }
         if let Some(panel) = panel_of(r, "locked") {
             return Clause::new(NOT_LOCKED, &panel, "");
+        }
+        if let Some(widget) = shown_of(r) {
+            return Clause::new(HIDDEN, &widget, "");
         }
         if simple(r) {
             return Clause::new(FALSE, &subject_words(r), "");
@@ -356,6 +369,9 @@ fn clause(c: &str) -> Clause {
     }
     if let Some(panel) = panel_of(c, "locked") {
         return Clause::new(LOCKED, &panel, "");
+    }
+    if let Some(widget) = shown_of(c) {
+        return Clause::new(SHOWN, &widget, "");
     }
     if simple(c) {
         return Clause::new(TRUE, &subject_words(c), "");
@@ -699,12 +715,16 @@ mod tests {
             ("lot.missing is None", "nothing is missing in the lot panel"),
             ("lot.locked", "the lot panel is locked"),
             ("not lot.locked", "the lot panel is not locked"),
+            ("save.shown", "the save is shown"),
+            ("not save.shown", "the save is hidden"),
             // A field of the app with that name is not one of a panel.
             ("local.missing != none", "the missing is set"),
         ] {
             assert_eq!(statement(src), says);
         }
         assert_eq!(question("lot.locked"), "Is the lot panel locked?");
+        assert_eq!(question("save.shown"), "Is the save shown?");
+        assert_eq!(question("not save.shown"), "Is the save hidden?");
     }
 
     #[test]

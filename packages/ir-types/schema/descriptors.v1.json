@@ -1350,7 +1350,39 @@
           "doc": "Short label, such as a status."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Button": {
       "kind": "Button",
@@ -1464,6 +1496,36 @@
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -1566,6 +1628,38 @@
           ]
         }
       },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "table"
       }
@@ -1606,6 +1700,38 @@
               "ty": "List<File>"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -1656,6 +1782,38 @@
               "ty": "File"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -1758,6 +1916,38 @@
           ]
         }
       },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "file list",
         "also": [
@@ -1816,6 +2006,38 @@
         }
       },
       "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "file viewer",
         "also": [
@@ -1900,7 +2122,39 @@
           "doc": "true lets children go on the next line when the row is full, false never does. Without it they do so only in a narrow window, less than 768 pixels wide."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "FolderField": {
       "kind": "FolderField",
@@ -1924,6 +2178,38 @@
         }
       },
       "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "folder field",
         "also": [
@@ -1962,7 +2248,39 @@
           "doc": "Space inside the edge, in pixels."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Heading": {
       "kind": "Heading",
@@ -2014,7 +2332,39 @@
           "doc": "The heading text. Use {braces} to show values."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Image": {
       "kind": "Image",
@@ -2083,7 +2433,39 @@
           "doc": "File name of the picture in the app's assets folder, such as \"parts/a100.png\"."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "KeyValue": {
       "kind": "KeyValue",
@@ -2107,7 +2489,39 @@
           "doc": "Rows of { label, value } shown as a two-column list."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "LanguagePicker": {
       "kind": "LanguagePicker",
@@ -2124,6 +2538,38 @@
         }
       },
       "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "language picker"
       }
@@ -2199,12 +2645,36 @@
         }
       },
       "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
         "lock": {
           "args": [],
           "variadic": false,
           "return_ty": "Unit",
           "async": false,
           "idempotent": true
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
         },
         "unlock": {
           "args": [],
@@ -2220,6 +2690,10 @@
         },
         "missing": {
           "ty": "String?"
+        },
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2295,7 +2769,39 @@
           "doc": "Time shown on each line, using row: row.ts."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "NumberInput": {
       "kind": "NumberInput",
@@ -2380,6 +2886,36 @@
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2452,7 +2988,39 @@
           "doc": "Heading shown at the top of the panel."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "PdfView": {
       "kind": "PdfView",
@@ -2540,6 +3108,38 @@
               "ty": "Int"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2681,7 +3281,39 @@
           "doc": "How far along it is."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Select": {
       "kind": "Select",
@@ -2757,6 +3389,36 @@
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2863,6 +3525,14 @@
           "idempotent": true,
           "needs": "blocks"
         },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
         "info": {
           "args": [
             {
@@ -2891,6 +3561,22 @@
           "idempotent": true,
           "needs": "blocks"
         },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
         "warn": {
           "args": [
             {
@@ -2904,6 +3590,12 @@
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2967,6 +3659,38 @@
               "ty": "String"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       }
     },
@@ -3033,7 +3757,39 @@
           "doc": "The text. Use {braces} to show values."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "TextInput": {
       "kind": "TextInput",
@@ -3149,6 +3905,36 @@
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -3212,6 +3998,36 @@
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {

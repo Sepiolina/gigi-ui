@@ -178,6 +178,23 @@ describe("InputFlow in Studio (A-31)", () => {
     expect(a.find((x) => x.src === "sign_in.restart()")?.label).toBe("Restart the sign in flow");
   });
 
+  it("offers three grouped visibility entries instead of repeating per widget", () => {
+    const stationWithWidgets = {
+      ...flowStation,
+      widgets: [
+        { kind: "Button", id: "save", node: node("w/save"), span: { from: 0, to: 1 }, props: [{ name: "text", exprSrc: '"Save"' }], children: [] },
+        { kind: "Button", id: "retry", node: node("w/retry"), span: { from: 2, to: 3 }, props: [{ name: "text", exprSrc: '"Retry"' }], children: [] },
+      ],
+    } as unknown as StationView;
+    const a = actionChoices(view, stationWithWidgets);
+    expect(a.filter((x) => /\.(show|hide|toggle)\(\)$/.test(x.src)).map((x) => x.src)).toEqual([
+      "….hide()",
+      "….show()",
+      "….toggle()",
+    ]);
+    expect(a.find((x) => x.src === "….hide()")?.also).toContain("retry");
+  });
+
   it("offers ready-made patterns and tests a value against the written pattern", () => {
     const presets = quickChoices("String", "pattern")!;
     expect(presets.find((p) => p.label === "Exactly 8 digits")?.src).toBe('"[0-9]{{8}}"');
@@ -212,6 +229,9 @@ describe("plain-language actions (A-32)", () => {
     expect(describeAction("audio.play(Cue.Error)")).toBe("Play the Error sound");
     expect(describeAction("poll.restart()", () => "Timer")).toBe("Restart the poll timer");
     expect(describeAction("receive.next()", () => "InputFlow")).toBe("Confirm the current step of the receive flow");
+    expect(describeAction("save.hide()", () => "Button")).toBe("Hide the save button");
+    expect(describeAction("save.show()", () => "Button")).toBe("Show the save button");
+    expect(describeAction("save.toggle()", () => "Button")).toBe("Show or hide the save button");
     expect(describeAction("match await Mes.login(x) {")).toBeNull();
     expect(describeAction("uploader.upload(a, b)")).toBeNull();
     expect(policyWords("queue").label).toBe("If busy: wait in line");

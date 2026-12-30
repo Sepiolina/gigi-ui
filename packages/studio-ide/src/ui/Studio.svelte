@@ -31,7 +31,7 @@
   import { eventAt, type HelperSettings } from "../model/helper.js";
   import SigningDialog from "./SigningDialog.svelte";
   import { GUIDES, guideById, saveTicked, type GuideAction, type GuideContext } from "../model/guides.js";
-  import { eventOf, fillScreen, MAIN_TRIGGER, pieceName, starterAppSource, withPieceName } from "../model/starters.js";
+  import { eventOf, fillScreen, MAIN_TRIGGER, pieceName, starterAppSource, widgetAutoName, withPieceName } from "../model/starters.js";
   import { appendTemplate, instantiate, type ScreenTemplate } from "../model/templates.js";
   import { clearDraft, draftToOffer, listDrafts, saveDraft, whenLabel, type Draft } from "./drafts.js";
   import { loadDensity, loadDiagramStyle, loadHelper, loadHelperOn, loadStrict, saveDensity, saveDiagramStyle, saveHelper, saveHelperOn, saveStrict, type Density } from "./prefs.js";
@@ -1377,6 +1377,20 @@
     await s.replaceText(fillScreen(s.text, view, station, t), tr("Fill the screen with {1}", t.title));
   }
 
+  /** Auto-names an unnamed widget so an event action can target it, returning its new id. */
+  async function nameWidgetForEvent(w: WidgetView): Promise<string | null> {
+    const s = store;
+    const at = shownStation;
+    if (!s || !at || readOnly) return null;
+    await s.settled();
+    const st = s.snapshot.view.stations.find((x) => x.name === at);
+    if (!st) return null;
+    if (w.id) return w.id;
+    const name = widgetAutoName(w, s.snapshot.view, st);
+    await s.replaceText(withPieceName(s.text, w, name), tr("Name it"));
+    return name;
+  }
+
   /**
    * "When pressed…" on a piece: shows its event. A new one is added first, and asks for its
    * action right away. The piece gets a name if it has none, since events find it by name.
@@ -1844,7 +1858,7 @@
               </div>
             {/if}
           {:else if pane === "events"}
-            <EventSheet bind:ask={askActions} onMenu={(m) => (menuOpen = m)} onReveal={revealFromDiagram} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={(change) => connectFromSheet(view?.stations.find((x) => `station:${x.name}` === shownScope) ?? null, change)} {ran} onScope={(sc) => {
+            <EventSheet bind:ask={askActions} onMenu={(m) => (menuOpen = m)} onReveal={revealFromDiagram} onNameWidget={nameWidgetForEvent} {view} text={viewText} scope={shownScope} selected={selectedPath} {readOnly} {run} settled={() => store?.settled() ?? Promise.resolve()} onSelect={select} onUndo={() => void store?.undo()} onRunEvent={readOnly ? undefined : (sc, i, values) => void runFromSheet(sc, i, values)} onConnect={(change) => connectFromSheet(view?.stations.find((x) => `station:${x.name}` === shownScope) ?? null, change)} {ran} onScope={(sc) => {
               sheetScope = sc;
               if (sc.startsWith("station:")) canvasStation = sc.slice("station:".length);
             }} />

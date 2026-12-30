@@ -69,6 +69,8 @@ export class ScreenParts {
   /** Open popups, the one in front last. */
   private open: number[] = [];
   private readonly locks = new Set<number>();
+  /** Widgets explicitly shown or hidden by events (overrides the `visible` prop). */
+  private readonly visibility = new Map<number, boolean>();
   /** Panels whose button was pressed too early, with the field that was missing. */
   private readonly refusals = new Map<number, number>();
   private readonly banners = new Map<number, BannerMessage>();
@@ -95,6 +97,14 @@ export class ScreenParts {
     return { locked: this.locks.has(id), missing, refused: missing !== null && this.refusals.get(id) === missing.widget.id };
   }
 
+  /** Whether widget `id` is shown, honoring event `show()`/`hide()`/`toggle()` overrides. */
+  isVisible(id: number): boolean {
+    const override = this.visibility.get(id);
+    if (override !== undefined) return override;
+    const w = this.widget(id);
+    return w ? this.screen.prop(w, "visible") !== false : false;
+  }
+
   /** Whether widget `id` is a field in a locked `LockPanel`. Its buttons still work. */
   isLocked(id: number): boolean {
     const path = this.pathTo(id);
@@ -106,14 +116,25 @@ export class ScreenParts {
     return !this.isLocked(id) && this.pathTo(id).every((w) => w.kind !== "Popup" || this.open.includes(w.id));
   }
 
-  /** `lot.locked`, `lot.missing`. A label is given as the app writes it. */
+  /** `lot.locked`, `lot.missing`, `<widget>.shown`. A label is given as the app writes it. */
   read(id: number, prop: string): RuntimeValue {
+    if (prop === "shown") return this.isVisible(id);
     const w = this.widget(id);
     if (w?.kind !== "LockPanel") return null;
     if (prop === "locked") return this.locks.has(id);
     if (prop !== "missing") return null;
     const at = this.missing(w);
     return at ? this.labelOf(at.widget) : null;
+  }
+
+  /** Event overrides for widget visibility, kept across live edits. */
+  visibilityOverrides(): { readonly name: string; readonly shown: boolean }[] {
+    const out: { name: string; shown: boolean }[] = [];
+    for (const [id, shown] of this.visibility) {
+      const w = this.widget(id);
+      if (w) out.push({ name: nameOf(w), shown });
+    }
+    return out;
   }
 
   /** The `LockPanel`s that are locked, by name, with the fields in them. */
@@ -128,6 +149,9 @@ export class ScreenParts {
     const w = this.widget(id);
     if (!w) return;
     if (action === "focus") return this.screen.focus(id);
+    if (action === "show") return this.setVisible(w, true);
+    if (action === "hide") return this.setVisible(w, false);
+    if (action === "toggle") return this.setVisible(w, !this.isVisible(w.id));
     switch (w.kind) {
       case "Popup":
         return action === "open" ? this.openPopup(w, depth) : this.closePopup(w, depth);
@@ -197,7 +221,19 @@ export class ScreenParts {
     if (w) this.open.push(w.id);
   }
 
+  /** Restores an event-driven visibility override after a live edit. */
+  restoreVisible(name: string, shown: boolean): void {
+    const w = findWidget(this.screen.layout, (x) => nameOf(x) === name);
+    if (w) this.visibility.set(w.id, shown);
+  }
+
   // ---- Inside ----
+
+  private setVisible(w: IrWidget, shown: boolean): void {
+    this.visibility.set(w.id, shown);
+    this.screen.trace(shown ? "widget:show" : "widget:hide", nameOf(w));
+    this.screen.changed();
+  }
 
   private widget(id: number): IrWidget | null {
     return findWidget(this.screen.layout, (w) => w.id === id);
@@ -208,7 +244,7 @@ export class ScreenParts {
   }
 
   private usable(w: IrWidget): boolean {
-    return this.screen.prop(w, "visible") !== false && this.screen.prop(w, "enabled") !== false;
+    return this.isVisible(w.id) && this.screen.prop(w, "enabled") !== false;
   }
 
   /** The fields in `box` that the operator fills in, in their order; `all` takes hidden ones too. */

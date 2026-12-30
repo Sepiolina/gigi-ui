@@ -119,7 +119,7 @@ export class ScreenReader {
     };
     const walk = (list: readonly IrWidget[]): void => {
       for (const w of list) {
-        if (w.kind === "Popup" || this.prop(w, "visible") === false) continue;
+        if (w.kind === "Popup" || !this.runtime().isVisible(w.id)) continue;
         add(w);
         if (w.kind === "Tabs") walk(this.tabs(w).find((t) => t.open)?.tab.children ?? []);
         else if (w.kind !== "DataTable") walk(w.children);

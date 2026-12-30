@@ -2,7 +2,7 @@
   import { tr } from "../i18n/index.js";
   import Words from "./Words.svelte";
   import { tick, untrack } from "svelte";
-  import type { EditCommand, EventView, PolicyKind, Span, ViewModel } from "@gembarq/ir-types/edit";
+  import type { EditCommand, EventView, PolicyKind, Span, ViewModel, WidgetView } from "@gembarq/ir-types/edit";
   import { isWithin } from "../model/canvas.js";
   import { nameWords, policyWords, triggerChoices } from "../model/catalog.js";
   import { insideBlock } from "../model/complete.js";
@@ -49,9 +49,11 @@
     onMenu?: ((m: OpenMenu) => void) | undefined;
     /** Shows a place in the code. */
     onReveal?: ((span: Span) => void) | undefined;
+    /** Auto-names an unnamed widget when an event action targets it. */
+    onNameWidget?: ((w: WidgetView) => Promise<string | null>) | undefined;
   }
 
-  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect, ran = null, ask = $bindable(null), onMenu, onReveal }: Props = $props();
+  let { view, text, scope, selected, readOnly, run, settled, onSelect, onScope, onUndo, onRunEvent, onConnect, ran = null, ask = $bindable(null), onMenu, onReveal, onNameWidget }: Props = $props();
 
   let sheetEl = $state<HTMLElement | undefined>(undefined);
   let footerEl = $state<HTMLElement | undefined>(undefined);
@@ -135,6 +137,7 @@
       if (m) onMenu?.(m);
     },
     get reveal() { return onReveal; },
+    get nameWidget() { return onNameWidget; },
     get connect() { return onConnect; },
     get ran() { return ran; },
     get openIn() { return openIn; },

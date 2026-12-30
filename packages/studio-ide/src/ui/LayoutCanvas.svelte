@@ -30,7 +30,7 @@
     stepZoom,
     ZOOM_STEPS,
   } from "../model/canvas.js";
-  import { eachWidget, pieceTitle, widgetInfo } from "../model/catalog.js";
+  import { canHideWidget, eachWidget, pieceTitle, widgetInfo } from "../model/catalog.js";
   import { eventOf, firstGrid, isBlank, MAIN_TRIGGER, readyPiece, withSpan } from "../model/starters.js";
   import type { ScreenTemplate } from "../model/templates.js";
   import { fromWire, previewFields } from "../model/state-preview.js";
@@ -885,6 +885,9 @@
     const parent = around?.node ?? s.layout ?? s.node;
     const event = MAIN_TRIGGER[w.kind];
     const text = searchOf(w);
+    const visSrc = w.props.find((p) => p.name === "visible")?.exprSrc?.trim() ?? null;
+    const canToggleVis = canHideWidget(w.kind) && (visSrc === null || visSrc === "true" || visSrc === "false");
+    const hiddenAtStart = visSrc === "false";
     const step = (by: -1 | 1): MenuEntry => {
       const next = siblings[at.index + by];
       const side = sideOf(w, next, by);
@@ -892,6 +895,12 @@
     };
     return [
       event && onEvent && { label: event.label, icon: "events", disabled: readOnly, run: () => onEvent(w) },
+      canToggleVis && {
+        label: hiddenAtStart ? tr("Show at start") : tr("Hide at start"),
+        icon: hiddenAtStart ? "eye" : "eye-off",
+        disabled: readOnly,
+        run: () => void run({ kind: "set_prop", node: w.node, prop: "visible", exprSrc: hiddenAtStart ? null : "false" }).then((err) => (notice = err)),
+      },
       "line",
       onCopy && { label: tr("Make a copy"), icon: "copy", keys: "Ctrl D", disabled: readOnly, run: () => onCopy(w) },
       onTranslate && text !== null && { label: tr("Translate…"), icon: "language", run: () => onTranslate(text) },

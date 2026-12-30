@@ -82,4 +82,52 @@ describe.runIf(wasmAvailable)("forms", () => {
     expect(f.parts.map((p) => (p.kind === "text" ? p.text : p.label))).toEqual(["Ask Mes for “scan”", "serial", "operator id", "line id"]);
     expect(f.with("0.serial", "code")).toContain("Mes.scan({ serial: code, operator_id: …, line_id: … }) {\n");
   });
+
+  it("shows and hides buttons and widgets with a sentence form", () => {
+    const viewWithBtns = {
+      ...view,
+      stations: view.stations.map((st, idx) =>
+        idx === 1
+          ? {
+              ...st,
+              widgets: [
+                ...st.widgets,
+                {
+                  kind: "Button",
+                  id: "retry_btn",
+                  node: { path: "s/1/w/99", kind: "WIDGET" },
+                  span: { from: 0, to: 10 },
+                  props: [{ name: "text", exprSrc: '"Retry Now"' }],
+                  children: [],
+                },
+                {
+                  kind: "Button",
+                  id: null,
+                  node: { path: "s/1/w/100", kind: "WIDGET" },
+                  span: { from: 11, to: 20 },
+                  props: [
+                    { name: "text", exprSrc: '"Reset"' },
+                    { name: "visible", exprSrc: "false" },
+                  ],
+                  children: [],
+                },
+              ],
+            }
+          : st,
+      ),
+    } as unknown as ViewModel;
+    const shopScope = scopeAt(viewWithBtns, insideBlock(src, view.stations[1]!.events[1]!.span));
+    const namedForm = formFor("action", viewWithBtns, shopScope, "retry_btn.hide()")!;
+    expect(line(namedForm)).toBe("[Hide] [the retry btn button (Retry Now)]");
+    expect(namedForm.with("verb", "show")).toBe("retry_btn.show()");
+    expect(namedForm.with("verb", "toggle")).toBe("retry_btn.toggle()");
+
+    const unnamedForm = formFor("action", viewWithBtns, shopScope, "….hide()", undefined, true)!;
+    expect(unnamedForm.parts[1]?.kind === "choice" && unnamedForm.parts[1].options.some((o) => o.src === "@pick:s/1/w/100" && o.label.includes("starts hidden"))).toBe(true);
+    expect(unnamedForm.with("target", "@pick:s/1/w/100")).toBe("@pick:s/1/w/100.hide()");
+
+    const condForm = formFor("condition", viewWithBtns, shopScope, "not retry_btn.shown")!;
+    expect(line(condForm)).toBe("If [the retry btn button] [is hidden]");
+    expect(condForm.with("op", "on")).toBe("retry_btn.shown");
+  });
 });

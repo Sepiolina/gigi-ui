@@ -52,6 +52,8 @@ export function actionLook(src: string): Look {
   if (/^\w+\.(info|ok|warn|fail)\(/.test(s)) return look("message", "message");
   if (/^\w+\.(lock|unlock)\(\)$/.test(s)) return look("lock", "value");
   if (/^\w+\.focus\(\)$/.test(s)) return look("field", "press");
+  if (/^(?:[\w…]+|@pick:[^\s.]+)\.(?:show|toggle)\(\)$/.test(s)) return look("eye", "press");
+  if (/^(?:[\w…]+|@pick:[^\s.]+)\.hide\(\)$/.test(s)) return look("eye-off", "press");
   if (/^\w+\.(open|close)\(\)$/.test(s) && !/\bawait\b/.test(src)) return look("popup", "message");
   if (/^wait\b/.test(s)) return look("clock", "time");
   if (s === "stop") return look("stop", "flow");

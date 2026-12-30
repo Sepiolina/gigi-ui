@@ -306,4 +306,45 @@ describe("accessibility and icon semantics", () => {
     const rNone = render(SelectWidget, { id: 104, motion: "none", ...base });
     expect(rNone.container.querySelector(".gembarq-select")).toHaveAttribute("data-motion", "none");
   });
+
+  it("shows and hides a button dynamically via show/hide/toggle actions", async () => {
+    const { runtime, container } = start(false, (ir) => {
+      const findBtn = (list: IrApp["stations"][number]["layout"], name: string): IrApp["stations"][number]["layout"][number] | undefined => {
+        for (const w of list) {
+          if (w.name === name) return w;
+          const nested = findBtn(w.children, name);
+          if (nested) return nested;
+        }
+        return undefined;
+      };
+      const note = findBtn(ir.stations[0]!.layout, "add_note");
+      if (note) note.props["visible"] = { op: "bool", value: false };
+    });
+    const noteWrap = () => container.querySelector('[data-widget-name="add_note"]');
+    expect(noteWrap()).toBeNull();
+
+    const parts = (runtime as unknown as { stationScope: { parts: { call: (id: number, action: string, text: string, depth: number) => void } } }).stationScope.parts;
+    const noteDef = runtime.getCurrentStationDef()!.layout;
+    const findId = (list: typeof noteDef, name: string): number => {
+      for (const w of list) {
+        if (w.name === name) return w.id;
+        const found = findId(w.children, name);
+        if (found >= 0) return found;
+      }
+      return -1;
+    };
+    const noteId = findId(noteDef, "add_note");
+    expect(noteId).toBeGreaterThanOrEqual(0);
+    parts.call(noteId, "show", "", 0);
+    await waitFor(() => expect(noteWrap()).not.toBeNull());
+
+    parts.call(noteId, "toggle", "", 0);
+    await waitFor(() => expect(noteWrap()).toBeNull());
+
+    parts.call(noteId, "toggle", "", 0);
+    await waitFor(() => expect(noteWrap()).not.toBeNull());
+
+    parts.call(noteId, "hide", "", 0);
+    await waitFor(() => expect(noteWrap()).toBeNull());
+  });
 });

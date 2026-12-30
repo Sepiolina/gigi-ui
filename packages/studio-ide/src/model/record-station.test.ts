@@ -66,7 +66,7 @@ describe.runIf(wasmAvailable)("a record station in the Event Sheet", () => {
     expect([...actions.keys()].filter((s) => s.includes("undefined") || s.includes(".find("))).toEqual([]);
     expect(askChoices(view, scope).filter((c) => c.src.includes("store.")).map((c) => c.label)).toEqual(["Save a record in the store, with steps for when it fails", "Export the store to a file, with steps for when it fails", "Look for a record in the store"]);
     expect(triggerChoices(view, station).filter((c) => /^(batch|note_popup)\./.test(c.src)).map((c) => c.label)).toEqual(["When the batch panel is locked", "When the batch panel is unlocked", "When the note popup closes", "When the note popup is shown"]);
-    expect(conditionChoices(view, station, []).filter((c) => c.src.includes("batch.")).map((c) => c.label)).toEqual(["If the batch panel is locked", "If the batch panel is not locked", "If something is missing in the batch panel", "If nothing is missing in the batch panel"]);
+    expect(conditionChoices(view, station, []).filter((c) => c.src.includes("batch.")).map((c) => c.label)).toEqual(["If the batch panel is locked", "If the batch panel is not locked", "If something is missing in the batch panel", "If nothing is missing in the batch panel", "If the batch panel is shown", "If the batch panel is hidden"]);
 
     // Each one compiles once its blanks are filled.
     const picks = [...actions.keys()].filter((s) => /^(info|batch|note_popup|save|serial_in)\./.test(s));

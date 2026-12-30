@@ -70,7 +70,7 @@
 
   const say = speaker(() => runtime, () => rev);
 
-  let visible = $derived(asBool(evalProp("visible"), true));
+  let visible = $derived((void rev, designMode ? asBool(evalProp("visible"), true) : runtime.isVisible(widget.id)));
   /** Its value is locked by the `LockPanel` around it, so it can only be read (A-82). */
   let locked = $derived((void rev, !designMode && runtime.isLocked(widget.id)));
   let enabled = $derived(asBool(evalProp("enabled"), true) && !locked);

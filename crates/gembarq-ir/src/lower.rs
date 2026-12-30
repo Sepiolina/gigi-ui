@@ -1257,10 +1257,17 @@ impl<'a> LowerCtx<'a> {
                         prop: field.clone(),
                     }
                 }
-                ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => IrExpr::WidgetExpr {
-                    widget: self.station_widget_idx[wid],
-                    prop: field.clone(),
-                },
+                ExprKind::Symbol(ResolvedSymbol::Widget(wid)) => {
+                    let expr = self
+                        .registry
+                        .widget(&self.hir.widgets[*wid].kind)
+                        .and_then(|d| d.expressions.get(field));
+                    self.record_part(expr.and_then(|e| e.needs.as_ref()));
+                    IrExpr::WidgetExpr {
+                        widget: self.station_widget_idx[wid],
+                        prop: field.clone(),
+                    }
+                }
                 ExprKind::Symbol(ResolvedSymbol::EventLabel(scope, hid)) => {
                     let handler = match scope {
                         WriterScope::App => self.app_handler_idx[hid],

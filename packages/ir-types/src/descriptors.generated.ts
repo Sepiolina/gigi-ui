@@ -1541,7 +1541,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "Short label, such as a status."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Button": {
       "kind": "Button",
@@ -1655,6 +1687,36 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -1757,6 +1819,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           ]
         }
       },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "table"
       }
@@ -1797,6 +1891,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
               "ty": "List<File>"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -1847,6 +1973,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
               "ty": "File"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -1949,6 +2107,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           ]
         }
       },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "file list",
         "also": [
@@ -2007,6 +2197,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         }
       },
       "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "file viewer",
         "also": [
@@ -2091,7 +2313,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "true lets children go on the next line when the row is full, false never does. Without it they do so only in a narrow window, less than 768 pixels wide."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "FolderField": {
       "kind": "FolderField",
@@ -2115,6 +2369,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         }
       },
       "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "folder field",
         "also": [
@@ -2153,7 +2439,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "Space inside the edge, in pixels."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Heading": {
       "kind": "Heading",
@@ -2205,7 +2523,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "The heading text. Use {braces} to show values."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Image": {
       "kind": "Image",
@@ -2274,7 +2624,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "File name of the picture in the app's assets folder, such as \"parts/a100.png\"."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "KeyValue": {
       "kind": "KeyValue",
@@ -2298,7 +2680,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "Rows of { label, value } shown as a two-column list."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "LanguagePicker": {
       "kind": "LanguagePicker",
@@ -2315,6 +2729,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         }
       },
       "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      },
       "noun": {
         "word": "language picker"
       }
@@ -2390,12 +2836,36 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         }
       },
       "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
         "lock": {
           "args": [],
           "variadic": false,
           "return_ty": "Unit",
           "async": false,
           "idempotent": true
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
         },
         "unlock": {
           "args": [],
@@ -2411,6 +2881,10 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
         },
         "missing": {
           "ty": "String?"
+        },
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2486,7 +2960,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "Time shown on each line, using row: row.ts."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "NumberInput": {
       "kind": "NumberInput",
@@ -2571,6 +3077,36 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2643,7 +3179,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "Heading shown at the top of the panel."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "PdfView": {
       "kind": "PdfView",
@@ -2731,6 +3299,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
               "ty": "Int"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -2872,7 +3472,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "How far along it is."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "Select": {
       "kind": "Select",
@@ -2948,6 +3580,36 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -3054,6 +3716,14 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "idempotent": true,
           "needs": "blocks"
         },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
         "info": {
           "args": [
             {
@@ -3082,6 +3752,22 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "idempotent": true,
           "needs": "blocks"
         },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
         "warn": {
           "args": [
             {
@@ -3095,6 +3781,12 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -3158,6 +3850,38 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
               "ty": "String"
             }
           ]
+        }
+      },
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       }
     },
@@ -3224,7 +3948,39 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "doc": "The text. Use {braces} to show values."
         }
       },
-      "triggers": {}
+      "triggers": {},
+      "actions": {
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
+        }
+      }
     },
     "TextInput": {
       "kind": "TextInput",
@@ -3340,6 +4096,36 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {
@@ -3403,6 +4189,36 @@ export const BUILTIN_DESCRIPTORS: DescriptorCatalog = {
           "async": false,
           "idempotent": true,
           "needs": "blocks"
+        },
+        "hide": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "show": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        },
+        "toggle": {
+          "args": [],
+          "variadic": false,
+          "return_ty": "Unit",
+          "async": false,
+          "idempotent": true,
+          "needs": "visibility"
+        }
+      },
+      "expressions": {
+        "shown": {
+          "ty": "Bool",
+          "needs": "visibility"
         }
       },
       "noun": {

@@ -7,7 +7,7 @@
   import type { Snippet } from "svelte";
   import type { ThemeScheme } from "@gembarq/ir-types";
   import type { WidgetView } from "@gembarq/ir-types/edit";
-  import { widgetInfo } from "../model/catalog.js";
+  import { canHideWidget, widgetInfo } from "../model/catalog.js";
   import { MAIN_TRIGGER, plainWords, wordsProp, wordsSrc } from "../model/starters.js";
   import { TONED_WIDGETS, toneSwatches } from "../model/looks.js";
   import { assetProp } from "../model/assets.js";
@@ -58,6 +58,9 @@
   /** Only plain words are edited here; anything worked out from values stays in the Inspector. */
   const plain = $derived(src === "" || plainWords(src) !== null);
   const words = $derived(plainWords(src) ?? "");
+  const visibleSrc = $derived(widget.props.find((p) => p.name === "visible")?.exprSrc?.trim() ?? null);
+  const canToggleVisible = $derived(canHideWidget(widget.kind) && (visibleSrc === null || visibleSrc === "true" || visibleSrc === "false"));
+  const hiddenAtStart = $derived(visibleSrc === "false");
   /** Which kind of file the piece shows, if it shows one (A-56). */
   const asset = $derived(assetProp(widget.kind, "src"));
   const written = (name: string): string | null => widget.props.find((p) => p.name === name)?.exprSrc ?? null;
@@ -173,5 +176,15 @@
     </PopButton>
   {/if}
   {@render children?.()}
+  {#if canToggleVisible}
+    <button
+      type="button"
+      class="icon-btn small"
+      aria-label={hiddenAtStart ? tr("Show at start") : tr("Hide at start")}
+      title={hiddenAtStart ? tr("Show at start") : tr("Hide at start")}
+      aria-pressed={hiddenAtStart}
+      onclick={() => onLook([{ prop: "visible", exprSrc: hiddenAtStart ? null : "false" }], hiddenAtStart ? tr("Show at start") : tr("Hide at start"))}
+    ><Icon name={hiddenAtStart ? "eye-off" : "eye"} size={14} /></button>
+  {/if}
   <button class="icon-btn small" aria-label={tr("Remove it")} title={tr("Remove it (Delete)")} onclick={onRemove}><Icon name="trash" size={14} /></button>
 </div>

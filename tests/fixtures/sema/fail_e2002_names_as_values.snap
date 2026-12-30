@@ -55,7 +55,7 @@ error[E2002]: a TextInput has no 'text' to use here
    |
 29 |       set local.note = note_box.text
    |                        ^^^^^^^^^^^^^
-   = help: Widgets show values and start events. Change the value the widget shows, such as `local.name`.
+   = help: What can be read of it: `note_box.shown`.
 
 error[E2001]: this is the name of an event, not a value
   --> 30:24
@@ -69,7 +69,7 @@ error[E2002]: a TextInput has no 'clear' to use here
    |
 31 |       note_box.clear()
    |       ^^^^^^^^^^^^^^^^
-   = help: What it can do: `note_box.focus()`.
+   = help: What it can do: `note_box.focus()`, `note_box.hide()`, `note_box.show()`, `note_box.toggle()`.
 
 error[E2002]: 'toast.success' is something to do, not a value
   --> 32:7

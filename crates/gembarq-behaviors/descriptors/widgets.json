@@ -6,6 +6,14 @@
     "enabled": { "ty": "Bool", "required": false, "default": true, "doc": "When false the widget is greyed out and ignores input." },
     "tone": { "ty": "Tone", "required": false, "doc": "Colour. Info, Success, Warn and Danger say what it means; Teal, Violet, Pink and Orange are free to use. Shows on buttons, panels, text, headings, banners, badges, lists of values and progress bars." }
   },
+  "common_actions": {
+    "show": { "args": [], "return_ty": "Unit", "needs": "visibility" },
+    "hide": { "args": [], "return_ty": "Unit", "needs": "visibility" },
+    "toggle": { "args": [], "return_ty": "Unit", "needs": "visibility" }
+  },
+  "common_expressions": {
+    "shown": { "ty": "Bool", "needs": "visibility" }
+  },
   "widgets": [
     {
       "kind": "Grid",

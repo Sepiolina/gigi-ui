@@ -2,9 +2,9 @@
   import { tr } from "../i18n/index.js";
   import { onMount, tick, untrack } from "svelte";
   import type { StateFieldSpec } from "@gembarq/ir-types/edit";
-  import { actionChoices, conditionChoices, describeAction, fillTemplate, nameWords, partKind, triggerChoices, type PickItem } from "../model/catalog.js";
+  import { actionChoices, conditionChoices, describeAction, eachWidget, fillTemplate, nameWords, partKind, triggerChoices, type PickItem } from "../model/catalog.js";
   import { blocksAt, scopeAt, suggestIn, usedBefore, type FieldPlace } from "../model/complete.js";
-  import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt } from "../model/forms.js";
+  import { askChoices, BLANK, formFor, givenValues, isComplete, subjectsAt, widgetVisibilityOptions } from "../model/forms.js";
   import { actionLook, triggerLook, type Look } from "../model/look.js";
   import FillForm from "./FillForm.svelte";
   import { snakeName } from "../model/sample-types.js";
@@ -103,7 +103,7 @@
     return { icon: "question", tone: group === tr("Devices and timers") ? "device" : group === tr("From this event") ? "press" : "value" };
   }
 
-  const toForm = (s: string) => (kind === "trigger" || !s ? null : formFor(kind, view, scope, s));
+  const toForm = (s: string) => (kind === "trigger" || !s ? null : formFor(kind, view, scope, s, undefined, ctx.nameWidget !== undefined));
 
   // svelte-ignore state_referenced_locally
   let draft = $state(src);
@@ -252,6 +252,15 @@
       void commit(item.src);
       return;
     }
+    const vis = /^…\.(show|hide|toggle)\(\)$/.exec(item.src);
+    if (vis) {
+      const first = widgetVisibilityOptions(station, ctx.nameWidget !== undefined)[0]?.src;
+      if (first) {
+        draft = `${first}.${vis[1]!}()`;
+        mode = "fill";
+        return;
+      }
+    }
     draft = kind === "action" ? withKnown(item.src) : item.src;
     if (toForm(item.src)) {
       mode = "fill";
@@ -263,7 +272,7 @@
   }
 
   async function commit(source = draft): Promise<void> {
-    const next = source.trim();
+    let next = source.trim();
     if (busy) return;
     if (next === src.trim()) {
       onClose();
@@ -274,6 +283,23 @@
       return;
     }
     busy = true;
+    const pickWidget = /^@pick:([^\s.]+)\.(show|hide|toggle)\(\)$/.exec(next);
+    if (pickWidget) {
+      const target = eachWidget(ctx.station?.widgets ?? []).find((w) => w.node.path === pickWidget[1]);
+      if (!target || !ctx.nameWidget) {
+        error = tr("Could not find that widget on this screen.");
+        busy = false;
+        return;
+      }
+      const named = await ctx.nameWidget(target);
+      if (!named) {
+        error = tr("Could not name that widget.");
+        busy = false;
+        return;
+      }
+      next = `${named}.${pickWidget[2]!}()`;
+      opened.blocks = null;
+    }
     // Steps are found by their place in the file. An edit still under way may move them, and the
     // engine refuses a place from before it: let it finish, then make sure this is the same step.
     if (keep) {

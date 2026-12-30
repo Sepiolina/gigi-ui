@@ -76,6 +76,24 @@ export function pieceName(kind: string, view: ViewModel, s: StationView): string
   return base ? freeName(base, namesTaken(view, s)) : null;
 }
 
+/** Auto-names an existing widget from its plain label/text when possible, else its kind. */
+export function widgetAutoName(w: WidgetView, view: ViewModel, s: StationView): string {
+  const prop = wordsProp(w.kind);
+  const src = prop ? w.props.find((p) => p.name === prop)?.exprSrc : undefined;
+  const plain = src ? plainWords(src) : null;
+  const slug = plain
+    ? plain
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^[^a-z]+/, "")
+        .replace(/_+$/, "")
+        .slice(0, 24)
+        .replace(/_+$/, "")
+    : "";
+  const base = slug || PIECE_NAMES[w.kind] || w.kind.toLowerCase();
+  return freeName(base, namesTaken(view, s));
+}
+
 /** A new piece with what it needs to work at once: a value to keep, a folder to look in. */
 export interface ReadyPiece {
   readonly widget: WidgetSpec;

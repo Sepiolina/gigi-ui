@@ -124,9 +124,10 @@ export interface RuntimeResume {
   readonly language?: string;
   readonly globals: Readonly<Record<string, RuntimeValue>>;
   readonly locals: Readonly<Record<string, RuntimeValue>>;
-  /** Locked values of every screen, and the popups that were open (A-81, A-82). */
+  /** Locked values of every screen, the popups that were open, and visibility overrides (A-81, A-82). */
   readonly locked?: KeptLocks;
   readonly popups?: readonly string[];
+  readonly visibility?: readonly { readonly name: string; readonly shown: boolean }[];
 }
 
 /** By screen and `LockPanel`, the `local` fields it holds while it is locked. */
@@ -273,6 +274,7 @@ export class GembarqRuntime {
       if (at >= 0) {
         this.enterStation(at, resume.locals);
         for (const p of resume.popups ?? []) this.stationScope?.parts?.restorePopup(p);
+        for (const v of resume.visibility ?? []) this.stationScope?.parts?.restoreVisible(v.name, v.shown);
       } else this.enterStation(this.ir.app.start_station);
       this.flushUi();
       return;
@@ -484,6 +486,11 @@ export class GembarqRuntime {
     return this.stationScope?.parts?.isLocked(id) ?? false;
   }
 
+  /** Whether widget `id` is currently shown (respecting `show()`/`hide()`/`toggle()` overrides). */
+  isVisible(id: number): boolean {
+    return this.stationScope?.parts?.isVisible(id) ?? true;
+  }
+
   /** Whether the operator can get at widget `id`: not in a closed popup and not locked. */
   isReachable(id: number): boolean {
     return this.stationScope?.parts?.reachable(id) ?? true;
@@ -586,7 +593,8 @@ export class GembarqRuntime {
     for (const l of st?.stationDef?.locals ?? []) locals[l.name] = deepClone(st!.locals[l.slot] ?? null);
     if (st) this.keepLocked(st);
     const popups = this.popups.map((w) => w.name).filter((n) => n != null);
-    return { station: this.currentStationName, language: this.language, globals, locals, locked: deepClone(this.locked) as KeptLocks, popups };
+    const visibility = this.stationScope?.parts?.visibilityOverrides() ?? [];
+    return { station: this.currentStationName, language: this.language, globals, locals, locked: deepClone(this.locked) as KeptLocks, popups, visibility };
   }
 
   /**
@@ -847,7 +855,7 @@ export class GembarqRuntime {
       isAvailable: (id) => {
         const path = find(id);
         if (!path) return false;
-        if (path.some((w) => prop(w, "visible") === false)) return false;
+        if (path.some((w) => (st.parts ? !st.parts.isVisible(w.id) : prop(w, "visible") === false))) return false;
         if (st.parts?.reachable(id) === false) return false;
         return prop(path.at(-1)!, "enabled") !== false;
       },

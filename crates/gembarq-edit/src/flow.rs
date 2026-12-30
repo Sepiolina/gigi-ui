@@ -464,6 +464,9 @@ fn action_verb(action: &str) -> Option<&'static str> {
         "lock" => text!("Lock {1}"),
         "unlock" => text!("Unlock {1}"),
         "focus" => text!("Put the cursor in {1}"),
+        "show" => text!("Show {1}"),
+        "hide" => text!("Hide {1}"),
+        "toggle" => text!("Show or hide {1}"),
         _ => return None,
     })
 }
@@ -1193,6 +1196,12 @@ mod tests {
         assert_eq!(
             action_words("banner_reset.start()").as_deref(),
             Some("Start banner_reset")
+        );
+        assert_eq!(action_words("save.hide()").as_deref(), Some("Hide save"));
+        assert_eq!(action_words("save.show()").as_deref(), Some("Show save"));
+        assert_eq!(
+            action_words("save.toggle()").as_deref(),
+            Some("Show or hide save")
         );
         assert_eq!(action_words("let x = 1"), None);
     }

@@ -953,8 +953,10 @@ h3.gembarq-heading {
 
 /* Studio design mode: widgets hidden by `visible: false` stay on the canvas, dimmed. */
 [data-design-hidden="true"] {
-  opacity: 0.35;
-  outline: 1px dashed var(--gembarq-text-muted);
+  opacity: 0.48;
+  outline: 1.5px dashed var(--gembarq-text-muted);
+  outline-offset: 2px;
+  border-radius: var(--gembarq-radius);
 }
 
 /* ---- Input flow (A-31): locked → active → done ---- */
